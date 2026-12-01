@@ -660,6 +660,29 @@ def reset_jackpot_pool(amount=10000):
     jackpot_data["pool"] = int(amount)
     save_json(JACKPOT_FILE, jackpot_data)
 
+def refresh_balances_from_neon():
+    """Web側で更新された最新残高をNeonから読み込み、Botのメモリへ反映する。"""
+    if not DATABASE_URL:
+        return False
+    try:
+        with psycopg2.connect(DATABASE_URL, connect_timeout=10) as connection:
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    "SELECT payload FROM bot_json_data WHERE data_key = %s",
+                    ("balances.json",),
+                )
+                row = cursor.fetchone()
+                if row is None or not isinstance(row[0], dict):
+                    return False
+                balances.clear()
+                balances.update(row[0])
+                return True
+    except Exception:
+        print("[DATABASE BALANCE REFRESH ERROR]")
+        traceback.print_exc()
+        return False
+
+
 def get_balance(user_id):
     user_id = str(user_id)
     if user_id not in balances:
@@ -2894,6 +2917,8 @@ async def mine_command(ctx, bet_text: str, size: int, bomb_count: int):
 
 @bot.command(name="cash", aliases=["balance", "bal", "残高"])
 async def cash_command(ctx, member: discord.Member = None):
+    # Web版で変更された残高を、表示前にNeonから同期する。
+    refresh_balances_from_neon()
     member = member or ctx.author
     amount = get_balance(member.id)
 

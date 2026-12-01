@@ -5294,6 +5294,68 @@ def register_minatann_features(bot):
                 await interaction.followup.send(selected_label, ephemeral=True)
     
     
+    class PollAddOptionButton(discord.ui.Button):
+        def __init__(self, poll_id: str, disabled=False):
+            super().__init__(label="選択肢を追加", style=discord.ButtonStyle.success,
+                             emoji="➕", custom_id=f"minatann_poll_add:{poll_id}", disabled=disabled)
+            self.poll_id = poll_id
+
+        async def callback(self, interaction: discord.Interaction):
+            poll = poll_data.get(self.poll_id)
+            if not poll or not poll.get("allow_add", False):
+                await interaction.response.send_message("この投票では選択肢を追加できないよ。", ephemeral=True)
+                return
+            if poll.get("ended") or poll_is_expired(poll):
+                await interaction.response.send_message("この投票は終了しているよ。", ephemeral=True)
+                return
+            if len(poll.get("options", [])) >= 15:
+                await interaction.response.send_message("選択肢は最大15個までだよ。", ephemeral=True)
+                return
+            await interaction.response.send_modal(AddPollOptionModal(self.poll_id))
+
+
+    class AddPollOptionModal(discord.ui.Modal, title="選択肢を追加"):
+        option = discord.ui.TextInput(label="追加する選択肢", placeholder="選択肢を入力（80文字以内）",
+                                      required=True, max_length=80)
+
+        def __init__(self, poll_id: str):
+            super().__init__()
+            self.poll_id = poll_id
+
+        async def on_submit(self, interaction: discord.Interaction):
+            value = self.option.value.strip()
+            if not value:
+                await interaction.response.send_message("選択肢を入力してね。", ephemeral=True)
+                return
+            async with get_poll_lock(self.poll_id):
+                poll = poll_data.get(self.poll_id)
+                if not poll or not poll.get("allow_add", False):
+                    await interaction.response.send_message("この投票では選択肢を追加できないよ。", ephemeral=True)
+                    return
+                if poll.get("ended") or poll_is_expired(poll):
+                    await interaction.response.send_message("この投票は終了しているよ。", ephemeral=True)
+                    return
+                if len(poll.get("options", [])) >= 15:
+                    await interaction.response.send_message("選択肢は最大15個までだよ。", ephemeral=True)
+                    return
+                if value in poll.get("options", []):
+                    await interaction.response.send_message("同じ選択肢はすでにあるよ。", ephemeral=True)
+                    return
+                poll.setdefault("options", []).append(value)
+                save_json(POLL_FILE, poll_data)
+                try:
+                    channel = bot.get_channel(int(poll.get("channel_id", 0)))
+                    if channel is None:
+                        channel = await bot.fetch_channel(int(poll.get("channel_id", 0)))
+                    message = await channel.fetch_message(int(poll.get("message_id", 0)))
+                    await message.edit(view=build_poll_view(self.poll_id))
+                except Exception:
+                    logger.exception("投票の選択肢追加後のパネル更新失敗: %s", self.poll_id)
+                    await interaction.response.send_message("選択肢は保存したけど、パネルの更新に失敗したよ。", ephemeral=True)
+                    return
+            await interaction.response.send_message("選択肢を追加したよ！", ephemeral=True)
+
+
     class PollPanelView(discord.ui.LayoutView):
         def __init__(self, poll_id: str, disabled=False):
             super().__init__(timeout=None)
@@ -5346,6 +5408,17 @@ def register_minatann_features(bot):
                     )
                 )
     
+            if poll.get("allow_add", False):
+                can_add = not disabled and not poll.get("ended", False) and len(poll.get("options", [])) < 15
+                self.add_item(
+                    discord.ui.Container(
+                        discord.ui.Section(
+                            discord.ui.TextDisplay("選択肢を追加できます"),
+                            accessory=PollAddOptionButton(poll_id, disabled=not can_add),
+                        )
+                    )
+                )
+
             self.add_item(
                 discord.ui.Container(
                     discord.ui.TextDisplay(f"-# {footer}")
@@ -5442,7 +5515,7 @@ def register_minatann_features(bot):
                 logger.exception("投票終了処理に失敗: %s", poll_id)
     
     
-    async def publish_poll(interaction: discord.Interaction, title: str, options: list[str], mode: str, duration_seconds: int):
+    async def publish_poll(interaction: discord.Interaction, title: str, options: list[str], mode: str, duration_seconds: int, allow_add: bool):
         poll_id = format(interaction.id, "x")
         expires_at = datetime.now(timezone.utc) + timedelta(seconds=duration_seconds)
         poll_data[poll_id] = {
@@ -5452,6 +5525,7 @@ def register_minatann_features(bot):
             "title": title,
             "options": options,
             "mode": mode,
+            "allow_add": allow_add,
             "expires_at": expires_at.isoformat(),
             "votes": {},
             "ended": False,
@@ -5469,7 +5543,7 @@ def register_minatann_features(bot):
     
     
     class VoteOptionsModal(discord.ui.Modal):
-        def __init__(self, title: str, item_count: int, mode: str, duration_seconds: int, options=None, start_index=0):
+        def __init__(self, title: str, item_count: int, mode: str, duration_seconds: int, options=None, start_index=0, allow_add=False):
             super().__init__(title=f"投票項目入力 {start_index + 1}〜{min(start_index + 5, item_count)}")
             self.poll_title = title
             self.item_count = item_count
@@ -5507,12 +5581,13 @@ def register_minatann_features(bot):
                         self.duration_seconds,
                         options=self.options,
                         start_index=next_index,
+                        allow_add=self.allow_add,
                     )
                 )
                 return
     
             try:
-                await publish_poll(interaction, self.poll_title, self.options, self.mode, self.duration_seconds)
+                await publish_poll(interaction, self.poll_title, self.options, self.mode, self.duration_seconds, self.allow_add)
             except Exception:
                 logger.exception("投票パネルの作成に失敗")
                 await interaction.response.send_message(
@@ -5532,6 +5607,7 @@ def register_minatann_features(bot):
         item_count="投票項目数（1〜15）",
         mode="投票方式",
         duration="投票時間（例：30s、10m、2h、1d）",
+        allow_add="投票開始後に参加者が選択肢を追加できるか",
     )
     @app_commands.choices(mode=[
         app_commands.Choice(name="1人1票", value="single"),
@@ -5543,6 +5619,7 @@ def register_minatann_features(bot):
         item_count: app_commands.Range[int, 1, 15],
         mode: app_commands.Choice[str],
         duration: str,
+        allow_add: bool,
     ):
         if interaction.guild is None or interaction.channel is None:
             await interaction.response.send_message("サーバー内で使ってね。", ephemeral=True)
@@ -5554,7 +5631,7 @@ def register_minatann_features(bot):
                 ephemeral=True,
             )
             return
-        await interaction.response.send_modal(VoteOptionsModal(title, item_count, mode.value, seconds))
+        await interaction.response.send_modal(VoteOptionsModal(title, item_count, mode.value, seconds, allow_add=allow_add))
     
     
     

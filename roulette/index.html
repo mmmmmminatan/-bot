@@ -25,7 +25,7 @@ function layout(){
  wheel.style.background='conic-gradient(from -'+(seg/2)+'deg,'+stops.join(',')+')';
  const r=size*.405;$('numbers').innerHTML='';
  order.forEach((n,i)=>{
-  const a=(-90+(i+.5)*seg)*Math.PI/180,el=document.createElement('span');
+  const a=(-90+i*seg)*Math.PI/180,el=document.createElement('span');
   el.textContent=n;el.style.left=(size/2+Math.cos(a)*r)+'px';el.style.top=(size/2+Math.sin(a)*r)+'px';
   $('numbers').appendChild(el);
  });
@@ -49,8 +49,9 @@ $('spin').addEventListener('click',()=>{
  if(!Number.isFinite(stake)||stake<1||stake>score){$('result').textContent='ベット額を1〜所持ポイント以内で入力してね';return}
  score-=stake;busy=true;paint();$('result').textContent='玉が転がっています…';
  const n=Math.floor(Math.random()*37),i=order.indexOf(n),seg=360/37;
- const target=((360-(i+.5)*seg)%360+360)%360;
- rotation+=Math.ceil((rotation+7*360-target)/360)*360-target+rotation%360;
+ const current=rotation%360;
+ const delta=(360-(i*seg+current)%360)%360;
+ rotation+=7*360+delta;
  const wheel=$('wheel'),size=wheel.clientWidth,outer=size*.435,inner=size*.315,ball=$('ball');
  wheel.style.transform='rotate('+rotation+'deg)';
  const start='translate(-50%,-50%) rotate(0deg) translateY(-'+outer+'px)';

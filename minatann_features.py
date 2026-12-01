@@ -5362,70 +5362,60 @@ def register_minatann_features(bot):
             poll = poll_data.get(poll_id)
             if not poll:
                 return
-    
+
             counts = poll_counts(poll)
             total_votes = sum(counts)
-    
+
             mode_label = "1人1票" if poll.get("mode") == "single" else "複数選択"
             if poll.get("ended"):
                 footer = "投票は終了しました。"
             else:
                 expires = datetime.fromisoformat(poll["expires_at"])
                 footer = f"方式：{mode_label}　/　終了：{discord.utils.format_dt(expires, style='R')}"
-    
-            # 題名を独立させ、各選択肢を個別の枠で表示する。
-            self.add_item(
-                discord.ui.Container(
-                    discord.ui.TextDisplay(f"# {poll.get('title', '投票')}"),
-                    discord.ui.TextDisplay("回答を選択"),
-                )
-            )
-    
+
+            # 投票全体を1つのコンテナにまとめ、各項目を横線で区切る。
+            components = [
+                discord.ui.TextDisplay(f"# {poll.get('title', '投票')}"),
+                discord.ui.TextDisplay("回答を選択"),
+                discord.ui.Separator(),
+            ]
+
             for index, option in enumerate(poll.get("options", [])[:15]):
                 count = counts[index]
                 percent = round(count / total_votes * 100) if total_votes else 0
-                # 割合を10段階のバーで左から表示する。
                 filled_blocks = min(10, max(0, round(percent / 10)))
                 progress_bar = "🟩" * filled_blocks + "⬜" * (10 - filled_blocks)
                 line = (
-                    f"**{index + 1}. {discord.utils.escape_markdown(option)}**\n"
-                    f"**{percent}%**　・　**{count}票**\n"
+                    f"**{index + 1}. {discord.utils.escape_markdown(option)}**\\n"
+                    f"**{percent}%**　・　**{count}票**\\n"
                     f"{progress_bar}"
                 )
-                # 100%の項目は枠のアクセントも緑色にする。
-                row_color = discord.Color.green() if total_votes > 0 and count == total_votes else None
-                self.add_item(
-                    discord.ui.Container(
-                        discord.ui.Section(
-                            discord.ui.TextDisplay(line),
-                            accessory=PollOptionButton(
-                                poll_id,
-                                index,
-                                disabled=disabled or poll.get("ended", False),
-                            ),
+                components.append(
+                    discord.ui.Section(
+                        discord.ui.TextDisplay(line),
+                        accessory=PollOptionButton(
+                            poll_id,
+                            index,
+                            disabled=disabled or poll.get("ended", False),
                         ),
-                        accent_color=row_color,
                     )
                 )
-    
+                components.append(discord.ui.Separator())
+
             if poll.get("allow_add", False):
                 can_add = not disabled and not poll.get("ended", False) and len(poll.get("options", [])) < 15
-                self.add_item(
-                    discord.ui.Container(
-                        discord.ui.Section(
-                            discord.ui.TextDisplay("選択肢を追加できます"),
-                            accessory=PollAddOptionButton(poll_id, disabled=not can_add),
-                        )
-                    )
-                )
+                components.extend([
+                    discord.ui.Section(
+                        discord.ui.TextDisplay("選択肢を追加できます"),
+                        accessory=PollAddOptionButton(poll_id, disabled=not can_add),
+                    ),
+                    discord.ui.Separator(),
+                ])
 
-            self.add_item(
-                discord.ui.Container(
-                    discord.ui.TextDisplay(f"-# {footer}")
-                )
-            )
-    
-    
+            components.append(discord.ui.TextDisplay(f"-# {footer}"))
+            self.add_item(discord.ui.Container(*components))
+
+
     def build_poll_view(poll_id: str, disabled=False):
         return PollPanelView(poll_id, disabled=disabled)
     

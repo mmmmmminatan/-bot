@@ -302,9 +302,7 @@ class VoteOptionsModal(discord.ui.Modal):
 
 
 def setup_vote_feature(bot):
-    group = app_commands.Group(name="vote", description="投票を作成する")
-
-    @group.command(name="create", description="投票を作成する")
+    @app_commands.command(name="vote", description="投票を作成する")
     @app_commands.describe(
         title="投票タイトル",
         item_count="最初に用意する選択肢の数（2〜25）",
@@ -323,8 +321,8 @@ def setup_vote_feature(bot):
         item_count: app_commands.Range[int, 2, 25],
         mode: app_commands.Choice[str],
         allow_add: bool,
+        max_add_per_user: app_commands.Range[int, 1, 25],
         duration: str,
-        max_add_per_user: app_commands.Range[int, 1, 25] = 1,
     ):
         if interaction.guild_id is None:
             await interaction.response.send_message("サーバー内で使ってね。", ephemeral=True)
@@ -337,7 +335,7 @@ def setup_vote_feature(bot):
             VoteOptionsModal(bot, title, item_count, mode.value, allow_add, max_add_per_user, seconds)
         )
 
-    bot.tree.add_command(group)
+    bot.tree.add_command(create_vote)
 
     async def restore_votes():
         global restored

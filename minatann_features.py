@@ -5551,6 +5551,7 @@ def register_minatann_features(bot):
             self.duration_seconds = duration_seconds
             self.options = list(options or [])
             self.start_index = start_index
+            self.allow_add = allow_add
     
             page_count = min(5, item_count - start_index)
             self.inputs = []

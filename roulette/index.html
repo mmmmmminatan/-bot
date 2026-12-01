@@ -28,7 +28,7 @@ function buildBoard(){
   const b=document.createElement('button');b.className='num '+(reds.has(num)?'red':'black');b.dataset.bet='straight:'+num;b.textContent=num;
   b.style.gridColumn=String(col+2);b.style.gridRow=String(row+1);board.appendChild(b);
  }
- for(let row=0;row<3;row++){const b=document.createElement('button');b.className='num colbet';b.dataset.bet='column:'+((2-row));b.textContent='2 to 1';b.style.gridRow=String(row+1);board.appendChild(b)}
+ for(let row=0;row<3;row++){const b=document.createElement('button');b.className='num colbet';b.dataset.bet='column:'+(3-row);b.textContent='2 to 1';b.style.gridRow=String(row+1);board.appendChild(b)}
 }
 function layoutWheel(){
  const wheel=$('wheel'),size=wheel.clientWidth,seg=360/37;

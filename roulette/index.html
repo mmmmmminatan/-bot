@@ -1,12 +1,71 @@
 <!doctype html>
-<html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="ja">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Roulette Lounge</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at top,#214637,#07130f 70%);color:#f8f2df;font:16px system-ui,sans-serif;min-height:100vh;padding:22px}main{max-width:850px;margin:auto}.head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}h1{color:#e6c477;font: bold clamp(27px,6vw,42px) Georgia;margin:8px 0}.tag{color:#d9bd78;border:1px solid #6c5730;border-radius:30px;padding:8px 13px}.layout{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:20px}.panel{background:#10251d;border:1px solid #3b5b48;border-radius:18px;padding:18px;box-shadow:0 12px 35px #0006}.wheelbox{display:grid;place-items:center;padding:16px 0;position:relative}.wheel{width:min(78vw,350px);aspect-ratio:1;border-radius:50%;border:9px solid #c69c4d;box-shadow:0 0 0 5px #63491f,0 12px 35px #0009;position:relative;background:conic-gradient(#16734c 0 9.73deg,#a91d2c 9.73deg 19.46deg,#17191a 19.46deg 29.19deg,#a91d2c 29.19deg 38.92deg,#17191a 38.92deg 48.65deg,#a91d2c 48.65deg 58.38deg,#17191a 58.38deg 68.11deg,#a91d2c 68.11deg 77.84deg,#17191a 77.84deg 87.57deg,#a91d2c 87.57deg 97.3deg,#17191a 97.3deg 107.03deg,#a91d2c 107.03deg 116.76deg,#17191a 116.76deg 126.49deg,#a91d2c 126.49deg 136.22deg,#17191a 136.22deg 145.95deg,#a91d2c 145.95deg 155.68deg,#17191a 155.68deg 165.41deg,#a91d2c 165.41deg 175.14deg,#17191a 175.14deg 184.87deg,#a91d2c 184.87deg 194.6deg,#17191a 194.6deg 204.33deg,#a91d2c 204.33deg 214.06deg,#17191a 214.06deg 223.79deg,#a91d2c 223.79deg 233.52deg,#17191a 233.52deg 243.25deg,#a91d2c 243.25deg 252.98deg,#17191a 252.98deg 262.71deg,#a91d2c 262.71deg 272.44deg,#17191a 272.44deg 282.17deg,#a91d2c 282.17deg 291.9deg,#17191a 291.9deg 301.63deg,#a91d2c 301.63deg 311.36deg,#17191a 311.36deg 321.09deg,#a91d2c 321.09deg 330.82deg,#17191a 330.82deg 340.55deg,#a91d2c 340.55deg 350.28deg,#17191a 350.28deg 360deg);transition:transform 4s cubic-bezier(.12,.75,.12,1)}.wheel:after{content:"";position:absolute;inset:36%;border-radius:50%;background:radial-gradient(circle,#f1d58b,#9d7130 35%,#11271d 37%);border:5px solid #d6b35f}.pointer{position:absolute;top:0;z-index:3;color:#ffe5a0;font-size:28px;text-shadow:0 2px 4px #000}.numbers{position:absolute;inset:0;z-index:2}.numbers span{position:absolute;font-size:11px;font-weight:900;color:white;text-shadow:0 1px 3px black;transform:translate(-50%,-50%)}button,select,input{font:inherit}button{border:0;border-radius:10px;padding:12px;background:#d9b866;color:#15241b;font-weight:800;cursor:pointer}button:disabled{opacity:.45;cursor:default}.spin{width:100%;font-size:18px;padding:15px}.choices{display:flex;gap:8px;flex-wrap:wrap}.choices button{flex:1;min-width:65px;background:#294638;color:white;border:1px solid #52715f}.choices button.active{background:#e2c16e;color:#18251d}.choices .red{background:#a91d2c}.choices .black{background:#17191a}.choices .green{background:#16734c}.label{color:#a9bdb0;font-size:13px;margin:14px 0 6px}.score{font-size:28px;color:#e6c477;font-weight:900}input,select{width:100%;padding:11px;border:1px solid #526c5c;border-radius:9px;background:#071811;color:white}.row{display:flex;gap:8px}.row input{flex:1;min-width:0}.row button{white-space:nowrap}.result{margin-top:14px;min-height:78px;background:#081811;border:1px solid #3c5a48;border-radius:12px;padding:13px;line-height:1.6}.result strong{font-size:22px;color:#e6c477}.history{display:flex;gap:6px;flex-wrap:wrap}.ball{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:bold}.note{font-size:12px;color:#9fb3a7;line-height:1.5;margin-top:14px}@media(max-width:700px){body{padding:14px}.layout{grid-template-columns:1fr}.panel{padding:15px}}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at top,#214637,#07130f 70%);color:#f8f2df;font:16px system-ui,sans-serif;min-height:100vh;padding:22px}main{max-width:850px;margin:auto}.head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}h1{color:#e6c477;font:bold clamp(27px,6vw,42px) Georgia;margin:8px 0}.tag{color:#d9bd78;border:1px solid #6c5730;border-radius:30px;padding:8px 13px}.layout{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:20px}.panel{background:#10251d;border:1px solid #3b5b48;border-radius:18px;padding:18px;box-shadow:0 12px 35px #0006}.wheelbox{display:grid;place-items:center;padding:20px 0;position:relative}.wheel{width:min(78vw,350px);aspect-ratio:1;border-radius:50%;border:9px solid #c69c4d;box-shadow:0 0 0 5px #63491f,0 12px 35px #0009;position:relative;transition:transform 4.2s cubic-bezier(.12,.75,.12,1);background:#111}.wheel:before{content:"";position:absolute;inset:0;border-radius:50%;border:3px solid #e7c979;pointer-events:none}.wheel:after{content:"";position:absolute;inset:35%;border-radius:50%;background:radial-gradient(circle,#f1d58b,#9d7130 35%,#11271d 38%);border:5px solid #d6b35f;z-index:2}.numbers{position:absolute;inset:0;z-index:3;pointer-events:none}.numbers span{position:absolute;font-size:clamp(9px,2.5vw,12px);font-weight:900;color:white;text-shadow:0 1px 3px black;transform:translate(-50%,-50%);width:18px;text-align:center}.pointer{position:absolute;top:1px;z-index:5;color:#ffe5a0;font-size:27px;text-shadow:0 2px 4px #000}.ball{position:absolute;z-index:6;left:50%;top:50%;width:13px;height:13px;border-radius:50%;background:radial-gradient(circle at 32% 28%,#fff,#e9e7d9 45%,#9a988d 80%);box-shadow:0 2px 5px #000b;transform:translate(-50%,-50%);pointer-events:none}.spin{width:100%;font-size:18px;padding:15px}button,select,input{font:inherit}button{border:0;border-radius:10px;padding:12px;background:#d9b866;color:#15241b;font-weight:800;cursor:pointer}button:disabled{opacity:.45;cursor:default}.choices{display:flex;gap:8px;flex-wrap:wrap}.choices button{flex:1;min-width:65px;background:#294638;color:white;border:1px solid #52715f}.choices button.active{background:#e2c16e;color:#18251d}.choices .red{background:#a91d2c}.choices .black{background:#17191a}.choices .green{background:#16734c}.label{color:#a9bdb0;font-size:13px;margin:14px 0 6px}.score{font-size:28px;color:#e6c477;font-weight:900}input,select{width:100%;padding:11px;border:1px solid #526c5c;border-radius:9px;background:#071811;color:white}.row{display:flex;gap:8px}.row input{flex:1;min-width:0}.row button{white-space:nowrap}.result{margin-top:14px;min-height:78px;background:#081811;border:1px solid #3c5a48;border-radius:12px;padding:13px;line-height:1.6}.result strong{font-size:22px;color:#e6c477}.history{display:flex;gap:6px;flex-wrap:wrap}.history .ball-result{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:bold}.note{font-size:12px;color:#9fb3a7;line-height:1.5;margin-top:14px}@media(max-width:700px){body{padding:14px}.layout{grid-template-columns:1fr}.panel{padding:15px}}
 </style>
+</head>
+<body>
 <main><div class="head"><div><h1>ROULETTE LOUNGE</h1><div style="color:#a9bdb0;font-size:12px;letter-spacing:2px">EUROPEAN ROULETTE · DEMO POINTS</div></div><div class="tag">DEMO TABLE</div></div>
-<div class="layout"><section class="panel"><div class="wheelbox"><div class="pointer">▼</div><div class="wheel" id="wheel"><div class="numbers" id="numbers"></div></div></div><button class="spin" id="spin">SPIN THE WHEEL</button><div class="result" id="result">賭け方を選んでスピンしよう！</div><div class="note">※ゲーム内のデモポイントのみ。換金・購入はできません。</div></section>
+<div class="layout"><section class="panel"><div class="wheelbox"><div class="pointer">▼</div><div class="wheel" id="wheel"><div class="numbers" id="numbers"></div><div class="ball" id="ball"></div></div></div><button class="spin" id="spin">SPIN THE WHEEL</button><div class="result" id="result">賭け方を選んでスピンしよう！</div><div class="note">※ゲーム内のデモポイントのみ。換金・購入はできません。</div></section>
 <section class="panel"><h2 style="color:#e6c477;font:24px Georgia;margin:0 0 16px">PLACE YOUR BET</h2><div class="label">DEMO POINTS</div><div class="score" id="balance">10,000 pt</div><div class="label">BET TYPE</div><div class="choices" id="types"><button class="active" data-type="red">RED</button><button data-type="black">BLACK</button><button data-type="green">GREEN</button><button data-type="number">NUMBER</button></div><div id="numberBox" style="display:none"><div class="label">NUMBER 0–36</div><select id="number"></select></div><div class="label">BET AMOUNT</div><div class="row"><input id="amount" type="number" min="1" value="100"><button id="max">MAX</button></div><div class="note">配当：赤・黒 2倍 ／ 緑 36倍 ／ 数字 36倍</div><div class="label" style="margin-top:20px">RECENT RESULTS</div><div class="history" id="history">まだ結果はありません</div><button id="reset" style="width:100%;margin-top:18px;background:#294638;color:white;border:1px solid #52715f">RESET DEMO POINTS</button></section></div></main>
 <script>
-(()=>{const order=[0,32,15,19,4,21,2,25,17,34,6,27,13,36,11,30,8,23,10,5,24,16,33,1,20,14,31,9,22,18,29,7,28,12,35,3,26],reds=new Set([1,3,5,7,9,12,14,16,18,19,21,23,25,27,30,32,34,36]),$=id=>document.getElementById(id);let score=10000,betType='red',busy=false,rotation=0,history=[];for(let n=0;n<=36;n++)$('number').add(new Option(n,n));function layout(){let box=$('wheel').getBoundingClientRect(),r=box.width*.405;$('numbers').innerHTML='';order.forEach((n,i)=>{let a=(i*360/37-90)*Math.PI/180,s=document.createElement('span');s.textContent=n;s.style.left='calc(50% + '+Math.cos(a)*r+'px)';s.style.top='calc(50% + '+Math.sin(a)*r+'px)';$('numbers').appendChild(s)})}function paint(){$('balance').textContent=score.toLocaleString()+' pt';$('spin').disabled=busy||score<1}function showHistory(){$('history').innerHTML=history.length?'':'まだ結果はありません';history.forEach(n=>{let e=document.createElement('span');e.className='ball '+(n===0?'green':reds.has(n)?'red':'black');e.textContent=n;$('history').appendChild(e)})}window.addEventListener('resize',layout);layout();document.querySelectorAll('[data-type]').forEach(b=>b.addEventListener('click',()=>{betType=b.dataset.type;document.querySelectorAll('[data-type]').forEach(x=>x.classList.toggle('active',x===b));$('numberBox').style.display=betType==='number'?'block':'none'}));$('max').addEventListener('click',()=>$('amount').value=score);$('reset').addEventListener('click',()=>{if(busy)return;score=10000;history=[];showHistory();$('result').textContent='10,000 ptにリセットしました';paint()});$('spin').addEventListener('click',()=>{if(busy)return;let stake=Math.floor(Number($('amount').value));if(!Number.isFinite(stake)||stake<1||stake>score){$('result').textContent='ベット額を1〜所持ポイント以内で入力してね';return}score-=stake;busy=true;paint();$('result').textContent='ルーレット回転中…';let n=Math.floor(Math.random()*37),i=order.indexOf(n),seg=360/37,target=360-i*seg-seg/2;rotation+=2160+((target-rotation%360+360)%360);$('wheel').style.transform='rotate('+rotation+'deg)';setTimeout(()=>{let color=n===0?'green':reds.has(n)?'red':'black',win=betType==='number'?n===Number($('number').value):betType===color,mult=betType==='number'||betType==='green'?36:2,payout=win?stake*mult:0;score+=payout;$('result').innerHTML='結果：<strong>'+n+' · '+color.toUpperCase()+'</strong><br>'+(win?'的中！ 払戻 '+payout.toLocaleString()+' pt':'ハズレ… '+stake.toLocaleString()+' pt');history.unshift(n);history=history.slice(0,12);showHistory();busy=false;paint()},4100)});paint()})();
+(()=> {
+const order=[0,32,15,19,4,21,2,25,17,34,6,27,13,36,11,30,8,23,10,5,24,16,33,1,20,14,31,9,22,18,29,7,28,12,35,3,26];
+const reds=new Set([1,3,5,7,9,12,14,16,18,19,21,23,25,27,30,32,34,36]);
+const $=id=>document.getElementById(id);
+let score=10000,betType='red',busy=false,rotation=0,history=[];
+for(let n=0;n<=36;n++)$('number').add(new Option(n,n));
+function colorOf(n){return n===0?'#087447':reds.has(n)?'#b51f30':'#17191b'}
+function layout(){
+ const wheel=$('wheel'),size=wheel.clientWidth,seg=360/37;
+ const stops=order.map((n,i)=>colorOf(n)+' '+(i*seg)+'deg '+((i+1)*seg)+'deg');
+ wheel.style.background='conic-gradient(from -'+(seg/2)+'deg,'+stops.join(',')+')';
+ const r=size*.405;$('numbers').innerHTML='';
+ order.forEach((n,i)=>{
+  const a=(-90+(i+.5)*seg)*Math.PI/180,el=document.createElement('span');
+  el.textContent=n;el.style.left=(size/2+Math.cos(a)*r)+'px';el.style.top=(size/2+Math.sin(a)*r)+'px';
+  $('numbers').appendChild(el);
+ });
+}
+function paint(){$('balance').textContent=score.toLocaleString()+' pt';$('spin').disabled=busy||score<1}
+function showHistory(){
+ $('history').innerHTML='';
+ if(!history.length){$('history').textContent='まだ結果はありません';return}
+ history.forEach(n=>{let e=document.createElement('span');e.className='ball-result';e.style.background=colorOf(n);e.textContent=n;$('history').appendChild(e)});
+}
+window.addEventListener('resize',layout);layout();
+document.querySelectorAll('[data-type]').forEach(b=>b.addEventListener('click',()=>{
+ betType=b.dataset.type;document.querySelectorAll('[data-type]').forEach(x=>x.classList.toggle('active',x===b));
+ $('numberBox').style.display=betType==='number'?'block':'none';
+}));
+$('max').addEventListener('click',()=>$('amount').value=score);
+$('reset').addEventListener('click',()=>{if(busy)return;score=10000;history=[];showHistory();$('result').textContent='10,000 ptにリセットしました';paint()});
+$('spin').addEventListener('click',()=>{
+ if(busy)return;
+ const stake=Math.floor(Number($('amount').value));
+ if(!Number.isFinite(stake)||stake<1||stake>score){$('result').textContent='ベット額を1〜所持ポイント以内で入力してね';return}
+ score-=stake;busy=true;paint();$('result').textContent='玉が転がっています…';
+ const n=Math.floor(Math.random()*37),i=order.indexOf(n),seg=360/37;
+ const target=((360-(i+.5)*seg)%360+360)%360;
+ rotation+=Math.ceil((rotation+7*360-target)/360)*360-target+rotation%360;
+ const wheel=$('wheel'),size=wheel.clientWidth,outer=size*.435,inner=size*.315,ball=$('ball');
+ wheel.style.transform='rotate('+rotation+'deg)';
+ const start='translate(-50%,-50%) rotate(0deg) translateY(-'+outer+'px)';
+ const orbit='translate(-50%,-50%) rotate(2520deg) translateY(-'+outer+'px)';
+ const drop='translate(-50%,-50%) rotate(2520deg) translateY(-'+inner+'px)';
+ const anim=ball.animate([{transform:start,offset:0},{transform:orbit,offset:.82},{transform:drop,offset:1}],{duration:4200,easing:'cubic-bezier(.12,.75,.12,1)',fill:'forwards'});
+ setTimeout(()=>{
+  const color=n===0?'green':reds.has(n)?'red':'black';
+  const win=betType==='number'?n===Number($('number').value):betType===color;
+  const mult=betType==='number'||betType==='green'?36:2,payout=win?stake*mult:0;
+  score+=payout;$('result').innerHTML='結果：<strong>'+n+' · '+color.toUpperCase()+'</strong><br>'+(win?'的中！ 払戻 '+payout.toLocaleString()+' pt':'ハズレ… '+stake.toLocaleString()+' pt');
+  history.unshift(n);history=history.slice(0,12);showHistory();busy=false;paint();
+ },4250);
+});
+paint();
+})();
 </script>
+</body></html>

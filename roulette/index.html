@@ -4,7 +4,7 @@
 *{box-sizing:border-box}body{margin:0;background:#080808;color:#f8f2df;font:15px system-ui,sans-serif;padding:18px}main{max-width:1000px;margin:auto}.head{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px}h1{color:#e6c477;font:bold clamp(27px,5vw,40px) Georgia;margin:8px 0}.loginbtn{border:1px solid #c69c4d;background:#d9b866;color:#15241b;border-radius:30px;padding:8px 13px;font-weight:800}.tag{border:1px solid #6c5730;border-radius:30px;padding:8px 13px;color:#d9bd78}.panel{background:#10251d;border:1px solid #3b5b48;border-radius:18px;padding:16px;margin-top:16px;box-shadow:0 12px 35px #0005}.topgame{display:grid;grid-template-columns:minmax(220px,330px) 1fr;gap:18px;align-items:center}.wheelbox{position:relative;display:grid;place-items:center;padding:10px}.wheel{width:min(70vw,300px);aspect-ratio:1;border-radius:50%;position:relative;overflow:hidden;transition:transform 4.2s cubic-bezier(.12,.75,.12,1);background:radial-gradient(circle at 38% 32%,#a85b2b 0,#7a3c18 58%,#4a210f 82%,#2a1008 100%);box-shadow:0 0 0 4px #4a1e0c,0 0 0 9px #c9973e,0 0 0 14px #6a3014,0 14px 30px #000b}
 .wheel:before{content:"";position:absolute;inset:1.5%;border-radius:50%;border:7px solid #9b4b1c;box-shadow:inset 0 0 0 3px #5b270f,inset 0 0 0 7px #c18a37,inset 0 0 0 11px #54220d,0 0 0 3px #4b1d0b;z-index:5;pointer-events:none}
 .wheel:after{content:"";position:absolute;inset:29%;border-radius:50%;background:repeating-conic-gradient(from -5deg,#4a210f 0deg 1deg,transparent 1deg 45deg),radial-gradient(circle at 36% 30%,#b16a38 0,#82451f 55%,#4a210f 100%);border:7px solid #d6a64c;box-shadow:0 0 0 3px #6b3215,0 0 0 7px #e8c36a,0 0 0 11px #51220d,0 9px 18px #0009;z-index:3}
-.pockets{position:absolute;inset:0;border-radius:50%;z-index:1;background:conic-gradient(from -4.86deg,${order});-webkit-mask:radial-gradient(circle,transparent 0 43%,#000 44% 73%,transparent 74%);mask:radial-gradient(circle,transparent 0 43%,#000 44% 73%,transparent 74%)}
+.pockets{position:absolute;inset:0;border-radius:50%;z-index:1;background:conic-gradient(from -4.86deg,${order});-webkit-mask:radial-gradient(circle,transparent 0 42%,#000 43% 61%,transparent 62%);mask:radial-gradient(circle,transparent 0 43%,#000 44% 73%,transparent 74%)}
 .pockets:before{content:"";position:absolute;inset:0;border-radius:50%;background:repeating-conic-gradient(from -4.86deg,transparent 0deg 9.23deg,#e2b85d 9.23deg 9.72deg);-webkit-mask:radial-gradient(circle,transparent 0 43%,#000 44% 73%,transparent 74%);mask:radial-gradient(circle,transparent 0 43%,#000 44% 73%,transparent 74%)}
 .pockets:after{content:"";position:absolute;inset:43%;border-radius:50%;border:5px solid #e6bd62;box-shadow:0 0 0 3px #56250f,0 0 0 7px #c58c39}
 .numbers{position:absolute;inset:0;z-index:4;pointer-events:none}.numbers span{position:absolute;font-size:10px;font-weight:900;color:#fff;text-shadow:0 1px 3px #000;width:18px;text-align:center;transform:translate(-50%,-50%);white-space:nowrap}
@@ -67,8 +67,8 @@ function layoutWheel(){
  order.forEach((n,i)=>{
   const angle=(-90+i*seg)*Math.PI/180,el=document.createElement('span');
   el.textContent=n;
-  el.style.left=(size/2+Math.cos(angle)*size*.585)+'px';
-  el.style.top=(size/2+Math.sin(angle)*size*.585)+'px';
+  el.style.left=(size/2+Math.cos(angle)*size*.365)+'px';
+  el.style.top=(size/2+Math.sin(angle)*size*.365)+'px';
   el.style.transform='translate(-50%,-50%) rotate('+(i*seg)+'deg)';
   $('numbers').appendChild(el);
  });
@@ -104,7 +104,7 @@ $('spin').addEventListener('click',()=>{
  if(!loggedIn){$('result').textContent='先にDiscordでログインしてね';return}if(busy||!bets.length)return;busy=true;paint();$('result').textContent='ボールが回転中…';
  const n=Math.floor(Math.random()*37),i=order.indexOf(n),seg=360/37,wheel=$('wheel'),size=wheel.clientWidth;
  const current=((rotation%360)+360)%360,delta=((-(i*seg)-current)%360+360)%360;rotation+=7*360+delta;wheel.style.transform='rotate('+rotation+'deg)';
- const ball=$('ball'),cx=size/2,cy=size/2,outer=size*.49,inner=size*.43,frames=[];
+ const ball=$('ball'),cx=size/2,cy=size/2,outer=size*.34,inner=size*.245,frames=[];
  // ボールは盤面内の単一レイヤーで動き、最後は当選ポケットの中心に止まる。
  const targetAngle=-90+i*seg;
  for(let step=0;step<=120;step++){const t=step/120,angle=(-90-7*360*t+(targetAngle+90+7*360)*Math.pow(t,3))*Math.PI/180,r=t<.78?outer:outer-(outer-inner)*((t-.78)/.22);frames.push({left:(cx+Math.cos(angle)*r-6.5)+'px',top:(cy+Math.sin(angle)*r-6.5)+'px',offset:t})}

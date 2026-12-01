@@ -67,8 +67,8 @@ function layoutWheel(){
  order.forEach((n,i)=>{
   const angle=(-90+i*seg)*Math.PI/180,el=document.createElement('span');
   el.textContent=n;
-  el.style.left=(size/2+Math.cos(angle)*size*.335)+'px';
-  el.style.top=(size/2+Math.sin(angle)*size*.335)+'px';
+  el.style.left=(size/2+Math.cos(angle)*size*.585)+'px';
+  el.style.top=(size/2+Math.sin(angle)*size*.585)+'px';
   el.style.transform='translate(-50%,-50%) rotate('+(i*seg)+'deg)';
   $('numbers').appendChild(el);
  });
@@ -104,7 +104,7 @@ $('spin').addEventListener('click',()=>{
  if(!loggedIn){$('result').textContent='先にDiscordでログインしてね';return}if(busy||!bets.length)return;busy=true;paint();$('result').textContent='ボールが回転中…';
  const n=Math.floor(Math.random()*37),i=order.indexOf(n),seg=360/37,wheel=$('wheel'),size=wheel.clientWidth;
  const current=((rotation%360)+360)%360,delta=((-(i*seg)-current)%360+360)%360;rotation+=7*360+delta;wheel.style.transform='rotate('+rotation+'deg)';
- const ball=$('ball'),cx=size/2,cy=size/2,outer=size*.465,inner=size*.335,frames=[];
+ const ball=$('ball'),cx=size/2,cy=size/2,outer=size*.69,inner=size*.585,frames=[];
  // ボールは盤面内の単一レイヤーで動き、最後は当選ポケットの中心に止まる。
  const targetAngle=-90+i*seg;
  for(let step=0;step<=120;step++){const t=step/120,angle=(-90-7*360*t+(targetAngle+90+7*360)*Math.pow(t,3))*Math.PI/180,r=t<.78?outer:outer-(outer-inner)*((t-.78)/.22);frames.push({left:(cx+Math.cos(angle)*r-6.5)+'px',top:(cy+Math.sin(angle)*r-6.5)+'px',offset:t})}

@@ -224,13 +224,13 @@ class VoteView(discord.ui.View):
             )
             select.callback = self.cast
             self.add_item(select)
-        add_button = discord.ui.Button(
-            label="選択肢を追加", emoji="➕", style=discord.ButtonStyle.secondary,
-            custom_id=f"vote:add:{vid}", disabled=disabled or not data.get("allow_add"),
-            row=1,
-        )
-        add_button.callback = self.add_option
-        self.add_item(add_button)
+        if data.get("allow_add"):
+            add_button = discord.ui.Button(
+                label="選択肢を追加", emoji="➕", style=discord.ButtonStyle.secondary,
+                custom_id=f"vote:add:{vid}", disabled=disabled, row=1,
+            )
+            add_button.callback = self.add_option
+            self.add_item(add_button)
 
     async def cast(self, interaction):
         data = votes.get(self.vid)

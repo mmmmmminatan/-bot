@@ -5386,8 +5386,8 @@ def register_minatann_features(bot):
                 filled_blocks = min(10, max(0, round(percent / 10)))
                 progress_bar = "🟩" * filled_blocks + "⬜" * (10 - filled_blocks)
                 line = (
-                    f"**{index + 1}. {discord.utils.escape_markdown(option)}**\\n"
-                    f"**{percent}%**　・　**{count}票**\\n"
+                    f"**{index + 1}. {discord.utils.escape_markdown(option)}**\n"
+                    f"**{percent}%**　・　**{count}票**\n"
                     f"{progress_bar}"
                 )
                 components.append(

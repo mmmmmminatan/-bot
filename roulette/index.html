@@ -66,9 +66,9 @@ $('spin').addEventListener('click',()=>{
  if(busy||!bets.length)return;busy=true;paint();$('result').textContent='ボールが回転中…';
  const n=Math.floor(Math.random()*37),i=order.indexOf(n),seg=360/37,wheel=$('wheel'),size=wheel.clientWidth;
  const current=((rotation%360)+360)%360,delta=((-(i*seg)-current)%360+360)%360;rotation+=7*360+delta;wheel.style.transform='rotate('+rotation+'deg)';
- const box=wheel.getBoundingClientRect(),ball=$('ball'),cx=box.left+window.scrollX+size/2,cy=box.top+window.scrollY+size/2,outer=size*.44,inner=size*.345,frames=[];
+ const ball=$('ball'),cx=wheel.offsetLeft+size/2,cy=wheel.offsetTop+size/2,outer=size*.44,inner=size*.345,frames=[];
  for(let step=0;step<=72;step++){const t=step/72,angle=(-90-8*360*t)*Math.PI/180,r=t<.78?outer:outer-(outer-inner)*((t-.78)/.22);frames.push({left:(cx+Math.cos(angle)*r-6)+'px',top:(cy+Math.sin(angle)*r-6)+'px',offset:t})}
- ball.style.position='absolute';ball.style.left=(cx-6)+'px';ball.style.top=(cy-outer-6)+'px';ball.animate(frames,{duration:4200,easing:'cubic-bezier(.12,.75,.12,1)',fill:'forwards'});
+ ball.getAnimations().forEach(a=>a.cancel());ball.style.left=(cx-6)+'px';ball.style.top=(cy-outer-6)+'px';ball.animate(frames,{duration:4200,easing:'cubic-bezier(.12,.75,.12,1)',fill:'forwards'});
  setTimeout(()=>{const result=payoutFor(n);score+=result.total;$('result').innerHTML='出目：<strong>'+n+' · '+(n===0?'GREEN':reds.has(n)?'RED':'BLACK')+'</strong><br>'+(result.total?'払戻 '+result.total.toLocaleString()+' pt（'+result.lines.join(' / ')+'）':'今回はハズレ');history.unshift(n);history=history.slice(0,12);showHistory();bets=[];busy=false;paint()},4250);
 });
 paint();

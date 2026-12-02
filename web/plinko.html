@@ -172,19 +172,14 @@ button:disabled{opacity:.55;cursor:wait}
    return {csrf,started};
   })();
 
-  try{
-   // 落下アニメーションとサーバーへの受付を並行し、着地した瞬間に画面へ反映する。
-   const animation=animate(path,pocket,visual);
-   const accepted=await Promise.all([animation,startRequest]).then(values=>values[1]);
-
-   // 倍率ポケットに入った瞬間、玉数と残高を先に更新する。
+  const animationDone=animate(path,pocket,visual).then(()=>{
+   // ポケットに入った瞬間に盤面から消し、払い戻しを画面へ反映。
    visual.ball.remove();visual.shine.remove();
    activeBalls.delete(visual);
    completed++;
    displayedBalance+=payout;
    $('balance').textContent=String.fromCharCode(36)+displayedBalance.toLocaleString('ja-JP');
    updateQueue();
-
    const slot=document.querySelectorAll('#slots .slot')[pocket];
    if(slot){
     slot.querySelector('rect').setAttribute('stroke','#fff');
@@ -200,6 +195,10 @@ button:disabled{opacity:.55;cursor:wait}
    $('history').prepend(chip);
    while($('history').children.length>12)$('history').lastElementChild.remove();
    $('result').innerHTML='<div class="mult">'+multiplier+'x</div><div>投入 $'+stake.toLocaleString('ja-JP')+' · 払い戻し $'+payout.toLocaleString('ja-JP')+'</div><div class="hint">完了 '+completed+'球 · 収支 '+sign+Number(netChange).toLocaleString('ja-JP')+'</div>';
+  });
+  try{
+   // アニメーションと受付通信を完全に並行。着地表示は通信完了を待たない。
+   const accepted=await Promise.all([animationDone,startRequest]).then(values=>values[1]);
 
    // 保存処理は着地後に裏で行う。通信待ちで玉や残高表示を止めない。
    let settled=false,lastError=null;
@@ -218,7 +217,8 @@ button:disabled{opacity:.55;cursor:wait}
     throw (lastError||new Error('払い戻しの保存に失敗したよ。'));
    }
   }catch(e){
-   // 受付前に失敗した場合は仮表示を取り消し、サーバー残高に合わせる。
+   await animationDone.catch(()=>{});
+   // 受付前に失敗した場合は仮表示をサーバー残高へ戻す。
    if(activeBalls.has(visual)){
     await Promise.resolve();
     visual.ball.remove();visual.shine.remove();

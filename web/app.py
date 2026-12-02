@@ -180,24 +180,29 @@ def api_presence():
     if not DATABASE_URL:
         return jsonify({"error": "database_unavailable"}), 503
     user = session.get("user")
-    visitor_id = presence_visitor_id(user)
     try:
         ensure_presence_table()
         with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
             with connection.cursor() as cursor:
+                # Only Discord-authenticated visitors are registered as online.
+                if user:
+                    visitor_id = "discord:" + str(user["id"])
+                    cursor.execute("""
+                        INSERT INTO web_presence
+                            (visitor_id, user_id, username, display_name, avatar, authenticated, last_seen)
+                        VALUES (%s, %s, %s, %s, %s, TRUE, NOW())
+                        ON CONFLICT (visitor_id) DO UPDATE SET
+                            user_id = EXCLUDED.user_id, username = EXCLUDED.username,
+                            display_name = EXCLUDED.display_name, avatar = EXCLUDED.avatar,
+                            authenticated = TRUE, last_seen = NOW()
+                    """, (visitor_id, user["id"], user.get("username"),
+                          user.get("display_name") or user.get("username") or "Discord User",
+                          user.get("avatar")))
                 cursor.execute("""
-                    INSERT INTO web_presence
-                        (visitor_id, user_id, username, display_name, avatar, authenticated, last_seen)
-                    VALUES (%s, %s, %s, %s, %s, %s, NOW())
-                    ON CONFLICT (visitor_id) DO UPDATE SET
-                        user_id = EXCLUDED.user_id, username = EXCLUDED.username,
-                        display_name = EXCLUDED.display_name, avatar = EXCLUDED.avatar,
-                        authenticated = EXCLUDED.authenticated, last_seen = NOW()
-                """, (visitor_id, user.get("id") if user else None,
-                      user.get("username") if user else None,
-                      (user.get("display_name") or user.get("username")) if user else "ゲスト",
-                      user.get("avatar") if user else None, bool(user)))
-                cursor.execute("SELECT COUNT(*) FROM web_presence WHERE last_seen >= NOW() - (%s * INTERVAL '1 second')", (PRESENCE_ACTIVE_SECONDS,))
+                    SELECT COUNT(*) FROM web_presence
+                    WHERE authenticated = TRUE
+                      AND last_seen >= NOW() - (%s * INTERVAL '1 second')
+                """, (PRESENCE_ACTIVE_SECONDS,))
                 online = cursor.fetchone()[0]
         return jsonify({"online": online})
     except Exception:
@@ -218,7 +223,8 @@ def api_presence_users():
                 cursor.execute("""
                     SELECT display_name, username, avatar, authenticated
                     FROM web_presence
-                    WHERE last_seen >= NOW() - (%s * INTERVAL '1 second')
+                    WHERE authenticated = TRUE
+                      AND last_seen >= NOW() - (%s * INTERVAL '1 second')
                     ORDER BY last_seen DESC
                 """, (PRESENCE_ACTIVE_SECONDS,))
                 rows = cursor.fetchall()

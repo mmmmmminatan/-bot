@@ -17,6 +17,7 @@ Add these environment variables to that Web Service:
 - `DISCORD_REDIRECT_URI`: `https://YOUR-WEB-SERVICE.onrender.com/callback`
 - `DATABASE_URL`: the same Neon connection string used by the Mbot service
 - `BALANCE_DATA_KEY`: `balances.json` (optional; this is the default)
+- `OWNER_DISCORD_ID`: the Discord user ID allowed to view the online-user list
 - `COOKIE_SECURE`: `true` (default)
 
 In the Discord Developer Portal, add the exact `DISCORD_REDIRECT_URI` to OAuth2 Redirects. The only requested scope is `identify`.

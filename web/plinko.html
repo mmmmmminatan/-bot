@@ -142,18 +142,21 @@ button:disabled{opacity:.55;cursor:wait}
   if(!Number.isSafeInteger(stake)||stake<1||stake>1000000){$('result').innerHTML='<div class="hint">1〜1,000,000で入力してね。</div>';return}
   pending++;
   const visual=spawnBall();
-  $('drop').textContent='連続落下中…';
+  const path=Array.from({length:16},()=>Math.random()<.5?0:1);
+  const pocket=path.reduce((sum,step)=>sum+step,0);
+  // ボタンを押した瞬間に、この玉専用の経路で落下開始。通信完了は待たない。
+  const animation=animate(path,pocket,visual);
+  $('drop').textContent='落下中…';
   $('queue').textContent='盤面上の玉：'+pending+'球';
+  $('result').innerHTML='<div class="hint">玉が落下中…</div>';
   try{
    const csrf=await csrfTokenPromise;
-   const response=await fetch('/api/plinko/batch',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':csrf},body:JSON.stringify({stake,count:1})});
+   const response=await fetch('/api/plinko/batch',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':csrf},body:JSON.stringify({stake,count:1,path})});
    const data=await response.json();
    if(!response.ok)throw new Error(data.message||'プレイできませんでした');
    const resultBall=data.balls[0];
    const slot=document.querySelectorAll('#slots .slot')[resultBall.pocket];
    if(slot){slot.querySelector('rect').setAttribute('stroke','#fff');slot.querySelector('rect').setAttribute('stroke-width','4');setTimeout(()=>{slot.querySelector('rect').removeAttribute('stroke');slot.querySelector('rect').removeAttribute('stroke-width')},1600)}
-   const animation=animate(resultBall.path,resultBall.pocket,visual);
-   $('result').innerHTML='<div class="hint">玉が盤面を移動中…</div>';
    await animation;
    completed++;
    const sign=resultBall.payout-stake>=0?'+':'';
@@ -163,7 +166,7 @@ button:disabled{opacity:.55;cursor:wait}
    while($('history').children.length>12)$('history').lastElementChild.remove();
    $('result').innerHTML='<div class="mult">'+resultBall.multiplier+'x</div><div>投入 $'+stake.toLocaleString('ja-JP')+' · 払い戻し $'+Number(resultBall.payout).toLocaleString('ja-JP')+'</div><div class="hint">完了 '+completed+'球 · 収支 '+sign+Number(resultBall.payout-stake).toLocaleString('ja-JP')+'</div>';
   }catch(e){
-   if(typeof visual!=='undefined'){visual.ball.remove();visual.shine.remove()}
+   visual.ball.remove();visual.shine.remove();
    $('result').innerHTML='<div class="hint">'+String(e.message).replace(/[<>&"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]))+'</div>';
    if(e.message.includes('連携'))setTimeout(()=>location.href='/login',800);
   }finally{
@@ -173,6 +176,7 @@ button:disabled{opacity:.55;cursor:wait}
    if(pending===0)await refreshBalance();
   }
  }
+
  let holdTimer=null;
  function stopHolding(){if(holdTimer!==null){clearInterval(holdTimer);holdTimer=null}}
  $('drop').addEventListener('pointerdown',event=>{

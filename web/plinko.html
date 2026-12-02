@@ -145,7 +145,7 @@ button:disabled{opacity:.55;cursor:wait}
     const from=points[points.length-1],toX=center+(pocket-8)*spacing,start=performance.now(),duration=180;
     function settle(now){
      const t=Math.min(1,(now-start)/duration),ease=t*t*(3-2*t);
-     move(from[0]+(toX-from[0])*ease,from[1]+(700-from[1])*t*t);
+     move(from[0]+(toX-from[0])*ease,from[1]+(747-from[1])*t*t);
      if(t<1)requestAnimationFrame(settle);else{ball.remove();shine.remove();resolve()}
     }
     requestAnimationFrame(settle);

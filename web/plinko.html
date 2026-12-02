@@ -65,6 +65,7 @@ button:disabled{opacity:.5;cursor:wait}
    if(!d.authenticated){location.href='/login';throw new Error('ログインしてね')}
    if(d.error) throw new Error('$を読み込めませんでした');
    balance=Number(d.balance);
+    balance=Number(data.balance);
    $('balance').textContent='$'+balance.toLocaleString('ja-JP');
    return d.csrf_token;
  });

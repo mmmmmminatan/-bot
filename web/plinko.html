@@ -97,31 +97,45 @@ button:disabled{opacity:.55;cursor:wait}
   const shine=document.createElementNS('http://www.w3.org/2000/svg','circle');
   shine.setAttribute('r','2');shine.setAttribute('fill','#ffd8d2');shine.setAttribute('opacity','.9');
   board.appendChild(ball);board.appendChild(shine);
-  function move(x,y){ball.setAttribute('cx',x);ball.setAttribute('cy',y);shine.setAttribute('cx',x-2.2);shine.setAttribute('cy',y-2.4)}
-  move(center,8);
-  // API応答を待たず、クリック直後に盤面へ玉を出す
-  const start=performance.now(),duration=120;
-  function intro(now){
-   const t=Math.min(1,(now-start)/duration),ease=t*t*(3-2*t);
-   move(center,8+(top-8)*ease);
-   if(t<1)requestAnimationFrame(intro);
+  let x=center,y=8,progress=0,raf=0,stopped=false;
+  const start=performance.now();
+  function move(nx,ny){x=nx;y=ny;ball.setAttribute('cx',x);ball.setAttribute('cy',y);shine.setAttribute('cx',x-2.2);shine.setAttribute('cy',y-2.4)}
+  function fall(now){
+   if(stopped)return;
+   // サーバーの応答待ちでも玉を止めず、先に盤面を落下させる
+   progress=Math.min(rows-1,(now-start)/115);
+   const row=Math.floor(progress),t=progress-row;
+   const drift=Math.sin(progress*1.65)*spacing*.42;
+   move(center+drift,top+progress*rowGap);
+   raf=requestAnimationFrame(fall);
   }
-  requestAnimationFrame(intro);
-  return {ball,shine,move};
+  move(center,8);
+  raf=requestAnimationFrame(fall);
+  return {ball,shine,move,stop(){
+   stopped=true;cancelAnimationFrame(raf);
+   return {x,y,row:Math.max(0,Math.min(rows-1,Math.floor(progress)))};
+  }};
  }
  function animate(path,pocket,visual){
   return new Promise(resolve=>{
    const {ball,shine,move}=visual;
+   const current=visual.stop();
+   const points=[[current.x,current.y]];
    let totalRights=0;
-   const points=[[center,top]];
+   const startRow=current.row;
    for(let i=0;i<path.length;i++){
     totalRights+=path[i];
     const row=i+2;
+    if(row<=startRow)continue;
     const x=center-(row*spacing)/2+totalRights*spacing;
-    points.push([x,top+i*rowGap]);
+    points.push([x,top+(row-2)*rowGap]);
+   }
+   // 先行落下中の位置から抽選済みの経路へ自然につなぐ
+   if(points.length===1){
+    points.push([center+(pocket-8)*spacing,top+rows*rowGap]);
    }
    function finish(){
-    const from=points[points.length-1],toX=169+pocket*44+18,start=performance.now(),duration=170;
+    const from=points[points.length-1],toX=169+pocket*44+18,start=performance.now(),duration=160;
     function settle(now){
      const t=Math.min(1,(now-start)/duration),ease=t*t*(3-2*t);
      move(from[0]+(toX-from[0])*ease,from[1]+(700-from[1])*t*t);
@@ -131,11 +145,11 @@ button:disabled{opacity:.55;cursor:wait}
    }
    function segment(k){
     if(k>=points.length-1){finish();return}
-    const from=points[k],to=points[k+1],start=performance.now(),duration=92;
+    const from=points[k],to=points[k+1],start=performance.now(),duration=70;
     function frame(now){
      const t=Math.min(1,(now-start)/duration),ease=t*t*(3-2*t);
-     const bounce=t>.78?Math.sin(((t-.78)/.22)*Math.PI)*1.8:0;
-     move(from[0]+(to[0]-from[0])*ease+Math.sin(t*Math.PI)*(k%2?-1:1)*1.1,from[1]+(to[1]-from[1])*t-bounce);
+     const bounce=t>.8?Math.sin(((t-.8)/.2)*Math.PI)*1.2:0;
+     move(from[0]+(to[0]-from[0])*ease+Math.sin(t*Math.PI)*(k%2?-1:1)*.7,from[1]+(to[1]-from[1])*t-bounce);
      if(t<1)requestAnimationFrame(frame);else segment(k+1);
     }
     requestAnimationFrame(frame);

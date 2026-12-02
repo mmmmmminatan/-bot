@@ -5311,6 +5311,28 @@ async def setting_info_command(interaction: discord.Interaction):
 
 WEB_BALANCE_LOCK = RLock()
 
+# 直近5分以内にアクセスがあったブラウザーセッションをオンラインとして数える。
+WEB_PRESENCE_LOCK = RLock()
+WEB_PRESENCE_SESSIONS = {}
+WEB_PRESENCE_WINDOW_SECONDS = 300
+
+
+def web_update_presence():
+    presence_id = session.get("web_presence_id")
+    if not presence_id:
+        presence_id = secrets.token_urlsafe(24)
+        session["web_presence_id"] = presence_id
+    now = datetime.now(timezone.utc).timestamp()
+    cutoff = now - WEB_PRESENCE_WINDOW_SECONDS
+    with WEB_PRESENCE_LOCK:
+        expired = [key for key, seen_at in WEB_PRESENCE_SESSIONS.items() if seen_at < cutoff]
+        for key in expired:
+            WEB_PRESENCE_SESSIONS.pop(key, None)
+        WEB_PRESENCE_SESSIONS[presence_id] = now
+        return len(WEB_PRESENCE_SESSIONS)
+
+
+
 app = Flask(__name__)
 app.secret_key = os.environ.get("WEB_SESSION_SECRET", "")
 app.config.update(
@@ -5685,6 +5707,11 @@ def web_callback():
     except (HTTPError, URLError, KeyError, ValueError, TimeoutError):
         app.logger.exception("Discord OAuth callback failed")
         return "Discord認証に失敗しました。もう一度ログインしてください。", 502
+
+
+@app.route("/api/presence", methods=["POST"])
+def web_api_presence():
+    return jsonify({"online": web_update_presence()})
 
 
 @app.route("/api/me")

@@ -23,7 +23,7 @@ DATABASE_URL = os.environ["DATABASE_URL"]
 
 @app.after_request
 def add_cors_headers(response):
-    origin = os.environ.get("FRONTEND_URL", "https://roulette-lounge.onrender.com").rstrip("/")
+    origin = os.environ.get("FRONTEND_URL", "https://roulette-casino-v2.onrender.com").rstrip("/")
     if request.headers.get("Origin") == origin:
         response.headers["Access-Control-Allow-Origin"] = origin
         response.headers["Access-Control-Allow-Credentials"] = "true"
@@ -97,7 +97,7 @@ def auth_callback():
     session.permanent = True
     session["discord_user_id"] = str(discord_user["id"])
     session["discord_username"] = discord_user.get("global_name") or discord_user.get("username", "Discord user")
-    return redirect(os.environ.get("FRONTEND_URL", "https://roulette-lounge.onrender.com"))
+    return redirect(os.environ.get("FRONTEND_URL", "https://roulette-casino-v2.onrender.com"))
 
 @app.get("/api/me")
 def api_me():
@@ -136,7 +136,7 @@ def api_balance():
 
 @app.post("/api/balance/adjust")
 def api_balance_adjust():
-    allowed_origin = os.environ.get("FRONTEND_URL", "https://roulette-lounge.onrender.com").rstrip("/")
+    allowed_origin = os.environ.get("FRONTEND_URL", "https://roulette-casino-v2.onrender.com").rstrip("/")
     if request.headers.get("Origin") != allowed_origin:
         return jsonify({"error": "Invalid request origin"}), 403
 

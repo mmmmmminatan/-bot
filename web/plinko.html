@@ -44,7 +44,7 @@ button:disabled{opacity:.55;cursor:wait}
 <section class="panel">
 <div class="top"><div><div class="label">YOUR BALANCE</div><div class="balance" id="balance">読み込み中…</div></div><div class="label">15 ROWS · 17 POCKETS</div></div>
 <div class="board">
-<svg id="board" viewBox="0 0 600 470" role="img" aria-label="上段を省略した15段の釘と落下する玉">
+<svg id="board" viewBox="0 0 660 470" role="img" aria-label="上段を省略した15段の釘と落下する玉">
 <g class="pegs" id="pegs"></g>
 </svg>
 <div class="slots" id="slots"></div>
@@ -60,7 +60,7 @@ button:disabled{opacity:.55;cursor:wait}
 (() => {
  const $=id=>document.getElementById(id);
  const multipliers=[16,9,2,1.4,1.4,1.2,1.1,1,0.5,1,1.1,1.2,1.4,1.4,2,9,16];
- const center=300,spacing=30,top=24,rowGap=26.2,rows=15;
+ const center=330,spacing=34,top=24,rowGap=26.2,rows=15;
  let csrfToken='',pending=0,completed=0;
  const board=$('board');
  const csrfTokenPromise=fetch('/api/me',{credentials:'same-origin'}).then(r=>r.json()).then(d=>{
@@ -76,7 +76,7 @@ button:disabled{opacity:.55;cursor:wait}
      const peg=document.createElementNS('http://www.w3.org/2000/svg','circle');
      peg.setAttribute('cx',center-(visibleRow*spacing)/2+j*spacing);
      peg.setAttribute('cy',top+row*rowGap);
-     peg.setAttribute('r','3.8');
+     peg.setAttribute('r','4.5');
      $('pegs').appendChild(peg);
    }
  }
@@ -84,10 +84,10 @@ button:disabled{opacity:.55;cursor:wait}
  function animate(path,pocket){
   return new Promise(resolve=>{
    const ball=document.createElementNS('http://www.w3.org/2000/svg','circle');
-   ball.setAttribute('r','6.2');ball.setAttribute('fill','#f0443e');ball.setAttribute('stroke','#ffd6d2');ball.setAttribute('stroke-width','1.4');
+   ball.setAttribute('r','6.8');ball.setAttribute('fill','#f0443e');ball.setAttribute('stroke','#ffd6d2');ball.setAttribute('stroke-width','1.4');
    ball.style.filter='drop-shadow(0 2px 3px #000b) drop-shadow(0 0 2px #ff5a4f)';
    const shine=document.createElementNS('http://www.w3.org/2000/svg','circle');
-   shine.setAttribute('r','1.8');shine.setAttribute('fill','#ffd8d2');shine.setAttribute('opacity','.9');
+   shine.setAttribute('r','2');shine.setAttribute('fill','#ffd8d2');shine.setAttribute('opacity','.9');
    board.appendChild(ball);board.appendChild(shine);
    // 最初の2段を省略し、3つの釘が並ぶ段から自然に落下
    const rights=path[0]+path[1];
@@ -131,19 +131,18 @@ button:disabled{opacity:.55;cursor:wait}
    if(data.authenticated&&Number.isFinite(Number(data.balance))) $('balance').textContent='$'+Number(data.balance).toLocaleString('ja-JP');
   }catch(_){}
  }
- $('drop').addEventListener('click',async()=>{
+ async function launchOne(){
   const stake=Number($('stake').value);
   if(!Number.isSafeInteger(stake)||stake<1||stake>1000000){$('result').innerHTML='<div class="hint">1〜1,000,000で入力してね。</div>';return}
   pending++;
-  $('drop').textContent='もう1球落とす';
-  $('queue').textContent='盤面上の玉：'+pending+'球 · 連続投入中';
+  $('drop').textContent='連続落下中…';
+  $('queue').textContent='盤面上の玉：'+pending+'球';
   try{
    const csrf=await csrfTokenPromise;
    const response=await fetch('/api/plinko/batch',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':csrf},body:JSON.stringify({stake,count:1})});
    const data=await response.json();
    if(!response.ok)throw new Error(data.message||'プレイできませんでした');
    const resultBall=data.balls[0];
-   // 前の玉を消さず、押すたびに別の玉を同じ盤面へ追加
    const slot=document.querySelectorAll('.slot')[resultBall.pocket];
    if(slot){slot.classList.add('selected');setTimeout(()=>slot.classList.remove('selected'),1600)}
    const animation=animate(resultBall.path,resultBall.pocket);
@@ -161,10 +160,22 @@ button:disabled{opacity:.55;cursor:wait}
    if(e.message.includes('連携'))setTimeout(()=>location.href='/login',800);
   }finally{
    pending--;
-   $('queue').textContent=pending>0?'盤面上の玉：'+pending+'球 · 連続投入中':'ボタンを押すたびに1球追加。複数の玉が同時に落ちるよ。';
-   $('drop').textContent='1球落とす';
+   $('queue').textContent=pending>0?'盤面上の玉：'+pending+'球 · 連続落下中':'ボタンを押すたびに1球。長押しで連続して落とせるよ。';
+   $('drop').textContent=pending>0?'落下中…':'1球落とす';
    if(pending===0)await refreshBalance();
   }
+ }
+ let holdTimer=null;
+ function stopHolding(){if(holdTimer!==null){clearInterval(holdTimer);holdTimer=null}}
+ $('drop').addEventListener('pointerdown',event=>{
+  if(event.button!==undefined&&event.button!==0)return;
+  event.preventDefault();
+  if(holdTimer!==null)return;
+  launchOne();
+  holdTimer=setInterval(launchOne,320);
+ });
+ ['pointerup','pointercancel','pointerleave','lostpointercapture'].forEach(name=>$('drop').addEventListener(name,stopHolding));
+ $('drop').addEventListener('click',event=>{if(event.detail===0)launchOne()});
  });})();
 </script>
 </body>

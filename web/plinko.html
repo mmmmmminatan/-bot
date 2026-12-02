@@ -122,7 +122,7 @@ button:disabled{opacity:.55;cursor:wait}
    // サーバーが決めたポケット中央へ、そのまま落下させる
    points.push([center+(pocket-8)*spacing,747]);
    function segment(k){
-    if(k>=points.length-1){ball.remove();shine.remove();resolve();return}
+    if(k>=points.length-1){resolve();return}
     const from=points[k],to=points[k+1],start=performance.now();
     const duration=k===points.length-2?180:105;
     function frame(now){
@@ -162,10 +162,7 @@ button:disabled{opacity:.55;cursor:wait}
   // 賭け金はクリック直後にローカル表示へ反映。各玉のアニメーションは独立。
   activeBalls.add(visual);
   updateQueue();
-  const animation=animate(path,pocket,visual).then(()=>{
-   activeBalls.delete(visual);
-   updateQueue();
-  });
+  const animation=animate(path,pocket,visual);
   $('drop').textContent='落下中…';
   updateQueue();
   $('result').innerHTML='<div class="hint">玉が落下中…</div>';
@@ -179,6 +176,9 @@ button:disabled{opacity:.55;cursor:wait}
    const settleResponse=await fetch('/api/plinko/settle',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':csrf},body:JSON.stringify({token:started.token})});
    const resultBall=await settleResponse.json();
    if(!settleResponse.ok)throw new Error(resultBall.message||'払い戻しを保存できませんでした');
+   visual.ball.remove();visual.shine.remove();
+   activeBalls.delete(visual);
+   updateQueue();
    // 着地した玉の払い戻しを表示残高へ即時反映
    displayedBalance+=Number(resultBall.payout);
    $('balance').textContent=String.fromCharCode(36)+displayedBalance.toLocaleString('ja-JP');
@@ -199,6 +199,7 @@ button:disabled{opacity:.55;cursor:wait}
    while($('history').children.length>12)$('history').lastElementChild.remove();
    $('result').innerHTML='<div class="mult">'+resultBall.multiplier+'x</div><div>投入 $'+stake.toLocaleString('ja-JP')+' · 払い戻し $'+Number(resultBall.payout).toLocaleString('ja-JP')+'</div><div class="hint">完了 '+completed+'球 · 収支 '+sign+Number(resultBall.net_change).toLocaleString('ja-JP')+'</div>';
   }catch(e){
+   await animation;
    visual.ball.remove();visual.shine.remove();
    activeBalls.delete(visual);
    updateQueue();

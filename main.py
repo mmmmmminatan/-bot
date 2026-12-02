@@ -668,26 +668,81 @@ def refresh_balances_from_neon():
 
 
 def get_balance(user_id):
+    """Read one user's balance directly from Neon, avoiding stale in-memory snapshots."""
     user_id = str(user_id)
-
-    # Discord/Webどちらから残高を読む場合も、Neonの最新値を優先する。
-    # これにより別プロセスの更新後に古いメモリ値で上書きする事故を防ぐ。
-    refresh_balances_from_neon()
-
-    if user_id not in balances:
-        balances[user_id] = STARTING_BALANCE
-        save_json(BALANCES_FILE, balances)
+    if not DATABASE_URL:
+        raise RuntimeError("DATABASE_URL is required; balance reads from local memory are disabled.")
 
     try:
-        return int(balances[user_id])
-    except (TypeError, ValueError):
-        balances[user_id] = STARTING_BALANCE
-        save_json(BALANCES_FILE, balances)
-        return STARTING_BALANCE
+        with psycopg2.connect(DATABASE_URL, connect_timeout=10) as connection:
+            with connection.cursor() as cursor:
+                _ensure_json_table(cursor)
+                cursor.execute(
+                    "SELECT payload ->> %s FROM bot_json_data WHERE data_key = %s",
+                    (user_id, str(BALANCES_FILE)),
+                )
+                row = cursor.fetchone()
+                if row is None:
+                    cursor.execute(
+                        """
+                        INSERT INTO bot_json_data (data_key, payload, updated_at)
+                        VALUES (%s, jsonb_build_object(%s, %s::bigint), NOW())
+                        ON CONFLICT (data_key) DO NOTHING
+                        """,
+                        (str(BALANCES_FILE), user_id, STARTING_BALANCE),
+                    )
+                    cursor.execute(
+                        "SELECT payload ->> %s FROM bot_json_data WHERE data_key = %s",
+                        (user_id, str(BALANCES_FILE)),
+                    )
+                    row = cursor.fetchone()
+
+                if row is None or row[0] is None:
+                    set_balance(user_id, STARTING_BALANCE)
+                    return STARTING_BALANCE
+
+                amount = int(row[0])
+                balances[user_id] = amount
+                return amount
+    except Exception:
+        print(f"[NEON BALANCE READ ERROR] user_id={user_id}")
+        traceback.print_exc()
+        raise
+
 
 def set_balance(user_id, amount):
-    balances[str(user_id)] = int(amount)
-    save_json(BALANCES_FILE, balances)
+    """Atomically update one user's JSONB balance in Neon without replacing other users."""
+    user_id = str(user_id)
+    amount = int(amount)
+    if not DATABASE_URL:
+        raise RuntimeError("DATABASE_URL is required; balance writes to local memory are disabled.")
+
+    try:
+        with psycopg2.connect(DATABASE_URL, connect_timeout=10) as connection:
+            with connection.cursor() as cursor:
+                _ensure_json_table(cursor)
+                cursor.execute(
+                    """
+                    INSERT INTO bot_json_data (data_key, payload, updated_at)
+                    VALUES (%s, jsonb_build_object(%s, %s::bigint), NOW())
+                    ON CONFLICT (data_key)
+                    DO UPDATE SET
+                        payload = jsonb_set(
+                            COALESCE(bot_json_data.payload, '{}'::jsonb),
+                            ARRAY[%s]::text[],
+                            to_jsonb(%s::bigint),
+                            true
+                        ),
+                        updated_at = NOW()
+                    """,
+                    (str(BALANCES_FILE), user_id, amount, user_id, amount),
+                )
+        balances[user_id] = amount
+        print(f"[NEON] Balance saved: user_id={user_id}, amount={amount}")
+    except Exception:
+        print(f"[NEON BALANCE SAVE ERROR] user_id={user_id}")
+        traceback.print_exc()
+        raise
 
 # ==================================================
 # オーナー専用 payment コマンド

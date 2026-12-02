@@ -5815,7 +5815,7 @@ def web_plinko_batch():
                         """
                         INSERT INTO web_plinko_pending
                         (token_id, user_id, stake, payout, multiplier, pocket, path)
-                        VALUES (%s, %s, %s, %s, %s, %s::jsonb, %s::jsonb)
+                        VALUES (%s, %s, %s, %s, %s, %s, %s::jsonb)
                         """,
                         (token_id, user_id, stake, payout, multiplier, pocket, json.dumps(path)),
                     )

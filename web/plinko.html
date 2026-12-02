@@ -65,7 +65,7 @@ button:disabled{opacity:.5;cursor:wait}
    if(!d.authenticated){location.href='/login';throw new Error('ログインしてね')}
    if(d.error) throw new Error('$を読み込めませんでした');
    balance=Number(d.balance);
-   $('balance').textContent='
+   $('balance').textContent='$'+balance.toLocaleString('ja-JP');
    return d.csrf_token;
  });
  for(let row=0;row<9;row++){
@@ -107,11 +107,11 @@ button:disabled{opacity:.5;cursor:wait}
    const response=await fetch('/api/plinko/batch',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':csrf},body:JSON.stringify({stake,count})});
    const data=await response.json();if(!response.ok)throw new Error(data.message||'プレイできませんでした');
    await Promise.all(data.balls.map((b,i)=>animate(b.path,b.pocket,i*65)));
-   balance=Number(data.balance);$('balance').textContent='
+   $('balance').textContent='$'+balance.toLocaleString('ja-JP');
    document.querySelectorAll('.slot').forEach(el=>el.classList.remove('selected'));
    data.balls.forEach(b=>document.querySelectorAll('.slot')[b.pocket]?.classList.add('selected'));
    const sign=data.net_change>=0?'+':'';
-   $('result').innerHTML='<div class="mult">'+data.count+'球完了</div><div>投入 '+Number(data.total_stake).toLocaleString('ja-JP')+' · 払い戻し '+Number(data.total_payout).toLocaleString('ja-JP')+' score</div><div class="hint">合計収支 '+sign+Number(data.net_change).toLocaleString('ja-JP')+' · 残高 +'</div>';
+   $('result').innerHTML='<div class="mult">'+data.count+'球完了</div><div>投入 $'+Number(data.total_stake).toLocaleString('ja-JP')+' · 払い戻し $'+Number(data.total_payout).toLocaleString('ja-JP')+'</div><div class="hint">合計収支 '+sign+Number(data.net_change).toLocaleString('ja-JP')+' · 残高 $'+balance.toLocaleString('ja-JP')+'</div>';
    data.balls.slice().reverse().forEach(b=>{const chip=document.createElement('span');chip.textContent=b.multiplier+'倍 ('+(b.payout-stake>=0?'+':'')+Number(b.payout-stake).toLocaleString('ja-JP')+')';$('history').prepend(chip)});
    while($('history').children.length>8)$('history').lastElementChild.remove();
   }catch(e){$('result').innerHTML='<div class="hint">'+String(e.message).replace(/[<>&"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]))+'</div>';if(e.message.includes('ログイン'))setTimeout(()=>location.href='/login',800)}
@@ -166,7 +166,7 @@ button:disabled{opacity:.5;cursor:wait}
    document.querySelectorAll('.slot').forEach(el=>el.classList.remove('selected'));
    data.balls.forEach(b=>document.querySelectorAll('.slot')[b.pocket]?.classList.add('selected'));
    const sign=data.net_change>=0?'+':'';
-   $('result').innerHTML='<div class="mult">'+data.count+'球完了</div><div>投入 '+Number(data.total_stake).toLocaleString('ja-JP')+' · 払い戻し '+Number(data.total_payout).toLocaleString('ja-JP')+' score</div><div class="hint">合計収支 '+sign+Number(data.net_change).toLocaleString('ja-JP')+' score · 残高 '+balance.toLocaleString('ja-JP')+'</div>';
+   $('result').innerHTML='<div class="mult">'+data.count+'球完了</div><div>投入 $'+Number(data.total_stake).toLocaleString('ja-JP')+' · 払い戻し $'+Number(data.total_payout).toLocaleString('ja-JP')+'</div><div class="hint">合計収支 '+sign+Number(data.net_change).toLocaleString('ja-JP')+' · 残高 $'+balance.toLocaleString('ja-JP')+'</div>';
    data.balls.slice().reverse().forEach(b=>{const chip=document.createElement('span');chip.textContent=b.multiplier+'倍 ('+(b.payout-stake>=0?'+':'')+Number(b.payout-stake).toLocaleString('ja-JP')+')';$('history').prepend(chip)});
    while($('history').children.length>8)$('history').lastElementChild.remove();
   }catch(e){$('result').innerHTML='<div class="hint">'+String(e.message).replace(/[<>&"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]))+'</div>';if(e.message.includes('ログイン'))setTimeout(()=>location.href='/login',800)}
@@ -179,7 +179,7 @@ button:disabled{opacity:.5;cursor:wait}
    document.querySelectorAll('.slot').forEach(el=>el.classList.remove('selected'));
    data.balls.forEach(b=>document.querySelectorAll('.slot')[b.pocket]?.classList.add('selected'));
    const sign=data.net_change>=0?'+':'';
-   $('result').innerHTML='<div class="mult">'+data.count+'球完了</div><div>投入 '+Number(data.total_stake).toLocaleString('ja-JP')+' · 払い戻し '+Number(data.total_payout).toLocaleString('ja-JP')+' score</div><div class="hint">合計収支 '+sign+Number(data.net_change).toLocaleString('ja-JP')+' score · 残高 '+balance.toLocaleString('ja-JP')+'</div>';
+   $('result').innerHTML='<div class="mult">'+data.count+'球完了</div><div>投入 $'+Number(data.total_stake).toLocaleString('ja-JP')+' · 払い戻し $'+Number(data.total_payout).toLocaleString('ja-JP')+'</div><div class="hint">合計収支 '+sign+Number(data.net_change).toLocaleString('ja-JP')+' · 残高 $'+balance.toLocaleString('ja-JP')+'</div>';
    data.balls.slice().reverse().forEach(b=>{const chip=document.createElement('span');chip.textContent=b.multiplier+'倍 ('+(b.payout-stake>=0?'+':'')+Number(b.payout-stake).toLocaleString('ja-JP')+')';$('history').prepend(chip)});
    while($('history').children.length>8)$('history').lastElementChild.remove();
   }catch(e){$('result').innerHTML='<div class="hint">'+String(e.message).replace(/[<>&"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]))+'</div>';if(e.message.includes('ログイン'))setTimeout(()=>location.href='/login',800)}
@@ -234,7 +234,7 @@ button:disabled{opacity:.5;cursor:wait}
    document.querySelectorAll('.slot').forEach(el=>el.classList.remove('selected'));
    data.balls.forEach(b=>document.querySelectorAll('.slot')[b.pocket]?.classList.add('selected'));
    const sign=data.net_change>=0?'+':'';
-   $('result').innerHTML='<div class="mult">'+data.count+'球完了</div><div>投入 '+Number(data.total_stake).toLocaleString('ja-JP')+' · 払い戻し '+Number(data.total_payout).toLocaleString('ja-JP')+' score</div><div class="hint">合計収支 '+sign+Number(data.net_change).toLocaleString('ja-JP')+' score · 残高 '+balance.toLocaleString('ja-JP')+'</div>';
+   $('result').innerHTML='<div class="mult">'+data.count+'球完了</div><div>投入 $'+Number(data.total_stake).toLocaleString('ja-JP')+' · 払い戻し $'+Number(data.total_payout).toLocaleString('ja-JP')+'</div><div class="hint">合計収支 '+sign+Number(data.net_change).toLocaleString('ja-JP')+' · 残高 $'+balance.toLocaleString('ja-JP')+'</div>';
    data.balls.slice().reverse().forEach(b=>{const chip=document.createElement('span');chip.textContent=b.multiplier+'倍 ('+(b.payout-stake>=0?'+':'')+Number(b.payout-stake).toLocaleString('ja-JP')+')';$('history').prepend(chip)});
    while($('history').children.length>8)$('history').lastElementChild.remove();
   }catch(e){$('result').innerHTML='<div class="hint">'+String(e.message).replace(/[<>&"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]))+'</div>';if(e.message.includes('ログイン'))setTimeout(()=>location.href='/login',800)}
@@ -298,7 +298,7 @@ button:disabled{opacity:.5;cursor:wait}
    document.querySelectorAll('.slot').forEach(el=>el.classList.remove('selected'));
    data.balls.forEach(b=>document.querySelectorAll('.slot')[b.pocket]?.classList.add('selected'));
    const sign=data.net_change>=0?'+':'';
-   $('result').innerHTML='<div class="mult">'+data.count+'球完了</div><div>投入 '+Number(data.total_stake).toLocaleString('ja-JP')+' · 払い戻し '+Number(data.total_payout).toLocaleString('ja-JP')+' score</div><div class="hint">合計収支 '+sign+Number(data.net_change).toLocaleString('ja-JP')+' score · 残高 '+balance.toLocaleString('ja-JP')+'</div>';
+   $('result').innerHTML='<div class="mult">'+data.count+'球完了</div><div>投入 $'+Number(data.total_stake).toLocaleString('ja-JP')+' · 払い戻し $'+Number(data.total_payout).toLocaleString('ja-JP')+'</div><div class="hint">合計収支 '+sign+Number(data.net_change).toLocaleString('ja-JP')+' · 残高 $'+balance.toLocaleString('ja-JP')+'</div>';
    data.balls.slice().reverse().forEach(b=>{const chip=document.createElement('span');chip.textContent=b.multiplier+'倍 ('+(b.payout-stake>=0?'+':'')+Number(b.payout-stake).toLocaleString('ja-JP')+')';$('history').prepend(chip)});
    while($('history').children.length>8)$('history').lastElementChild.remove();
   }catch(e){$('result').innerHTML='<div class="hint">'+String(e.message).replace(/[<>&"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]))+'</div>';if(e.message.includes('ログイン'))setTimeout(()=>location.href='/login',800)}
@@ -311,7 +311,7 @@ button:disabled{opacity:.5;cursor:wait}
    document.querySelectorAll('.slot').forEach(el=>el.classList.remove('selected'));
    data.balls.forEach(b=>document.querySelectorAll('.slot')[b.pocket]?.classList.add('selected'));
    const sign=data.net_change>=0?'+':'';
-   $('result').innerHTML='<div class="mult">'+data.count+'球完了</div><div>投入 '+Number(data.total_stake).toLocaleString('ja-JP')+' · 払い戻し '+Number(data.total_payout).toLocaleString('ja-JP')+' score</div><div class="hint">合計収支 '+sign+Number(data.net_change).toLocaleString('ja-JP')+' score · 残高 '+balance.toLocaleString('ja-JP')+'</div>';
+   $('result').innerHTML='<div class="mult">'+data.count+'球完了</div><div>投入 $'+Number(data.total_stake).toLocaleString('ja-JP')+' · 払い戻し $'+Number(data.total_payout).toLocaleString('ja-JP')+'</div><div class="hint">合計収支 '+sign+Number(data.net_change).toLocaleString('ja-JP')+' · 残高 $'+balance.toLocaleString('ja-JP')+'</div>';
    data.balls.slice().reverse().forEach(b=>{const chip=document.createElement('span');chip.textContent=b.multiplier+'倍 ('+(b.payout-stake>=0?'+':'')+Number(b.payout-stake).toLocaleString('ja-JP')+')';$('history').prepend(chip)});
    while($('history').children.length>8)$('history').lastElementChild.remove();
   }catch(e){$('result').innerHTML='<div class="hint">'+String(e.message).replace(/[<>&"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]))+'</div>';if(e.message.includes('ログイン'))setTimeout(()=>location.href='/login',800)}
@@ -366,7 +366,7 @@ button:disabled{opacity:.5;cursor:wait}
    document.querySelectorAll('.slot').forEach(el=>el.classList.remove('selected'));
    data.balls.forEach(b=>document.querySelectorAll('.slot')[b.pocket]?.classList.add('selected'));
    const sign=data.net_change>=0?'+':'';
-   $('result').innerHTML='<div class="mult">'+data.count+'球完了</div><div>投入 '+Number(data.total_stake).toLocaleString('ja-JP')+' · 払い戻し '+Number(data.total_payout).toLocaleString('ja-JP')+' score</div><div class="hint">合計収支 '+sign+Number(data.net_change).toLocaleString('ja-JP')+' score · 残高 '+balance.toLocaleString('ja-JP')+'</div>';
+   $('result').innerHTML='<div class="mult">'+data.count+'球完了</div><div>投入 $'+Number(data.total_stake).toLocaleString('ja-JP')+' · 払い戻し $'+Number(data.total_payout).toLocaleString('ja-JP')+'</div><div class="hint">合計収支 '+sign+Number(data.net_change).toLocaleString('ja-JP')+' · 残高 $'+balance.toLocaleString('ja-JP')+'</div>';
    data.balls.slice().reverse().forEach(b=>{const chip=document.createElement('span');chip.textContent=b.multiplier+'倍 ('+(b.payout-stake>=0?'+':'')+Number(b.payout-stake).toLocaleString('ja-JP')+')';$('history').prepend(chip)});
    while($('history').children.length>8)$('history').lastElementChild.remove();
   }catch(e){$('result').innerHTML='<div class="hint">'+String(e.message).replace(/[<>&"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]))+'</div>';if(e.message.includes('ログイン'))setTimeout(()=>location.href='/login',800)}

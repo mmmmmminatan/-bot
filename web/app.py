@@ -24,6 +24,32 @@ DISCORD_CLIENT_SECRET = os.environ.get("DISCORD_CLIENT_SECRET", "")
 DISCORD_REDIRECT_URI = os.environ.get("DISCORD_REDIRECT_URI", "")
 DATABASE_URL = os.environ.get("DATABASE_URL", "")
 BALANCE_DATA_KEY = os.environ.get("BALANCE_DATA_KEY", "balances.json")
+OWNER_DISCORD_ID = os.environ.get("OWNER_DISCORD_ID", "")
+PRESENCE_ACTIVE_SECONDS = 300
+
+def ensure_presence_table():
+    with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+        with connection.cursor() as cursor:
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS web_presence (
+                    visitor_id TEXT PRIMARY KEY, user_id TEXT, username TEXT,
+                    display_name TEXT NOT NULL, avatar TEXT,
+                    authenticated BOOLEAN NOT NULL DEFAULT FALSE,
+                    last_seen TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                )
+            """)
+        connection.commit()
+
+def is_owner():
+    user = session.get("user") or {}
+    return bool(OWNER_DISCORD_ID and user.get("id") == OWNER_DISCORD_ID)
+
+def presence_visitor_id(user):
+    if user:
+        return "discord:" + str(user["id"])
+    if "presence_id" not in session:
+        session["presence_id"] = secrets.token_urlsafe(24)
+    return "guest:" + session["presence_id"]
 
 
 def configured():
@@ -142,11 +168,65 @@ def api_me():
         return jsonify({"authenticated": True, "user": user, "error": "database_unavailable"}), 503
     try:
         balance = read_balance(user["id"])
-        return jsonify({"authenticated": True, "user": user, "balance": balance})
+        return jsonify({"authenticated": True, "user": user, "balance": balance, "is_owner": is_owner()})
     except Exception:
         app.logger.exception("Could not read shared balance")
         return jsonify({"authenticated": True, "user": user, "error": "balance_unavailable"}), 503
 
+
+
+@app.post("/api/presence")
+def api_presence():
+    if not DATABASE_URL:
+        return jsonify({"error": "database_unavailable"}), 503
+    user = session.get("user")
+    visitor_id = presence_visitor_id(user)
+    try:
+        ensure_presence_table()
+        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+            with connection.cursor() as cursor:
+                cursor.execute("""
+                    INSERT INTO web_presence
+                        (visitor_id, user_id, username, display_name, avatar, authenticated, last_seen)
+                    VALUES (%s, %s, %s, %s, %s, %s, NOW())
+                    ON CONFLICT (visitor_id) DO UPDATE SET
+                        user_id = EXCLUDED.user_id, username = EXCLUDED.username,
+                        display_name = EXCLUDED.display_name, avatar = EXCLUDED.avatar,
+                        authenticated = EXCLUDED.authenticated, last_seen = NOW()
+                """, (visitor_id, user.get("id") if user else None,
+                      user.get("username") if user else None,
+                      (user.get("display_name") or user.get("username")) if user else "ゲスト",
+                      user.get("avatar") if user else None, bool(user)))
+                cursor.execute("SELECT COUNT(*) FROM web_presence WHERE last_seen >= NOW() - (%s * INTERVAL '1 second')", (PRESENCE_ACTIVE_SECONDS,))
+                online = cursor.fetchone()[0]
+        return jsonify({"online": online})
+    except Exception:
+        app.logger.exception("Could not update web presence")
+        return jsonify({"error": "presence_unavailable"}), 503
+
+
+@app.get("/api/presence/users")
+def api_presence_users():
+    if not is_owner():
+        return jsonify({"error": "forbidden"}), 403
+    if not DATABASE_URL:
+        return jsonify({"error": "database_unavailable"}), 503
+    try:
+        ensure_presence_table()
+        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+            with connection.cursor() as cursor:
+                cursor.execute("""
+                    SELECT display_name, username, avatar, authenticated
+                    FROM web_presence
+                    WHERE last_seen >= NOW() - (%s * INTERVAL '1 second')
+                    ORDER BY last_seen DESC
+                """, (PRESENCE_ACTIVE_SECONDS,))
+                rows = cursor.fetchall()
+        users = [{"display_name": r[0], "username": r[1], "avatar": r[2], "authenticated": bool(r[3])} for r in rows]
+        return jsonify({"online": len(users), "users": users})
+    except Exception:
+        app.logger.exception("Could not read online users")
+        return jsonify({"error": "presence_unavailable"}), 503
 
 @app.post("/logout")
 def logout():

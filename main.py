@@ -729,6 +729,11 @@ async def payment_command(ctx: commands.Context, member: discord.Member, amount:
     if change == 0:
         await ctx.send("金額は0以外を指定してください。")
         return
+    # Neonの最新残高を先に取得してから変更する。古いBotメモリでDB全体を上書きしない。
+    if not refresh_balances_from_db():
+        await ctx.send("❌ Neonから最新残高を取得できなかったため、変更を中止しました。時間をおいて再試行してください。")
+        return
+
     before = get_balance(member.id)
     after = before + change
     if after < 0:

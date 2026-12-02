@@ -147,7 +147,7 @@
           document.getElementById('accountName').textContent = data.user.display_name;
           document.getElementById('discordTag').textContent = 'Discord ID: ' + data.user.id;
           csrfToken=data.csrf_token||'';language=data.language||'en';document.getElementById('languageSelect').value=language;applyLanguage();
-          document.getElementById('balanceValue').textContent = data.error ? translations[language].unavailable : '
+          document.getElementById('balanceValue').textContent = data.error ? translations[language].unavailable : '$' + Number(data.balance).toLocaleString('en-US');
           if (data.user.avatar) document.getElementById('avatar').src = data.user.avatar;
           document.getElementById('accountCard').classList.add('visible');
           document.getElementById('loginButton').hidden = true;
@@ -169,24 +169,6 @@
         window.location.reload();
       });
       applyLanguage();
-      loadAccount();
-    })();
-  </script>
-</body>
-</html>
- + Number(data.balance).toLocaleString('en-US');
-          if (data.user.avatar) document.getElementById('avatar').src = data.user.avatar;
-          document.getElementById('accountCard').classList.add('visible');
-          document.getElementById('loginButton').hidden = true;
-          document.getElementById('logoutButton').hidden = false;
-        } catch (error) {
-          document.getElementById('welcomeText').textContent = 'アカウント情報を読み込めませんでした。';
-        }
-      }
-      document.getElementById('logoutButton').addEventListener('click', async () => {
-        await fetch('/logout', {method:'POST', credentials:'same-origin'});
-        window.location.reload();
-      });
       loadAccount();
     })();
   </script>

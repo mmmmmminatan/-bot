@@ -28,14 +28,14 @@ svg{display:block;width:100%;height:auto;max-height:450px}
 .history{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
 .history span{font-size:11px;padding:5px 8px;border-radius:7px;background:#292d37;color:#d7dbe4}
 
-.controls{display:grid;grid-template-columns:1fr auto;gap:10px;margin-top:16px}
+.controls{display:grid;grid-template-columns:1fr 100px;gap:10px;margin-top:16px}.controls button{grid-column:1/-1;height:46px}
 input{width:100%;min-width:0;background:#101217;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:13px;font-size:16px}
 button{border:0;border-radius:10px;padding:0 20px;background:var(--accent);color:#171717;font-weight:850;font-size:14px;cursor:pointer}
 button:disabled{opacity:.5;cursor:wait}
 .result{margin-top:14px;border-radius:12px;background:#11141a;padding:14px;text-align:center;min-height:70px}
 .mult{font-size:28px;font-weight:900;color:var(--green)}.hint{font-size:12px;color:var(--muted);margin-top:5px}
 .note{font-size:11px;color:var(--muted);line-height:1.7;margin-top:12px}
-@media(max-width:480px){.panel{padding:13px}.slot{font-size:9px;padding:8px 0}.controls{grid-template-columns:1fr}.controls button{height:46px}}
+@media(max-width:480px){.panel{padding:13px}.slot{font-size:9px;padding:8px 0}.controls{grid-template-columns:1fr 90px}.controls button{height:46px}}
 </style>
 </head>
 <body>
@@ -50,7 +50,7 @@ button:disabled{opacity:.5;cursor:wait}
 </svg>
 <div class="slots" id="slots"></div>
 </div>
-<div class="controls"><input id="stake" type="number" min="1" max="1000000" step="1" value="100" aria-label="1球あたりの投入score"><button id="drop">玉を落とす</button></div><div class="queue" id="queue">連続で押すと順番に落ちるよ</div>
+<div class="controls"><input id="stake" type="number" min="1" max="1000000" step="1" value="100" aria-label="1球あたりの投入score"><input id="count" type="number" min="1" max="20" step="1" value="5" aria-label="一度に落とす玉の数"><button id="drop">まとめて落とす</button></div><div class="queue" id="queue">連続で押すと順番に落ちるよ</div>
 <div class="result" id="result"><div class="hint">1球に使うscoreを入力してスタート</div></div><div class="history" id="history" aria-label="直近の結果"></div>
 <div class="note">倍率：0.5倍〜5倍。投入scoreは玉を落とすと消費され、結果の払い戻しが加算されるよ。倍率と結果はサーバー側で決定する。</div>
 </section>
@@ -76,87 +76,47 @@ button:disabled{opacity:.5;cursor:wait}
    }
  }
  $('slots').innerHTML=multipliers.map((m,i)=>'<div class="slot'+((i===0||i===9)?' hot':'')+'">'+m+'x</div>').join('');
- function animate(path,pocket){
-   return new Promise(resolve=>{
-     const board=$('board');
-     const ball=document.createElementNS('http://www.w3.org/2000/svg','circle');
-     ball.setAttribute('r','9');ball.setAttribute('fill','#ff5a4f');ball.setAttribute('stroke','#ffd6d2');ball.setAttribute('stroke-width','2');
-     ball.style.filter='drop-shadow(0 2px 6px #ff5a4f99)';
-     board.appendChild(ball);
-     let rights=0;
-     const targets=[[center,14]];
-     path.forEach((v,i)=>{
-       rights+=v;
-       targets.push([center-((i+1)*spacing)/2+rights*spacing,top+(i+1)*rowGap]);
-     });
-     // 各釘の間を重力加速で落下し、釘に触れる瞬間に小さく跳ね返る。
-     const segmentMs=245,fallStart=performance.now();
-     function segment(index){
-       if(index>=targets.length-1){
-         const slotX=45+pocket*56.7;
-         const from=targets[targets.length-1];
-         const start=performance.now();
-         function settle(now){
-           const t=Math.min(1,(now-start)/260),ease=t*t*(3-2*t);
-           ball.setAttribute('cx',from[0]+(slotX-from[0])*ease);
-           ball.setAttribute('cy',from[1]+(400-from[1])*ease);
-           if(t<1)requestAnimationFrame(settle);
-           else{
-             ball.setAttribute('cy','407');
-             setTimeout(()=>{ball.remove();resolve()},220);
-           }
-         }
-         requestAnimationFrame(settle);return;
-       }
-       const a=targets[index],b=targets[index+1],start=performance.now();
-       const duration=segmentMs+index*9;
-       function frame(now){
-         const t=Math.min(1,(now-start)/duration);
-         const gravity=t*t;
-         const x=a[0]+(b[0]-a[0])*gravity+Math.sin(t*Math.PI)*((index%2)?-3:3);
-         const y=a[1]+(b[1]-a[1])*t;
-         const bounce=t<0.88?0:Math.sin(((t-.88)/.12)*Math.PI)*5;
-         ball.setAttribute('cx',x);ball.setAttribute('cy',y-bounce);
-         if(t<1)requestAnimationFrame(frame);
-         else setTimeout(()=>segment(index+1),35);
-       }
-       requestAnimationFrame(frame);
-     }
-     ball.setAttribute('cx',center);ball.setAttribute('cy',14);
-     segment(0);
-   });
+ function animate(path,pocket,delay=0){
+  return new Promise(resolve=>setTimeout(()=>{
+   const ball=document.createElementNS('http://www.w3.org/2000/svg','circle');
+   ball.setAttribute('r','8');ball.setAttribute('fill','#ff5a4f');ball.setAttribute('stroke','#ffd6d2');ball.setAttribute('stroke-width','2');
+   ball.style.filter='drop-shadow(0 2px 6px #ff5a4f99)';$('board').appendChild(ball);
+   let rights=0;const pts=[[center,14]];
+   path.forEach((v,i)=>{rights+=v;pts.push([center-((i+1)*spacing)/2+rights*spacing,top+(i+1)*rowGap]);});
+   function segment(k){
+    if(k>=pts.length-1){
+     const a=pts[pts.length-1],x=45+pocket*56.7,start=performance.now();
+     function finish(now){const t=Math.min(1,(now-start)/260),e=t*t*(3-2*t);ball.setAttribute('cx',a[0]+(x-a[0])*e);ball.setAttribute('cy',a[1]+(400-a[1])*e);if(t<1)requestAnimationFrame(finish);else{ball.remove();resolve()}}
+     requestAnimationFrame(finish);return;
+    }
+    const a=pts[k],b=pts[k+1],start=performance.now(),duration=220+k*8;
+    function frame(now){const t=Math.min(1,(now-start)/duration),g=t*t,bounce=t>.88?Math.sin(((t-.88)/.12)*Math.PI)*5:0;ball.setAttribute('cx',a[0]+(b[0]-a[0])*g+Math.sin(t*Math.PI)*(k%2?-3:3));ball.setAttribute('cy',a[1]+(b[1]-a[1])*t-bounce);if(t<1)requestAnimationFrame(frame);else setTimeout(()=>segment(k+1),20)}
+    requestAnimationFrame(frame);
+   }
+   ball.setAttribute('cx',center);ball.setAttribute('cy',14);segment(0);
+  },delay));
  }
- async function play(stake){
+ $('drop').addEventListener('click',async()=>{
+  const stake=Number($('stake').value),count=Number($('count').value),btn=$('drop');
+  if(!Number.isSafeInteger(stake)||stake<1||stake>1000000){$('result').innerHTML='<div class="hint">1〜1,000,000 scoreで入力してね。</div>';return}
+  if(!Number.isSafeInteger(count)||count<1||count>20){$('result').innerHTML='<div class="hint">1〜20球で指定してね。</div>';return}
+  btn.disabled=true;btn.textContent='玉が落下中…';$('queue').textContent=count+'球を同時に投入中';
+  $('result').innerHTML='<div class="hint">'+count+'球が一斉に落下中…</div>';
+  try{
    const csrf=await csrfTokenPromise;
-   const response=await fetch('/api/plinko/play',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':csrf},body:JSON.stringify({stake})});
-   const data=await response.json();
-   if(!response.ok)throw new Error(data.message||'プレイできませんでした');
-   await animate(data.path,data.pocket);
-   balance=Number(data.balance);
-   $('balance').textContent=balance.toLocaleString('ja-JP')+' score';
-   document.querySelectorAll('.slot').forEach((el,i)=>el.classList.toggle('selected',i===data.pocket));
+   const response=await fetch('/api/plinko/batch',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':csrf},body:JSON.stringify({stake,count})});
+   const data=await response.json();if(!response.ok)throw new Error(data.message||'プレイできませんでした');
+   await Promise.all(data.balls.map((b,i)=>animate(b.path,b.pocket,i*65)));
+   balance=Number(data.balance);$('balance').textContent=balance.toLocaleString('ja-JP')+' score';
+   document.querySelectorAll('.slot').forEach(el=>el.classList.remove('selected'));
+   data.balls.forEach(b=>document.querySelectorAll('.slot')[b.pocket]?.classList.add('selected'));
    const sign=data.net_change>=0?'+':'';
-   $('result').innerHTML='<div class="mult">'+data.multiplier+'倍</div><div>払い戻し '+Number(data.payout).toLocaleString('ja-JP')+' score</div><div class="hint">収支 '+sign+Number(data.net_change).toLocaleString('ja-JP')+' score · 残高 '+balance.toLocaleString('ja-JP')+'</div>';
-   const chip=document.createElement('span');chip.textContent=data.multiplier+'倍 ('+(data.net_change>=0?'+':'')+Number(data.net_change).toLocaleString('ja-JP')+')';
-   $('history').prepend(chip);
+   $('result').innerHTML='<div class="mult">'+data.count+'球完了</div><div>投入 '+Number(data.total_stake).toLocaleString('ja-JP')+' score · 払い戻し '+Number(data.total_payout).toLocaleString('ja-JP')+' score</div><div class="hint">合計収支 '+sign+Number(data.net_change).toLocaleString('ja-JP')+' score · 残高 '+balance.toLocaleString('ja-JP')+'</div>';
+   data.balls.slice().reverse().forEach(b=>{const chip=document.createElement('span');chip.textContent=b.multiplier+'倍 ('+(b.payout-stake>=0?'+':'')+Number(b.payout-stake).toLocaleString('ja-JP')+')';$('history').prepend(chip)});
    while($('history').children.length>8)$('history').lastElementChild.remove();
- }
- $('drop').addEventListener('click',()=>{
-   const stake=Number($('stake').value);
-   if(!Number.isSafeInteger(stake)||stake<1||stake>1000000){$('result').innerHTML='<div class="hint">1〜1,000,000 scoreで入力してね。</div>';return}
-   queued++;
-   $('queue').textContent='投入予約：'+queued+'球';
-   $('drop').textContent='玉を落とす';
-   chain=chain.then(()=>play(stake)).catch(e=>{
-     $('result').innerHTML='<div class="hint">'+String(e.message).replace(/[<>&"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]))+'</div>';
-     if(e.message.includes('ログイン'))setTimeout(()=>location.href='/login',800);
-   }).finally(()=>{
-     queued=Math.max(0,queued-1);
-     $('queue').textContent=queued?'投入予約：'+queued+'球':'ボタン1回で玉が1個落ちるよ';
-     if(!queued)$('drop').textContent='玉を落とす';
-   });
- });
-})();
+  }catch(e){$('result').innerHTML='<div class="hint">'+String(e.message).replace(/[<>&"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]))+'</div>';if(e.message.includes('ログイン'))setTimeout(()=>location.href='/login',800)}
+  finally{btn.disabled=false;btn.textContent='まとめて落とす';$('queue').textContent='1回で最大20球まで同時に落とせるよ'}
+ });})();
 </script>
 </body>
 </html>

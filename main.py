@@ -14,6 +14,7 @@ import discord
 from discord.ext import commands
 from discord import app_commands
 from flask import Flask, jsonify, redirect, request, session, send_from_directory
+from itsdangerous import URLSafeTimedSerializer, BadSignature, SignatureExpired
 import psycopg2
 import secrets
 from urllib.parse import urlencode
@@ -5600,8 +5601,11 @@ def health():
 def web_login():
     if not web_oauth_configured():
         return "Discordログインの環境変数が未設定です。RenderのEnvironmentを確認してください。", 503
-    state = secrets.token_urlsafe(32)
-    session["oauth_state"] = state
+    # OAuth stateは署名付き・有効期限付きトークンにしてCookie依存を避ける。
+    # iOSアプリ内ブラウザ等でセッションCookieが引き継がれなくても検証できる。
+    state = URLSafeTimedSerializer(app.secret_key, salt="mbot-discord-oauth-state").dumps(
+        secrets.token_urlsafe(32)
+    )
     params = {
         "client_id": DISCORD_CLIENT_ID,
         "redirect_uri": DISCORD_REDIRECT_URI,
@@ -5619,10 +5623,15 @@ def web_callback():
         return "Discordログインの環境変数が未設定です。", 503
     if request.args.get("error"):
         return redirect("/?login=cancelled")
-    expected_state = session.pop("oauth_state", None)
-    received_state = request.args.get("state")
-    if not expected_state or not received_state or not secrets.compare_digest(expected_state, received_state):
-        return "OAuth state validation failed.", 400
+    received_state = request.args.get("state", "")
+    try:
+        if not received_state:
+            raise BadSignature("missing state")
+        URLSafeTimedSerializer(
+            app.secret_key, salt="mbot-discord-oauth-state"
+        ).loads(received_state, max_age=600)
+    except (BadSignature, SignatureExpired):
+        return "OAuth state validation failed. ログイン画面からもう一度やり直してください。", 400
     code = request.args.get("code")
     if not code:
         return "認証コードがありません。", 400

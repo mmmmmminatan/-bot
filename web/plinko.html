@@ -165,7 +165,80 @@ button:disabled{opacity:.55;cursor:wait}
    // この玉がポケットに入った瞬間に、この玉の払い戻し分だけ現在表示額へ加算。
    // 各玉の応答順が前後しても、古いサーバー残高で表示を巻き戻さない。
    const currentShown=Number(($('balance').textContent||'').replace(/[^0-9-]/g,''));
-   if(Number.isFinite(currentShown)) $('balance').textContent='
+   if(Number.isFinite(currentShown)) $('balance').textContent='slot.querySelector('rect').setAttribute('stroke','#fff');slot.querySelector('rect').setAttribute('stroke-width','4');setTimeout(()=>{slot.querySelector('rect').removeAttribute('stroke');slot.querySelector('rect').removeAttribute('stroke-width')},900)}
+   completed++;
+   const sign=resultBall.net_change>=0?'+':'';
+   const chip=document.createElement('span');
+   chip.textContent=resultBall.multiplier+'x ('+sign+Number(resultBall.net_change).toLocaleString('ja-JP')+')';
+   $('history').prepend(chip);
+   while($('history').children.length>12)$('history').lastElementChild.remove();
+   $('result').innerHTML='<div class="mult">'+resultBall.multiplier+'x</div><div>投入 $'+stake.toLocaleString('ja-JP')+' · 払い戻し $'+Number(resultBall.payout).toLocaleString('ja-JP')+'</div><div class="hint">完了 '+completed+'球 · 収支 '+sign+Number(resultBall.net_change).toLocaleString('ja-JP')+'</div>';
+  }catch(e){
+   visual.ball.remove();visual.shine.remove();
+   $('result').innerHTML='<div class="hint">'+String(e.message).replace(/[<>&"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]))+'</div>';
+   if(e.message.includes('連携'))setTimeout(()=>location.href='/login',800);
+   await refreshBalance();
+  }finally{
+   pending--;
+   $('queue').textContent=pending>0?'盤面上の玉：'+pending+'球 · 連続落下中':'ボタンを押すたびに1球。長押しで連続して落とせるよ。';
+   $('drop').textContent=pending>0?'落下中…':'1球落とす';
+   if(pending===0)await refreshBalance();
+  }
+ }
+
+ let holdTimer=null;
+ function stopHolding(){if(holdTimer!==null){clearInterval(holdTimer);holdTimer=null}}
+ $('drop').addEventListener('pointerdown',event=>{
+  if(event.button!==undefined&&event.button!==0)return;
+  event.preventDefault();
+  if(holdTimer!==null)return;
+  launchOne();
+  holdTimer=setInterval(launchOne,320);
+ });
+ ['pointerup','pointercancel','pointerleave','lostpointercapture'].forEach(name=>$('drop').addEventListener(name,stopHolding));
+ $('drop').addEventListener('click',event=>{if(event.detail===0)launchOne()});
+})();
+</script>
+</body>
+</html>+(currentShown+Number(resultBall.payout)).toLocaleString('ja-JP');
+   const slot=document.querySelectorAll('#slots .slot')[resultBall.pocket];
+   if(slot){slot.querySelector('rect').setAttribute('stroke','#fff');slot.querySelector('rect').setAttribute('stroke-width','4');setTimeout(()=>{slot.querySelector('rect').removeAttribute('stroke');slot.querySelector('rect').removeAttribute('stroke-width')},900)}
+   completed++;
+   const sign=resultBall.net_change>=0?'+':'';
+   const chip=document.createElement('span');
+   chip.textContent=resultBall.multiplier+'x ('+sign+Number(resultBall.net_change).toLocaleString('ja-JP')+')';
+   $('history').prepend(chip);
+   while($('history').children.length>12)$('history').lastElementChild.remove();
+   $('result').innerHTML='<div class="mult">'+resultBall.multiplier+'x</div><div>投入 $'+stake.toLocaleString('ja-JP')+' · 払い戻し $'+Number(resultBall.payout).toLocaleString('ja-JP')+'</div><div class="hint">完了 '+completed+'球 · 収支 '+sign+Number(resultBall.net_change).toLocaleString('ja-JP')+'</div>';
+  }catch(e){
+   visual.ball.remove();visual.shine.remove();
+   $('result').innerHTML='<div class="hint">'+String(e.message).replace(/[<>&"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]))+'</div>';
+   if(e.message.includes('連携'))setTimeout(()=>location.href='/login',800);
+   await refreshBalance();
+  }finally{
+   pending--;
+   $('queue').textContent=pending>0?'盤面上の玉：'+pending+'球 · 連続落下中':'ボタンを押すたびに1球。長押しで連続して落とせるよ。';
+   $('drop').textContent=pending>0?'落下中…':'1球落とす';
+   if(pending===0)await refreshBalance();
+  }
+ }
+
+ let holdTimer=null;
+ function stopHolding(){if(holdTimer!==null){clearInterval(holdTimer);holdTimer=null}}
+ $('drop').addEventListener('pointerdown',event=>{
+  if(event.button!==undefined&&event.button!==0)return;
+  event.preventDefault();
+  if(holdTimer!==null)return;
+  launchOne();
+  holdTimer=setInterval(launchOne,320);
+ });
+ ['pointerup','pointercancel','pointerleave','lostpointercapture'].forEach(name=>$('drop').addEventListener(name,stopHolding));
+ $('drop').addEventListener('click',event=>{if(event.detail===0)launchOne()});
+})();
+</script>
+</body>
+</html>+(currentShown+Number(resultBall.payout)).toLocaleString('ja-JP');
+   const slot=document.querySelectorAll('#slots .slot')[resultBall.pocket];
    if(slot){slot.querySelector('rect').setAttribute('stroke','#fff');slot.querySelector('rect').setAttribute('stroke-width','4');setTimeout(()=>{slot.querySelector('rect').removeAttribute('stroke');slot.querySelector('rect').removeAttribute('stroke-width')},900)}
    completed++;
    const sign=resultBall.net_change>=0?'+':'';

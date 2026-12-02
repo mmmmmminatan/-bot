@@ -19,9 +19,11 @@ h1{font-size:25px;margin:0}.sub{color:var(--muted);font-size:13px;margin-top:7px
 svg{display:block;width:100%;height:auto}
 .pegs circle{fill:#f4f6f7;stroke:#f4f6f7;stroke-width:.7}
 .slots{display:grid;grid-template-columns:repeat(17,minmax(0,1fr));gap:3px;margin-top:8px}
-.slot{background:linear-gradient(180deg,#ffb02e,#ff5b22);border:0;border-radius:5px;text-align:center;padding:8px 0;font-size:clamp(8px,1.9vw,12px);font-weight:900;color:#18212a;box-shadow:0 3px 0 #a92f20;white-space:nowrap}
+.slot{height:34px;display:flex;align-items:center;justify-content:center;background:linear-gradient(180deg,#ffb32e,#f05a25);border:0;border-radius:5px;text-align:center;padding:0 1px;font-size:clamp(7px,1.75vw,12px);font-weight:950;color:#17212a;box-shadow:0 3px 0 #a92f20;white-space:nowrap;letter-spacing:-.04em}
 .slot.hot{color:#fff;background:linear-gradient(180deg,#ff2452,#ed0045);box-shadow:0 3px 0 #9c1238}
+.slot.mid{background:linear-gradient(180deg,#ffd34c,#ffae28)}
 .slot.selected{outline:2px solid #fff;filter:brightness(1.25)}
+@media(max-width:480px){.slots{gap:2px}.slot{height:30px;font-size:clamp(6px,1.65vw,9px);border-radius:3px}}
 .controls{display:grid;grid-template-columns:1fr;gap:10px;margin-top:16px}
 input{width:100%;min-width:0;background:#101217;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:13px;font-size:16px}
 button{border:0;border-radius:10px;padding:0 20px;background:var(--accent);color:#171717;font-weight:850;font-size:16px;cursor:pointer;min-height:54px;touch-action:manipulation}
@@ -78,14 +80,16 @@ button:disabled{opacity:.55;cursor:wait}
      $('pegs').appendChild(peg);
    }
  }
- $('slots').innerHTML=multipliers.map((m,i)=>'<div class="slot'+((i===0||i===16)?' hot':'')+'">'+m+'x</div>').join('');
+ $('slots').innerHTML=multipliers.map((m,i)=>'<div class="slot'+((i===0||i===1||i===15||i===16)?' hot':(i>=6&&i<=10?' mid':''))+'">'+m+'x</div>').join('');
  function animate(path,pocket){
   return new Promise(resolve=>{
    const ball=document.createElementNS('http://www.w3.org/2000/svg','circle');
-   ball.setAttribute('r','3.8');ball.setAttribute('fill','#ff5a4f');ball.setAttribute('stroke','#ffd6d2');ball.setAttribute('stroke-width','1.1');
-   ball.style.filter='drop-shadow(0 1px 2px #ff5a4f99)';
-   board.appendChild(ball);
-   // 最初の2段は表示せず、3つの釘が並ぶ段から玉を見せる
+   ball.setAttribute('r','6.2');ball.setAttribute('fill','#f0443e');ball.setAttribute('stroke','#ffd6d2');ball.setAttribute('stroke-width','1.4');
+   ball.style.filter='drop-shadow(0 2px 3px #000b) drop-shadow(0 0 2px #ff5a4f)';
+   const shine=document.createElementNS('http://www.w3.org/2000/svg','circle');
+   shine.setAttribute('r','1.8');shine.setAttribute('fill','#ffd8d2');shine.setAttribute('opacity','.9');
+   board.appendChild(ball);board.appendChild(shine);
+   // 最初の2段を省略し、3つの釘が並ぶ段から自然に落下
    const rights=path[0]+path[1];
    let x=center-spacing+rights*spacing;
    const points=[[x,top-14]];
@@ -96,26 +100,24 @@ button:disabled{opacity:.55;cursor:wait}
     x=center-(row*spacing)/2+totalRights*spacing;
     points.push([x,top+(row-2)*rowGap]);
    }
-   function segment(k){
-    if(k>=points.length-1){
-     const a=points[points.length-1],targetX=center+(pocket-8)*spacing,start=performance.now(),duration=95;
-     function settle(now){
-      const t=Math.min(1,(now-start)/duration),ease=t*t*(3-2*t);
-      ball.setAttribute('cx',a[0]+(targetX-a[0])*ease);
-      ball.setAttribute('cy',a[1]+(420-a[1])*t*t);
-      if(t<1)requestAnimationFrame(settle);else{ball.remove();resolve();}
-     }
-     requestAnimationFrame(settle);return;
+   function move(x,y){ball.setAttribute('cx',x);ball.setAttribute('cy',y);shine.setAttribute('cx',x-2.2);shine.setAttribute('cy',y-2.4)}
+   function finish(){
+    const from=points[points.length-1],toX=center+(pocket-8)*spacing,start=performance.now(),duration=170;
+    function settle(now){
+     const t=Math.min(1,(now-start)/duration),ease=t*t*(3-2*t);
+     move(from[0]+(toX-from[0])*ease,from[1]+(420-from[1])*t*t);
+     if(t<1)requestAnimationFrame(settle);else{ball.remove();shine.remove();resolve()}
     }
-    const a=points[k],b=points[k+1],start=performance.now(),duration=24;
+    requestAnimationFrame(settle);
+   }
+   function segment(k){
+    if(k>=points.length-1){finish();return}
+    const from=points[k],to=points[k+1],start=performance.now(),duration=92;
     function frame(now){
-     const t=Math.min(1,(now-start)/duration);
-     const fall=t*t;
-     const bounce=t>.72?Math.sin(((t-.72)/.28)*Math.PI)*1.1:0;
-     ball.setAttribute('cx',a[0]+(b[0]-a[0])*fall+Math.sin(t*Math.PI)*(k%2?-0.65:0.65));
-     ball.setAttribute('cy',a[1]+(b[1]-a[1])*t-bounce);
-     if(t<1)requestAnimationFrame(frame);
-     else segment(k+1);
+     const t=Math.min(1,(now-start)/duration),ease=t*t*(3-2*t);
+     const bounce=t>.78?Math.sin(((t-.78)/.22)*Math.PI)*1.8:0;
+     move(from[0]+(to[0]-from[0])*ease+Math.sin(t*Math.PI)*(k%2?-1:1)*1.1,from[1]+(to[1]-from[1])*t-bounce);
+     if(t<1)requestAnimationFrame(frame);else segment(k+1);
     }
     requestAnimationFrame(frame);
    }
@@ -131,36 +133,39 @@ button:disabled{opacity:.55;cursor:wait}
  }
  $('drop').addEventListener('click',async()=>{
   const stake=Number($('stake').value);
-  if(!Number.isSafeInteger(stake)||stake<1||stake>1000000){$('result').innerHTML='<div class="hint">1〜1,000,000で入力してね。</div>';return;}
-  const btn=$('drop');
+  if(!Number.isSafeInteger(stake)||stake<1||stake>1000000){$('result').innerHTML='<div class="hint">1〜1,000,000で入力してね。</div>';return}
   pending++;
-  btn.textContent='落下リクエスト中…';
-  $('queue').textContent='落下中：'+pending+'球 · 連打OK';
+  $('drop').textContent='もう1球落とす';
+  $('queue').textContent='盤面上の玉：'+pending+'球 · 連続投入中';
   try{
    const csrf=await csrfTokenPromise;
    const response=await fetch('/api/plinko/batch',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':csrf},body:JSON.stringify({stake,count:1})});
    const data=await response.json();
    if(!response.ok)throw new Error(data.message||'プレイできませんでした');
-   const ball=data.balls[0];
-   document.querySelectorAll('.slot').forEach(el=>el.classList.remove('selected'));
-   document.querySelectorAll('.slot')[ball.pocket]?.classList.add('selected');
-   $('result').innerHTML='<div class="hint">玉が落下中…</div>';
-   await animate(ball.path,ball.pocket);
+   const resultBall=data.balls[0];
+   // 前の玉を消さず、押すたびに別の玉を同じ盤面へ追加
+   const slot=document.querySelectorAll('.slot')[resultBall.pocket];
+   if(slot){slot.classList.add('selected');setTimeout(()=>slot.classList.remove('selected'),1600)}
+   const animation=animate(resultBall.path,resultBall.pocket);
+   $('result').innerHTML='<div class="hint">玉が盤面を移動中…</div>';
+   await animation;
    completed++;
-   const sign=ball.payout-stake>=0?'+':'';
-   $('result').innerHTML='<div class="mult">'+ball.multiplier+'x</div><div>投入 $'+stake.toLocaleString('ja-JP')+' · 払い戻し $'+Number(ball.payout).toLocaleString('ja-JP')+'</div><div class="hint">収支 '+sign+Number(ball.payout-stake).toLocaleString('ja-JP')+' · 完了 '+completed+'球</div>';
-   const chip=document.createElement('span');chip.textContent=ball.multiplier+'x ('+sign+Number(ball.payout-stake).toLocaleString('ja-JP')+')';$('history').prepend(chip);
+   const sign=resultBall.payout-stake>=0?'+':'';
+   const chip=document.createElement('span');
+   chip.textContent=resultBall.multiplier+'x ('+sign+Number(resultBall.payout-stake).toLocaleString('ja-JP')+')';
+   $('history').prepend(chip);
    while($('history').children.length>12)$('history').lastElementChild.remove();
+   $('result').innerHTML='<div class="mult">'+resultBall.multiplier+'x</div><div>投入 $'+stake.toLocaleString('ja-JP')+' · 払い戻し $'+Number(resultBall.payout).toLocaleString('ja-JP')+'</div><div class="hint">完了 '+completed+'球 · 収支 '+sign+Number(resultBall.payout-stake).toLocaleString('ja-JP')+'</div>';
   }catch(e){
    $('result').innerHTML='<div class="hint">'+String(e.message).replace(/[<>&"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]))+'</div>';
    if(e.message.includes('連携'))setTimeout(()=>location.href='/login',800);
   }finally{
    pending--;
-   btn.textContent='1球落とす';
-   $('queue').textContent=pending>0?'落下中：'+pending+'球 · 連打OK':'ボタンを押すたびに1球落下。連打すれば連続で落とせるよ。';
+   $('queue').textContent=pending>0?'盤面上の玉：'+pending+'球 · 連続投入中':'ボタンを押すたびに1球追加。複数の玉が同時に落ちるよ。';
+   $('drop').textContent='1球落とす';
    if(pending===0)await refreshBalance();
   }
- });})();
+ });;})();
 </script>
 </body>
 </html>

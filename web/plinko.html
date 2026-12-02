@@ -177,7 +177,7 @@ button:disabled{opacity:.55;cursor:wait}
    $('result').innerHTML='<div class="mult">'+resultBall.multiplier+'x</div><div>投入 $'+stake.toLocaleString('ja-JP')+' · 払い戻し $'+Number(resultBall.payout).toLocaleString('ja-JP')+'</div><div class="hint">完了 '+completed+'球 · 収支 '+sign+Number(resultBall.payout-stake).toLocaleString('ja-JP')+'</div>';
   }catch(e){
    if(typeof visual!=='undefined'){visual.ball.remove();visual.shine.remove()}
-   $('result'.innerHTML='<div class="hint">'+String(e.message).replace(/[<>&"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]))+'</div>';
+   $('result').innerHTML='<div class="hint">'+String(e.message).replace(/[<>&"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]))+'</div>';
    if(e.message.includes('連携'))setTimeout(()=>location.href='/login',800);
   }finally{
    pending--;

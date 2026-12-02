@@ -145,14 +145,14 @@ button:disabled{opacity:.5;cursor:wait}
    const stake=Number($('stake').value);
    if(!Number.isSafeInteger(stake)||stake<1||stake>1000000){$('result').innerHTML='<div class="hint">1〜1,000,000 scoreで入力してね。</div>';return}
    queued++;
-   $('queue').textContent='待機中：'+queued+'球';
-   $('drop').textContent='追加で落とす';
+   $('queue').textContent='投入予約：'+queued+'球';
+   $('drop').textContent='玉を落とす';
    chain=chain.then(()=>play(stake)).catch(e=>{
      $('result').innerHTML='<div class="hint">'+String(e.message).replace(/[<>&"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]))+'</div>';
      if(e.message.includes('ログイン'))setTimeout(()=>location.href='/login',800);
    }).finally(()=>{
      queued=Math.max(0,queued-1);
-     $('queue').textContent=queued?'待機中：'+queued+'球':'連続で押すと順番に落ちるよ';
+     $('queue').textContent=queued?'投入予約：'+queued+'球':'ボタン1回で玉が1個落ちるよ';
      if(!queued)$('drop').textContent='玉を落とす';
    });
  });

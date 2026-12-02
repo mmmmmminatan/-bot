@@ -162,10 +162,20 @@ button:disabled{opacity:.55;cursor:wait}
    const settleResponse=await fetch('/api/plinko/settle',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':csrf},body:JSON.stringify({token:started.token})});
    const resultBall=await settleResponse.json();
    if(!settleResponse.ok)throw new Error(resultBall.message||'払い戻しを保存できませんでした');
-   // この玉がポケットに入った瞬間に、この玉の払い戻し分だけ現在表示額へ加算。
-   // 各玉の応答順が前後しても、古いサーバー残高で表示を巻き戻さない。
+   // 着地した玉の払い戻しを表示残高へ即時反映
    const currentShown=Number(($('balance').textContent||'').replace(/[^0-9-]/g,''));
-   if(Number.isFinite(currentShown)) $('balance').textContent='slot.querySelector('rect').setAttribute('stroke','#fff');slot.querySelector('rect').setAttribute('stroke-width','4');setTimeout(()=>{slot.querySelector('rect').removeAttribute('stroke');slot.querySelector('rect').removeAttribute('stroke-width')},900)}
+   if(Number.isFinite(currentShown)) {
+    $('balance').textContent='$'+(currentShown+Number(resultBall.payout)).toLocaleString('ja-JP');
+   }
+   const slot=document.querySelectorAll('#slots .slot')[resultBall.pocket];
+   if(slot){
+    slot.querySelector('rect').setAttribute('stroke','#fff');
+    slot.querySelector('rect').setAttribute('stroke-width','4');
+    setTimeout(()=>{
+     slot.querySelector('rect').removeAttribute('stroke');
+     slot.querySelector('rect').removeAttribute('stroke-width');
+    },900);
+   }
    completed++;
    const sign=resultBall.net_change>=0?'+':'';
    const chip=document.createElement('span');

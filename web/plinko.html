@@ -73,7 +73,7 @@ button:disabled{opacity:.55;cursor:wait}
    if(!d.authenticated){location.href='/login';throw new Error('Discord連携してね')}
    if(d.error) throw new Error('残高を読み込めませんでした');
    displayedBalance=Number(d.balance);
-   $('balance').textContent='
+   $('balance').textContent=String.fromCharCode(36)+displayedBalance.toLocaleString('ja-JP');
    csrfToken=d.csrf_token;
    return csrfToken;
  });
@@ -144,15 +144,16 @@ button:disabled{opacity:.55;cursor:wait}
    const data=await response.json();
    if(pending===0&&data.authenticated&&Number.isFinite(Number(data.balance))){
     displayedBalance=Number(data.balance);
-    $('balance').textContent='
- async function launchOne(){
+    $('balance').textContent=String.fromCharCode(36)+displayedBalance.toLocaleString('ja-JP');
+  }
+  async function launchOne(){
   const stake=Number($('stake').value);
   if(!Number.isSafeInteger(stake)||stake<1||stake>1000000){$('result').innerHTML='<div class="hint">1〜1,000,000で入力してね。</div>';return}
   if(displayedBalance===null||!Number.isFinite(displayedBalance)){$('result').innerHTML='<div class="hint">残高を読み込み中…</div>';return}
   if(displayedBalance<stake){$('result').innerHTML='<div class="hint">残高が足りないよ。</div>';return}
   pending++;
   displayedBalance-=stake;
-  $('balance').textContent='
+  $('balance').textContent=String.fromCharCode(36)+displayedBalance.toLocaleString('ja-JP');
   const visual=spawnBall();
   const path=Array.from({length:16},()=>Math.random()<.5?0:1);
   const pocket=path.reduce((sum,step)=>sum+step,0);
@@ -164,7 +165,7 @@ button:disabled{opacity:.55;cursor:wait}
    updateQueue();
   });
   $('drop').textContent='落下中…';
-  $('queue').textContent='盤面上の玉：'+pending+'球';
+  updateQueue();
   $('result').innerHTML='<div class="hint">玉が落下中…</div>';
   try{
    const csrf=await csrfTokenPromise;
@@ -178,7 +179,7 @@ button:disabled{opacity:.55;cursor:wait}
    if(!settleResponse.ok)throw new Error(resultBall.message||'払い戻しを保存できませんでした');
    // 着地した玉の払い戻しを表示残高へ即時反映
    displayedBalance+=Number(resultBall.payout);
-   $('balance').textContent='
+   $('balance').textContent=String.fromCharCode(36)+displayedBalance.toLocaleString('ja-JP');
    const slot=document.querySelectorAll('#slots .slot')[resultBall.pocket];
    if(slot){
     slot.querySelector('rect').setAttribute('stroke','#fff');
@@ -201,7 +202,6 @@ button:disabled{opacity:.55;cursor:wait}
    updateQueue();
    $('result').innerHTML='<div class="hint">'+String(e.message).replace(/[<>&"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]))+'</div>';
    if(e.message.includes('連携'))setTimeout(()=>location.href='/login',800);
-   if(pending===1)await refreshBalance();
   }finally{
    pending--;
    updateQueue();

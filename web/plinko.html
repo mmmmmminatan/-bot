@@ -39,21 +39,21 @@ button:disabled{opacity:.55;cursor:wait}
 </head>
 <body>
 <div class="wrap">
-<header><a class="back" href="/">← MBOT WEB</a><div class="label">ARCADE GAME</div></header>
-<h1>プリンコ</h1><div class="sub">玉を1つずつ落として、入ったポケットの倍率を獲得しよう。</div>
+<header><a class="back" href="/" id="backLink">← MBOT WEB</a><div style="display:flex;align-items:center;gap:10px"><select id="languageSelect" aria-label="Language"><option value="en">English</option><option value="ja">日本語</option></select><div class="label">ARCADE GAME</div></div></header>
+<h1 id="pageTitle">Plinko</h1><div class="sub" id="pageSub">Drop a ball and win the multiplier of the pocket it lands in.</div>
 <section class="panel">
-<div class="top"><div><div class="label">YOUR BALANCE</div><div class="balance" id="balance">読み込み中…</div></div><div class="label">16 ROWS · 17 POCKETS</div></div>
+<div class="top"><div><div class="label" id="balanceLabel">YOUR BALANCE</div><div class="balance" id="balance">読み込み中…</div></div><div class="label">16 ROWS · 17 POCKETS</div></div>
 <div class="board">
-<svg id="board" viewBox="0 0 1080 788" role="img" aria-label="参考画像と同じ16段の釘と17個の倍率ポケット">
+<svg id="board" viewBox="0 0 1080 788" role="img" aria-label="16 rows of pegs and 17 multiplier pockets">
 <g class="pegs" id="pegs"></g><g id="slots"></g>
 </svg>
 
 </div>
-<div class="controls"><input id="stake" type="number" min="1" max="1000000" step="1" value="100" aria-label="1球あたりの投入額"><button id="drop">1球落とす</button></div>
-<div class="queue" id="queue">上の2段を省略。3つの釘が並ぶ段からスタート。</div>
-<div class="result" id="result"><div class="hint">1球に使う金額を入力してスタート</div></div>
-<div class="history" id="history" aria-label="直近の結果"></div>
-<div class="note">倍率：中央が0.5倍、両端が16倍。玉の落下先と倍率はサーバー側で決定するよ。</div>
+<div class="controls"><input id="stake" type="number" min="1" max="1000000" step="1" value="100" aria-label="Stake per ball"><button id="drop">1球落とす</button></div>
+<div class="queue" id="queue">Starts below the top two rows.</div>
+<div class="result" id="result"><div class="hint">Enter the amount per ball to start.</div></div>
+<div class="history" id="history" aria-label="Recent results"></div>
+<div class="note" id="note">Multipliers: 0.5x in the center and 16x at both ends. Landing pockets are determined server-side.</div>
 </section>
 </div>
 <script>
@@ -61,7 +61,767 @@ button:disabled{opacity:.55;cursor:wait}
  const $=id=>document.getElementById(id);
  const multipliers=[16,9,2,1.4,1.4,1.2,1.1,1,0.5,1,1.1,1.2,1.4,1.4,2,9,16];
  const center=540,spacing=44,top=41,rowGap=43.6,rows=16;
- let csrfToken='',pending=0,completed=0,displayedBalance=null;
+ let csrfToken='',pending=0,completed=0,displayedBalance=null,language='en';
+ const L={
+ en:{title:'Plinko',sub:'Drop a ball and win the multiplier of the pocket it lands in.',back:'← MBOT WEB',start:'Starts below the top two rows.',ready:'Enter the amount per ball to start.',drop:'Drop 1 ball',dropping:'Dropping…',board:'Balls on board: ',settling:' · Settling: ',note:'Multipliers: 0.5x in the center and 16x at both ends. Landing pockets are determined server-side.',loading:'Loading balance…',insufficient:'Not enough balance.',invalid:'Enter a value from 1 to 1,000,000.',falling:'Ball in motion…',stake:'Stake 
+ const activeBalls=new Set();
+ function updateQueue(){
+  const onBoard=activeBalls.size;
+  const settling=Math.max(0,pending-onBoard);
+  const t=L[language];$('queue').textContent=t.board+onBoard+(language==='ja'?'球':'')+(settling?t.settling+settling+(language==='ja'?'球':''):'');
+ }
+ const board=$('board');
+ const csrfTokenPromise=fetch('/api/me',{credentials:'same-origin'}).then(r=>r.json()).then(d=>{
+   if(!d.authenticated){location.href='/login';throw new Error('Discord連携してね')}
+   if(d.error) throw new Error('残高を読み込めませんでした');
+   displayedBalance=Number(d.balance);language=d.language||'en';$('languageSelect').value=language;applyLanguage();
+   $('balance').textContent=String.fromCharCode(36)+displayedBalance.toLocaleString('ja-JP');
+   csrfToken=d.csrf_token;
+   return csrfToken;
+ });
+ for(let row=0;row<rows;row++){
+   const visibleRow=row+2;
+   for(let j=0;j<=visibleRow;j++){
+     const peg=document.createElementNS('http://www.w3.org/2000/svg','circle');
+     peg.setAttribute('cx',center-(visibleRow*spacing)/2+j*spacing);
+     peg.setAttribute('cy',top+row*rowGap);
+     peg.setAttribute('r','8');
+     $('pegs').appendChild(peg);
+   }
+ }
+ const svgNS='http://www.w3.org/2000/svg';
+ multipliers.forEach((m,i)=>{
+   const g=document.createElementNS(svgNS,'g');g.setAttribute('class','slot'+((i===0||i===1||i===15||i===16)?' hot':(i>=6&&i<=10?' mid':'')));
+   const x=169+i*44, y=726;
+   const rect=document.createElementNS(svgNS,'rect');rect.setAttribute('x',x);rect.setAttribute('y',y);rect.setAttribute('width','36');rect.setAttribute('height','43');rect.setAttribute('rx','7');
+   rect.setAttribute('fill',(i===0||i===1||i===15||i===16)?'#f00046':(i>=6&&i<=10?'#ffbd22':'#ff6427'));
+   g.appendChild(rect);
+   const label=document.createElementNS(svgNS,'text');label.setAttribute('x',x+18);label.setAttribute('y',y+27);label.setAttribute('text-anchor','middle');label.setAttribute('font-size','17');label.setAttribute('font-weight','900');label.setAttribute('fill','#101f2a');label.textContent=m+'x';g.appendChild(label);
+   $('slots').appendChild(g);
+ });
+ function spawnBall(){
+  const ball=document.createElementNS('http://www.w3.org/2000/svg','circle');
+  ball.setAttribute('r','6.8');ball.setAttribute('fill','#f0443e');ball.setAttribute('stroke','#ffd6d2');ball.setAttribute('stroke-width','1.4');
+  ball.style.filter='drop-shadow(0 2px 3px #000b) drop-shadow(0 0 2px #ff5a4f)';
+  const shine=document.createElementNS('http://www.w3.org/2000/svg','circle');
+  shine.setAttribute('r','2');shine.setAttribute('fill','#ffd8d2');shine.setAttribute('opacity','.9');
+  board.appendChild(ball);board.appendChild(shine);
+  function move(x,y){ball.setAttribute('cx',x);ball.setAttribute('cy',y);shine.setAttribute('cx',x-2.2);shine.setAttribute('cy',y-2.4)}
+  move(center,top-24);
+  return {ball,shine,move};
+ }
+ function animate(path,pocket,visual){
+  return new Promise(resolve=>{
+   const {move}=visual;
+   const points=[[center,top-24]];
+   let rights=0;
+   for(let d=1;d<=16;d++){
+    rights+=path[d-1];
+    points.push([center-(d*spacing)/2+rights*spacing,top+(d-1)*rowGap]);
+   }
+   points.push([center+(pocket-8)*spacing,747]);
+   function segment(k){
+    if(k>=points.length-1){resolve();return}
+    const from=points[k],to=points[k+1],start=performance.now();
+    const duration=k===points.length-2?180:105;
+    function frame(now){
+     const t=Math.min(1,(now-start)/duration);
+     const eased=t*t*(3-2*t);
+     move(from[0]+(to[0]-from[0])*eased,from[1]+(to[1]-from[1])*eased);
+     if(t<1)requestAnimationFrame(frame);else segment(k+1);
+    }
+    requestAnimationFrame(frame);
+   }
+   segment(0);
+  });
+ }
+ async function refreshBalance(){
+  if(pending>0)return;
+  try{
+   const response=await fetch('/api/me',{credentials:'same-origin'});
+   const data=await response.json();
+   if(pending===0&&data.authenticated&&Number.isFinite(Number(data.balance))){
+    displayedBalance=Number(data.balance);
+    $('balance').textContent=String.fromCharCode(36)+displayedBalance.toLocaleString('ja-JP');
+   }
+  }catch(_){}
+ }
+ async function launchOne(){
+  const stake=Number($('stake').value);
+  if(!Number.isSafeInteger(stake)||stake<1||stake>1000000){$('result').innerHTML='<div class="hint">'+L[language].invalid+'</div>';return}
+  if(displayedBalance===null||!Number.isFinite(displayedBalance)){$('result').innerHTML='<div class="hint">'+L[language].loading+'</div>';return}
+  if(displayedBalance<stake){$('result').innerHTML='<div class="hint">'+L[language].insufficient+'</div>';return}
+
+  pending++;
+  displayedBalance-=stake;
+  $('balance').textContent=String.fromCharCode(36)+displayedBalance.toLocaleString('ja-JP');
+  const visual=spawnBall();
+  const path=Array.from({length:16},()=>Math.random()<.5?0:1);
+  const pocket=path.reduce((sum,step)=>sum+step,0);
+  const multiplier=multipliers[pocket];
+  const payout=Math.floor(stake*multiplier);
+  const netChange=payout-stake;
+  activeBalls.add(visual);
+  updateQueue();
+  $('drop').textContent=L[language].dropping;
+  $('result').innerHTML='<div class="hint">'+L[language].falling+'</div>';
+
+  const startRequest=(async()=>{
+   const csrf=await csrfTokenPromise;
+   const response=await fetch('/api/plinko/batch',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':csrf},body:JSON.stringify({stake,path})});
+   const started=await response.json();
+   if(!response.ok)throw new Error(started.message||'プレイできませんでした');
+   return {csrf,started};
+  })();
+
+  const animationDone=animate(path,pocket,visual).then(()=>{
+   // ポケットに入った瞬間に盤面から消し、払い戻しを画面へ反映。
+   visual.ball.remove();visual.shine.remove();
+   activeBalls.delete(visual);
+   completed++;
+   displayedBalance+=payout;
+   $('balance').textContent=String.fromCharCode(36)+displayedBalance.toLocaleString('ja-JP');
+   updateQueue();
+   const slot=document.querySelectorAll('#slots .slot')[pocket];
+   if(slot){
+    slot.querySelector('rect').setAttribute('stroke','#fff');
+    slot.querySelector('rect').setAttribute('stroke-width','4');
+    setTimeout(()=>{
+     slot.querySelector('rect').removeAttribute('stroke');
+     slot.querySelector('rect').removeAttribute('stroke-width');
+    },700);
+   }
+   const sign=netChange>=0?'+':'';
+   const chip=document.createElement('span');
+   chip.textContent=multiplier+'x ('+sign+Number(netChange).toLocaleString('ja-JP')+')';
+   $('history').prepend(chip);
+   while($('history').children.length>12)$('history').lastElementChild.remove();
+   $('result').innerHTML='<div class="mult">'+multiplier+'x</div><div>投入 $'+stake.toLocaleString('ja-JP')+' · 払い戻し $'+payout.toLocaleString('ja-JP')+'</div><div class="hint">完了 '+completed+'球 · 収支 '+sign+Number(netChange).toLocaleString('ja-JP')+'</div>';
+  });
+  try{
+   // アニメーションと受付通信を完全に並行。着地表示は通信完了を待たない。
+   const accepted=await Promise.all([animationDone,startRequest]).then(values=>values[1]);
+
+   // 保存処理は着地後に裏で行う。通信待ちで玉や残高表示を止めない。
+   let settled=false,lastError=null;
+   for(let attempt=0;attempt<3&&!settled;attempt++){
+    try{
+     const response=await fetch('/api/plinko/settle',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':accepted.csrf},body:JSON.stringify({token:accepted.started.token})});
+     if(response.ok){settled=true;break}
+     if(response.status===409){settled=true;break}
+     const body=await response.json().catch(()=>({}));
+     lastError=new Error(body.message||'払い戻しの保存に失敗したよ。');
+    }catch(error){lastError=error}
+    if(attempt<2)await new Promise(resolve=>setTimeout(resolve,250*(attempt+1)));
+   }
+   if(!settled){
+    $('result').innerHTML+='<div class="hint">'+L[language].saved+'</div>';
+    throw (lastError||new Error('払い戻しの保存に失敗したよ。'));
+   }
+  }catch(e){
+   await animationDone.catch(()=>{});
+   // 受付前に失敗した場合は仮表示をサーバー残高へ戻す。
+   if(activeBalls.has(visual)){
+    await Promise.resolve();
+    visual.ball.remove();visual.shine.remove();
+    activeBalls.delete(visual);
+    updateQueue();
+   }
+   $('result').innerHTML='<div class="hint">'+String(e.message).replace(/[<>&"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]))+'</div>';
+   if(e.message.includes('連携'))setTimeout(()=>location.href='/login',800);
+  }finally{
+   pending--;
+   updateQueue();
+   $('drop').textContent=L[language].drop;
+   if(pending===0)await refreshBalance();
+  }
+ }
+
+ $('languageSelect').addEventListener('change',async()=>{const next=$('languageSelect').value;try{const r=await fetch('/api/preferences/language',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':csrfToken},body:JSON.stringify({language:next})});if(!r.ok)throw Error();language=next;applyLanguage()}catch(e){$('languageSelect').value=language}});
+ applyLanguage();
+ let holdTimer=null;
+ function stopHolding(){if(holdTimer!==null){clearInterval(holdTimer);holdTimer=null}}
+ $('drop').addEventListener('pointerdown',event=>{
+  if(event.button!==undefined&&event.button!==0)return;
+  event.preventDefault();
+  if(holdTimer!==null)return;
+  launchOne();
+  holdTimer=setInterval(launchOne,320);
+ });
+ ['pointerup','pointercancel','pointerleave','lostpointercapture'].forEach(name=>$('drop').addEventListener(name,stopHolding));
+ $('drop').addEventListener('click',event=>{if(event.detail===0)launchOne()});
+})();
+</script>
+</body>
+</html>,payout:' · Payout 
+ const activeBalls=new Set();
+ function updateQueue(){
+  const onBoard=activeBalls.size;
+  const settling=Math.max(0,pending-onBoard);
+  $('queue').textContent='盤面上の玉：'+onBoard+'球'+(settling?' · 精算中：'+settling+'球':'');
+ }
+ const board=$('board');
+ const csrfTokenPromise=fetch('/api/me',{credentials:'same-origin'}).then(r=>r.json()).then(d=>{
+   if(!d.authenticated){location.href='/login';throw new Error('Discord連携してね')}
+   if(d.error) throw new Error('残高を読み込めませんでした');
+   displayedBalance=Number(d.balance);
+   $('balance').textContent=String.fromCharCode(36)+displayedBalance.toLocaleString('ja-JP');
+   csrfToken=d.csrf_token;
+   return csrfToken;
+ });
+ for(let row=0;row<rows;row++){
+   const visibleRow=row+2;
+   for(let j=0;j<=visibleRow;j++){
+     const peg=document.createElementNS('http://www.w3.org/2000/svg','circle');
+     peg.setAttribute('cx',center-(visibleRow*spacing)/2+j*spacing);
+     peg.setAttribute('cy',top+row*rowGap);
+     peg.setAttribute('r','8');
+     $('pegs').appendChild(peg);
+   }
+ }
+ const svgNS='http://www.w3.org/2000/svg';
+ multipliers.forEach((m,i)=>{
+   const g=document.createElementNS(svgNS,'g');g.setAttribute('class','slot'+((i===0||i===1||i===15||i===16)?' hot':(i>=6&&i<=10?' mid':'')));
+   const x=169+i*44, y=726;
+   const rect=document.createElementNS(svgNS,'rect');rect.setAttribute('x',x);rect.setAttribute('y',y);rect.setAttribute('width','36');rect.setAttribute('height','43');rect.setAttribute('rx','7');
+   rect.setAttribute('fill',(i===0||i===1||i===15||i===16)?'#f00046':(i>=6&&i<=10?'#ffbd22':'#ff6427'));
+   g.appendChild(rect);
+   const label=document.createElementNS(svgNS,'text');label.setAttribute('x',x+18);label.setAttribute('y',y+27);label.setAttribute('text-anchor','middle');label.setAttribute('font-size','17');label.setAttribute('font-weight','900');label.setAttribute('fill','#101f2a');label.textContent=m+'x';g.appendChild(label);
+   $('slots').appendChild(g);
+ });
+ function spawnBall(){
+  const ball=document.createElementNS('http://www.w3.org/2000/svg','circle');
+  ball.setAttribute('r','6.8');ball.setAttribute('fill','#f0443e');ball.setAttribute('stroke','#ffd6d2');ball.setAttribute('stroke-width','1.4');
+  ball.style.filter='drop-shadow(0 2px 3px #000b) drop-shadow(0 0 2px #ff5a4f)';
+  const shine=document.createElementNS('http://www.w3.org/2000/svg','circle');
+  shine.setAttribute('r','2');shine.setAttribute('fill','#ffd8d2');shine.setAttribute('opacity','.9');
+  board.appendChild(ball);board.appendChild(shine);
+  function move(x,y){ball.setAttribute('cx',x);ball.setAttribute('cy',y);shine.setAttribute('cx',x-2.2);shine.setAttribute('cy',y-2.4)}
+  move(center,top-24);
+  return {ball,shine,move};
+ }
+ function animate(path,pocket,visual){
+  return new Promise(resolve=>{
+   const {move}=visual;
+   const points=[[center,top-24]];
+   let rights=0;
+   for(let d=1;d<=16;d++){
+    rights+=path[d-1];
+    points.push([center-(d*spacing)/2+rights*spacing,top+(d-1)*rowGap]);
+   }
+   points.push([center+(pocket-8)*spacing,747]);
+   function segment(k){
+    if(k>=points.length-1){resolve();return}
+    const from=points[k],to=points[k+1],start=performance.now();
+    const duration=k===points.length-2?180:105;
+    function frame(now){
+     const t=Math.min(1,(now-start)/duration);
+     const eased=t*t*(3-2*t);
+     move(from[0]+(to[0]-from[0])*eased,from[1]+(to[1]-from[1])*eased);
+     if(t<1)requestAnimationFrame(frame);else segment(k+1);
+    }
+    requestAnimationFrame(frame);
+   }
+   segment(0);
+  });
+ }
+ async function refreshBalance(){
+  if(pending>0)return;
+  try{
+   const response=await fetch('/api/me',{credentials:'same-origin'});
+   const data=await response.json();
+   if(pending===0&&data.authenticated&&Number.isFinite(Number(data.balance))){
+    displayedBalance=Number(data.balance);
+    $('balance').textContent=String.fromCharCode(36)+displayedBalance.toLocaleString('ja-JP');
+   }
+  }catch(_){}
+ }
+ async function launchOne(){
+  const stake=Number($('stake').value);
+  if(!Number.isSafeInteger(stake)||stake<1||stake>1000000){$('result').innerHTML='<div class="hint">1〜1,000,000で入力してね。</div>';return}
+  if(displayedBalance===null||!Number.isFinite(displayedBalance)){$('result').innerHTML='<div class="hint">残高を読み込み中…</div>';return}
+  if(displayedBalance<stake){$('result').innerHTML='<div class="hint">残高が足りないよ。</div>';return}
+
+  pending++;
+  displayedBalance-=stake;
+  $('balance').textContent=String.fromCharCode(36)+displayedBalance.toLocaleString('ja-JP');
+  const visual=spawnBall();
+  const path=Array.from({length:16},()=>Math.random()<.5?0:1);
+  const pocket=path.reduce((sum,step)=>sum+step,0);
+  const multiplier=multipliers[pocket];
+  const payout=Math.floor(stake*multiplier);
+  const netChange=payout-stake;
+  activeBalls.add(visual);
+  updateQueue();
+  $('drop').textContent='落下中…';
+  $('result').innerHTML='<div class="hint">玉が落下中…</div>';
+
+  const startRequest=(async()=>{
+   const csrf=await csrfTokenPromise;
+   const response=await fetch('/api/plinko/batch',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':csrf},body:JSON.stringify({stake,path})});
+   const started=await response.json();
+   if(!response.ok)throw new Error(started.message||'プレイできませんでした');
+   return {csrf,started};
+  })();
+
+  const animationDone=animate(path,pocket,visual).then(()=>{
+   // ポケットに入った瞬間に盤面から消し、払い戻しを画面へ反映。
+   visual.ball.remove();visual.shine.remove();
+   activeBalls.delete(visual);
+   completed++;
+   displayedBalance+=payout;
+   $('balance').textContent=String.fromCharCode(36)+displayedBalance.toLocaleString('ja-JP');
+   updateQueue();
+   const slot=document.querySelectorAll('#slots .slot')[pocket];
+   if(slot){
+    slot.querySelector('rect').setAttribute('stroke','#fff');
+    slot.querySelector('rect').setAttribute('stroke-width','4');
+    setTimeout(()=>{
+     slot.querySelector('rect').removeAttribute('stroke');
+     slot.querySelector('rect').removeAttribute('stroke-width');
+    },700);
+   }
+   const sign=netChange>=0?'+':'';
+   const chip=document.createElement('span');
+   chip.textContent=multiplier+'x ('+sign+Number(netChange).toLocaleString('ja-JP')+')';
+   $('history').prepend(chip);
+   while($('history').children.length>12)$('history').lastElementChild.remove();
+   $('result').innerHTML='<div class="mult">'+multiplier+'x</div><div>投入 $'+stake.toLocaleString('ja-JP')+' · 払い戻し $'+payout.toLocaleString('ja-JP')+'</div><div class="hint">完了 '+completed+'球 · 収支 '+sign+Number(netChange).toLocaleString('ja-JP')+'</div>';
+  });
+  try{
+   // アニメーションと受付通信を完全に並行。着地表示は通信完了を待たない。
+   const accepted=await Promise.all([animationDone,startRequest]).then(values=>values[1]);
+
+   // 保存処理は着地後に裏で行う。通信待ちで玉や残高表示を止めない。
+   let settled=false,lastError=null;
+   for(let attempt=0;attempt<3&&!settled;attempt++){
+    try{
+     const response=await fetch('/api/plinko/settle',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':accepted.csrf},body:JSON.stringify({token:accepted.started.token})});
+     if(response.ok){settled=true;break}
+     if(response.status===409){settled=true;break}
+     const body=await response.json().catch(()=>({}));
+     lastError=new Error(body.message||'払い戻しの保存に失敗したよ。');
+    }catch(error){lastError=error}
+    if(attempt<2)await new Promise(resolve=>setTimeout(resolve,250*(attempt+1)));
+   }
+   if(!settled){
+    $('result').innerHTML+='<div class="hint">保存を確認できないため、残高を再確認中…</div>';
+    throw (lastError||new Error('払い戻しの保存に失敗したよ。'));
+   }
+  }catch(e){
+   await animationDone.catch(()=>{});
+   // 受付前に失敗した場合は仮表示をサーバー残高へ戻す。
+   if(activeBalls.has(visual)){
+    await Promise.resolve();
+    visual.ball.remove();visual.shine.remove();
+    activeBalls.delete(visual);
+    updateQueue();
+   }
+   $('result').innerHTML='<div class="hint">'+String(e.message).replace(/[<>&"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]))+'</div>';
+   if(e.message.includes('連携'))setTimeout(()=>location.href='/login',800);
+  }finally{
+   pending--;
+   updateQueue();
+   $('drop').textContent='1球落とす';
+   if(pending===0)await refreshBalance();
+  }
+ }
+
+ let holdTimer=null;
+ function stopHolding(){if(holdTimer!==null){clearInterval(holdTimer);holdTimer=null}}
+ $('drop').addEventListener('pointerdown',event=>{
+  if(event.button!==undefined&&event.button!==0)return;
+  event.preventDefault();
+  if(holdTimer!==null)return;
+  launchOne();
+  holdTimer=setInterval(launchOne,320);
+ });
+ ['pointerup','pointercancel','pointerleave','lostpointercapture'].forEach(name=>$('drop').addEventListener(name,stopHolding));
+ $('drop').addEventListener('click',event=>{if(event.detail===0)launchOne()});
+})();
+</script>
+</body>
+</html>,completed:'Completed ',net:' balls · Net ',saved:'Could not confirm save. Checking balance…'},
+ ja:{title:'プリンコ',sub:'玉を1つずつ落として、入ったポケットの倍率を獲得しよう。',back:'← MBOT WEB',start:'上の2段を省略。3つの釘が並ぶ段からスタート。',ready:'1球に使う金額を入力してスタート',drop:'1球落とす',dropping:'落下中…',board:'盤面上の玉：',settling:' · 精算中：',note:'倍率：中央が0.5倍、両端が16倍。玉の落下先と倍率はサーバー側で決定するよ。',loading:'残高を読み込み中…',insufficient:'残高が足りないよ。',invalid:'1〜1,000,000で入力してね。',falling:'玉が落下中…',stake:'投入 
+ const activeBalls=new Set();
+ function updateQueue(){
+  const onBoard=activeBalls.size;
+  const settling=Math.max(0,pending-onBoard);
+  $('queue').textContent='盤面上の玉：'+onBoard+'球'+(settling?' · 精算中：'+settling+'球':'');
+ }
+ const board=$('board');
+ const csrfTokenPromise=fetch('/api/me',{credentials:'same-origin'}).then(r=>r.json()).then(d=>{
+   if(!d.authenticated){location.href='/login';throw new Error('Discord連携してね')}
+   if(d.error) throw new Error('残高を読み込めませんでした');
+   displayedBalance=Number(d.balance);
+   $('balance').textContent=String.fromCharCode(36)+displayedBalance.toLocaleString('ja-JP');
+   csrfToken=d.csrf_token;
+   return csrfToken;
+ });
+ for(let row=0;row<rows;row++){
+   const visibleRow=row+2;
+   for(let j=0;j<=visibleRow;j++){
+     const peg=document.createElementNS('http://www.w3.org/2000/svg','circle');
+     peg.setAttribute('cx',center-(visibleRow*spacing)/2+j*spacing);
+     peg.setAttribute('cy',top+row*rowGap);
+     peg.setAttribute('r','8');
+     $('pegs').appendChild(peg);
+   }
+ }
+ const svgNS='http://www.w3.org/2000/svg';
+ multipliers.forEach((m,i)=>{
+   const g=document.createElementNS(svgNS,'g');g.setAttribute('class','slot'+((i===0||i===1||i===15||i===16)?' hot':(i>=6&&i<=10?' mid':'')));
+   const x=169+i*44, y=726;
+   const rect=document.createElementNS(svgNS,'rect');rect.setAttribute('x',x);rect.setAttribute('y',y);rect.setAttribute('width','36');rect.setAttribute('height','43');rect.setAttribute('rx','7');
+   rect.setAttribute('fill',(i===0||i===1||i===15||i===16)?'#f00046':(i>=6&&i<=10?'#ffbd22':'#ff6427'));
+   g.appendChild(rect);
+   const label=document.createElementNS(svgNS,'text');label.setAttribute('x',x+18);label.setAttribute('y',y+27);label.setAttribute('text-anchor','middle');label.setAttribute('font-size','17');label.setAttribute('font-weight','900');label.setAttribute('fill','#101f2a');label.textContent=m+'x';g.appendChild(label);
+   $('slots').appendChild(g);
+ });
+ function spawnBall(){
+  const ball=document.createElementNS('http://www.w3.org/2000/svg','circle');
+  ball.setAttribute('r','6.8');ball.setAttribute('fill','#f0443e');ball.setAttribute('stroke','#ffd6d2');ball.setAttribute('stroke-width','1.4');
+  ball.style.filter='drop-shadow(0 2px 3px #000b) drop-shadow(0 0 2px #ff5a4f)';
+  const shine=document.createElementNS('http://www.w3.org/2000/svg','circle');
+  shine.setAttribute('r','2');shine.setAttribute('fill','#ffd8d2');shine.setAttribute('opacity','.9');
+  board.appendChild(ball);board.appendChild(shine);
+  function move(x,y){ball.setAttribute('cx',x);ball.setAttribute('cy',y);shine.setAttribute('cx',x-2.2);shine.setAttribute('cy',y-2.4)}
+  move(center,top-24);
+  return {ball,shine,move};
+ }
+ function animate(path,pocket,visual){
+  return new Promise(resolve=>{
+   const {move}=visual;
+   const points=[[center,top-24]];
+   let rights=0;
+   for(let d=1;d<=16;d++){
+    rights+=path[d-1];
+    points.push([center-(d*spacing)/2+rights*spacing,top+(d-1)*rowGap]);
+   }
+   points.push([center+(pocket-8)*spacing,747]);
+   function segment(k){
+    if(k>=points.length-1){resolve();return}
+    const from=points[k],to=points[k+1],start=performance.now();
+    const duration=k===points.length-2?180:105;
+    function frame(now){
+     const t=Math.min(1,(now-start)/duration);
+     const eased=t*t*(3-2*t);
+     move(from[0]+(to[0]-from[0])*eased,from[1]+(to[1]-from[1])*eased);
+     if(t<1)requestAnimationFrame(frame);else segment(k+1);
+    }
+    requestAnimationFrame(frame);
+   }
+   segment(0);
+  });
+ }
+ async function refreshBalance(){
+  if(pending>0)return;
+  try{
+   const response=await fetch('/api/me',{credentials:'same-origin'});
+   const data=await response.json();
+   if(pending===0&&data.authenticated&&Number.isFinite(Number(data.balance))){
+    displayedBalance=Number(data.balance);
+    $('balance').textContent=String.fromCharCode(36)+displayedBalance.toLocaleString('ja-JP');
+   }
+  }catch(_){}
+ }
+ async function launchOne(){
+  const stake=Number($('stake').value);
+  if(!Number.isSafeInteger(stake)||stake<1||stake>1000000){$('result').innerHTML='<div class="hint">1〜1,000,000で入力してね。</div>';return}
+  if(displayedBalance===null||!Number.isFinite(displayedBalance)){$('result').innerHTML='<div class="hint">残高を読み込み中…</div>';return}
+  if(displayedBalance<stake){$('result').innerHTML='<div class="hint">残高が足りないよ。</div>';return}
+
+  pending++;
+  displayedBalance-=stake;
+  $('balance').textContent=String.fromCharCode(36)+displayedBalance.toLocaleString('ja-JP');
+  const visual=spawnBall();
+  const path=Array.from({length:16},()=>Math.random()<.5?0:1);
+  const pocket=path.reduce((sum,step)=>sum+step,0);
+  const multiplier=multipliers[pocket];
+  const payout=Math.floor(stake*multiplier);
+  const netChange=payout-stake;
+  activeBalls.add(visual);
+  updateQueue();
+  $('drop').textContent='落下中…';
+  $('result').innerHTML='<div class="hint">玉が落下中…</div>';
+
+  const startRequest=(async()=>{
+   const csrf=await csrfTokenPromise;
+   const response=await fetch('/api/plinko/batch',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':csrf},body:JSON.stringify({stake,path})});
+   const started=await response.json();
+   if(!response.ok)throw new Error(started.message||'プレイできませんでした');
+   return {csrf,started};
+  })();
+
+  const animationDone=animate(path,pocket,visual).then(()=>{
+   // ポケットに入った瞬間に盤面から消し、払い戻しを画面へ反映。
+   visual.ball.remove();visual.shine.remove();
+   activeBalls.delete(visual);
+   completed++;
+   displayedBalance+=payout;
+   $('balance').textContent=String.fromCharCode(36)+displayedBalance.toLocaleString('ja-JP');
+   updateQueue();
+   const slot=document.querySelectorAll('#slots .slot')[pocket];
+   if(slot){
+    slot.querySelector('rect').setAttribute('stroke','#fff');
+    slot.querySelector('rect').setAttribute('stroke-width','4');
+    setTimeout(()=>{
+     slot.querySelector('rect').removeAttribute('stroke');
+     slot.querySelector('rect').removeAttribute('stroke-width');
+    },700);
+   }
+   const sign=netChange>=0?'+':'';
+   const chip=document.createElement('span');
+   chip.textContent=multiplier+'x ('+sign+Number(netChange).toLocaleString('ja-JP')+')';
+   $('history').prepend(chip);
+   while($('history').children.length>12)$('history').lastElementChild.remove();
+   $('result').innerHTML='<div class="mult">'+multiplier+'x</div><div>投入 $'+stake.toLocaleString('ja-JP')+' · 払い戻し $'+payout.toLocaleString('ja-JP')+'</div><div class="hint">完了 '+completed+'球 · 収支 '+sign+Number(netChange).toLocaleString('ja-JP')+'</div>';
+  });
+  try{
+   // アニメーションと受付通信を完全に並行。着地表示は通信完了を待たない。
+   const accepted=await Promise.all([animationDone,startRequest]).then(values=>values[1]);
+
+   // 保存処理は着地後に裏で行う。通信待ちで玉や残高表示を止めない。
+   let settled=false,lastError=null;
+   for(let attempt=0;attempt<3&&!settled;attempt++){
+    try{
+     const response=await fetch('/api/plinko/settle',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':accepted.csrf},body:JSON.stringify({token:accepted.started.token})});
+     if(response.ok){settled=true;break}
+     if(response.status===409){settled=true;break}
+     const body=await response.json().catch(()=>({}));
+     lastError=new Error(body.message||'払い戻しの保存に失敗したよ。');
+    }catch(error){lastError=error}
+    if(attempt<2)await new Promise(resolve=>setTimeout(resolve,250*(attempt+1)));
+   }
+   if(!settled){
+    $('result').innerHTML+='<div class="hint">保存を確認できないため、残高を再確認中…</div>';
+    throw (lastError||new Error('払い戻しの保存に失敗したよ。'));
+   }
+  }catch(e){
+   await animationDone.catch(()=>{});
+   // 受付前に失敗した場合は仮表示をサーバー残高へ戻す。
+   if(activeBalls.has(visual)){
+    await Promise.resolve();
+    visual.ball.remove();visual.shine.remove();
+    activeBalls.delete(visual);
+    updateQueue();
+   }
+   $('result').innerHTML='<div class="hint">'+String(e.message).replace(/[<>&"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]))+'</div>';
+   if(e.message.includes('連携'))setTimeout(()=>location.href='/login',800);
+  }finally{
+   pending--;
+   updateQueue();
+   $('drop').textContent='1球落とす';
+   if(pending===0)await refreshBalance();
+  }
+ }
+
+ let holdTimer=null;
+ function stopHolding(){if(holdTimer!==null){clearInterval(holdTimer);holdTimer=null}}
+ $('drop').addEventListener('pointerdown',event=>{
+  if(event.button!==undefined&&event.button!==0)return;
+  event.preventDefault();
+  if(holdTimer!==null)return;
+  launchOne();
+  holdTimer=setInterval(launchOne,320);
+ });
+ ['pointerup','pointercancel','pointerleave','lostpointercapture'].forEach(name=>$('drop').addEventListener(name,stopHolding));
+ $('drop').addEventListener('click',event=>{if(event.detail===0)launchOne()});
+})();
+</script>
+</body>
+</html>,payout:' · 払い戻し 
+ const activeBalls=new Set();
+ function updateQueue(){
+  const onBoard=activeBalls.size;
+  const settling=Math.max(0,pending-onBoard);
+  $('queue').textContent='盤面上の玉：'+onBoard+'球'+(settling?' · 精算中：'+settling+'球':'');
+ }
+ const board=$('board');
+ const csrfTokenPromise=fetch('/api/me',{credentials:'same-origin'}).then(r=>r.json()).then(d=>{
+   if(!d.authenticated){location.href='/login';throw new Error('Discord連携してね')}
+   if(d.error) throw new Error('残高を読み込めませんでした');
+   displayedBalance=Number(d.balance);
+   $('balance').textContent=String.fromCharCode(36)+displayedBalance.toLocaleString('ja-JP');
+   csrfToken=d.csrf_token;
+   return csrfToken;
+ });
+ for(let row=0;row<rows;row++){
+   const visibleRow=row+2;
+   for(let j=0;j<=visibleRow;j++){
+     const peg=document.createElementNS('http://www.w3.org/2000/svg','circle');
+     peg.setAttribute('cx',center-(visibleRow*spacing)/2+j*spacing);
+     peg.setAttribute('cy',top+row*rowGap);
+     peg.setAttribute('r','8');
+     $('pegs').appendChild(peg);
+   }
+ }
+ const svgNS='http://www.w3.org/2000/svg';
+ multipliers.forEach((m,i)=>{
+   const g=document.createElementNS(svgNS,'g');g.setAttribute('class','slot'+((i===0||i===1||i===15||i===16)?' hot':(i>=6&&i<=10?' mid':'')));
+   const x=169+i*44, y=726;
+   const rect=document.createElementNS(svgNS,'rect');rect.setAttribute('x',x);rect.setAttribute('y',y);rect.setAttribute('width','36');rect.setAttribute('height','43');rect.setAttribute('rx','7');
+   rect.setAttribute('fill',(i===0||i===1||i===15||i===16)?'#f00046':(i>=6&&i<=10?'#ffbd22':'#ff6427'));
+   g.appendChild(rect);
+   const label=document.createElementNS(svgNS,'text');label.setAttribute('x',x+18);label.setAttribute('y',y+27);label.setAttribute('text-anchor','middle');label.setAttribute('font-size','17');label.setAttribute('font-weight','900');label.setAttribute('fill','#101f2a');label.textContent=m+'x';g.appendChild(label);
+   $('slots').appendChild(g);
+ });
+ function spawnBall(){
+  const ball=document.createElementNS('http://www.w3.org/2000/svg','circle');
+  ball.setAttribute('r','6.8');ball.setAttribute('fill','#f0443e');ball.setAttribute('stroke','#ffd6d2');ball.setAttribute('stroke-width','1.4');
+  ball.style.filter='drop-shadow(0 2px 3px #000b) drop-shadow(0 0 2px #ff5a4f)';
+  const shine=document.createElementNS('http://www.w3.org/2000/svg','circle');
+  shine.setAttribute('r','2');shine.setAttribute('fill','#ffd8d2');shine.setAttribute('opacity','.9');
+  board.appendChild(ball);board.appendChild(shine);
+  function move(x,y){ball.setAttribute('cx',x);ball.setAttribute('cy',y);shine.setAttribute('cx',x-2.2);shine.setAttribute('cy',y-2.4)}
+  move(center,top-24);
+  return {ball,shine,move};
+ }
+ function animate(path,pocket,visual){
+  return new Promise(resolve=>{
+   const {move}=visual;
+   const points=[[center,top-24]];
+   let rights=0;
+   for(let d=1;d<=16;d++){
+    rights+=path[d-1];
+    points.push([center-(d*spacing)/2+rights*spacing,top+(d-1)*rowGap]);
+   }
+   points.push([center+(pocket-8)*spacing,747]);
+   function segment(k){
+    if(k>=points.length-1){resolve();return}
+    const from=points[k],to=points[k+1],start=performance.now();
+    const duration=k===points.length-2?180:105;
+    function frame(now){
+     const t=Math.min(1,(now-start)/duration);
+     const eased=t*t*(3-2*t);
+     move(from[0]+(to[0]-from[0])*eased,from[1]+(to[1]-from[1])*eased);
+     if(t<1)requestAnimationFrame(frame);else segment(k+1);
+    }
+    requestAnimationFrame(frame);
+   }
+   segment(0);
+  });
+ }
+ async function refreshBalance(){
+  if(pending>0)return;
+  try{
+   const response=await fetch('/api/me',{credentials:'same-origin'});
+   const data=await response.json();
+   if(pending===0&&data.authenticated&&Number.isFinite(Number(data.balance))){
+    displayedBalance=Number(data.balance);
+    $('balance').textContent=String.fromCharCode(36)+displayedBalance.toLocaleString('ja-JP');
+   }
+  }catch(_){}
+ }
+ async function launchOne(){
+  const stake=Number($('stake').value);
+  if(!Number.isSafeInteger(stake)||stake<1||stake>1000000){$('result').innerHTML='<div class="hint">1〜1,000,000で入力してね。</div>';return}
+  if(displayedBalance===null||!Number.isFinite(displayedBalance)){$('result').innerHTML='<div class="hint">残高を読み込み中…</div>';return}
+  if(displayedBalance<stake){$('result').innerHTML='<div class="hint">残高が足りないよ。</div>';return}
+
+  pending++;
+  displayedBalance-=stake;
+  $('balance').textContent=String.fromCharCode(36)+displayedBalance.toLocaleString('ja-JP');
+  const visual=spawnBall();
+  const path=Array.from({length:16},()=>Math.random()<.5?0:1);
+  const pocket=path.reduce((sum,step)=>sum+step,0);
+  const multiplier=multipliers[pocket];
+  const payout=Math.floor(stake*multiplier);
+  const netChange=payout-stake;
+  activeBalls.add(visual);
+  updateQueue();
+  $('drop').textContent='落下中…';
+  $('result').innerHTML='<div class="hint">玉が落下中…</div>';
+
+  const startRequest=(async()=>{
+   const csrf=await csrfTokenPromise;
+   const response=await fetch('/api/plinko/batch',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':csrf},body:JSON.stringify({stake,path})});
+   const started=await response.json();
+   if(!response.ok)throw new Error(started.message||'プレイできませんでした');
+   return {csrf,started};
+  })();
+
+  const animationDone=animate(path,pocket,visual).then(()=>{
+   // ポケットに入った瞬間に盤面から消し、払い戻しを画面へ反映。
+   visual.ball.remove();visual.shine.remove();
+   activeBalls.delete(visual);
+   completed++;
+   displayedBalance+=payout;
+   $('balance').textContent=String.fromCharCode(36)+displayedBalance.toLocaleString('ja-JP');
+   updateQueue();
+   const slot=document.querySelectorAll('#slots .slot')[pocket];
+   if(slot){
+    slot.querySelector('rect').setAttribute('stroke','#fff');
+    slot.querySelector('rect').setAttribute('stroke-width','4');
+    setTimeout(()=>{
+     slot.querySelector('rect').removeAttribute('stroke');
+     slot.querySelector('rect').removeAttribute('stroke-width');
+    },700);
+   }
+   const sign=netChange>=0?'+':'';
+   const chip=document.createElement('span');
+   chip.textContent=multiplier+'x ('+sign+Number(netChange).toLocaleString('ja-JP')+')';
+   $('history').prepend(chip);
+   while($('history').children.length>12)$('history').lastElementChild.remove();
+   $('result').innerHTML='<div class="mult">'+multiplier+'x</div><div>投入 $'+stake.toLocaleString('ja-JP')+' · 払い戻し $'+payout.toLocaleString('ja-JP')+'</div><div class="hint">完了 '+completed+'球 · 収支 '+sign+Number(netChange).toLocaleString('ja-JP')+'</div>';
+  });
+  try{
+   // アニメーションと受付通信を完全に並行。着地表示は通信完了を待たない。
+   const accepted=await Promise.all([animationDone,startRequest]).then(values=>values[1]);
+
+   // 保存処理は着地後に裏で行う。通信待ちで玉や残高表示を止めない。
+   let settled=false,lastError=null;
+   for(let attempt=0;attempt<3&&!settled;attempt++){
+    try{
+     const response=await fetch('/api/plinko/settle',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':accepted.csrf},body:JSON.stringify({token:accepted.started.token})});
+     if(response.ok){settled=true;break}
+     if(response.status===409){settled=true;break}
+     const body=await response.json().catch(()=>({}));
+     lastError=new Error(body.message||'払い戻しの保存に失敗したよ。');
+    }catch(error){lastError=error}
+    if(attempt<2)await new Promise(resolve=>setTimeout(resolve,250*(attempt+1)));
+   }
+   if(!settled){
+    $('result').innerHTML+='<div class="hint">保存を確認できないため、残高を再確認中…</div>';
+    throw (lastError||new Error('払い戻しの保存に失敗したよ。'));
+   }
+  }catch(e){
+   await animationDone.catch(()=>{});
+   // 受付前に失敗した場合は仮表示をサーバー残高へ戻す。
+   if(activeBalls.has(visual)){
+    await Promise.resolve();
+    visual.ball.remove();visual.shine.remove();
+    activeBalls.delete(visual);
+    updateQueue();
+   }
+   $('result').innerHTML='<div class="hint">'+String(e.message).replace(/[<>&"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]))+'</div>';
+   if(e.message.includes('連携'))setTimeout(()=>location.href='/login',800);
+  }finally{
+   pending--;
+   updateQueue();
+   $('drop').textContent='1球落とす';
+   if(pending===0)await refreshBalance();
+  }
+ }
+
+ let holdTimer=null;
+ function stopHolding(){if(holdTimer!==null){clearInterval(holdTimer);holdTimer=null}}
+ $('drop').addEventListener('pointerdown',event=>{
+  if(event.button!==undefined&&event.button!==0)return;
+  event.preventDefault();
+  if(holdTimer!==null)return;
+  launchOne();
+  holdTimer=setInterval(launchOne,320);
+ });
+ ['pointerup','pointercancel','pointerleave','lostpointercapture'].forEach(name=>$('drop').addEventListener(name,stopHolding));
+ $('drop').addEventListener('click',event=>{if(event.detail===0)launchOne()});
+})();
+</script>
+</body>
+</html>,completed:'完了 ',net:'球 · 収支 ',saved:'保存を確認できないため、残高を再確認中…'}
+ };
+ function applyLanguage(){const t=L[language];document.documentElement.lang=language;$('backLink').textContent=t.back;$('pageTitle').textContent=t.title;$('pageSub').textContent=t.sub;$('balanceLabel').textContent='YOUR BALANCE';$('note').textContent=t.note;if(pending===0){$('drop').textContent=t.drop;if(completed===0){$('queue').textContent=t.start;$('result').innerHTML='<div class="hint">'+t.ready+'</div>'}}else $('drop').textContent=t.dropping;updateQueue();}
+
  const activeBalls=new Set();
  function updateQueue(){
   const onBoard=activeBalls.size;

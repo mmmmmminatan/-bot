@@ -690,6 +690,11 @@ def refresh_balances_from_neon():
 
 def get_balance(user_id):
     user_id = str(user_id)
+
+    # Discord/Webどちらから残高を読む場合も、Neonの最新値を優先する。
+    # これにより別プロセスの更新後に古いメモリ値で上書きする事故を防ぐ。
+    refresh_balances_from_db()
+
     if user_id not in balances:
         balances[user_id] = STARTING_BALANCE
         save_json(BALANCES_FILE, balances)

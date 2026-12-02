@@ -203,7 +203,7 @@ async def on_message(message):
 # ==================================================
 
 TOKEN = os.getenv("DISCORD_TOKEN")
-OWNER_USER_ID = 1570527582062121102
+OWNER_USER_ID = 1325449934236942392
 OWNER_ROLE_NAME = "owner"
 
 STARTING_BALANCE = 1000

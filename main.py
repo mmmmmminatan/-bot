@@ -5811,6 +5811,131 @@ def web_plinko_batch():
                     "balance":after,"balls":balls})
 
 
+
+@app.route("/roulette")
+def web_roulette_page():
+    return send_from_directory(str(WEB_DIR), "roulette.html")
+
+
+ROULETTE_WHEEL_ORDER = [
+    0, 32, 15, 19, 4, 21, 2, 25, 17, 34, 6, 27, 13, 36, 11, 30, 8,
+    23, 10, 5, 24, 16, 33, 1, 20, 14, 31, 9, 22, 18, 29, 7, 28, 12,
+    35, 3, 26,
+]
+ROULETTE_WEB_RED = {
+    1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36
+}
+
+
+@app.route("/api/roulette/spin", methods=["POST"])
+def web_roulette_spin():
+    user = session.get("user")
+    if not user:
+        return jsonify({"error": "login_required", "message": "Discord連携が必要です。"}), 401
+    csrf = session.get("web_csrf_token")
+    supplied_csrf = request.headers.get("X-CSRF-Token", "")
+    if not csrf or not supplied_csrf or not secrets.compare_digest(csrf, supplied_csrf):
+        return jsonify({"error": "csrf_failed", "message": "ページを再読み込みしてね。"}), 403
+
+    payload = request.get_json(silent=True) or {}
+    raw_bets = payload.get("bets")
+    if not isinstance(raw_bets, list) or not raw_bets or len(raw_bets) > 100:
+        return jsonify({"error": "invalid_bets", "message": "チップを置いてからスピンしてね。"}), 400
+
+    valid_types = {"number", "red", "black", "odd", "even", "low", "high", "dozen1", "dozen2", "dozen3", "column1", "column2", "column3"}
+    bets = []
+    total_stake = 0
+    try:
+        for item in raw_bets:
+            if not isinstance(item, dict):
+                raise ValueError
+            bet_type = str(item.get("type", ""))
+            value = int(item.get("value", 0))
+            amount = int(item.get("amount", 0))
+            if bet_type not in valid_types or amount < 1 or amount > 1000000:
+                raise ValueError
+            if bet_type == "number" and not 0 <= value <= 36:
+                raise ValueError
+            if bet_type != "number":
+                value = 0
+            total_stake += amount
+            bets.append({"type": bet_type, "value": value, "amount": amount})
+    except (TypeError, ValueError, OverflowError):
+        return jsonify({"error": "invalid_bets", "message": "賭け内容を確認してね。"}), 400
+
+    if total_stake < 1 or total_stake > 1000000:
+        return jsonify({"error": "stake_range", "message": "合計投入額は$1〜$1,000,000にしてね。"}), 400
+
+    landed = secrets.choice(ROULETTE_WHEEL_ORDER)
+    color = "green" if landed == 0 else ("red" if landed in ROULETTE_WEB_RED else "black")
+    payout = 0
+    winning = []
+    for bet in bets:
+        kind, value, amount = bet["type"], bet["value"], bet["amount"]
+        won = False
+        multiplier = 0
+        if kind == "number":
+            won, multiplier = landed == value, 36
+        elif kind == "red":
+            won, multiplier = color == "red", 2
+        elif kind == "black":
+            won, multiplier = color == "black", 2
+        elif kind == "odd":
+            won, multiplier = landed != 0 and landed % 2 == 1, 2
+        elif kind == "even":
+            won, multiplier = landed != 0 and landed % 2 == 0, 2
+        elif kind == "low":
+            won, multiplier = 1 <= landed <= 18, 2
+        elif kind == "high":
+            won, multiplier = 19 <= landed <= 36, 2
+        elif kind.startswith("dozen"):
+            group = int(kind[-1])
+            won, multiplier = (group - 1) * 12 < landed <= group * 12, 3
+        elif kind.startswith("column"):
+            column = int(kind[-1])
+            won, multiplier = landed != 0 and (landed - 1) % 3 == column - 1, 3
+        returned = amount * multiplier if won else 0
+        payout += returned
+        if won:
+            winning.append({"type": kind, "value": value, "amount": amount, "payout": returned})
+
+    with WEB_BALANCE_LOCK:
+        before = get_balance(user["id"])
+        if before < total_stake:
+            return jsonify({
+                "error": "insufficient_score",
+                "balance": before,
+                "required": total_stake,
+                "message": f"残高が足りないよ。必要額は\${total_stake:,}。",
+            }), 400
+        after = before - total_stake + payout
+        set_balance(user["id"], after)
+
+    record_coin({
+        "type": "web_roulette",
+        "user_id": str(user["id"]),
+        "bets": bets,
+        "number": landed,
+        "color": color,
+        "stake": total_stake,
+        "payout": payout,
+        "before": before,
+        "after": after,
+        "net_change": after - before,
+        "source": "web",
+    })
+    return jsonify({
+        "ok": True,
+        "number": landed,
+        "color": color,
+        "total_stake": total_stake,
+        "total_payout": payout,
+        "net_change": after - before,
+        "balance": after,
+        "winning_bets": winning,
+    })
+
+
 @app.route("/logout", methods=["POST"])
 def web_logout():
     session.clear()

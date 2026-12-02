@@ -5569,7 +5569,10 @@ def web_plinko_batch():
     multipliers = [16, 9, 2, 1.4, 1.4, 1.2, 1.1, 1, 0.5, 1, 1.1, 1.2, 1.4, 1.4, 2, 9, 16]
     balls = []
     for _ in range(count):
-        path = [secrets.randbelow(2) for _ in range(16)]
+        proposed_path = payload.get("path")
+        if not isinstance(proposed_path, list) or len(proposed_path) != 16 or any(bit not in (0, 1) or isinstance(bit, bool) for bit in proposed_path):
+            return jsonify({"error": "invalid_path", "message": "玉の経路が不正です。"}), 400
+        path = [int(bit) for bit in proposed_path]
         pocket = sum(path)
         multiplier = multipliers[pocket]
         balls.append({"path": path, "pocket": pocket, "multiplier": multiplier,

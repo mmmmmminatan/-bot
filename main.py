@@ -1183,21 +1183,7 @@ async def on_ready():
             print("[GUESS RESTORE ERROR]")
             traceback.print_exc()
 
-    global AUTO_COIN_RECOVERY_DONE
-
-    if not AUTO_COIN_RECOVERY_DONE:
-        AUTO_COIN_RECOVERY_DONE = True
-
-        for guild in bot.guilds:
-            try:
-                result = await recover_coins_for_guild(guild)
-                print(
-                    f"[COIN RECOVERY] "
-                    f"{guild.name}: {result}"
-                )
-            except Exception:
-                print("[COIN RECOVERY ERROR]")
-                traceback.print_exc()
+    # 残高の自動復旧は行わない。残高の正本は常にNeon。
                 
 @bot.event
 async def on_message(message):
@@ -5383,181 +5369,17 @@ async def setting_command(interaction: discord.Interaction):
 
 @bot.tree.command(
     name="coinrecovery",
-    description="JSONとDiscordログから残高を復旧する（オーナー本人専用）",
+    description="廃止済み。残高はNeonを正本として管理します。",
 )
 async def coinrecovery_command(interaction: discord.Interaction):
     if not await require_owner(interaction):
         return
-
-    if interaction.guild is None:
-        await interaction.response.send_message("このコマンドはサーバー内で使ってね。", ephemeral=True)
-        return
-
-    await interaction.response.defer(ephemeral=True)
-
-    guild_id = interaction.guild.id
-    latest_balances = {}
-    combined_logs = []
-    discord_log_count = 0
-    json_log_count = 0
-    errors = []
-
-    for item in slot_logs:
-        try:
-            if int(item.get("guild_id", 0)) == guild_id:
-                combined_logs.append(item)
-                json_log_count += 1
-        except (TypeError, ValueError, AttributeError):
-            continue
-
-    for item in coin_logs:
-        try:
-            if int(item.get("guild_id", 0)) == guild_id:
-                combined_logs.append(item)
-                json_log_count += 1
-        except (TypeError, ValueError, AttributeError):
-            continue
-
-    channel = await get_log_channel(interaction.guild)
-
-    if channel is None:
-        errors.append("固定ログチャンネルを取得できなかったよ。")
-    else:
-        try:
-            async for message in channel.history(limit=None, oldest_first=True):
-                for embed in message.embeds:
-                    title = embed.title or ""
-                    description = embed.description or ""
-
-                    if "スロットログ" in title:
-                        user_match = re.search(r"ユーザー：.*?`(\d+)`", description)
-                        balance_match = re.search(r"残高：\*\*([+-]?\$?[\d,]+)\*\*", description)
-
-                        if user_match and balance_match:
-                            combined_logs.append({
-                                "type": "slot",
-                                "timestamp": message.created_at.timestamp(),
-                                "guild_id": guild_id,
-                                "user_id": user_match.group(1),
-                                "balance": parse_money_text(balance_match.group(1)),
-                                "source": "discord",
-                            })
-                            discord_log_count += 1
-
-                    elif "HIGH&LOW" in title:
-                        user_match = re.search(r"ユーザー：.*?`(\d+)`", description)
-                        if "ベットログ" in title:
-                            balance_match = re.search(                                r"ベット後残高：\*\*([+-]?\$?[\d,]+)\*\*",
-                                description,
-                            )
-                        else:
-                            balance_match = re.search(                                r"残高：\*\*([+-]?\$?[\d,]+)\*\*",
-                                description,
-                            )
-                        if user_match and balance_match:
-                            combined_logs.append({
-                                "type": "highlow",
-                                "timestamp": message.created_at.timestamp(),
-                                "guild_id": guild_id,
-                                "user_id": user_match.group(1),
-                                "balance": parse_money_text(balance_match.group(1)),
-                                "source": "discord",
-                            })
-                            discord_log_count += 1
-
-                    elif "Paymentログ" in title:
-                        user_match = re.search(r"対象：.*?`(\d+)`", description)
-                        after_match = re.search(r"変更後：\*\*([+-]?\$?[\d,]+)\*\*", description)
-
-                        if user_match and after_match:
-                            combined_logs.append({
-                                "type": "payment",
-                                "timestamp": message.created_at.timestamp(),
-                                "guild_id": guild_id,
-                                "user_id": user_match.group(1),
-                                "after": parse_money_text(after_match.group(1)),
-                                "source": "discord",
-                            })
-                            discord_log_count += 1
-
-                    elif "胴元残高ログ" in title:
-                        user_match = re.search(r"オーナーID：`(\d+)`", description)
-                        after_match = re.search(r"変更後：\*\*([+-]?\$?[\d,]+)\*\*", description)
-
-                        if user_match and after_match:
-                            combined_logs.append({
-                                "type": "house_transfer",
-                                "timestamp": message.created_at.timestamp(),
-                                "guild_id": guild_id,
-                                "user_id": user_match.group(1),
-                                "after": parse_money_text(after_match.group(1)),
-                                "source": "discord",
-                            })
-                            discord_log_count += 1
-
-        except discord.Forbidden:
-            errors.append("ログチャンネルの閲覧権限またはメッセージ履歴を読む権限がないよ。")
-        except discord.HTTPException:
-            errors.append("Discordからログを取得できなかったよ。")
-            traceback.print_exc()
-        except Exception:
-            errors.append("ログの読み取り中にエラーが発生したよ。")
-            traceback.print_exc()
-
-    combined_logs.sort(key=lambda item: float(item.get("timestamp", 0)))
-
-    for item in combined_logs:
-        user_id = item.get("user_id")
-        if user_id is None:
-            continue
-
-        try:
-            user_id = str(int(user_id))
-        except (TypeError, ValueError):
-            continue
-
-        balance_value = item.get("balance", item.get("after"))
-        if balance_value is None:
-            continue
-
-        try:
-            latest_balances[user_id] = int(balance_value)
-        except (TypeError, ValueError):
-            continue
-
-    if not latest_balances:
-        message = (
-            "復旧に使える残高ログが見つからなかったよ。\n\n"
-            f"JSONログ件数：{json_log_count}\nDiscordログ件数：{discord_log_count}\n\n"
-            "固定ログチャンネルにスロットログやPaymentログが残っているか確認してね。"
-        )
-
-        if errors:
-            message += "\n\n確認事項：\n" + "\n".join(errors)
-
-        await interaction.followup.send(message, ephemeral=True)
-        return
-
-    for user_id, amount in latest_balances.items():
-        balances[user_id] = amount
-
-    save_json(BALANCES_FILE, balances)
-
-    embed = discord.Embed(
-        title="残高復旧完了",
-        description=(
-            f"復旧対象：**{len(latest_balances)}人**\n"
-            f"JSONログ：**{json_log_count}件**\n"
-            f"Discordログ：**{discord_log_count}件**\n\n"
-            "確認できたログのうち、最も新しい残高を保存したよ。"
-        ),
-        color=discord.Color.green(),
+    await interaction.response.send_message(
+        "このコマンドによる残高復旧は廃止しました。\n"
+        "Discordログはゲーム履歴の確認専用で、残高の復元・変更には使用しません。\n"
+        "現在の残高はNeonに保存された値だけを使用します。",
+        ephemeral=True,
     )
-
-    if errors:
-        embed.add_field(name="確認事項", value="\n".join(errors)[:1000], inline=False)
-
-    await interaction.followup.send(embed=embed, ephemeral=True)
 
 # ==================================================
 # /settinginfo 設定の確認

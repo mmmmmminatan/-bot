@@ -12,13 +12,45 @@
 <hr style="border:0;border-top:1px solid var(--line);margin:28px 0">
 <div class="eyebrow">INDIVIDUAL GAME CONTROL</div><h1>ゲーム別メンテナンス</h1><p class="muted">ゲームごとに個別で停止・再開できる。</p>
 <div id="gameControls"><p class="muted">読み込み中…</p></div>
+
+<hr style="border:0;border-top:1px solid var(--line);margin:28px 0">
+<div class="eyebrow">VISITOR HISTORY</div><h1>訪問履歴</h1>
+<p class="muted">Discord連携済みユーザーのみ表示。訪問回数・初回訪問・最終アクセスを確認できる。</p>
+<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin:16px 0">
+<strong id="visitorCount">読み込み中…</strong>
+<button type="button" class="off" id="refreshVisitors">更新</button>
+</div>
+<div id="visitorHistory" class="muted" aria-live="polite">読み込み中…</div>
 </section></main>
 <script>
 (()=>{const $=id=>document.getElementById(id);let csrf='',enabled=false,busy=false;const games={plinko:{label:'プリンコ',enabled:false,message:'Plinko is temporarily under maintenance.'},roulette:{label:'ルーレット',enabled:false,message:'Roulette is temporarily under maintenance.'}};
 function renderGlobal(){ $('state').classList.toggle('on',enabled);$('stateText').textContent=enabled?'メンテナンス ON · 全ゲーム停止中':'メンテナンス OFF · 全ゲーム稼働';$('toggle').textContent=enabled?'全体メンテナンスをOFF':'全体メンテナンスをON';$('toggle').classList.toggle('off',enabled);$('toggle').disabled=busy;}
 function renderGames(){ $('gameControls').innerHTML='';for(const [key,g] of Object.entries(games)){const box=document.createElement('div');box.style.cssText='border-top:1px solid var(--line);padding:18px 0';const title=document.createElement('strong');title.textContent=g.label;const state=document.createElement('div');state.className='state'+(g.enabled?' on':'');state.innerHTML='<span class="dot"></span><span></span>';state.lastElementChild.textContent=g.enabled?'メンテナンス ON · このゲームは停止中':'メンテナンス OFF · 稼働中';const label=document.createElement('label');label.textContent='停止中に表示するメッセージ';const area=document.createElement('textarea');area.maxLength=240;area.value=g.message;area.id='msg-'+key;const btn=document.createElement('button');btn.textContent=g.enabled?'メンテナンスを解除':'このゲームをメンテナンス';btn.classList.toggle('off',g.enabled);btn.disabled=busy;btn.addEventListener('click',()=>saveGame(key,!g.enabled,area.value,btn));box.append(title,state,label,area,document.createElement('div'));box.lastChild.style.marginTop='12px';box.lastChild.append(btn);$('gameControls').append(box);}}
 async function saveGame(key,next,message,btn){if(busy)return;busy=true;btn.disabled=true;$('note').textContent='保存中…';try{const response=await fetch('/api/owner/maintenance',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':csrf},body:JSON.stringify({game:key,enabled:next,message})});const data=await response.json();if(!response.ok||!data.ok)throw Error();games[key]={...games[key],enabled:data.enabled,message:data.message};$('note').textContent='保存しました。'}catch(e){$('note').textContent='保存できませんでした。'}finally{busy=false;renderGlobal();renderGames();}}
+
+function formatVisitDate(value){try{return new Date(value).toLocaleString('ja-JP')}catch(e){return value}}
+async function loadVisitors(){
+ const box=$('visitorHistory');box.textContent='読み込み中…';$('refreshVisitors').disabled=true;
+ try{
+  const response=await fetch('/api/owner/visitors',{credentials:'same-origin'});
+  const data=await response.json();if(!response.ok||!data.ok)throw Error();
+  $('visitorCount').textContent='訪問ユーザー '+data.visitors.length+'人';
+  box.replaceChildren();
+  if(!data.visitors.length){box.textContent='訪問履歴はまだありません。';return}
+  data.visitors.forEach(visitor=>{
+   const row=document.createElement('div');
+   row.style.cssText='display:flex;gap:12px;align-items:center;padding:14px 0;border-top:1px solid var(--line)';
+   if(visitor.avatar){const img=document.createElement('img');img.src=visitor.avatar;img.alt='';img.style.cssText='width:42px;height:42px;border-radius:50%;object-fit:cover';row.appendChild(img)}
+   const details=document.createElement('div');details.style.minWidth='0';
+   const name=document.createElement('strong');name.textContent=visitor.display_name;
+   const username=document.createElement('div');username.className='muted';username.textContent='@'+(visitor.username||'unknown')+' · ID: '+visitor.user_id;
+   const stats=document.createElement('div');stats.className='muted';stats.textContent='訪問 '+visitor.visits+'回 · 初回 '+formatVisitDate(visitor.first_seen)+' · 最終 '+formatVisitDate(visitor.last_seen);
+   details.append(name,username,stats);row.appendChild(details);box.appendChild(row);
+  });
+ }catch(e){box.textContent='訪問履歴を取得できませんでした。'}
+ finally{$('refreshVisitors').disabled=false}
+}
 async function init(){try{const me=await fetch('/api/me',{credentials:'same-origin'}).then(r=>r.json());if(!me.authenticated){location.href='/login';return}if(!me.is_owner){document.body.innerHTML='<main class="wrap"><h1>Forbidden</h1><p>Owner access only.</p></main>';return}csrf=me.csrf_token;const data=await fetch('/api/owner/maintenance',{credentials:'same-origin'}).then(r=>r.json());if(!data.ok)throw Error();enabled=data.enabled;$('message').value=data.message;for(const [key,g] of Object.entries(games)){if(data.games&&data.games[key])Object.assign(g,data.games[key])}renderGlobal();renderGames()}catch(e){$('note').textContent='設定を読み込めませんでした。';$('toggle').disabled=true}}
 $('toggle').addEventListener('click',async()=>{if(busy)return;busy=true;renderGlobal();$('note').textContent='保存中…';try{const response=await fetch('/api/owner/maintenance',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':csrf},body:JSON.stringify({enabled:!enabled,message:$('message').value})});const data=await response.json();if(!response.ok||!data.ok)throw Error();enabled=data.enabled;$('message').value=data.message;$('note').textContent='保存しました。'}catch(e){$('note').textContent='保存できませんでした。'}finally{busy=false;renderGlobal();renderGames()}});
-init()})();
+$('refreshVisitors').addEventListener('click',loadVisitors);init().then(loadVisitors)})();
 </script></body></html>

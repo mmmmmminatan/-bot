@@ -4781,10 +4781,29 @@ async def recover_coins_for_guild(guild):
     if not latest_balances:
         return "復旧ログなし"
 
-    balances.update(latest_balances)
-    save_json(BALANCES_FILE, balances)
+    # 自動復旧はNeonにまだ存在しないユーザーだけを補完する。
+    # 過去ログの残高で、現在のNeon残高（/decidecash後など）を上書きしない。
+    restored = 0
+    try:
+        with psycopg2.connect(DATABASE_URL, connect_timeout=10) as connection:
+            with connection.cursor() as cursor:
+                _ensure_json_table(cursor)
+                cursor.execute(
+                    "SELECT payload FROM bot_json_data WHERE data_key = %s",
+                    (str(BALANCES_FILE),),
+                )
+                row = cursor.fetchone()
+                existing = row[0] if row and isinstance(row[0], dict) else {}
+        for user_id, amount in latest_balances.items():
+            if user_id not in existing:
+                set_balance(user_id, amount)
+                restored += 1
+    except Exception:
+        print("[COIN RECOVERY] Neonへの安全な補完に失敗")
+        traceback.print_exc()
+        return "Neon復旧エラー"
 
-    return f"{len(latest_balances)}人の残高を復旧"
+    return f"{restored}人の未登録残高を補完（既存Neon残高は保持）"
 
 # ==================================================
 # /au setting — あう検知設定を1か所に集約

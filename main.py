@@ -5318,34 +5318,37 @@ WEB_PRESENCE_WINDOW_SECONDS = 300
 
 
 def web_update_presence():
-    # ログイン中はDiscordユーザーIDで集計し、再読み込みや複数タブでも人数を増やさない。
-    user = session.get("user")
-    if isinstance(user, dict) and user.get("id"):
-        presence_id = "discord:" + str(user["id"])
-    else:
-        presence_id = session.get("web_presence_id")
-        if not presence_id:
-            presence_id = secrets.token_urlsafe(24)
-            session["web_presence_id"] = presence_id
-
+    user = session.get('user')
+    if not (isinstance(user, dict) and user.get('id')):
+        return web_count_online_users()
+    presence_id = 'discord:' + str(user['id'])
     now = datetime.now(timezone.utc).timestamp()
     cutoff = now - WEB_PRESENCE_WINDOW_SECONDS
     with WEB_PRESENCE_LOCK:
-        expired = [key for key, record in WEB_PRESENCE_SESSIONS.items()
-                   if (record.get("seen_at", 0) if isinstance(record, dict) else record) < cutoff]
-        for key in expired:
-            WEB_PRESENCE_SESSIONS.pop(key, None)
-        WEB_PRESENCE_SESSIONS[presence_id] = {
-            "seen_at": now,
-            "display_name": str(user.get("display_name") or user.get("username") or "Discord User")
-                if isinstance(user, dict) else "ゲスト",
-            "username": str(user.get("username") or "")
-                if isinstance(user, dict) else "",
-            "avatar": user.get("avatar") if isinstance(user, dict) else None,
-            "authenticated": bool(isinstance(user, dict) and user.get("id")),
-        }
-        return len(WEB_PRESENCE_SESSIONS)
+        expired = [key for key, record in WEB_PRESENCE_SESSIONS.items() if (record.get('seen_at', 0) if isinstance(record, dict) else record) < cutoff]
+        for key in expired: WEB_PRESENCE_SESSIONS.pop(key, None)
+        WEB_PRESENCE_SESSIONS[presence_id] = {'seen_at': now, 'display_name': str(user.get('display_name') or user.get('username') or 'Discord User'), 'username': str(user.get('username') or ''), 'avatar': user.get('avatar'), 'authenticated': True}
+    if DATABASE_URL:
+        try:
+            visit_session_id = session.get('web_visit_session_id')
+            if not visit_session_id:
+                visit_session_id = secrets.token_urlsafe(24)
+                session['web_visit_session_id'] = visit_session_id
+            with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+                with connection.cursor() as cursor:
+                    cursor.execute('''CREATE TABLE IF NOT EXISTS web_visit_sessions (session_id TEXT PRIMARY KEY, user_id TEXT NOT NULL, username TEXT, display_name TEXT NOT NULL, avatar TEXT, first_seen TIMESTAMPTZ NOT NULL DEFAULT NOW(), last_seen TIMESTAMPTZ NOT NULL DEFAULT NOW())''')
+                    cursor.execute('''INSERT INTO web_visit_sessions (session_id,user_id,username,display_name,avatar) VALUES (%s,%s,%s,%s,%s) ON CONFLICT (session_id) DO UPDATE SET username=EXCLUDED.username, display_name=EXCLUDED.display_name, avatar=EXCLUDED.avatar, last_seen=NOW()''', (visit_session_id, str(user['id']), user.get('username'), user.get('display_name') or user.get('username') or 'Discord User', user.get('avatar')))
+                connection.commit()
+        except Exception:
+            app.logger.exception('Could not record Discord visitor history')
+    return web_count_online_users()
 
+def web_count_online_users():
+    cutoff = datetime.now(timezone.utc).timestamp() - WEB_PRESENCE_WINDOW_SECONDS
+    with WEB_PRESENCE_LOCK:
+        expired = [key for key, record in WEB_PRESENCE_SESSIONS.items() if (record.get('seen_at', 0) if isinstance(record, dict) else record) < cutoff]
+        for key in expired: WEB_PRESENCE_SESSIONS.pop(key, None)
+        return sum(1 for record in WEB_PRESENCE_SESSIONS.values() if isinstance(record, dict) and record.get('authenticated'))
 
 
 app = Flask(__name__)
@@ -5761,6 +5764,22 @@ def web_api_presence_users():
         online_users.sort(key=lambda item: (not item["authenticated"], item["display_name"].lower()))
     return jsonify({"online": len(online_users), "users": online_users})
 
+
+@app.route('/api/owner/visitors', methods=['GET'])
+def web_api_owner_visitors():
+    if not web_is_owner(session.get('user')): return jsonify({'error': 'forbidden'}), 403
+    if not DATABASE_URL: return jsonify({'error': 'database_unavailable'}), 503
+    try:
+        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+            with connection.cursor() as cursor:
+                cursor.execute('''CREATE TABLE IF NOT EXISTS web_visit_sessions (session_id TEXT PRIMARY KEY, user_id TEXT NOT NULL, username TEXT, display_name TEXT NOT NULL, avatar TEXT, first_seen TIMESTAMPTZ NOT NULL DEFAULT NOW(), last_seen TIMESTAMPTZ NOT NULL DEFAULT NOW())''')
+                cursor.execute('''SELECT user_id, (ARRAY_AGG(display_name ORDER BY last_seen DESC))[1], (ARRAY_AGG(username ORDER BY last_seen DESC))[1], (ARRAY_AGG(avatar ORDER BY last_seen DESC))[1], COUNT(*), MIN(first_seen), MAX(last_seen) FROM web_visit_sessions GROUP BY user_id ORDER BY MAX(last_seen) DESC LIMIT 500''')
+                rows = cursor.fetchall()
+        visitors = [{'user_id': r[0], 'display_name': r[1], 'username': r[2], 'avatar': r[3], 'visits': r[4], 'first_seen': r[5].isoformat(), 'last_seen': r[6].isoformat()} for r in rows]
+        return jsonify({'ok': True, 'visitors': visitors})
+    except Exception:
+        app.logger.exception('Could not load owner visitor history')
+        return jsonify({'error': 'visitor_history_unavailable'}), 503
 
 @app.route("/api/me")
 def web_api_me():

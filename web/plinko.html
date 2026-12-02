@@ -79,7 +79,7 @@ button:disabled{opacity:.55;cursor:wait}
    if(!d.authenticated){location.href='/login';throw new Error('Discord連携してね')}
    if(d.error) throw new Error('残高を読み込めませんでした');
    displayedBalance=Number(d.balance);language=d.language||'en';$('languageSelect').value=language;applyLanguage();
-   $('balance').textContent=String.fromCharCode(36)+displayedBalance.toLocaleString('ja-JP');
+   $('balance').textContent=String.fromCharCode(36)+displayedBalance.toLocaleString(language==='ja'?'ja-JP':'en-US');
    csrfToken=d.csrf_token;
    return csrfToken;
  });
@@ -197,10 +197,10 @@ button:disabled{opacity:.55;cursor:wait}
    }
    const sign=netChange>=0?'+':'';
    const chip=document.createElement('span');
-   chip.textContent=multiplier+'x ('+sign+Number(netChange).toLocaleString('ja-JP')+')';
+   chip.textContent=multiplier+'x ('+sign+Number(netChange).toLocaleString(language==='ja'?'ja-JP':'en-US')+')';
    $('history').prepend(chip);
    while($('history').children.length>12)$('history').lastElementChild.remove();
-   $('result').innerHTML='<div class="mult">'+multiplier+'x</div><div>投入 $'+stake.toLocaleString('ja-JP')+' · 払い戻し $'+payout.toLocaleString('ja-JP')+'</div><div class="hint">完了 '+completed+'球 · 収支 '+sign+Number(netChange).toLocaleString('ja-JP')+'</div>';
+   $('result').innerHTML='<div class="mult">'+multiplier+'x</div><div>'+L[language].stake+stake.toLocaleString(language==='ja'?'ja-JP':'en-US')+L[language].payout+payout.toLocaleString(language==='ja'?'ja-JP':'en-US')+'</div><div class="hint">'+L[language].completed+completed+L[language].net+sign+Number(netChange).toLocaleString(language==='ja'?'ja-JP':'en-US')+'</div>';
   });
   try{
    // アニメーションと受付通信を完全に並行。着地表示は通信完了を待たない。

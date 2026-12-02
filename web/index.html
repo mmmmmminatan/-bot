@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#ffffff">
+  <title>MBOT WEB</title>
+  <style>
+    :root { color-scheme: light; --bg:#fff; --surface:#f6f6f6; --card:#fff; --text:#111; --muted:#777; --line:#dedede; --accent:#111; --accent-text:#fff; }
+    [data-theme="dark"] { color-scheme: dark; --bg:#101010; --surface:#1a1a1a; --card:#151515; --text:#f5f5f5; --muted:#999; --line:#333; --accent:#f5f5f5; --accent-text:#111; }
+    * { box-sizing:border-box; }
+    body { margin:0; min-height:100vh; background:var(--bg); color:var(--text); font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; transition:background .2s,color .2s; }
+    .shell { width:min(960px, calc(100% - 40px)); margin:0 auto; }
+    header { height:76px; display:flex; align-items:center; justify-content:space-between; border-bottom:1px solid var(--line); }
+    .brand { font-size:18px; font-weight:850; letter-spacing:.12em; }
+    .actions { display:flex; align-items:center; gap:10px; }
+    .theme-toggle { border:1px solid var(--line); color:var(--text); background:var(--card); border-radius:999px; padding:10px 14px; font-size:13px; cursor:pointer; }
+    .hero { padding:64px 0 42px; }
+    .eyebrow { color:var(--muted); font-size:11px; font-weight:700; letter-spacing:.18em; }
+    h1 { margin:13px 0 10px; font-size:clamp(30px,6vw,48px); line-height:1.2; letter-spacing:-.04em; }
+    .sub { color:var(--muted); font-size:14px; line-height:1.8; }
+    .section-head { display:flex; align-items:center; gap:18px; margin:8px 0 22px; }
+    .section-head h2 { margin:0; white-space:nowrap; font-size:17px; }
+    .section-head::after { content:""; height:1px; background:var(--line); flex:1; }
+    .games { display:grid; grid-template-columns:repeat(auto-fit,minmax(245px,1fr)); gap:14px; }
+    .game { display:flex; align-items:center; gap:16px; padding:20px; border:1px solid var(--line); border-radius:14px; background:var(--card); color:inherit; text-decoration:none; transition:transform .18s,border-color .18s; }
+    .game:hover { transform:translateY(-2px); border-color:var(--muted); }
+    .game-icon { width:58px; height:58px; flex:none; display:grid; place-items:center; border-radius:12px; background:var(--accent); color:var(--accent-text); font-size:27px; }
+    .game-name { font-weight:750; font-size:16px; }
+    .game-meta { color:var(--muted); margin-top:5px; font-size:10px; letter-spacing:.13em; }
+    .status { display:inline-block; margin-top:10px; padding:4px 8px; border:1px solid var(--line); border-radius:999px; color:var(--muted); font-size:10px; }
+    .arrow { margin-left:auto; color:var(--muted); font-size:22px; }
+    footer { margin-top:76px; padding:22px 0 30px; border-top:1px solid var(--line); color:var(--muted); font-size:10px; letter-spacing:.12em; text-align:center; }
+    @media(max-width:560px) { .shell{width:calc(100% - 32px)} header{height:66px}.hero{padding:48px 0 34px}.game{padding:16px}.game-icon{width:52px;height:52px} }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header>
+      <div class="brand">MBOT WEB</div>
+      <div class="actions">
+        <button class="theme-toggle" id="themeToggle" type="button" aria-label="テーマを切り替える">☾ ダーク</button>
+      </div>
+    </header>
+    <main>
+      <section class="hero">
+        <div class="eyebrow">WELCOME TO MBOT WEB</div>
+        <h1>ようこそ、<span id="username">ゲスト</span>さん。</h1>
+        <div class="sub">遊びたいゲームを選択してください。</div>
+      </section>
+      <section aria-labelledby="gamesTitle">
+        <div class="section-head"><h2 id="gamesTitle">ゲーム一覧</h2></div>
+        <div class="games">
+          <a class="game" href="roulette/" aria-label="ルーレット（準備中）">
+            <div class="game-icon" aria-hidden="true">◉</div>
+            <div>
+              <div class="game-name">ルーレット</div>
+              <div class="game-meta">ROULETTE</div>
+              <span class="status">準備中</span>
+            </div>
+            <span class="arrow" aria-hidden="true">›</span>
+          </a>
+        </div>
+      </section>
+    </main>
+    <footer>MBOT WEB GAME · © 2026</footer>
+  </div>
+  <script>
+    (() => {
+      const root = document.documentElement;
+      const button = document.getElementById('themeToggle');
+      const saved = localStorage.getItem('mbot-theme');
+      const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+      function applyTheme(theme) {
+        root.dataset.theme = theme;
+        button.textContent = theme === 'dark' ? '☀ ライト' : '☾ ダーク';
+        document.querySelector('meta[name="theme-color"]').setAttribute('content', theme === 'dark' ? '#101010' : '#ffffff');
+      }
+      applyTheme(saved || (prefersDark ? 'dark' : 'light'));
+      button.addEventListener('click', () => {
+        const next = root.dataset.theme === 'dark' ? 'light' : 'dark';
+        localStorage.setItem('mbot-theme', next);
+        applyTheme(next);
+      });
+    })();
+  </script>
+</body>
+</html>

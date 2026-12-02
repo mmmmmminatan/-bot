@@ -5566,7 +5566,7 @@ def web_plinko_batch():
         return jsonify({"error": "stake_range", "message": "1〜1,000,000 scoreで指定してね。"}), 400
     if count < 1 or count > 20:
         return jsonify({"error": "count_range", "message": "同時に1〜20球まで落とせるよ。"}), 400
-    multipliers = [16, 9, 2, 1.4, 1.4, 1.2, 1.1, 1, 0.5, 1, 1.1, 1.2, 1.4, 1.4, 2, 9, 16]
+    multipliers = [2, 2, 2, 1.4, 1.4, 1.2, 1.1, 1, 0.5, 1, 1.1, 1.2, 1.4, 1.4, 2, 2, 2]
     balls = []
     for _ in range(count):
         path = [secrets.randbelow(2) for _ in range(16)]

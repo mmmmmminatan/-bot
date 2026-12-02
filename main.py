@@ -5318,10 +5318,16 @@ WEB_PRESENCE_WINDOW_SECONDS = 300
 
 
 def web_update_presence():
-    presence_id = session.get("web_presence_id")
-    if not presence_id:
-        presence_id = secrets.token_urlsafe(24)
-        session["web_presence_id"] = presence_id
+    # ログイン中はDiscordユーザーIDで集計し、再読み込みや複数タブでも人数を増やさない。
+    user = session.get("user")
+    if isinstance(user, dict) and user.get("id"):
+        presence_id = "discord:" + str(user["id"])
+    else:
+        presence_id = session.get("web_presence_id")
+        if not presence_id:
+            presence_id = secrets.token_urlsafe(24)
+            session["web_presence_id"] = presence_id
+
     now = datetime.now(timezone.utc).timestamp()
     cutoff = now - WEB_PRESENCE_WINDOW_SECONDS
     with WEB_PRESENCE_LOCK:

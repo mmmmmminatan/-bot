@@ -101,6 +101,7 @@
         document.getElementById('logoutButton').textContent=t.logout;
         document.getElementById('gamesTitle').textContent=t.games;
         document.querySelector('.hero h1').childNodes[0].textContent=t.welcome;
+        if(document.querySelector('.hero h1').childNodes[2])document.querySelector('.hero h1').childNodes[2].textContent=language==='ja'?'さん。':'.';
         if(!document.getElementById('accountCard').classList.contains('visible'))document.getElementById('username').textContent=t.guest;
         document.getElementById('welcomeText').textContent=document.getElementById('accountCard').classList.contains('visible')?t.logged:t.welcomeText;
         document.querySelector('.balance .muted').textContent=t.balance;

@@ -146,7 +146,7 @@ button:disabled{opacity:.55;cursor:wait}
    const data=await response.json();
    if(pending===0&&data.authenticated&&Number.isFinite(Number(data.balance))){
     displayedBalance=Number(data.balance);
-    $('balance').textContent=String.fromCharCode(36)+displayedBalance.toLocaleString('ja-JP');
+    $('balance').textContent=String.fromCharCode(36)+displayedBalance.toLocaleString(language==='ja'?'ja-JP':'en-US');
    }
   }catch(_){}
  }
@@ -158,7 +158,7 @@ button:disabled{opacity:.55;cursor:wait}
 
   pending++;
   displayedBalance-=stake;
-  $('balance').textContent=String.fromCharCode(36)+displayedBalance.toLocaleString('ja-JP');
+  $('balance').textContent=String.fromCharCode(36)+displayedBalance.toLocaleString(language==='ja'?'ja-JP':'en-US');
   const visual=spawnBall();
   const path=Array.from({length:16},()=>Math.random()<.5?0:1);
   const pocket=path.reduce((sum,step)=>sum+step,0);
@@ -184,7 +184,7 @@ button:disabled{opacity:.55;cursor:wait}
    activeBalls.delete(visual);
    completed++;
    displayedBalance+=payout;
-   $('balance').textContent=String.fromCharCode(36)+displayedBalance.toLocaleString('ja-JP');
+   $('balance').textContent=String.fromCharCode(36)+displayedBalance.toLocaleString(language==='ja'?'ja-JP':'en-US');
    updateQueue();
    const slot=document.querySelectorAll('#slots .slot')[pocket];
    if(slot){

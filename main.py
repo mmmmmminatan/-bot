@@ -626,7 +626,6 @@ async def apply_au_timeout(member, seconds):
 
 DAILY_LOCK = asyncio.Lock()
 GUESS_LOCKS = {}
-AUTO_COIN_RECOVERY_DONE = False
 
 def get_jackpot_pool():
     if "pool" not in jackpot_data:
@@ -4679,117 +4678,7 @@ class MaintenanceSettingView(discord.ui.View):
             ephemeral=True,
         )
 
-async def recover_coins_for_guild(guild):
-    guild_id = guild.id
-    latest_balances = {}
-    combined_logs = []
-
-    for item in slot_logs + coin_logs:
-        try:
-            if int(item.get("guild_id", 0)) == guild_id:
-                combined_logs.append(item)
-        except (TypeError, ValueError, AttributeError):
-            continue
-
-    channel = await get_log_channel(guild)
-    if channel is not None:
-        try:
-            async for message in channel.history(limit=None, oldest_first=True):
-                for embed in message.embeds:
-                    title = embed.title or ""
-                    description = embed.description or ""
-
-                    if "スロットログ" in title:
-                        user_match = re.search(r"ユーザー：.*?`(\d+)`", description)
-                        balance_match = re.search(
-                                r"残高：\*\*([+-]?\$?[\d,]+)\*\*",
-                            description,
-                        )
-                    elif "HIGH&LOW" in title:
-                        user_match = re.search(r"ユーザー：.*?`(\d+)`", description)
-                        if "ベットログ" in title:
-                            balance_match = re.search(
-                                r"ベット後残高：\*\*([+-]?\$?[\d,]+)\*\*",
-                                description,
-                            )
-                        else:
-                            balance_match = re.search(
-                                r"残高：\*\*([+-]?\$?[\d,]+)\*\*",
-                                description,
-                            )
-                        if user_match and balance_match:
-                            combined_logs.append({
-                                "timestamp": message.created_at.timestamp(),
-                                "user_id": user_match.group(1),
-                                "balance": parse_money_text(balance_match.group(1)),
-                            })
-
-                    elif "Paymentログ" in title:
-                        user_match = re.search(r"対象：.*?`(\d+)`", description)
-                        balance_match = re.search(
-                            r"変更後：\*\*([+-]?\$?[\d,]+)\*\*",
-                            description,
-                        )
-                    elif "胴元残高ログ" in title:
-                        user_match = re.search(r"オーナーID：`(\d+)`", description)
-                        balance_match = re.search(
-                            r"変更後：\*\*([+-]?\$?[\d,]+)\*\*",
-                            description,
-                        )
-                    else:
-                        continue
-
-                    if user_match and balance_match:
-                        combined_logs.append({
-                            "timestamp": message.created_at.timestamp(),
-                            "user_id": user_match.group(1),
-                            "balance": parse_money_text(balance_match.group(1)),
-                        })
-        except discord.Forbidden:
-            print("[COIN RECOVERY] ログ閲覧権限がありません")
-            return "権限エラー"
-        except discord.HTTPException:
-            traceback.print_exc()
-            return "Discord取得エラー"
-
-    combined_logs.sort(
-        key=lambda item: float(item.get("timestamp", 0))
-    )
-
-    for item in combined_logs:
-        try:
-            user_id = str(int(item["user_id"]))
-            amount = int(item.get("balance", item.get("after")))
-            latest_balances[user_id] = amount
-        except (KeyError, TypeError, ValueError):
-            continue
-
-    if not latest_balances:
-        return "復旧ログなし"
-
-    # 自動復旧はNeonにまだ存在しないユーザーだけを補完する。
-    # 過去ログの残高で、現在のNeon残高（/decidecash後など）を上書きしない。
-    restored = 0
-    try:
-        with psycopg2.connect(DATABASE_URL, connect_timeout=10) as connection:
-            with connection.cursor() as cursor:
-                _ensure_json_table(cursor)
-                cursor.execute(
-                    "SELECT payload FROM bot_json_data WHERE data_key = %s",
-                    (str(BALANCES_FILE),),
-                )
-                row = cursor.fetchone()
-                existing = row[0] if row and isinstance(row[0], dict) else {}
-        for user_id, amount in latest_balances.items():
-            if user_id not in existing:
-                set_balance(user_id, amount)
-                restored += 1
-    except Exception:
-        print("[COIN RECOVERY] Neonへの安全な補完に失敗")
-        traceback.print_exc()
-        return "Neon復旧エラー"
-
-    return f"{restored}人の未登録残高を補完（既存Neon残高は保持）"
+# Discordログは履歴確認専用。残高復旧処理は完全に削除。
 
 # ==================================================
 # /au setting — あう検知設定を1か所に集約

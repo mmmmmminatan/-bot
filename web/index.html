@@ -131,6 +131,7 @@
           const response = await fetch('/api/me', {credentials:'same-origin'});
           const data = await response.json();
           if (!data.authenticated) {
+            document.getElementById('languageSelect').disabled = true;
             document.querySelectorAll('.game').forEach(link => {
               link.addEventListener('click', event => {
                 event.preventDefault();

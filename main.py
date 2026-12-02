@@ -356,21 +356,11 @@ def _ensure_json_table(cursor):
 
 
 def load_json(path, default):
-    data_key = str(path)
-    file_data = default
-
-    # まず既存JSONを読み込む。DBにまだデータがない場合の移行元として使う。
-    try:
-        if path.exists():
-            with path.open("r", encoding="utf-8") as file:
-                file_data = json.load(file)
-    except Exception:
-        print(f"[JSON LOAD ERROR] {path}")
-        traceback.print_exc()
-
+    """Load application state exclusively from Neon PostgreSQL JSONB."""
     if not DATABASE_URL:
-        return file_data
+        raise RuntimeError("DATABASE_URL is required; local JSON storage is disabled.")
 
+    data_key = str(path)
     try:
         with psycopg2.connect(DATABASE_URL, connect_timeout=10) as connection:
             with connection.cursor() as cursor:
@@ -380,41 +370,31 @@ def load_json(path, default):
                     (data_key,),
                 )
                 row = cursor.fetchone()
-
                 if row is not None:
-                    print(f"[DATABASE] Loaded: {data_key}")
+                    print(f"[NEON] Loaded: {data_key}")
                     return row[0]
 
-                # 初回のみ、既存JSONの内容をNeonへ移行する。
+                # Initialize a missing Neon record from the code's default value.
                 cursor.execute(
                     """
                     INSERT INTO bot_json_data (data_key, payload)
                     VALUES (%s, %s::jsonb)
                     ON CONFLICT (data_key) DO NOTHING
                     """,
-                    (data_key, json.dumps(file_data, ensure_ascii=False)),
+                    (data_key, json.dumps(default, ensure_ascii=False)),
                 )
-                print(f"[DATABASE] Migrated JSON: {data_key}")
-                return file_data
-
+                print(f"[NEON] Initialized: {data_key}")
+                return default
     except Exception:
-        print(f"[DATABASE LOAD ERROR] {data_key} — JSONバックアップを使用します。")
+        print(f"[NEON LOAD ERROR] {data_key}")
         traceback.print_exc()
-        return file_data
+        raise
 
 
 def save_json(path, data):
-    # JSONファイルにも常にバックアップを残す。
-    try:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        with path.open("w", encoding="utf-8") as file:
-            json.dump(data, file, ensure_ascii=False, indent=2)
-    except Exception:
-        print(f"[JSON BACKUP SAVE ERROR] {path}")
-        traceback.print_exc()
-
+    """Persist application state exclusively to Neon PostgreSQL JSONB."""
     if not DATABASE_URL:
-        return
+        raise RuntimeError("DATABASE_URL is required; local JSON storage is disabled.")
 
     try:
         with psycopg2.connect(DATABASE_URL, connect_timeout=10) as connection:
@@ -431,12 +411,11 @@ def save_json(path, data):
                     """,
                     (str(path), json.dumps(data, ensure_ascii=False)),
                 )
-        print(f"[DATABASE] Saved: {path}")
-
+        print(f"[NEON] Saved: {path}")
     except Exception:
-        print(f"[DATABASE SAVE ERROR] {path} — JSONバックアップは保存済みです。")
+        print(f"[NEON SAVE ERROR] {path}")
         traceback.print_exc()
-
+        raise
 
 # ==================================================
 balances = load_json(BALANCES_FILE, {})

@@ -5331,10 +5331,19 @@ def web_update_presence():
     now = datetime.now(timezone.utc).timestamp()
     cutoff = now - WEB_PRESENCE_WINDOW_SECONDS
     with WEB_PRESENCE_LOCK:
-        expired = [key for key, seen_at in WEB_PRESENCE_SESSIONS.items() if seen_at < cutoff]
+        expired = [key for key, record in WEB_PRESENCE_SESSIONS.items()
+                   if (record.get("seen_at", 0) if isinstance(record, dict) else record) < cutoff]
         for key in expired:
             WEB_PRESENCE_SESSIONS.pop(key, None)
-        WEB_PRESENCE_SESSIONS[presence_id] = now
+        WEB_PRESENCE_SESSIONS[presence_id] = {
+            "seen_at": now,
+            "display_name": str(user.get("display_name") or user.get("username") or "Discord User")
+                if isinstance(user, dict) else "ゲスト",
+            "username": str(user.get("username") or "")
+                if isinstance(user, dict) else "",
+            "avatar": user.get("avatar") if isinstance(user, dict) else None,
+            "authenticated": bool(isinstance(user, dict) and user.get("id")),
+        }
         return len(WEB_PRESENCE_SESSIONS)
 
 
@@ -5718,6 +5727,39 @@ def web_callback():
 @app.route("/api/presence", methods=["POST"])
 def web_api_presence():
     return jsonify({"online": web_update_presence()})
+
+
+@app.route("/api/presence/users", methods=["GET"])
+def web_api_presence_users():
+    user = session.get("user")
+    if not web_is_owner(user):
+        return jsonify({"error": "forbidden"}), 403
+
+    web_update_presence()
+    now = datetime.now(timezone.utc).timestamp()
+    cutoff = now - WEB_PRESENCE_WINDOW_SECONDS
+    with WEB_PRESENCE_LOCK:
+        online_users = []
+        for record in WEB_PRESENCE_SESSIONS.values():
+            seen_at = record.get("seen_at", 0) if isinstance(record, dict) else record
+            if seen_at < cutoff:
+                continue
+            if isinstance(record, dict):
+                online_users.append({
+                    "display_name": record.get("display_name") or "ゲスト",
+                    "username": record.get("username") or "",
+                    "avatar": record.get("avatar"),
+                    "authenticated": bool(record.get("authenticated")),
+                })
+            else:
+                online_users.append({
+                    "display_name": "ゲスト",
+                    "username": "",
+                    "avatar": None,
+                    "authenticated": False,
+                })
+        online_users.sort(key=lambda item: (not item["authenticated"], item["display_name"].lower()))
+    return jsonify({"online": len(online_users), "users": online_users})
 
 
 @app.route("/api/me")

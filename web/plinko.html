@@ -40,15 +40,15 @@ button:disabled{opacity:.55;cursor:wait}
 <header><a class="back" href="/">← MBOT WEB</a><div class="label">ARCADE GAME</div></header>
 <h1>プリンコ</h1><div class="sub">玉を1つずつ落として、入ったポケットの倍率を獲得しよう。</div>
 <section class="panel">
-<div class="top"><div><div class="label">YOUR BALANCE</div><div class="balance" id="balance">読み込み中…</div></div><div class="label">16 ROWS · 17 POCKETS</div></div>
+<div class="top"><div><div class="label">YOUR BALANCE</div><div class="balance" id="balance">読み込み中…</div></div><div class="label">15 ROWS · 17 POCKETS</div></div>
 <div class="board">
-<svg id="board" viewBox="0 0 600 470" role="img" aria-label="16段の釘と落下する玉">
+<svg id="board" viewBox="0 0 600 470" role="img" aria-label="上段を省略した15段の釘と落下する玉">
 <g class="pegs" id="pegs"></g>
 </svg>
 <div class="slots" id="slots"></div>
 </div>
 <div class="controls"><input id="stake" type="number" min="1" max="1000000" step="1" value="100" aria-label="1球あたりの投入額"><button id="drop">1球落とす</button></div>
-<div class="queue" id="queue">ボタンを押すたびに1球落下。連打すれば連続で落とせるよ。</div>
+<div class="queue" id="queue">上の2段を省略。3つの釘が並ぶ段からスタート。</div>
 <div class="result" id="result"><div class="hint">1球に使う金額を入力してスタート</div></div>
 <div class="history" id="history" aria-label="直近の結果"></div>
 <div class="note">倍率：中央が0.5倍、両端が16倍。玉の落下先と倍率はサーバー側で決定するよ。</div>
@@ -57,8 +57,8 @@ button:disabled{opacity:.55;cursor:wait}
 <script>
 (() => {
  const $=id=>document.getElementById(id);
- const multipliers=[16,9,2,1.4,1.4,1.2,1.1,1,0.5,1,1.1,1.2,1.4,1.4,2,9,16];
- const center=300,spacing=30,top=24,rowGap=26.2,rows=16;
+ const multipliers=[2,2,2,1.4,1.4,1.2,1.1,1,0.5,1,1.1,1.2,1.4,1.4,2,2,2];
+ const center=300,spacing=30,top=24,rowGap=26.2,rows=15;
  let csrfToken='',pending=0,completed=0;
  const board=$('board');
  const csrfTokenPromise=fetch('/api/me',{credentials:'same-origin'}).then(r=>r.json()).then(d=>{
@@ -69,9 +69,10 @@ button:disabled{opacity:.55;cursor:wait}
    return csrfToken;
  });
  for(let row=0;row<rows;row++){
-   for(let j=0;j<=row;j++){
+   const visibleRow=row+2;
+   for(let j=0;j<=visibleRow;j++){
      const peg=document.createElementNS('http://www.w3.org/2000/svg','circle');
-     peg.setAttribute('cx',center-(row*spacing)/2+j*spacing);
+     peg.setAttribute('cx',center-(visibleRow*spacing)/2+j*spacing);
      peg.setAttribute('cy',top+row*rowGap);
      peg.setAttribute('r','3.8');
      $('pegs').appendChild(peg);
@@ -84,30 +85,37 @@ button:disabled{opacity:.55;cursor:wait}
    ball.setAttribute('r','3.8');ball.setAttribute('fill','#ff5a4f');ball.setAttribute('stroke','#ffd6d2');ball.setAttribute('stroke-width','1.1');
    ball.style.filter='drop-shadow(0 1px 2px #ff5a4f99)';
    board.appendChild(ball);
-   const points=[[center,7]];
-   let rights=0;
-   path.forEach((direction,i)=>{rights+=direction;points.push([center-((i+1)*spacing)/2+rights*spacing,top+(i+1)*rowGap]);});
+   // 最初の2段は表示せず、3つの釘が並ぶ段から玉を見せる
+   const rights=path[0]+path[1];
+   let x=center-spacing+rights*spacing;
+   const points=[[x,top-14]];
+   let totalRights=rights;
+   for(let i=2;i<path.length;i++){
+    totalRights+=path[i];
+    const row=i+1;
+    x=center-(row*spacing)/2+totalRights*spacing;
+    points.push([x,top+(row-2)*rowGap]);
+   }
    function segment(k){
     if(k>=points.length-1){
-     const a=points[points.length-1],targetX=center+(pocket-8)*spacing,start=performance.now(),duration=210;
+     const a=points[points.length-1],targetX=center+(pocket-8)*spacing,start=performance.now(),duration=95;
      function settle(now){
       const t=Math.min(1,(now-start)/duration),ease=t*t*(3-2*t);
       ball.setAttribute('cx',a[0]+(targetX-a[0])*ease);
-      ball.setAttribute('cy',a[1]+(458-a[1])*t*t);
+      ball.setAttribute('cy',a[1]+(420-a[1])*t*t);
       if(t<1)requestAnimationFrame(settle);else{ball.remove();resolve();}
      }
      requestAnimationFrame(settle);return;
     }
-    const a=points[k],b=points[k+1],start=performance.now(),duration=105+k*2.2;
+    const a=points[k],b=points[k+1],start=performance.now(),duration=24;
     function frame(now){
      const t=Math.min(1,(now-start)/duration);
      const fall=t*t;
-     const drift=t*t*(3-2*t);
-     const bounce=t>.78?Math.sin(((t-.78)/.22)*Math.PI)*1.7:0;
-     ball.setAttribute('cx',a[0]+(b[0]-a[0])*drift+Math.sin(t*Math.PI)*((k%2)?-1:1)*.8);
-     ball.setAttribute('cy',a[1]+(b[1]-a[1])*fall-bounce);
+     const bounce=t>.72?Math.sin(((t-.72)/.28)*Math.PI)*1.1:0;
+     ball.setAttribute('cx',a[0]+(b[0]-a[0])*fall+Math.sin(t*Math.PI)*(k%2?-0.65:0.65));
+     ball.setAttribute('cy',a[1]+(b[1]-a[1])*t-bounce);
      if(t<1)requestAnimationFrame(frame);
-     else setTimeout(()=>segment(k+1),12);
+     else segment(k+1);
     }
     requestAnimationFrame(frame);
    }

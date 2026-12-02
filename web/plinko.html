@@ -110,26 +110,22 @@ button:disabled{opacity:.55;cursor:wait}
  }
  function animate(path,pocket,visual){
   return new Promise(resolve=>{
-   const {ball,shine,move}=visual;
+   const {move}=visual;
    const points=[[center,top-24]];
    let rights=0;
    for(let d=1;d<=16;d++){
     rights+=path[d-1];
-    const x=center-(d*spacing)/2+rights*spacing;
-    const y=top+(d-1)*rowGap;
-    points.push([x,y]);
+    points.push([center-(d*spacing)/2+rights*spacing,top+(d-1)*rowGap]);
    }
-   // サーバーが決めたポケット中央へ、そのまま落下させる
    points.push([center+(pocket-8)*spacing,747]);
    function segment(k){
     if(k>=points.length-1){resolve();return}
     const from=points[k],to=points[k+1],start=performance.now();
-    const duration=k===points.length-2?180:105;
+    const duration=k===points.length-2?90:48;
     function frame(now){
      const t=Math.min(1,(now-start)/duration);
-     const horizontal=t*t*(3-2*t);
-     const vertical=t*t;
-     move(from[0]+(to[0]-from[0])*horizontal,from[1]+(to[1]-from[1])*vertical);
+     const eased=t*t*(3-2*t);
+     move(from[0]+(to[0]-from[0])*eased,from[1]+(to[1]-from[1])*eased);
      if(t<1)requestAnimationFrame(frame);else segment(k+1);
     }
     requestAnimationFrame(frame);
@@ -153,62 +149,88 @@ button:disabled{opacity:.55;cursor:wait}
   if(!Number.isSafeInteger(stake)||stake<1||stake>1000000){$('result').innerHTML='<div class="hint">1〜1,000,000で入力してね。</div>';return}
   if(displayedBalance===null||!Number.isFinite(displayedBalance)){$('result').innerHTML='<div class="hint">残高を読み込み中…</div>';return}
   if(displayedBalance<stake){$('result').innerHTML='<div class="hint">残高が足りないよ。</div>';return}
+
   pending++;
   displayedBalance-=stake;
   $('balance').textContent=String.fromCharCode(36)+displayedBalance.toLocaleString('ja-JP');
   const visual=spawnBall();
   const path=Array.from({length:16},()=>Math.random()<.5?0:1);
   const pocket=path.reduce((sum,step)=>sum+step,0);
-  // 賭け金はクリック直後にローカル表示へ反映。各玉のアニメーションは独立。
+  const multiplier=multipliers[pocket];
+  const payout=Math.floor(stake*multiplier);
+  const netChange=payout-stake;
   activeBalls.add(visual);
   updateQueue();
-  const animation=animate(path,pocket,visual);
   $('drop').textContent='落下中…';
-  updateQueue();
   $('result').innerHTML='<div class="hint">玉が落下中…</div>';
-  try{
+
+  const startRequest=(async()=>{
    const csrf=await csrfTokenPromise;
    const response=await fetch('/api/plinko/batch',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':csrf},body:JSON.stringify({stake,path})});
    const started=await response.json();
    if(!response.ok)throw new Error(started.message||'プレイできませんでした');
-   // サーバー上でもボタン押下時点で賭け金はNeonから差し引かれている。
-   await animation;
-   const settleResponse=await fetch('/api/plinko/settle',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':csrf},body:JSON.stringify({token:started.token})});
-   const resultBall=await settleResponse.json();
-   if(!settleResponse.ok)throw new Error(resultBall.message||'払い戻しを保存できませんでした');
+   return {csrf,started};
+  })();
+
+  try{
+   // 落下アニメーションとサーバーへの受付を並行し、着地した瞬間に画面へ反映する。
+   const animation=animate(path,pocket,visual);
+   const accepted=await Promise.all([animation,startRequest]).then(values=>values[1]);
+
+   // 倍率ポケットに入った瞬間、玉数と残高を先に更新する。
    visual.ball.remove();visual.shine.remove();
    activeBalls.delete(visual);
-   updateQueue();
-   // 着地した玉の払い戻しを表示残高へ即時反映
-   displayedBalance+=Number(resultBall.payout);
+   completed++;
+   displayedBalance+=payout;
    $('balance').textContent=String.fromCharCode(36)+displayedBalance.toLocaleString('ja-JP');
-   const slot=document.querySelectorAll('#slots .slot')[resultBall.pocket];
+   updateQueue();
+
+   const slot=document.querySelectorAll('#slots .slot')[pocket];
    if(slot){
     slot.querySelector('rect').setAttribute('stroke','#fff');
     slot.querySelector('rect').setAttribute('stroke-width','4');
     setTimeout(()=>{
      slot.querySelector('rect').removeAttribute('stroke');
      slot.querySelector('rect').removeAttribute('stroke-width');
-    },900);
+    },700);
    }
-   completed++;
-   const sign=resultBall.net_change>=0?'+':'';
+   const sign=netChange>=0?'+':'';
    const chip=document.createElement('span');
-   chip.textContent=resultBall.multiplier+'x ('+sign+Number(resultBall.net_change).toLocaleString('ja-JP')+')';
+   chip.textContent=multiplier+'x ('+sign+Number(netChange).toLocaleString('ja-JP')+')';
    $('history').prepend(chip);
    while($('history').children.length>12)$('history').lastElementChild.remove();
-   $('result').innerHTML='<div class="mult">'+resultBall.multiplier+'x</div><div>投入 $'+stake.toLocaleString('ja-JP')+' · 払い戻し $'+Number(resultBall.payout).toLocaleString('ja-JP')+'</div><div class="hint">完了 '+completed+'球 · 収支 '+sign+Number(resultBall.net_change).toLocaleString('ja-JP')+'</div>';
+   $('result').innerHTML='<div class="mult">'+multiplier+'x</div><div>投入 $'+stake.toLocaleString('ja-JP')+' · 払い戻し $'+payout.toLocaleString('ja-JP')+'</div><div class="hint">完了 '+completed+'球 · 収支 '+sign+Number(netChange).toLocaleString('ja-JP')+'</div>';
+
+   // 保存処理は着地後に裏で行う。通信待ちで玉や残高表示を止めない。
+   let settled=false,lastError=null;
+   for(let attempt=0;attempt<3&&!settled;attempt++){
+    try{
+     const response=await fetch('/api/plinko/settle',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':accepted.csrf},body:JSON.stringify({token:accepted.started.token})});
+     if(response.ok){settled=true;break}
+     if(response.status===409){settled=true;break}
+     const body=await response.json().catch(()=>({}));
+     lastError=new Error(body.message||'払い戻しの保存に失敗したよ。');
+    }catch(error){lastError=error}
+    if(attempt<2)await new Promise(resolve=>setTimeout(resolve,250*(attempt+1)));
+   }
+   if(!settled){
+    $('result').innerHTML+='<div class="hint">保存を確認できないため、残高を再確認中…</div>';
+    throw (lastError||new Error('払い戻しの保存に失敗したよ。'));
+   }
   }catch(e){
-   await animation;
-   visual.ball.remove();visual.shine.remove();
-   activeBalls.delete(visual);
-   updateQueue();
+   // 受付前に失敗した場合は仮表示を取り消し、サーバー残高に合わせる。
+   if(activeBalls.has(visual)){
+    await Promise.resolve();
+    visual.ball.remove();visual.shine.remove();
+    activeBalls.delete(visual);
+    updateQueue();
+   }
    $('result').innerHTML='<div class="hint">'+String(e.message).replace(/[<>&"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]))+'</div>';
    if(e.message.includes('連携'))setTimeout(()=>location.href='/login',800);
   }finally{
    pending--;
    updateQueue();
-   $('drop').textContent=pending>0?'落下中…':'1球落とす';
+   $('drop').textContent='1球落とす';
    if(pending===0)await refreshBalance();
   }
  }

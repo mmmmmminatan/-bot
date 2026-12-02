@@ -14,6 +14,7 @@
     header { min-height:76px; display:flex; align-items:center; justify-content:space-between; border-bottom:1px solid var(--line); gap:12px; }
     .brand { font-size:18px; font-weight:850; letter-spacing:.12em; }
     .actions { display:flex; align-items:center; gap:10px; }
+    .online-count { color:#16a34a; font-size:13px; font-weight:750; white-space:nowrap; }
     button,.button { border:1px solid var(--line); color:var(--text); background:var(--card); border-radius:999px; padding:10px 14px; font-size:13px; cursor:pointer; text-decoration:none; display:inline-flex; align-items:center; justify-content:center; }
     .primary { background:var(--accent); color:var(--accent-text); border-color:var(--accent); font-weight:700; }
     .hero { padding:64px 0 42px; }
@@ -48,6 +49,7 @@
     <header>
       <div class="brand">MBOT WEB</div>
       <div class="actions">
+        <span class="online-count" id="onlineCount" aria-live="polite">🟢0</span>
         <select id="languageSelect" aria-label="Language" style="border:1px solid var(--line);border-radius:999px;padding:9px 10px;background:var(--card);color:var(--text)"><option value="en">English</option><option value="ja">日本語</option></select>
         <button id="themeToggle" type="button" aria-label="テーマを切り替える">☾ ダーク</button>
         <a class="button primary" id="loginButton" href="/login">Discordでログイン</a>
@@ -171,6 +173,16 @@
         await fetch('/logout', {method:'POST', credentials:'same-origin'});
         window.location.reload();
       });
+      async function updateOnlineCount(){
+        try{
+          const response=await fetch('/api/presence',{method:'POST',credentials:'same-origin'});
+          if(!response.ok)throw Error();
+          const data=await response.json();
+          document.getElementById('onlineCount').textContent='🟢'+Number(data.online||0);
+        }catch(error){}
+      }
+      updateOnlineCount();
+      setInterval(updateOnlineCount,30000);
       applyLanguage();
       loadAccount();
     })();

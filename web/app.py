@@ -280,10 +280,12 @@ def api_owner_visitors():
                     )
                 """)
                 cursor.execute("""
-                    SELECT user_id, display_name, username, avatar,
+                    SELECT user_id, (ARRAY_AGG(display_name ORDER BY last_seen DESC))[1],
+                           (ARRAY_AGG(username ORDER BY last_seen DESC))[1],
+                           (ARRAY_AGG(avatar ORDER BY last_seen DESC))[1],
                            COUNT(*) AS visits, MIN(first_seen), MAX(last_seen)
                     FROM web_visit_sessions
-                    GROUP BY user_id, display_name, username, avatar
+                    GROUP BY user_id
                     ORDER BY MAX(last_seen) DESC
                     LIMIT 500
                 """)

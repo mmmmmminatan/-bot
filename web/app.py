@@ -187,6 +187,30 @@ def api_presence():
                 # Only Discord-authenticated visitors are registered as online.
                 if user:
                     visitor_id = "discord:" + str(user["id"])
+                    visit_session_id = session.setdefault("visit_session_id", secrets.token_urlsafe(24))
+                    cursor.execute("""
+                        CREATE TABLE IF NOT EXISTS web_visit_sessions (
+                            session_id TEXT PRIMARY KEY,
+                            user_id TEXT NOT NULL,
+                            username TEXT,
+                            display_name TEXT NOT NULL,
+                            avatar TEXT,
+                            first_seen TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                            last_seen TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                        )
+                    """)
+                    cursor.execute("""
+                        INSERT INTO web_visit_sessions
+                            (session_id, user_id, username, display_name, avatar)
+                        VALUES (%s, %s, %s, %s, %s)
+                        ON CONFLICT (session_id) DO UPDATE SET
+                            username = EXCLUDED.username,
+                            display_name = EXCLUDED.display_name,
+                            avatar = EXCLUDED.avatar,
+                            last_seen = NOW()
+                    """, (visit_session_id, user["id"], user.get("username"),
+                          user.get("display_name") or user.get("username") or "Discord User",
+                          user.get("avatar")))
                     cursor.execute("""
                         INSERT INTO web_presence
                             (visitor_id, user_id, username, display_name, avatar, authenticated, last_seen)
@@ -233,6 +257,46 @@ def api_presence_users():
     except Exception:
         app.logger.exception("Could not read online users")
         return jsonify({"error": "presence_unavailable"}), 503
+
+
+@app.get("/api/owner/visitors")
+def api_owner_visitors():
+    if not is_owner():
+        return jsonify({"error": "forbidden"}), 403
+    if not DATABASE_URL:
+        return jsonify({"error": "database_unavailable"}), 503
+    try:
+        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+            with connection.cursor() as cursor:
+                cursor.execute("""
+                    CREATE TABLE IF NOT EXISTS web_visit_sessions (
+                        session_id TEXT PRIMARY KEY,
+                        user_id TEXT NOT NULL,
+                        username TEXT,
+                        display_name TEXT NOT NULL,
+                        avatar TEXT,
+                        first_seen TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                        last_seen TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                    )
+                """)
+                cursor.execute("""
+                    SELECT user_id, display_name, username, avatar,
+                           COUNT(*) AS visits, MIN(first_seen), MAX(last_seen)
+                    FROM web_visit_sessions
+                    GROUP BY user_id, display_name, username, avatar
+                    ORDER BY MAX(last_seen) DESC
+                    LIMIT 500
+                """)
+                rows = cursor.fetchall()
+        visitors = [{
+            "user_id": r[0], "display_name": r[1], "username": r[2],
+            "avatar": r[3], "visits": r[4],
+            "first_seen": r[5].isoformat(), "last_seen": r[6].isoformat()
+        } for r in rows]
+        return jsonify({"ok": True, "visitors": visitors})
+    except Exception:
+        app.logger.exception("Could not read visitor history")
+        return jsonify({"error": "visitor_history_unavailable"}), 503
 
 @app.post("/logout")
 def logout():

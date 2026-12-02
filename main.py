@@ -13,8 +13,12 @@ from datetime import datetime, timezone, timedelta
 import discord
 from discord.ext import commands
 from discord import app_commands
-from flask import Flask
+from flask import Flask, jsonify, redirect, request, session, send_from_directory
 import psycopg2
+import secrets
+from urllib.parse import urlencode
+from urllib.request import Request, urlopen
+from urllib.error import HTTPError, URLError
 
 
 # ==========================================
@@ -5527,18 +5531,150 @@ async def setting_info_command(interaction: discord.Interaction):
     await interaction.response.send_message(embed=embed, ephemeral=True)
 
 # ==================================================
-# Flask（Renderの稼働確認用）
+# Flask（Mbot Web / Discord OAuth / score表示）
 # ==================================================
 
 app = Flask(__name__)
+app.secret_key = os.environ.get("WEB_SESSION_SECRET", "")
+app.config.update(
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE="Lax",
+    SESSION_COOKIE_SECURE=os.environ.get("COOKIE_SECURE", "true").lower() == "true",
+    PERMANENT_SESSION_LIFETIME=60 * 60 * 24 * 7,
+)
+
+DISCORD_CLIENT_ID = os.environ.get("DISCORD_CLIENT_ID", "")
+DISCORD_CLIENT_SECRET = os.environ.get("DISCORD_CLIENT_SECRET", "")
+DISCORD_REDIRECT_URI = os.environ.get("DISCORD_REDIRECT_URI", "")
+BALANCE_DATA_KEY = os.environ.get("BALANCE_DATA_KEY", "balances.json")
+WEB_DIR = Path(__file__).resolve().parent / "web"
+
+
+def web_oauth_configured():
+    return all((app.secret_key, DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET, DISCORD_REDIRECT_URI, DATABASE_URL))
+
+
+def web_discord_request(url, data=None, access_token=None):
+    headers = {"User-Agent": "MBOT-Web/1.0"}
+    body = None
+    if data is not None:
+        body = urlencode(data).encode("utf-8")
+        headers["Content-Type"] = "application/x-www-form-urlencoded"
+    if access_token:
+        headers["Authorization"] = f"Bearer {access_token}"
+    req = Request(url, data=body, headers=headers)
+    with urlopen(req, timeout=12) as response:
+        return json.loads(response.read().decode("utf-8"))
+
+
+def web_read_balance(discord_user_id):
+    # Botが使用しているbalances.jsonを読み取り専用で参照する。
+    with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT payload ->> %s FROM bot_json_data WHERE data_key = %s",
+                (str(discord_user_id), BALANCE_DATA_KEY),
+            )
+            row = cursor.fetchone()
+    if row is None or row[0] is None:
+        return 0
+    try:
+        return int(row[0])
+    except (TypeError, ValueError):
+        return 0
+
 
 @app.route("/")
 def home():
-    return "Bot is alive!"
+    return send_from_directory(str(WEB_DIR), "index.html")
+
 
 @app.route("/health")
 def health():
-    return "OK"
+    return jsonify({"ok": True})
+
+
+@app.route("/login")
+def web_login():
+    if not web_oauth_configured():
+        return "Discordログインの環境変数が未設定です。RenderのEnvironmentを確認してください。", 503
+    state = secrets.token_urlsafe(32)
+    session["oauth_state"] = state
+    params = {
+        "client_id": DISCORD_CLIENT_ID,
+        "redirect_uri": DISCORD_REDIRECT_URI,
+        "response_type": "code",
+        "scope": "identify",
+        "state": state,
+        "prompt": "consent",
+    }
+    return redirect("https://discord.com/oauth2/authorize?" + urlencode(params))
+
+
+@app.route("/callback")
+def web_callback():
+    if not web_oauth_configured():
+        return "Discordログインの環境変数が未設定です。", 503
+    if request.args.get("error"):
+        return redirect("/?login=cancelled")
+    expected_state = session.pop("oauth_state", None)
+    received_state = request.args.get("state")
+    if not expected_state or not received_state or not secrets.compare_digest(expected_state, received_state):
+        return "OAuth state validation failed.", 400
+    code = request.args.get("code")
+    if not code:
+        return "認証コードがありません。", 400
+    try:
+        token_data = web_discord_request(
+            "https://discord.com/api/oauth2/token",
+            {
+                "client_id": DISCORD_CLIENT_ID,
+                "client_secret": DISCORD_CLIENT_SECRET,
+                "grant_type": "authorization_code",
+                "code": code,
+                "redirect_uri": DISCORD_REDIRECT_URI,
+            },
+        )
+        user = web_discord_request("https://discord.com/api/users/@me", access_token=token_data["access_token"])
+        user_id = str(user["id"])
+        avatar = (
+            f"https://cdn.discordapp.com/avatars/{user_id}/{user['avatar']}.png?size=128"
+            if user.get("avatar") else None
+        )
+        session.clear()
+        session.permanent = True
+        session["user"] = {
+            "id": user_id,
+            "username": user.get("username", "Discord User"),
+            "display_name": user.get("global_name") or user.get("username", "Discord User"),
+            "avatar": avatar,
+        }
+        return redirect("/")
+    except (HTTPError, URLError, KeyError, ValueError, TimeoutError):
+        app.logger.exception("Discord OAuth callback failed")
+        return "Discord認証に失敗しました。もう一度ログインしてください。", 502
+
+
+@app.route("/api/me")
+def web_api_me():
+    user = session.get("user")
+    if not user:
+        return jsonify({"authenticated": False}), 200
+    if not DATABASE_URL:
+        return jsonify({"authenticated": True, "user": user, "error": "database_unavailable"}), 503
+    try:
+        balance = web_read_balance(user["id"])
+        return jsonify({"authenticated": True, "user": user, "balance": balance})
+    except Exception:
+        app.logger.exception("Could not read shared balance")
+        return jsonify({"authenticated": True, "user": user, "error": "balance_unavailable"}), 503
+
+
+@app.route("/logout", methods=["POST"])
+def web_logout():
+    session.clear()
+    return jsonify({"ok": True})
+
 
 def run_web():
     port = int(os.environ.get("PORT", 8080))

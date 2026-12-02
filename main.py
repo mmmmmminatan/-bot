@@ -7,7 +7,7 @@ import re
 import traceback
 import inspect
 from pathlib import Path
-from threading import Thread
+from threading import Thread, RLock
 from datetime import datetime, timezone, timedelta
 
 import discord
@@ -5534,6 +5534,8 @@ async def setting_info_command(interaction: discord.Interaction):
 # Flask（Mbot Web / Discord OAuth / score表示）
 # ==================================================
 
+WEB_BALANCE_LOCK = RLock()
+
 app = Flask(__name__)
 app.secret_key = os.environ.get("WEB_SESSION_SECRET", "")
 app.config.update(
@@ -5660,11 +5662,18 @@ def web_api_me():
     user = session.get("user")
     if not user:
         return jsonify({"authenticated": False}), 200
+    if not session.get("web_csrf_token"):
+        session["web_csrf_token"] = secrets.token_urlsafe(32)
     if not DATABASE_URL:
         return jsonify({"authenticated": True, "user": user, "error": "database_unavailable"}), 503
     try:
         balance = web_read_balance(user["id"])
-        return jsonify({"authenticated": True, "user": user, "balance": balance})
+        return jsonify({
+            "authenticated": True,
+            "user": user,
+            "balance": balance,
+            "csrf_token": session["web_csrf_token"],
+        })
     except Exception:
         app.logger.exception("Could not read shared balance")
         return jsonify({"authenticated": True, "user": user, "error": "balance_unavailable"}), 503

@@ -121,7 +121,7 @@ button:disabled{opacity:.55;cursor:wait}
    function segment(k){
     if(k>=points.length-1){resolve();return}
     const from=points[k],to=points[k+1],start=performance.now();
-    const duration=k===points.length-2?110:60;
+    const duration=k===points.length-2?180:105;
     function frame(now){
      const t=Math.min(1,(now-start)/duration);
      const eased=t*t*(3-2*t);

@@ -105,7 +105,7 @@
           document.getElementById('welcomeText').textContent = 'Discordアカウントでログイン中';
           document.getElementById('accountName').textContent = data.user.display_name;
           document.getElementById('discordTag').textContent = 'Discord ID: ' + data.user.id;
-          document.getElementById('balanceValue').textContent = Number(data.balance).toLocaleString('ja-JP');
+          document.getElementById('balanceValue').textContent = data.error ? '取得できません' : Number(data.balance).toLocaleString('ja-JP');
           if (data.user.avatar) document.getElementById('avatar').src = data.user.avatar;
           document.getElementById('accountCard').classList.add('visible');
           document.getElementById('loginButton').hidden = true;

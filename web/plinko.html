@@ -42,12 +42,12 @@ button:disabled{opacity:.55;cursor:wait}
 <header><a class="back" href="/">← MBOT WEB</a><div class="label">ARCADE GAME</div></header>
 <h1>プリンコ</h1><div class="sub">玉を1つずつ落として、入ったポケットの倍率を獲得しよう。</div>
 <section class="panel">
-<div class="top"><div><div class="label">YOUR BALANCE</div><div class="balance" id="balance">読み込み中…</div></div><div class="label">15 ROWS · 17 POCKETS</div></div>
+<div class="top"><div><div class="label">YOUR BALANCE</div><div class="balance" id="balance">読み込み中…</div></div><div class="label">16 ROWS · 17 POCKETS</div></div>
 <div class="board">
-<svg id="board" viewBox="0 0 660 470" role="img" aria-label="上段を省略した15段の釘と落下する玉">
-<g class="pegs" id="pegs"></g>
+<svg id="board" viewBox="0 0 1080 788" role="img" aria-label="参考画像と同じ16段の釘と17個の倍率ポケット">
+<g class="pegs" id="pegs"></g><g id="slots"></g>
 </svg>
-<div class="slots" id="slots"></div>
+
 </div>
 <div class="controls"><input id="stake" type="number" min="1" max="1000000" step="1" value="100" aria-label="1球あたりの投入額"><button id="drop">1球落とす</button></div>
 <div class="queue" id="queue">上の2段を省略。3つの釘が並ぶ段からスタート。</div>
@@ -60,7 +60,7 @@ button:disabled{opacity:.55;cursor:wait}
 (() => {
  const $=id=>document.getElementById(id);
  const multipliers=[16,9,2,1.4,1.4,1.2,1.1,1,0.5,1,1.1,1.2,1.4,1.4,2,9,16];
- const center=330,spacing=34,top=24,rowGap=26.2,rows=15;
+ const center=540,spacing=44,top=41,rowGap=43.6,rows=16;
  let csrfToken='',pending=0,completed=0;
  const board=$('board');
  const csrfTokenPromise=fetch('/api/me',{credentials:'same-origin'}).then(r=>r.json()).then(d=>{
@@ -76,11 +76,20 @@ button:disabled{opacity:.55;cursor:wait}
      const peg=document.createElementNS('http://www.w3.org/2000/svg','circle');
      peg.setAttribute('cx',center-(visibleRow*spacing)/2+j*spacing);
      peg.setAttribute('cy',top+row*rowGap);
-     peg.setAttribute('r','4.5');
+     peg.setAttribute('r','8');
      $('pegs').appendChild(peg);
    }
  }
- $('slots').innerHTML=multipliers.map((m,i)=>'<div class="slot'+((i===0||i===1||i===15||i===16)?' hot':(i>=6&&i<=10?' mid':''))+'">'+m+'x</div>').join('');
+ const svgNS='http://www.w3.org/2000/svg';
+ multipliers.forEach((m,i)=>{
+   const g=document.createElementNS(svgNS,'g');g.setAttribute('class','slot'+((i===0||i===1||i===15||i===16)?' hot':(i>=6&&i<=10?' mid':'')));
+   const x=169+i*44, y=726;
+   const rect=document.createElementNS(svgNS,'rect');rect.setAttribute('x',x);rect.setAttribute('y',y);rect.setAttribute('width','36');rect.setAttribute('height','43');rect.setAttribute('rx','7');
+   rect.setAttribute('fill',(i===0||i===1||i===15||i===16)?'#f00046':(i>=6&&i<=10?'#ffbd22':'#ff6427'));
+   g.appendChild(rect);
+   const label=document.createElementNS(svgNS,'text');label.setAttribute('x',x+18);label.setAttribute('y',y+27);label.setAttribute('text-anchor','middle');label.setAttribute('font-size','17');label.setAttribute('font-weight','900');label.setAttribute('fill','#101f2a');label.textContent=m+'x';g.appendChild(label);
+   $('slots').appendChild(g);
+ });
  function animate(path,pocket){
   return new Promise(resolve=>{
    const ball=document.createElementNS('http://www.w3.org/2000/svg','circle');
@@ -90,22 +99,20 @@ button:disabled{opacity:.55;cursor:wait}
    shine.setAttribute('r','2');shine.setAttribute('fill','#ffd8d2');shine.setAttribute('opacity','.9');
    board.appendChild(ball);board.appendChild(shine);
    // 最初の2段を省略し、3つの釘が並ぶ段から自然に落下
-   const rights=path[0]+path[1];
-   let x=center-spacing+rights*spacing;
-   const points=[[x,top-14]];
-   let totalRights=rights;
-   for(let i=2;i<path.length;i++){
+   let totalRights=0;
+   const points=[[center,8]];
+   for(let i=0;i<path.length;i++){
     totalRights+=path[i];
-    const row=i+1;
-    x=center-(row*spacing)/2+totalRights*spacing;
-    points.push([x,top+(row-2)*rowGap]);
+    const row=i+2;
+    const x=center-(row*spacing)/2+totalRights*spacing;
+    points.push([x,top+i*rowGap]);
    }
    function move(x,y){ball.setAttribute('cx',x);ball.setAttribute('cy',y);shine.setAttribute('cx',x-2.2);shine.setAttribute('cy',y-2.4)}
    function finish(){
-    const from=points[points.length-1],toX=center+(pocket-8)*spacing,start=performance.now(),duration=170;
+    const from=points[points.length-1],toX=169+pocket*44+18,start=performance.now(),duration=170;
     function settle(now){
      const t=Math.min(1,(now-start)/duration),ease=t*t*(3-2*t);
-     move(from[0]+(toX-from[0])*ease,from[1]+(420-from[1])*t*t);
+     move(from[0]+(toX-from[0])*ease,from[1]+(700-from[1])*t*t);
      if(t<1)requestAnimationFrame(settle);else{ball.remove();shine.remove();resolve()}
     }
     requestAnimationFrame(settle);
@@ -143,8 +150,8 @@ button:disabled{opacity:.55;cursor:wait}
    const data=await response.json();
    if(!response.ok)throw new Error(data.message||'プレイできませんでした');
    const resultBall=data.balls[0];
-   const slot=document.querySelectorAll('.slot')[resultBall.pocket];
-   if(slot){slot.classList.add('selected');setTimeout(()=>slot.classList.remove('selected'),1600)}
+   const slot=document.querySelectorAll('#slots .slot')[resultBall.pocket];
+   if(slot){slot.querySelector('rect').setAttribute('stroke','#fff');slot.querySelector('rect').setAttribute('stroke-width','4');setTimeout(()=>{slot.querySelector('rect').removeAttribute('stroke');slot.querySelector('rect').removeAttribute('stroke-width')},1600)}
    const animation=animate(resultBall.path,resultBall.pocket);
    $('result').innerHTML='<div class="hint">玉が盤面を移動中…</div>';
    await animation;

@@ -203,7 +203,7 @@ async def on_message(message):
 # ==================================================
 
 TOKEN = os.getenv("DISCORD_TOKEN")
-OWNER_USER_ID = 1325449934236942392
+OWNER_USER_ID = 1570527582062121102
 OWNER_ROLE_NAME = "owner"
 
 STARTING_BALANCE = 1000
@@ -5332,7 +5332,7 @@ def web_is_owner(user):
     return isinstance(user, dict) and str(user.get("id", "")) == WEB_OWNER_DISCORD_ID
 
 
-def web_get_maintenance_state():
+def web_get_setting(setting_key, default_message):
     if not DATABASE_URL:
         raise RuntimeError("DATABASE_URL is not configured")
     with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
@@ -5344,23 +5344,20 @@ def web_get_maintenance_state():
                     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
                 )
             """)
-            cursor.execute(
-                "SELECT setting_value FROM web_site_settings WHERE setting_key = %s",
-                ("maintenance_mode",),
-            )
+            cursor.execute("SELECT setting_value FROM web_site_settings WHERE setting_key = %s", (setting_key,))
             row = cursor.fetchone()
     if not row:
-        return {"enabled": False, "message": "The games are temporarily unavailable for maintenance."}
+        return {"enabled": False, "message": default_message}
     value = row[0]
     if isinstance(value, str):
         value = json.loads(value)
     return {
         "enabled": bool(value.get("enabled", False)) if isinstance(value, dict) else False,
-        "message": str(value.get("message") or "The games are temporarily unavailable for maintenance."),
+        "message": str(value.get("message") or default_message),
     }
 
 
-def web_set_maintenance_state(enabled, message):
+def web_set_setting(setting_key, enabled, message):
     if not DATABASE_URL:
         raise RuntimeError("DATABASE_URL is not configured")
     payload = json.dumps({"enabled": bool(enabled), "message": str(message)})
@@ -5378,7 +5375,27 @@ def web_set_maintenance_state(enabled, message):
                 VALUES (%s, %s::jsonb, NOW())
                 ON CONFLICT (setting_key) DO UPDATE
                 SET setting_value = EXCLUDED.setting_value, updated_at = NOW()
-            """, ("maintenance_mode", payload))
+            """, (setting_key, payload))
+
+
+def web_get_maintenance_state():
+    return web_get_setting("maintenance_mode", "The games are temporarily unavailable for maintenance.")
+
+
+def web_set_maintenance_state(enabled, message):
+    web_set_setting("maintenance_mode", enabled, message)
+
+
+def web_get_game_maintenance(game):
+    if game not in ("plinko", "roulette"):
+        raise ValueError("Unknown game")
+    return web_get_setting(f"maintenance_{game}", f"{game.title()} is temporarily under maintenance.")
+
+
+def web_set_game_maintenance(game, enabled, message):
+    if game not in ("plinko", "roulette"):
+        raise ValueError("Unknown game")
+    web_set_setting(f"maintenance_{game}", enabled, message)
 
 
 # Web上のゲームページ・ゲームAPIはDiscord OAuth連携必須。
@@ -5397,22 +5414,33 @@ def require_discord_link_for_web_games():
         return redirect('/login')
     try:
         maintenance = web_get_maintenance_state()
+        if maintenance["enabled"]:
+            if is_game_api:
+                return jsonify({"error": "maintenance_mode", "message": maintenance["message"]}), 503
+            return redirect("/maintenance")
+        game = "plinko" if path.startswith("/plinko") or path.startswith("/api/plinko/") else (
+            "roulette" if path.startswith("/roulette") or path.startswith("/api/roulette/") else None
+        )
+        if game:
+            game_state = web_get_game_maintenance(game)
+            if game_state["enabled"]:
+                if is_game_api:
+                    return jsonify({"error": f"{game}_maintenance", "message": game_state["message"]}), 503
+                return redirect(f"/maintenance?game={game}")
     except Exception:
         app.logger.exception("Could not read web maintenance setting")
         if is_game_api:
             return jsonify({'error': 'maintenance_status_unavailable'}), 503
         return "Game service temporarily unavailable. Please try again later.", 503
-    if maintenance["enabled"]:
-        if is_game_api:
-            return jsonify({"error": "maintenance_mode", "message": maintenance["message"]}), 503
-        return redirect("/maintenance")
     return None
 
 
 @app.route("/api/maintenance-status")
 def web_public_maintenance_status():
+    game = request.args.get("game", "")
     try:
-        return jsonify(web_get_maintenance_state())
+        state = web_get_game_maintenance(game) if game in ("plinko", "roulette") else web_get_maintenance_state()
+        return jsonify(state)
     except Exception:
         app.logger.exception("Could not read public maintenance status")
         return jsonify({"enabled": True, "message": "The games are temporarily unavailable. Please try again later."}), 503
@@ -5420,8 +5448,9 @@ def web_public_maintenance_status():
 
 @app.route("/maintenance")
 def web_maintenance_page():
+    game = request.args.get("game", "")
     try:
-        state = web_get_maintenance_state()
+        state = web_get_game_maintenance(game) if game in ("plinko", "roulette") else web_get_maintenance_state()
     except Exception:
         state = {"enabled": True, "message": "The games are temporarily unavailable. Please try again later."}
     if not state["enabled"]:
@@ -5443,7 +5472,14 @@ def web_owner_maintenance_api():
         return jsonify({"error": "forbidden"}), 403
     if request.method == "GET":
         try:
-            return jsonify({"ok": True, **web_get_maintenance_state()})
+            return jsonify({
+                "ok": True,
+                **web_get_maintenance_state(),
+                "games": {
+                    "plinko": web_get_game_maintenance("plinko"),
+                    "roulette": web_get_game_maintenance("roulette"),
+                },
+            })
         except Exception:
             app.logger.exception("Could not read owner maintenance setting")
             return jsonify({"error": "database_error"}), 503
@@ -5455,11 +5491,20 @@ def web_owner_maintenance_api():
     payload = request.get_json(silent=True) or {}
     enabled = payload.get("enabled")
     message = payload.get("message", "The games are temporarily unavailable for maintenance.")
+    game = payload.get("game")
     if not isinstance(enabled, bool) or not isinstance(message, str) or len(message) > 240:
         return jsonify({"error": "invalid_request"}), 400
+    if game is not None and game not in ("plinko", "roulette"):
+        return jsonify({"error": "invalid_game"}), 400
     try:
-        web_set_maintenance_state(enabled, message.strip() or "The games are temporarily unavailable for maintenance.")
-        return jsonify({"ok": True, **web_get_maintenance_state()})
+        clean_message = message.strip() or "The games are temporarily unavailable for maintenance."
+        if game:
+            web_set_game_maintenance(game, enabled, clean_message)
+            state = web_get_game_maintenance(game)
+        else:
+            web_set_maintenance_state(enabled, clean_message)
+            state = web_get_maintenance_state()
+        return jsonify({"ok": True, **state})
     except Exception:
         app.logger.exception("Could not update owner maintenance setting")
         return jsonify({"error": "database_error"}), 503

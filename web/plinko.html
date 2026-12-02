@@ -253,6 +253,8 @@ button:disabled{opacity:.55;cursor:wait}
  });
  ['pointerup','pointercancel','pointerleave','lostpointercapture'].forEach(name=>$('drop').addEventListener(name,stopHolding));
  $('drop').addEventListener('click',event=>{if(event.detail===0)launchOne()});
+  async function sendPresence(){try{await fetch('/api/presence',{method:'POST',credentials:'same-origin'})}catch(e){}}
+  sendPresence();setInterval(sendPresence,30000);
 })();
 </script>
 </body>

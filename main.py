@@ -5550,53 +5550,168 @@ def web_plinko_play():
 
 @app.route("/api/plinko/batch", methods=["POST"])
 def web_plinko_batch():
+    """Reserve one ball's stake immediately; payout is credited only at landing."""
     user = session.get("user")
     if not user:
-        return jsonify({"error": "login_required"}), 401
+        return jsonify({"error": "login_required", "message": "Discord連携が必要です。"}), 401
     csrf = session.get("web_csrf_token")
     supplied_csrf = request.headers.get("X-CSRF-Token", "")
     if not csrf or not supplied_csrf or not secrets.compare_digest(csrf, supplied_csrf):
-        return jsonify({"error": "csrf_failed"}), 403
+        return jsonify({"error": "csrf_failed", "message": "ページを再読み込みしてね。"}), 403
+    payload = request.get_json(silent=True) or {}
     try:
-        payload = request.get_json(silent=True) or {}
-        stake, count = int(payload.get("stake", 0)), int(payload.get("count", 1))
+        stake = int(payload.get("stake", 0))
+        path = payload.get("path")
     except (TypeError, ValueError, OverflowError):
         return jsonify({"error": "invalid_input"}), 400
     if stake < 1 or stake > 1000000:
-        return jsonify({"error": "stake_range", "message": "1〜1,000,000 scoreで指定してね。"}), 400
-    if count < 1 or count > 20:
-        return jsonify({"error": "count_range", "message": "同時に1〜20球まで落とせるよ。"}), 400
+        return jsonify({"error": "stake_range", "message": "1〜1,000,000で指定してね。"}), 400
+    if not isinstance(path, list) or len(path) != 16 or any(bit not in (0, 1) or isinstance(bit, bool) for bit in path):
+        return jsonify({"error": "invalid_path", "message": "玉の経路が不正です。"}), 400
+
+    path = [int(bit) for bit in path]
+    pocket = sum(path)
     multipliers = [16, 9, 2, 1.4, 1.4, 1.2, 1.1, 1, 0.5, 1, 1.1, 1.2, 1.4, 1.4, 2, 9, 16]
-    balls = []
-    for _ in range(count):
-        proposed_path = payload.get("path")
-        if not isinstance(proposed_path, list) or len(proposed_path) != 16 or any(bit not in (0, 1) or isinstance(bit, bool) for bit in proposed_path):
-            return jsonify({"error": "invalid_path", "message": "玉の経路が不正です。"}), 400
-        path = [int(bit) for bit in proposed_path]
-        pocket = sum(path)
-        multiplier = multipliers[pocket]
-        balls.append({"path": path, "pocket": pocket, "multiplier": multiplier,
-                      "payout": int(stake * multiplier), "stake": stake})
-    total_stake, total_payout = stake * count, sum(b["payout"] for b in balls)
-    with WEB_BALANCE_LOCK:
-        before = get_balance(user["id"])
-        if before < total_stake:
-            return jsonify({"error": "insufficient_score", "balance": before,
-                            "required": total_stake,
-                            "message": f"{count}球分で{total_stake:,} score必要だよ。残高が足りないよ。"}), 400
-        after = before - total_stake + total_payout
-        set_balance(user["id"], after)
-    running = before
-    for b in balls:
-        b_before = running
-        running += b["payout"] - stake
-        record_coin({"type":"web_plinko","user_id":str(user["id"]),"stake":stake,
-                     "multiplier":b["multiplier"],"payout":b["payout"],
-                     "before":b_before,"after":running,"net_change":b["payout"]-stake,
-                     "pocket":b["pocket"],"path":b["path"],"source":"web","batch_count":count})
-    return jsonify({"ok":True,"count":count,"stake_each":stake,"total_stake":total_stake,
-                    "total_payout":total_payout,"net_change":after-before,
-                    "balance":after,"balls":balls})
+    multiplier = multipliers[pocket]
+    payout = int(stake * multiplier)
+    user_id = str(user["id"])
+    token_id = secrets.token_urlsafe(32)
+    before = None
+    after = None
+
+    try:
+        with WEB_BALANCE_LOCK:
+            with psycopg2.connect(DATABASE_URL, connect_timeout=10) as connection:
+                with connection.cursor() as cursor:
+                    _ensure_json_table(cursor)
+                    cursor.execute(
+                        """
+                        CREATE TABLE IF NOT EXISTS web_plinko_pending (
+                            token_id TEXT PRIMARY KEY,
+                            user_id TEXT NOT NULL,
+                            stake BIGINT NOT NULL,
+                            payout BIGINT NOT NULL,
+                            multiplier DOUBLE PRECISION NOT NULL,
+                            pocket INTEGER NOT NULL,
+                            path JSONB NOT NULL,
+                            status TEXT NOT NULL DEFAULT 'pending',
+                            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                            settled_at TIMESTAMPTZ
+                        )
+                        """
+                    )
+                    cursor.execute(
+                        "INSERT INTO bot_json_data (data_key, payload, updated_at) VALUES (%s, '{}'::jsonb, NOW()) ON CONFLICT (data_key) DO NOTHING",
+                        (BALANCE_DATA_KEY,),
+                    )
+                    cursor.execute(
+                        "SELECT COALESCE((payload ->> %s)::bigint, 0) FROM bot_json_data WHERE data_key = %s FOR UPDATE",
+                        (user_id, BALANCE_DATA_KEY),
+                    )
+                    row = cursor.fetchone()
+                    before = int(row[0] or 0)
+                    if before < stake:
+                        return jsonify({"error": "insufficient_score", "balance": before,
+                                        "required": stake, "message": "残高が足りないよ。"}), 400
+                    after = before - stake
+                    cursor.execute(
+                        """
+                        UPDATE bot_json_data
+                        SET payload = jsonb_set(COALESCE(payload, '{}'::jsonb), ARRAY[%s]::text[], to_jsonb(%s::bigint), true),
+                            updated_at = NOW()
+                        WHERE data_key = %s
+                        """,
+                        (user_id, after, BALANCE_DATA_KEY),
+                    )
+                    cursor.execute(
+                        """
+                        INSERT INTO web_plinko_pending
+                        (token_id, user_id, stake, payout, multiplier, pocket, path)
+                        VALUES (%s, %s, %s, %s, %s, %s::jsonb, %s::jsonb)
+                        """,
+                        (token_id, user_id, stake, payout, multiplier, pocket, json.dumps(path)),
+                    )
+        balances[user_id] = after
+    except Exception:
+        app.logger.exception("Could not reserve Plinko stake")
+        return jsonify({"error": "database_error", "message": "残高の保存に失敗したよ。"}), 503
+
+    record_coin({"type": "web_plinko_start", "user_id": user_id, "stake": stake,
+                 "before": before, "after": after, "source": "web"})
+    return jsonify({"ok": True, "token": token_id, "path": path, "pocket": pocket,
+                    "multiplier": multiplier, "stake": stake, "payout": payout,
+                    "balance": after})
+
+
+@app.route("/api/plinko/settle", methods=["POST"])
+def web_plinko_settle():
+    """Credit the ball's payout exactly once after its animation reaches the pocket."""
+    user = session.get("user")
+    if not user:
+        return jsonify({"error": "login_required", "message": "Discord連携が必要です。"}), 401
+    csrf = session.get("web_csrf_token")
+    supplied_csrf = request.headers.get("X-CSRF-Token", "")
+    if not csrf or not supplied_csrf or not secrets.compare_digest(csrf, supplied_csrf):
+        return jsonify({"error": "csrf_failed", "message": "ページを再読み込みしてね。"}), 403
+    payload = request.get_json(silent=True) or {}
+    token_id = str(payload.get("token", ""))
+    if not token_id or len(token_id) > 128:
+        return jsonify({"error": "invalid_token", "message": "落下情報が確認できないよ。"}), 400
+    user_id = str(user["id"])
+    try:
+        with WEB_BALANCE_LOCK:
+            with psycopg2.connect(DATABASE_URL, connect_timeout=10) as connection:
+                with connection.cursor() as cursor:
+                    cursor.execute(
+                        """
+                        SELECT stake, payout, multiplier, pocket, path, status
+                        FROM web_plinko_pending WHERE token_id = %s AND user_id = %s FOR UPDATE
+                        """,
+                        (token_id, user_id),
+                    )
+                    row = cursor.fetchone()
+                    if row is None:
+                        return jsonify({"error": "unknown_token", "message": "落下情報が見つからないよ。"}), 404
+                    stake, payout, multiplier, pocket, path, status = row
+                    if status != "pending":
+                        return jsonify({"error": "already_settled", "message": "この玉は精算済みだよ。"}), 409
+                    cursor.execute(
+                        """
+                        UPDATE bot_json_data
+                        SET payload = jsonb_set(
+                            COALESCE(payload, '{}'::jsonb),
+                            ARRAY[%s]::text[],
+                            to_jsonb(COALESCE((payload ->> %s)::bigint, 0) + %s::bigint),
+                            true
+                        ), updated_at = NOW()
+                        WHERE data_key = %s
+                        RETURNING (payload ->> %s)::bigint
+                        """,
+                        (user_id, user_id, int(payout), BALANCE_DATA_KEY, user_id),
+                    )
+                    balance_row = cursor.fetchone()
+                    if balance_row is None:
+                        raise RuntimeError("Balance row disappeared during Plinko settlement")
+                    balance = int(balance_row[0])
+                    cursor.execute(
+                        "UPDATE web_plinko_pending SET status = 'settled', settled_at = NOW() WHERE token_id = %s",
+                        (token_id,),
+                    )
+        balances[user_id] = balance
+    except Exception:
+        app.logger.exception("Could not settle Plinko ball")
+        return jsonify({"error": "database_error", "message": "払い戻しの保存に失敗したよ。もう一度更新して確認してね。"}), 503
+
+    net_change = int(payout) - int(stake)
+    record_coin({"type": "web_plinko_settle", "user_id": user_id, "stake": int(stake),
+                 "multiplier": float(multiplier), "payout": int(payout), "before": balance - int(payout),
+                 "after": balance, "net_change": net_change, "pocket": int(pocket),
+                 "path": path, "source": "web"})
+    return jsonify({"ok": True, "stake": int(stake), "payout": int(payout),
+                    "multiplier": float(multiplier), "pocket": int(pocket),
+                    "net_change": net_change, "balance": balance})
+
+
 
 
 

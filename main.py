@@ -5376,6 +5376,70 @@ def web_read_balance(discord_user_id):
     except (TypeError, ValueError):
         return 0
 
+def web_get_language(discord_user_id):
+    """Read per-Discord-account language preference from Neon. English is the default."""
+    with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+        with connection.cursor() as cursor:
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS web_user_preferences (
+                    user_id TEXT PRIMARY KEY,
+                    language TEXT NOT NULL DEFAULT 'en',
+                    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                )
+            """)
+            cursor.execute(
+                "SELECT language FROM web_user_preferences WHERE user_id = %s",
+                (str(discord_user_id),),
+            )
+            row = cursor.fetchone()
+    return row[0] if row and row[0] in ("ja", "en") else "en"
+
+
+@app.route("/api/preferences/language", methods=["GET", "POST"])
+def web_language_preference():
+    user = session.get("user")
+    if not isinstance(user, dict) or not user.get("id"):
+        return jsonify({"error": "login_required"}), 401
+    if not DATABASE_URL:
+        return jsonify({"error": "database_unavailable"}), 503
+
+    if request.method == "GET":
+        try:
+            return jsonify({"ok": True, "language": web_get_language(user["id"])})
+        except Exception:
+            app.logger.exception("Could not read web language preference")
+            return jsonify({"error": "database_error"}), 503
+
+    csrf = session.get("web_csrf_token")
+    supplied_csrf = request.headers.get("X-CSRF-Token", "")
+    if not csrf or not supplied_csrf or not secrets.compare_digest(csrf, supplied_csrf):
+        return jsonify({"error": "csrf_failed"}), 403
+    payload = request.get_json(silent=True) or {}
+    language = payload.get("language")
+    if language not in ("ja", "en"):
+        return jsonify({"error": "invalid_language", "message": "Choose Japanese or English."}), 400
+    try:
+        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+            with connection.cursor() as cursor:
+                cursor.execute("""
+                    CREATE TABLE IF NOT EXISTS web_user_preferences (
+                        user_id TEXT PRIMARY KEY,
+                        language TEXT NOT NULL DEFAULT 'en',
+                        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                    )
+                """)
+                cursor.execute("""
+                    INSERT INTO web_user_preferences (user_id, language, updated_at)
+                    VALUES (%s, %s, NOW())
+                    ON CONFLICT (user_id) DO UPDATE
+                    SET language = EXCLUDED.language, updated_at = NOW()
+                """, (str(user["id"]), language))
+        return jsonify({"ok": True, "language": language})
+    except Exception:
+        app.logger.exception("Could not save web language preference")
+        return jsonify({"error": "database_error"}), 503
+
+
 
 @app.route("/")
 def home():
@@ -5472,6 +5536,7 @@ def web_api_me():
             "user": user,
             "balance": balance,
             "csrf_token": session["web_csrf_token"],
+            "language": web_get_language(user["id"]),
         })
     except Exception:
         app.logger.exception("Could not read shared balance")

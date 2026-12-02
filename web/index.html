@@ -71,12 +71,12 @@
         <div class="games">
           <a class="game" href="/plinko" aria-label="Plinkoをプレイ">
             <div class="game-icon" aria-hidden="true">🔴</div>
-            <div><div class="game-name">プランコ</div><div class="game-meta">PLINKO</div><span class="status">プレイ可能</span></div>
+            <div><div class="game-name">プランコ</div><div class="game-meta">PLINKO</div><span class="status" id="plinkoStatus">Discord連携必須</span></div>
             <span class="arrow" aria-hidden="true">›</span>
           </a>
           <a class="game" href="/roulette/" aria-label="ルーレット（準備中）">
             <div class="game-icon" aria-hidden="true">◉</div>
-            <div><div class="game-name">ルーレット</div><div class="game-meta">ROULETTE</div><span class="status">準備中</span></div>
+            <div><div class="game-name">ルーレット</div><div class="game-meta">ROULETTE</div><span class="status">Discord連携必須・準備中</span></div>
             <span class="arrow" aria-hidden="true">›</span>
           </a>
         </div>
@@ -105,7 +105,16 @@
         try {
           const response = await fetch('/api/me', {credentials:'same-origin'});
           const data = await response.json();
-          if (!data.authenticated) return;
+          if (!data.authenticated) {
+            document.querySelectorAll('.game').forEach(link => {
+              link.addEventListener('click', event => {
+                event.preventDefault();
+                window.location.href = '/login';
+              });
+            });
+            return;
+          }
+          document.getElementById('plinkoStatus').textContent = 'Discord連携済み · プレイ可能';
           document.getElementById('username').textContent = data.user.display_name;
           document.getElementById('welcomeText').textContent = 'Discordアカウントでログイン中';
           document.getElementById('accountName').textContent = data.user.display_name;

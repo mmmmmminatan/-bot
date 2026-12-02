@@ -11,10 +11,11 @@
     * { box-sizing:border-box; }
     body { margin:0; min-height:100vh; background:var(--bg); color:var(--text); font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; transition:background .2s,color .2s; }
     .shell { width:min(960px, calc(100% - 40px)); margin:0 auto; }
-    header { height:76px; display:flex; align-items:center; justify-content:space-between; border-bottom:1px solid var(--line); }
+    header { min-height:76px; display:flex; align-items:center; justify-content:space-between; border-bottom:1px solid var(--line); gap:12px; }
     .brand { font-size:18px; font-weight:850; letter-spacing:.12em; }
     .actions { display:flex; align-items:center; gap:10px; }
-    .theme-toggle { border:1px solid var(--line); color:var(--text); background:var(--card); border-radius:999px; padding:10px 14px; font-size:13px; cursor:pointer; }
+    button,.button { border:1px solid var(--line); color:var(--text); background:var(--card); border-radius:999px; padding:10px 14px; font-size:13px; cursor:pointer; text-decoration:none; display:inline-flex; align-items:center; justify-content:center; }
+    .primary { background:var(--accent); color:var(--accent-text); border-color:var(--accent); font-weight:700; }
     .hero { padding:64px 0 42px; }
     .eyebrow { color:var(--muted); font-size:11px; font-weight:700; letter-spacing:.18em; }
     h1 { margin:13px 0 10px; font-size:clamp(30px,6vw,48px); line-height:1.2; letter-spacing:-.04em; }
@@ -22,6 +23,14 @@
     .section-head { display:flex; align-items:center; gap:18px; margin:8px 0 22px; }
     .section-head h2 { margin:0; white-space:nowrap; font-size:17px; }
     .section-head::after { content:""; height:1px; background:var(--line); flex:1; }
+    .account { display:none; margin:0 0 34px; padding:20px; border:1px solid var(--line); border-radius:14px; background:var(--card); }
+    .account.visible { display:block; }
+    .account-top { display:flex; align-items:center; gap:14px; }
+    .avatar { width:48px; height:48px; border-radius:50%; background:var(--surface); object-fit:cover; }
+    .username { font-weight:750; }
+    .muted { color:var(--muted); font-size:12px; margin-top:4px; }
+    .balance { margin-top:20px; padding-top:16px; border-top:1px solid var(--line); display:flex; justify-content:space-between; align-items:center; }
+    .balance strong { font-size:26px; letter-spacing:-.03em; }
     .games { display:grid; grid-template-columns:repeat(auto-fit,minmax(245px,1fr)); gap:14px; }
     .game { display:flex; align-items:center; gap:16px; padding:20px; border:1px solid var(--line); border-radius:14px; background:var(--card); color:inherit; text-decoration:none; transition:transform .18s,border-color .18s; }
     .game:hover { transform:translateY(-2px); border-color:var(--muted); }
@@ -31,7 +40,7 @@
     .status { display:inline-block; margin-top:10px; padding:4px 8px; border:1px solid var(--line); border-radius:999px; color:var(--muted); font-size:10px; }
     .arrow { margin-left:auto; color:var(--muted); font-size:22px; }
     footer { margin-top:76px; padding:22px 0 30px; border-top:1px solid var(--line); color:var(--muted); font-size:10px; letter-spacing:.12em; text-align:center; }
-    @media(max-width:560px) { .shell{width:calc(100% - 32px)} header{height:66px}.hero{padding:48px 0 34px}.game{padding:16px}.game-icon{width:52px;height:52px} }
+    @media(max-width:560px) { .shell{width:calc(100% - 32px)} header{min-height:66px}.hero{padding:48px 0 34px}.game{padding:16px}.game-icon{width:52px;height:52px}.actions{gap:6px}button,.button{padding:9px 11px;font-size:12px} }
   </style>
 </head>
 <body>
@@ -39,25 +48,30 @@
     <header>
       <div class="brand">MBOT WEB</div>
       <div class="actions">
-        <button class="theme-toggle" id="themeToggle" type="button" aria-label="テーマを切り替える">☾ ダーク</button>
+        <button id="themeToggle" type="button" aria-label="テーマを切り替える">☾ ダーク</button>
+        <a class="button primary" id="loginButton" href="/login">Discordでログイン</a>
+        <button id="logoutButton" type="button" hidden>ログアウト</button>
       </div>
     </header>
     <main>
       <section class="hero">
         <div class="eyebrow">WELCOME TO MBOT WEB</div>
         <h1>ようこそ、<span id="username">ゲスト</span>さん。</h1>
-        <div class="sub">遊びたいゲームを選択してください。</div>
+        <div class="sub" id="welcomeText">Discordアカウントでログインすると、あなたのプロフィールと残高を確認できます。</div>
+      </section>
+      <section class="account" id="accountCard" aria-live="polite">
+        <div class="account-top">
+          <img class="avatar" id="avatar" alt="" src="">
+          <div><div class="username" id="accountName"></div><div class="muted" id="discordTag"></div></div>
+        </div>
+        <div class="balance"><div><div class="muted">共有残高</div><strong id="balanceValue">読み込み中…</strong></div><span class="muted">SCORE</span></div>
       </section>
       <section aria-labelledby="gamesTitle">
         <div class="section-head"><h2 id="gamesTitle">ゲーム一覧</h2></div>
         <div class="games">
-          <a class="game" href="roulette/" aria-label="ルーレット（準備中）">
+          <a class="game" href="/roulette/" aria-label="ルーレット（準備中）">
             <div class="game-icon" aria-hidden="true">◉</div>
-            <div>
-              <div class="game-name">ルーレット</div>
-              <div class="game-meta">ROULETTE</div>
-              <span class="status">準備中</span>
-            </div>
+            <div><div class="game-name">ルーレット</div><div class="game-meta">ROULETTE</div><span class="status">準備中</span></div>
             <span class="arrow" aria-hidden="true">›</span>
           </a>
         </div>
@@ -82,6 +96,29 @@
         localStorage.setItem('mbot-theme', next);
         applyTheme(next);
       });
+      async function loadAccount() {
+        try {
+          const response = await fetch('/api/me', {credentials:'same-origin'});
+          const data = await response.json();
+          if (!data.authenticated) return;
+          document.getElementById('username').textContent = data.user.display_name;
+          document.getElementById('welcomeText').textContent = 'Discordアカウントでログイン中';
+          document.getElementById('accountName').textContent = data.user.display_name;
+          document.getElementById('discordTag').textContent = 'Discord ID: ' + data.user.id;
+          document.getElementById('balanceValue').textContent = Number(data.balance).toLocaleString('ja-JP');
+          if (data.user.avatar) document.getElementById('avatar').src = data.user.avatar;
+          document.getElementById('accountCard').classList.add('visible');
+          document.getElementById('loginButton').hidden = true;
+          document.getElementById('logoutButton').hidden = false;
+        } catch (error) {
+          document.getElementById('welcomeText').textContent = 'アカウント情報を読み込めませんでした。';
+        }
+      }
+      document.getElementById('logoutButton').addEventListener('click', async () => {
+        await fetch('/logout', {method:'POST', credentials:'same-origin'});
+        window.location.reload();
+      });
+      loadAccount();
     })();
   </script>
 </body>

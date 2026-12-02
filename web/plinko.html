@@ -71,8 +71,8 @@ button:disabled{opacity:.55;cursor:wait}
  const activeBalls=new Set();
  function updateQueue(){
   const onBoard=activeBalls.size;
-  const settling=Math.max(0,pending-onBoard);
-  const t=L[language];$('queue').textContent=t.board+onBoard+(language==='ja'?'球':'')+(settling?t.settling+settling+(language==='ja'?'球':''):'');
+  const t=L[language];
+  $('queue').textContent=t.board+onBoard+(language==='ja'?'球':'')+t.settling+'0'+(language==='ja'?'球':'');
  }
  const board=$('board');
  const csrfTokenPromise=fetch('/api/me',{credentials:'same-origin'}).then(r=>r.json()).then(d=>{
@@ -203,25 +203,24 @@ button:disabled{opacity:.55;cursor:wait}
    $('result').innerHTML='<div class="mult">'+multiplier+'x</div><div>'+L[language].stake+stake.toLocaleString(language==='ja'?'ja-JP':'en-US')+L[language].payout+payout.toLocaleString(language==='ja'?'ja-JP':'en-US')+'</div><div class="hint">'+L[language].completed+completed+L[language].net+sign+Number(netChange).toLocaleString(language==='ja'?'ja-JP':'en-US')+'</div>';
   });
   try{
-   // アニメーションと受付通信を完全に並行。着地表示は通信完了を待たない。
-   const accepted=await Promise.all([animationDone,startRequest]).then(values=>values[1]);
-
-   // 保存処理は着地後に裏で行う。通信待ちで玉や残高表示を止めない。
-   let settled=false,lastError=null;
-   for(let attempt=0;attempt<3&&!settled;attempt++){
-    try{
-     const response=await fetch('/api/plinko/settle',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':accepted.csrf},body:JSON.stringify({token:accepted.started.token})});
-     if(response.ok){settled=true;break}
-     if(response.status===409){settled=true;break}
-     const body=await response.json().catch(()=>({}));
-     lastError=new Error(body.message||'払い戻しの保存に失敗したよ。');
-    }catch(error){lastError=error}
-    if(attempt<2)await new Promise(resolve=>setTimeout(resolve,250*(attempt+1)));
-   }
-   if(!settled){
-    $('result').innerHTML+='<div class="hint">'+L[language].saved+'</div>';
-    throw (lastError||new Error('払い戻しの保存に失敗したよ。'));
-   }
+   // 着地イベントに精算を直結。受付通信が先に終わっていれば、着地直後に精算APIを呼ぶ。
+   await animationDone.then(async()=>{
+    const accepted=await startRequest;
+    let settled=false,lastError=null;
+    for(let attempt=0;attempt<3&&!settled;attempt++){
+     try{
+      const response=await fetch('/api/plinko/settle',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':accepted.csrf},body:JSON.stringify({token:accepted.started.token})});
+      if(response.ok||response.status===409){settled=true;break}
+      const body=await response.json().catch(()=>({}));
+      lastError=new Error(body.message||'払い戻しの保存に失敗したよ。');
+     }catch(error){lastError=error}
+     if(attempt<2)await new Promise(resolve=>setTimeout(resolve,150*(attempt+1)));
+    }
+    if(!settled){
+     $('result').innerHTML+='<div class="hint">'+L[language].saved+'</div>';
+     throw (lastError||new Error('払い戻しの保存に失敗したよ。'));
+    }
+   });
   }catch(e){
    await animationDone.catch(()=>{});
    // 受付前に失敗した場合は仮表示をサーバー残高へ戻す。

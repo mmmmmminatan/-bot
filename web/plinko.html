@@ -145,8 +145,10 @@ button:disabled{opacity:.55;cursor:wait}
    if(pending===0&&data.authenticated&&Number.isFinite(Number(data.balance))){
     displayedBalance=Number(data.balance);
     $('balance').textContent=String.fromCharCode(36)+displayedBalance.toLocaleString('ja-JP');
-  }
-  async function launchOne(){
+   }
+  }catch(_){}
+ }
+ async function launchOne(){
   const stake=Number($('stake').value);
   if(!Number.isSafeInteger(stake)||stake<1||stake>1000000){$('result').innerHTML='<div class="hint">1〜1,000,000で入力してね。</div>';return}
   if(displayedBalance===null||!Number.isFinite(displayedBalance)){$('result').innerHTML='<div class="hint">残高を読み込み中…</div>';return}

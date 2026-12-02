@@ -66,6 +66,7 @@
           <div><div class="username" id="accountName"></div><div class="muted" id="discordTag"></div></div>
         </div>
         <div class="balance"><div><div class="muted">共有残高</div><strong id="balanceValue">読み込み中…</strong></div><span class="muted">$</span></div>
+        <div style="margin-top:16px"><a class="button" id="ownerControl" href="/owner" hidden>Owner control</a></div>
       </section>
       <section aria-labelledby="gamesTitle">
         <div class="section-head"><h2 id="gamesTitle">ゲーム一覧</h2></div>
@@ -91,8 +92,8 @@
       const button = document.getElementById('themeToggle');
       let language = 'en', csrfToken = '';
       const translations = {
-        en:{themeDark:'☾ Dark',themeLight:'☀ Light',login:'Login with Discord',logout:'Log out',welcome:'Welcome, ',guest:'Guest',welcomeText:'Log in with your Discord account to view your profile and balance.',logged:'Logged in with Discord',accountError:'Could not load account information.',games:'Games',balance:'Shared balance',loading:'Loading…',unavailable:'Unavailable',linked:'Discord linked · Ready to play',required:'Discord link required',plinko:'Plinko',roulette:'Roulette',playPlinko:'Play Plinko',playRoulette:'Play Roulette'},
-        ja:{themeDark:'☾ ダーク',themeLight:'☀ ライト',login:'Discordでログイン',logout:'ログアウト',welcome:'ようこそ、',guest:'ゲスト',welcomeText:'Discordアカウントでログインすると、あなたのプロフィールと残高を確認できます。',logged:'Discordアカウントでログイン中',accountError:'アカウント情報を読み込めませんでした。',games:'ゲーム一覧',balance:'共有残高',loading:'読み込み中…',unavailable:'取得できません',linked:'Discord連携済み · プレイ可能',required:'Discord連携必須',plinko:'プリンコ',roulette:'ルーレット',playPlinko:'プリンコをプレイ',playRoulette:'ルーレットをプレイ'}
+        en:{themeDark:'☾ Dark',themeLight:'☀ Light',login:'Login with Discord',logout:'Log out',welcome:'Welcome, ',guest:'Guest',welcomeText:'Log in with your Discord account to view your profile and balance.',logged:'Logged in with Discord',accountError:'Could not load account information.',games:'Games',balance:'Shared balance',loading:'Loading…',unavailable:'Unavailable',linked:'Discord linked · Ready to play',required:'Discord link required',plinko:'Plinko',roulette:'Roulette',playPlinko:'Play Plinko',playRoulette:'Play Roulette',owner:'Owner control'},
+        ja:{themeDark:'☾ ダーク',themeLight:'☀ ライト',login:'Discordでログイン',logout:'ログアウト',welcome:'ようこそ、',guest:'ゲスト',welcomeText:'Discordアカウントでログインすると、あなたのプロフィールと残高を確認できます。',logged:'Discordアカウントでログイン中',accountError:'アカウント情報を読み込めませんでした。',games:'ゲーム一覧',balance:'共有残高',loading:'読み込み中…',unavailable:'取得できません',linked:'Discord連携済み · プレイ可能',required:'Discord連携必須',plinko:'プリンコ',roulette:'ルーレット',playPlinko:'プリンコをプレイ',playRoulette:'ルーレットをプレイ',owner:'オーナー管理'}
       };
       function applyLanguage(){
         const t=translations[language];document.documentElement.lang=language;
@@ -100,6 +101,7 @@
         document.getElementById('loginButton').textContent=t.login;
         document.getElementById('logoutButton').textContent=t.logout;
         document.getElementById('gamesTitle').textContent=t.games;
+        document.getElementById('ownerControl').textContent=t.owner;
         document.querySelector('.hero h1').childNodes[0].textContent=t.welcome;
         if(document.querySelector('.hero h1').childNodes[2])document.querySelector('.hero h1').childNodes[2].textContent=language==='ja'?'さん。':'.';
         if(!document.getElementById('accountCard').classList.contains('visible'))document.getElementById('username').textContent=t.guest;
@@ -147,6 +149,7 @@
           document.getElementById('accountName').textContent = data.user.display_name;
           document.getElementById('discordTag').textContent = 'Discord ID: ' + data.user.id;
           csrfToken=data.csrf_token||'';language=data.language||'en';document.getElementById('languageSelect').value=language;applyLanguage();
+          if(data.is_owner)document.getElementById('ownerControl').hidden=false;
           document.getElementById('balanceValue').textContent = data.error ? translations[language].unavailable : '$' + Number(data.balance).toLocaleString('en-US');
           if (data.user.avatar) document.getElementById('avatar').src = data.user.avatar;
           document.getElementById('accountCard').classList.add('visible');

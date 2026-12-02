@@ -693,7 +693,7 @@ def get_balance(user_id):
 
     # Discord/Webどちらから残高を読む場合も、Neonの最新値を優先する。
     # これにより別プロセスの更新後に古いメモリ値で上書きする事故を防ぐ。
-    refresh_balances_from_db()
+    refresh_balances_from_neon()
 
     if user_id not in balances:
         balances[user_id] = STARTING_BALANCE
@@ -735,7 +735,7 @@ async def payment_command(ctx: commands.Context, member: discord.Member, amount:
         await ctx.send("金額は0以外を指定してください。")
         return
     # Neonの最新残高を先に取得してから変更する。古いBotメモリでDB全体を上書きしない。
-    if not refresh_balances_from_db():
+    if not refresh_balances_from_neon():
         await ctx.send("❌ Neonから最新残高を取得できなかったため、変更を中止しました。時間をおいて再試行してください。")
         return
 

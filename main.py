@@ -5562,6 +5562,22 @@ DISCORD_REDIRECT_URI = os.environ.get("DISCORD_REDIRECT_URI", "")
 BALANCE_DATA_KEY = os.environ.get("BALANCE_DATA_KEY", "balances.json")
 WEB_DIR = Path(__file__).resolve().parent / "web"
 
+# Web上のゲームページ・ゲームAPIはDiscord OAuth連携必須。
+# 今後ゲームを追加した場合も、/games/ または /api/games/ 配下なら自動的に保護する。
+@app.before_request
+def require_discord_link_for_web_games():
+    path = request.path.rstrip('/') or '/'
+    is_game_page = path in {'/plinko', '/roulette'} or path.startswith('/games/')
+    is_game_api = path.startswith('/api/plinko/') or path.startswith('/api/roulette/') or path.startswith('/api/games/')
+    if not (is_game_page or is_game_api):
+        return None
+    user = session.get('user')
+    if not isinstance(user, dict) or not user.get('id'):
+        if is_game_api:
+            return jsonify({'error': 'login_required', 'message': 'Discord連携が必要です。'}), 401
+        return redirect('/login')
+    return None
+
 
 def web_oauth_configured():
     return all((app.secret_key, DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET, DISCORD_REDIRECT_URI, DATABASE_URL))

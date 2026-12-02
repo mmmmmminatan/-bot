@@ -5409,6 +5409,15 @@ def require_discord_link_for_web_games():
     return None
 
 
+@app.route("/api/maintenance-status")
+def web_public_maintenance_status():
+    try:
+        return jsonify(web_get_maintenance_state())
+    except Exception:
+        app.logger.exception("Could not read public maintenance status")
+        return jsonify({"enabled": True, "message": "The games are temporarily unavailable. Please try again later."}), 503
+
+
 @app.route("/maintenance")
 def web_maintenance_page():
     try:

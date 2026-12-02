@@ -5758,6 +5758,54 @@ def web_plinko_play():
     })
 
 
+@app.route("/api/plinko/batch", methods=["POST"])
+def web_plinko_batch():
+    user = session.get("user")
+    if not user:
+        return jsonify({"error": "login_required"}), 401
+    csrf = session.get("web_csrf_token")
+    supplied_csrf = request.headers.get("X-CSRF-Token", "")
+    if not csrf or not supplied_csrf or not secrets.compare_digest(csrf, supplied_csrf):
+        return jsonify({"error": "csrf_failed"}), 403
+    try:
+        payload = request.get_json(silent=True) or {}
+        stake, count = int(payload.get("stake", 0)), int(payload.get("count", 1))
+    except (TypeError, ValueError, OverflowError):
+        return jsonify({"error": "invalid_input"}), 400
+    if stake < 1 or stake > 1000000:
+        return jsonify({"error": "stake_range", "message": "1〜1,000,000 scoreで指定してね。"}), 400
+    if count < 1 or count > 20:
+        return jsonify({"error": "count_range", "message": "同時に1〜20球まで落とせるよ。"}), 400
+    multipliers = [5, 2, 1.5, 1, 0.5, 0.5, 1, 1.5, 2, 5]
+    balls = []
+    for _ in range(count):
+        path = [secrets.randbelow(2) for _ in range(9)]
+        pocket = sum(path)
+        multiplier = multipliers[pocket]
+        balls.append({"path": path, "pocket": pocket, "multiplier": multiplier,
+                      "payout": int(stake * multiplier), "stake": stake})
+    total_stake, total_payout = stake * count, sum(b["payout"] for b in balls)
+    with WEB_BALANCE_LOCK:
+        before = get_balance(user["id"])
+        if before < total_stake:
+            return jsonify({"error": "insufficient_score", "balance": before,
+                            "required": total_stake,
+                            "message": f"{count}球分で{total_stake:,} score必要だよ。残高が足りないよ。"}), 400
+        after = before - total_stake + total_payout
+        set_balance(user["id"], after)
+    running = before
+    for b in balls:
+        b_before = running
+        running += b["payout"] - stake
+        record_coin({"type":"web_plinko","user_id":str(user["id"]),"stake":stake,
+                     "multiplier":b["multiplier"],"payout":b["payout"],
+                     "before":b_before,"after":running,"net_change":b["payout"]-stake,
+                     "pocket":b["pocket"],"path":b["path"],"source":"web","batch_count":count})
+    return jsonify({"ok":True,"count":count,"stake_each":stake,"total_stake":total_stake,
+                    "total_payout":total_payout,"net_change":after-before,
+                    "balance":after,"balls":balls})
+
+
 @app.route("/logout", methods=["POST"])
 def web_logout():
     session.clear()

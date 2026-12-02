@@ -140,35 +140,42 @@ button:disabled{opacity:.55;cursor:wait}
  async function launchOne(){
   const stake=Number($('stake').value);
   if(!Number.isSafeInteger(stake)||stake<1||stake>1000000){$('result').innerHTML='<div class="hint">1〜1,000,000で入力してね。</div>';return}
+  const shown=Number(($('balance').textContent||'').replace(/[^0-9-]/g,''));
+  if(Number.isFinite(shown)&&shown<stake){$('result').innerHTML='<div class="hint">残高が足りないよ。</div>';return}
   pending++;
   const visual=spawnBall();
   const path=Array.from({length:16},()=>Math.random()<.5?0:1);
   const pocket=path.reduce((sum,step)=>sum+step,0);
-  // ボタンを押した瞬間に、この玉専用の経路で落下開始。通信完了は待たない。
+  // クリック直後に画面上の残高から賭け金を引き、玉のアニメーションを開始する。
+  if(Number.isFinite(shown)) $('balance').textContent='$'+Math.max(0,shown-stake).toLocaleString('ja-JP');
   const animation=animate(path,pocket,visual);
   $('drop').textContent='落下中…';
   $('queue').textContent='盤面上の玉：'+pending+'球';
   $('result').innerHTML='<div class="hint">玉が落下中…</div>';
   try{
    const csrf=await csrfTokenPromise;
-   const response=await fetch('/api/plinko/batch',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':csrf},body:JSON.stringify({stake,count:1,path})});
-   const data=await response.json();
-   if(!response.ok)throw new Error(data.message||'プレイできませんでした');
-   const resultBall=data.balls[0];
-   const slot=document.querySelectorAll('#slots .slot')[resultBall.pocket];
-   if(slot){slot.querySelector('rect').setAttribute('stroke','#fff');slot.querySelector('rect').setAttribute('stroke-width','4');setTimeout(()=>{slot.querySelector('rect').removeAttribute('stroke');slot.querySelector('rect').removeAttribute('stroke-width')},1600)}
+   const response=await fetch('/api/plinko/batch',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':csrf},body:JSON.stringify({stake,path})});
+   const started=await response.json();
+   if(!response.ok)throw new Error(started.message||'プレイできませんでした');
+   // サーバー上でもボタン押下時点で賭け金はNeonから差し引かれている。
    await animation;
+   const settleResponse=await fetch('/api/plinko/settle',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':csrf},body:JSON.stringify({token:started.token})});
+   const resultBall=await settleResponse.json();
+   if(!settleResponse.ok)throw new Error(resultBall.message||'払い戻しを保存できませんでした');
+   const slot=document.querySelectorAll('#slots .slot')[resultBall.pocket];
+   if(slot){slot.querySelector('rect').setAttribute('stroke','#fff');slot.querySelector('rect').setAttribute('stroke-width','4');setTimeout(()=>{slot.querySelector('rect').removeAttribute('stroke');slot.querySelector('rect').removeAttribute('stroke-width')},900)}
    completed++;
-   const sign=resultBall.payout-stake>=0?'+':'';
+   const sign=resultBall.net_change>=0?'+':'';
    const chip=document.createElement('span');
-   chip.textContent=resultBall.multiplier+'x ('+sign+Number(resultBall.payout-stake).toLocaleString('ja-JP')+')';
+   chip.textContent=resultBall.multiplier+'x ('+sign+Number(resultBall.net_change).toLocaleString('ja-JP')+')';
    $('history').prepend(chip);
    while($('history').children.length>12)$('history').lastElementChild.remove();
-   $('result').innerHTML='<div class="mult">'+resultBall.multiplier+'x</div><div>投入 $'+stake.toLocaleString('ja-JP')+' · 払い戻し $'+Number(resultBall.payout).toLocaleString('ja-JP')+'</div><div class="hint">完了 '+completed+'球 · 収支 '+sign+Number(resultBall.payout-stake).toLocaleString('ja-JP')+'</div>';
+   $('result').innerHTML='<div class="mult">'+resultBall.multiplier+'x</div><div>投入 $'+stake.toLocaleString('ja-JP')+' · 払い戻し $'+Number(resultBall.payout).toLocaleString('ja-JP')+'</div><div class="hint">完了 '+completed+'球 · 収支 '+sign+Number(resultBall.net_change).toLocaleString('ja-JP')+'</div>';
   }catch(e){
    visual.ball.remove();visual.shine.remove();
    $('result').innerHTML='<div class="hint">'+String(e.message).replace(/[<>&"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]))+'</div>';
    if(e.message.includes('連携'))setTimeout(()=>location.href='/login',800);
+   await refreshBalance();
   }finally{
    pending--;
    $('queue').textContent=pending>0?'盤面上の玉：'+pending+'球 · 連続落下中':'ボタンを押すたびに1球。長押しで連続して落とせるよ。';

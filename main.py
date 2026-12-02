@@ -5906,7 +5906,7 @@ def web_roulette_spin():
                 "error": "insufficient_score",
                 "balance": before,
                 "required": total_stake,
-                "message": f"残高が足りないよ。必要額は\${total_stake:,}。",
+                "message": f"残高が足りないよ。必要額は${total_stake:,}。",
             }), 400
         after = before - total_stake + payout
         set_balance(user["id"], after)

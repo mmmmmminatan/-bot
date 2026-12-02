@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101010">
+<title>MBOT · PLINKO</title>
+<style>
+:root{color-scheme:dark;--bg:#101114;--panel:#191b21;--line:#30333c;--text:#f4f5f7;--muted:#9ca3af;--accent:#f4c542;--green:#55d69e}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+.wrap{width:min(760px,calc(100% - 28px));margin:auto;padding:22px 0 48px}
+header{display:flex;justify-content:space-between;align-items:center;margin-bottom:24px}
+a{color:inherit;text-decoration:none}.back{color:var(--muted);font-size:13px}
+h1{font-size:25px;margin:0}.sub{color:var(--muted);font-size:13px;margin-top:7px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px;margin-top:18px}
+.top{display:flex;justify-content:space-between;gap:12px;align-items:center}.balance{font-size:20px;font-weight:800}.label{font-size:11px;color:var(--muted);letter-spacing:.12em}
+.board{margin-top:14px;background:#12151b;border:1px solid var(--line);border-radius:14px;padding:10px;overflow:hidden}
+svg{display:block;width:100%;height:auto;max-height:450px}
+.pegs circle{fill:#d9dee8;stroke:#727b8c;stroke-width:1.3}
+#ball{fill:#ff5a4f;stroke:#ffd6d2;stroke-width:2;filter:drop-shadow(0 2px 5px #ff5a4f88)}
+.slots{display:grid;grid-template-columns:repeat(10,1fr);gap:4px;margin-top:10px}
+.slot{background:#292d37;border:1px solid #444a58;border-radius:7px;text-align:center;padding:9px 1px;font-size:11px;font-weight:800}
+.slot.hot{color:#ffd66b;border-color:#9b7b2b;background:#393020}
+.controls{display:grid;grid-template-columns:1fr auto;gap:10px;margin-top:16px}
+input{width:100%;min-width:0;background:#101217;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:13px;font-size:16px}
+button{border:0;border-radius:10px;padding:0 20px;background:var(--accent);color:#171717;font-weight:850;font-size:14px;cursor:pointer}
+button:disabled{opacity:.5;cursor:wait}
+.result{margin-top:14px;border-radius:12px;background:#11141a;padding:14px;text-align:center;min-height:70px}
+.mult{font-size:28px;font-weight:900;color:var(--green)}.hint{font-size:12px;color:var(--muted);margin-top:5px}
+.note{font-size:11px;color:var(--muted);line-height:1.7;margin-top:12px}
+@media(max-width:480px){.panel{padding:13px}.slot{font-size:9px;padding:8px 0}.controls{grid-template-columns:1fr}.controls button{height:46px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><a class="back" href="/">← MBOT WEB</a><div class="label">ARCADE GAME</div></header>
+<h1>🔴 PLINKO</h1><div class="sub">玉を落として、入ったポケットの倍率を獲得しよう。</div>
+<section class="panel">
+<div class="top"><div><div class="label">YOUR SCORE</div><div class="balance" id="balance">読み込み中…</div></div><div class="label">9 ROWS · 10 POCKETS</div></div>
+<div class="board">
+<svg id="board" viewBox="0 0 600 420" role="img" aria-label="Plinkoの釘と落下する玉">
+<g class="pegs" id="pegs"></g><circle id="ball" cx="300" cy="20" r="10" opacity="0"/>
+</svg>
+<div class="slots" id="slots"></div>
+</div>
+<div class="controls"><input id="stake" type="number" min="1" max="1000000" step="1" value="100" aria-label="1球あたりの投入score"><button id="drop">玉を落とす</button></div>
+<div class="result" id="result"><div class="hint">1球に使うscoreを入力してスタート</div></div>
+<div class="note">倍率：0.5倍〜5倍。投入scoreは玉を落とすと消費され、結果の払い戻しが加算されるよ。倍率と結果はサーバー側で決定する。</div>
+</section>
+</div>
+<script>
+(() => {
+ const $=id=>document.getElementById(id);
+ const multipliers=[5,2,1.5,1,0.5,0.5,1,1.5,2,5];
+ const csrfTokenPromise=fetch('/api/me',{credentials:'same-origin'}).then(r=>r.json()).then(d=>{
+   if(!d.authenticated){location.href='/login';throw new Error('ログインしてね')}
+   if(d.error) throw new Error('scoreを読み込めませんでした');
+   $('balance').textContent=Number(d.balance).toLocaleString('ja-JP')+' score';
+   return d.csrf_token;
+ });
+ const center=300,spacing=46,top=34,rowGap=37;
+ for(let row=0;row<9;row++){
+   for(let j=0;j<=row;j++){
+     const x=center-(row*spacing)/2+j*spacing,y=top+row*rowGap;
+     const c=document.createElementNS('http://www.w3.org/2000/svg','circle');
+     c.setAttribute('cx',x);c.setAttribute('cy',y);c.setAttribute('r',5.2);$('pegs').appendChild(c);
+   }
+ }
+ $('slots').innerHTML=multipliers.map((m,i)=>'<div class="slot'+((i===0||i===9)?' hot':'')+'">'+m+'x</div>').join('');
+ function animate(path){
+   return new Promise(resolve=>{
+     const pts=[[center,15]];
+     let rights=0;
+     path.forEach((v,i)=>{rights+=v;pts.push([center-((i+1)*spacing)/2+rights*spacing,top+(i+1)*rowGap]);});
+     const ball=$('ball'),start=performance.now(),duration=1150;
+     ball.setAttribute('opacity','1');
+     function frame(now){
+       const t=Math.min(1,(now-start)/duration),scaled=t*(pts.length-1),idx=Math.min(pts.length-2,Math.floor(scaled)),f=scaled-idx;
+       const x=pts[idx][0]+(pts[idx+1][0]-pts[idx][0])*f,y=pts[idx][1]+(pts[idx+1][1]-pts[idx][1])*f;
+       ball.setAttribute('cx',x);ball.setAttribute('cy',y);
+       if(t<1)requestAnimationFrame(frame);else resolve();
+     }
+     requestAnimationFrame(frame);
+   });
+ }
+ $('drop').addEventListener('click',async()=>{
+   const btn=$('drop'),stake=Number($('stake').value);
+   if(!Number.isSafeInteger(stake)||stake<1||stake>1000000){$('result').innerHTML='<div class="hint">1〜1,000,000 scoreで入力してね。</div>';return}
+   btn.disabled=true;btn.textContent='落下中…';$('result').innerHTML='<div class="hint">玉が落ちています…</div>';
+   try{
+     const csrf=await csrfTokenPromise;
+     const response=await fetch('/api/plinko/play',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':csrf},body:JSON.stringify({stake})});
+     const data=await response.json();
+     if(!response.ok)throw new Error(data.message||'プレイできませんでした');
+     await animate(data.path);
+     document.querySelectorAll('.slot').forEach((el,i)=>el.classList.toggle('selected',i===data.pocket));
+     $('balance').textContent=Number(data.balance).toLocaleString('ja-JP')+' score';
+     const sign=data.net_change>=0?'+':'';
+     $('result').innerHTML='<div class="mult">'+data.multiplier+'倍</div><div>払い戻し '+Number(data.payout).toLocaleString('ja-JP')+' score</div><div class="hint">収支 '+sign+Number(data.net_change).toLocaleString('ja-JP')+' score · 残高 '+Number(data.balance).toLocaleString('ja-JP')+'</div>';
+   }catch(e){$('result').innerHTML='<div class="hint">'+String(e.message).replace(/[<>&"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]))+'</div>';if(e.message.includes('ログイン'))setTimeout(()=>location.href='/login',800)}
+   finally{btn.disabled=false;btn.textContent='玉を落とす'}
+ });
+})();
+</script>
+</body>
+</html>

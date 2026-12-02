@@ -65,7 +65,62 @@ button:disabled{opacity:.5;cursor:wait}
    if(!d.authenticated){location.href='/login';throw new Error('ログインしてね')}
    if(d.error) throw new Error('$を読み込めませんでした');
    balance=Number(d.balance);
-   $('balance').textContent=';
+   $('balance').textContent='
+   return d.csrf_token;
+ });
+ for(let row=0;row<9;row++){
+   for(let j=0;j<=row;j++){
+     const x=center-(row*spacing)/2+j*spacing,y=top+row*rowGap;
+     const c=document.createElementNS('http://www.w3.org/2000/svg','circle');
+     c.setAttribute('cx',x);c.setAttribute('cy',y);c.setAttribute('r',5.2);$('pegs').appendChild(c);
+   }
+ }
+ $('slots').innerHTML=multipliers.map((m,i)=>'<div class="slot'+((i===0||i===9)?' hot':'')+'">'+m+'x</div>').join('');
+ function animate(path,pocket,delay=0){
+  return new Promise(resolve=>setTimeout(()=>{
+   const ball=document.createElementNS('http://www.w3.org/2000/svg','circle');
+   ball.setAttribute('r','8');ball.setAttribute('fill','#ff5a4f');ball.setAttribute('stroke','#ffd6d2');ball.setAttribute('stroke-width','2');
+   ball.style.filter='drop-shadow(0 2px 6px #ff5a4f99)';$('board').appendChild(ball);
+   let rights=0;const pts=[[center,14]];
+   path.forEach((v,i)=>{rights+=v;pts.push([center-((i+1)*spacing)/2+rights*spacing,top+(i+1)*rowGap]);});
+   function segment(k){
+    if(k>=pts.length-1){
+     const a=pts[pts.length-1],x=45+pocket*56.7,start=performance.now();
+     function finish(now){const t=Math.min(1,(now-start)/260),e=t*t*(3-2*t);ball.setAttribute('cx',a[0]+(x-a[0])*e);ball.setAttribute('cy',a[1]+(400-a[1])*e);if(t<1)requestAnimationFrame(finish);else{ball.remove();resolve()}}
+     requestAnimationFrame(finish);return;
+    }
+    const a=pts[k],b=pts[k+1],start=performance.now(),duration=220+k*8;
+    function frame(now){const t=Math.min(1,(now-start)/duration),g=t*t,bounce=t>.88?Math.sin(((t-.88)/.12)*Math.PI)*5:0;ball.setAttribute('cx',a[0]+(b[0]-a[0])*g+Math.sin(t*Math.PI)*(k%2?-3:3));ball.setAttribute('cy',a[1]+(b[1]-a[1])*t-bounce);if(t<1)requestAnimationFrame(frame);else setTimeout(()=>segment(k+1),20)}
+    requestAnimationFrame(frame);
+   }
+   ball.setAttribute('cx',center);ball.setAttribute('cy',14);segment(0);
+  },delay));
+ }
+ $('drop').addEventListener('click',async()=>{
+  const stake=Number($('stake').value),count=Number($('count').value),btn=$('drop');
+  if(!Number.isSafeInteger(stake)||stake<1||stake>1000000){$('result').innerHTML='<div class="hint">1〜1,000,000で入力してね。</div>';return}
+  if(!Number.isSafeInteger(count)||count<1||count>20){$('result').innerHTML='<div class="hint">1〜20球で指定してね。</div>';return}
+  btn.disabled=true;btn.textContent='玉が落下中…';$('queue').textContent=count+'球を同時に投入中';
+  $('result').innerHTML='<div class="hint">'+count+'球が一斉に落下中…</div>';
+  try{
+   const csrf=await csrfTokenPromise;
+   const response=await fetch('/api/plinko/batch',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':csrf},body:JSON.stringify({stake,count})});
+   const data=await response.json();if(!response.ok)throw new Error(data.message||'プレイできませんでした');
+   await Promise.all(data.balls.map((b,i)=>animate(b.path,b.pocket,i*65)));
+   balance=Number(data.balance);$('balance').textContent='
+   document.querySelectorAll('.slot').forEach(el=>el.classList.remove('selected'));
+   data.balls.forEach(b=>document.querySelectorAll('.slot')[b.pocket]?.classList.add('selected'));
+   const sign=data.net_change>=0?'+':'';
+   $('result').innerHTML='<div class="mult">'+data.count+'球完了</div><div>投入 '+Number(data.total_stake).toLocaleString('ja-JP')+' · 払い戻し '+Number(data.total_payout).toLocaleString('ja-JP')+' score</div><div class="hint">合計収支 '+sign+Number(data.net_change).toLocaleString('ja-JP')+' · 残高 +'</div>';
+   data.balls.slice().reverse().forEach(b=>{const chip=document.createElement('span');chip.textContent=b.multiplier+'倍 ('+(b.payout-stake>=0?'+':'')+Number(b.payout-stake).toLocaleString('ja-JP')+')';$('history').prepend(chip)});
+   while($('history').children.length>8)$('history').lastElementChild.remove();
+  }catch(e){$('result').innerHTML='<div class="hint">'+String(e.message).replace(/[<>&"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]))+'</div>';if(e.message.includes('ログイン'))setTimeout(()=>location.href='/login',800)}
+  finally{btn.disabled=false;btn.textContent='まとめて落とす';$('queue').textContent='1回で最大20球まで同時に落とせるよ'}
+ });})();
+</script>
+</body>
+</html>
++balance.toLocaleString('ja-JP');
    return d.csrf_token;
  });
  for(let row=0;row<9;row++){
@@ -119,7 +174,21 @@ button:disabled{opacity:.5;cursor:wait}
  });})();
 </script>
 </body>
-</html>+balance.toLocaleString('ja-JP');
+</html>
++balance.toLocaleString('ja-JP');
+   document.querySelectorAll('.slot').forEach(el=>el.classList.remove('selected'));
+   data.balls.forEach(b=>document.querySelectorAll('.slot')[b.pocket]?.classList.add('selected'));
+   const sign=data.net_change>=0?'+':'';
+   $('result').innerHTML='<div class="mult">'+data.count+'球完了</div><div>投入 '+Number(data.total_stake).toLocaleString('ja-JP')+' · 払い戻し '+Number(data.total_payout).toLocaleString('ja-JP')+' score</div><div class="hint">合計収支 '+sign+Number(data.net_change).toLocaleString('ja-JP')+' score · 残高 '+balance.toLocaleString('ja-JP')+'</div>';
+   data.balls.slice().reverse().forEach(b=>{const chip=document.createElement('span');chip.textContent=b.multiplier+'倍 ('+(b.payout-stake>=0?'+':'')+Number(b.payout-stake).toLocaleString('ja-JP')+')';$('history').prepend(chip)});
+   while($('history').children.length>8)$('history').lastElementChild.remove();
+  }catch(e){$('result').innerHTML='<div class="hint">'+String(e.message).replace(/[<>&"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]))+'</div>';if(e.message.includes('ログイン'))setTimeout(()=>location.href='/login',800)}
+  finally{btn.disabled=false;btn.textContent='まとめて落とす';$('queue').textContent='1回で最大20球まで同時に落とせるよ'}
+ });})();
+</script>
+</body>
+</html>
++balance.toLocaleString('ja-JP');
    return d.csrf_token;
  });
  for(let row=0;row<9;row++){
@@ -152,7 +221,139 @@ button:disabled{opacity:.5;cursor:wait}
  }
  $('drop').addEventListener('click',async()=>{
   const stake=Number($('stake').value),count=Number($('count').value),btn=$('drop');
-  if(!Number.isSafeInteger(stake)||stake<1||stake>1000000){$('result').innerHTML='<div class="hint">1〜1,000,000 scoreで入力してね。</div>';return}
+  if(!Number.isSafeInteger(stake)||stake<1||stake>1000000){$('result').innerHTML='<div class="hint">1〜1,000,000で入力してね。</div>';return}
+  if(!Number.isSafeInteger(count)||count<1||count>20){$('result').innerHTML='<div class="hint">1〜20球で指定してね。</div>';return}
+  btn.disabled=true;btn.textContent='玉が落下中…';$('queue').textContent=count+'球を同時に投入中';
+  $('result').innerHTML='<div class="hint">'+count+'球が一斉に落下中…</div>';
+  try{
+   const csrf=await csrfTokenPromise;
+   const response=await fetch('/api/plinko/batch',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':csrf},body:JSON.stringify({stake,count})});
+   const data=await response.json();if(!response.ok)throw new Error(data.message||'プレイできませんでした');
+   await Promise.all(data.balls.map((b,i)=>animate(b.path,b.pocket,i*65)));
+   balance=Number(data.balance);$('balance').textContent=balance.toLocaleString('ja-JP')+' score';
+   document.querySelectorAll('.slot').forEach(el=>el.classList.remove('selected'));
+   data.balls.forEach(b=>document.querySelectorAll('.slot')[b.pocket]?.classList.add('selected'));
+   const sign=data.net_change>=0?'+':'';
+   $('result').innerHTML='<div class="mult">'+data.count+'球完了</div><div>投入 '+Number(data.total_stake).toLocaleString('ja-JP')+' · 払い戻し '+Number(data.total_payout).toLocaleString('ja-JP')+' score</div><div class="hint">合計収支 '+sign+Number(data.net_change).toLocaleString('ja-JP')+' score · 残高 '+balance.toLocaleString('ja-JP')+'</div>';
+   data.balls.slice().reverse().forEach(b=>{const chip=document.createElement('span');chip.textContent=b.multiplier+'倍 ('+(b.payout-stake>=0?'+':'')+Number(b.payout-stake).toLocaleString('ja-JP')+')';$('history').prepend(chip)});
+   while($('history').children.length>8)$('history').lastElementChild.remove();
+  }catch(e){$('result').innerHTML='<div class="hint">'+String(e.message).replace(/[<>&"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]))+'</div>';if(e.message.includes('ログイン'))setTimeout(()=>location.href='/login',800)}
+  finally{btn.disabled=false;btn.textContent='まとめて落とす';$('queue').textContent='1回で最大20球まで同時に落とせるよ'}
+ });})();
+</script>
+</body>
+</html>
++balance.toLocaleString('ja-JP')+'</div>';
+   data.balls.slice().reverse().forEach(b=>{const chip=document.createElement('span');chip.textContent=b.multiplier+'倍 ('+(b.payout-stake>=0?'+':'')+Number(b.payout-stake).toLocaleString('ja-JP')+')';$('history').prepend(chip)});
+   while($('history').children.length>8)$('history').lastElementChild.remove();
+  }catch(e){$('result').innerHTML='<div class="hint">'+String(e.message).replace(/[<>&"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]))+'</div>';if(e.message.includes('ログイン'))setTimeout(()=>location.href='/login',800)}
+  finally{btn.disabled=false;btn.textContent='まとめて落とす';$('queue').textContent='1回で最大20球まで同時に落とせるよ'}
+ });})();
+</script>
+</body>
+</html>
++balance.toLocaleString('ja-JP');
+   return d.csrf_token;
+ });
+ for(let row=0;row<9;row++){
+   for(let j=0;j<=row;j++){
+     const x=center-(row*spacing)/2+j*spacing,y=top+row*rowGap;
+     const c=document.createElementNS('http://www.w3.org/2000/svg','circle');
+     c.setAttribute('cx',x);c.setAttribute('cy',y);c.setAttribute('r',5.2);$('pegs').appendChild(c);
+   }
+ }
+ $('slots').innerHTML=multipliers.map((m,i)=>'<div class="slot'+((i===0||i===9)?' hot':'')+'">'+m+'x</div>').join('');
+ function animate(path,pocket,delay=0){
+  return new Promise(resolve=>setTimeout(()=>{
+   const ball=document.createElementNS('http://www.w3.org/2000/svg','circle');
+   ball.setAttribute('r','8');ball.setAttribute('fill','#ff5a4f');ball.setAttribute('stroke','#ffd6d2');ball.setAttribute('stroke-width','2');
+   ball.style.filter='drop-shadow(0 2px 6px #ff5a4f99)';$('board').appendChild(ball);
+   let rights=0;const pts=[[center,14]];
+   path.forEach((v,i)=>{rights+=v;pts.push([center-((i+1)*spacing)/2+rights*spacing,top+(i+1)*rowGap]);});
+   function segment(k){
+    if(k>=pts.length-1){
+     const a=pts[pts.length-1],x=45+pocket*56.7,start=performance.now();
+     function finish(now){const t=Math.min(1,(now-start)/260),e=t*t*(3-2*t);ball.setAttribute('cx',a[0]+(x-a[0])*e);ball.setAttribute('cy',a[1]+(400-a[1])*e);if(t<1)requestAnimationFrame(finish);else{ball.remove();resolve()}}
+     requestAnimationFrame(finish);return;
+    }
+    const a=pts[k],b=pts[k+1],start=performance.now(),duration=220+k*8;
+    function frame(now){const t=Math.min(1,(now-start)/duration),g=t*t,bounce=t>.88?Math.sin(((t-.88)/.12)*Math.PI)*5:0;ball.setAttribute('cx',a[0]+(b[0]-a[0])*g+Math.sin(t*Math.PI)*(k%2?-3:3));ball.setAttribute('cy',a[1]+(b[1]-a[1])*t-bounce);if(t<1)requestAnimationFrame(frame);else setTimeout(()=>segment(k+1),20)}
+    requestAnimationFrame(frame);
+   }
+   ball.setAttribute('cx',center);ball.setAttribute('cy',14);segment(0);
+  },delay));
+ }
+ $('drop').addEventListener('click',async()=>{
+  const stake=Number($('stake').value),count=Number($('count').value),btn=$('drop');
+  if(!Number.isSafeInteger(stake)||stake<1||stake>1000000){$('result').innerHTML='<div class="hint">1〜1,000,000で入力してね。</div>';return}
+  if(!Number.isSafeInteger(count)||count<1||count>20){$('result').innerHTML='<div class="hint">1〜20球で指定してね。</div>';return}
+  btn.disabled=true;btn.textContent='玉が落下中…';$('queue').textContent=count+'球を同時に投入中';
+  $('result').innerHTML='<div class="hint">'+count+'球が一斉に落下中…</div>';
+  try{
+   const csrf=await csrfTokenPromise;
+   const response=await fetch('/api/plinko/batch',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':csrf},body:JSON.stringify({stake,count})});
+   const data=await response.json();if(!response.ok)throw new Error(data.message||'プレイできませんでした');
+   await Promise.all(data.balls.map((b,i)=>animate(b.path,b.pocket,i*65)));
+   balance=Number(data.balance);$('balance').textContent=balance.toLocaleString('ja-JP')+' score';
+   document.querySelectorAll('.slot').forEach(el=>el.classList.remove('selected'));
+   data.balls.forEach(b=>document.querySelectorAll('.slot')[b.pocket]?.classList.add('selected'));
+   const sign=data.net_change>=0?'+':'';
+   $('result').innerHTML='<div class="mult">'+data.count+'球完了</div><div>投入 '+Number(data.total_stake).toLocaleString('ja-JP')+' · 払い戻し '+Number(data.total_payout).toLocaleString('ja-JP')+' score</div><div class="hint">合計収支 '+sign+Number(data.net_change).toLocaleString('ja-JP')+' score · 残高 '+balance.toLocaleString('ja-JP')+'</div>';
+   data.balls.slice().reverse().forEach(b=>{const chip=document.createElement('span');chip.textContent=b.multiplier+'倍 ('+(b.payout-stake>=0?'+':'')+Number(b.payout-stake).toLocaleString('ja-JP')+')';$('history').prepend(chip)});
+   while($('history').children.length>8)$('history').lastElementChild.remove();
+  }catch(e){$('result').innerHTML='<div class="hint">'+String(e.message).replace(/[<>&"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]))+'</div>';if(e.message.includes('ログイン'))setTimeout(()=>location.href='/login',800)}
+  finally{btn.disabled=false;btn.textContent='まとめて落とす';$('queue').textContent='1回で最大20球まで同時に落とせるよ'}
+ });})();
+</script>
+</body>
+</html>
++balance.toLocaleString('ja-JP');
+   document.querySelectorAll('.slot').forEach(el=>el.classList.remove('selected'));
+   data.balls.forEach(b=>document.querySelectorAll('.slot')[b.pocket]?.classList.add('selected'));
+   const sign=data.net_change>=0?'+':'';
+   $('result').innerHTML='<div class="mult">'+data.count+'球完了</div><div>投入 '+Number(data.total_stake).toLocaleString('ja-JP')+' · 払い戻し '+Number(data.total_payout).toLocaleString('ja-JP')+' score</div><div class="hint">合計収支 '+sign+Number(data.net_change).toLocaleString('ja-JP')+' score · 残高 '+balance.toLocaleString('ja-JP')+'</div>';
+   data.balls.slice().reverse().forEach(b=>{const chip=document.createElement('span');chip.textContent=b.multiplier+'倍 ('+(b.payout-stake>=0?'+':'')+Number(b.payout-stake).toLocaleString('ja-JP')+')';$('history').prepend(chip)});
+   while($('history').children.length>8)$('history').lastElementChild.remove();
+  }catch(e){$('result').innerHTML='<div class="hint">'+String(e.message).replace(/[<>&"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]))+'</div>';if(e.message.includes('ログイン'))setTimeout(()=>location.href='/login',800)}
+  finally{btn.disabled=false;btn.textContent='まとめて落とす';$('queue').textContent='1回で最大20球まで同時に落とせるよ'}
+ });})();
+</script>
+</body>
+</html>
++balance.toLocaleString('ja-JP');
+   return d.csrf_token;
+ });
+ for(let row=0;row<9;row++){
+   for(let j=0;j<=row;j++){
+     const x=center-(row*spacing)/2+j*spacing,y=top+row*rowGap;
+     const c=document.createElementNS('http://www.w3.org/2000/svg','circle');
+     c.setAttribute('cx',x);c.setAttribute('cy',y);c.setAttribute('r',5.2);$('pegs').appendChild(c);
+   }
+ }
+ $('slots').innerHTML=multipliers.map((m,i)=>'<div class="slot'+((i===0||i===9)?' hot':'')+'">'+m+'x</div>').join('');
+ function animate(path,pocket,delay=0){
+  return new Promise(resolve=>setTimeout(()=>{
+   const ball=document.createElementNS('http://www.w3.org/2000/svg','circle');
+   ball.setAttribute('r','8');ball.setAttribute('fill','#ff5a4f');ball.setAttribute('stroke','#ffd6d2');ball.setAttribute('stroke-width','2');
+   ball.style.filter='drop-shadow(0 2px 6px #ff5a4f99)';$('board').appendChild(ball);
+   let rights=0;const pts=[[center,14]];
+   path.forEach((v,i)=>{rights+=v;pts.push([center-((i+1)*spacing)/2+rights*spacing,top+(i+1)*rowGap]);});
+   function segment(k){
+    if(k>=pts.length-1){
+     const a=pts[pts.length-1],x=45+pocket*56.7,start=performance.now();
+     function finish(now){const t=Math.min(1,(now-start)/260),e=t*t*(3-2*t);ball.setAttribute('cx',a[0]+(x-a[0])*e);ball.setAttribute('cy',a[1]+(400-a[1])*e);if(t<1)requestAnimationFrame(finish);else{ball.remove();resolve()}}
+     requestAnimationFrame(finish);return;
+    }
+    const a=pts[k],b=pts[k+1],start=performance.now(),duration=220+k*8;
+    function frame(now){const t=Math.min(1,(now-start)/duration),g=t*t,bounce=t>.88?Math.sin(((t-.88)/.12)*Math.PI)*5:0;ball.setAttribute('cx',a[0]+(b[0]-a[0])*g+Math.sin(t*Math.PI)*(k%2?-3:3));ball.setAttribute('cy',a[1]+(b[1]-a[1])*t-bounce);if(t<1)requestAnimationFrame(frame);else setTimeout(()=>segment(k+1),20)}
+    requestAnimationFrame(frame);
+   }
+   ball.setAttribute('cx',center);ball.setAttribute('cy',14);segment(0);
+  },delay));
+ }
+ $('drop').addEventListener('click',async()=>{
+  const stake=Number($('stake').value),count=Number($('count').value),btn=$('drop');
+  if(!Number.isSafeInteger(stake)||stake<1||stake>1000000){$('result').innerHTML='<div class="hint">1〜1,000,000で入力してね。</div>';return}
   if(!Number.isSafeInteger(count)||count<1||count>20){$('result').innerHTML='<div class="hint">1〜20球で指定してね。</div>';return}
   btn.disabled=true;btn.textContent='玉が落下中…';$('queue').textContent=count+'球を同時に投入中';
   $('result').innerHTML='<div class="hint">'+count+'球が一斉に落下中…</div>';

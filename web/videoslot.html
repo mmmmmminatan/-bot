@@ -94,11 +94,6 @@ h1{text-align:center;font-size:clamp(25px,5vw,38px);margin:0 0 8px}.sub{text-ali
  <div class="score-box"><span class="score-label">SCORE</span><strong id="betValue">250</strong><small>BET</small></div>
 </div>
 <div class="score-unit">1 SCORE PER LINE</div>
-<div class="cheese-collection" id="cheeseCollection" hidden>
- <div class="cheese-heading"><span>🧀 CHEESE COLLECTION</span><strong id="cheeseProgress">0 / 15</strong></div>
- <div class="cheese-slots" id="cheeseSlots"></div>
- <div class="cheese-caption">FREE GAME中、1/5の確率でチーズ獲得！15マス完成で JPC CHANCE!</div>
-</div>
 <div class="controls"><button class="spin" id="spin">回 す</button></div>
 <div class="status" id="status" aria-live="polite">ボタンを押してスタート</div><div class="free-count" id="freeCount" aria-live="polite"></div>
 <div class="sound-controls" aria-label="音量設定"><button type="button" class="sound-toggle" id="soundToggle" aria-pressed="true">🔊 音 ON</button><label for="soundVolume">音量</label><input id="soundVolume" type="range" min="0" max="100" value="55"></div>
@@ -110,32 +105,14 @@ const rareSymbol='RARE_CHIGYU_TRIO';
 const cheeseSymbol='CHEESE';
 const reels=[...document.querySelectorAll('.reel')],button=document.getElementById('spin'),status=document.getElementById('status'),freeCountEl=document.getElementById('freeCount'),machine=document.getElementById('machine'),shutter=document.getElementById('shutter'),shutterMessage=document.getElementById('shutterMessage');
 let freeGames=0,activeFreeSpin=false;
-const cheeseCollection=document.getElementById('cheeseCollection');
-const cheeseProgressEl=document.getElementById('cheeseProgress');
-const cheeseSlotsContainer=document.getElementById('cheeseSlots');
 let savedCheese=[];
 try{savedCheese=JSON.parse(localStorage.getItem('mbot_cheese_collection')||'[]')}catch(error){}
 const cheeseCells=Array.from({length:15},(_,i)=>savedCheese[i]===true);
-const cheeseSlots=Array.from({length:15},()=>{const el=document.createElement('div');el.className='cheese-slot';el.textContent='?';cheeseSlotsContainer.appendChild(el);return el});
 let jpcPending=false;
 function saveCheeseCollection(){
  try{localStorage.setItem('mbot_cheese_collection',JSON.stringify(cheeseCells))}catch(error){}
 }
-function updateCheeseCollection(){
- const count=cheeseCells.filter(Boolean).length;
- const visible=activeFreeSpin||freeGames>0||count>0;
- cheeseCollection.hidden=!visible;
- cheeseProgressEl.textContent=count+' / 15';
- cheeseSlots.forEach((slot,i)=>{
-  const filled=cheeseCells[i];
-  slot.classList.toggle('filled',filled);
-  slot.classList.toggle('spinning',activeFreeSpin&&!filled);
-  slot.textContent=filled?'🧀':'?';
-  slot.setAttribute('aria-label',filled?'獲得済みチーズ':'未獲得');
- });
- cheeseCollection.classList.toggle('jpc-ready',count>=15);
- cheeseCollection.querySelector('.cheese-caption').textContent=count>=15?'✨ JPC CHANCE! ✨':'FREE GAME中、1/5の確率でチーズ獲得！15マス完成で JPC CHANCE!';
-}
+function updateCheeseCollection(){ /* チーズはリール上に直接蓄積 */ }
 function syncCheeseCollection(serverCells){
  if(!Array.isArray(serverCells))return false;
  const before=cheeseCells.filter(Boolean).length;

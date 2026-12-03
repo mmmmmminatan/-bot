@@ -24,7 +24,7 @@ h1{text-align:center;font-size:clamp(25px,5vw,38px);margin:0 0 8px}.sub{text-ali
 @media(max-width:430px){.wrap{width:calc(100% - 18px)}.machine{padding:9px;border-radius:16px}.reels{gap:4px;padding:6px}.reel{gap:0;border-radius:6px}.cell{border-radius:0}.cell.seven{-webkit-text-stroke:1.5px #050505;text-shadow:1px 2px #050505,2px 3px #050505}}
 
 /* Rare Chigyu image: portrait 4:5 with cell-only flip and sparkle. */
-.cell.chigyu{position:relative;isolation:isolate;background:#210d4c url('/static/chigyu.webp') center/cover no-repeat;border:2px solid #e4b83f;box-shadow:inset 0 0 12px #ffdc68,0 0 10px #ffd85c;animation:chigyuFlip 1.15s cubic-bezier(.2,.75,.25,1) both;}
+.cell.chigyu{position:relative;isolation:isolate;background:#210d4c url('/chigyu.webp') center/cover no-repeat;border:2px solid #e4b83f;box-shadow:inset 0 0 12px #ffdc68,0 0 10px #ffd85c;animation:chigyuFlip 1.15s cubic-bezier(.2,.75,.25,1) both;}
 .cell.chigyu::after{content:"✦ ✧ ✦";position:absolute;inset:0;display:grid;place-items:center;color:#fff4a8;font-size:clamp(12px,2.4vw,20px);letter-spacing:.35em;text-shadow:0 0 5px #e6a900,0 0 12px #ffdc45;pointer-events:none;animation:chigyuSpark .8s ease-in-out infinite alternate;}
 @keyframes chigyuFlip{0%{transform:perspective(420px) rotateY(0) scale(.72);filter:brightness(1)}45%{transform:perspective(420px) rotateY(180deg) scale(1.12);filter:brightness(1.7)}100%{transform:perspective(420px) rotateY(360deg) scale(1);filter:brightness(1.15)}}
 @keyframes chigyuSpark{from{opacity:.2;transform:scale(.7) rotate(-12deg)}to{opacity:1;transform:scale(1.18) rotate(12deg)}}

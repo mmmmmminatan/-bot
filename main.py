@@ -5805,6 +5805,12 @@ def web_api_me():
         return jsonify({"authenticated": True, "user": user, "error": "balance_unavailable"}), 503
 
 
+@app.route("/poker")
+@app.route("/poker.html")
+def web_poker_page():
+    return send_from_directory(str(WEB_DIR), "poker.html")
+
+
 @app.route("/plinko")
 def web_plinko_page():
     if not session.get("user"):

@@ -22,6 +22,12 @@ h1{text-align:center;font-size:clamp(25px,5vw,38px);margin:0 0 8px}.sub{text-ali
 .controls{display:flex;justify-content:center;margin-top:22px}.spin{min-width:190px;padding:15px 34px;border:0;border-radius:999px;background:linear-gradient(#ff394d,#c90018);color:white;font-size:19px;font-weight:900;letter-spacing:.08em;box-shadow:0 5px 0 #76000e,0 9px 22px #0008;cursor:pointer}.spin:active{transform:translateY(3px);box-shadow:0 2px 0 #76000e}.spin:disabled{opacity:.55;cursor:wait}
 .status{text-align:center;color:var(--muted);font-size:12px;margin-top:17px;min-height:18px}
 @media(max-width:430px){.wrap{width:calc(100% - 18px)}.machine{padding:9px;border-radius:16px}.reels{gap:4px;padding:6px}.reel{gap:0;border-radius:6px}.cell{border-radius:0}.cell.seven{-webkit-text-stroke:1.5px #050505;text-shadow:1px 2px #050505,2px 3px #050505}}
+
+/* Rare "チー牛" symbol effects: only matching cells animate. */
+.cell.chigyu{position:relative;isolation:isolate;background:radial-gradient(circle,#fff8c8 0%,#f8dcff 48%,#fff 100%);font-size:clamp(25px,6.8vw,54px);border:2px solid #e4b83f;box-shadow:inset 0 0 12px #ffdc68,0 0 10px #ffd85c;animation:chigyuFlip 1.15s cubic-bezier(.2,.75,.25,1) both;}
+.cell.chigyu::after{content:"✦ ✧ ✦";position:absolute;inset:0;display:grid;place-items:center;color:#fff4a8;font-size:clamp(12px,2.4vw,20px);letter-spacing:.35em;text-shadow:0 0 5px #e6a900,0 0 12px #ffdc45;pointer-events:none;animation:chigyuSpark .8s ease-in-out infinite alternate;}
+@keyframes chigyuFlip{0%{transform:perspective(420px) rotateY(0) scale(.72);filter:brightness(1)}45%{transform:perspective(420px) rotateY(180deg) scale(1.12);filter:brightness(1.7)}100%{transform:perspective(420px) rotateY(360deg) scale(1);filter:brightness(1.15)}}
+@keyframes chigyuSpark{from{opacity:.2;transform:scale(.7) rotate(-12deg)}to{opacity:1;transform:scale(1.18) rotate(12deg)}}
 </style></head>
 <body><main class="wrap">
 <header><a class="brand" href="/">MBOT WEB</a><a class="back" href="/">← ゲーム一覧</a></header>
@@ -36,27 +42,46 @@ h1{text-align:center;font-size:clamp(25px,5vw,38px);margin:0 0 8px}.sub{text-ali
 <script>
 (()=>{
 const symbols=['🧀','🐮','🤓','🍚','7'];
+const rareSymbol='🤓';
 const reels=[...document.querySelectorAll('.reel')],button=document.getElementById('spin'),status=document.getElementById('status');
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 function pick(){return symbols[Math.floor(Math.random()*symbols.length)]}
-function draw(reel){reel.querySelectorAll('.cell').forEach(cell=>{const s=pick();cell.textContent=s;cell.classList.toggle('seven',s==='7')})}
+function draw(reel){reel.querySelectorAll('.cell').forEach(cell=>{const s=pick();cell.textContent=s;cell.className='cell'+(s==='7'?' seven':'')})}
+function makeResult(){
+ const board=Array.from({length:5},()=>Array.from({length:3},pick));
+ // 0–7 rare symbols total; never more than 2 in any vertical reel.
+ const wanted=Math.floor(Math.random()*8),positions=[];
+ for(let col=0;col<5;col++)for(let row=0;row<3;row++)positions.push([col,row]);
+ for(let i=positions.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[positions[i],positions[j]]=[positions[j],positions[i]]}
+ let placed=0,perReel=Array(5).fill(0);
+ for(const [col,row] of positions){
+  if(placed>=wanted)break;
+  if(perReel[col]>=2)continue;
+  board[col][row]=rareSymbol;perReel[col]++;placed++;
+ }
+ return board;
+}
 reels.forEach(draw);
 button.addEventListener('click',async()=>{
-if(button.disabled)return;
-button.disabled=true;
-status.textContent='回転中…';
-reels.forEach(reel=>reel.classList.add('spinning'));
-const cycling=setInterval(()=>reels.forEach(draw),55);
-await wait(1500);
-clearInterval(cycling);
-for(let i=0;i<reels.length;i++){
-draw(reels[i]);
-reels[i].classList.remove('spinning');
-status.textContent=(i+1)+' / 5 リール停止';
-if(i<reels.length-1)await wait(200);
-}
-status.textContent='停止しました';
-button.disabled=false;
+ if(button.disabled)return;
+ button.disabled=true;status.textContent='回転中…';
+ reels.forEach(reel=>reel.classList.add('spinning'));
+ const cycling=setInterval(()=>reels.forEach(draw),55);
+ await wait(1500);clearInterval(cycling);
+ const result=makeResult();let rareCount=0;
+ for(let i=0;i<reels.length;i++){
+  const cells=[...reels[i].querySelectorAll('.cell')];
+  cells.forEach((cell,row)=>{
+   const s=result[i][row];cell.textContent=s;
+   cell.className='cell'+(s==='7'?' seven':'')+(s===rareSymbol?' chigyu':'');
+   if(s===rareSymbol)rareCount++;
+  });
+  reels[i].classList.remove('spinning');
+  status.textContent=(i+1)+' / 5 リール停止';
+  if(i<reels.length-1)await wait(200);
+ }
+ status.textContent=rareCount?('🤓 レアチー牛 '+rareCount+'体 出現！'):'停止しました';
+ button.disabled=false;
 });
 })();
 </script></body></html>

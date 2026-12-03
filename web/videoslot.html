@@ -21,6 +21,7 @@ h1{text-align:center;font-size:clamp(25px,5vw,38px);margin:0 0 8px}.sub{text-ali
 @keyframes reelTravel{0%{transform:translateY(-3px)}50%{transform:translateY(3px)}100%{transform:translateY(-3px)}}
 .controls{display:flex;justify-content:center;margin-top:22px}.spin{min-width:190px;padding:15px 34px;border:0;border-radius:999px;background:linear-gradient(#ff394d,#c90018);color:white;font-size:19px;font-weight:900;letter-spacing:.08em;box-shadow:0 5px 0 #76000e,0 9px 22px #0008;cursor:pointer}.spin:active{transform:translateY(3px);box-shadow:0 2px 0 #76000e}.spin:disabled{opacity:.55;cursor:wait}
 .status{text-align:center;color:var(--muted);font-size:12px;margin-top:17px;min-height:18px}
+.scoreboard{display:grid;grid-template-columns:1fr 1.25fr 1fr;align-items:center;gap:8px;margin:14px 0 2px;padding:0 2px}.score-box{min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:66px;padding:7px 5px;border:2px solid #b58b3c;border-radius:17px;background:linear-gradient(180deg,#24202b,#090910);box-shadow:0 0 8px #d6a84a55,inset 0 1px #fff3}.score-box.score-win{min-height:76px;border-color:#e8c66b;border-radius:22px;transform:scale(1.04);z-index:1}.score-label{font-size:10px;font-weight:900;letter-spacing:.15em;color:#f5d88a}.score-box strong{font-size:clamp(22px,5vw,34px);line-height:1.05;color:#fff;text-shadow:0 2px 5px #8ab9ff88;font-variant-numeric:tabular-nums}.score-box small{font-size:9px;color:#c8c2d0;margin-top:2px}@media(max-width:430px){.scoreboard{gap:5px;margin-top:10px}.score-box{min-height:58px;border-radius:13px}.score-box.score-win{min-height:66px}.score-box strong{font-size:clamp(20px,6vw,28px)}}
 .payline-overlay{position:absolute;inset:clamp(6px,1.7vw,14px);width:calc(100% - 2 * clamp(6px,1.7vw,14px));height:calc(100% - 2 * clamp(6px,1.7vw,14px));z-index:8;overflow:visible;pointer-events:none}.payline-overlay path{fill:none;stroke:#ffe04b;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 2px #ff9d00) drop-shadow(0 0 5px #fff1a0);stroke-dasharray:120;stroke-dashoffset:0;animation:paylineGlow .8s ease-in-out infinite alternate}.payline-overlay text{fill:#fff4a6;font-size:5px;font-weight:900;paint-order:stroke;stroke:#381b00;stroke-width:1.2px}.cell.payline-win{filter:brightness(1.35);box-shadow:inset 0 0 0 2px #ffe04b,0 0 8px #ffbd28;z-index:1}@keyframes paylineGlow{from{opacity:.72}to{opacity:1}}
 .sound-controls{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:14px;color:#bbb;font-size:12px}.sound-toggle{border:1px solid #666;border-radius:99px;background:#242424;color:#fff;padding:7px 12px;font-weight:800;cursor:pointer}.sound-controls input{width:110px;accent-color:#ff394d}.free-count{text-align:center;color:#ffe28a;font-size:13px;font-weight:800;margin-top:9px;min-height:18px}
 @media(max-width:430px){.wrap{width:calc(100% - 18px)}.machine{padding:9px;border-radius:16px}.reels{gap:4px;padding:6px}.reel{gap:0;border-radius:6px}.cell{border-radius:0}.cell.seven{-webkit-text-stroke:1.5px #050505;text-shadow:1px 2px #050505,2px 3px #050505}}
@@ -82,6 +83,11 @@ h1{text-align:center;font-size:clamp(25px,5vw,38px);margin:0 0 8px}.sub{text-ali
 <div class="reel" data-reel="0"><div class="cell">🧀</div><div class="cell">🧀</div><div class="cell">🧀</div></div><div class="reel" data-reel="1"><div class="cell">🧀</div><div class="cell">🧀</div><div class="cell">🧀</div></div><div class="reel" data-reel="2"><div class="cell">🧀</div><div class="cell">🧀</div><div class="cell">🧀</div></div><div class="reel" data-reel="3"><div class="cell">🧀</div><div class="cell">🧀</div><div class="cell">🧀</div></div><div class="reel" data-reel="4"><div class="cell">🧀</div><div class="cell">🧀</div><div class="cell">🧀</div></div>
 <svg class="payline-overlay" id="paylineOverlay" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg>
 </div>
+<div class="scoreboard" aria-label="ゲーム情報">
+ <div class="score-box"><span class="score-label">CREDIT</span><strong id="creditValue">--</strong><small>残高</small></div>
+ <div class="score-box score-win"><span class="score-label">WIN</span><strong id="winValue">0</strong><small>獲得スコア</small></div>
+ <div class="score-box"><span class="score-label">BET</span><strong id="betValue">250</strong><small>賭けスコア</small></div>
+</div>
 <div class="controls"><button class="spin" id="spin">回 す</button></div>
 <div class="status" id="status" aria-live="polite">ボタンを押してスタート</div><div class="free-count" id="freeCount" aria-live="polite"></div>
 <div class="sound-controls" aria-label="音量設定"><button type="button" class="sound-toggle" id="soundToggle" aria-pressed="true">🔊 音 ON</button><label for="soundVolume">音量</label><input id="soundVolume" type="range" min="0" max="100" value="55"></div>
@@ -93,6 +99,12 @@ const rareSymbol='RARE_CHIGYU_TRIO';
 const reels=[...document.querySelectorAll('.reel')],button=document.getElementById('spin'),status=document.getElementById('status'),freeCountEl=document.getElementById('freeCount'),machine=document.getElementById('machine'),shutter=document.getElementById('shutter'),shutterMessage=document.getElementById('shutterMessage');
 let freeGames=0,activeFreeSpin=false;
 const paylineOverlay=document.getElementById('paylineOverlay');
+const creditValue=document.getElementById('creditValue'),winValue=document.getElementById('winValue'),betValue=document.getElementById('betValue');
+const BET_AMOUNT=250;
+let lastWin=0;
+betValue.textContent=BET_AMOUNT.toLocaleString('ja-JP');
+winValue.textContent='0';
+
 const PAYLINES=[
  [1,1,1,1,1], [0,0,0,0,0], [2,2,2,2,2],
  [0,1,2,1,0], [2,1,0,1,2], [1,0,0,0,1],
@@ -245,6 +257,7 @@ renderIdle();updateFreeGames();
 button.addEventListener('click',async()=>{
  if(button.disabled)return;
  initAudio();sound('tap');clearPaylines();
+ lastWin=0;winValue.textContent='0';
  const isFreeSpin=freeGames>0;
  if(isFreeSpin)freeGames--;
  activeFreeSpin=isFreeSpin;updateFreeGames();
@@ -271,6 +284,7 @@ button.addEventListener('click',async()=>{
  });
  // Keep all reels spinning until the 2-second acceleration phase is complete,
  // then stop each reel in 0.15 seconds, from left to right.
+ let extraRollAdded=false;
  for(let i=0;i<5;i++){
   const strip=strips[i],loop=loops[i];
   const y=currentTranslateY(strip);
@@ -288,6 +302,11 @@ button.addEventListener('click',async()=>{
   if(!isFreeSpin){
    const revealedRare=result.slice(0,i+1).flat().filter(symbol=>symbol===rareSymbol).length;
    if(revealedRare===1)sound('scatter1');else if(revealedRare===2){sound('scatter2');sound('tension');}else if(revealedRare>=3)sound('jackpot');
+   if(revealedRare>=2&&!extraRollAdded&&i<4){
+    extraRollAdded=true;
+    status.textContent='🔥 トリオ接近！もう少し回転…';
+    await wait(1500);
+   }
    reels.forEach((lane,index)=>lane.classList.toggle('next-highlight',revealedRare>=2&&index>i));
    if(revealedRare>=3){
     status.textContent='✨ FREE GAME 獲得！！';
@@ -307,6 +326,8 @@ button.addEventListener('click',async()=>{
  const paylineHits=evaluatePaylines(result);
  showPaylines(paylineHits);
  const totalMultiplier=paylineHits.reduce((sum,hit)=>sum+hit.multiplier,0);
+ lastWin=totalMultiplier*BET_AMOUNT;
+ winValue.textContent=lastWin.toLocaleString('ja-JP');
  if(!isFreeSpin){
   const awarded=rareCount>=3?1:0;
   reels.forEach(lane=>lane.classList.remove('next-highlight'));

@@ -192,7 +192,9 @@ button.addEventListener('click',async()=>{
   strip.style.transform='translateY(0px)';
   if(!isFreeSpin){
    const revealedRare=result.slice(0,i+1).flat().filter(symbol=>symbol===rareSymbol).length;
-   if(revealedRare>=4){
+   if(revealedRare===3){
+    status.textContent='✨ あと1個でフリーゲーム！！';
+   }else if(revealedRare>=4){
     status.textContent='✨ フリーゲーム獲得濃厚！';
    }else{
     status.textContent='あと'+(4-revealedRare)+'個でフリーゲーム！';

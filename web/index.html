@@ -14,7 +14,17 @@
     header { min-height:76px; display:flex; align-items:center; justify-content:space-between; border-bottom:1px solid var(--line); gap:12px; }
     .brand { font-size:18px; font-weight:850; letter-spacing:.12em; }
     .actions { display:flex; align-items:center; gap:10px; }
-    .online-count { color:#16a34a; font-size:13px; font-weight:750; white-space:nowrap; border:0; background:transparent; padding:6px 2px; }\n    .online-count.owner-clickable { cursor:pointer; }\n    .online-dialog { width:min(420px,calc(100% - 32px)); max-height:70vh; border:1px solid var(--line); border-radius:16px; background:var(--card); color:var(--text); padding:20px; }\n    .online-dialog::backdrop { background:rgba(0,0,0,.62); }\n    .online-dialog-head { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:14px; }\n    .online-dialog-head h2 { font-size:18px; margin:0; }\n    .online-user-list { display:grid; gap:10px; max-height:48vh; overflow:auto; }\n    .online-user { display:flex; align-items:center; gap:10px; padding:10px; border:1px solid var(--line); border-radius:10px; }\n    .online-user img { width:34px; height:34px; border-radius:50%; object-fit:cover; }\n    .online-user-name { font-weight:700; }\n    .online-user-sub { color:var(--muted); font-size:11px; margin-top:2px; }
+    .online-count { color:#16a34a; font-size:13px; font-weight:750; white-space:nowrap; border:0; background:transparent; padding:6px 2px; }
+    .online-count.owner-clickable { cursor:pointer; }
+    .online-dialog { width:min(420px,calc(100% - 32px)); max-height:70vh; border:1px solid var(--line); border-radius:16px; background:var(--card); color:var(--text); padding:20px; }
+    .online-dialog::backdrop { background:rgba(0,0,0,.62); }
+    .online-dialog-head { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:14px; }
+    .online-dialog-head h2 { font-size:18px; margin:0; }
+    .online-user-list { display:grid; gap:10px; max-height:48vh; overflow:auto; }
+    .online-user { display:flex; align-items:center; gap:10px; padding:10px; border:1px solid var(--line); border-radius:10px; }
+    .online-user img { width:34px; height:34px; border-radius:50%; object-fit:cover; }
+    .online-user-name { font-weight:700; }
+    .online-user-sub { color:var(--muted); font-size:11px; margin-top:2px; }
     button,.button { border:1px solid var(--line); color:var(--text); background:var(--card); border-radius:999px; padding:10px 14px; font-size:13px; cursor:pointer; text-decoration:none; display:inline-flex; align-items:center; justify-content:center; }
     .primary { background:var(--accent); color:var(--accent-text); border-color:var(--accent); font-weight:700; }
     .hero { padding:64px 0 42px; }
@@ -87,7 +97,12 @@
             <div><div class="game-name">ポーカー</div><div class="game-meta">TEXAS HOLD'EM</div><span class="status">ONLINE · NPC</span></div>
             <span class="arrow" aria-hidden="true">›</span>
           </a>
-          <a class="game" href="/videoslot" aria-label="ビデオスロットをプレイ">\n            <div class="game-icon" aria-hidden="true">🎰</div>\n            <div><div class="game-name">ビデオスロット</div><div class="game-meta">VIDEO SLOT</div><span class="status">5 REELS · 3 ROWS</span></div>\n            <span class="arrow" aria-hidden="true">›</span>\n          </a>\n          <a class="game" href="/roulette" aria-label="ルーレットをプレイ">
+          <a class="game" href="/videoslot" aria-label="ビデオスロットをプレイ">
+            <div class="game-icon" aria-hidden="true">🎰</div>
+            <div><div class="game-name">ビデオスロット</div><div class="game-meta">VIDEO SLOT</div><span class="status">5 REELS · 3 ROWS</span></div>
+            <span class="arrow" aria-hidden="true">›</span>
+          </a>
+          <a class="game" href="/roulette" aria-label="ルーレットをプレイ">
             <div class="game-icon" aria-hidden="true">◉</div>
             <div><div class="game-name">ルーレット</div><div class="game-meta">ROULETTE</div><span class="status">Discord連携必須</span></div>
             <span class="arrow" aria-hidden="true">›</span>

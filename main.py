@@ -6108,6 +6108,11 @@ def web_poker_page():
     return send_from_directory(str(WEB_DIR), "poker.html")
 
 
+@app.route("/videoslot")
+def web_videoslot_page():
+    return send_from_directory(str(WEB_DIR), "videoslot.html")
+
+
 @app.route("/plinko")
 def web_plinko_page():
     if not session.get("user"):

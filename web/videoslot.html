@@ -23,9 +23,9 @@ h1{text-align:center;font-size:clamp(25px,5vw,38px);margin:0 0 8px}.sub{text-ali
 .status{text-align:center;color:var(--muted);font-size:12px;margin-top:17px;min-height:18px}.free-count{text-align:center;color:#ffe28a;font-size:13px;font-weight:800;margin-top:9px;min-height:18px}
 @media(max-width:430px){.wrap{width:calc(100% - 18px)}.machine{padding:9px;border-radius:16px}.reels{gap:4px;padding:6px}.reel{gap:0;border-radius:6px}.cell{border-radius:0}.cell.seven{-webkit-text-stroke:1.5px #050505;text-shadow:1px 2px #050505,2px 3px #050505}}
 
-.symbol-image{display:block;width:100%;height:100%;object-fit:contain;object-position:center;image-rendering:auto;}
+.symbol-image{display:block;width:100%;height:100%;min-width:0;min-height:0;background-image:url('/slot_symbols.webp?v=6');background-repeat:no-repeat;background-size:400% 200%;background-color:transparent;background-position-y:center;image-rendering:auto;}
 .cell.chigyu{position:relative;isolation:isolate;padding:0;background:radial-gradient(ellipse at 50% 42%,#51228b 0%,#210d4c 68%,#090512 100%);border:3px solid #ffd85c;outline:1px solid #fff1a5;outline-offset:-6px;box-shadow:inset 0 0 18px #ffdc68,0 0 10px #ffd85c,0 0 22px #b76cff;}
-.cell.chigyu .symbol-image{position:absolute;inset:2px 2px 17px;width:calc(100% - 4px);height:calc(100% - 20px);object-fit:contain;filter:drop-shadow(0 0 5px #fff4b0) drop-shadow(0 0 9px #ffcf40);}
+.cell.chigyu .symbol-image{position:absolute;inset:2px 2px 17px;width:calc(100% - 4px);height:calc(100% - 20px);background-image:url('/rare_chigyu.webp?v=6')!important;background-size:contain!important;background-position:center!important;background-repeat:no-repeat!important;}
 .cell.chigyu::before{content:"✦  ✧  ✦";position:absolute;z-index:2;top:2px;left:0;right:0;text-align:center;color:#fff5b8;font-size:clamp(9px,2.5vw,16px);letter-spacing:.12em;text-shadow:0 0 5px #ffcf40,0 0 12px #fff;}
 .cell.chigyu::after{content:"SCATTER";position:absolute;z-index:3;left:2px;right:2px;bottom:2px;padding:2px 0;background:linear-gradient(90deg,#4a1700,#b87812,#4a1700);border-top:1px solid #fff0a0;border-bottom:1px solid #ffe07a;color:#fff6c7;text-align:center;font-family:Georgia,serif;font-size:clamp(8px,2.2vw,14px);font-weight:1000;letter-spacing:.08em;text-shadow:0 1px 2px #481600,0 0 7px #fff0a0;pointer-events:none;}
 .reel-strip{position:absolute;inset:0;display:flex;flex-direction:column;height:600%;will-change:transform;}
@@ -72,17 +72,16 @@ h1{text-align:center;font-size:clamp(25px,5vw,38px);margin:0 0 8px}.sub{text-ali
 (()=>{
 const symbols=['S1','S2','S3','S4','S5','S7','S8'];
 const rareSymbol='RARE_CHIGYU_TRIO';
-const imageFiles={S1:1,S2:2,S3:3,S4:4,S5:5,S6:6,S7:7,S8:8};
 const reels=[...document.querySelectorAll('.reel')],button=document.getElementById('spin'),status=document.getElementById('status'),freeCountEl=document.getElementById('freeCount'),machine=document.getElementById('machine'),shutter=document.getElementById('shutter'),shutterMessage=document.getElementById('shutterMessage');
 let freeGames=0,activeFreeSpin=false;
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 function pick(){return symbols[Math.floor(Math.random()*symbols.length)]}
 function paint(cell,s){
  cell.className='cell'+(s===rareSymbol?' chigyu':'');
- const img=document.createElement('img');
- img.className='symbol-image';
- img.alt=s===rareSymbol?'レアチー牛トリオ':'チー牛スロットシンボル';
- img.src=s===rareSymbol?'/slot_symbol_6.webp?v=6':('/slot_symbol_'+imageFiles[s]+'.webp?v=6');
+ const img=document.createElement('span');
+ img.className='symbol-image'+(s===rareSymbol?' sym-6':' sym-'+Number(s.slice(1)));
+ img.setAttribute('role','img');
+ img.setAttribute('aria-label',s===rareSymbol?'レアチー牛トリオ':'チー牛シンボル');
  cell.replaceChildren(img);
 }
 function draw(reel){reel.querySelectorAll('.cell').forEach(cell=>paint(cell,pick()))}

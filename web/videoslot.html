@@ -49,12 +49,12 @@ h1{text-align:center;font-size:clamp(25px,5vw,38px);margin:0 0 8px}.sub{text-ali
 .machine{position:relative;}
 .shutter{position:absolute;inset:0;z-index:20;overflow:hidden;border-radius:inherit;visibility:hidden;pointer-events:none;}
 .shutter.active{visibility:visible;}
-.shutter-panel{position:absolute;top:0;bottom:0;width:62%;background:linear-gradient(145deg,#25252b 0%,#09090d 48%,#303039 100%);box-shadow:inset 0 0 32px #000,0 0 24px #000;transition:transform .72s cubic-bezier(.7,0,.2,1);}
+.shutter-panel{position:absolute;top:0;bottom:0;width:62%;background:linear-gradient(145deg,#25252b 0%,#09090d 48%,#303039 100%);box-shadow:inset 0 0 32px #000,0 0 24px #000;transition:transform 1.8s cubic-bezier(.7,0,.2,1);}
 .shutter-panel.left{left:0;clip-path:polygon(0 0,100% 0,76% 100%,0 100%);}
 .shutter-panel.right{right:0;clip-path:polygon(0 0,100% 0,100% 100%,24% 100%);}
 .shutter.open .shutter-panel.left{transform:translateX(-115%);}
 .shutter.open .shutter-panel.right{transform:translateX(115%);}
-.shutter-message{position:absolute;left:5%;right:5%;top:50%;transform:translateY(-50%) skew(-9deg);text-align:center;color:#fff;font-size:clamp(22px,6vw,44px);font-weight:1000;letter-spacing:.035em;line-height:1.18;text-shadow:3px 4px 0 #000,0 0 14px #fff;opacity:0;transition:opacity .2s .12s;}
+.shutter-message{position:absolute;left:5%;right:5%;top:50%;transform:translateY(-50%) skew(-9deg);text-align:center;color:#fff;font-size:clamp(22px,6vw,44px);font-weight:1000;letter-spacing:.035em;line-height:1.18;text-shadow:3px 4px 0 #000,0 0 14px #fff;opacity:0;transition:opacity .45s .35s;}
 .shutter.active .shutter-message{opacity:1;}
 .shutter-message span{display:inline-block;padding:13px 18px;background:linear-gradient(110deg,#08080cdd,#282832ee,#08080cdd);border:1px solid #ffffff55;box-shadow:0 8px 30px #000;clip-path:polygon(5% 0,100% 0,95% 100%,0 100%);}
 </style></head>
@@ -93,10 +93,10 @@ async function shutterTransition(message,onClosed){
  shutterMessage.innerHTML='<span>'+message+'</span>';
  shutter.classList.remove('open');
  shutter.classList.add('active');
- await wait(1050);
+ await wait(2600);
  if(onClosed)onClosed();
  shutter.classList.add('open');
- await wait(780);
+ await wait(2100);
  shutter.classList.remove('active','open');
 }
 function updateFreeGames(){

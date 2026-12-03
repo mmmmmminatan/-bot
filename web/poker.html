@@ -34,9 +34,17 @@ h1{font-size:clamp(25px,5vw,38px);margin:26px 0 6px}.sub{color:var(--muted);font
 <div class="seat you"><div class="avatar">🙂</div><div class="name">YOU · YOUR SEAT</div><div class="stack">1,000 SCORE</div><div class="cards">K♠　Q♥</div></div>
 </div>
 </section>
-<div class="actions"><button class="action fold" disabled>FOLD</button><button class="action" disabled>CHECK</button><button class="action" disabled>CALL</button><button class="action raise" disabled>RAISE</button></div>
-<div class="note" id="modeNote">画面デザインのプレビュー · ゲーム処理はこれから実装</div>
+<div style="display:flex;gap:10px;justify-content:center;margin-top:16px"><button id="playBtn" class="action raise" style="padding:15px 30px;font-size:15px">▶ 遊ぶ</button><button id="cancelBtn" class="action" style="display:none">キャンセル</button></div>
+<div class="note" id="modeNote">「遊ぶ」を押すと対戦相手を探すよ。10秒以内に相手が見つからなければNPCと対戦！</div>
+<div class="actions" id="gameActions" style="display:none"><button class="action fold">FOLD</button><button class="action">CHECK</button><button class="action">CALL</button><button class="action raise">RAISE</button></div>
 </main></div>
 <script>
-document.querySelectorAll('.mode').forEach(button=>button.addEventListener('click',()=>{document.querySelectorAll('.mode').forEach(x=>x.classList.toggle('active',x===button));document.getElementById('modeNote').textContent=button.dataset.mode==='npc'?'NPC対戦モードの画面プレビュー · ゲーム処理はこれから実装':'オンライン対戦モードの画面プレビュー · ゲーム処理はこれから実装'}));
+let selectedMode="online", csrfToken="", polling=false;
+const note=document.getElementById("modeNote"), playBtn=document.getElementById("playBtn"), cancelBtn=document.getElementById("cancelBtn");
+document.querySelectorAll(".mode").forEach(button=>button.addEventListener("click",()=>{if(polling)return;selectedMode=button.dataset.mode;document.querySelectorAll(".mode").forEach(x=>x.classList.toggle("active",x===button));note.textContent=selectedMode==="npc"?"NPC対戦を開始できるよ。":"「遊ぶ」を押すと対戦相手を探すよ。10秒以内に相手が見つからなければNPCと対戦！";}));
+async function api(url, options={}){const response=await fetch(url,{credentials:"same-origin",...options});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.message||data.error||"通信に失敗したよ");return data;}
+async function begin(){playBtn.disabled=true;polling=true;cancelBtn.style.display="inline-block";try{const me=await api("/api/me");if(!me.authenticated){location.href="/login";return;}csrfToken=me.csrf_token||"";if(!csrfToken)throw new Error("ログイン情報を確認できなかったよ。再ログインしてね。");if(selectedMode==="npc"){showTable("npc");return;}const joined=await api("/api/poker/join",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":csrfToken},body:"{}"});if(joined.state==="matched"){showTable("human");return;}note.textContent="対戦相手を検索中…（最大10秒）";for(let i=0;i<13;i++){await new Promise(resolve=>setTimeout(resolve,1000));const state=await api("/api/poker/status");if(state.state==="matched"){showTable("human");return;}if(state.state==="npc"){showTable("npc");return;}}showTable("npc");}catch(error){note.textContent=error.message;playBtn.disabled=false;cancelBtn.style.display="none";polling=false;}}
+function showTable(type){polling=false;cancelBtn.style.display="none";playBtn.style.display="none";document.querySelectorAll(".mode").forEach(x=>x.disabled=true);document.getElementById("gameActions").style.display="grid";if(type==="npc"){note.textContent="🤖 対戦相手が見つからなかったので、NPC5人と対戦開始！";}else{note.textContent="🌐 プレイヤーが見つかったよ！オンライン対戦テーブルに参加中。";const npc=document.querySelector(".seat .name");if(npc){npc.textContent="PLAYER 2";npc.parentElement.querySelector(".avatar").textContent="🙂";}}}
+cancelBtn.addEventListener("click",async()=>{try{await api("/api/poker/leave",{method:"POST",headers:{"X-CSRF-Token":csrfToken}});}catch(e){}polling=false;cancelBtn.style.display="none";playBtn.disabled=false;note.textContent="マッチングをキャンセルしたよ。";});
+playBtn.addEventListener("click",begin);
 </script></body></html>

@@ -235,7 +235,7 @@ function makeResult(){
  const board=Array.from({length:5},()=>Array.from({length:3},pick));
  let placed=0,perReel=Array(5).fill(0);
  for(let col=0;col<5;col++)for(let row=0;row<3;row++){
-  if(placed>=3||perReel[col]>=1)continue;
+  if(placed>=5||perReel[col]>=1)continue;
   if(Math.random()<0.1){board[col][row]=rareSymbol;perReel[col]++;placed++}
  }
  return board;
@@ -369,12 +369,12 @@ button.addEventListener('click',async()=>{
  lastWin=totalMultiplier*BET_AMOUNT;
  winValue.textContent=lastWin.toLocaleString('ja-JP');
  if(!isFreeSpin){
-  const awarded=rareCount>=3?1:0;
+  const awarded=rareCount>=3?rareCount:0;
   reels.forEach(lane=>lane.classList.remove('next-highlight'));
   status.textContent=paylineHits.length
-   ? '🎯 '+paylineHits.length+'ライン的中（'+paylineHits.map(hit=>hit.line).join(',')+'）／配当倍率 ×'+totalMultiplier+(awarded?' ＋ FREE GAME獲得！':'')
-   : (awarded?'✨ レアトリオ3個！FREE GAME獲得！':(rareCount?'レアトリオ '+rareCount+'個':'停止しました'));
-  if(awarded){sound('award');await shutterTransition('YOU WON 5 FREE GAMES!!',()=>{freeGames+=5;updateFreeGames()});}
+   ? '🎯 '+paylineHits.length+'ライン的中（'+paylineHits.map(hit=>hit.line).join(',')+'）／配当倍率 ×'+totalMultiplier+(awarded?' ＋ FREE GAME '+awarded+'回獲得！':'')
+   : (awarded?'✨ トリオ '+rareCount+'個！FREE GAME '+awarded+'回獲得！':(rareCount?'レアトリオ '+rareCount+'個':'停止しました'));
+  if(awarded){sound('award');await shutterTransition('YOU WON '+awarded+' FREE GAMES!!',()=>{freeGames+=awarded;updateFreeGames()});}
  }else{
   status.textContent=paylineHits.length
    ? '🎯 '+paylineHits.length+'ライン的中（'+paylineHits.map(hit=>hit.line).join(',')+'）／配当倍率 ×'+totalMultiplier

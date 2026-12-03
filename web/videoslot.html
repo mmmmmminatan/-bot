@@ -26,10 +26,10 @@ h1{text-align:center;font-size:clamp(25px,5vw,38px);margin:0 0 8px}.sub{text-ali
 .symbol-image{display:block;width:100%;height:100%;background-image:url('/slot_symbols.webp');background-repeat:no-repeat;background-size:400% 200%;background-position:center;}
 .sym-1{background-position:0% 0%}.sym-2{background-position:33.333% 0%}.sym-3{background-position:66.666% 0%}.sym-4{background-position:100% 0%}.sym-5{background-position:0% 100%}.sym-6{background-position:33.333% 100%}.sym-7{background-position:66.666% 100%}.sym-8{background-position:100% 100%}
 /* Rare Chigyu trio uses the sixth image in the symbol sheet. */
-.cell.chigyu{position:relative;isolation:isolate;padding:0;background:#210d4c;border:2px solid #e4b83f;box-shadow:inset 0 0 12px #ffdc68,0 0 10px #ffd85c;animation:chigyuFlip 1.15s cubic-bezier(.2,.75,.25,1) both;}
-.cell.chigyu img{display:block;width:100%;height:100%;object-fit:cover;position:absolute;inset:0;z-index:0;}
-.cell.chigyu .fallback{position:absolute;inset:0;display:grid;place-items:center;font-size:clamp(25px,7vw,58px);}
-.cell.chigyu::after{content:"✦ ✧ ✦";position:absolute;inset:0;display:grid;place-items:center;color:#fff4a8;font-size:clamp(12px,2.4vw,20px);letter-spacing:.35em;text-shadow:0 0 5px #e6a900,0 0 12px #ffdc45;pointer-events:none;animation:chigyuSpark .8s ease-in-out infinite alternate;}
+.cell.chigyu{position:relative;isolation:isolate;padding:0;background:radial-gradient(ellipse at 50% 42%,#51228b 0%,#210d4c 68%,#090512 100%);border:3px solid #ffd85c;outline:1px solid #fff1a5;outline-offset:-6px;box-shadow:inset 0 0 18px #ffdc68,0 0 10px #ffd85c,0 0 22px #b76cff;animation:chigyuFlip 1.15s cubic-bezier(.2,.75,.25,1) both;}
+.cell.chigyu .symbol-image{position:absolute;inset:3px 2px 17px;width:auto;height:auto;filter:drop-shadow(0 0 5px #fff4b0) drop-shadow(0 0 9px #ffcf40);}
+.cell.chigyu::before{content:"✦  ✧  ✦";position:absolute;z-index:2;top:2px;left:0;right:0;text-align:center;color:#fff5b8;font-size:clamp(9px,2.5vw,16px);letter-spacing:.12em;text-shadow:0 0 5px #ffcf40,0 0 12px #fff;}
+.cell.chigyu::after{content:"SCATTER";position:absolute;z-index:3;left:2px;right:2px;bottom:2px;padding:2px 0;background:linear-gradient(90deg,#4a1700,#b87812,#4a1700);border-top:1px solid #fff0a0;border-bottom:1px solid #ffe07a;color:#fff6c7;text-align:center;font-family:Georgia,serif;font-size:clamp(8px,2.2vw,14px);font-weight:1000;letter-spacing:.08em;text-shadow:0 1px 2px #481600,0 0 7px #fff0a0;pointer-events:none;animation:chigyuSpark .8s ease-in-out infinite alternate;}
 @keyframes chigyuFlip{0%{transform:perspective(420px) rotateY(0) scale(.72);filter:brightness(1)}45%{transform:perspective(420px) rotateY(180deg) scale(1.12);filter:brightness(1.7)}100%{transform:perspective(420px) rotateY(360deg) scale(1);filter:brightness(1.15)}}
 @keyframes chigyuSpark{from{opacity:.2;transform:scale(.7) rotate(-12deg)}to{opacity:1;transform:scale(1.18) rotate(12deg)}}
 

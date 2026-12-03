@@ -23,7 +23,7 @@ h1{text-align:center;font-size:clamp(25px,5vw,38px);margin:0 0 8px}.sub{text-ali
 .status{text-align:center;color:var(--muted);font-size:12px;margin-top:17px;min-height:18px}.free-count{text-align:center;color:#ffe28a;font-size:13px;font-weight:800;margin-top:9px;min-height:18px}
 @media(max-width:430px){.wrap{width:calc(100% - 18px)}.machine{padding:9px;border-radius:16px}.reels{gap:4px;padding:6px}.reel{gap:0;border-radius:6px}.cell{border-radius:0}.cell.seven{-webkit-text-stroke:1.5px #050505;text-shadow:1px 2px #050505,2px 3px #050505}}
 
-.symbol-image{display:block;width:100%;height:100%;background-image:url('/slot_symbols.webp');background-repeat:no-repeat;background-size:400% 200%;background-position:center;}
+.symbol-image{display:block;width:100%;height:100%;background-image:url('/slot_symbols.webp?v=2');background-repeat:no-repeat;background-size:400% 200%;background-color:#fff;background-position:center;}
 .sym-1{background-position:0% 0%}.sym-2{background-position:33.333% 0%}.sym-3{background-position:66.666% 0%}.sym-4{background-position:100% 0%}.sym-5{background-position:0% 100%}.sym-6{background-position:33.333% 100%}.sym-7{background-position:66.666% 100%}.sym-8{background-position:100% 100%}
 /* Rare Chigyu trio uses the sixth image in the symbol sheet. */
 .cell.chigyu{position:relative;isolation:isolate;padding:0;background:radial-gradient(ellipse at 50% 42%,#51228b 0%,#210d4c 68%,#090512 100%);border:3px solid #ffd85c;outline:1px solid #fff1a5;outline-offset:-6px;box-shadow:inset 0 0 18px #ffdc68,0 0 10px #ffd85c,0 0 22px #b76cff;animation:chigyuFlip 1.15s cubic-bezier(.2,.75,.25,1) both;}
@@ -79,7 +79,7 @@ const reels=[...document.querySelectorAll('.reel')],button=document.getElementBy
 let freeGames=0,activeFreeSpin=false;
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 function pick(){return symbols[Math.floor(Math.random()*symbols.length)]}
-function paint(cell,s){cell.className='cell'+(s==='7'?' seven':'')+(s===rareSymbol?' chigyu':'');if(s==='7'){cell.textContent='7'}else{const n=s===rareSymbol?6:Number(s.slice(1));cell.innerHTML='<span class="symbol-image sym-'+n+'" aria-label="シンボル '+n+'"></span>'}}
+function paint(cell,s){cell.className='cell'+(s==='7'?' seven':'')+(s===rareSymbol?' chigyu':'');if(s==='7'){cell.textContent='7'}else{const n=s===rareSymbol?6:Number(s.slice(1));cell.innerHTML='<img class="symbol-image sym-'+n+'" src="/slot_symbols.webp?v=2" alt="チー牛シンボル '+n+'">'}}
 function draw(reel){reel.querySelectorAll('.cell').forEach(cell=>paint(cell,pick()))}
 function makeResult(){
  const board=Array.from({length:5},()=>Array.from({length:3},pick));

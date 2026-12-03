@@ -165,14 +165,15 @@ button.addEventListener('click',async()=>{
  const accelStart=performance.now();
  await new Promise(resolve=>{
   const accelerate=now=>{
-   const t=Math.min(1,(now-accelStart)/1300);
+   const t=Math.min(1,(now-accelStart)/2000);
    const rate=.65+2.15*(t*t*(3-2*t));
    loops.forEach(anim=>anim.updatePlaybackRate(rate));
    if(t<1)requestAnimationFrame(accelerate);else resolve();
   };
   requestAnimationFrame(accelerate);
  });
- // Stop one reel at a time. Each reel keeps moving until its own stop begins.
+ // Keep all reels spinning until the 2-second acceleration phase is complete,
+ // then stop each reel in 0.15 seconds, from left to right.
  for(let i=0;i<5;i++){
   const strip=strips[i],loop=loops[i];
   const y=currentTranslateY(strip);
@@ -181,12 +182,12 @@ button.addEventListener('click',async()=>{
   setStripResult(strip,result[i]);
   const stop=strip.animate(
    [{transform:'translateY('+y+'px)'},{transform:'translateY(0px)'}],
-   {duration:1650,easing:'cubic-bezier(.16,.72,.18,1)',fill:'forwards'}
+   {duration:150,easing:'cubic-bezier(.2,.8,.2,1)',fill:'forwards'}
   );
   status.textContent=(i+1)+' / 5 リール停止中';
   await stop.finished;
   strip.style.transform='translateY(0px)';
-  await wait(280);
+  if(i<4)await wait(150);
  }
  let rareCount=0;
  reels.forEach((reel,i)=>{

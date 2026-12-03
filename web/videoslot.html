@@ -360,7 +360,10 @@ button.addEventListener('click',async()=>{
  creditValue.textContent=Number(startData.balance).toLocaleString('ja-JP');
  activeFreeSpin=isFreeSpin;updateFreeGames(isFreeSpin);
  sound(isFreeSpin?'freeStart':'start');
- const result=startData.board;
+ const result=startData.board.map(lane=>lane.map(symbol=>{
+  if(!isFreeSpin&&symbol===cheeseSymbol)return pick();
+  return symbol;
+ }));
  spinningCheeseCells=cheeseCells.slice();
  const cheeseJpc=syncCheeseCollection(startData.cheese_cells);
  const strips=reels.map((reel,col)=>setFinalReel(reel,col));

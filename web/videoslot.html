@@ -36,8 +36,8 @@ h1{text-align:center;font-size:clamp(25px,5vw,38px);margin:0 0 8px}.sub{text-ali
 .cell.chigyu .symbol-image{position:absolute;inset:2px 2px 17px;width:calc(100% - 4px);height:calc(100% - 20px);background-image:url('/rare_chigyu.webp?v=6')!important;background-size:contain!important;background-position:center!important;background-repeat:no-repeat!important;}
 .cell.chigyu::before{content:"✦  ✧  ✦";position:absolute;z-index:2;top:2px;left:0;right:0;text-align:center;color:#fff5b8;font-size:clamp(9px,2.5vw,16px);letter-spacing:.12em;text-shadow:0 0 5px #ffcf40,0 0 12px #fff;}
 .cell.chigyu::after{content:"SCATTER";position:absolute;z-index:3;left:2px;right:2px;bottom:2px;padding:2px 0;background:linear-gradient(90deg,#4a1700,#b87812,#4a1700);border-top:1px solid #fff0a0;border-bottom:1px solid #ffe07a;color:#fff6c7;text-align:center;font-family:Georgia,serif;font-size:clamp(8px,2.2vw,14px);font-weight:1000;letter-spacing:.08em;text-shadow:0 1px 2px #481600,0 0 7px #fff0a0;pointer-events:none;}
-.reel-strip{position:absolute;inset:0;display:flex;flex-direction:column;height:600%;will-change:transform;}
-.reel-strip .cell{flex:0 0 calc(100% / 18);height:calc(100% / 18);width:100%;}
+.reel-strip{position:absolute;inset:0;display:flex;flex-direction:column;height:1000%;will-change:transform;}
+.reel-strip .cell{flex:0 0 calc(100% / 30);height:calc(100% / 30);width:100%;}
 /* Free-game board: a distinct premium gold/purple cabinet skin. */
 .machine.free-mode{position:relative;isolation:isolate;overflow:hidden;background:radial-gradient(ellipse at 50% 0%,#a56aff 0%,#56318c 27%,#25143f 62%,#100b20 100%);border:4px solid #ffe99a;box-shadow:0 0 0 3px #9c58ff,0 0 18px #ffe68c,0 0 42px #b56cff,0 18px 55px #000b,inset 0 0 38px #ffdf8a88;animation:freeCabinetPulse 1.8s ease-in-out infinite alternate;}
 .machine.free-mode::before{content:"✦　✧　✦　✧　✦　✧　✦";position:absolute;z-index:0;top:5px;left:0;right:0;text-align:center;color:#fff1b8;font-size:clamp(12px,3vw,20px);letter-spacing:.18em;text-shadow:0 0 8px #ffdf73,0 0 18px #d58aff;pointer-events:none;animation:freeSparkle 1s ease-in-out infinite alternate;}
@@ -117,11 +117,21 @@ function updateFreeGames(){
  freeCountEl.textContent=freeGames>0?('✨ FREE GAME — 残り '+freeGames+' 回 ✨'):'';
  button.textContent=freeGames>0?'FREE GAME':'回 す';
 }
+function symbolFromCell(cell){
+ if(cell.classList.contains('chigyu'))return rareSymbol;
+ const img=cell.querySelector('.symbol-image');
+ const match=img?.className.match(/\\bsym-(\\d+)\\b/);
+ return match?'S'+match[1]:'S1';
+}
 function setFinalReel(reel,finalSymbols){
+ const current=[...reel.querySelectorAll('.cell')].map(symbolFromCell);
  const strip=document.createElement('div');strip.className='reel-strip';
- const filler=Array.from({length:15},()=>pick());
- [...filler,...finalSymbols].forEach(s=>{const cell=document.createElement('div');paint(cell,s);strip.appendChild(cell)});
+ const travel=Array.from({length:24},()=>pick());
+ // Last three cells begin in the viewport; moving the strip downward reveals
+ // the stream above them, then the final three symbols settle into view.
+ [...finalSymbols,...travel,...current].forEach(s=>{const cell=document.createElement('div');paint(cell,s);strip.appendChild(cell)});
  reel.replaceChildren(strip);
+ strip.style.transform='translateY(-90%)';
  return strip;
 }
 function renderIdle(){
@@ -140,22 +150,23 @@ button.addEventListener('click',async()=>{
  status.textContent=isFreeSpin?'フリーゲーム回転中…':'回転中…';
  const result=makeResult();
  const strips=reels.map((reel,i)=>setFinalReel(reel,result[i]));
- // All reels accelerate smoothly together, then decelerate and stop from left to right.
+ // Start from the currently displayed symbols, accelerate downward together,
+ // then keep the reels moving while they decelerate and stop left-to-right.
  const accel=strips.map(strip=>strip.animate(
-  [{transform:'translateY(0)'},{transform:'translateY(-33.3333%)'}],
-  {duration:850,easing:'cubic-bezier(.58,0,.82,.38)',fill:'forwards'}
+  [{transform:'translateY(-90%)'},{transform:'translateY(-65%)'}],
+  {duration:900,easing:'cubic-bezier(.55,0,.85,.35)',fill:'forwards'}
  ));
  await Promise.all(accel.map(a=>a.finished));
  const stops=[];
  for(let i=0;i<5;i++){
   const strip=strips[i];
   const anim=strip.animate(
-   [{transform:'translateY(-33.3333%)'},{transform:'translateY(-83.3333%)'}],
-   {duration:1750,easing:'cubic-bezier(.12,.72,.18,1)',fill:'forwards'}
+   [{transform:'translateY(-65%)'},{transform:'translateY(0%)'}],
+   {duration:2100,easing:'cubic-bezier(.12,.72,.18,1)',fill:'forwards'}
   );
   stops.push(anim.finished);
   status.textContent=(i+1)+' / 5 リール停止中';
-  await wait(310);
+  await wait(330);
  }
  await Promise.all(stops);
  let rareCount=0;

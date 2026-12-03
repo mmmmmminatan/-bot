@@ -6025,14 +6025,15 @@ def web_videoslot_settle():
                     cursor.execute("SELECT free_games FROM web_videoslot_state WHERE user_id=%s", (user_id,))
                     state_row = cursor.fetchone()
                     free_games = int(state_row[0]) if state_row else 0
-        net_change = after - before - int(stake)
+        balance_before_spin = before + int(stake)
+        net_change = after - balance_before_spin
         record_coin({
             "type": "web_videoslot", "user_id": user_id, "stake": int(stake),
-            "payout": int(payout), "before": before, "after": after,
+            "payout": int(payout), "before": balance_before_spin, "after": after,
             "net_change": net_change, "rare_count": int(rare_count), "source": "web"
         })
         schedule_web_coin_log(
-            user, "ビデオスロット", "プレイ精算", net_change, before, after,
+            user, "ビデオスロット", "プレイ精算", net_change, balance_before_spin, after,
             f"BET: {int(stake):,} score / WIN: {int(payout):,} score / トリオ: {int(rare_count)}個"
         )
         return jsonify({"ok": True, "balance": after, "payout": int(payout),

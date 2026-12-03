@@ -32,12 +32,16 @@ h1{text-align:center;font-size:clamp(25px,5vw,38px);margin:0 0 8px}.sub{text-ali
 @keyframes chigyuSpark{from{opacity:.2;transform:scale(.7) rotate(-12deg)}to{opacity:1;transform:scale(1.18) rotate(12deg)}}
 
 /* Free-game board: a distinct premium gold/purple cabinet skin. */
-.machine.free-mode{background:radial-gradient(ellipse at 50% 0%,#6844a2 0%,#30204f 42%,#171322 100%);border:3px solid #f5d77a;box-shadow:0 0 0 3px #6e4a9c,0 0 28px #d7a9ff99,0 18px 55px #000b,inset 0 0 28px #ffdf8a55;}
-.machine.free-mode .reels{background:linear-gradient(135deg,#211239,#080611);border:2px solid #f5d77a;box-shadow:0 0 16px #e8bdff88,inset 0 0 18px #d6a8ff44;}
-.machine.free-mode .reel{background:linear-gradient(#fffdf2,#f3e8ff);box-shadow:inset 0 0 10px #e7c9ff,0 0 9px #f5d77a88;}
-.machine.free-mode .cell{background:linear-gradient(135deg,#fffdf7,#f1e7ff);border-bottom:1px solid #b99ad455;}
+.machine.free-mode{position:relative;isolation:isolate;overflow:hidden;background:radial-gradient(ellipse at 50% 0%,#a56aff 0%,#56318c 27%,#25143f 62%,#100b20 100%);border:4px solid #ffe99a;box-shadow:0 0 0 3px #9c58ff,0 0 18px #ffe68c,0 0 42px #b56cff,0 18px 55px #000b,inset 0 0 38px #ffdf8a88;animation:freeCabinetPulse 1.8s ease-in-out infinite alternate;}
+.machine.free-mode::before{content:"✦　✧　✦　✧　✦　✧　✦";position:absolute;z-index:0;top:5px;left:0;right:0;text-align:center;color:#fff1b8;font-size:clamp(12px,3vw,20px);letter-spacing:.18em;text-shadow:0 0 8px #ffdf73,0 0 18px #d58aff;pointer-events:none;animation:freeSparkle 1s ease-in-out infinite alternate;}
+.machine.free-mode>*{position:relative;z-index:1;}
+@keyframes freeCabinetPulse{from{box-shadow:0 0 0 3px #9c58ff,0 0 18px #ffe68c,0 0 38px #b56cff,0 18px 55px #000b,inset 0 0 38px #ffdf8a66}to{box-shadow:0 0 0 4px #c58aff,0 0 28px #fff0a6,0 0 60px #b56cff,0 18px 55px #000b,inset 0 0 48px #ffdf8aaa}}
+@keyframes freeSparkle{from{opacity:.45;transform:translateY(0)}to{opacity:1;transform:translateY(3px)}}
+.machine.free-mode .reels{background:linear-gradient(135deg,#120923,#32164f,#080611);border:3px solid #ffe99a;box-shadow:0 0 10px #fff0a6,0 0 26px #c47cff,inset 0 0 22px #d6a8ff88;}
+.machine.free-mode .reel{background:linear-gradient(145deg,#fff8d9,#ead4ff 48%,#fff2c4);border:2px solid #ffe99a;box-shadow:inset 0 0 16px #fff,0 0 14px #ffe58a,0 0 24px #bd7cff;}
+.machine.free-mode .cell{background:linear-gradient(135deg,#fffdf7,#f1e7ff 55%,#fff1c4);border-bottom:1px solid #d6b45c;box-shadow:inset 0 0 12px #fff8d9;}
 .machine.free-mode .cell.chigyu{background:linear-gradient(135deg,#fff0a8,#e7c5ff);border:3px solid #ffe58a;box-shadow:inset 0 0 15px #fff3b0,0 0 18px #ffdb70;}
-.machine.free-mode .spin{background:linear-gradient(#ffe69a,#d99a24);color:#38204f;box-shadow:0 5px 0 #855313,0 0 22px #ffdc78aa;}
+.machine.free-mode .spin{background:linear-gradient(180deg,#fff5bd 0%,#ffd65c 42%,#d99016 100%);color:#38204f;border:2px solid #fff0a6;box-shadow:0 6px 0 #855313,0 0 16px #fff0a6,0 0 34px #ffbf37;}
 .machine.free-mode .status,.machine.free-mode .free-count{color:#ffe7a0;text-shadow:0 0 8px #ffdf85;}
 .machine.free-mode .free-count{font-size:16px;letter-spacing:.06em;}
 </style></head>
@@ -56,7 +60,7 @@ h1{text-align:center;font-size:clamp(25px,5vw,38px);margin:0 0 8px}.sub{text-ali
 const symbols=['🔮','💎','🪩','💝','🌐','7'];
 const rareSymbol='💠';
 const reels=[...document.querySelectorAll('.reel')],button=document.getElementById('spin'),status=document.getElementById('status'),freeCountEl=document.getElementById('freeCount'),machine=document.getElementById('machine');
-let freeGames=0;
+let freeGames=0,activeFreeSpin=false;
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 function pick(){return symbols[Math.floor(Math.random()*symbols.length)]}
 function paint(cell,s){cell.className='cell'+(s==='7'?' seven':'')+(s===rareSymbol?' chigyu':'');cell.textContent=s}
@@ -72,14 +76,14 @@ function makeResult(){
  return board;
 }
 function updateFreeGames(){
- machine.classList.toggle('free-mode',freeGames>0);
+ machine.classList.toggle('free-mode',freeGames>0||activeFreeSpin);
  freeCountEl.textContent=freeGames>0?('✨ FREE GAME — 残り '+freeGames+' 回 ✨'):'';
  button.textContent=freeGames>0?'FREE GAME':'回 す';
 }
 reels.forEach(draw);updateFreeGames();
 button.addEventListener('click',async()=>{
  if(button.disabled)return;
- const isFreeSpin=freeGames>0;if(isFreeSpin)freeGames--;updateFreeGames();
+ const isFreeSpin=freeGames>0;if(isFreeSpin)freeGames--;activeFreeSpin=isFreeSpin;updateFreeGames();
  button.disabled=true;status.textContent=isFreeSpin?'フリーゲーム回転中…':'回転中…';
  reels.forEach(reel=>reel.classList.add('spinning'));
  const cycling=setInterval(()=>reels.forEach(draw),55);
@@ -102,6 +106,7 @@ button.addEventListener('click',async()=>{
  }else{
   status.textContent=rareCount?('✨ フリーゲーム中！レア💠 '+rareCount+'体 出現！'):'フリーゲーム終了！';
  }
+ activeFreeSpin=false;
  updateFreeGames();
  button.disabled=false;
 });

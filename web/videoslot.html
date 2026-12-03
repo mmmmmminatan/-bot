@@ -148,7 +148,7 @@ function tryCollectCheese(){
 const paylineOverlay=document.getElementById('paylineOverlay');
 const creditValue=document.getElementById('creditValue'),winValue=document.getElementById('winValue'),betValue=document.getElementById('betValue');
 const BET_AMOUNT=250;
-let lastWin=0,winTypingToken=0;
+let lastWin=0,winTypingToken=0,webCsrfToken='';
 betValue.textContent=BET_AMOUNT.toLocaleString('ja-JP');
 winValue.textContent='0';
 async function refreshBalance(){
@@ -156,8 +156,11 @@ async function refreshBalance(){
   const response=await fetch('/api/me',{credentials:'same-origin',cache:'no-store'});
   const data=await response.json();
   if(response.ok&&data.authenticated&&Number.isFinite(Number(data.balance))){
+   webCsrfToken=data.csrf_token||webCsrfToken;
+   if(Number.isInteger(Number(data.slot_free_games)))freeGames=Number(data.slot_free_games);
    creditValue.textContent=Number(data.balance).toLocaleString('ja-JP');
    creditValue.title='Discord連携アカウントの現在のゲーム内スコア';
+   updateFreeGames();
   }else{
    creditValue.textContent='LOGIN';
    creditValue.title='残高を見るにはDiscord連携でログインしてください';
@@ -343,12 +346,23 @@ button.addEventListener('click',async()=>{
  initAudio();sound('tap');clearPaylines();
  lastWin=0;startGoodLuckTyping();
  const isFreeSpin=freeGames>0;
- if(isFreeSpin)freeGames--;
- activeFreeSpin=isFreeSpin;updateFreeGames();
  button.disabled=true;
  status.textContent=isFreeSpin?'フリーゲーム回転中…':'回転中…';
+ let startData;
+ try{
+  const startResponse=await fetch('/api/videoslot/start',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':webCsrfToken},body:JSON.stringify({stake:BET_AMOUNT,free_spin:isFreeSpin})});
+  startData=await startResponse.json();
+  if(!startResponse.ok)throw new Error(startData.message||'スコアの精算を開始できませんでした。');
+ }catch(error){
+  stopGoodLuckTyping();status.textContent=error.message||'ログイン状態を確認してね。';
+  button.disabled=false;await refreshBalance();return;
+ }
+ const pendingToken=startData.token;
+ freeGames=Number(startData.free_games||0);
+ creditValue.textContent=Number(startData.balance).toLocaleString('ja-JP');
+ activeFreeSpin=isFreeSpin;updateFreeGames();
  sound(isFreeSpin?'freeStart':'start');
- const result=makeResult();
+ const result=startData.board;
  const strips=reels.map(reel=>setFinalReel(reel));
  // Run an actually continuous downward loop. Gradually raise its playback speed.
  const loops=strips.map(strip=>strip.animate(
@@ -417,17 +431,27 @@ button.addEventListener('click',async()=>{
  const paylineHits=evaluatePaylines(result);
  showPaylines(paylineHits);
  const totalMultiplier=paylineHits.reduce((sum,hit)=>sum+hit.multiplier,0);
- lastWin=totalMultiplier*BET_AMOUNT;
+ let settlement;
+ try{
+  const settleResponse=await fetch('/api/videoslot/settle',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':webCsrfToken},body:JSON.stringify({token:pendingToken})});
+  settlement=await settleResponse.json();
+  if(!settleResponse.ok)throw new Error(settlement.message||'WINの反映に失敗しました。ページを再読み込みして残高を確認してね。');
+ }catch(error){
+  stopGoodLuckTyping();status.textContent=error.message||'精算に失敗しました。';
+  button.disabled=false;await refreshBalance();return;
+ }
+ freeGames=Number(settlement.free_games||0);
+ lastWin=Number(settlement.payout||0);
  stopGoodLuckTyping();
  winValue.textContent=lastWin.toLocaleString('ja-JP');
- refreshBalance();
+ creditValue.textContent=Number(settlement.balance).toLocaleString('ja-JP');
  if(!isFreeSpin){
-  const awarded=rareCount>=3?rareCount:0;
+  const awarded=Number(startData.free_games_awarded||0);
   reels.forEach(lane=>lane.classList.remove('next-highlight'));
   status.textContent=paylineHits.length
    ? '🎯 '+paylineHits.length+'ライン的中（'+paylineHits.map(hit=>hit.line).join(',')+'）／配当倍率 ×'+totalMultiplier+(awarded?' ＋ FREE GAME '+awarded+'回獲得！':'')
    : (awarded?'✨ トリオ '+rareCount+'個！FREE GAME '+awarded+'回獲得！':(rareCount?'レアトリオ '+rareCount+'個':'停止しました'));
-  if(awarded){sound('award');await shutterTransition('YOU WON '+awarded+' FREE GAMES!!',()=>{freeGames+=awarded;updateFreeGames()});}
+  if(awarded){sound('award');await shutterTransition('YOU WON '+awarded+' FREE GAMES!!',()=>{updateFreeGames()});}
  }else{
   status.textContent=paylineHits.length
    ? '🎯 '+paylineHits.length+'ライン的中（'+paylineHits.map(hit=>hit.line).join(',')+'）／配当倍率 ×'+totalMultiplier

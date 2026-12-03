@@ -6113,6 +6113,14 @@ def web_videoslot_page():
     return send_from_directory(str(WEB_DIR), "videoslot.html")
 
 
+@app.route("/slot_symbols.webp")
+@app.route("/rare_chigyu.webp")
+@app.route("/chigyu.webp")
+def web_videoslot_asset():
+    from flask import request
+    return send_from_directory(str(WEB_DIR), request.path.lstrip("/"))
+
+
 @app.route("/plinko")
 def web_plinko_page():
     if not session.get("user"):

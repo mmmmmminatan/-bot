@@ -20,7 +20,8 @@ h1{text-align:center;font-size:clamp(25px,5vw,38px);margin:0 0 8px}.sub{text-ali
 .reel.spinning .cell{animation:none;transform:none;filter:none;}
 @keyframes reelTravel{0%{transform:translateY(-3px)}50%{transform:translateY(3px)}100%{transform:translateY(-3px)}}
 .controls{display:flex;justify-content:center;margin-top:22px}.spin{min-width:190px;padding:15px 34px;border:0;border-radius:999px;background:linear-gradient(#ff394d,#c90018);color:white;font-size:19px;font-weight:900;letter-spacing:.08em;box-shadow:0 5px 0 #76000e,0 9px 22px #0008;cursor:pointer}.spin:active{transform:translateY(3px);box-shadow:0 2px 0 #76000e}.spin:disabled{opacity:.55;cursor:wait}
-.status{text-align:center;color:var(--muted);font-size:12px;margin-top:17px;min-height:18px}.free-count{text-align:center;color:#ffe28a;font-size:13px;font-weight:800;margin-top:9px;min-height:18px}
+.status{text-align:center;color:var(--muted);font-size:12px;margin-top:17px;min-height:18px}
+.sound-controls{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:14px;color:#bbb;font-size:12px}.sound-toggle{border:1px solid #666;border-radius:99px;background:#242424;color:#fff;padding:7px 12px;font-weight:800;cursor:pointer}.sound-controls input{width:110px;accent-color:#ff394d}.free-count{text-align:center;color:#ffe28a;font-size:13px;font-weight:800;margin-top:9px;min-height:18px}
 @media(max-width:430px){.wrap{width:calc(100% - 18px)}.machine{padding:9px;border-radius:16px}.reels{gap:4px;padding:6px}.reel{gap:0;border-radius:6px}.cell{border-radius:0}.cell.seven{-webkit-text-stroke:1.5px #050505;text-shadow:1px 2px #050505,2px 3px #050505}}
 
 .symbol-image{display:block;width:100%;height:100%;min-width:0;min-height:0;background-image:url('/slot_symbols.webp?v=6');background-repeat:no-repeat;background-size:400% 200%;background-color:transparent;background-position-y:center;image-rendering:auto;}
@@ -81,6 +82,7 @@ h1{text-align:center;font-size:clamp(25px,5vw,38px);margin:0 0 8px}.sub{text-ali
 </div>
 <div class="controls"><button class="spin" id="spin">回 す</button></div>
 <div class="status" id="status" aria-live="polite">ボタンを押してスタート</div><div class="free-count" id="freeCount" aria-live="polite"></div>
+<div class="sound-controls" aria-label="音量設定"><button type="button" class="sound-toggle" id="soundToggle" aria-pressed="true">🔊 音 ON</button><label for="soundVolume">音量</label><input id="soundVolume" type="range" min="0" max="100" value="55"></div>
 </section></main>
 <script>
 (()=>{
@@ -88,6 +90,48 @@ const symbols=['S1','S2','S3','S4','S5','S8'];
 const rareSymbol='RARE_CHIGYU_TRIO';
 const reels=[...document.querySelectorAll('.reel')],button=document.getElementById('spin'),status=document.getElementById('status'),freeCountEl=document.getElementById('freeCount'),machine=document.getElementById('machine'),shutter=document.getElementById('shutter'),shutterMessage=document.getElementById('shutterMessage');
 let freeGames=0,activeFreeSpin=false;
+const soundToggle=document.getElementById('soundToggle'),soundVolume=document.getElementById('soundVolume');
+let audioCtx=null,soundEnabled=true,masterGain=null;
+function initAudio(){
+ if(!audioCtx){const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return null;audioCtx=new AC();masterGain=audioCtx.createGain();masterGain.gain.value=Number(soundVolume.value)/100;masterGain.connect(audioCtx.destination);}
+ if(audioCtx.state==='suspended')audioCtx.resume();
+ return audioCtx;
+}
+function setSoundEnabled(on){soundEnabled=on;soundToggle.textContent=on?'🔊 音 ON':'🔇 音 OFF';soundToggle.setAttribute('aria-pressed',String(on));if(masterGain)masterGain.gain.setTargetAtTime(on?Number(soundVolume.value)/100:0,audioCtx.currentTime,.025);}
+soundToggle.addEventListener('click',()=>{initAudio();setSoundEnabled(!soundEnabled);});
+soundVolume.addEventListener('input',()=>{if(masterGain)masterGain.gain.setTargetAtTime(soundEnabled?Number(soundVolume.value)/100:0,audioCtx.currentTime,.025);});
+function playTone(freq,duration=.12,wave='sine',gain=.18,endFreq=null,delay=0){
+ const ctx=initAudio();if(!ctx||!soundEnabled)return;
+ const t=ctx.currentTime+delay,osc=ctx.createOscillator(),amp=ctx.createGain();
+ osc.type=wave;osc.frequency.setValueAtTime(freq,t);
+ if(endFreq!==null)osc.frequency.exponentialRampToValueAtTime(Math.max(1,endFreq),t+duration);
+ amp.gain.setValueAtTime(.0001,t);amp.gain.exponentialRampToValueAtTime(Math.max(.0002,gain),t+.012);amp.gain.exponentialRampToValueAtTime(.0001,t+duration);
+ osc.connect(amp);amp.connect(masterGain);osc.start(t);osc.stop(t+duration+.02);
+}
+function playNoise(duration=.07,gain=.12,delay=0){
+ const ctx=initAudio();if(!ctx||!soundEnabled)return;
+ const length=Math.max(1,Math.floor(ctx.sampleRate*duration)),buffer=ctx.createBuffer(1,length,ctx.sampleRate),data=buffer.getChannelData(0);
+ for(let i=0;i<length;i++)data[i]=(Math.random()*2-1)*(1-i/length);
+ const src=ctx.createBufferSource(),amp=ctx.createGain(),t=ctx.currentTime+delay;
+ src.buffer=buffer;amp.gain.setValueAtTime(gain,t);amp.gain.exponentialRampToValueAtTime(.0001,t+duration);
+ src.connect(amp);amp.connect(masterGain);src.start(t);src.stop(t+duration);
+}
+function sound(name){
+ if(!soundEnabled)return;
+ switch(name){
+  case 'tap':playTone(1250,.055,'square',.07);break;
+  case 'start':playTone(115,.32,'sawtooth',.13,260);playNoise(.12,.045,.02);break;
+  case 'accel':playTone(240,1.8,'sawtooth',.075,1050);playTone(480,1.65,'triangle',.035,1450,.08);break;
+  case 'stop':playNoise(.055,.14);playTone(155,.095,'triangle',.16,85,.005);break;
+  case 'scatter1':playTone(880,.11,'sine',.14);playTone(1320,.15,'sine',.13, null,.1);break;
+  case 'scatter2':playTone(740,.12,'triangle',.15);playTone(990,.13,'triangle',.16,null,.12);playTone(1480,.2,'sine',.16,null,.25);break;
+  case 'tension':[560,680,820,1040].forEach((f,i)=>playTone(f,.12,'sine',.11,null,i*.15));break;
+  case 'jackpot':[784,988,1175,1568].forEach((f,i)=>playTone(f,.22,'sine',.17,null,i*.13));break;
+  case 'award':[523,659,784,1047].forEach((f,i)=>{playTone(f,.36,'triangle',.15,null,i*.17);playTone(f/2,.4,'sine',.075,null,i*.17);});break;
+  case 'freeStart':[440,660,880,1320].forEach((f,i)=>playTone(f,.22,'sine',.14,null,i*.13));break;
+  case 'freeEnd':[1047,784,587].forEach((f,i)=>playTone(f,.22,'triangle',.13,null,i*.18));break;
+ }
+}
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 function pick(){return symbols[Math.floor(Math.random()*symbols.length)]}
 function paint(cell,s){
@@ -156,11 +200,13 @@ function renderIdle(){
 renderIdle();updateFreeGames();
 button.addEventListener('click',async()=>{
  if(button.disabled)return;
+ initAudio();sound('tap');
  const isFreeSpin=freeGames>0;
  if(isFreeSpin)freeGames--;
  activeFreeSpin=isFreeSpin;updateFreeGames();
  button.disabled=true;
  status.textContent=isFreeSpin?'フリーゲーム回転中…':'回転中…';
+ sound(isFreeSpin?'freeStart':'start');
  const result=makeResult();
  const strips=reels.map(reel=>setFinalReel(reel));
  // Run an actually continuous downward loop. Gradually raise its playback speed.
@@ -168,6 +214,7 @@ button.addEventListener('click',async()=>{
   [{transform:'translateY(-90%)'},{transform:'translateY(0%)'}],
   {duration:1800,easing:'linear',iterations:Infinity}
  ));
+ sound('accel');
  const accelStart=performance.now();
  await new Promise(resolve=>{
   const accelerate=now=>{
@@ -191,10 +238,12 @@ button.addEventListener('click',async()=>{
    {duration:150,easing:'cubic-bezier(.2,.8,.2,1)',fill:'forwards'}
   );
   status.textContent=(i+1)+' / 5 リール停止中';
+  sound('stop');
   await stop.finished;
   strip.style.transform='translateY(0px)';
   if(!isFreeSpin){
    const revealedRare=result.slice(0,i+1).flat().filter(symbol=>symbol===rareSymbol).length;
+   if(revealedRare===1)sound('scatter1');else if(revealedRare===2){sound('scatter2');sound('tension');}else if(revealedRare>=3)sound('jackpot');
    reels.forEach((lane,index)=>lane.classList.toggle('next-highlight',revealedRare>=2&&index>i));
    if(revealedRare>=3){
     status.textContent='✨ FREE GAME 獲得！！';
@@ -215,10 +264,10 @@ button.addEventListener('click',async()=>{
   const awarded=rareCount>=3?1:0;
   reels.forEach(lane=>lane.classList.remove('next-highlight'));
   status.textContent=awarded?'✨ レアトリオ3個！FREE GAME獲得！':(rareCount?'レアトリオ '+rareCount+'個':'停止しました');
-  if(awarded)await shutterTransition('YOU WON 1 FREE GAME!!',()=>{freeGames+=1;updateFreeGames()});
+  if(awarded){sound('award');await shutterTransition('YOU WON 1 FREE GAME!!',()=>{freeGames+=1;updateFreeGames()});}
  }else{
   status.textContent=rareCount?('✨ フリーゲーム中！レアトリオ '+rareCount+'個 出現！'):'フリーゲーム終了！';
-  if(freeGames===0)await shutterTransition('FREE GAME COMPLETE',()=>{activeFreeSpin=false;updateFreeGames()});
+  if(freeGames===0){sound('freeEnd');await shutterTransition('FREE GAME COMPLETE',()=>{activeFreeSpin=false;updateFreeGames()});}
  }
  activeFreeSpin=false;updateFreeGames();button.disabled=false;
 });

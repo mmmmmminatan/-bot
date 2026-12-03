@@ -40,6 +40,9 @@ h1{text-align:center;font-size:clamp(25px,5vw,38px);margin:0 0 8px}.sub{text-ali
 .machine.near-miss .status{color:#ffe28a;text-shadow:0 0 8px #ffbf38,0 0 18px #ff8a00;font-weight:900;}
 @keyframes nearMissPulse{from{box-shadow:inset 0 0 18px #ffdc68,0 0 10px #ffd85c,0 0 22px #b76cff;transform:scale(1)}to{box-shadow:inset 0 0 28px #fff1a5,0 0 18px #fff0a0,0 0 34px #ff9d27;transform:scale(1.035)}}
 .reel-strip{position:absolute;inset:0;display:flex;flex-direction:column;height:1000%;will-change:transform;}
+.reel.next-highlight{outline:3px solid #ffe36a;outline-offset:2px;box-shadow:0 0 12px #ffe36a,0 0 26px #ff9d27,inset 0 0 16px #fff2a0;animation:laneFocus .55s ease-in-out infinite alternate;z-index:2;}
+@keyframes laneFocus{from{filter:brightness(1)}to{filter:brightness(1.5)}}
+
 .reel-strip .cell{flex:0 0 calc(100% / 30);height:calc(100% / 30);width:100%;}
 /* Free-game board: a distinct premium gold/purple cabinet skin. */
 .machine.free-mode{position:relative;isolation:isolate;overflow:hidden;background:radial-gradient(ellipse at 50% 0%,#a56aff 0%,#56318c 27%,#25143f 62%,#100b20 100%);border:4px solid #ffe99a;box-shadow:0 0 0 3px #9c58ff,0 0 18px #ffe68c,0 0 42px #b56cff,0 18px 55px #000b,inset 0 0 38px #ffdf8a88;animation:freeCabinetPulse 1.8s ease-in-out infinite alternate;}
@@ -100,7 +103,7 @@ function makeResult(){
  const board=Array.from({length:5},()=>Array.from({length:3},pick));
  let placed=0,perReel=Array(5).fill(0);
  for(let col=0;col<5;col++)for(let row=0;row<3;row++){
-  if(placed>=7||perReel[col]>=2)continue;
+  if(placed>=3||perReel[col]>=1)continue;
   if(Math.random()<0.1){board[col][row]=rareSymbol;perReel[col]++;placed++}
  }
  return board;
@@ -192,12 +195,13 @@ button.addEventListener('click',async()=>{
   strip.style.transform='translateY(0px)';
   if(!isFreeSpin){
    const revealedRare=result.slice(0,i+1).flat().filter(symbol=>symbol===rareSymbol).length;
-   if(revealedRare===3){
-    status.textContent='✨ あと1個でフリーゲーム！！';
-   }else if(revealedRare>=4){
-    status.textContent='✨ フリーゲーム獲得濃厚！';
+   reels.forEach((lane,index)=>lane.classList.toggle('next-highlight',revealedRare>=2&&index>i));
+   if(revealedRare>=3){
+    status.textContent='✨ FREE GAME 獲得！！';
+   }else if(revealedRare===2){
+    status.textContent='🔥 あと1個でFREE GAME！！残りのレーンに注目！';
    }else{
-    status.textContent='あと'+(4-revealedRare)+'個でフリーゲーム！';
+    status.textContent='あと'+(3-revealedRare)+'個でフリーゲーム！';
    }
   }
   if(i<4)await wait(150);
@@ -208,16 +212,10 @@ button.addEventListener('click',async()=>{
   result[i].forEach(s=>{const cell=document.createElement('div');paint(cell,s);reel.appendChild(cell);if(s===rareSymbol)rareCount++});
  });
  if(!isFreeSpin){
-  const awarded=rareCount>=7?3:rareCount===6?2:rareCount>=4?1:0;
-  if(rareCount===3){
-   machine.classList.add('near-miss');
-   status.textContent='惜しい！！あと1個でFREE GAME!!';
-   await wait(1700);
-   machine.classList.remove('near-miss');
-  }else{
-   status.textContent=rareCount?('✨ レアトリオ '+rareCount+'個 出現！'+(awarded?' フリーゲーム '+awarded+'回獲得！':'')):'停止しました';
-  }
-  if(awarded)await shutterTransition('YOU WON '+awarded+' FREE GAME!!',()=>{freeGames+=awarded;updateFreeGames()});
+  const awarded=rareCount>=3?1:0;
+  reels.forEach(lane=>lane.classList.remove('next-highlight'));
+  status.textContent=awarded?'✨ レアトリオ3個！FREE GAME獲得！':(rareCount?'レアトリオ '+rareCount+'個':'停止しました');
+  if(awarded)await shutterTransition('YOU WON 1 FREE GAME!!',()=>{freeGames+=1;updateFreeGames()});
  }else{
   status.textContent=rareCount?('✨ フリーゲーム中！レアトリオ '+rareCount+'個 出現！'):'フリーゲーム終了！';
   if(freeGames===0)await shutterTransition('FREE GAME COMPLETE',()=>{activeFreeSpin=false;updateFreeGames()});

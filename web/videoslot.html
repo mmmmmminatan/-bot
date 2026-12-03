@@ -23,8 +23,8 @@ h1{text-align:center;font-size:clamp(25px,5vw,38px);margin:0 0 8px}.sub{text-ali
 .status{text-align:center;color:var(--muted);font-size:12px;margin-top:17px;min-height:18px}
 @media(max-width:430px){.wrap{width:calc(100% - 18px)}.machine{padding:9px;border-radius:16px}.reels{gap:4px;padding:6px}.reel{gap:0;border-radius:6px}.cell{border-radius:0}.cell.seven{-webkit-text-stroke:1.5px #050505;text-shadow:1px 2px #050505,2px 3px #050505}}
 
-/* Rare "チー牛" symbol effects: only matching cells animate. */
-.cell.chigyu{position:relative;isolation:isolate;background:radial-gradient(circle,#fff8c8 0%,#f8dcff 48%,#fff 100%);font-size:clamp(25px,6.8vw,54px);border:2px solid #e4b83f;box-shadow:inset 0 0 12px #ffdc68,0 0 10px #ffd85c;animation:chigyuFlip 1.15s cubic-bezier(.2,.75,.25,1) both;}
+/* Rare Chigyu image: portrait 4:5 with cell-only flip and sparkle. */
+.cell.chigyu{position:relative;isolation:isolate;background:#210d4c url('/static/chigyu.webp') center/cover no-repeat;border:2px solid #e4b83f;box-shadow:inset 0 0 12px #ffdc68,0 0 10px #ffd85c;animation:chigyuFlip 1.15s cubic-bezier(.2,.75,.25,1) both;}
 .cell.chigyu::after{content:"✦ ✧ ✦";position:absolute;inset:0;display:grid;place-items:center;color:#fff4a8;font-size:clamp(12px,2.4vw,20px);letter-spacing:.35em;text-shadow:0 0 5px #e6a900,0 0 12px #ffdc45;pointer-events:none;animation:chigyuSpark .8s ease-in-out infinite alternate;}
 @keyframes chigyuFlip{0%{transform:perspective(420px) rotateY(0) scale(.72);filter:brightness(1)}45%{transform:perspective(420px) rotateY(180deg) scale(1.12);filter:brightness(1.7)}100%{transform:perspective(420px) rotateY(360deg) scale(1);filter:brightness(1.15)}}
 @keyframes chigyuSpark{from{opacity:.2;transform:scale(.7) rotate(-12deg)}to{opacity:1;transform:scale(1.18) rotate(12deg)}}
@@ -41,12 +41,13 @@ h1{text-align:center;font-size:clamp(25px,5vw,38px);margin:0 0 8px}.sub{text-ali
 </section></main>
 <script>
 (()=>{
-const symbols=['🧀','🐮','🤓','🍚','7'];
-const rareSymbol='🤓';
+const symbols=['🧀','🐮','🍚','7'];
+const rareSymbol='CHIGYU';
 const reels=[...document.querySelectorAll('.reel')],button=document.getElementById('spin'),status=document.getElementById('status');
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 function pick(){return symbols[Math.floor(Math.random()*symbols.length)]}
-function draw(reel){reel.querySelectorAll('.cell').forEach(cell=>{const s=pick();cell.textContent=s;cell.className='cell'+(s==='7'?' seven':'')})}
+function paint(cell,s){cell.textContent=s===rareSymbol?'':s;cell.className='cell'+(s==='7'?' seven':'')+(s===rareSymbol?' chigyu':'')}
+function draw(reel){reel.querySelectorAll('.cell').forEach(cell=>paint(cell,pick()))}
 function makeResult(){
  const board=Array.from({length:5},()=>Array.from({length:3},pick));
  // 0–7 rare symbols total; never more than 2 in any vertical reel.
@@ -72,15 +73,14 @@ button.addEventListener('click',async()=>{
  for(let i=0;i<reels.length;i++){
   const cells=[...reels[i].querySelectorAll('.cell')];
   cells.forEach((cell,row)=>{
-   const s=result[i][row];cell.textContent=s;
-   cell.className='cell'+(s==='7'?' seven':'')+(s===rareSymbol?' chigyu':'');
+   const s=result[i][row];paint(cell,s);
    if(s===rareSymbol)rareCount++;
   });
   reels[i].classList.remove('spinning');
   status.textContent=(i+1)+' / 5 リール停止';
   if(i<reels.length-1)await wait(200);
  }
- status.textContent=rareCount?('🤓 レアチー牛 '+rareCount+'体 出現！'):'停止しました';
+ status.textContent=rareCount?('✨ レアチー牛 '+rareCount+'体 出現！'):'停止しました';
  button.disabled=false;
 });
 })();

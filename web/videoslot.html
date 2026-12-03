@@ -44,11 +44,25 @@ h1{text-align:center;font-size:clamp(25px,5vw,38px);margin:0 0 8px}.sub{text-ali
 .machine.free-mode .spin{background:linear-gradient(180deg,#fff5bd 0%,#ffd65c 42%,#d99016 100%);color:#38204f;border:2px solid #fff0a6;box-shadow:0 6px 0 #855313,0 0 16px #fff0a6,0 0 34px #ffbf37;}
 .machine.free-mode .status,.machine.free-mode .free-count{color:#ffe7a0;text-shadow:0 0 8px #ffdf85;}
 .machine.free-mode .free-count{font-size:16px;letter-spacing:.06em;}
+
+/* Dark diagonal shutter transition for bonus entry and exit. */
+.machine{position:relative;}
+.shutter{position:absolute;inset:0;z-index:20;overflow:hidden;border-radius:inherit;visibility:hidden;pointer-events:none;}
+.shutter.active{visibility:visible;}
+.shutter-panel{position:absolute;top:0;bottom:0;width:62%;background:linear-gradient(145deg,#25252b 0%,#09090d 48%,#303039 100%);box-shadow:inset 0 0 32px #000,0 0 24px #000;transition:transform .72s cubic-bezier(.7,0,.2,1);}
+.shutter-panel.left{left:0;clip-path:polygon(0 0,100% 0,76% 100%,0 100%);}
+.shutter-panel.right{right:0;clip-path:polygon(0 0,100% 0,100% 100%,24% 100%);}
+.shutter.open .shutter-panel.left{transform:translateX(-115%);}
+.shutter.open .shutter-panel.right{transform:translateX(115%);}
+.shutter-message{position:absolute;left:5%;right:5%;top:50%;transform:translateY(-50%) skew(-9deg);text-align:center;color:#fff;font-size:clamp(22px,6vw,44px);font-weight:1000;letter-spacing:.035em;line-height:1.18;text-shadow:3px 4px 0 #000,0 0 14px #fff;opacity:0;transition:opacity .2s .12s;}
+.shutter.active .shutter-message{opacity:1;}
+.shutter-message span{display:inline-block;padding:13px 18px;background:linear-gradient(110deg,#08080cdd,#282832ee,#08080cdd);border:1px solid #ffffff55;box-shadow:0 8px 30px #000;clip-path:polygon(5% 0,100% 0,95% 100%,0 100%);}
 </style></head>
 <body><main class="wrap">
 <header><a class="brand" href="/">MBOT WEB</a><a class="back" href="/">← ゲーム一覧</a></header>
 <h1>VIDEO SLOT</h1><div class="sub">5リール × 3段</div>
 <section class="machine" id="machine" aria-label="ビデオスロット">
+<div class="shutter" id="shutter" aria-hidden="true"><div class="shutter-panel left"></div><div class="shutter-panel right"></div><div class="shutter-message" id="shutterMessage"></div></div>
 <div class="reels" id="reels">
 <div class="reel" data-reel="0"><div class="cell">🧀</div><div class="cell">🧀</div><div class="cell">🧀</div></div><div class="reel" data-reel="1"><div class="cell">🧀</div><div class="cell">🧀</div><div class="cell">🧀</div></div><div class="reel" data-reel="2"><div class="cell">🧀</div><div class="cell">🧀</div><div class="cell">🧀</div></div><div class="reel" data-reel="3"><div class="cell">🧀</div><div class="cell">🧀</div><div class="cell">🧀</div></div><div class="reel" data-reel="4"><div class="cell">🧀</div><div class="cell">🧀</div><div class="cell">🧀</div></div>
 </div>
@@ -59,7 +73,7 @@ h1{text-align:center;font-size:clamp(25px,5vw,38px);margin:0 0 8px}.sub{text-ali
 (()=>{
 const symbols=['🔮','💎','🪩','💝','🌐','7'];
 const rareSymbol='💠';
-const reels=[...document.querySelectorAll('.reel')],button=document.getElementById('spin'),status=document.getElementById('status'),freeCountEl=document.getElementById('freeCount'),machine=document.getElementById('machine');
+const reels=[...document.querySelectorAll('.reel')],button=document.getElementById('spin'),status=document.getElementById('status'),freeCountEl=document.getElementById('freeCount'),machine=document.getElementById('machine'),shutter=document.getElementById('shutter'),shutterMessage=document.getElementById('shutterMessage');
 let freeGames=0,activeFreeSpin=false;
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 function pick(){return symbols[Math.floor(Math.random()*symbols.length)]}
@@ -74,6 +88,16 @@ function makeResult(){
   if(Math.random()<0.2){board[col][row]=rareSymbol;perReel[col]++;placed++}
  }
  return board;
+}
+async function shutterTransition(message,onClosed){
+ shutterMessage.innerHTML='<span>'+message+'</span>';
+ shutter.classList.remove('open');
+ shutter.classList.add('active');
+ await wait(1050);
+ if(onClosed)onClosed();
+ shutter.classList.add('open');
+ await wait(780);
+ shutter.classList.remove('active','open');
 }
 function updateFreeGames(){
  machine.classList.toggle('free-mode',freeGames>0||activeFreeSpin);
@@ -101,10 +125,21 @@ button.addEventListener('click',async()=>{
  }
  if(!isFreeSpin){
   const awarded=rareCount>=7?3:rareCount===6?2:rareCount>=4?1:0;
-  freeGames+=awarded;
-  status.textContent=rareCount?('✨ レア💠 '+rareCount+'体 出現！'+(awarded?' フリーゲーム '+awarded+'回獲得！':'')):'停止しました';
+  status.textContent=rareCount?('✨ レア💠 '+rareCount+'個 出現！'+(awarded?' フリーゲーム '+awarded+'回獲得！':'')):'停止しました';
+  if(awarded){
+   await shutterTransition('YOU WON '+awarded+' FREE GAME!!',()=>{
+    freeGames+=awarded;
+    updateFreeGames();
+   });
+  }
  }else{
-  status.textContent=rareCount?('✨ フリーゲーム中！レア💠 '+rareCount+'体 出現！'):'フリーゲーム終了！';
+  status.textContent=rareCount?('✨ フリーゲーム中！レア💠 '+rareCount+'個 出現！'):'フリーゲーム終了！';
+  if(freeGames===0){
+   await shutterTransition('FREE GAME COMPLETE',()=>{
+    activeFreeSpin=false;
+    updateFreeGames();
+   });
+  }
  }
  activeFreeSpin=false;
  updateFreeGames();

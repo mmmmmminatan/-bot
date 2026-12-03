@@ -285,8 +285,13 @@ button.addEventListener('click',async()=>{
  });
  // Keep all reels spinning until the 2-second acceleration phase is complete,
  // then stop each reel in 0.15 seconds, from left to right.
- let extraRollAdded=false;
+ let revealedRareBefore=0;
  for(let i=0;i<5;i++){
+  // 2個のスキャッターが既に出ている場合、次の各レーンは停止前に1秒ずつ追加回転する。
+  if(!isFreeSpin&&revealedRareBefore>=2){
+   status.textContent='🔥 トリオ接近！次のレーンを確認中…';
+   await wait(1000);
+  }
   const strip=strips[i],loop=loops[i];
   const y=currentTranslateY(strip);
   loop.cancel();
@@ -303,11 +308,7 @@ button.addEventListener('click',async()=>{
   if(!isFreeSpin){
    const revealedRare=result.slice(0,i+1).flat().filter(symbol=>symbol===rareSymbol).length;
    if(revealedRare===1)sound('scatter1');else if(revealedRare===2){sound('scatter2');sound('tension');}else if(revealedRare>=3)sound('jackpot');
-   if(revealedRare>=2&&!extraRollAdded&&i<4){
-    extraRollAdded=true;
-    status.textContent='🔥 トリオ接近！もう少し回転…';
-    await wait(1500);
-   }
+   revealedRareBefore=revealedRare;
    reels.forEach((lane,index)=>lane.classList.toggle('next-highlight',revealedRare>=2&&index>i));
    if(revealedRare>=3){
     status.textContent='✨ FREE GAME 獲得！！';

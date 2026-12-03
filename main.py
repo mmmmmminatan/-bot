@@ -1487,6 +1487,55 @@ async def send_coin_log(guild, embed):
         print("[COIN LOG SEND ERROR]")
         traceback.print_exc()
 
+async def send_web_coin_log(user, game, event, change, before, after, details=""):
+    """Send Web game score changes to the fixed Discord log channel."""
+    try:
+        channel = bot.get_channel(LOG_CHANNEL_ID)
+        if channel is None:
+            channel = await bot.fetch_channel(LOG_CHANNEL_ID)
+        if not isinstance(channel, discord.TextChannel):
+            print("[WEB COIN LOG] 固定ログ先がテキストチャンネルではありません。")
+            return
+
+        display_name = str(
+            user.get("display_name") or user.get("username") or user.get("id") or "不明"
+        )
+        user_id = str(user.get("id") or "不明")
+        color = discord.Color.green() if int(change) >= 0 else discord.Color.red()
+        embed = discord.Embed(
+            title=f"🌐 Webゲーム｜{game}｜{event}",
+            color=color,
+            timestamp=datetime.now(timezone.utc),
+        )
+        embed.add_field(name="ユーザー", value=f"{display_name} (<@{user_id}>)", inline=False)
+        embed.add_field(name="増減", value=f"{int(change):+,} score", inline=True)
+        embed.add_field(name="変更前", value=f"{int(before):,} score", inline=True)
+        embed.add_field(name="変更後", value=f"{int(after):,} score", inline=True)
+        if details:
+            embed.add_field(name="ゲーム詳細", value=str(details)[:1024], inline=False)
+        embed.set_footer(text=f"Discord ID: {user_id} · Web")
+        await channel.send(embed=embed)
+        print(f"[WEB COIN LOG] Discord送信成功: channel={channel.id} user={user_id}")
+    except Exception:
+        print("[WEB COIN LOG SEND ERROR]")
+        traceback.print_exc()
+
+
+def schedule_web_coin_log(user, game, event, change, before, after, details=""):
+    """Schedule Discord logging from a Flask request thread without blocking it."""
+    try:
+        loop = bot.loop
+        if loop is None or not loop.is_running():
+            print("[WEB COIN LOG] Bot event loop is not running; log was not sent.")
+            return
+        asyncio.run_coroutine_threadsafe(
+            send_web_coin_log(user, game, event, change, before, after, details),
+            loop,
+        )
+    except Exception:
+        print("[WEB COIN LOG SCHEDULE ERROR]")
+        traceback.print_exc()
+
 # ==================================================
 # /guess 数字・言葉当てゲーム
 # ==================================================
@@ -6091,6 +6140,10 @@ def web_plinko_play():
         "path": path,
         "source": "web",
     })
+    schedule_web_coin_log(
+        user, "プリンコ", "プレイ精算", after - before, before, after,
+        f"投入: {stake:,} score / 払い戻し: {payout:,} score / 倍率: x{multiplier} / ポケット: {pocket}"
+    )
 
     return jsonify({
         "ok": True,
@@ -6194,6 +6247,10 @@ def web_plinko_batch():
 
     record_coin({"type": "web_plinko_start", "user_id": user_id, "stake": stake,
                  "before": before, "after": after, "source": "web"})
+    schedule_web_coin_log(
+        user, "プリンコ", "投入", -stake, before, after,
+        f"玉の投入額: {stake:,} score（落下・精算待ち）"
+    )
     return jsonify({"ok": True, "token": token_id, "path": path, "pocket": pocket,
                     "multiplier": multiplier, "stake": stake, "payout": payout,
                     "balance": after})
@@ -6263,6 +6320,10 @@ def web_plinko_settle():
                  "multiplier": float(multiplier), "payout": int(payout), "before": balance - int(payout),
                  "after": balance, "net_change": net_change, "pocket": int(pocket),
                  "path": path, "source": "web"})
+    schedule_web_coin_log(
+        user, "プリンコ", "払い戻し", int(payout), balance - int(payout), balance,
+        f"払い戻し: {int(payout):,} score / 投入: {int(stake):,} score / 倍率: x{float(multiplier):g} / 純増減: {net_change:+,} score / ポケット: {int(pocket)}"
+    )
     return jsonify({"ok": True, "stake": int(stake), "payout": int(payout),
                     "multiplier": float(multiplier), "pocket": int(pocket),
                     "net_change": net_change, "balance": balance})
@@ -6383,6 +6444,10 @@ def web_roulette_spin():
         "net_change": after - before,
         "source": "web",
     })
+    schedule_web_coin_log(
+        user, "ルーレット", "プレイ精算", after - before, before, after,
+        f"出目: {landed} ({color}) / 投入: {total_stake:,} score / 払い戻し: {payout:,} score / 純増減: {after - before:+,} score / 賭け数: {len(bets)}"
+    )
     return jsonify({
         "ok": True,
         "number": landed,

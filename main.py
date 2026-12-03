@@ -5617,6 +5617,17 @@ def web_discord_request(url, data=None, access_token=None):
         return json.loads(response.read().decode("utf-8"))
 
 
+def web_slot_get_free_games(discord_user_id):
+    with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT to_regclass('public.web_videoslot_state')")
+            if cursor.fetchone()[0] is None:
+                return 0
+            cursor.execute("SELECT free_games FROM web_videoslot_state WHERE user_id=%s", (str(discord_user_id),))
+            row = cursor.fetchone()
+    return int(row[0]) if row else 0
+
+
 def web_read_balance(discord_user_id):
     # Botが使用しているbalances.jsonを読み取り専用で参照する。
     with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
@@ -5831,6 +5842,207 @@ def web_api_owner_visitors():
         app.logger.exception('Could not load owner visitor history')
         return jsonify({'error': 'visitor_history_unavailable'}), 503
 
+def web_slot_ensure_tables(cursor):
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS web_videoslot_state (
+            user_id TEXT PRIMARY KEY,
+            free_games INTEGER NOT NULL DEFAULT 0,
+            updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+    """)
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS web_videoslot_pending (
+            token_id TEXT PRIMARY KEY,
+            user_id TEXT NOT NULL,
+            stake BIGINT NOT NULL,
+            payout BIGINT NOT NULL,
+            board JSONB NOT NULL,
+            rare_count INTEGER NOT NULL,
+            free_games_awarded INTEGER NOT NULL DEFAULT 0,
+            status TEXT NOT NULL DEFAULT 'pending',
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            settled_at TIMESTAMPTZ
+        )
+    """)
+
+
+@app.route("/api/videoslot/start", methods=["POST"])
+def web_videoslot_start():
+    user = session.get("user")
+    if not user:
+        return jsonify({"error": "login_required", "message": "Discord連携でログインしてね。"}), 401
+    csrf = session.get("web_csrf_token")
+    supplied_csrf = request.headers.get("X-CSRF-Token", "")
+    if not csrf or not supplied_csrf or not secrets.compare_digest(csrf, supplied_csrf):
+        return jsonify({"error": "csrf_failed", "message": "ページを再読み込みしてね。"}), 403
+    payload = request.get_json(silent=True) or {}
+    try:
+        stake = int(payload.get("stake", 0))
+    except (TypeError, ValueError, OverflowError):
+        return jsonify({"error": "invalid_stake"}), 400
+    if stake != 250:
+        return jsonify({"error": "invalid_stake", "message": "現在のBETは250 score固定です。"}), 400
+    is_free_spin = payload.get("free_spin") is True
+    user_id = str(user["id"])
+    symbols = ["S1", "S2", "S3", "S4", "S5", "S8"]
+    rare_symbol = "RARE_CHIGYU_TRIO"
+    board = [[secrets.choice(symbols) for _ in range(3)] for _ in range(5)]
+    rare_count = 0
+    for col in range(5):
+        for row in range(3):
+            if rare_count >= 5:
+                break
+            if secrets.randbelow(10) == 0:
+                board[col][row] = rare_symbol
+                rare_count += 1
+                break
+    paylines = [
+        [1,1,1,1,1], [0,0,0,0,0], [2,2,2,2,2],
+        [0,1,2,1,0], [2,1,0,1,2], [1,0,0,0,1],
+        [1,2,2,2,1], [0,0,1,2,2], [2,2,1,0,0], [1,2,1,0,1]
+    ]
+    symbol_payout = {"S1":2, "S2":3, "S3":4, "S4":5, "S5":8, "S8":12}
+    hits = []
+    total_multiplier = 0
+    for line_index, rows in enumerate(paylines, 1):
+        first = board[0][rows[0]]
+        if first == rare_symbol:
+            continue
+        count = 1
+        for col in range(1, 5):
+            if board[col][rows[col]] != first:
+                break
+            count += 1
+        if count >= 3:
+            multiplier = symbol_payout.get(first, 2) * (1 if count == 3 else 2 if count == 4 else 5)
+            total_multiplier += multiplier
+            hits.append({"line": line_index, "symbol": first, "count": count, "multiplier": multiplier, "rows": rows})
+    payout = total_multiplier * stake
+    awarded = rare_count if (not is_free_spin and rare_count >= 3) else 0
+    token_id = secrets.token_urlsafe(32)
+    try:
+        with WEB_BALANCE_LOCK:
+            with psycopg2.connect(DATABASE_URL, connect_timeout=10) as connection:
+                with connection.cursor() as cursor:
+                    _ensure_json_table(cursor)
+                    web_slot_ensure_tables(cursor)
+                    cursor.execute(
+                        "INSERT INTO bot_json_data (data_key, payload, updated_at) VALUES (%s, '{}'::jsonb, NOW()) ON CONFLICT (data_key) DO NOTHING",
+                        (BALANCE_DATA_KEY,)
+                    )
+                    cursor.execute(
+                        "INSERT INTO web_videoslot_state (user_id) VALUES (%s) ON CONFLICT (user_id) DO NOTHING",
+                        (user_id,)
+                    )
+                    cursor.execute(
+                        "SELECT COALESCE((payload ->> %s)::bigint, %s) FROM bot_json_data WHERE data_key = %s FOR UPDATE",
+                        (user_id, STARTING_BALANCE, BALANCE_DATA_KEY)
+                    )
+                    before = int(cursor.fetchone()[0])
+                    cursor.execute("SELECT free_games FROM web_videoslot_state WHERE user_id = %s FOR UPDATE", (user_id,))
+                    free_games = int(cursor.fetchone()[0])
+                    if is_free_spin:
+                        if free_games < 1:
+                            return jsonify({"error": "no_free_games", "message": "FREE GAMEの残り回数がないよ。"}), 400
+                        free_games -= 1
+                        after_debit = before
+                    else:
+                        if before < stake:
+                            return jsonify({"error": "insufficient_score", "balance": before, "message": "残高が足りないよ。"}), 400
+                        after_debit = before - stake
+                        cursor.execute(
+                            "UPDATE bot_json_data SET payload = jsonb_set(payload, ARRAY[%s]::text[], to_jsonb(%s::bigint), true), updated_at = NOW() WHERE data_key = %s",
+                            (user_id, after_debit, BALANCE_DATA_KEY)
+                        )
+                    free_games += awarded
+                    cursor.execute(
+                        "UPDATE web_videoslot_state SET free_games = %s, updated_at = NOW() WHERE user_id = %s",
+                        (free_games, user_id)
+                    )
+                    cursor.execute(
+                        """INSERT INTO web_videoslot_pending
+                           (token_id,user_id,stake,payout,board,rare_count,free_games_awarded)
+                           VALUES (%s,%s,%s,%s,%s::jsonb,%s,%s)""",
+                        (token_id, user_id, 0 if is_free_spin else stake, payout,
+                         json.dumps(board), rare_count, awarded)
+                    )
+        return jsonify({
+            "ok": True, "token": token_id, "board": board, "hits": hits,
+            "payout": payout, "stake": 0 if is_free_spin else stake,
+            "balance": after_debit, "free_games": free_games,
+            "rare_count": rare_count, "free_games_awarded": awarded
+        })
+    except Exception:
+        app.logger.exception("Video slot start failed")
+        return jsonify({"error": "videoslot_unavailable", "message": "スロットを開始できませんでした。"}), 503
+
+
+@app.route("/api/videoslot/settle", methods=["POST"])
+def web_videoslot_settle():
+    user = session.get("user")
+    if not user:
+        return jsonify({"error": "login_required"}), 401
+    csrf = session.get("web_csrf_token")
+    supplied_csrf = request.headers.get("X-CSRF-Token", "")
+    if not csrf or not supplied_csrf or not secrets.compare_digest(csrf, supplied_csrf):
+        return jsonify({"error": "csrf_failed"}), 403
+    payload = request.get_json(silent=True) or {}
+    token_id = str(payload.get("token", ""))
+    if not token_id or len(token_id) > 128:
+        return jsonify({"error": "invalid_token"}), 400
+    user_id = str(user["id"])
+    try:
+        with WEB_BALANCE_LOCK:
+            with psycopg2.connect(DATABASE_URL, connect_timeout=10) as connection:
+                with connection.cursor() as cursor:
+                    _ensure_json_table(cursor)
+                    web_slot_ensure_tables(cursor)
+                    cursor.execute(
+                        "SELECT stake,payout,rare_count,free_games_awarded,status FROM web_videoslot_pending WHERE token_id=%s AND user_id=%s FOR UPDATE",
+                        (token_id, user_id)
+                    )
+                    pending = cursor.fetchone()
+                    if not pending:
+                        return jsonify({"error": "pending_not_found"}), 404
+                    stake, payout, rare_count, awarded, status_value = pending
+                    if status_value != "pending":
+                        return jsonify({"error": "already_settled"}), 409
+                    cursor.execute(
+                        "SELECT COALESCE((payload ->> %s)::bigint, 0) FROM bot_json_data WHERE data_key=%s FOR UPDATE",
+                        (user_id, BALANCE_DATA_KEY)
+                    )
+                    row = cursor.fetchone()
+                    before = int(row[0] or 0) if row else 0
+                    after = before + int(payout)
+                    cursor.execute(
+                        "UPDATE bot_json_data SET payload=jsonb_set(payload, ARRAY[%s]::text[], to_jsonb(%s::bigint), true), updated_at=NOW() WHERE data_key=%s",
+                        (user_id, after, BALANCE_DATA_KEY)
+                    )
+                    cursor.execute(
+                        "UPDATE web_videoslot_pending SET status='settled', settled_at=NOW() WHERE token_id=%s",
+                        (token_id,)
+                    )
+                    cursor.execute("SELECT free_games FROM web_videoslot_state WHERE user_id=%s", (user_id,))
+                    state_row = cursor.fetchone()
+                    free_games = int(state_row[0]) if state_row else 0
+        net_change = after - before - int(stake)
+        record_coin({
+            "type": "web_videoslot", "user_id": user_id, "stake": int(stake),
+            "payout": int(payout), "before": before, "after": after,
+            "net_change": net_change, "rare_count": int(rare_count), "source": "web"
+        })
+        schedule_web_coin_log(
+            user, "ビデオスロット", "プレイ精算", net_change, before, after,
+            f"BET: {int(stake):,} score / WIN: {int(payout):,} score / トリオ: {int(rare_count)}個"
+        )
+        return jsonify({"ok": True, "balance": after, "payout": int(payout),
+                        "stake": int(stake), "net_change": net_change,
+                        "free_games": free_games, "rare_count": int(rare_count)})
+    except Exception:
+        app.logger.exception("Video slot settlement failed")
+        return jsonify({"error": "videoslot_settlement_unavailable"}), 503
+
+
 @app.route("/api/me")
 def web_api_me():
     user = session.get("user")
@@ -5847,6 +6059,7 @@ def web_api_me():
             "user": user,
             "balance": balance,
             "csrf_token": session["web_csrf_token"],
+            "slot_free_games": web_slot_get_free_games(user["id"]),
             "language": web_get_language(user["id"]),
             "is_owner": web_is_owner(user),
         })

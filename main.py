@@ -5865,14 +5865,16 @@ def web_poker_advance(state):
         else:
             due=max(0,state['current_bet']-npc['round_bet']); pay=min(due,npc['stack']); npc['stack']-=pay; npc['round_bet']+=pay; state['pot']+=pay
     if len([p for p in players if not p['folded']])==1:
-        web_poker_advance(state); return
+        winner=next(p for p in players if not p['folded']); winner['stack'] += state['pot']; winner['reveal']=True
+        state['phase']='finished'; state['result']={'winner':winner['name'],'hand':'フォールド勝ち','payout':state['pot']}; state['message']=winner['name']+' の勝ち'; return
     if state['stage']=='preflop': state['community'] += state['deck'][:3]; del state['deck'][:3]; state['stage']='flop'
     elif state['stage']=='flop': state['community'].append(state['deck'].pop(0)); state['stage']='turn'
     elif state['stage']=='turn': state['community'].append(state['deck'].pop(0)); state['stage']='river'
     else:
         contenders=[(web_poker_rank(p['cards']+state['community']),p) for p in players if not p['folded']]
         best=max(x[0] for x in contenders); winners=[p for score,p in contenders if score==best]; share=state['pot']//len(winners)
-        for p in winners: p['stack']+=share; p['reveal']=True
+        for score,p in contenders: p['reveal']=True
+        for p in winners: p['stack']+=share
         state['phase']='finished'; state['result']={'winner':', '.join(p['name'] for p in winners),'hand':POKER_HAND_NAMES[best[0]],'payout':share*len(winners)}; state['message']='ショーダウン！ '+state['result']['winner']+' の勝ち'; return
     state['current_bet']=0
     for p in players: p['round_bet']=0

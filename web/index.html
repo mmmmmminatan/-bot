@@ -103,8 +103,8 @@
       const button = document.getElementById('themeToggle');
       let language = 'en', csrfToken = '';
       const translations = {
-        en:{themeDark:'☾ Dark',themeLight:'☀ Light',login:'Login with Discord',logout:'Log out',welcome:'Welcome, ',guest:'Guest',welcomeText:'Log in with your Discord account to view your profile and balance.',logged:'Logged in with Discord',accountError:'Could not load account information.',games:'Games',balance:'Shared balance',loading:'Loading…',unavailable:'Unavailable',linked:'Discord linked · Ready to play',required:'Discord link required',plinko:'Plinko',poker:'Poker',roulette:'Roulette',playPlinko:'Play Plinko',playPoker:'Play Poker',playRoulette:'Play Roulette',owner:'Owner control'},
-        ja:{themeDark:'☾ ダーク',themeLight:'☀ ライト',login:'Discordでログイン',logout:'ログアウト',welcome:'ようこそ、',guest:'ゲスト',welcomeText:'Discordアカウントでログインすると、あなたのプロフィールと残高を確認できます。',logged:'Discordアカウントでログイン中',accountError:'アカウント情報を読み込めませんでした。',games:'ゲーム一覧',balance:'共有残高',loading:'読み込み中…',unavailable:'取得できません',linked:'Discord連携済み · プレイ可能',required:'Discord連携必須',plinko:'プリンコ',poker:'ポーカー',roulette:'ルーレット',playPlinko:'プリンコをプレイ',playPoker:'ポーカーをプレイ',playRoulette:'ルーレットをプレイ',owner:'オーナー管理'}
+        en:{themeDark:'☾ Dark',themeLight:'☀ Light',login:'Login with Discord',logout:'Log out',welcome:'Welcome, ',guest:'Guest',welcomeText:'Log in with your Discord account to view your profile and balance.',logged:'Logged in with Discord',accountError:'Could not load account information.',games:'Games',balance:'Shared balance',loading:'Loading…',unavailable:'Unavailable',linked:'Discord linked · Ready to play',required:'Discord link required',plinko:'Plinko',poker:'Poker',videoslot:'Video Slot',roulette:'Roulette',playPlinko:'Play Plinko',playPoker:'Play Poker',playRoulette:'Play Roulette',owner:'Owner control'},
+        ja:{themeDark:'☾ ダーク',themeLight:'☀ ライト',login:'Discordでログイン',logout:'ログアウト',welcome:'ようこそ、',guest:'ゲスト',welcomeText:'Discordアカウントでログインすると、あなたのプロフィールと残高を確認できます。',logged:'Discordアカウントでログイン中',accountError:'アカウント情報を読み込めませんでした。',games:'ゲーム一覧',balance:'共有残高',loading:'読み込み中…',unavailable:'取得できません',linked:'Discord連携済み · プレイ可能',required:'Discord連携必須',plinko:'プリンコ',poker:'ポーカー',videoslot:'ビデオスロット',roulette:'ルーレット',playPlinko:'プリンコをプレイ',playPoker:'ポーカーをプレイ',playRoulette:'ルーレットをプレイ',owner:'オーナー管理'}
       };
       function applyLanguage(){
         const t=translations[language];document.documentElement.lang=language;
@@ -120,10 +120,12 @@
         document.querySelector('.balance .muted').textContent=t.balance;
         document.querySelectorAll('.game-name')[0].textContent=t.plinko;
         document.querySelectorAll('.game-name')[1].textContent=t.poker;
-        document.querySelectorAll('.game-name')[2].textContent=t.roulette;
+        document.querySelectorAll('.game-name')[2].textContent=t.videoslot;
+        document.querySelectorAll('.game-name')[3].textContent=t.roulette;
         document.querySelectorAll('.game')[0].setAttribute('aria-label',t.playPlinko);
         document.querySelectorAll('.game')[1].setAttribute('aria-label',t.playPoker);
-        document.querySelectorAll('.game')[2].setAttribute('aria-label',t.playRoulette);
+        document.querySelectorAll('.game')[2].setAttribute('aria-label',language==='ja'?'ビデオスロットをプレイ':'Play Video Slot');
+        document.querySelectorAll('.game')[3].setAttribute('aria-label',t.playRoulette);
         document.getElementById('plinkoStatus').textContent=document.getElementById('accountCard').classList.contains('visible')?t.linked:t.required;
         if(document.getElementById('balanceValue').textContent==='読み込み中…')document.getElementById('balanceValue').textContent=t.loading;
       }

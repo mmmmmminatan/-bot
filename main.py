@@ -5443,8 +5443,8 @@ def web_set_game_maintenance(game, enabled, message):
 @app.before_request
 def require_discord_link_for_web_games():
     path = request.path.rstrip('/') or '/'
-    is_game_page = path in {'/plinko', '/roulette'} or path.startswith('/games/')
-    is_game_api = path.startswith('/api/plinko/') or path.startswith('/api/roulette/') or path.startswith('/api/games/')
+    is_game_page = path in {'/plinko', '/roulette', '/poker', '/poker.html'} or path.startswith('/games/')
+    is_game_api = path.startswith('/api/plinko/') or path.startswith('/api/roulette/') or path.startswith('/api/poker/') or path.startswith('/api/games/')
     if not (is_game_page or is_game_api):
         return None
     user = session.get('user')
@@ -5804,6 +5804,81 @@ def web_api_me():
         app.logger.exception("Could not read shared balance")
         return jsonify({"authenticated": True, "user": user, "error": "balance_unavailable"}), 503
 
+
+POKER_MATCH_WAIT_SECONDS = 10
+POKER_QUEUE_STALE_SECONDS = 45
+
+def web_poker_ensure_queue(cursor):
+    cursor.execute("CREATE TABLE IF NOT EXISTS web_poker_queue (user_id TEXT PRIMARY KEY, display_name TEXT NOT NULL, avatar TEXT, status TEXT NOT NULL DEFAULT 'waiting', room_id TEXT, joined_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())")
+    cursor.execute("CREATE INDEX IF NOT EXISTS web_poker_queue_status_joined_idx ON web_poker_queue (status, joined_at)")
+
+@app.route("/api/poker/join", methods=["POST"])
+def web_api_poker_join():
+    user = session.get("user")
+    if not isinstance(user, dict) or not user.get("id"): return jsonify({"error": "login_required"}), 401
+    csrf = session.get("web_csrf_token")
+    supplied = request.headers.get("X-CSRF-Token", "")
+    if not csrf or not supplied or not secrets.compare_digest(csrf, supplied): return jsonify({"error": "csrf_failed"}), 403
+    if not DATABASE_URL: return jsonify({"error": "database_unavailable"}), 503
+    uid = str(user["id"])
+    try:
+        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+            with connection.cursor() as cursor:
+                web_poker_ensure_queue(cursor)
+                cursor.execute("DELETE FROM web_poker_queue WHERE status = 'waiting' AND joined_at < NOW() - (%s * INTERVAL '1 second')", (POKER_QUEUE_STALE_SECONDS,))
+                cursor.execute("SELECT status, room_id FROM web_poker_queue WHERE user_id = %s FOR UPDATE", (uid,))
+                own = cursor.fetchone()
+                if own and own[0] == 'matched' and own[1]: return jsonify({"ok": True, "state": "matched", "room_id": own[1], "opponent": "human"})
+                cursor.execute("SELECT user_id FROM web_poker_queue WHERE status = 'waiting' AND user_id <> %s ORDER BY joined_at ASC LIMIT 1 FOR UPDATE SKIP LOCKED", (uid,))
+                other = cursor.fetchone()
+                if other:
+                    room = secrets.token_urlsafe(9)
+                    cursor.execute("UPDATE web_poker_queue SET status = 'matched', room_id = %s, updated_at = NOW() WHERE user_id IN (%s, %s)", (room, uid, other[0]))
+                    return jsonify({"ok": True, "state": "matched", "room_id": room, "opponent": "human"})
+                cursor.execute("INSERT INTO web_poker_queue (user_id, display_name, avatar, status, room_id, joined_at, updated_at) VALUES (%s, %s, %s, 'waiting', NULL, NOW(), NOW()) ON CONFLICT (user_id) DO UPDATE SET display_name = EXCLUDED.display_name, avatar = EXCLUDED.avatar, status = 'waiting', room_id = NULL, joined_at = NOW(), updated_at = NOW()", (uid, user.get("display_name") or user.get("username") or "Player", user.get("avatar")))
+        return jsonify({"ok": True, "state": "waiting", "wait_seconds": POKER_MATCH_WAIT_SECONDS})
+    except Exception:
+        app.logger.exception("Poker matchmaking join failed")
+        return jsonify({"error": "matchmaking_unavailable"}), 503
+
+@app.route("/api/poker/status")
+def web_api_poker_status():
+    user = session.get("user")
+    if not isinstance(user, dict) or not user.get("id"): return jsonify({"error": "login_required"}), 401
+    try:
+        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+            with connection.cursor() as cursor:
+                web_poker_ensure_queue(cursor)
+                cursor.execute("SELECT status, room_id, joined_at FROM web_poker_queue WHERE user_id = %s", (str(user["id"]),))
+                row = cursor.fetchone()
+                if not row: return jsonify({"ok": True, "state": "idle"})
+                status, room, joined = row
+                if status == 'waiting' and (datetime.now(timezone.utc) - joined).total_seconds() >= POKER_MATCH_WAIT_SECONDS:
+                    cursor.execute("UPDATE web_poker_queue SET status = 'npc', updated_at = NOW() WHERE user_id = %s AND status = 'waiting'", (str(user["id"]),))
+                    status = 'npc'
+        if status == 'matched': return jsonify({"ok": True, "state": "matched", "room_id": room, "opponent": "human"})
+        if status == 'npc': return jsonify({"ok": True, "state": "npc", "opponents": 5})
+        return jsonify({"ok": True, "state": status})
+    except Exception:
+        app.logger.exception("Poker matchmaking status failed")
+        return jsonify({"error": "matchmaking_unavailable"}), 503
+
+@app.route("/api/poker/leave", methods=["POST"])
+def web_api_poker_leave():
+    user = session.get("user")
+    if not isinstance(user, dict) or not user.get("id"): return jsonify({"error": "login_required"}), 401
+    csrf = session.get("web_csrf_token")
+    supplied = request.headers.get("X-CSRF-Token", "")
+    if not csrf or not supplied or not secrets.compare_digest(csrf, supplied): return jsonify({"error": "csrf_failed"}), 403
+    try:
+        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+            with connection.cursor() as cursor:
+                web_poker_ensure_queue(cursor)
+                cursor.execute("DELETE FROM web_poker_queue WHERE user_id = %s AND status = 'waiting'", (str(user["id"]),))
+        return jsonify({"ok": True})
+    except Exception:
+        app.logger.exception("Poker matchmaking leave failed")
+        return jsonify({"error": "matchmaking_unavailable"}), 503
 
 @app.route("/poker")
 @app.route("/poker.html")

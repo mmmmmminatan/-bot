@@ -36,6 +36,9 @@ h1{text-align:center;font-size:clamp(25px,5vw,38px);margin:0 0 8px}.sub{text-ali
 .cell.chigyu .symbol-image{position:absolute;inset:2px 2px 17px;width:calc(100% - 4px);height:calc(100% - 20px);background-image:url('/rare_chigyu.webp?v=6')!important;background-size:contain!important;background-position:center!important;background-repeat:no-repeat!important;}
 .cell.chigyu::before{content:"✦  ✧  ✦";position:absolute;z-index:2;top:2px;left:0;right:0;text-align:center;color:#fff5b8;font-size:clamp(9px,2.5vw,16px);letter-spacing:.12em;text-shadow:0 0 5px #ffcf40,0 0 12px #fff;}
 .cell.chigyu::after{content:"SCATTER";position:absolute;z-index:3;left:2px;right:2px;bottom:2px;padding:2px 0;background:linear-gradient(90deg,#4a1700,#b87812,#4a1700);border-top:1px solid #fff0a0;border-bottom:1px solid #ffe07a;color:#fff6c7;text-align:center;font-family:Georgia,serif;font-size:clamp(8px,2.2vw,14px);font-weight:1000;letter-spacing:.08em;text-shadow:0 1px 2px #481600,0 0 7px #fff0a0;pointer-events:none;}
+.machine.near-miss .cell.chigyu{animation:nearMissPulse .42s ease-in-out 4 alternate;filter:brightness(1.28);}
+.machine.near-miss .status{color:#ffe28a;text-shadow:0 0 8px #ffbf38,0 0 18px #ff8a00;font-weight:900;}
+@keyframes nearMissPulse{from{box-shadow:inset 0 0 18px #ffdc68,0 0 10px #ffd85c,0 0 22px #b76cff;transform:scale(1)}to{box-shadow:inset 0 0 28px #fff1a5,0 0 18px #fff0a0,0 0 34px #ff9d27;transform:scale(1.035)}}
 .reel-strip{position:absolute;inset:0;display:flex;flex-direction:column;height:1000%;will-change:transform;}
 .reel-strip .cell{flex:0 0 calc(100% / 30);height:calc(100% / 30);width:100%;}
 /* Free-game board: a distinct premium gold/purple cabinet skin. */
@@ -196,7 +199,14 @@ button.addEventListener('click',async()=>{
  });
  if(!isFreeSpin){
   const awarded=rareCount>=7?3:rareCount===6?2:rareCount>=4?1:0;
-  status.textContent=rareCount?('✨ レアトリオ '+rareCount+'個 出現！'+(awarded?' フリーゲーム '+awarded+'回獲得！':'')):'停止しました';
+  if(rareCount===3){
+   machine.classList.add('near-miss');
+   status.textContent='惜しい！！あと1個でFREE GAME!!';
+   await wait(1700);
+   machine.classList.remove('near-miss');
+  }else{
+   status.textContent=rareCount?('✨ レアトリオ '+rareCount+'個 出現！'+(awarded?' フリーゲーム '+awarded+'回獲得！':'')):'停止しました';
+  }
   if(awarded)await shutterTransition('YOU WON '+awarded+' FREE GAME!!',()=>{freeGames+=awarded;updateFreeGames()});
  }else{
   status.textContent=rareCount?('✨ フリーゲーム中！レアトリオ '+rareCount+'個 出現！'):'フリーゲーム終了！';

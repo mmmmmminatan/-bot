@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101713"><title>POKER | MBOT WEB</title>
+<style>
+:root{color-scheme:dark;--bg:#101713;--panel:#19231d;--line:#34463a;--text:#f4f7f4;--muted:#aab8ae;--green:#176b45;--gold:#e7c66b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+.shell{width:min(980px,calc(100% - 28px));margin:auto}header{height:68px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line)}a{color:inherit;text-decoration:none}.brand{font-weight:900;letter-spacing:.13em}.back{border:1px solid var(--line);border-radius:999px;padding:9px 13px;color:var(--muted);font-size:13px}
+h1{font-size:clamp(25px,5vw,38px);margin:26px 0 6px}.sub{color:var(--muted);font-size:13px;line-height:1.7}
+.modes{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:22px 0}.mode{border:1px solid var(--line);background:var(--panel);border-radius:14px;padding:16px;text-align:left;color:var(--text);cursor:pointer}.mode.active{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold) inset}.mode b{display:block;font-size:15px}.mode small{display:block;color:var(--muted);margin-top:5px}
+.table{background:radial-gradient(ellipse at center,#26734e,#125337 68%,#0b3825);border:8px solid #563c27;border-radius:42% / 22%;padding:24px 18px 22px;min-height:510px;box-shadow:0 16px 38px #0006;display:flex;flex-direction:column;justify-content:space-between;gap:15px;position:relative}
+.seats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.seat{background:#0c2019c9;border:1px solid #ffffff30;border-radius:12px;padding:10px 6px;text-align:center;min-width:0}.seat .avatar{font-size:25px}.seat .name{font-size:12px;font-weight:800;margin-top:3px}.seat .stack{font-size:10px;color:#d4e6da;margin-top:3px}.seat .cards{font-size:17px;letter-spacing:2px;margin-top:5px}.seat.you{border:2px solid var(--gold);background:#14271e}
+.dealer{text-align:center;color:#f7e8bd;font-size:11px;letter-spacing:.12em}.dealer span{display:inline-block;border:1px solid #f7e8bd88;border-radius:50%;padding:8px;margin-right:6px}
+.center{background:#092e20a8;border:1px solid #ffffff26;border-radius:18px;padding:17px 12px;text-align:center}.pot{font-weight:900;font-size:20px;margin:8px 0 12px}.community{display:flex;justify-content:center;gap:7px}.card{width:clamp(42px,9vw,65px);aspect-ratio:5/7;background:#fff;color:#151515;border-radius:7px;display:grid;place-items:center;font-size:clamp(17px,4vw,25px);font-weight:850;box-shadow:0 3px 7px #0004}.card.red{color:#c72b39}.card.back{background:repeating-linear-gradient(45deg,#1b3d72,#1b3d72 5px,#dce6f4 6px,#dce6f4 8px);color:transparent;border:3px solid #fff}
+.you-hand{margin-top:12px;color:#e1eee5;font-size:11px}.actions{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:14px}.action{border:0;border-radius:10px;padding:12px 4px;font-weight:850;font-size:12px;background:#e9ece9;color:#15231b}.action.fold{background:#b94b4b;color:white}.action.raise{background:var(--gold);color:#33290d}.note{text-align:center;color:#c6d9cc;font-size:11px;margin-top:10px}
+@media(max-width:560px){.table{border-width:5px;border-radius:30px;padding:14px 10px;min-height:480px}.seat{padding:8px 3px}.seat .name{font-size:10px}.seat .stack{font-size:9px}.modes{gap:8px}.mode{padding:13px}.actions{gap:5px}.action{font-size:10px;padding:12px 2px}}
+</style>
+</head>
+<body><div class="shell">
+<header><div class="brand">MBOT WEB</div><a class="back" href="/">← ホーム</a></header>
+<main><h1>♠️ POKER</h1><div class="sub">TEXAS HOLD'EM · 最大6人テーブル<br>オンライン対戦とNPC対戦に対応するポーカーモード</div>
+<div class="modes"><button class="mode active" data-mode="online"><b>🌐 オンライン対戦</b><small>ルームを作成・IDで参加</small></button><button class="mode" data-mode="npc"><b>🤖 NPC対戦</b><small>相手がいなくてもプレイ</small></button></div>
+<section class="table" aria-label="ポーカーテーブル">
+<div class="seats">
+<div class="seat"><div class="avatar">🤖</div><div class="name">NPC 02</div><div class="stack">1,000 SCORE</div><div class="cards">🂠 🂠</div></div>
+<div class="seat"><div class="avatar">🤖</div><div class="name">NPC 03</div><div class="stack">1,000 SCORE</div><div class="cards">🂠 🂠</div></div>
+<div class="seat"><div class="avatar">🤖</div><div class="name">NPC 04</div><div class="stack">1,000 SCORE</div><div class="cards">🂠 🂠</div></div>
+</div>
+<div class="dealer"><span> D </span> DEALER BUTTON</div>
+<div class="center"><div style="font-size:11px;color:#d5e7db;letter-spacing:.12em">COMMUNITY CARDS</div><div class="pot">POT <span id="pot">500</span></div><div class="community"><div class="card">A♠</div><div class="card red">10♥</div><div class="card red">7♦</div><div class="card back">🂠</div><div class="card back">🂠</div></div><div class="you-hand">YOUR HAND　 <b style="font-size:20px;color:white">K♠　Q♥</b></div></div>
+<div class="seats" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+<div class="seat"><div class="avatar">🤖</div><div class="name">NPC 05</div><div class="stack">1,000 SCORE</div><div class="cards">🂠 🂠</div></div>
+<div class="seat you"><div class="avatar">🙂</div><div class="name">YOU · YOUR SEAT</div><div class="stack">1,000 SCORE</div><div class="cards">K♠　Q♥</div></div>
+</div>
+</section>
+<div class="actions"><button class="action fold" disabled>FOLD</button><button class="action" disabled>CHECK</button><button class="action" disabled>CALL</button><button class="action raise" disabled>RAISE</button></div>
+<div class="note" id="modeNote">画面デザインのプレビュー · ゲーム処理はこれから実装</div>
+</main></div>
+<script>
+document.querySelectorAll('.mode').forEach(button=>button.addEventListener('click',()=>{document.querySelectorAll('.mode').forEach(x=>x.classList.toggle('active',x===button));document.getElementById('modeNote').textContent=button.dataset.mode==='npc'?'NPC対戦モードの画面プレビュー · ゲーム処理はこれから実装':'オンライン対戦モードの画面プレビュー · ゲーム処理はこれから実装'}));
+</script></body></html>

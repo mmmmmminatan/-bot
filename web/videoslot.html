@@ -23,7 +23,9 @@ h1{text-align:center;font-size:clamp(25px,5vw,38px);margin:0 0 8px}.sub{text-ali
 .status{text-align:center;color:var(--muted);font-size:12px;margin-top:17px;min-height:18px}.free-count{text-align:center;color:#ffe28a;font-size:13px;font-weight:800;margin-top:9px;min-height:18px}
 @media(max-width:430px){.wrap{width:calc(100% - 18px)}.machine{padding:9px;border-radius:16px}.reels{gap:4px;padding:6px}.reel{gap:0;border-radius:6px}.cell{border-radius:0}.cell.seven{-webkit-text-stroke:1.5px #050505;text-shadow:1px 2px #050505,2px 3px #050505}}
 
-/* Rare Chigyu image: landscape 5:4. */
+.symbol-image{display:block;width:100%;height:100%;background-image:url('/slot_symbols.webp');background-repeat:no-repeat;background-size:400% 200%;background-position:center;}
+.sym-1{background-position:0% 0%}.sym-2{background-position:33.333% 0%}.sym-3{background-position:66.666% 0%}.sym-4{background-position:100% 0%}.sym-5{background-position:0% 100%}.sym-6{background-position:33.333% 100%}.sym-7{background-position:66.666% 100%}.sym-8{background-position:100% 100%}
+/* Rare Chigyu trio uses the sixth image in the symbol sheet. */
 .cell.chigyu{position:relative;isolation:isolate;padding:0;background:#210d4c;border:2px solid #e4b83f;box-shadow:inset 0 0 12px #ffdc68,0 0 10px #ffd85c;animation:chigyuFlip 1.15s cubic-bezier(.2,.75,.25,1) both;}
 .cell.chigyu img{display:block;width:100%;height:100%;object-fit:cover;position:absolute;inset:0;z-index:0;}
 .cell.chigyu .fallback{position:absolute;inset:0;display:grid;place-items:center;font-size:clamp(25px,7vw,58px);}
@@ -71,13 +73,13 @@ h1{text-align:center;font-size:clamp(25px,5vw,38px);margin:0 0 8px}.sub{text-ali
 </section></main>
 <script>
 (()=>{
-const symbols=['🔮','💎','🪩','💝','🌐','7'];
+const symbols=['S1','S2','S3','S4','S5','S7','S8','7'];
 const rareSymbol='RARE_CHIGYU_TRIO';
 const reels=[...document.querySelectorAll('.reel')],button=document.getElementById('spin'),status=document.getElementById('status'),freeCountEl=document.getElementById('freeCount'),machine=document.getElementById('machine'),shutter=document.getElementById('shutter'),shutterMessage=document.getElementById('shutterMessage');
 let freeGames=0,activeFreeSpin=false;
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 function pick(){return symbols[Math.floor(Math.random()*symbols.length)]}
-function paint(cell,s){cell.className='cell'+(s==='7'?' seven':'')+(s===rareSymbol?' chigyu':'');if(s===rareSymbol){cell.innerHTML='<img src="/rare_chigyu.webp" alt="チー牛3人組">'}else{cell.textContent=s}}
+function paint(cell,s){cell.className='cell'+(s==='7'?' seven':'')+(s===rareSymbol?' chigyu':'');if(s==='7'){cell.textContent='7'}else{const n=s===rareSymbol?6:Number(s.slice(1));cell.innerHTML='<span class="symbol-image sym-'+n+'" aria-label="シンボル '+n+'"></span>'}}
 function draw(reel){reel.querySelectorAll('.cell').forEach(cell=>paint(cell,pick()))}
 function makeResult(){
  const board=Array.from({length:5},()=>Array.from({length:3},pick));

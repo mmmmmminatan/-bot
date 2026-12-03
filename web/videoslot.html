@@ -298,10 +298,11 @@ async function shutterTransition(message,onClosed){
  await wait(2100);
  shutter.classList.remove('active','open');
 }
-function updateFreeGames(){
- machine.classList.toggle('free-mode',freeGames>0||activeFreeSpin);
- freeCountEl.textContent=freeGames>0?('✨ FREE GAME — 残り '+freeGames+' 回 ✨'):'';
- button.textContent=freeGames>0?'FREE GAME':'回 す';
+function updateFreeGames(reveal=true){
+ const visibleGames=reveal?freeGames:0;
+ machine.classList.toggle('free-mode',visibleGames>0||activeFreeSpin);
+ freeCountEl.textContent=visibleGames>0?('✨ FREE GAME — 残り '+visibleGames+' 回 ✨'):'';
+ button.textContent=visibleGames>0?'FREE GAME':'回 す';
  updateCheeseCollection();
 }
 function symbolFromCell(cell){
@@ -357,7 +358,7 @@ button.addEventListener('click',async()=>{
  const pendingToken=startData.token;
  freeGames=Number(startData.free_games||0);
  creditValue.textContent=Number(startData.balance).toLocaleString('ja-JP');
- activeFreeSpin=isFreeSpin;updateFreeGames();
+ activeFreeSpin=isFreeSpin;updateFreeGames(isFreeSpin);
  sound(isFreeSpin?'freeStart':'start');
  const result=startData.board;
  spinningCheeseCells=cheeseCells.slice();

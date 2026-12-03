@@ -316,7 +316,7 @@ function setFinalReel(reel,col){
  const travel=Array.from({length:24},()=>pickForReel(activeFreeSpin));
  [...current,...travel,...current].forEach(s=>{const cell=document.createElement('div');paint(cell,s);strip.appendChild(cell)});
  reel.replaceChildren(strip);
- addLockedCheeseOverlay(reel,col);
+ if(activeFreeSpin)addLockedCheeseOverlay(reel,col);
  strip.style.transform='translateY(-90%)';
  return strip;
 }

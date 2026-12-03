@@ -468,6 +468,12 @@ button.addEventListener('click',async()=>{
    if(!cheeseJpc)await shutterTransition('FREE GAME COMPLETE',()=>{activeFreeSpin=false;updateFreeGames()});
   }
  }
+ if(freeGames===0){
+  reels.forEach(reel=>{
+   reel.querySelectorAll('.locked-cheese').forEach(node=>node.remove());
+   reel.querySelectorAll('.cell.cheese-symbol').forEach(cell=>paint(cell,pick()));
+  });
+ }
  activeFreeSpin=false;updateFreeGames();button.disabled=false;
 });
 })();

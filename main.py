@@ -6,6 +6,7 @@ import random
 import re
 import traceback
 import inspect
+import itertools
 from pathlib import Path
 from threading import Thread, RLock
 from datetime import datetime, timezone, timedelta
@@ -5804,6 +5805,151 @@ def web_api_me():
         app.logger.exception("Could not read shared balance")
         return jsonify({"authenticated": True, "user": user, "error": "balance_unavailable"}), 503
 
+
+def web_poker_cards():
+    ranks = '23456789TJQKA'
+    suits = ['♠', '♥', '♦', '♣']
+    deck = [r + suit for suit in suits for r in ranks]
+    random.shuffle(deck)
+    return deck
+
+def web_poker_rank(cards):
+    values = {'2':2,'3':3,'4':4,'5':5,'6':6,'7':7,'8':8,'9':9,'T':10,'J':11,'Q':12,'K':13,'A':14}
+    best = (0,)
+    for hand in itertools.combinations(cards, 5):
+        nums = sorted([values[c[0]] for c in hand], reverse=True)
+        counts = {n: nums.count(n) for n in set(nums)}
+        groups = sorted(((cnt,n) for n,cnt in counts.items()), reverse=True)
+        flush = len({c[1] for c in hand}) == 1
+        uniq = sorted(set(nums), reverse=True)
+        straight = 0
+        if len(uniq) == 5 and uniq[0] - uniq[-1] == 4: straight = uniq[0]
+        elif uniq == [14,5,4,3,2]: straight = 5
+        if flush and straight: score = (8, straight)
+        elif groups[0][0] == 4: score = (7, groups[0][1], groups[1][1])
+        elif groups[0][0] == 3 and groups[1][0] == 2: score = (6, groups[0][1], groups[1][1])
+        elif flush: score = (5, *nums)
+        elif straight: score = (4, straight)
+        elif groups[0][0] == 3: score = (3, groups[0][1], *sorted([n for n in nums if n != groups[0][1]], reverse=True))
+        elif groups[0][0] == 2 and groups[1][0] == 2: score = (2, max(groups[0][1],groups[1][1]), min(groups[0][1],groups[1][1]), groups[2][1])
+        elif groups[0][0] == 2: score = (1, groups[0][1], *sorted([n for n in nums if n != groups[0][1]], reverse=True))
+        else: score = (0, *nums)
+        if score > best: best = score
+    return best
+
+POKER_HAND_NAMES = ['ハイカード','ワンペア','ツーペア','スリーカード','ストレート','フラッシュ','フルハウス','フォーカード','ストレートフラッシュ']
+
+def web_poker_state(cursor, uid):
+    cursor.execute('SELECT state FROM web_poker_games WHERE user_id = %s FOR UPDATE', (uid,))
+    row = cursor.fetchone()
+    if not row: return None
+    return row[0] if isinstance(row[0], dict) else json.loads(row[0])
+
+def web_poker_save(cursor, uid, state):
+    cursor.execute('INSERT INTO web_poker_games (user_id, state, updated_at) VALUES (%s, %s::jsonb, NOW()) ON CONFLICT (user_id) DO UPDATE SET state = EXCLUDED.state, updated_at = NOW()', (uid, json.dumps(state, ensure_ascii=False)))
+
+def web_poker_public(state):
+    return {'ok':True,'phase':state['phase'],'stage':state['stage'],'pot':state['pot'],'community':state['community'],'hand':state['players'][0]['cards'],'players':[{'name':p['name'],'stack':p['stack'],'cards':p['cards'] if p.get('reveal') else ['🂠','🂠'],'folded':p['folded'],'is_user':i==0} for i,p in enumerate(state['players'])],'to_call':max(0,state['current_bet']-state['players'][0]['round_bet']),'message':state.get('message',''),'result':state.get('result'),'balance':state.get('balance')}
+
+def web_poker_advance(state):
+    players=state['players']; user=players[0]
+    if user['folded']:
+        winner=random.choice([p for p in players[1:] if not p['folded']])
+        winner['stack'] += state['pot']; state['message']=winner['name']+' wins the pot.'; state['phase']='finished'; state['result']={'winner':winner['name'],'hand':'フォールド勝ち','payout':state['pot']}; return
+    live=[p for p in players if not p['folded']]
+    for npc in live[1:]:
+        if npc['stack'] <= 0: continue
+        strength=web_poker_rank(npc['cards']+state['community']) if len(state['community'])>=3 else random.random()
+        if random.random()<0.12 and state['current_bet']>npc['round_bet']:
+            npc['folded']=True
+        else:
+            due=max(0,state['current_bet']-npc['round_bet']); pay=min(due,npc['stack']); npc['stack']-=pay; npc['round_bet']+=pay; state['pot']+=pay
+    if len([p for p in players if not p['folded']])==1:
+        web_poker_advance(state); return
+    if state['stage']=='preflop': state['community'] += state['deck'][:3]; del state['deck'][:3]; state['stage']='flop'
+    elif state['stage']=='flop': state['community'].append(state['deck'].pop(0)); state['stage']='turn'
+    elif state['stage']=='turn': state['community'].append(state['deck'].pop(0)); state['stage']='river'
+    else:
+        contenders=[(web_poker_rank(p['cards']+state['community']),p) for p in players if not p['folded']]
+        best=max(x[0] for x in contenders); winners=[p for score,p in contenders if score==best]; share=state['pot']//len(winners)
+        for p in winners: p['stack']+=share; p['reveal']=True
+        state['phase']='finished'; state['result']={'winner':', '.join(p['name'] for p in winners),'hand':POKER_HAND_NAMES[best[0]],'payout':share*len(winners)}; state['message']='ショーダウン！ '+state['result']['winner']+' の勝ち'; return
+    state['current_bet']=0
+    for p in players: p['round_bet']=0
+    state['message']={'flop':'フロップ','turn':'ターン','river':'リバー'}[state['stage']]+' に進んだよ'
+
+@app.route('/api/poker/start', methods=['POST'])
+def web_api_poker_start():
+    user=session.get('user')
+    if not isinstance(user,dict) or not user.get('id'): return jsonify({'error':'login_required'}),401
+    csrf=session.get('web_csrf_token'); supplied=request.headers.get('X-CSRF-Token','')
+    if not csrf or not supplied or not secrets.compare_digest(csrf,supplied): return jsonify({'error':'csrf_failed'}),403
+    data=request.get_json(silent=True) or {}; buyin=data.get('buyin')
+    if not isinstance(buyin,int) or buyin not in (10,50,100,500): return jsonify({'error':'invalid_buyin','message':'チップ額を選んでね'}),400
+    uid=str(user['id'])
+    try:
+        balance=get_balance(uid)
+        if balance < buyin: return jsonify({'error':'insufficient_score','message':'スコアが足りないよ','balance':balance}),400
+        deck=web_poker_cards(); players=[{'name':user.get('display_name') or 'YOU','cards':[deck.pop(),deck.pop()],'stack':buyin,'round_bet':0,'folded':False,'reveal':True}]
+        for n in range(1,6): players.append({'name':'NPC '+str(n),'cards':[deck.pop(),deck.pop()],'stack':buyin,'round_bet':0,'folded':False,'reveal':False})
+        state={'phase':'playing','stage':'preflop','deck':deck,'community':[],'players':players,'pot':0,'current_bet':0,'message':'ゲーム開始！アクションを選んでね','result':None,'balance':balance-buyin}
+        with psycopg2.connect(DATABASE_URL,connect_timeout=8) as connection:
+            with connection.cursor() as cursor:
+                cursor.execute('CREATE TABLE IF NOT EXISTS web_poker_games (user_id TEXT PRIMARY KEY, state JSONB NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())')
+                cursor.execute('SELECT payload ->> %s FROM bot_json_data WHERE data_key = %s FOR UPDATE',(uid,str(BALANCES_FILE)))
+                row=cursor.fetchone(); current=int(row[0]) if row and row[0] is not None else 0
+                if current<buyin: return jsonify({'error':'insufficient_score','message':'スコアが足りないよ','balance':current}),400
+                cursor.execute('UPDATE bot_json_data SET payload=jsonb_set(payload,ARRAY[%s]::text[],to_jsonb(%s::bigint),true),updated_at=NOW() WHERE data_key=%s',(uid,current-buyin,str(BALANCES_FILE)))
+                web_poker_save(cursor,uid,state)
+        return jsonify(web_poker_public(state))
+    except Exception:
+        app.logger.exception('Poker game start failed'); return jsonify({'error':'poker_start_failed'}),503
+
+@app.route('/api/poker/state')
+def web_api_poker_state():
+    user=session.get('user')
+    if not isinstance(user,dict) or not user.get('id'): return jsonify({'error':'login_required'}),401
+    try:
+        with psycopg2.connect(DATABASE_URL,connect_timeout=8) as connection:
+            with connection.cursor() as cursor:
+                cursor.execute('CREATE TABLE IF NOT EXISTS web_poker_games (user_id TEXT PRIMARY KEY, state JSONB NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())')
+                state=web_poker_state(cursor,str(user['id']))
+        if not state: return jsonify({'error':'no_game'}),404
+        return jsonify(web_poker_public(state))
+    except Exception:
+        app.logger.exception('Poker state read failed'); return jsonify({'error':'poker_state_failed'}),503
+
+@app.route('/api/poker/action', methods=['POST'])
+def web_api_poker_action():
+    user=session.get('user')
+    if not isinstance(user,dict) or not user.get('id'): return jsonify({'error':'login_required'}),401
+    csrf=session.get('web_csrf_token'); supplied=request.headers.get('X-CSRF-Token','')
+    if not csrf or not supplied or not secrets.compare_digest(csrf,supplied): return jsonify({'error':'csrf_failed'}),403
+    data=request.get_json(silent=True) or {}; action=data.get('action'); amount=data.get('amount',0); uid=str(user['id'])
+    if action not in ('FOLD','CHECK','CALL','RAISE'): return jsonify({'error':'invalid_action'}),400
+    try:
+        with psycopg2.connect(DATABASE_URL,connect_timeout=8) as connection:
+            with connection.cursor() as cursor:
+                cursor.execute('CREATE TABLE IF NOT EXISTS web_poker_games (user_id TEXT PRIMARY KEY, state JSONB NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())')
+                state=web_poker_state(cursor,uid)
+                if not state or state['phase']!='playing': return jsonify({'error':'no_active_game'}),400
+                player=state['players'][0]; due=max(0,state['current_bet']-player['round_bet'])
+                if action=='CHECK' and due>0: return jsonify({'error':'cannot_check','message':'ベットがあるのでCHECKできないよ'}),400
+                if action=='CALL':
+                    pay=min(due,player['stack']); player['stack']-=pay; player['round_bet']+=pay; state['pot']+=pay
+                elif action=='RAISE':
+                    if not isinstance(amount,int) or amount not in (10,50,100,500): return jsonify({'error':'invalid_raise','message':'レイズ額を選んでね'}),400
+                    pay=min(player['stack'],due+amount); player['stack']-=pay; player['round_bet']+=pay; state['pot']+=pay; state['current_bet']=player['round_bet']
+                elif action=='FOLD': player['folded']=True
+                web_poker_advance(state)
+                if state['phase']=='finished':
+                    payout=next((p['stack'] for p in state['players'] if p['name']==player['name']),0)
+                    cursor.execute('UPDATE bot_json_data SET payload=jsonb_set(payload,ARRAY[%s]::text[],to_jsonb((COALESCE((payload->>%s)::bigint,0)+%s)::bigint),true),updated_at=NOW() WHERE data_key=%s',(uid,uid,payout,str(BALANCES_FILE)))
+                    state['balance']+=payout
+                web_poker_save(cursor,uid,state)
+        return jsonify(web_poker_public(state))
+    except Exception:
+        app.logger.exception('Poker action failed'); return jsonify({'error':'poker_action_failed'}),503
 
 POKER_MATCH_WAIT_SECONDS = 10
 POKER_QUEUE_STALE_SECONDS = 45

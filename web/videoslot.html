@@ -123,16 +123,23 @@ function symbolFromCell(cell){
  const match=img?.className.match(/\\bsym-(\\d+)\\b/);
  return match?'S'+match[1]:'S1';
 }
-function setFinalReel(reel,finalSymbols){
+function setFinalReel(reel){
  const current=[...reel.querySelectorAll('.cell')].map(symbolFromCell);
  const strip=document.createElement('div');strip.className='reel-strip';
  const travel=Array.from({length:24},()=>pick());
- // Last three cells begin in the viewport; moving the strip downward reveals
- // the stream above them, then the final three symbols settle into view.
- [...finalSymbols,...travel,...current].forEach(s=>{const cell=document.createElement('div');paint(cell,s);strip.appendChild(cell)});
+ // The same current symbols cap both ends, so the downward loop is seamless.
+ [...current,...travel,...current].forEach(s=>{const cell=document.createElement('div');paint(cell,s);strip.appendChild(cell)});
  reel.replaceChildren(strip);
  strip.style.transform='translateY(-90%)';
  return strip;
+}
+function setStripResult(strip,finalSymbols){
+ const first=[...strip.children].slice(0,3);
+ first.forEach((cell,i)=>paint(cell,finalSymbols[i]));
+}
+function currentTranslateY(strip){
+ const matrix=new DOMMatrixReadOnly(getComputedStyle(strip).transform);
+ return matrix.m42;
 }
 function renderIdle(){
  reels.forEach(reel=>{
@@ -149,26 +156,38 @@ button.addEventListener('click',async()=>{
  button.disabled=true;
  status.textContent=isFreeSpin?'フリーゲーム回転中…':'回転中…';
  const result=makeResult();
- const strips=reels.map((reel,i)=>setFinalReel(reel,result[i]));
- // Start from the currently displayed symbols, accelerate downward together,
- // then keep the reels moving while they decelerate and stop left-to-right.
- const accel=strips.map(strip=>strip.animate(
-  [{transform:'translateY(-90%)'},{transform:'translateY(-65%)'}],
-  {duration:900,easing:'cubic-bezier(.55,0,.85,.35)',fill:'forwards'}
+ const strips=reels.map(reel=>setFinalReel(reel));
+ // Run an actually continuous downward loop. Gradually raise its playback speed.
+ const loops=strips.map(strip=>strip.animate(
+  [{transform:'translateY(-90%)'},{transform:'translateY(0%)'}],
+  {duration:1800,easing:'linear',iterations:Infinity}
  ));
- await Promise.all(accel.map(a=>a.finished));
- const stops=[];
+ const accelStart=performance.now();
+ await new Promise(resolve=>{
+  const accelerate=now=>{
+   const t=Math.min(1,(now-accelStart)/1300);
+   const rate=.65+2.15*(t*t*(3-2*t));
+   loops.forEach(anim=>anim.updatePlaybackRate(rate));
+   if(t<1)requestAnimationFrame(accelerate);else resolve();
+  };
+  requestAnimationFrame(accelerate);
+ });
+ // Stop one reel at a time. Each reel keeps moving until its own stop begins.
  for(let i=0;i<5;i++){
-  const strip=strips[i];
-  const anim=strip.animate(
-   [{transform:'translateY(-65%)'},{transform:'translateY(0%)'}],
-   {duration:2100,easing:'cubic-bezier(.12,.72,.18,1)',fill:'forwards'}
+  const strip=strips[i],loop=loops[i];
+  const y=currentTranslateY(strip);
+  loop.cancel();
+  strip.style.transform='translateY('+y+'px)';
+  setStripResult(strip,result[i]);
+  const stop=strip.animate(
+   [{transform:'translateY('+y+'px)'},{transform:'translateY(0px)'}],
+   {duration:1650,easing:'cubic-bezier(.16,.72,.18,1)',fill:'forwards'}
   );
-  stops.push(anim.finished);
   status.textContent=(i+1)+' / 5 リール停止中';
-  await wait(330);
+  await stop.finished;
+  strip.style.transform='translateY(0px)';
+  await wait(280);
  }
- await Promise.all(stops);
  let rareCount=0;
  reels.forEach((reel,i)=>{
   reel.innerHTML='';

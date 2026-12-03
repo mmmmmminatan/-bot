@@ -92,6 +92,12 @@ def home():
     return send_from_directory(BASE_DIR, "index.html")
 
 
+@app.get("/videoslot")
+@app.get("/videoslot.html")
+def videoslot_page():
+    return send_from_directory(BASE_DIR, "videoslot.html")
+
+
 @app.get("/health")
 def health():
     return jsonify({"ok": True})

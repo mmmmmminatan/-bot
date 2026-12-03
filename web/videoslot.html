@@ -98,9 +98,9 @@ button.addEventListener('click',async()=>{
  if(!isFreeSpin){
   const awarded=rareCount>=7?3:rareCount===6?2:rareCount>=4?1:0;
   freeGames+=awarded;
-  status.textContent=rareCount?('✨ レアチー牛 '+rareCount+'体 出現！'+(awarded?' フリーゲーム '+awarded+'回獲得！':'')):'停止しました';
+  status.textContent=rareCount?('✨ レア💠 '+rareCount+'体 出現！'+(awarded?' フリーゲーム '+awarded+'回獲得！':'')):'停止しました';
  }else{
-  status.textContent=rareCount?('✨ フリーゲーム中！レアチー牛 '+rareCount+'体 出現！'):'フリーゲーム終了！';
+  status.textContent=rareCount?('✨ フリーゲーム中！レア💠 '+rareCount+'体 出現！'):'フリーゲーム終了！';
  }
  updateFreeGames();
  button.disabled=false;

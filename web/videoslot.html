@@ -81,11 +81,11 @@ function paint(cell,s){cell.className='cell'+(s==='7'?' seven':'')+(s===rareSymb
 function draw(reel){reel.querySelectorAll('.cell').forEach(cell=>paint(cell,pick()))}
 function makeResult(){
  const board=Array.from({length:5},()=>Array.from({length:3},pick));
- // Each cell has a 1-in-5 chance; at most 2 per reel and 7 total.
+ // Each cell has a 1-in-10 chance; at most 2 per reel and 7 total.
  let placed=0,perReel=Array(5).fill(0);
  for(let col=0;col<5;col++)for(let row=0;row<3;row++){
   if(placed>=7||perReel[col]>=2)continue;
-  if(Math.random()<0.2){board[col][row]=rareSymbol;perReel[col]++;placed++}
+  if(Math.random()<0.1){board[col][row]=rareSymbol;perReel[col]++;placed++}
  }
  return board;
 }

@@ -15,16 +15,15 @@ h1{text-align:center;font-size:clamp(25px,5vw,38px);margin:0 0 8px}.sub{text-ali
 .cell{flex:1 1 0;min-height:0;width:100%;height:auto;aspect-ratio:auto;display:grid;place-items:center;background:transparent;border-radius:0;box-shadow:none;font-size:clamp(25px,7vw,58px);overflow:hidden;border-bottom:1px solid #00000012}
 .cell:last-child{border-bottom:0}
 .cell.seven{font-family:system-ui,sans-serif;font-size:clamp(43px,10vw,84px);font-style:normal;font-weight:900;line-height:1;color:#ed001b;-webkit-text-stroke:1.5px #050505;text-shadow:2px 3px 0 #050505;transform:rotate(0deg) skew(0deg);font-variant-numeric:lining-nums}
-/* Smooth vertical reel roll, matching the reference clip: no flipping or blur. */
-.reel.spinning .cell{animation:reelRoll .22s linear infinite;will-change:transform;backface-visibility:hidden;}
-.reel.spinning .cell:nth-child(2){animation-delay:-.073s}
-.reel.spinning .cell:nth-child(3){animation-delay:-.146s}
-@keyframes reelRoll{0%{transform:translateY(-18%)}100%{transform:translateY(18%)}}
+/* Reel motion: symbols scroll vertically, stay upright, and ease into each stop. */
+.reel.spinning{animation:reelTravel .16s linear infinite;}
+.reel.spinning .cell{animation:none;transform:none;filter:none;}
+@keyframes reelTravel{0%{transform:translateY(-3px)}50%{transform:translateY(3px)}100%{transform:translateY(-3px)}}100%{transform:translateY(18%)}}
 .controls{display:flex;justify-content:center;margin-top:22px}.spin{min-width:190px;padding:15px 34px;border:0;border-radius:999px;background:linear-gradient(#ff394d,#c90018);color:white;font-size:19px;font-weight:900;letter-spacing:.08em;box-shadow:0 5px 0 #76000e,0 9px 22px #0008;cursor:pointer}.spin:active{transform:translateY(3px);box-shadow:0 2px 0 #76000e}.spin:disabled{opacity:.55;cursor:wait}
 .status{text-align:center;color:var(--muted);font-size:12px;margin-top:17px;min-height:18px}.free-count{text-align:center;color:#ffe28a;font-size:13px;font-weight:800;margin-top:9px;min-height:18px}
 @media(max-width:430px){.wrap{width:calc(100% - 18px)}.machine{padding:9px;border-radius:16px}.reels{gap:4px;padding:6px}.reel{gap:0;border-radius:6px}.cell{border-radius:0}.cell.seven{-webkit-text-stroke:1.5px #050505;text-shadow:1px 2px #050505,2px 3px #050505}}
 
-.symbol-image{display:block;width:100%;height:100%;min-width:0;min-height:0;background-image:url('/slot_symbols.webp?v=5');background-repeat:no-repeat;background-size:400% 200%;background-color:transparent;}
+.symbol-image{display:block;width:100%;height:100%;min-width:0;min-height:0;background-image:url('/slot_symbols.webp?v=5');background-repeat:no-repeat;background-size:400% 200%;background-color:transparent;background-position-y:center;image-rendering:auto;}
 .symbol-image.sym-1{background-position:0% 0%}.symbol-image.sym-2{background-position:33.3333% 0%}.symbol-image.sym-3{background-position:66.6667% 0%}.symbol-image.sym-4{background-position:100% 0%}
 .symbol-image.sym-5{background-position:0% 100%}.symbol-image.sym-6{background-position:33.3333% 100%}.symbol-image.sym-7{background-position:66.6667% 100%}.symbol-image.sym-8{background-position:100% 100%}
 .symbol-image.sym-1{background-image:url('/chigyu_portrait.webp?v=1');background-size:contain;background-position:center;background-repeat:no-repeat;}
@@ -33,9 +32,6 @@ h1{text-align:center;font-size:clamp(25px,5vw,38px);margin:0 0 8px}.sub{text-ali
 .cell.chigyu .symbol-image{position:absolute;inset:3px 2px 17px;width:calc(100% - 4px);height:calc(100% - 20px);background-image:url('/rare_chigyu.webp?v=2')!important;background-size:contain!important;background-position:center!important;background-repeat:no-repeat!important;filter:drop-shadow(0 0 5px #fff4b0) drop-shadow(0 0 9px #ffcf40);}
 .cell.chigyu::before{content:"✦  ✧  ✦";position:absolute;z-index:2;top:2px;left:0;right:0;text-align:center;color:#fff5b8;font-size:clamp(9px,2.5vw,16px);letter-spacing:.12em;text-shadow:0 0 5px #ffcf40,0 0 12px #fff;}
 .cell.chigyu::after{content:"SCATTER";position:absolute;z-index:3;left:2px;right:2px;bottom:2px;padding:2px 0;background:linear-gradient(90deg,#4a1700,#b87812,#4a1700);border-top:1px solid #fff0a0;border-bottom:1px solid #ffe07a;color:#fff6c7;text-align:center;font-family:Georgia,serif;font-size:clamp(8px,2.2vw,14px);font-weight:1000;letter-spacing:.08em;text-shadow:0 1px 2px #481600,0 0 7px #fff0a0;pointer-events:none;}
-45%{transform:perspective(420px) rotateY(180deg) scale(1.12);filter:brightness(1.7)}100%{transform:perspective(420px) rotateY(360deg) scale(1);filter:brightness(1.15)}}
-to{opacity:1;transform:scale(1.18) rotate(12deg)}}
-
 /* Free-game board: a distinct premium gold/purple cabinet skin. */
 .machine.free-mode{position:relative;isolation:isolate;overflow:hidden;background:radial-gradient(ellipse at 50% 0%,#a56aff 0%,#56318c 27%,#25143f 62%,#100b20 100%);border:4px solid #ffe99a;box-shadow:0 0 0 3px #9c58ff,0 0 18px #ffe68c,0 0 42px #b56cff,0 18px 55px #000b,inset 0 0 38px #ffdf8a88;animation:freeCabinetPulse 1.8s ease-in-out infinite alternate;}
 .machine.free-mode::before{content:"✦　✧　✦　✧　✦　✧　✦";position:absolute;z-index:0;top:5px;left:0;right:0;text-align:center;color:#fff1b8;font-size:clamp(12px,3vw,20px);letter-spacing:.18em;text-shadow:0 0 8px #ffdf73,0 0 18px #d58aff;pointer-events:none;animation:freeSparkle 1s ease-in-out infinite alternate;}
@@ -112,21 +108,49 @@ function updateFreeGames(){
 reels.forEach(draw);updateFreeGames();
 button.addEventListener('click',async()=>{
  if(button.disabled)return;
- const isFreeSpin=freeGames>0;if(isFreeSpin)freeGames--;activeFreeSpin=isFreeSpin;updateFreeGames();
- button.disabled=true;status.textContent=isFreeSpin?'フリーゲーム回転中…':'回転中…';
- reels.forEach(reel=>reel.classList.add('spinning'));
- const cycling=setInterval(()=>reels.forEach(draw),140);
- await wait(1500);clearInterval(cycling);
- const result=makeResult();let rareCount=0;
- for(let i=0;i<reels.length;i++){
+ const isFreeSpin=freeGames>0;
+ if(isFreeSpin)freeGames--;
+ activeFreeSpin=isFreeSpin;updateFreeGames();
+ button.disabled=true;
+ status.textContent=isFreeSpin?'フリーゲーム回転中…':'回転中…';
+
+ // Every reel accelerates smoothly, then slows and stops one by one from left to right.
+ const timers=Array(5).fill(null);
+ const running=Array(5).fill(true);
+ const drawTick=i=>{if(running[i])draw(reels[i]);};
+ const setLoop=(i,delay)=>{
+  clearTimeout(timers[i]);
+  if(!running[i])return;
+  timers[i]=setTimeout(()=>{drawTick(i);setLoop(i,delay);},delay);
+ };
+ reels.forEach((reel,i)=>{reel.classList.add('spinning');draw(reel);setLoop(i,175);});
+
+ // Gradual acceleration: 175ms -> 48ms between symbol changes.
+ const accelerateSteps=[150,125,100,78,62,48];
+ for(const delay of accelerateSteps){
+  await wait(190);
+  for(let i=0;i<5;i++)setLoop(i,delay);
+ }
+ await wait(550);
+
+ const result=makeResult();
+ let rareCount=0;
+ for(let i=0;i<5;i++){
+  // Progressive deceleration for each reel, then lock its final three symbols.
+  for(const delay of [58,72,90,112,140,175,215]){
+   setLoop(i,delay);
+   await wait(105);
+  }
+  running[i]=false;
+  clearTimeout(timers[i]);
+  reels[i].classList.remove('spinning');
   const cells=[...reels[i].querySelectorAll('.cell')];
   cells.forEach((cell,row)=>{
    const s=result[i][row];paint(cell,s);
    if(s===rareSymbol)rareCount++;
   });
-  reels[i].classList.remove('spinning');
   status.textContent=(i+1)+' / 5 リール停止';
-  if(i<reels.length-1)await wait(200);
+  await wait(320);
  }
  if(!isFreeSpin){
   const awarded=rareCount>=7?3:rareCount===6?2:rareCount>=4?1:0;
@@ -149,6 +173,6 @@ button.addEventListener('click',async()=>{
  activeFreeSpin=false;
  updateFreeGames();
  button.disabled=false;
-});
+});;
 })();
 </script></body></html>

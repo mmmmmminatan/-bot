@@ -5847,6 +5847,7 @@ def web_slot_ensure_tables(cursor):
         CREATE TABLE IF NOT EXISTS web_videoslot_state (
             user_id TEXT PRIMARY KEY,
             free_games INTEGER NOT NULL DEFAULT 0,
+            cheese_cells JSONB NOT NULL DEFAULT '[]'::jsonb,
             updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         )
     """)
@@ -5886,6 +5887,7 @@ def web_videoslot_start():
     user_id = str(user["id"])
     symbols = ["S1", "S2", "S3", "S4", "S5", "S8"]
     rare_symbol = "RARE_CHIGYU_TRIO"
+    cheese_symbol = "CHEESE"
     board = [[secrets.choice(symbols) for _ in range(3)] for _ in range(5)]
     rare_count = 0
     for col in range(5):
@@ -5939,8 +5941,22 @@ def web_videoslot_start():
                         (user_id, STARTING_BALANCE, BALANCE_DATA_KEY)
                     )
                     before = int(cursor.fetchone()[0])
-                    cursor.execute("SELECT free_games FROM web_videoslot_state WHERE user_id = %s FOR UPDATE", (user_id,))
-                    free_games = int(cursor.fetchone()[0])
+                    cursor.execute("SELECT free_games, cheese_cells FROM web_videoslot_state WHERE user_id = %s FOR UPDATE", (user_id,))
+                    state_row = cursor.fetchone()
+                    free_games = int(state_row[0])
+                    cheese_cells = list(state_row[1] or [])
+                    cheese_cells = [bool(cheese_cells[i]) if i < len(cheese_cells) else False for i in range(15)]
+                    if is_free_spin:
+                        for idx, collected in enumerate(cheese_cells):
+                            if collected:
+                                board[idx // 3][idx % 3] = cheese_symbol
+                        if sum(cheese_cells) < 15 and secrets.randbelow(5) == 0:
+                            empty = [idx for idx, collected in enumerate(cheese_cells) if not collected]
+                            if empty:
+                                chosen = secrets.choice(empty)
+                                cheese_cells[chosen] = True
+                                board[chosen // 3][chosen % 3] = cheese_symbol
+                    cursor.execute("UPDATE web_videoslot_state SET cheese_cells=%s::jsonb WHERE user_id=%s", (json.dumps(cheese_cells), user_id))
                     if is_free_spin:
                         if free_games < 1:
                             return jsonify({"error": "no_free_games", "message": "FREE GAMEの残り回数がないよ。"}), 400
@@ -5970,7 +5986,8 @@ def web_videoslot_start():
             "ok": True, "token": token_id, "board": board, "hits": hits,
             "payout": payout, "stake": 0 if is_free_spin else stake,
             "balance": after_debit, "free_games": free_games,
-            "rare_count": rare_count, "free_games_awarded": awarded
+            "rare_count": rare_count, "free_games_awarded": awarded,
+            "cheese_cells": cheese_cells
         })
     except Exception:
         app.logger.exception("Video slot start failed")

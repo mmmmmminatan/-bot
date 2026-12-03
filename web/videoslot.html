@@ -11,8 +11,9 @@ header{display:flex;justify-content:space-between;align-items:center;margin-bott
 h1{text-align:center;font-size:clamp(25px,5vw,38px);margin:0 0 8px}.sub{text-align:center;color:var(--muted);font-size:13px;margin-bottom:28px}
 .machine{background:linear-gradient(145deg,#333,#171717 40%,#242424);border:2px solid #555;border-radius:22px;padding:clamp(12px,3vw,26px);box-shadow:0 18px 55px #0009,inset 0 1px #ffffff22}
 .reels{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(5px,1.4vw,12px);background:#090909;padding:clamp(7px,1.7vw,14px);border:2px solid #555;border-radius:14px}
-.reel{display:grid;grid-template-rows:repeat(3,1fr);gap:clamp(5px,1.4vw,10px);min-width:0}
-.cell{aspect-ratio:1/1;display:grid;place-items:center;background:linear-gradient(#fff,#ddd);border-radius:9px;box-shadow:inset 0 2px 5px #0003,0 2px 3px #0008;font-size:clamp(25px,7vw,58px);overflow:hidden}
+.reel{display:grid;grid-template-rows:repeat(3,1fr);gap:0;min-width:0;overflow:hidden;aspect-ratio:1/3;background:linear-gradient(#f8f8f8,#dedede);border-radius:9px;box-shadow:inset 0 2px 6px #0004,0 2px 4px #0008}
+.cell{min-height:0;display:grid;place-items:center;background:transparent;border-radius:0;box-shadow:none;font-size:clamp(25px,7vw,58px);overflow:hidden;border-bottom:1px solid #00000012}
+.cell:last-child{border-bottom:0}
 .cell.seven{font-family:system-ui,sans-serif;font-size:clamp(43px,10vw,84px);font-style:normal;font-weight:900;line-height:1;color:#ed001b;-webkit-text-stroke:1.5px #050505;text-shadow:2px 3px 0 #050505;transform:rotate(0deg) skew(0deg);font-variant-numeric:lining-nums}
 .reel.spinning .cell{animation:reelScroll .13s linear infinite;will-change:transform,filter}
 .reel.spinning .cell:nth-child(2){animation-delay:-.04s}
@@ -20,7 +21,7 @@ h1{text-align:center;font-size:clamp(25px,5vw,38px);margin:0 0 8px}.sub{text-ali
 @keyframes reelScroll{0%{transform:translate3d(0,-115%,0) scale(.96);filter:blur(2px);opacity:.45}55%{opacity:1}100%{transform:translate3d(0,115%,0) scale(1.02);filter:blur(2px);opacity:.45}}
 .controls{display:flex;justify-content:center;margin-top:22px}.spin{min-width:190px;padding:15px 34px;border:0;border-radius:999px;background:linear-gradient(#ff394d,#c90018);color:white;font-size:19px;font-weight:900;letter-spacing:.08em;box-shadow:0 5px 0 #76000e,0 9px 22px #0008;cursor:pointer}.spin:active{transform:translateY(3px);box-shadow:0 2px 0 #76000e}.spin:disabled{opacity:.55;cursor:wait}
 .status{text-align:center;color:var(--muted);font-size:12px;margin-top:17px;min-height:18px}
-@media(max-width:430px){.wrap{width:calc(100% - 18px)}.machine{padding:9px;border-radius:16px}.reels{gap:4px;padding:6px}.reel{gap:4px}.cell{border-radius:6px}.cell.seven{-webkit-text-stroke:1.5px #050505;text-shadow:1px 2px #050505,2px 3px #050505}}
+@media(max-width:430px){.wrap{width:calc(100% - 18px)}.machine{padding:9px;border-radius:16px}.reels{gap:4px;padding:6px}.reel{gap:0;border-radius:6px}.cell{border-radius:0}.cell.seven{-webkit-text-stroke:1.5px #050505;text-shadow:1px 2px #050505,2px 3px #050505}}
 </style></head>
 <body><main class="wrap">
 <header><a class="brand" href="/">MBOT WEB</a><a class="back" href="/">← ゲーム一覧</a></header>

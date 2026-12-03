@@ -124,9 +124,10 @@ function syncCheeseCollection(serverCells){
  if(after>before)sound('scatter1');
  return after>=15;
 }
+let spinningCheeseCells=cheeseCells.slice();
 function addLockedCheeseOverlay(reel,col){
  for(let row=0;row<3;row++){
-  if(!cheeseCells[col*3+row])continue;
+  if(!spinningCheeseCells[col*3+row])continue;
   const fixed=document.createElement('div');
   fixed.className='locked-cheese';
   fixed.style.top=(row*100/3)+'%';
@@ -359,6 +360,7 @@ button.addEventListener('click',async()=>{
  activeFreeSpin=isFreeSpin;updateFreeGames();
  sound(isFreeSpin?'freeStart':'start');
  const result=startData.board;
+ spinningCheeseCells=cheeseCells.slice();
  const cheeseJpc=syncCheeseCollection(startData.cheese_cells);
  const strips=reels.map((reel,col)=>setFinalReel(reel,col));
  // Run an actually continuous downward loop. Gradually raise its playback speed.
@@ -394,11 +396,11 @@ button.addEventListener('click',async()=>{
   const stop=strip.animate(
    [
     {transform:'translateY('+y+'px)',offset:0},
-    {transform:'translateY(10px)',offset:.58},
-    {transform:'translateY(-3px)',offset:.82},
+    {transform:'translateY(10px)',offset:.78},
+    {transform:'translateY(-3px)',offset:.92},
     {transform:'translateY(0px)',offset:1}
    ],
-   {duration:280,easing:'cubic-bezier(.2,.75,.25,1)',fill:'forwards'}
+   {duration:560,easing:'cubic-bezier(.18,.72,.24,1)',fill:'forwards'}
   );
   status.textContent=(i+1)+' / 5 リール停止中';
   sound('stop');

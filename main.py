@@ -5851,6 +5851,7 @@ def web_slot_ensure_tables(cursor):
             updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         )
     """)
+    cursor.execute("ALTER TABLE web_videoslot_state ADD COLUMN IF NOT EXISTS cheese_cells JSONB NOT NULL DEFAULT '[]'::jsonb")
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS web_videoslot_pending (
             token_id TEXT PRIMARY KEY,

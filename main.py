@@ -5952,6 +5952,15 @@ def web_api_poker_start():
                 if current<buyin: return jsonify({'error':'insufficient_score','message':'スコアが足りないよ','balance':current}),400
                 cursor.execute('UPDATE bot_json_data SET payload=jsonb_set(payload,ARRAY[%s]::text[],to_jsonb(%s::bigint),true),updated_at=NOW() WHERE data_key=%s',(uid,current-buyin,str(BALANCES_FILE)))
                 web_poker_save(cursor,uid,state)
+        record_coin({
+            "type": "web_poker_start", "user_id": uid, "stake": buyin,
+            "before": balance, "after": balance - buyin, "net_change": -buyin,
+            "source": "web",
+        })
+        schedule_web_coin_log(
+            user, "ポーカー", "ゲーム開始・参加費", -buyin, balance, balance - buyin,
+            f"参加費: {buyin:,} score"
+        )
         return jsonify(web_poker_public(state))
     except Exception:
         app.logger.exception('Poker game start failed'); return jsonify({'error':'poker_start_failed'}),503
@@ -5995,9 +6004,25 @@ def web_api_poker_action():
                 web_poker_advance(state)
                 if state['phase']=='finished':
                     payout=next((p['stack'] for p in state['players'] if p['name']==player['name']),0)
+                    balance_before_payout = int(state.get('balance', 0))
                     cursor.execute('UPDATE bot_json_data SET payload=jsonb_set(payload,ARRAY[%s]::text[],to_jsonb((COALESCE((payload->>%s)::bigint,0)+%s)::bigint),true),updated_at=NOW() WHERE data_key=%s',(uid,uid,payout,str(BALANCES_FILE)))
                     state['balance']+=payout
                 web_poker_save(cursor,uid,state)
+        if state['phase']=='finished':
+            balance_after_payout = int(state.get('balance', 0))
+            net_change = balance_after_payout - balance_before_payout
+            record_coin({
+                "type": "web_poker_settle", "user_id": uid, "payout": int(payout),
+                "before": balance_before_payout, "after": balance_after_payout,
+                "net_change": net_change, "source": "web",
+                "result": state.get('result'),
+            })
+            result = state.get('result') or {}
+            schedule_web_coin_log(
+                user, "ポーカー", "ゲーム精算・払い戻し", net_change,
+                balance_before_payout, balance_after_payout,
+                f"払い戻し: {int(payout):,} score / 勝者: {result.get('winner', '不明')} / 役: {result.get('hand', '不明')} / 最終増減: {net_change:+,} score"
+            )
         return jsonify(web_poker_public(state))
     except Exception:
         app.logger.exception('Poker action failed'); return jsonify({'error':'poker_action_failed'}),503

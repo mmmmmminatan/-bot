@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101010"><title>ビデオスロット | MBOT WEB</title>
+<style>
+:root{color-scheme:dark;--bg:#101010;--panel:#1b1b1b;--line:#393939;--text:#f7f7f7;--muted:#aaa;--red:#e60019}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at top,#292929 0,#101010 58%);color:var(--text);font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+.wrap{width:min(900px,calc(100% - 28px));margin:auto;padding:22px 0 48px}
+header{display:flex;justify-content:space-between;align-items:center;margin-bottom:34px}a{color:inherit;text-decoration:none}.brand{font-weight:900;letter-spacing:.14em;font-size:14px}.back{border:1px solid var(--line);border-radius:99px;padding:9px 14px;color:#ddd;font-size:13px}
+h1{text-align:center;font-size:clamp(25px,5vw,38px);margin:0 0 8px}.sub{text-align:center;color:var(--muted);font-size:13px;margin-bottom:28px}
+.machine{background:linear-gradient(145deg,#333,#171717 40%,#242424);border:2px solid #555;border-radius:22px;padding:clamp(12px,3vw,26px);box-shadow:0 18px 55px #0009,inset 0 1px #ffffff22}
+.reels{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(5px,1.4vw,12px);background:#090909;padding:clamp(7px,1.7vw,14px);border:2px solid #555;border-radius:14px}
+.reel{display:grid;grid-template-rows:repeat(3,1fr);gap:clamp(5px,1.4vw,10px);min-width:0}
+.cell{aspect-ratio:1/1;display:grid;place-items:center;background:linear-gradient(#fff,#ddd);border-radius:9px;box-shadow:inset 0 2px 5px #0003,0 2px 3px #0008;font-size:clamp(25px,7vw,58px);overflow:hidden}
+.cell.seven{font-family:Arial Black,Impact,sans-serif;font-size:clamp(43px,10vw,84px);font-style:italic;font-weight:1000;line-height:1;color:#ed001b;-webkit-text-stroke:2px #050505;text-shadow:2px 3px 0 #050505,4px 5px 0 #050505;transform:skew(-9deg)}
+.reel.spinning .cell{animation:blur .11s linear infinite alternate}
+@keyframes blur{from{filter:blur(0);transform:translateY(-2px)}to{filter:blur(2px);transform:translateY(2px)}}
+.controls{display:flex;justify-content:center;margin-top:22px}.spin{min-width:190px;padding:15px 34px;border:0;border-radius:999px;background:linear-gradient(#ff394d,#c90018);color:white;font-size:19px;font-weight:900;letter-spacing:.08em;box-shadow:0 5px 0 #76000e,0 9px 22px #0008;cursor:pointer}.spin:active{transform:translateY(3px);box-shadow:0 2px 0 #76000e}.spin:disabled{opacity:.55;cursor:wait}
+.status{text-align:center;color:var(--muted);font-size:12px;margin-top:17px;min-height:18px}
+@media(max-width:430px){.wrap{width:calc(100% - 18px)}.machine{padding:9px;border-radius:16px}.reels{gap:4px;padding:6px}.reel{gap:4px}.cell{border-radius:6px}.cell.seven{-webkit-text-stroke:1.5px #050505;text-shadow:1px 2px #050505,2px 3px #050505}}
+</style></head>
+<body><main class="wrap">
+<header><a class="brand" href="/">MBOT WEB</a><a class="back" href="/">← ゲーム一覧</a></header>
+<h1>VIDEO SLOT</h1><div class="sub">5リール × 3段</div>
+<section class="machine" aria-label="ビデオスロット">
+<div class="reels" id="reels">
+<div class="reel" data-reel="0"><div class="cell">🧀</div><div class="cell">🧀</div><div class="cell">🧀</div></div><div class="reel" data-reel="1"><div class="cell">🧀</div><div class="cell">🧀</div><div class="cell">🧀</div></div><div class="reel" data-reel="2"><div class="cell">🧀</div><div class="cell">🧀</div><div class="cell">🧀</div></div><div class="reel" data-reel="3"><div class="cell">🧀</div><div class="cell">🧀</div><div class="cell">🧀</div></div><div class="reel" data-reel="4"><div class="cell">🧀</div><div class="cell">🧀</div><div class="cell">🧀</div></div>
+</div>
+<div class="controls"><button class="spin" id="spin">回 す</button></div>
+<div class="status" id="status" aria-live="polite">ボタンを押してスタート</div>
+</section></main>
+<script>
+(()=>{
+const symbols=['🧀','🐮','🤓','🍚','7'];
+const reels=[...document.querySelectorAll('.reel')],button=document.getElementById('spin'),status=document.getElementById('status');
+const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+function pick(){return symbols[Math.floor(Math.random()*symbols.length)]}
+function draw(reel){reel.querySelectorAll('.cell').forEach(cell=>{const s=pick();cell.textContent=s;cell.classList.toggle('seven',s==='7')})}
+reels.forEach(draw);
+button.addEventListener('click',async()=>{
+if(button.disabled)return;button.disabled=true;status.textContent='回転中…';
+reels.forEach(reel=>reel.classList.add('spinning'));
+for(let i=0;i<reels.length;i++){
+await wait(850);
+draw(reels[i]);reels[i].classList.remove('spinning');
+status.textContent=(i+1)+' / 5 リール停止';
+}
+status.textContent='停止しました';
+button.disabled=false;
+});
+})();
+</script></body></html>

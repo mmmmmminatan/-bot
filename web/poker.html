@@ -19,8 +19,7 @@ h1{font-size:clamp(25px,5vw,38px);margin:26px 0 6px}.sub{color:var(--muted);font
 </head>
 <body><div class="shell">
 <header><div class="brand">MBOT WEB</div><a class="back" href="/">← ホーム</a></header>
-<main><h1>♠️ POKER</h1><div class="sub">TEXAS HOLD'EM · 最大6人テーブル<br>オンライン対戦とNPC対戦に対応するポーカーモード</div>
-<div class="modes"><button class="mode active" data-mode="online"><b>🌐 オンライン対戦</b><small>ルームを作成・IDで参加</small></button><button class="mode" data-mode="npc"><b>🤖 NPC対戦</b><small>相手がいなくてもプレイ</small></button></div>
+<main><h1>♠️ POKER</h1><div class="sub">TEXAS HOLD'EM · 最大6人テーブル<br>「遊ぶ」を押すだけで対戦開始。相手がいなければNPCが参加するよ。</div>
 <section class="table" aria-label="ポーカーテーブル">
 <div class="seats">
 <div class="seat"><div class="avatar">🤖</div><div class="name">NPC 02</div><div class="stack">1,000 SCORE</div><div class="cards">🂠 🂠</div></div>
@@ -36,15 +35,29 @@ h1{font-size:clamp(25px,5vw,38px);margin:26px 0 6px}.sub{color:var(--muted);font
 </section>
 <div style="display:flex;gap:10px;justify-content:center;margin-top:16px"><button id="playBtn" class="action raise" style="padding:15px 30px;font-size:15px">▶ 遊ぶ</button><button id="cancelBtn" class="action" style="display:none">キャンセル</button></div>
 <div class="note" id="modeNote">「遊ぶ」を押すと対戦相手を探すよ。10秒以内に相手が見つからなければNPCと対戦！</div>
-<div class="actions" id="gameActions" style="display:none"><button class="action fold">FOLD</button><button class="action">CHECK</button><button class="action">CALL</button><button class="action raise">RAISE</button></div>
+<div class="actions" id="gameActions" style="display:none"><button class="action fold" data-action="FOLD">FOLD</button><button class="action" data-action="CHECK">CHECK</button><button class="action" data-action="CALL">CALL</button><button class="action raise" data-action="RAISE">RAISE</button></div>
 </main></div>
 <script>
-let selectedMode="online", csrfToken="", polling=false;
+let csrfToken="", polling=false, gameStarted=false;
 const note=document.getElementById("modeNote"), playBtn=document.getElementById("playBtn"), cancelBtn=document.getElementById("cancelBtn");
-document.querySelectorAll(".mode").forEach(button=>button.addEventListener("click",()=>{if(polling)return;selectedMode=button.dataset.mode;document.querySelectorAll(".mode").forEach(x=>x.classList.toggle("active",x===button));note.textContent=selectedMode==="npc"?"NPC対戦を開始できるよ。":"「遊ぶ」を押すと対戦相手を探すよ。10秒以内に相手が見つからなければNPCと対戦！";}));
 async function api(url, options={}){const response=await fetch(url,{credentials:"same-origin",...options});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.message||data.error||"通信に失敗したよ");return data;}
-async function begin(){playBtn.disabled=true;polling=true;cancelBtn.style.display="inline-block";try{const me=await api("/api/me");if(!me.authenticated){location.href="/login";return;}csrfToken=me.csrf_token||"";if(!csrfToken)throw new Error("ログイン情報を確認できなかったよ。再ログインしてね。");if(selectedMode==="npc"){showTable("npc");return;}const joined=await api("/api/poker/join",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":csrfToken},body:"{}"});if(joined.state==="matched"){showTable("human");return;}note.textContent="対戦相手を検索中…（最大10秒）";for(let i=0;i<13;i++){await new Promise(resolve=>setTimeout(resolve,1000));const state=await api("/api/poker/status");if(state.state==="matched"){showTable("human");return;}if(state.state==="npc"){showTable("npc");return;}}showTable("npc");}catch(error){note.textContent=error.message;playBtn.disabled=false;cancelBtn.style.display="none";polling=false;}}
-function showTable(type){polling=false;cancelBtn.style.display="none";playBtn.style.display="none";document.querySelectorAll(".mode").forEach(x=>x.disabled=true);document.getElementById("gameActions").style.display="grid";if(type==="npc"){note.textContent="🤖 対戦相手が見つからなかったので、NPC5人と対戦開始！";}else{note.textContent="🌐 プレイヤーが見つかったよ！オンライン対戦テーブルに参加中。";const npc=document.querySelector(".seat .name");if(npc){npc.textContent="PLAYER 2";npc.parentElement.querySelector(".avatar").textContent="🙂";}}}
+async function begin(){
+ if(polling||gameStarted)return;
+ playBtn.disabled=true;polling=true;cancelBtn.style.display="inline-block";
+ try{
+  const me=await api("/api/me");
+  if(!me.authenticated){location.href="/login";return;}
+  csrfToken=me.csrf_token||"";
+  if(!csrfToken)throw new Error("ログイン情報を確認できなかったよ。再ログインしてね。");
+  const joined=await api("/api/poker/join",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":csrfToken},body:"{}"});
+  if(joined.state==="matched"){showTable("human");return;}
+  note.textContent="対戦相手を検索中…（最大10秒）";
+  for(let i=0;i<13;i++){await new Promise(resolve=>setTimeout(resolve,1000));const state=await api("/api/poker/status");if(state.state==="matched"){showTable("human");return;}if(state.state==="npc"){showTable("npc");return;}}
+  showTable("npc");
+ }catch(error){note.textContent=error.message;playBtn.disabled=false;cancelBtn.style.display="none";polling=false;}
+}
+function showTable(type){polling=false;gameStarted=true;cancelBtn.style.display="none";playBtn.style.display="none";document.getElementById("gameActions").style.display="grid";note.textContent=type==="npc"?"🤖 対戦相手が見つからなかったので、NPC5人と対戦開始！":"🌐 プレイヤーが見つかったよ！オンライン対戦開始！";}
 cancelBtn.addEventListener("click",async()=>{try{await api("/api/poker/leave",{method:"POST",headers:{"X-CSRF-Token":csrfToken}});}catch(e){}polling=false;cancelBtn.style.display="none";playBtn.disabled=false;note.textContent="マッチングをキャンセルしたよ。";});
 playBtn.addEventListener("click",begin);
+document.querySelectorAll("#gameActions button").forEach(button=>button.addEventListener("click",()=>{if(!gameStarted)return;const action=button.dataset.action;const messages={FOLD:"フォールドを選択したよ。",CHECK:"チェックを選択したよ。",CALL:"コールを選択したよ。",RAISE:"レイズを選択したよ。"};note.textContent=messages[action]||"アクションを選択したよ。";}));
 </script></body></html>

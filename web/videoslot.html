@@ -39,12 +39,18 @@ function pick(){return symbols[Math.floor(Math.random()*symbols.length)]}
 function draw(reel){reel.querySelectorAll('.cell').forEach(cell=>{const s=pick();cell.textContent=s;cell.classList.toggle('seven',s==='7')})}
 reels.forEach(draw);
 button.addEventListener('click',async()=>{
-if(button.disabled)return;button.disabled=true;status.textContent='回転中…';
+if(button.disabled)return;
+button.disabled=true;
+status.textContent='回転中…';
 reels.forEach(reel=>reel.classList.add('spinning'));
+const cycling=setInterval(()=>reels.forEach(draw),55);
+await wait(1500);
+clearInterval(cycling);
 for(let i=0;i<reels.length;i++){
-await wait(850);
-draw(reels[i]);reels[i].classList.remove('spinning');
+draw(reels[i]);
+reels[i].classList.remove('spinning');
 status.textContent=(i+1)+' / 5 リール停止';
+if(i<reels.length-1)await wait(200);
 }
 status.textContent='停止しました';
 button.disabled=false;

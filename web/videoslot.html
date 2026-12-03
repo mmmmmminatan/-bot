@@ -298,8 +298,13 @@ button.addEventListener('click',async()=>{
   strip.style.transform='translateY('+y+'px)';
   setStripResult(strip,result[i]);
   const stop=strip.animate(
-   [{transform:'translateY('+y+'px)'},{transform:'translateY(0px)'}],
-   {duration:150,easing:'cubic-bezier(.2,.8,.2,1)',fill:'forwards'}
+   [
+    {transform:'translateY('+y+'px)',offset:0},
+    {transform:'translateY(10px)',offset:.58},
+    {transform:'translateY(-3px)',offset:.82},
+    {transform:'translateY(0px)',offset:1}
+   ],
+   {duration:280,easing:'cubic-bezier(.2,.75,.25,1)',fill:'forwards'}
   );
   status.textContent=(i+1)+' / 5 リール停止中';
   sound('stop');

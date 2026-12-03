@@ -49,7 +49,7 @@ const reels=[...document.querySelectorAll('.reel')],button=document.getElementBy
 let freeGames=0;
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 function pick(){return symbols[Math.floor(Math.random()*symbols.length)]}
-function paint(cell,s){cell.className='cell'+(s==='7'?' seven':'')+(s===rareSymbol?' chigyu':'');if(s===rareSymbol){cell.innerHTML='<span class="fallback">🐄</span><img src="/chigyu.webp" alt="レアチー牛" onerror="this.remove()">'}else{cell.textContent=s}}
+function paint(cell,s){cell.className='cell'+(s==='7'?' seven':'')+(s===rareSymbol?' chigyu':'');cell.textContent=s}
 function draw(reel){reel.querySelectorAll('.cell').forEach(cell=>paint(cell,pick()))}
 function makeResult(){
  const board=Array.from({length:5},()=>Array.from({length:3},pick));

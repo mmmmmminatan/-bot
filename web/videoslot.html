@@ -190,6 +190,14 @@ button.addEventListener('click',async()=>{
   status.textContent=(i+1)+' / 5 リール停止中';
   await stop.finished;
   strip.style.transform='translateY(0px)';
+  if(!isFreeSpin){
+   const revealedRare=result.slice(0,i+1).flat().filter(symbol=>symbol===rareSymbol).length;
+   if(revealedRare>=4){
+    status.textContent='✨ フリーゲーム獲得濃厚！';
+   }else{
+    status.textContent='あと'+(4-revealedRare)+'個でフリーゲーム！';
+   }
+  }
   if(i<4)await wait(150);
  }
  let rareCount=0;

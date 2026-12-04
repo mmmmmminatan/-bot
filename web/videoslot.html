@@ -356,14 +356,34 @@ button.addEventListener('click',async()=>{
  const isFreeSpin=freeGames>0;
  button.disabled=true;
  status.textContent=isFreeSpin?'フリーゲーム回転中…':'回転中…';
+ activeFreeSpin=isFreeSpin;
+ const strips=reels.map((reel,col)=>setFinalReel(reel,col));
+ const loops=strips.map(strip=>strip.animate(
+  [{transform:'translateY(-90%)'},{transform:'translateY(0%)'}],
+  {duration:900,easing:'linear',iterations:Infinity}
+ ));
+ sound('accel');
+ const accelStart=performance.now();
+ const acceleration=(async()=>{
+  await new Promise(resolve=>{
+   const accelerate=now=>{
+    const t=Math.min(1,(now-accelStart)/700);
+    const rate=.65+2.15*(t*t*(3-2*t));
+    loops.forEach(anim=>anim.updatePlaybackRate(rate));
+    if(t<1)requestAnimationFrame(accelerate);else resolve();
+   };
+   requestAnimationFrame(accelerate);
+  });
+ })();
  let startData;
  try{
   const startResponse=await fetch('/api/videoslot/start',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':webCsrfToken},body:JSON.stringify({stake:BET_AMOUNT,free_spin:isFreeSpin})});
   startData=await startResponse.json();
   if(!startResponse.ok)throw new Error(startData.message||'スコアの精算を開始できませんでした。');
  }catch(error){
+  loops.forEach(anim=>anim.cancel());
   stopGoodLuckTyping();status.textContent=error.message||'ログイン状態を確認してね。';
-  button.disabled=false;await refreshBalance();return;
+  renderIdle();button.disabled=false;await refreshBalance();return;
  }
  const pendingToken=startData.token;
  freeGames=Number(startData.free_games||0);
@@ -376,23 +396,7 @@ button.addEventListener('click',async()=>{
  }));
  spinningCheeseCells=cheeseCells.slice();
  const cheeseJpc=syncCheeseCollection(startData.cheese_cells);
- const strips=reels.map((reel,col)=>setFinalReel(reel,col));
- // Run an actually continuous downward loop. Gradually raise its playback speed.
- const loops=strips.map(strip=>strip.animate(
-  [{transform:'translateY(-90%)'},{transform:'translateY(0%)'}],
-  {duration:900,easing:'linear',iterations:Infinity}
- ));
- sound('accel');
- const accelStart=performance.now();
- await new Promise(resolve=>{
-  const accelerate=now=>{
-   const t=Math.min(1,(now-accelStart)/700);
-   const rate=.65+2.15*(t*t*(3-2*t));
-   loops.forEach(anim=>anim.updatePlaybackRate(rate));
-   if(t<1)requestAnimationFrame(accelerate);else resolve();
-  };
-  requestAnimationFrame(accelerate);
- });
+ await acceleration;
  // Keep all reels spinning through a short acceleration phase,
  // then stop each reel quickly from left to right.
  let revealedRareBefore=0;
@@ -403,10 +407,10 @@ button.addEventListener('click',async()=>{
    await wait(250);
   }
   const strip=strips[i],loop=loops[i];
+  setStripResult(strip,result[i]);
   const y=currentTranslateY(strip);
   loop.cancel();
   strip.style.transform='translateY('+y+'px)';
-  setStripResult(strip,result[i]);
   const stop=strip.animate(
    [
     {transform:'translateY('+y+'px)',offset:0},
@@ -435,6 +439,8 @@ button.addEventListener('click',async()=>{
   }
   if(i<4)await wait(60);
  }
+ // The next spin can be requested as soon as reel five has fully stopped.
+ button.disabled=false;
  let rareCount=0;
  reels.forEach((reel,i)=>{
   reel.innerHTML='';

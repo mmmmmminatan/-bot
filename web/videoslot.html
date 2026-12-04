@@ -416,6 +416,7 @@ button.addEventListener('click',async()=>{
  const loops=[];
  const activeStopAnimations=[];
  let releaseAcceleration=()=>{};
+ let resultReady=false;
  const spinStartedAt=performance.now();
  for(let i=0;i<5;i++){
   loops[i]=strips[i].animate(
@@ -430,7 +431,8 @@ button.addEventListener('click',async()=>{
   status.textContent='停止！';
   // 2回目のクリックでアニメーションを即時終了し、確定済みの出目を表示する。
   releaseAcceleration();
-  loops.forEach(anim=>anim.cancel());
+  // 確定出目が届く前は回転を維持。届いた後なら確定出目へ切り替える。
+  if(resultReady)loops.forEach(anim=>anim.cancel());
   activeStopAnimations.forEach(anim=>anim.cancel());
  }};
  activeSpinControl=spinControl;
@@ -464,8 +466,10 @@ button.addEventListener('click',async()=>{
  }));
  spinningCheeseCells=cheeseCells.slice();
  const cheeseJpc=syncCheeseCollection(startData.cheese_cells);
+ resultReady=true;
  await acceleration;
- // クリックから約1秒で全レーン回転状態にし、左から0.1秒間隔で停止を開始する。
+ if(spinControl.stopRequested)loops.forEach(anim=>anim.cancel());
+ // 2回目のタップがなければ、従来どおり0.15秒間隔で停止を開始する。
  let revealedRareBefore=0;
  const stopJobs=[];
  for(let i=0;i<5;i++){

@@ -99,11 +99,12 @@ h1{text-align:center;font-size:clamp(25px,5vw,38px);margin:0 0 8px}.sub{text-ali
 .jpc-cell.miss{font-size:clamp(30px,8vw,46px);font-weight:400;color:#eee}
 .jpc-result{text-align:center;min-height:22px;margin-top:12px;color:#ffe7a0;font-weight:900}
 
-.scene-display{position:relative;width:100%;max-width:560px;margin:0 auto 14px;aspect-ratio:874/599;overflow:hidden;border:2px solid #d7ae4d;border-radius:12px;background:#151a24;box-shadow:0 0 14px #e9bd5a55}
+.scene-display{position:relative;width:100%;max-width:none;margin:0 0 14px;aspect-ratio:874/599;overflow:hidden;border:2px solid #d7ae4d;border-radius:12px;background:#bfe8f8;box-shadow:0 0 14px #e9bd5a55}
 .scene-background{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.scene-character{position:absolute;left:2%;bottom:0;width:37%;height:94%;object-fit:contain;object-position:center bottom;pointer-events:none}
-.scene-bowl{position:absolute;right:1%;bottom:0;width:48%;height:94%;object-fit:contain;object-position:center bottom;pointer-events:none;transition:opacity .12s ease}
-@media(max-width:430px){.scene-display{margin-bottom:10px;border-radius:9px}.scene-character{left:1%;width:39%;height:92%}.scene-bowl{right:0;width:49%;height:92%}}
+.scene-display::before{content:"";position:absolute;inset:0;z-index:1;background:rgba(174,224,247,.42);mix-blend-mode:screen;pointer-events:none}
+.scene-character{position:absolute;z-index:2;left:2%;bottom:0;width:37%;height:94%;object-fit:contain;object-position:center bottom;pointer-events:none}
+.scene-bowl{position:absolute;z-index:2;right:1%;bottom:0;width:24%;height:47%;object-fit:contain;object-position:right bottom;pointer-events:none;transition:opacity .12s ease}
+@media(max-width:430px){.scene-display{margin-bottom:10px;border-radius:9px}.scene-character{left:1%;width:39%;height:92%}.scene-bowl{right:0;width:24%;height:47%}}
 
 /* Mobile performance: keep free-game styling bright without continuously animating large shadows. */
 .machine.free-mode{animation:none!important;box-shadow:0 0 0 3px #9c58ff,0 0 12px #ffe68c,0 0 22px #b56cff,0 18px 40px #000b,inset 0 0 24px #ffdf8a66!important}

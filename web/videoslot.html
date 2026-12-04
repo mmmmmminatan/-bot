@@ -9,6 +9,7 @@
 .wrap{width:min(900px,calc(100% - 28px));margin:auto;padding:22px 0 48px}
 header{display:flex;justify-content:space-between;align-items:center;margin-bottom:34px}a{color:inherit;text-decoration:none}.brand{font-weight:900;letter-spacing:.14em;font-size:14px}.back{border:1px solid var(--line);border-radius:99px;padding:9px 14px;color:#ddd;font-size:13px}
 h1{text-align:center;font-size:clamp(25px,5vw,38px);margin:0 0 8px}.sub{text-align:center;color:var(--muted);font-size:13px;margin-bottom:28px}
+.slot-music{max-width:560px;margin:0 auto 20px;padding:12px;border:1px solid #484848;border-radius:15px;background:#171717;box-shadow:0 8px 24px #0006}.slot-music-heading{font-size:12px;font-weight:900;letter-spacing:.12em;color:#f2d58a;margin-bottom:8px}.slot-music-frame{position:relative;width:100%;aspect-ratio:16/9;overflow:hidden;border-radius:9px;background:#000}.slot-music-frame iframe{position:absolute;inset:0;width:100%;height:100%;border:0}.slot-music-note{margin-top:7px;color:#aaa;font-size:11px;line-height:1.5}
 .machine{background:linear-gradient(145deg,#333,#171717 40%,#242424);border:2px solid #555;border-radius:22px;padding:clamp(12px,3vw,26px);box-shadow:0 18px 55px #0009,inset 0 1px #ffffff22}
 .reels{position:relative;display:grid;align-items:start;grid-template-columns:repeat(5,minmax(0,1fr));gap:1px;background:#090909;padding:clamp(7px,1.7vw,14px);border:2px solid #555;border-radius:14px}
 .reel{display:grid;grid-template-rows:repeat(3,minmax(0,1fr));position:relative;align-self:start;width:100%;height:auto;min-width:0;overflow:hidden;aspect-ratio:1/3;background:#f5f5f5;border-radius:7px;box-shadow:none}
@@ -94,6 +95,14 @@ h1{text-align:center;font-size:clamp(25px,5vw,38px);margin:0 0 8px}.sub{text-ali
 <body><main class="wrap">
 <header><a class="brand" href="/">MBOT WEB</a><a class="back" href="/">← ゲーム一覧</a></header>
 <h1>VIDEO SLOT</h1><div class="sub">5リール × 3段</div>
+<section class="slot-music" aria-label="スロットBGM">
+ <div class="slot-music-heading">🎵 SLOT BGM</div>
+ <div class="slot-music-frame"><iframe
+  src="https://www.youtube-nocookie.com/embed/jUnKt7FRzk0?autoplay=1&mute=1&loop=1&playlist=jUnKt7FRzk0&playsinline=1&controls=1&rel=0"
+  title="スロットBGM動画" allow="autoplay; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div>
+ <div class="slot-music-note">ページを開いている間、ループ再生。音を出すにはプレイヤーのミュートを解除してね。</div>
+</section>
+
 <section class="machine" id="machine" aria-label="ビデオスロット">
 <div class="shutter" id="shutter" aria-hidden="true"><div class="shutter-panel left"></div><div class="shutter-panel right"></div><div class="shutter-message" id="shutterMessage"></div></div>
 <div class="reels" id="reels">

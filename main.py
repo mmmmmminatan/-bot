@@ -9817,9 +9817,11 @@ async def highlow_command(ctx: commands.Context, bet: str = "100"):
 # ==================================================
 from giveaway_feature import setup_giveaway
 from race_feature import setup_race
+from video_feature import setup_video
 
 setup_giveaway(bot, get_balance, set_balance, send_coin_log, OWNER_USER_ID)
 setup_race(bot, get_balance, set_balance, money)
+setup_video(bot, OWNER_USER_ID)
 
 
 # ==================================================

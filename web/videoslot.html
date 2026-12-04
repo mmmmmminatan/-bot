@@ -237,39 +237,7 @@ function showPaylines(hits){
 
 const soundToggle=document.getElementById('soundToggle'),soundVolume=document.getElementById('soundVolume');
 let audioCtx=null,soundEnabled=true,masterGain=null;
-let bgmStarted=false,bgmTimer=null,bgmStep=0;
-const bgmMelody=[659,784,988,784,587,659,880,659,523,659,784,659,494,587,740,587];
-const bgmBass=[165,165,196,196,147,147,175,175];
-function bgmNote(freq,when,duration,volume,wave='triangle'){
- const osc=audioCtx.createOscillator(),amp=audioCtx.createGain();
- osc.type=wave;osc.frequency.setValueAtTime(freq,when);
- amp.gain.setValueAtTime(.0001,when);
- amp.gain.linearRampToValueAtTime(volume,when+.025);
- amp.gain.exponentialRampToValueAtTime(.0001,when+duration);
- osc.connect(amp);amp.connect(masterGain);osc.start(when);osc.stop(when+duration+.03);
-}
-function scheduleBgm(){
- if(!audioCtx||!bgmStarted||document.hidden||audioCtx.state!=='running')return;
- const now=audioCtx.currentTime;
- while(!scheduleBgm.next||scheduleBgm.next<now+.5){
-  if(!scheduleBgm.next)scheduleBgm.next=now+.05;
-  const step=bgmStep%16,when=scheduleBgm.next;
-  bgmNote(bgmMelody[step],when,.19,.045);
-  if(step%2===0)bgmNote(bgmBass[Math.floor(step/2)],when,.36,.065,'sine');
-  if(step%4===0)bgmNote(bgmMelody[step]+659,when,.08,.012,'sine');
-  scheduleBgm.next+=.25;bgmStep++;
- }
-}
-async function startBgm(){
- const ctx=initAudio();if(!ctx)return;
- if(ctx.state==='suspended')await ctx.resume();
- if(!bgmStarted){bgmStarted=true;bgmStep=0;scheduleBgm.next=ctx.currentTime+.05;}
- if(!bgmTimer)bgmTimer=setInterval(scheduleBgm,100);
-}
-document.addEventListener('visibilitychange',()=>{
- if(document.hidden){if(bgmTimer){clearInterval(bgmTimer);bgmTimer=null;}if(audioCtx?.state==='running')audioCtx.suspend();}
- else if(bgmStarted&&soundEnabled){initAudio();void startBgm();}
-});
+async function startBgm(){ /* 元音源ファイルを配置できるまでBGMは再生しない */ }
 
 function initAudio(){
  if(!audioCtx){const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return null;audioCtx=new AC();masterGain=audioCtx.createGain();masterGain.gain.value=Number(soundVolume.value)/100;masterGain.connect(audioCtx.destination);}

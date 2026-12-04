@@ -187,7 +187,7 @@ const PAYLINES=[
  [1,2,1,0,1]
 ];
 // 配当倍率（1ラインあたりのベットに対する倍率）
-const SYMBOL_PAYOUT={S1:2,S2:3,S3:4,S4:5,S5:8,S8:12};
+const SYMBOL_PAYOUT={S1:1,S2:1,S3:2,S4:2,S5:3,S8:4};
 function clearPaylines(){
  paylineOverlay.replaceChildren();
  reels.forEach(reel=>reel.querySelectorAll('.cell').forEach(cell=>cell.classList.remove('payline-win')));
@@ -203,8 +203,8 @@ function evaluatePaylines(board){
    count++;
   }
   if(count>=3){
-   const symbolBase=SYMBOL_PAYOUT[first]||2;
-   const lengthFactor=count===3?1:count===4?2:5;
+   const symbolBase=SYMBOL_PAYOUT[first]||1;
+   const lengthFactor=count===3?1:count===4?2:3;
    hits.push({line:index+1,symbol:first,count,multiplier:symbolBase*lengthFactor,rows});
   }
  });

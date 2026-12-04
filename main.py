@@ -5910,7 +5910,9 @@ def web_videoslot_start():
         [0,1,2,1,0], [2,1,0,1,2], [1,0,0,0,1],
         [1,2,2,2,1], [0,0,1,2,2], [2,2,1,0,0], [1,2,1,0,1]
     ]
-    symbol_payout = {"S1":2, "S2":3, "S3":4, "S4":5, "S5":8, "S8":12}
+    # Reduced video-slot payouts: 3/4/5 matching symbols pay 1x/2x/3x the symbol value.
+    # Maximum per line is now 12x instead of 60x.
+    symbol_payout = {"S1":1, "S2":1, "S3":2, "S4":2, "S5":3, "S8":4}
     hits = []
     total_multiplier = 0
     for line_index, rows in enumerate(paylines, 1):
@@ -5923,7 +5925,7 @@ def web_videoslot_start():
                 break
             count += 1
         if count >= 3:
-            multiplier = symbol_payout.get(first, 2) * (1 if count == 3 else 2 if count == 4 else 5)
+            multiplier = symbol_payout.get(first, 1) * (1 if count == 3 else 2 if count == 4 else 3)
             total_multiplier += multiplier
             hits.append({"line": line_index, "symbol": first, "count": count, "multiplier": multiplier, "rows": rows})
     payout = total_multiplier * stake

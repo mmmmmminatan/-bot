@@ -349,8 +349,10 @@ function renderIdle(){
 renderIdle();updateFreeGames();
 refreshBalance();
 setInterval(refreshBalance,15000);
+let activeSpinGeneration=0;
 button.addEventListener('click',async()=>{
  if(button.disabled)return;
+ const spinGeneration=++activeSpinGeneration;
  initAudio();sound('tap');clearPaylines();
  lastWin=0;startGoodLuckTyping();
  const isFreeSpin=freeGames>0;
@@ -455,9 +457,11 @@ button.addEventListener('click',async()=>{
   settlement=await settleResponse.json();
   if(!settleResponse.ok)throw new Error(settlement.message||'WINの反映に失敗しました。ページを再読み込みして残高を確認してね。');
  }catch(error){
+  if(spinGeneration!==activeSpinGeneration)return;
   stopGoodLuckTyping();status.textContent=error.message||'精算に失敗しました。';
   button.disabled=false;await refreshBalance();return;
  }
+ if(spinGeneration!==activeSpinGeneration)return;
  freeGames=Number(settlement.free_games||0);
  lastWin=Number(settlement.payout||0);
  stopGoodLuckTyping();

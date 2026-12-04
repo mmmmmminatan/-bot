@@ -353,8 +353,7 @@ let activeSpinGeneration=0;
 let activeSpinControl=null;
 button.addEventListener('click',async()=>{
  if(activeSpinControl){
-  activeSpinControl.stopRequested=true;
-  status.textContent='結果を表示中…';
+  activeSpinControl.stopNow();
   return;
  }
  if(button.disabled)return;
@@ -370,7 +369,17 @@ button.addEventListener('click',async()=>{
   [{transform:'translateY(-90%)'},{transform:'translateY(0%)'}],
   {duration:900,easing:'linear',iterations:Infinity}
  ));
- const spinControl={stopRequested:false};
+ const spinControl={stopRequested:false,stopNow:()=>{
+  if(spinControl.stopRequested)return;
+  spinControl.stopRequested=true;
+  strips.forEach(strip=>{
+   const y=currentTranslateY(strip);
+   strip.getAnimations().forEach(anim=>anim.cancel());
+   strip.style.transform='translateY('+y+'px)';
+  });
+  sound('stop');
+  status.textContent='停止しました。結果を確定中…';
+ }};
  activeSpinControl=spinControl;
  button.disabled=false;
  sound('accel');
@@ -378,6 +387,7 @@ button.addEventListener('click',async()=>{
  const acceleration=(async()=>{
   await new Promise(resolve=>{
    const accelerate=now=>{
+    if(spinControl.stopRequested){resolve();return;}
     const t=Math.min(1,(now-accelStart)/2000);
     const rate=.65+2.15*(t*t*(3-2*t));
     loops.forEach(anim=>anim.updatePlaybackRate(rate));
@@ -413,27 +423,17 @@ button.addEventListener('click',async()=>{
  // then stop each reel quickly from left to right.
  let revealedRareBefore=0;
  if(spinControl.stopRequested){
-  const stops=strips.map((strip,i)=>{
-   const y=currentTranslateY(strip);
-   loops[i].cancel();
-   setStripResult(strip,result[i]);
-   strip.style.transform='translateY('+y+'px)';
-   sound('stop');
-   return strip.animate(
-    [{transform:'translateY('+y+'px)'},{transform:'translateY(0px)'}],
-    {duration:560,easing:'cubic-bezier(.18,.72,.24,1)',fill:'forwards'}
-   ).finished.then(()=>{strip.style.transform='translateY(0px)';});
-  });
-  await Promise.all(stops);
   if(!isFreeSpin){
    revealedRareBefore=result.flat().filter(symbol=>symbol===rareSymbol).length;
   }
  }else{
  for(let i=0;i<5;i++){
+  if(spinControl.stopRequested)break;
   // 2個のスキャッターが既に出ている場合、次の各レーンは停止前に1秒ずつ追加回転する。
   if(!isFreeSpin&&revealedRareBefore>=2){
    status.textContent='🔥 トリオ接近！次のレーンを確認中…';
    await wait(1000);
+   if(spinControl.stopRequested)break;
   }
   const strip=strips[i],loop=loops[i];
   setStripResult(strip,result[i]);
@@ -451,7 +451,8 @@ button.addEventListener('click',async()=>{
   );
   status.textContent=(i+1)+' / 5 リール停止中';
   sound('stop');
-  await stop.finished;
+  await stop.finished.catch(()=>{});
+  if(spinControl.stopRequested)break;
   strip.style.transform='translateY(0px)';
   if(!isFreeSpin){
    const revealedRare=result.slice(0,i+1).flat().filter(symbol=>symbol===rareSymbol).length;

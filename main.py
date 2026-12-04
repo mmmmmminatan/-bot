@@ -5428,31 +5428,42 @@ VIDEOSLOT_ASSET_KEYS = (
     "scene_bowl_8.webp",
 )
 
-@bot.command(name="videoslot_assets")
-async def upload_videoslot_assets(ctx):
-    """Owner-only: upload the seven video-slot scene images from Discord to Neon."""
-    if not await bot.is_owner(ctx.author):
-        await ctx.reply("このコマンドはBotオーナー専用です。")
+@app_commands.command(name="videoslot_assets", description="動画スロット演出用の画像7枚をNeonへ保存（Botオーナー専用）")
+@app_commands.describe(
+    background="1枚目：背景画像",
+    character="2枚目：左側の人物画像",
+    bowl_stage4="3枚目：丼の初期状態",
+    bowl_stage5="4枚目：丼の1段階減",
+    bowl_stage6="5枚目：丼の2段階減",
+    bowl_stage7="6枚目：丼の3段階減",
+    bowl_stage8="7枚目：丼の4段階減（空）",
+)
+async def upload_videoslot_assets(
+    interaction: discord.Interaction,
+    background: discord.Attachment,
+    character: discord.Attachment,
+    bowl_stage4: discord.Attachment,
+    bowl_stage5: discord.Attachment,
+    bowl_stage6: discord.Attachment,
+    bowl_stage7: discord.Attachment,
+    bowl_stage8: discord.Attachment,
+):
+    """Bot owner only: save seven video-slot scene images to Neon."""
+    if not await bot.is_owner(interaction.user):
+        await interaction.response.send_message("このコマンドはBotオーナー専用です。", ephemeral=True)
         return
-    attachments = list(ctx.message.attachments)
-    if len(attachments) != len(VIDEOSLOT_ASSET_KEYS):
-        await ctx.reply(
-            "画像を7枚まとめて添付して実行してね。順番は次の通り：\\n"
-            "1 背景、2 左側キャラ、3 丼（初期）、4 丼（1段階減）、"
-            "5 丼（2段階減）、6 丼（3段階減）、7 丼（4段階減）"
-        )
-        return
+    attachments = [background, character, bowl_stage4, bowl_stage5, bowl_stage6, bowl_stage7, bowl_stage8]
     if not DATABASE_URL:
-        await ctx.reply("DATABASE_URLが設定されていないためNeonへ保存できません。")
+        await interaction.response.send_message("DATABASE_URLが設定されていないためNeonへ保存できません。", ephemeral=True)
         return
     if any(not (a.content_type or "").startswith("image/") for a in attachments):
-        await ctx.reply("7枚すべて画像ファイルを添付してください。")
+        await interaction.response.send_message("7項目すべて画像ファイルを指定してください。", ephemeral=True)
         return
     if any(a.size > 8 * 1024 * 1024 for a in attachments):
-        await ctx.reply("画像1枚あたり8MB以下にしてください。")
+        await interaction.response.send_message("画像1枚あたり8MB以下にしてください。", ephemeral=True)
         return
 
-    await ctx.typing()
+    await interaction.response.defer(ephemeral=True, thinking=True)
     try:
         payloads = []
         for key, attachment in zip(VIDEOSLOT_ASSET_KEYS, attachments):
@@ -5479,10 +5490,13 @@ async def upload_videoslot_assets(ctx):
                                 updated_at=NOW()
                         """, (key, content_type, psycopg2.Binary(data)))
         await asyncio.to_thread(save_assets)
-        await ctx.reply("✅ 画像7枚をNeonに保存したよ。Web側で読み込める状態になりました。")
+        await interaction.followup.send("✅ 画像7枚をNeonに保存したよ。Web側で読み込める状態になりました。", ephemeral=True)
     except Exception as error:
         print(f"[VIDEOSLOT ASSET UPLOAD ERROR] {error}")
-        await ctx.reply("❌ Neonへの保存に失敗しました。Renderログを確認してください。")
+        await interaction.followup.send("❌ Neonへの保存に失敗しました。Renderログを確認してください。", ephemeral=True)
+
+
+bot.tree.add_command(upload_videoslot_assets)
 
 
 def web_is_owner(user):

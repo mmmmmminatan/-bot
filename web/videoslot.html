@@ -153,7 +153,14 @@ try{savedCheese=JSON.parse(localStorage.getItem('mbot_cheese_collection')||'[]')
 const cheeseCells=Array.from({length:15},(_,i)=>savedCheese[i]===true);
 const sceneBowl=document.getElementById('sceneBowl');
 function setSceneBowl(stage){
- if(sceneBowl)sceneBowl.src='/api/videoslot/assets/scene_bowl_'+Math.max(4,Math.min(8,stage))+'.webp?v=20261205';
+ if(!sceneBowl)return;
+ const nextSrc='/api/videoslot/assets/scene_bowl_'+Math.max(4,Math.min(8,stage))+'.webp?v=20261205';
+ if(sceneBowl.getAttribute("src")!==nextSrc)sceneBowl.src=nextSrc;
+}
+function updateBowlForStoppedReel(reelIndex){
+ // 5レーンの停止進行に合わせ、最後のレーンで空のどんぶり(stage 8)に到達させる。
+ const stages=[5,6,7,7,8];
+ setSceneBowl(stages[Math.max(0,Math.min(4,reelIndex))]);
 }
 
 let jpcPending=false;
@@ -529,7 +536,7 @@ button.addEventListener('click',async()=>{
    const reel=reels[i];reel.replaceChildren();
    result[i].forEach(symbol=>{const cell=document.createElement("div");paint(cell,symbol);reel.appendChild(cell);});
    status.textContent=(i+1)+" / 5 レーン固定（チーズ）";
-   setSceneBowl(4+i+1);
+   updateBowlForStoppedReel(i);
    continue;
   }
   const strip=strips[i],loop=loops[i];
@@ -551,7 +558,7 @@ button.addEventListener('click',async()=>{
   sound('stop');
   stopJobs.push(stop.finished.catch(()=>{}).then(()=>{
    strip.style.transform='translateY(0px)';
-   if(!spinControl.stopRequested)setSceneBowl(4+i+1);
+   if(!spinControl.stopRequested)updateBowlForStoppedReel(i);
   }));
  }
  await Promise.all(stopJobs);

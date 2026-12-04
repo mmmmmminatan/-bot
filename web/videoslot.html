@@ -97,7 +97,7 @@ h1{text-align:center;font-size:clamp(25px,5vw,38px);margin:0 0 8px}.sub{text-ali
 <body><main class="wrap">
 <header><a class="brand" href="/">MBOT WEB</a><a class="back" href="/">← ゲーム一覧</a></header>
 <h1>VIDEO SLOT</h1><div class="sub">5リール × 3段</div>
-<audio id="slotBgm" src="/audio/slot_bgm.mp3" preload="auto" loop></audio>
+
 <section class="machine" id="machine" aria-label="ビデオスロット">
 <div class="shutter" id="shutter" aria-hidden="true"><div class="shutter-panel left"></div><div class="shutter-panel right"></div><div class="shutter-message" id="shutterMessage"></div></div>
 <div class="reels" id="reels">
@@ -237,24 +237,38 @@ function showPaylines(hits){
 
 const soundToggle=document.getElementById('soundToggle'),soundVolume=document.getElementById('soundVolume');
 let audioCtx=null,soundEnabled=true,masterGain=null;
-const slotBgm=document.getElementById('slotBgm');
-let bgmSource=null,bgmStarted=false;
-function connectBgm(){
- if(!audioCtx||!slotBgm||bgmSource)return;
- try{bgmSource=audioCtx.createMediaElementSource(slotBgm);bgmSource.connect(masterGain);}catch(error){console.warn('BGM接続エラー',error);}
+let bgmStarted=false,bgmTimer=null,bgmStep=0;
+const bgmMelody=[659,784,988,784,587,659,880,659,523,659,784,659,494,587,740,587];
+const bgmBass=[165,165,196,196,147,147,175,175];
+function bgmNote(freq,when,duration,volume,wave='triangle'){
+ const osc=audioCtx.createOscillator(),amp=audioCtx.createGain();
+ osc.type=wave;osc.frequency.setValueAtTime(freq,when);
+ amp.gain.setValueAtTime(.0001,when);
+ amp.gain.linearRampToValueAtTime(volume,when+.025);
+ amp.gain.exponentialRampToValueAtTime(.0001,when+duration);
+ osc.connect(amp);amp.connect(masterGain);osc.start(when);osc.stop(when+duration+.03);
 }
-async function startBgm(){
- const ctx=initAudio();if(!ctx||!slotBgm)return;
- connectBgm();
- if(ctx.state==='suspended')await ctx.resume();
- if(!bgmStarted){
-  try{await slotBgm.play();bgmStarted=true;}catch(error){console.warn('BGM再生待機',error);}
+function scheduleBgm(){
+ if(!audioCtx||!bgmStarted||document.hidden||audioCtx.state!=='running')return;
+ const now=audioCtx.currentTime;
+ while(!scheduleBgm.next||scheduleBgm.next<now+.5){
+  if(!scheduleBgm.next)scheduleBgm.next=now+.05;
+  const step=bgmStep%16,when=scheduleBgm.next;
+  bgmNote(bgmMelody[step],when,.19,.045);
+  if(step%2===0)bgmNote(bgmBass[Math.floor(step/2)],when,.36,.065,'sine');
+  if(step%4===0)bgmNote(bgmMelody[step]+659,when,.08,.012,'sine');
+  scheduleBgm.next+=.25;bgmStep++;
  }
 }
+async function startBgm(){
+ const ctx=initAudio();if(!ctx)return;
+ if(ctx.state==='suspended')await ctx.resume();
+ if(!bgmStarted){bgmStarted=true;bgmStep=0;scheduleBgm.next=ctx.currentTime+.05;}
+ if(!bgmTimer)bgmTimer=setInterval(scheduleBgm,100);
+}
 document.addEventListener('visibilitychange',()=>{
- if(!slotBgm)return;
- if(document.hidden)slotBgm.pause();
- else if(bgmStarted&&soundEnabled){const p=slotBgm.play();if(p?.catch)p.catch(()=>{});}
+ if(document.hidden){if(bgmTimer){clearInterval(bgmTimer);bgmTimer=null;}if(audioCtx?.state==='running')audioCtx.suspend();}
+ else if(bgmStarted&&soundEnabled){initAudio();void startBgm();}
 });
 
 function initAudio(){
@@ -262,7 +276,7 @@ function initAudio(){
  if(audioCtx.state==='suspended')audioCtx.resume();
  return audioCtx;
 }
-function setSoundEnabled(on){soundEnabled=on;soundToggle.textContent=on?'🔊 音 ON':'🔇 音 OFF';soundToggle.setAttribute('aria-pressed',String(on));if(masterGain)masterGain.gain.setTargetAtTime(on?Number(soundVolume.value)/100:0,audioCtx.currentTime,.025);if(slotBgm){if(on&&bgmStarted){const p=slotBgm.play();if(p?.catch)p.catch(()=>{});}else if(!on)slotBgm.pause();}}
+function setSoundEnabled(on){soundEnabled=on;soundToggle.textContent=on?'🔊 音 ON':'🔇 音 OFF';soundToggle.setAttribute('aria-pressed',String(on));if(masterGain)masterGain.gain.setTargetAtTime(on?Number(soundVolume.value)/100:0,audioCtx.currentTime,.025);if(on&&bgmStarted&&!document.hidden)void startBgm();}
 soundToggle.addEventListener('click',()=>{initAudio();setSoundEnabled(!soundEnabled);});
 soundVolume.addEventListener('input',()=>{if(masterGain)masterGain.gain.setTargetAtTime(soundEnabled?Number(soundVolume.value)/100:0,audioCtx.currentTime,.025);});
 function playTone(freq,duration=.12,wave='sine',gain=.18,endFreq=null,delay=0){

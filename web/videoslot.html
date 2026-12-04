@@ -314,6 +314,7 @@ function sound(name){
   case 'start':playTone(115,.32,'sawtooth',.13,260);playNoise(.12,.045,.02);break;
   case 'accel':playTone(240,1.8,'sawtooth',.075,1050);playTone(480,1.65,'triangle',.035,1450,.08);break;
   case 'stop':playNoise(.055,.14);playTone(155,.095,'triangle',.16,85,.005);break;
+  case 'manualStop':playTone(620,.09,'triangle',.16,310);playTone(310,.13,'sine',.12,155,.07);break;
   case 'scatter1':playTone(880,.11,'sine',.14);playTone(1320,.15,'sine',.13, null,.1);break;
   case 'scatter2':playTone(740,.12,'triangle',.15);playTone(990,.13,'triangle',.16,null,.12);playTone(1480,.2,'sine',.16,null,.25);break;
   case 'tension':[560,680,820,1040].forEach((f,i)=>playTone(f,.12,'sine',.11,null,i*.15));break;
@@ -433,7 +434,7 @@ button.addEventListener('click',async()=>{
  const spinControl={stopRequested:false,stopNow:()=>{
   if(spinControl.stopRequested)return;
   spinControl.stopRequested=true;
-  sound('tap');
+  sound('manualStop');
   status.textContent='停止！';
   // Web側で先に決めた盤面を通信待ちなしで5列同時に表示。
   releaseAcceleration();

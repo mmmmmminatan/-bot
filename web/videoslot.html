@@ -350,7 +350,13 @@ renderIdle();updateFreeGames();
 refreshBalance();
 setInterval(refreshBalance,15000);
 let activeSpinGeneration=0;
+let activeSpinControl=null;
 button.addEventListener('click',async()=>{
+ if(activeSpinControl){
+  activeSpinControl.stopRequested=true;
+  status.textContent='結果を表示中…';
+  return;
+ }
  if(button.disabled)return;
  const spinGeneration=++activeSpinGeneration;
  initAudio();sound('tap');clearPaylines();
@@ -364,6 +370,9 @@ button.addEventListener('click',async()=>{
   [{transform:'translateY(-90%)'},{transform:'translateY(0%)'}],
   {duration:900,easing:'linear',iterations:Infinity}
  ));
+ const spinControl={stopRequested:false};
+ activeSpinControl=spinControl;
+ button.disabled=false;
  sound('accel');
  const accelStart=performance.now();
  const acceleration=(async()=>{
@@ -384,6 +393,7 @@ button.addEventListener('click',async()=>{
   if(!startResponse.ok)throw new Error(startData.message||'スコアの精算を開始できませんでした。');
  }catch(error){
   loops.forEach(anim=>anim.cancel());
+  if(activeSpinControl===spinControl)activeSpinControl=null;
   stopGoodLuckTyping();status.textContent=error.message||'ログイン状態を確認してね。';
   renderIdle();button.disabled=false;await refreshBalance();return;
  }
@@ -402,6 +412,23 @@ button.addEventListener('click',async()=>{
  // Keep all reels spinning through a short acceleration phase,
  // then stop each reel quickly from left to right.
  let revealedRareBefore=0;
+ if(spinControl.stopRequested){
+  const stops=strips.map((strip,i)=>{
+   const y=currentTranslateY(strip);
+   loops[i].cancel();
+   setStripResult(strip,result[i]);
+   strip.style.transform='translateY('+y+'px)';
+   sound('stop');
+   return strip.animate(
+    [{transform:'translateY('+y+'px)'},{transform:'translateY(0px)'}],
+    {duration:560,easing:'cubic-bezier(.18,.72,.24,1)',fill:'forwards'}
+   ).finished.then(()=>{strip.style.transform='translateY(0px)';});
+  });
+  await Promise.all(stops);
+  if(!isFreeSpin){
+   revealedRareBefore=result.flat().filter(symbol=>symbol===rareSymbol).length;
+  }
+ }else{
  for(let i=0;i<5;i++){
   // 2個のスキャッターが既に出ている場合、次の各レーンは停止前に1秒ずつ追加回転する。
   if(!isFreeSpin&&revealedRareBefore>=2){
@@ -441,7 +468,9 @@ button.addEventListener('click',async()=>{
   }
   if(i<4)await wait(150);
  }
+ }
  // The next spin can be requested as soon as reel five has fully stopped.
+ if(activeSpinControl===spinControl)activeSpinControl=null;
  button.disabled=false;
  let rareCount=0;
  reels.forEach((reel,i)=>{

@@ -85,6 +85,18 @@ h1{text-align:center;font-size:clamp(25px,5vw,38px);margin:0 0 8px}.sub{text-ali
 }
 .machine.free-mode .reels{gap:0!important;padding:0!important;border-radius:0!important}
 .machine.free-mode .reel{border:0!important;border-radius:0!important;box-shadow:none!important}
+
+/* JPC bonus board */
+.jpc-panel{display:none;max-width:560px;margin:18px auto;padding:16px;border:2px solid #d9b45b;border-radius:16px;background:linear-gradient(145deg,#21172b,#100d16);box-shadow:0 0 22px #d9a83b55}
+.jpc-panel.active{display:block}.jpc-title{text-align:center;color:#ffe6a0;font-weight:1000;font-size:22px;letter-spacing:.12em}.jpc-sub{text-align:center;color:#cdbd9c;font-size:11px;margin:5px 0 13px}
+.jpc-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;padding:8px;background:#08070b;border:2px solid #a47c39;border-radius:12px}
+.jpc-cell{aspect-ratio:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;background:linear-gradient(145deg,#292333,#14111a);border:1px solid #65533a;border-radius:8px;min-width:0;color:#fff}
+.jpc-bowl{width:48%;height:28%;min-height:22px;border-radius:5px 5px 48% 48%;border:3px solid currentColor;border-top-width:5px;box-shadow:inset 0 -5px 0 #0004,0 3px 5px #0008;position:relative}
+.jpc-bowl:after{content:"";position:absolute;left:22%;right:22%;bottom:-8px;height:3px;border-radius:50%;background:currentColor}
+.jpc-cell small{font-size:clamp(8px,2.4vw,11px);font-weight:1000;letter-spacing:.02em;text-align:center}
+.jpc-cell.spicy{color:#ff4d4d}.jpc-cell.sweet{color:#ff8ac8}.jpc-cell.mini{color:#69db87}.jpc-cell.bowl{color:#e9d7a2}
+.jpc-cell.miss{font-size:clamp(30px,8vw,46px);font-weight:400;color:#eee}
+.jpc-result{text-align:center;min-height:22px;margin-top:12px;color:#ffe7a0;font-weight:900}
 </style></head>
 <body><main class="wrap">
 <header><a class="brand" href="/">MBOT WEB</a><a class="back" href="/">← ゲーム一覧</a></header>
@@ -103,6 +115,8 @@ h1{text-align:center;font-size:clamp(25px,5vw,38px);margin:0 0 8px}.sub{text-ali
  <div class="score-box"><span class="score-label">SCORE</span><strong id="betValue">250</strong><small>BET</small></div>
 </div>
 <div class="score-unit">1 SCORE PER LINE</div>
+<div class="jpc-panel" id="jpcPanel" aria-live="polite"><div class="jpc-title">JACKPOT CHANCE</div><div class="jpc-sub">3×3の横3つ揃いで配当</div><div class="jpc-grid" id="jpcGrid"></div><div class="jpc-result" id="jpcResult"></div></div>
+
 <div class="controls"><button class="spin" id="spin">回 す</button></div>
 <div class="status" id="status" aria-live="polite">ボタンを押してスタート</div><div class="free-count" id="freeCount" aria-live="polite"></div>
 <div class="sound-controls" aria-label="音量設定"><button type="button" class="sound-toggle" id="soundToggle" aria-pressed="true">🔊 音 ON</button><label for="soundVolume">音量</label><input id="soundVolume" type="range" min="0" max="100" value="55"></div>
@@ -117,7 +131,41 @@ let freeGames=0,activeFreeSpin=false;
 let savedCheese=[];
 try{savedCheese=JSON.parse(localStorage.getItem('mbot_cheese_collection')||'[]')}catch(error){}
 const cheeseCells=Array.from({length:15},(_,i)=>savedCheese[i]===true);
+
 let jpcPending=false;
+const jpcPanel=document.getElementById('jpcPanel'),jpcGrid=document.getElementById('jpcGrid'),jpcResult=document.getElementById('jpcResult');
+const JPC_LABELS={BOWL50:'BET ×50',BOWL30:'BET ×30',BOWL75:'BET ×75',SPICY:'SPICY JACKPOT ×100',SWEET:'SWEET JACKPOT ×75',MINI:'MINI JACKPOT ×50',MISS:'・'};
+function renderJpcBoard(board){
+ jpcGrid.replaceChildren();
+ board.flat().forEach(symbol=>{
+  const cell=document.createElement('div');cell.className='jpc-cell';
+  if(symbol==='MISS'){cell.classList.add('miss');cell.textContent='・';}
+  else{
+   const bowl=document.createElement('span');bowl.className='jpc-bowl';
+   const label=document.createElement('small');label.textContent=JPC_LABELS[symbol]||'';
+   if(symbol==='SPICY')cell.classList.add('spicy');else if(symbol==='SWEET')cell.classList.add('sweet');else if(symbol==='MINI')cell.classList.add('mini');else cell.classList.add('bowl');
+   cell.append(bowl,label);
+  }
+  jpcGrid.appendChild(cell);
+ });
+}
+async function runJpc(){
+ if(!jpcPending)return;
+ jpcPending=false;button.disabled=true;jpcPanel.classList.add('active');
+ jpcResult.textContent='JPC抽選中…';jpcGrid.replaceChildren();
+ try{
+  const response=await fetch('/api/videoslot/jpc',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':webCsrfToken},body:'{}'});
+  const data=await response.json();
+  if(!response.ok)throw new Error(data.message||'JPCを開始できませんでした。');
+  renderJpcBoard(data.board);
+  jpcResult.textContent=data.payout>0?'🎉 '+Number(data.payout).toLocaleString('ja-JP')+' SCORE獲得！':'今回は配当なし';
+  creditValue.textContent=Number(data.balance).toLocaleString('ja-JP');
+  winValue.textContent=Number(data.payout).toLocaleString('ja-JP');
+  if(data.payout>0)sound('jackpot');
+ }catch(error){jpcResult.textContent=error.message||'JPCに失敗しました。';}
+ finally{button.disabled=false;}
+}
+
 function saveCheeseCollection(){
  try{localStorage.setItem('mbot_cheese_collection',JSON.stringify(cheeseCells))}catch(error){}
 }
@@ -497,6 +545,7 @@ button.addEventListener('click',async()=>{
    jpcPending=true;
    sound('jackpot');
    status.textContent='🎉 JPC CHANCE!! チーズ15/15達成！';
+   void runJpc();
   }
   if(freeGames===0){
    sound('freeEnd');

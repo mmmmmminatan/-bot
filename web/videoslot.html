@@ -80,6 +80,16 @@ h1{text-align:center;font-size:clamp(25px,5vw,38px);margin:0 0 8px}.sub{text-ali
 .shutter-message{position:absolute;left:5%;right:5%;top:50%;transform:translateY(-50%) skew(-9deg);text-align:center;color:#fff;font-size:clamp(22px,6vw,44px);font-weight:1000;letter-spacing:.035em;line-height:1.18;text-shadow:3px 4px 0 #000,0 0 14px #fff;opacity:0;transition:opacity .45s .35s;}
 .shutter.active .shutter-message{opacity:1;}
 .shutter-message span{display:inline-block;padding:13px 18px;background:linear-gradient(110deg,#08080cdd,#282832ee,#08080cdd);border:1px solid #ffffff55;box-shadow:0 8px 30px #000;clip-path:polygon(5% 0,100% 0,95% 100%,0 100%);}
+
+/* Video-slot reels form one seamless rectangular window. */
+.reels{gap:0!important;padding:0!important;border-radius:0!important;background:#f5f5f5!important;overflow:hidden}
+.reel{border:0!important;border-radius:0!important;box-shadow:none!important}
+@media(max-width:430px){
+ .reels{gap:0!important;padding:0!important;border-radius:0!important}
+ .reel{border:0!important;border-radius:0!important;box-shadow:none!important}
+}
+.machine.free-mode .reels{gap:0!important;padding:0!important;border-radius:0!important}
+.machine.free-mode .reel{border:0!important;border-radius:0!important;box-shadow:none!important}
 </style></head>
 <body><main class="wrap">
 <header><a class="brand" href="/">MBOT WEB</a><a class="back" href="/">← ゲーム一覧</a></header>

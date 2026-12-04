@@ -14,7 +14,7 @@ from datetime import datetime, timezone, timedelta
 import discord
 from discord.ext import commands
 from discord import app_commands
-from flask import Flask, jsonify, redirect, request, session, send_from_directory, Response
+from flask import Flask, jsonify, redirect, request, session, send_from_directory, send_file, Response
 from itsdangerous import URLSafeTimedSerializer, BadSignature, SignatureExpired
 import psycopg2
 import secrets

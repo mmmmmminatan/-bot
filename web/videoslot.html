@@ -34,16 +34,15 @@ h1{text-align:center;font-size:clamp(25px,5vw,38px);margin:0 0 8px}.sub{text-ali
 .sound-controls{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:14px;color:#bbb;font-size:12px}.sound-toggle{border:1px solid #666;border-radius:99px;background:#242424;color:#fff;padding:7px 12px;font-weight:800;cursor:pointer}.sound-controls input{width:110px;accent-color:#ff394d}.free-count{text-align:center;color:#ffe28a;font-size:13px;font-weight:800;margin-top:9px;min-height:18px}
 @media(max-width:430px){.wrap{width:calc(100% - 18px)}.machine{padding:9px;border-radius:16px}.reels{gap:4px;padding:6px}.reel{gap:0;border-radius:6px}.cell{border-radius:0}.cell.seven{-webkit-text-stroke:1.5px #050505;text-shadow:1px 2px #050505,2px 3px #050505}}
 
-.symbol-image{display:block;width:100%;height:100%;min-width:0;min-height:0;background-image:url('/slot_symbols.webp?v=7');background-repeat:no-repeat;background-size:800% 400%!important;background-color:transparent;image-rendering:auto;transform:translateZ(0);backface-visibility:hidden;}
-/* Spriteを各マスの中央で2倍に拡大して表示 */
-.symbol-image.sym-1{background-position:7.143% 12.5%}
-.symbol-image.sym-2{background-position:35.714% 12.5%}
-.symbol-image.sym-3{background-position:64.286% 12.5%}
-.symbol-image.sym-4{background-position:92.857% 12.5%}
-.symbol-image.sym-5{background-position:7.143% 62.5%}
-.symbol-image.sym-6{background-position:35.714% 62.5%}
-.symbol-image.sym-7{background-position:64.286% 62.5%}
-.symbol-image.sym-8{background-position:92.857% 62.5%}
+.symbol-image{display:block;width:100%;height:100%;min-width:0;min-height:0;background-image:url('/slot_symbols.webp?v=6');background-repeat:no-repeat;background-size:400% 200%;background-color:transparent;background-position-y:center;image-rendering:auto;transform:translateZ(0);backface-visibility:hidden;}
+.symbol-image.sym-1{background-position:0% 0%}
+.symbol-image.sym-2{background-position:33.333% 0%}
+.symbol-image.sym-3{background-position:66.666% 0%}
+.symbol-image.sym-4{background-position:100% 0%}
+.symbol-image.sym-5{background-position:0% 100%}
+.symbol-image.sym-6{background-position:33.333% 100%}
+.symbol-image.sym-7{background-position:66.666% 100%}
+.symbol-image.sym-8{background-position:100% 100%}
 .cell.chigyu{position:relative;isolation:isolate;padding:0;background:radial-gradient(ellipse at 50% 42%,#51228b 0%,#210d4c 68%,#090512 100%);border:3px solid #ffd85c;outline:1px solid #fff1a5;outline-offset:-6px;box-shadow:inset 0 0 18px #ffdc68,0 0 10px #ffd85c,0 0 22px #b76cff;}
 .cell.chigyu .symbol-image{position:absolute;inset:2px 2px 17px;width:calc(100% - 4px);height:calc(100% - 20px);background-image:url('/rare_chigyu.webp?v=6')!important;background-size:contain!important;background-position:center!important;background-repeat:no-repeat!important;}
 .cell.chigyu::before{content:"✦  ✧  ✦";position:absolute;z-index:2;top:2px;left:0;right:0;text-align:center;color:#fff5b8;font-size:clamp(9px,2.5vw,16px);letter-spacing:.12em;text-shadow:0 0 5px #ffcf40,0 0 12px #fff;}
@@ -52,7 +51,7 @@ h1{text-align:center;font-size:clamp(25px,5vw,38px);margin:0 0 8px}.sub{text-ali
 .machine.near-miss .status{color:#ffe28a;text-shadow:0 0 8px #ffbf38,0 0 18px #ff8a00;font-weight:900;}
 @keyframes nearMissPulse{from{box-shadow:inset 0 0 18px #ffdc68,0 0 10px #ffd85c,0 0 22px #b76cff;transform:scale(1)}to{box-shadow:inset 0 0 28px #fff1a5,0 0 18px #fff0a0,0 0 34px #ff9d27;transform:scale(1.035)}}
 .locked-cheese{position:absolute;left:0;width:100%;height:33.333%;display:grid;place-items:center;z-index:5;pointer-events:none;background:linear-gradient(145deg,#fff9df 0%,#f8e3a5 52%,#e6bf63 100%);border-bottom:1px solid #d6b45c;box-shadow:inset 0 0 12px #fff8d9}.cell.cheese-symbol{background:linear-gradient(145deg,#fff7d8,#e5b64e)}.cheese-reel-icon{display:grid;place-items:center;width:100%;height:100%;font-family:"Apple Color Emoji","Segoe UI Emoji",sans-serif;font-size:clamp(54px,12vw,88px);line-height:1;filter:drop-shadow(0 3px 4px #7b4a16);-webkit-font-smoothing:antialiased}
-/* sprite zoom is defined above */
+
 .cell.cheese-symbol{background:linear-gradient(145deg,#fff9df 0%,#f8e3a5 52%,#e6bf63 100%);}
 .reel-strip{position:absolute;inset:0;display:flex;flex-direction:column;height:1000%;will-change:transform;}
 .reel.next-highlight{outline:3px solid #ffe36a;outline-offset:2px;box-shadow:0 0 12px #ffe36a,0 0 26px #ff9d27,inset 0 0 16px #fff2a0;animation:laneFocus .55s ease-in-out infinite alternate;z-index:2;}

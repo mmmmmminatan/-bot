@@ -389,7 +389,7 @@ button.addEventListener('click',async()=>{
  for(let i=0;i<5;i++){
   if(i>0)await wait(100);
   loops[i]=strips[i].animate(
-   [{transform:'translateY(-90%)'},{transform:'translateY(0%)}],
+   [{transform:'translateY(-90%)'},{transform:'translateY(0%)'}],
    {duration:650,easing:'linear',iterations:Infinity}
   );
  }

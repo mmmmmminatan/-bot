@@ -72,20 +72,10 @@ h1{text-align:center;font-size:clamp(25px,5vw,38px);margin:0 0 8px}.sub{text-ali
 .machine.free-mode .status,.machine.free-mode .free-count{color:#ffe7a0;text-shadow:0 0 8px #ffdf85;}
 .machine.free-mode .free-count{font-size:16px;letter-spacing:.06em;}
 
-/* Dark diagonal shutter transition for bonus entry and exit. */
+/* Free-game award overlay and cheese waterfall. */
 .machine{position:relative;}
-.machine.free-mode>.cheese-waterfall{position:absolute!important;inset:0!important;z-index:30!important;display:none}.machine.free-mode>.cheese-waterfall.active{display:block!important}.cheese-waterfall{position:absolute;inset:0;z-index:25;overflow:hidden;pointer-events:none;display:none}.cheese-waterfall.active{display:block}.cheese-waterfall span{position:absolute;top:-12%;left:var(--x);font-size:var(--size);filter:drop-shadow(0 3px 5px #0009);animation:cheeseFall var(--duration) cubic-bezier(.2,.65,.35,1) var(--delay) forwards}@keyframes cheeseFall{0%{transform:translate3d(0,-10vh,0) rotate(0deg);opacity:0}10%{opacity:1}85%{opacity:1}100%{transform:translate3d(var(--drift),115vh,0) rotate(var(--spin));opacity:0}}
-.shutter{position:absolute;inset:0;z-index:20;overflow:hidden;border-radius:inherit;visibility:hidden;pointer-events:none;}
-.shutter.active{visibility:visible;}
-.shutter-panel{position:absolute;top:0;bottom:0;width:62%;background:linear-gradient(145deg,#25252b 0%,#09090d 48%,#303039 100%);box-shadow:inset 0 0 32px #000,0 0 24px #000;transition:transform 1.8s cubic-bezier(.7,0,.2,1);}
-.shutter-panel.left{left:0;clip-path:polygon(0 0,100% 0,76% 100%,0 100%);}
-.shutter-panel.right{right:0;clip-path:polygon(0 0,100% 0,100% 100%,24% 100%);}
-.shutter.open .shutter-panel.left{transform:translateX(-115%);}
-.shutter.open .shutter-panel.right{transform:translateX(115%);}
-.shutter-message{position:absolute;left:5%;right:5%;top:50%;transform:translateY(-50%) skew(-9deg);text-align:center;color:#fff;font-size:clamp(22px,6vw,44px);font-weight:1000;letter-spacing:.035em;line-height:1.18;text-shadow:3px 4px 0 #000,0 0 14px #fff;opacity:0;transition:opacity .45s .35s;}
-.shutter.active .shutter-message{opacity:1;}
-.shutter-message span{display:inline-block;padding:13px 18px;background:linear-gradient(110deg,#08080cdd,#282832ee,#08080cdd);border:1px solid #ffffff55;box-shadow:0 8px 30px #000;clip-path:polygon(5% 0,100% 0,95% 100%,0 100%);}
-
+.cheese-waterfall{position:absolute;inset:0;z-index:25;overflow:hidden;pointer-events:none;display:none}.cheese-waterfall.active{display:block}.cheese-waterfall span{position:absolute;top:-12%;left:var(--x);font-size:var(--size);filter:drop-shadow(0 3px 5px #0009);animation:cheeseFall var(--duration) cubic-bezier(.2,.65,.35,1) var(--delay) forwards}@keyframes cheeseFall{0%{transform:translate3d(0,-10vh,0) rotate(0deg);opacity:0}10%{opacity:1}85%{opacity:1}100%{transform:translate3d(var(--drift),115vh,0) rotate(var(--spin));opacity:0}}
+.bonus-banner{position:absolute;z-index:40;left:4%;right:4%;top:42%;text-align:center;pointer-events:none;opacity:0;color:#fff8cf;font-size:clamp(23px,7vw,48px);font-weight:1000;letter-spacing:.055em;line-height:1.08;text-shadow:0 3px 0 #7a3100,0 0 12px #ffb52e,0 0 28px #ffdf76}.bonus-banner.active{animation:bonusBannerFlow 3.1s cubic-bezier(.2,.75,.25,1) forwards}.bonus-banner .bonus-number{display:block;font-size:1.55em;background:linear-gradient(180deg,#fff9be,#ffd34f 55%,#e98a13);background-clip:text;-webkit-background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 3px 0 #7b3900) drop-shadow(0 0 12px #ffca47)}@keyframes bonusBannerFlow{0%{opacity:0;transform:translateY(-28px) scale(.82)}12%{opacity:1;transform:translateY(0) scale(1.04)}20%,78%{opacity:1;transform:translateY(0) scale(1)}100%{opacity:0;transform:translateY(85px) scale(.96)}}
 /* Video-slot reels form one seamless rectangular window. */
 .reels{gap:0!important;padding:0!important;border-radius:0!important;background:#f5f5f5!important;overflow:hidden}
 .reel{border:0!important;border-radius:0!important;box-shadow:none!important}
@@ -102,7 +92,7 @@ h1{text-align:center;font-size:clamp(25px,5vw,38px);margin:0 0 8px}.sub{text-ali
 
 <section class="machine" id="machine" aria-label="ビデオスロット">
 <div class="cheese-waterfall" id="cheeseWaterfall" aria-hidden="true"></div>
-<div class="shutter" id="shutter" aria-hidden="true"><div class="shutter-panel left"></div><div class="shutter-panel right"></div><div class="shutter-message" id="shutterMessage"></div></div>
+<div class="bonus-banner" id="bonusBanner" aria-live="polite"></div>
 <div class="reels" id="reels">
 <div class="reel" data-reel="0"><div class="cell">🧀</div><div class="cell">🧀</div><div class="cell">🧀</div></div><div class="reel" data-reel="1"><div class="cell">🧀</div><div class="cell">🧀</div><div class="cell">🧀</div></div><div class="reel" data-reel="2"><div class="cell">🧀</div><div class="cell">🧀</div><div class="cell">🧀</div></div><div class="reel" data-reel="3"><div class="cell">🧀</div><div class="cell">🧀</div><div class="cell">🧀</div></div><div class="reel" data-reel="4"><div class="cell">🧀</div><div class="cell">🧀</div><div class="cell">🧀</div></div>
 <svg class="payline-overlay" id="paylineOverlay" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"></svg>
@@ -122,7 +112,7 @@ h1{text-align:center;font-size:clamp(25px,5vw,38px);margin:0 0 8px}.sub{text-ali
 const symbols=['S1','S2','S3','S4','S5','S8'];
 const rareSymbol='RARE_CHIGYU_TRIO';
 const cheeseSymbol='CHEESE';
-const reels=[...document.querySelectorAll('.reel')],button=document.getElementById('spin'),status=document.getElementById('status'),freeCountEl=document.getElementById('freeCount'),machine=document.getElementById('machine'),shutter=document.getElementById('shutter'),shutterMessage=document.getElementById('shutterMessage');
+const reels=[...document.querySelectorAll('.reel')],button=document.getElementById('spin'),status=document.getElementById('status'),freeCountEl=document.getElementById('freeCount'),machine=document.getElementById('machine'),bonusBanner=document.getElementById('bonusBanner');
 let freeGames=0,activeFreeSpin=false;
 let savedCheese=[];
 try{savedCheese=JSON.parse(localStorage.getItem('mbot_cheese_collection')||'[]')}catch(error){}
@@ -316,16 +306,7 @@ async function cheeseWaterfall(){
  for(let i=0;i<42;i++){const piece=document.createElement("span");piece.textContent="🧀";piece.style.setProperty("--x",(Math.random()*100)+"%");piece.style.setProperty("--size",(22+Math.random()*28)+"px");piece.style.setProperty("--delay",(Math.random()*.75)+"s");piece.style.setProperty("--duration",(1.45+Math.random()*.65)+"s");piece.style.setProperty("--drift",((Math.random()-.5)*110)+"px");piece.style.setProperty("--spin",((Math.random()-.5)*900)+"deg");layer.appendChild(piece);}
  sound("freeStart");await wait(2500);layer.classList.remove("active");layer.replaceChildren();
 }
-async function shutterTransition(message,onClosed){
- shutterMessage.innerHTML='<span>'+message+'</span>';
- shutter.classList.remove('open');
- shutter.classList.add('active');
- await wait(2600);
- if(onClosed)onClosed();
- shutter.classList.add('open');
- await wait(2100);
- shutter.classList.remove('active','open');
-}
+async function showFreeGameAward(count){if(bonusBanner){bonusBanner.innerHTML='YOU WON<span class="bonus-number">'+Number(count)+'</span>FREE GAME!!';bonusBanner.classList.remove('active');void bonusBanner.offsetWidth;bonusBanner.classList.add('active');}await cheeseWaterfall();if(bonusBanner)bonusBanner.classList.remove('active');}
 function updateFreeGames(reveal=true){
  const visibleGames=reveal?freeGames:0;
  machine.classList.toggle('free-mode',visibleGames>0||activeFreeSpin);
@@ -507,7 +488,7 @@ button.addEventListener('click',async()=>{
   status.textContent=paylineHits.length
    ? '🎯 '+paylineHits.length+'ライン的中（'+paylineHits.map(hit=>hit.line).join(',')+'）／配当倍率 ×'+totalMultiplier+(awarded?' ＋ FREE GAME '+awarded+'回獲得！':'')
    : (awarded?'✨ トリオ '+rareCount+'個！FREE GAME '+awarded+'回獲得！':(rareCount?'レアトリオ '+rareCount+'個':'停止しました'));
-  if(awarded){sound('award');void cheeseWaterfall();void shutterTransition('YOU WON '+awarded+' FREE GAMES!!');}
+  if(awarded){sound('award');void showFreeGameAward(awarded);}
  }else{
   status.textContent=paylineHits.length
    ? '🎯 '+paylineHits.length+'ライン的中（'+paylineHits.map(hit=>hit.line).join(',')+'）／配当倍率 ×'+totalMultiplier
@@ -515,11 +496,11 @@ button.addEventListener('click',async()=>{
   if(cheeseJpc){
    jpcPending=true;
    sound('jackpot');
-   status.textContent='🎉 JPC CHANCE!! チーズ15/15達成！';void shutterTransition('JPC CHANCE!!');
+   status.textContent='🎉 JPC CHANCE!! チーズ15/15達成！';
   }
   if(freeGames===0){
    sound('freeEnd');
-   if(!cheeseJpc){activeFreeSpin=false;updateFreeGames();void shutterTransition('FREE GAME COMPLETE');}
+   if(!cheeseJpc){activeFreeSpin=false;updateFreeGames();}
   }
  }
  if(freeGames===0){

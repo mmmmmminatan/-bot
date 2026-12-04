@@ -414,6 +414,8 @@ button.addEventListener('click',async()=>{
  activeFreeSpin=isFreeSpin;
  const strips=reels.map((reel,col)=>setFinalReel(reel,col));
  const loops=[];
+ const activeStopAnimations=[];
+ let releaseAcceleration=()=>{};
  const spinStartedAt=performance.now();
  for(let i=0;i<5;i++){
   loops[i]=strips[i].animate(
@@ -425,15 +427,21 @@ button.addEventListener('click',async()=>{
   if(spinControl.stopRequested)return;
   spinControl.stopRequested=true;
   sound('tap');
-  status.textContent='停止要求！左から停止中…';
+  status.textContent='停止！';
+  // 2回目のクリックでアニメーションを即時終了し、確定済みの出目を表示する。
+  releaseAcceleration();
+  loops.forEach(anim=>anim.cancel());
+  activeStopAnimations.forEach(anim=>anim.cancel());
  }};
  activeSpinControl=spinControl;
  button.disabled=false;
  sound('accel');
- const acceleration=(async()=>{
+ const acceleration=new Promise(resolve=>{
+  releaseAcceleration=resolve;
   const remaining=1000-(performance.now()-spinStartedAt);
-  if(remaining>0)await wait(remaining);
- })();
+  if(remaining>0)setTimeout(resolve,remaining);
+  else resolve();
+ });
  let startData;
  try{
   const startResponse=await fetch('/api/videoslot/start',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':webCsrfToken},body:JSON.stringify({stake:BET_AMOUNT,free_spin:isFreeSpin})});
@@ -484,6 +492,7 @@ button.addEventListener('click',async()=>{
    ],
    {duration:600,easing:'cubic-bezier(.18,.72,.24,1)',fill:'forwards'}
   );
+  activeStopAnimations.push(stop);
   status.textContent=(i+1)+' / 5 リール停止中';
   sound('stop');
   stopJobs.push(stop.finished.catch(()=>{}).then(()=>{

@@ -5895,16 +5895,13 @@ def web_videoslot_start():
     symbols = ["S1", "S2", "S3", "S4", "S5", "S8"]
     rare_symbol = "RARE_CHIGYU_TRIO"
     cheese_symbol = "CHEESE"
-    board = [[secrets.choice(symbols) for _ in range(3)] for _ in range(5)]
-    rare_count = 0
-    for col in range(5):
-        for row in range(3):
-            if rare_count >= 5:
-                break
-            if secrets.randbelow(10) == 0:
-                board[col][row] = rare_symbol
-                rare_count += 1
-                break
+    client_board = payload.get("board")
+    if (not isinstance(client_board, list) or len(client_board) != 5
+            or any(not isinstance(lane, list) or len(lane) != 3 for lane in client_board)
+            or any(symbol not in symbols + [rare_symbol] for lane in client_board for symbol in lane)):
+        return jsonify({"error": "invalid_board", "message": "盤面データが不正です。"}), 400
+    board = [list(lane) for lane in client_board]
+    rare_count = sum(symbol == rare_symbol for lane in board for symbol in lane)
     paylines = [
         [1,1,1,1,1], [0,0,0,0,0], [2,2,2,2,2],
         [0,1,2,1,0], [2,1,0,1,2], [1,0,0,0,1],

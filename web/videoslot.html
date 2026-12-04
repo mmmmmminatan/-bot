@@ -162,7 +162,7 @@ const BET_AMOUNT=250;
 let lastWin=0,winTypingToken=0,webCsrfToken='';
 betValue.textContent=BET_AMOUNT.toLocaleString('ja-JP');
 winValue.textContent='0';
-async async function refreshBalance(){
+async function refreshBalance(){
  try{
   const response=await fetch('/api/me',{credentials:'same-origin',cache:'no-store'});
   const data=await response.json();

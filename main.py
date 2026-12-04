@@ -5477,13 +5477,13 @@ def web_set_maintenance_state(enabled, message):
 
 
 def web_get_game_maintenance(game):
-    if game not in ("plinko", "roulette"):
+    if game not in ("plinko", "roulette", "poker", "videoslot"):
         raise ValueError("Unknown game")
     return web_get_setting(f"maintenance_{game}", f"{game.title()} is temporarily under maintenance.")
 
 
 def web_set_game_maintenance(game, enabled, message):
-    if game not in ("plinko", "roulette"):
+    if game not in ("plinko", "roulette", "poker", "videoslot"):
         raise ValueError("Unknown game")
     web_set_setting(f"maintenance_{game}", enabled, message)
 
@@ -5493,8 +5493,8 @@ def web_set_game_maintenance(game, enabled, message):
 @app.before_request
 def require_discord_link_for_web_games():
     path = request.path.rstrip('/') or '/'
-    is_game_page = path in {'/plinko', '/roulette', '/poker', '/poker.html'} or path.startswith('/games/')
-    is_game_api = path.startswith('/api/plinko/') or path.startswith('/api/roulette/') or path.startswith('/api/poker/') or path.startswith('/api/games/')
+    is_game_page = path in {'/plinko', '/roulette', '/poker', '/poker.html', '/videoslot', '/videoslot.html'} or path.startswith('/games/')
+    is_game_api = path.startswith('/api/plinko/') or path.startswith('/api/roulette/') or path.startswith('/api/poker/') or path.startswith('/api/videoslot/') or path.startswith('/api/games/')
     if not (is_game_page or is_game_api):
         return None
     user = session.get('user')
@@ -5509,7 +5509,11 @@ def require_discord_link_for_web_games():
                 return jsonify({"error": "maintenance_mode", "message": maintenance["message"]}), 503
             return redirect("/maintenance")
         game = "plinko" if path.startswith("/plinko") or path.startswith("/api/plinko/") else (
-            "roulette" if path.startswith("/roulette") or path.startswith("/api/roulette/") else None
+            "roulette" if path.startswith("/roulette") or path.startswith("/api/roulette/") else (
+                "poker" if path.startswith("/poker") or path.startswith("/api/poker/") else (
+                    "videoslot" if path.startswith("/videoslot") or path.startswith("/api/videoslot/") else None
+                )
+            )
         )
         if game:
             game_state = web_get_game_maintenance(game)
@@ -5529,7 +5533,7 @@ def require_discord_link_for_web_games():
 def web_public_maintenance_status():
     game = request.args.get("game", "")
     try:
-        state = web_get_game_maintenance(game) if game in ("plinko", "roulette") else web_get_maintenance_state()
+        state = web_get_game_maintenance(game) if game in ("plinko", "roulette", "poker", "videoslot") else web_get_maintenance_state()
         return jsonify(state)
     except Exception:
         app.logger.exception("Could not read public maintenance status")
@@ -5540,7 +5544,7 @@ def web_public_maintenance_status():
 def web_maintenance_page():
     game = request.args.get("game", "")
     try:
-        state = web_get_game_maintenance(game) if game in ("plinko", "roulette") else web_get_maintenance_state()
+        state = web_get_game_maintenance(game) if game in ("plinko", "roulette", "poker", "videoslot") else web_get_maintenance_state()
     except Exception:
         state = {"enabled": True, "message": "The games are temporarily unavailable. Please try again later."}
     if not state["enabled"]:
@@ -5568,6 +5572,8 @@ def web_owner_maintenance_api():
                 "games": {
                     "plinko": web_get_game_maintenance("plinko"),
                     "roulette": web_get_game_maintenance("roulette"),
+                    "poker": web_get_game_maintenance("poker"),
+                    "videoslot": web_get_game_maintenance("videoslot"),
                 },
             })
         except Exception:

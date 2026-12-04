@@ -50,7 +50,7 @@ h1{text-align:center;font-size:clamp(25px,5vw,38px);margin:0 0 8px}.sub{text-ali
 .machine.near-miss .cell.chigyu{animation:nearMissPulse .42s ease-in-out 4 alternate;filter:brightness(1.28);}
 .machine.near-miss .status{color:#ffe28a;text-shadow:0 0 8px #ffbf38,0 0 18px #ff8a00;font-weight:900;}
 @keyframes nearMissPulse{from{box-shadow:inset 0 0 18px #ffdc68,0 0 10px #ffd85c,0 0 22px #b76cff;transform:scale(1)}to{box-shadow:inset 0 0 28px #fff1a5,0 0 18px #fff0a0,0 0 34px #ff9d27;transform:scale(1.035)}}
-.locked-cheese{position:absolute;left:0;width:100%;height:33.333%;display:grid;place-items:center;z-index:5;pointer-events:none;background:linear-gradient(#fff,#e7e2d5);border-bottom:1px solid #0002;font-size:clamp(30px,7vw,58px);text-shadow:0 2px 4px #0003;box-shadow:inset 0 0 0 2px #f5d27a}.cell.cheese-symbol{background:linear-gradient(145deg,#fff7d8,#e5b64e)}.cheese-reel-icon{display:grid;place-items:center;width:100%;height:100%;font-family:"Apple Color Emoji","Segoe UI Emoji",sans-serif;font-size:clamp(54px,12vw,88px);line-height:1;filter:drop-shadow(0 3px 4px #7b4a16);-webkit-font-smoothing:antialiased}
+.locked-cheese{position:absolute;left:0;width:100%;height:33.333%;display:grid;place-items:center;z-index:5;pointer-events:none;background:linear-gradient(145deg,#fff9df 0%,#f8e3a5 52%,#e6bf63 100%);border-bottom:1px solid #d6b45c;box-shadow:inset 0 0 12px #fff8d9}.cell.cheese-symbol{background:linear-gradient(145deg,#fff7d8,#e5b64e)}.cheese-reel-icon{display:grid;place-items:center;width:100%;height:100%;font-family:"Apple Color Emoji","Segoe UI Emoji",sans-serif;font-size:clamp(54px,12vw,88px);line-height:1;filter:drop-shadow(0 3px 4px #7b4a16);-webkit-font-smoothing:antialiased}
 .symbol-image{background-size:400% 200%;image-rendering:auto;}
 .cell.cheese-symbol{background:linear-gradient(145deg,#fff9df 0%,#f8e3a5 52%,#e6bf63 100%);}
 .reel-strip{position:absolute;inset:0;display:flex;flex-direction:column;height:1000%;will-change:transform;}
@@ -148,7 +148,10 @@ function addLockedCheeseOverlay(reel,col){
   const fixed=document.createElement('div');
   fixed.className='locked-cheese';
   fixed.style.top=(row*100/3)+'%';
-  fixed.textContent='🧀';
+  const cheese=document.createElement('span');
+  cheese.className='cheese-reel-icon';
+  cheese.textContent='🧀';
+  fixed.appendChild(cheese);
   fixed.setAttribute('aria-label','固定されたチーズ');
   reel.appendChild(fixed);
  }

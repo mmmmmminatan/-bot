@@ -97,14 +97,7 @@ h1{text-align:center;font-size:clamp(25px,5vw,38px);margin:0 0 8px}.sub{text-ali
 <body><main class="wrap">
 <header><a class="brand" href="/">MBOT WEB</a><a class="back" href="/">← ゲーム一覧</a></header>
 <h1>VIDEO SLOT</h1><div class="sub">5リール × 3段</div>
-<section class="slot-music" aria-label="スロットBGM">
- <div class="slot-music-heading">🎵 SLOT BGM</div>
- <div class="slot-music-frame"><iframe
-  src="https://www.youtube-nocookie.com/embed/jUnKt7FRzk0?autoplay=1&mute=1&loop=1&playlist=jUnKt7FRzk0&playsinline=1&controls=1&rel=0"
-  title="スロットBGM動画" allow="autoplay; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div>
- <div class="slot-music-note">ページを開いている間、ループ再生。音を出すにはプレイヤーのミュートを解除してね。</div>
-</section>
-
+<audio id="slotBgm" src="/audio/slot_bgm.mp3" preload="auto" loop></audio>
 <section class="machine" id="machine" aria-label="ビデオスロット">
 <div class="shutter" id="shutter" aria-hidden="true"><div class="shutter-panel left"></div><div class="shutter-panel right"></div><div class="shutter-message" id="shutterMessage"></div></div>
 <div class="reels" id="reels">
@@ -244,12 +237,32 @@ function showPaylines(hits){
 
 const soundToggle=document.getElementById('soundToggle'),soundVolume=document.getElementById('soundVolume');
 let audioCtx=null,soundEnabled=true,masterGain=null;
+const slotBgm=document.getElementById('slotBgm');
+let bgmSource=null,bgmStarted=false;
+function connectBgm(){
+ if(!audioCtx||!slotBgm||bgmSource)return;
+ try{bgmSource=audioCtx.createMediaElementSource(slotBgm);bgmSource.connect(masterGain);}catch(error){console.warn('BGM接続エラー',error);}
+}
+async function startBgm(){
+ const ctx=initAudio();if(!ctx||!slotBgm)return;
+ connectBgm();
+ if(ctx.state==='suspended')await ctx.resume();
+ if(!bgmStarted){
+  try{await slotBgm.play();bgmStarted=true;}catch(error){console.warn('BGM再生待機',error);}
+ }
+}
+document.addEventListener('visibilitychange',()=>{
+ if(!slotBgm)return;
+ if(document.hidden)slotBgm.pause();
+ else if(bgmStarted&&soundEnabled){const p=slotBgm.play();if(p?.catch)p.catch(()=>{});}
+});
+
 function initAudio(){
  if(!audioCtx){const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return null;audioCtx=new AC();masterGain=audioCtx.createGain();masterGain.gain.value=Number(soundVolume.value)/100;masterGain.connect(audioCtx.destination);}
  if(audioCtx.state==='suspended')audioCtx.resume();
  return audioCtx;
 }
-function setSoundEnabled(on){soundEnabled=on;soundToggle.textContent=on?'🔊 音 ON':'🔇 音 OFF';soundToggle.setAttribute('aria-pressed',String(on));if(masterGain)masterGain.gain.setTargetAtTime(on?Number(soundVolume.value)/100:0,audioCtx.currentTime,.025);}
+function setSoundEnabled(on){soundEnabled=on;soundToggle.textContent=on?'🔊 音 ON':'🔇 音 OFF';soundToggle.setAttribute('aria-pressed',String(on));if(masterGain)masterGain.gain.setTargetAtTime(on?Number(soundVolume.value)/100:0,audioCtx.currentTime,.025);if(slotBgm){if(on&&bgmStarted){const p=slotBgm.play();if(p?.catch)p.catch(()=>{});}else if(!on)slotBgm.pause();}}
 soundToggle.addEventListener('click',()=>{initAudio();setSoundEnabled(!soundEnabled);});
 soundVolume.addEventListener('input',()=>{if(masterGain)masterGain.gain.setTargetAtTime(soundEnabled?Number(soundVolume.value)/100:0,audioCtx.currentTime,.025);});
 function playTone(freq,duration=.12,wave='sine',gain=.18,endFreq=null,delay=0){
@@ -369,7 +382,7 @@ button.addEventListener('click',async()=>{
  }
  if(button.disabled)return;
  const spinGeneration=++activeSpinGeneration;
- initAudio();sound('tap');clearPaylines();
+ initAudio();void startBgm();sound('tap');clearPaylines();
  lastWin=0;startGoodLuckTyping();
  const isFreeSpin=freeGames>0;
  button.disabled=true;

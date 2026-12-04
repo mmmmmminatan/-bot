@@ -6003,6 +6003,75 @@ def web_videoslot_start():
         return jsonify({"error": "videoslot_unavailable", "message": "スロットを開始できませんでした。"}), 503
 
 
+
+@app.route("/api/videoslot/jpc", methods=["POST"])
+def web_videoslot_jpc():
+    user = session.get("user")
+    if not user:
+        return jsonify({"error": "login_required", "message": "Discord連携でログインしてね。"}), 401
+    csrf = session.get("web_csrf_token")
+    supplied_csrf = request.headers.get("X-CSRF-Token", "")
+    if not csrf or not supplied_csrf or not secrets.compare_digest(csrf, supplied_csrf):
+        return jsonify({"error": "csrf_failed"}), 403
+    user_id = str(user["id"])
+    symbols = ["BOWL50", "BOWL30", "BOWL75", "SPICY", "SWEET", "MINI", "MISS"]
+    multipliers = {"BOWL50": 50, "BOWL30": 30, "BOWL75": 75,
+                   "SPICY": 100, "SWEET": 75, "MINI": 50}
+    board = [[secrets.choice(symbols) for _ in range(3)] for _ in range(3)]
+    winning_rows = []
+    payout = 0
+    for row_index, row in enumerate(board):
+        if row[0] == row[1] == row[2] and row[0] in multipliers:
+            payout += 250 * multipliers[row[0]]
+            winning_rows.append({"row": row_index + 1, "symbol": row[0], "multiplier": multipliers[row[0]]})
+    try:
+        with WEB_BALANCE_LOCK:
+            with psycopg2.connect(DATABASE_URL, connect_timeout=10) as connection:
+                with connection.cursor() as cursor:
+                    _ensure_json_table(cursor)
+                    web_slot_ensure_tables(cursor)
+                    cursor.execute(
+                        "INSERT INTO web_videoslot_state (user_id) VALUES (%s) ON CONFLICT (user_id) DO NOTHING",
+                        (user_id,)
+                    )
+                    cursor.execute(
+                        "SELECT cheese_cells FROM web_videoslot_state WHERE user_id=%s FOR UPDATE",
+                        (user_id,)
+                    )
+                    state = cursor.fetchone()
+                    cheese_cells = list(state[0] or []) if state else []
+                    cheese_cells = [bool(cheese_cells[i]) if i < len(cheese_cells) else False for i in range(15)]
+                    if not all(cheese_cells):
+                        return jsonify({"error": "jpc_not_ready", "message": "チーズ15/15が必要です。"}), 409
+                    cursor.execute(
+                        "UPDATE web_videoslot_state SET cheese_cells='[]'::jsonb, updated_at=NOW() WHERE user_id=%s",
+                        (user_id,)
+                    )
+                    cursor.execute(
+                        "SELECT COALESCE((payload ->> %s)::bigint, 0) FROM bot_json_data WHERE data_key=%s FOR UPDATE",
+                        (user_id, BALANCE_DATA_KEY)
+                    )
+                    balance_row = cursor.fetchone()
+                    before = int(balance_row[0] or 0) if balance_row else 0
+                    after = before + payout
+                    if payout:
+                        cursor.execute(
+                            "UPDATE bot_json_data SET payload=jsonb_set(payload, ARRAY[%s]::text[], to_jsonb(%s::bigint), true), updated_at=NOW() WHERE data_key=%s",
+                            (user_id, after, BALANCE_DATA_KEY)
+                        )
+        if payout:
+            record_coin({"type": "web_videoslot_jpc", "user_id": user_id, "stake": 0,
+                         "payout": payout, "before": before, "after": after,
+                         "net_change": payout, "source": "web"})
+            schedule_web_coin_log(user, "ビデオスロット", "JPC配当", payout, before, after,
+                                  "JPC 3×3 / 配当: {:,} score".format(payout))
+        return jsonify({"ok": True, "board": board, "winning_rows": winning_rows,
+                        "payout": payout, "balance": after})
+    except Exception:
+        app.logger.exception("Video slot JPC failed")
+        return jsonify({"error": "videoslot_jpc_unavailable", "message": "JPCを精算できませんでした。"}), 503
+
+
 @app.route("/api/videoslot/settle", methods=["POST"])
 def web_videoslot_settle():
     user = session.get("user")

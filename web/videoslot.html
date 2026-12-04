@@ -101,6 +101,7 @@ h1{text-align:center;font-size:clamp(25px,5vw,38px);margin:0 0 8px}.sub{text-ali
 
 .scene-display{position:relative;width:100%;max-width:none;margin:0 0 14px;aspect-ratio:874/599;overflow:hidden;border:2px solid #d7ae4d;border-radius:12px;background:#bfe8f8;box-shadow:0 0 14px #e9bd5a55}
 .scene-background{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.scene-background-video{position:absolute;z-index:0;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
 .scene-display::before{content:"";position:absolute;inset:0;z-index:1;background:rgba(174,224,247,.42);mix-blend-mode:screen;pointer-events:none}
 .scene-character{position:absolute;z-index:2;left:2%;bottom:0;width:37%;height:94%;object-fit:contain;object-position:center bottom;pointer-events:none}
 .scene-bowl{position:absolute;z-index:2;right:1%;bottom:0;width:24%;height:47%;object-fit:contain;object-position:right bottom;pointer-events:none;transition:opacity .12s ease}
@@ -120,7 +121,7 @@ h1{text-align:center;font-size:clamp(25px,5vw,38px);margin:0 0 8px}.sub{text-ali
 <section class="machine" id="machine" aria-label="ビデオスロット">
 <div class="cheese-waterfall" id="cheeseWaterfall" aria-hidden="true"></div>
 <div class="scene-display" id="sceneDisplay" aria-label="チー牛丼の演出">
- <img class="scene-background" src="/api/videoslot/assets/scene_bg.webp?v=20261205" alt="">
+ <img class="scene-background" src="/api/videoslot/assets/scene_bg.webp?v=20261205" alt=""><video class="scene-background-video" src="/api/videoslot/assets/scene_background.mp4?v=1" autoplay muted loop playsinline preload="auto" aria-hidden="true"></video>
  <img class="scene-character" src="/api/videoslot/assets/scene_character.webp?v=20261205" alt="">
  <img class="scene-bowl" id="sceneBowl" src="/api/videoslot/assets/scene_bowl_4.webp" alt="">
 </div>

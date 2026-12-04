@@ -375,6 +375,7 @@ button.addEventListener('click',async()=>{
  const spinGeneration=++activeSpinGeneration;
  initAudio();void startBgm();sound('tap');clearPaylines();
  lastWin=0;startGoodLuckTyping();
+ const freeGamesBeforeSpin=freeGames;
  const isFreeSpin=freeGames>0;
  button.disabled=true;
  status.textContent=isFreeSpin?'フリーゲーム回転中…':'回転中…';
@@ -502,7 +503,7 @@ button.addEventListener('click',async()=>{
  winValue.textContent=lastWin.toLocaleString('ja-JP');
  creditValue.textContent=Number(settlement.balance).toLocaleString('ja-JP');
  if(!isFreeSpin){
-  const awarded=Number(startData.free_games_awarded||0);
+  const awarded=Math.max(Number(startData.free_games_awarded||0),Number(settlement.free_games||0)-freeGamesBeforeSpin);
   reels.forEach(lane=>lane.classList.remove('next-highlight'));
   status.textContent=paylineHits.length
    ? '🎯 '+paylineHits.length+'ライン的中（'+paylineHits.map(hit=>hit.line).join(',')+'）／配当倍率 ×'+totalMultiplier+(awarded?' ＋ FREE GAME '+awarded+'回獲得！':'')

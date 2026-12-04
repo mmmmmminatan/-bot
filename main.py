@@ -14,7 +14,7 @@ from datetime import datetime, timezone, timedelta
 import discord
 from discord.ext import commands
 from discord import app_commands
-from flask import Flask, jsonify, redirect, request, session, send_from_directory
+from flask import Flask, jsonify, redirect, request, session, send_from_directory, Response
 from itsdangerous import URLSafeTimedSerializer, BadSignature, SignatureExpired
 import psycopg2
 import secrets
@@ -5417,6 +5417,73 @@ BALANCE_DATA_KEY = os.environ.get("BALANCE_DATA_KEY", "balances.json")
 WEB_DIR = Path(__file__).resolve().parent / "web"
 WEB_OWNER_DISCORD_ID = str(OWNER_USER_ID)
 
+ 
+VIDEOSLOT_ASSET_KEYS = (
+    "scene_bg.webp",
+    "scene_character.webp",
+    "scene_bowl_4.webp",
+    "scene_bowl_5.webp",
+    "scene_bowl_6.webp",
+    "scene_bowl_7.webp",
+    "scene_bowl_8.webp",
+)
+
+@bot.command(name="videoslot_assets")
+async def upload_videoslot_assets(ctx):
+    """Owner-only: upload the seven video-slot scene images from Discord to Neon."""
+    if not await bot.is_owner(ctx.author):
+        await ctx.reply("このコマンドはBotオーナー専用です。")
+        return
+    attachments = list(ctx.message.attachments)
+    if len(attachments) != len(VIDEOSLOT_ASSET_KEYS):
+        await ctx.reply(
+            "画像を7枚まとめて添付して実行してね。順番は次の通り：\\n"
+            "1 背景、2 左側キャラ、3 丼（初期）、4 丼（1段階減）、"
+            "5 丼（2段階減）、6 丼（3段階減）、7 丼（4段階減）"
+        )
+        return
+    if not DATABASE_URL:
+        await ctx.reply("DATABASE_URLが設定されていないためNeonへ保存できません。")
+        return
+    if any(not (a.content_type or "").startswith("image/") for a in attachments):
+        await ctx.reply("7枚すべて画像ファイルを添付してください。")
+        return
+    if any(a.size > 8 * 1024 * 1024 for a in attachments):
+        await ctx.reply("画像1枚あたり8MB以下にしてください。")
+        return
+
+    await ctx.typing()
+    try:
+        payloads = []
+        for key, attachment in zip(VIDEOSLOT_ASSET_KEYS, attachments):
+            payloads.append((key, attachment.content_type or "application/octet-stream", await attachment.read()))
+
+        def save_assets():
+            with psycopg2.connect(DATABASE_URL, connect_timeout=15) as connection:
+                with connection.cursor() as cursor:
+                    cursor.execute("""
+                        CREATE TABLE IF NOT EXISTS web_videoslot_assets (
+                            asset_key TEXT PRIMARY KEY,
+                            content_type TEXT NOT NULL,
+                            asset_data BYTEA NOT NULL,
+                            updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                        )
+                    """)
+                    for key, content_type, data in payloads:
+                        cursor.execute("""
+                            INSERT INTO web_videoslot_assets (asset_key, content_type, asset_data, updated_at)
+                            VALUES (%s, %s, %s, NOW())
+                            ON CONFLICT (asset_key) DO UPDATE SET
+                                content_type=EXCLUDED.content_type,
+                                asset_data=EXCLUDED.asset_data,
+                                updated_at=NOW()
+                        """, (key, content_type, psycopg2.Binary(data)))
+        await asyncio.to_thread(save_assets)
+        await ctx.reply("✅ 画像7枚をNeonに保存したよ。Web側で読み込める状態になりました。")
+    except Exception as error:
+        print(f"[VIDEOSLOT ASSET UPLOAD ERROR] {error}")
+        await ctx.reply("❌ Neonへの保存に失敗しました。Renderログを確認してください。")
+
 
 def web_is_owner(user):
     return isinstance(user, dict) and str(user.get("id", "")) == WEB_OWNER_DISCORD_ID
@@ -6417,6 +6484,28 @@ def web_poker_page():
 @app.route("/videoslot")
 def web_videoslot_page():
     return send_from_directory(str(WEB_DIR), "videoslot.html")
+
+
+@app.route("/api/videoslot/assets/<asset_key>")
+def web_videoslot_asset_from_neon(asset_key):
+    if asset_key not in VIDEOSLOT_ASSET_KEYS or not DATABASE_URL:
+        return jsonify({"error": "asset_not_found"}), 404
+    try:
+        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    "SELECT content_type, asset_data FROM web_videoslot_assets WHERE asset_key=%s",
+                    (asset_key,)
+                )
+                row = cursor.fetchone()
+        if not row:
+            return jsonify({"error": "asset_not_found", "asset": asset_key}), 404
+        response = Response(bytes(row[1]), mimetype=row[0])
+        response.headers["Cache-Control"] = "public, max-age=3600"
+        return response
+    except Exception as error:
+        print(f"[VIDEOSLOT ASSET READ ERROR] {asset_key}: {error}")
+        return jsonify({"error": "asset_unavailable"}), 503
 
 
 @app.route("/slot_symbols.webp")

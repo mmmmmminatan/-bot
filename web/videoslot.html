@@ -544,6 +544,7 @@ button.addEventListener('click',async()=>{
   const y=currentTranslateY(strip);
   loop.cancel();
   strip.style.transform='translateY('+y+'px)';
+  updateBowlForStoppedReel(i);
   const stop=strip.animate(
    [
     {transform:'translateY('+y+'px)',offset:0},
@@ -558,7 +559,6 @@ button.addEventListener('click',async()=>{
   sound('stop');
   stopJobs.push(stop.finished.catch(()=>{}).then(()=>{
    strip.style.transform='translateY(0px)';
-   if(!spinControl.stopRequested)updateBowlForStoppedReel(i);
   }));
  }
  await Promise.all(stopJobs);

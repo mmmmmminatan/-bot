@@ -369,7 +369,7 @@ button.addEventListener('click',async()=>{
  const acceleration=(async()=>{
   await new Promise(resolve=>{
    const accelerate=now=>{
-    const t=Math.min(1,(now-accelStart)/700);
+    const t=Math.min(1,(now-accelStart)/2000);
     const rate=.65+2.15*(t*t*(3-2*t));
     loops.forEach(anim=>anim.updatePlaybackRate(rate));
     if(t<1)requestAnimationFrame(accelerate);else resolve();
@@ -406,7 +406,7 @@ button.addEventListener('click',async()=>{
   // 2個のスキャッターが既に出ている場合、次の各レーンは停止前に1秒ずつ追加回転する。
   if(!isFreeSpin&&revealedRareBefore>=2){
    status.textContent='🔥 トリオ接近！次のレーンを確認中…';
-   await wait(250);
+   await wait(1000);
   }
   const strip=strips[i],loop=loops[i];
   setStripResult(strip,result[i]);
@@ -420,7 +420,7 @@ button.addEventListener('click',async()=>{
     {transform:'translateY(-3px)',offset:.92},
     {transform:'translateY(0px)',offset:1}
    ],
-   {duration:340,easing:'cubic-bezier(.18,.72,.24,1)',fill:'forwards'}
+   {duration:560,easing:'cubic-bezier(.18,.72,.24,1)',fill:'forwards'}
   );
   status.textContent=(i+1)+' / 5 リール停止中';
   sound('stop');
@@ -439,7 +439,7 @@ button.addEventListener('click',async()=>{
     status.textContent='あと'+(3-revealedRare)+'個でフリーゲーム！';
    }
   }
-  if(i<4)await wait(60);
+  if(i<4)await wait(150);
  }
  // The next spin can be requested as soon as reel five has fully stopped.
  button.disabled=false;

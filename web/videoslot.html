@@ -468,12 +468,18 @@ button.addEventListener('click',async()=>{
  const cheeseJpc=syncCheeseCollection(startData.cheese_cells);
  resultReady=true;
  await acceleration;
- if(spinControl.stopRequested)loops.forEach(anim=>anim.cancel());
+ // 2回目のタップ済みなら、取得済みの確定出目を即座に5列同時表示する。
+ if(spinControl.stopRequested){
+  loops.forEach(anim=>anim.cancel());
+  reels.forEach((reel,i)=>{
+   reel.replaceChildren();
+   result[i].forEach(symbol=>{const cell=document.createElement('div');paint(cell,symbol);reel.appendChild(cell);});
+  });
+ }
  // 2回目のタップがなければ、従来どおり0.15秒間隔で停止を開始する。
  let revealedRareBefore=0;
  const stopJobs=[];
- for(let i=0;i<5;i++){
-  if(spinControl.stopRequested)break;
+ if(!spinControl.stopRequested)for(let i=0;i<5;i++){
   // 3段すべてチーズのレーンは回さず、そのまま固定表示する。
   if(result[i].every(symbol=>symbol===cheeseSymbol)){
    loops[i].cancel();

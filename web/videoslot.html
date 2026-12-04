@@ -372,13 +372,8 @@ button.addEventListener('click',async()=>{
  const spinControl={stopRequested:false,stopNow:()=>{
   if(spinControl.stopRequested)return;
   spinControl.stopRequested=true;
-  strips.forEach(strip=>{
-   const y=currentTranslateY(strip);
-   strip.getAnimations().forEach(anim=>anim.cancel());
-   strip.style.transform='translateY('+y+'px)';
-  });
-  sound('stop');
-  status.textContent='停止しました。結果を確定中…';
+  sound('tap');
+  status.textContent='停止要求！左から停止中…';
  }};
  activeSpinControl=spinControl;
  button.disabled=false;
@@ -422,11 +417,6 @@ button.addEventListener('click',async()=>{
  // Keep all reels spinning through a short acceleration phase,
  // then stop each reel quickly from left to right.
  let revealedRareBefore=0;
- if(spinControl.stopRequested){
-  if(!isFreeSpin){
-   revealedRareBefore=result.flat().filter(symbol=>symbol===rareSymbol).length;
-  }
- }else{
  for(let i=0;i<5;i++){
   if(spinControl.stopRequested)break;
   // 2個のスキャッターが既に出ている場合、次の各レーンは停止前に1秒ずつ追加回転する。
@@ -468,7 +458,6 @@ button.addEventListener('click',async()=>{
    }
   }
   if(i<4)await wait(150);
- }
  }
  // The next spin can be requested as soon as reel five has fully stopped.
  if(activeSpinControl===spinControl)activeSpinControl=null;

@@ -487,6 +487,9 @@ button.addEventListener('click',async()=>{
  let revealedRareBefore=0;
  const stopJobs=[];
  if(!spinControl.stopRequested)for(let i=0;i<5;i++){
+  // 自動停止は左から右へ0.15秒ずつずらす。手動停止が入ったら残りの予約を中止。
+  if(i>0)await wait(150);
+  if(spinControl.stopRequested)break;
   // 3段すべてチーズのレーンは回さず、そのまま固定表示する。
   if(result[i].every(symbol=>symbol===cheeseSymbol)){
    loops[i].cancel();

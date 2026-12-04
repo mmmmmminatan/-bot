@@ -50,7 +50,7 @@ h1{text-align:center;font-size:clamp(25px,5vw,38px);margin:0 0 8px}.sub{text-ali
 .machine.near-miss .cell.chigyu{animation:nearMissPulse .42s ease-in-out 4 alternate;filter:brightness(1.28);}
 .machine.near-miss .status{color:#ffe28a;text-shadow:0 0 8px #ffbf38,0 0 18px #ff8a00;font-weight:900;}
 @keyframes nearMissPulse{from{box-shadow:inset 0 0 18px #ffdc68,0 0 10px #ffd85c,0 0 22px #b76cff;transform:scale(1)}to{box-shadow:inset 0 0 28px #fff1a5,0 0 18px #fff0a0,0 0 34px #ff9d27;transform:scale(1.035)}}
-.locked-cheese{position:absolute;left:0;width:100%;height:33.333%;display:grid;place-items:center;z-index:5;pointer-events:none;background:linear-gradient(#fff,#e7e2d5);border-bottom:1px solid #0002;font-size:clamp(30px,7vw,58px);text-shadow:0 2px 4px #0003;box-shadow:inset 0 0 0 2px #f5d27a}.cell.cheese-symbol{background:linear-gradient(145deg,#fff7d8,#e5b64e)}.cheese-reel-icon{display:grid;place-items:center;width:100%;height:100%;font-family:"Apple Color Emoji","Segoe UI Emoji",sans-serif;font-size:clamp(38px,9vw,74px);line-height:1;filter:drop-shadow(0 2px 3px #7b4a16);-webkit-font-smoothing:antialiased}
+.locked-cheese{position:absolute;left:0;width:100%;height:33.333%;display:grid;place-items:center;z-index:5;pointer-events:none;background:linear-gradient(#fff,#e7e2d5);border-bottom:1px solid #0002;font-size:clamp(30px,7vw,58px);text-shadow:0 2px 4px #0003;box-shadow:inset 0 0 0 2px #f5d27a}.cell.cheese-symbol{background:linear-gradient(145deg,#fff7d8,#e5b64e)}.cheese-reel-icon{display:grid;place-items:center;width:100%;height:100%;font-family:"Apple Color Emoji","Segoe UI Emoji",sans-serif;font-size:clamp(54px,12vw,88px);line-height:1;filter:drop-shadow(0 3px 4px #7b4a16);-webkit-font-smoothing:antialiased}
 .symbol-image{background-size:400% 200%;image-rendering:auto;}
 .cell.cheese-symbol{background:linear-gradient(145deg,#fff9df 0%,#f8e3a5 52%,#e6bf63 100%);}
 .reel-strip{position:absolute;inset:0;display:flex;flex-direction:column;height:1000%;will-change:transform;}
@@ -59,7 +59,7 @@ h1{text-align:center;font-size:clamp(25px,5vw,38px);margin:0 0 8px}.sub{text-ali
 
 .reel-strip .cell{flex:0 0 calc(100% / 30);height:calc(100% / 30);width:100%;}
 /* Free-game board: a distinct premium gold/purple cabinet skin. */
-.machine.free-mode{position:relative;isolation:isolate;overflow:hidden;background:radial-gradient(ellipse at 50% 0%,#a56aff 0%,#56318c 27%,#25143f 62%,#100b20 100%);border:4px solid #ffe99a;box-shadow:0 0 0 3px #9c58ff,0 0 18px #ffe68c,0 0 42px #b56cff,0 18px 55px #000b,inset 0 0 38px #ffdf8a88;animation:freeCabinetPulse 1.8s ease-in-out infinite alternate;}
+.machine.free-mode{position:relative;isolation:isolate;overflow:hidden;background:radial-gradient(circle at 12% 18%,#8d55d8aa 0 2px,transparent 3px),radial-gradient(circle at 86% 26%,#ffe99a88 0 2px,transparent 3px),radial-gradient(ellipse at 50% 0%,#c18aff 0%,#7040aa 25%,#321b58 58%,#10091d 100%);border:4px solid #ffe99a;box-shadow:0 0 0 3px #9c58ff,0 0 18px #ffe68c,0 0 42px #b56cff,0 18px 55px #000b,inset 0 0 38px #ffdf8a88;animation:freeCabinetPulse 1.8s ease-in-out infinite alternate;}
 .machine.free-mode::before{content:"✦　✧　✦　✧　✦　✧　✦";position:absolute;z-index:0;top:5px;left:0;right:0;text-align:center;color:#fff1b8;font-size:clamp(12px,3vw,20px);letter-spacing:.18em;text-shadow:0 0 8px #ffdf73,0 0 18px #d58aff;pointer-events:none;animation:freeSparkle 1s ease-in-out infinite alternate;}
 .machine.free-mode>*{position:relative;z-index:1;}
 @keyframes freeCabinetPulse{from{box-shadow:0 0 0 3px #9c58ff,0 0 18px #ffe68c,0 0 38px #b56cff,0 18px 55px #000b,inset 0 0 38px #ffdf8a66}to{box-shadow:0 0 0 4px #c58aff,0 0 28px #fff0a6,0 0 60px #b56cff,0 18px 55px #000b,inset 0 0 48px #ffdf8aaa}}
@@ -435,6 +435,14 @@ button.addEventListener('click',async()=>{
  let revealedRareBefore=0;
  for(let i=0;i<5;i++){
   if(spinControl.stopRequested)break;
+  // 3段すべてチーズのレーンは回転演出を省略し、そのまま固定表示する。
+  if(result[i].every(symbol=>symbol===cheeseSymbol)){
+   loops[i].cancel();
+   const reel=reels[i];reel.replaceChildren();
+   result[i].forEach(symbol=>{const cell=document.createElement("div");paint(cell,symbol);reel.appendChild(cell);});
+   status.textContent=(i+1)+" / 5 レーン固定（チーズ）";
+   continue;
+  }
   // 2個のスキャッターが既に出ている場合、次の各レーンは停止前に1秒ずつ追加回転する。
   if(!isFreeSpin&&revealedRareBefore>=2){
    status.textContent='🔥 トリオ接近！次のレーンを確認中…';

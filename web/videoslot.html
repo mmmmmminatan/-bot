@@ -74,6 +74,7 @@ h1{text-align:center;font-size:clamp(25px,5vw,38px);margin:0 0 8px}.sub{text-ali
 
 /* Dark diagonal shutter transition for bonus entry and exit. */
 .machine{position:relative;}
+.cheese-waterfall{position:absolute;inset:0;z-index:19;overflow:hidden;pointer-events:none;display:none}.cheese-waterfall.active{display:block}.cheese-waterfall span{position:absolute;top:-12%;left:var(--x);font-size:var(--size);filter:drop-shadow(0 3px 5px #0009);animation:cheeseFall var(--duration) cubic-bezier(.2,.65,.35,1) var(--delay) forwards}@keyframes cheeseFall{0%{transform:translate3d(0,-10vh,0) rotate(0deg);opacity:0}10%{opacity:1}85%{opacity:1}100%{transform:translate3d(var(--drift),115vh,0) rotate(var(--spin));opacity:0}}
 .shutter{position:absolute;inset:0;z-index:20;overflow:hidden;border-radius:inherit;visibility:hidden;pointer-events:none;}
 .shutter.active{visibility:visible;}
 .shutter-panel{position:absolute;top:0;bottom:0;width:62%;background:linear-gradient(145deg,#25252b 0%,#09090d 48%,#303039 100%);box-shadow:inset 0 0 32px #000,0 0 24px #000;transition:transform 1.8s cubic-bezier(.7,0,.2,1);}
@@ -100,6 +101,7 @@ h1{text-align:center;font-size:clamp(25px,5vw,38px);margin:0 0 8px}.sub{text-ali
 <h1>VIDEO SLOT</h1><div class="sub">5リール × 3段</div>
 
 <section class="machine" id="machine" aria-label="ビデオスロット">
+<div class="cheese-waterfall" id="cheeseWaterfall" aria-hidden="true"></div>
 <div class="shutter" id="shutter" aria-hidden="true"><div class="shutter-panel left"></div><div class="shutter-panel right"></div><div class="shutter-message" id="shutterMessage"></div></div>
 <div class="reels" id="reels">
 <div class="reel" data-reel="0"><div class="cell">🧀</div><div class="cell">🧀</div><div class="cell">🧀</div></div><div class="reel" data-reel="1"><div class="cell">🧀</div><div class="cell">🧀</div><div class="cell">🧀</div></div><div class="reel" data-reel="2"><div class="cell">🧀</div><div class="cell">🧀</div><div class="cell">🧀</div></div><div class="reel" data-reel="3"><div class="cell">🧀</div><div class="cell">🧀</div><div class="cell">🧀</div></div><div class="reel" data-reel="4"><div class="cell">🧀</div><div class="cell">🧀</div><div class="cell">🧀</div></div>
@@ -305,6 +307,12 @@ function makeResult(){
  }
  return board;
 }
+async function cheeseWaterfall(){
+ const layer=document.getElementById("cheeseWaterfall");if(!layer)return;
+ layer.replaceChildren();layer.classList.add("active");
+ for(let i=0;i<42;i++){const piece=document.createElement("span");piece.textContent="🧀";piece.style.setProperty("--x",(Math.random()*100)+"%");piece.style.setProperty("--size",(22+Math.random()*28)+"px");piece.style.setProperty("--delay",(Math.random()*.75)+"s");piece.style.setProperty("--duration",(1.45+Math.random()*.65)+"s");piece.style.setProperty("--drift",((Math.random()-.5)*110)+"px");piece.style.setProperty("--spin",((Math.random()-.5)*900)+"deg");layer.appendChild(piece);}
+ sound("freeStart");await wait(2500);layer.classList.remove("active");layer.replaceChildren();
+}
 async function shutterTransition(message,onClosed){
  shutterMessage.innerHTML='<span>'+message+'</span>';
  shutter.classList.remove('open');
@@ -499,7 +507,7 @@ button.addEventListener('click',async()=>{
   status.textContent=paylineHits.length
    ? '🎯 '+paylineHits.length+'ライン的中（'+paylineHits.map(hit=>hit.line).join(',')+'）／配当倍率 ×'+totalMultiplier+(awarded?' ＋ FREE GAME '+awarded+'回獲得！':'')
    : (awarded?'✨ トリオ '+rareCount+'個！FREE GAME '+awarded+'回獲得！':(rareCount?'レアトリオ '+rareCount+'個':'停止しました'));
-  if(awarded){sound('award');void shutterTransition('YOU WON '+awarded+' FREE GAMES!!');}
+  if(awarded){sound('award');void cheeseWaterfall();void shutterTransition('YOU WON '+awarded+' FREE GAMES!!');}
  }else{
   status.textContent=paylineHits.length
    ? '🎯 '+paylineHits.length+'ライン的中（'+paylineHits.map(hit=>hit.line).join(',')+'）／配当倍率 ×'+totalMultiplier

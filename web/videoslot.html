@@ -157,10 +157,10 @@ function setSceneBowl(stage){
  const nextSrc='/api/videoslot/assets/scene_bowl_'+Math.max(4,Math.min(8,stage))+'.webp?v=20261205';
  if(sceneBowl.getAttribute("src")!==nextSrc)sceneBowl.src=nextSrc;
 }
-function updateBowlForStoppedReel(reelIndex){
- // 5レーンの停止進行に合わせ、最後のレーンで空のどんぶり(stage 8)に到達させる。
- const stages=[5,6,7,8,8];
- setSceneBowl(stages[Math.max(0,Math.min(4,reelIndex))]);
+function updateBowlForStoppedReel(stoppedCount){
+ // 停止完了したレーン数で段階を進め、5レーン目の停止時に空(stage 8)にする。
+ const stages=[5,6,7,7,8];
+ setSceneBowl(stages[Math.max(0,Math.min(4,stoppedCount-1))]);
 }
 
 let jpcPending=false;
@@ -397,7 +397,7 @@ function makeResult(){
 async function cheeseWaterfall(){
  const layer=document.getElementById("cheeseWaterfall");if(!layer)return;
  layer.replaceChildren();layer.classList.add("active");
- for(let i=0;i<18;i){const piece=document.createElement("span");piece.textContent="🧀";piece.style.setProperty("--x",(Math.random()*100)+"%");piece.style.setProperty("--size",(22+Math.random()*28)+"px");piece.style.setProperty("--delay",(Math.random()*.75)+"s");piece.style.setProperty("--duration",(1.45+Math.random()*.65)+"s");piece.style.setProperty("--drift",((Math.random()-.5)*110)+"px");piece.style.setProperty("--spin",((Math.random()-.5)*900)+"deg");layer.appendChild(piece);}
+ for(let i=0;i<18;i++){const piece=document.createElement("span");piece.textContent="🧀";piece.style.setProperty("--x",(Math.random()*100)+"%");piece.style.setProperty("--size",(22+Math.random()*28)+"px");piece.style.setProperty("--delay",(Math.random()*.75)+"s");piece.style.setProperty("--duration",(1.45+Math.random()*.65)+"s");piece.style.setProperty("--drift",((Math.random()-.5)*110)+"px");piece.style.setProperty("--spin",((Math.random()-.5)*900)+"deg");layer.appendChild(piece);}
  sound("freeStart");await wait(2500);layer.classList.remove("active");layer.replaceChildren();
 }
 async function showFreeGameAward(count){if(bonusBanner){bonusBanner.innerHTML='YOU WON<span class="bonus-number">'+Number(count)+'</span>FREE GAME!!';bonusBanner.classList.remove('active');void bonusBanner.offsetWidth;bonusBanner.classList.add('active');}await cheeseWaterfall();if(bonusBanner)bonusBanner.classList.remove('active');}
@@ -483,7 +483,7 @@ button.addEventListener('click',async()=>{
   sound('manualStop');
   status.textContent='停止！';
   // 手動停止でも牛丼の減少演出は5段階で順番に進める。
-  void (async()=>{for(const stage of [5,6,7,8]){if(spinGeneration!==activeSpinGeneration)return;setSceneBowl(stage);await wait(150);}})();
+  void (async()=>{for(const stage of [5,6,7,7,8]){if(spinGeneration!==activeSpinGeneration)return;setSceneBowl(stage);await wait(150);}})();
   // Web側で先に決めた盤面を通信待ちなしで5列同時に表示。
   releaseAcceleration();
   loops.forEach(anim=>anim.cancel());
@@ -541,6 +541,7 @@ button.addEventListener('click',async()=>{
  // 2回目のタップがなければ、従来どおり0.15秒間隔で停止を開始する。
  let revealedRareBefore=0;
  const stopJobs=[];
+ let stoppedReelCount=0;
  if(!spinControl.stopRequested)for(let i=0;i<5;i++){
   // 自動停止は左から右へ0.15秒ずつずらす。手動停止が入ったら残りの予約を中止。
   if(i>0)await wait(150);
@@ -551,7 +552,7 @@ button.addEventListener('click',async()=>{
    const reel=reels[i];reel.replaceChildren();
    result[i].forEach(symbol=>{const cell=document.createElement("div");paint(cell,symbol);reel.appendChild(cell);});
    status.textContent=(i+1)+" / 5 レーン固定（チーズ）";
-   updateBowlForStoppedReel(i);
+   updateBowlForStoppedReel(++stoppedReelCount);
    continue;
   }
   const strip=strips[i],loop=loops[i];
@@ -571,11 +572,11 @@ button.addEventListener('click',async()=>{
   activeStopAnimations.push(stop);
   status.textContent=(i+1)+' / 5 リール停止中';
   sound('stop');
-  stopJobs.push(stop.finished.catch(()=>{}).then(()=>{
+  stopJobs.push(stop.finished.then(()=>{
    strip.style.transform='translateY(0px)';
-   // リールが完全停止した瞬間に、そのレーンに対応する段階までどんぶりを減らす。
-   if(!spinControl.stopRequested)updateBowlForStoppedReel(i);
-  }));
+   // このレーンの停止アニメーション完了時だけ段階を進める。
+   if(!spinControl.stopRequested)updateBowlForStoppedReel(++stoppedReelCount);
+  }).catch(()=>{}));
  }
  await Promise.all(stopJobs);
  if(!spinControl.stopRequested&&!isFreeSpin){

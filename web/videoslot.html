@@ -463,7 +463,7 @@ button.addEventListener('click',async()=>{
   status.textContent=paylineHits.length
    ? '🎯 '+paylineHits.length+'ライン的中（'+paylineHits.map(hit=>hit.line).join(',')+'）／配当倍率 ×'+totalMultiplier+(awarded?' ＋ FREE GAME '+awarded+'回獲得！':'')
    : (awarded?'✨ トリオ '+rareCount+'個！FREE GAME '+awarded+'回獲得！':(rareCount?'レアトリオ '+rareCount+'個':'停止しました'));
-  if(awarded){sound('award');await shutterTransition('YOU WON '+awarded+' FREE GAMES!!',()=>{updateFreeGames()});}
+  if(awarded){sound('award');void shutterTransition('YOU WON '+awarded+' FREE GAMES!!');}
  }else{
   status.textContent=paylineHits.length
    ? '🎯 '+paylineHits.length+'ライン的中（'+paylineHits.map(hit=>hit.line).join(',')+'）／配当倍率 ×'+totalMultiplier
@@ -471,11 +471,11 @@ button.addEventListener('click',async()=>{
   if(cheeseJpc){
    jpcPending=true;
    sound('jackpot');
-   await shutterTransition('JPC CHANCE!!',()=>{status.textContent='🎉 JPC CHANCE!! チーズ15/15達成！';});
+   status.textContent='🎉 JPC CHANCE!! チーズ15/15達成！';void shutterTransition('JPC CHANCE!!');
   }
   if(freeGames===0){
    sound('freeEnd');
-   if(!cheeseJpc)await shutterTransition('FREE GAME COMPLETE',()=>{activeFreeSpin=false;updateFreeGames()});
+   if(!cheeseJpc){activeFreeSpin=false;updateFreeGames();void shutterTransition('FREE GAME COMPLETE');}
   }
  }
  if(freeGames===0){

@@ -409,6 +409,12 @@ button.addEventListener('click',async()=>{
  lastWin=0;startGoodLuckTyping();
  const freeGamesBeforeSpin=freeGames;
  const isFreeSpin=freeGames>0;
+ // 出目は回転開始時にWeb側で先に生成する。
+ const clientBoard=Array.from({length:5},()=>Array.from({length:3},()=>pick()));
+ for(let col=0;col<5;col++){
+  if(Math.random()<0.1)clientBoard[col][Math.floor(Math.random()*3)]=rareSymbol;
+ }
+ if(isFreeSpin)cheeseCells.forEach((collected,index)=>{if(collected)clientBoard[Math.floor(index/3)][index%3]=cheeseSymbol;});
  button.disabled=true;
  status.textContent=isFreeSpin?'フリーゲーム回転中…':'回転中…';
  activeFreeSpin=isFreeSpin;
@@ -429,10 +435,13 @@ button.addEventListener('click',async()=>{
   spinControl.stopRequested=true;
   sound('tap');
   status.textContent='停止！';
-  // 2回目のクリックでアニメーションを即時終了し、確定済みの出目を表示する。
+  // Web側で先に決めた盤面を通信待ちなしで5列同時に表示。
   releaseAcceleration();
-  // 確定出目が届く前は回転を維持。届いた後なら確定出目へ切り替える。
-  if(resultReady)loops.forEach(anim=>anim.cancel());
+  loops.forEach(anim=>anim.cancel());
+  reels.forEach((reel,i)=>{
+   reel.replaceChildren();
+   clientBoard[i].forEach(symbol=>{const cell=document.createElement('div');paint(cell,symbol);reel.appendChild(cell);});
+  });
   activeStopAnimations.forEach(anim=>anim.cancel());
  }};
  activeSpinControl=spinControl;
@@ -446,7 +455,7 @@ button.addEventListener('click',async()=>{
  });
  let startData;
  try{
-  const startResponse=await fetch('/api/videoslot/start',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':webCsrfToken},body:JSON.stringify({stake:BET_AMOUNT,free_spin:isFreeSpin})});
+  const startResponse=await fetch('/api/videoslot/start',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':webCsrfToken},body:JSON.stringify({stake:BET_AMOUNT,free_spin:isFreeSpin,board:clientBoard})});
   startData=await startResponse.json();
   if(!startResponse.ok)throw new Error(startData.message||'スコアの精算を開始できませんでした。');
  }catch(error){
@@ -460,10 +469,7 @@ button.addEventListener('click',async()=>{
  creditValue.textContent=Number(startData.balance).toLocaleString('ja-JP');
  activeFreeSpin=isFreeSpin;updateFreeGames(isFreeSpin);
  sound(isFreeSpin?'freeStart':'start');
- const result=startData.board.map(lane=>lane.map(symbol=>{
-  if(!isFreeSpin&&symbol===cheeseSymbol)return pick();
-  return symbol;
- }));
+ const result=startData.board.map(lane=>lane.slice());
  spinningCheeseCells=cheeseCells.slice();
  const cheeseJpc=syncCheeseCollection(startData.cheese_cells);
  resultReady=true;

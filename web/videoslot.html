@@ -530,9 +530,7 @@ button.addEventListener('click',async()=>{
   else if(revealedRare===2)status.textContent='🔥 あと1個でFREE GAME！！';
   else status.textContent='停止しました';
  }
- // The next spin can be requested as soon as reel five has fully stopped.
- if(activeSpinControl===spinControl)activeSpinControl=null;
- button.disabled=false;
+ // 出目表示後、サーバー精算が終わるまでは次のBETを受け付けない。
  let rareCount=0;
  reels.forEach((reel,i)=>{
   reel.innerHTML='';
@@ -549,6 +547,7 @@ button.addEventListener('click',async()=>{
  }catch(error){
   if(spinGeneration!==activeSpinGeneration)return;
   stopGoodLuckTyping();status.textContent=error.message||'精算に失敗しました。';
+  if(activeSpinControl===spinControl)activeSpinControl=null;
   button.disabled=false;await refreshBalance();return;
  }
  if(spinGeneration!==activeSpinGeneration)return;
@@ -557,6 +556,9 @@ button.addEventListener('click',async()=>{
  stopGoodLuckTyping();
  winValue.textContent=lastWin.toLocaleString('ja-JP');
  creditValue.textContent=Number(settlement.balance).toLocaleString('ja-JP');
+ // WIN加算を反映した直後に次の回転を受け付ける。
+ if(activeSpinControl===spinControl)activeSpinControl=null;
+ button.disabled=false;
  if(!isFreeSpin){
   const awarded=Math.max(Number(startData.free_games_awarded||0),Number(settlement.free_games||0)-freeGamesBeforeSpin);
   reels.forEach(lane=>lane.classList.remove('next-highlight'));

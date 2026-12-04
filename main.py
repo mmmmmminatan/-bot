@@ -5917,7 +5917,7 @@ def web_videoslot_start():
     total_multiplier = 0
     for line_index, rows in enumerate(paylines, 1):
         first = board[0][rows[0]]
-        if first == rare_symbol:
+        if first in (rare_symbol, cheese_symbol):
             continue
         count = 1
         for col in range(1, 5):

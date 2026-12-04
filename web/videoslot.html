@@ -302,7 +302,21 @@ function evaluatePaylines(board){
 function showPaylines(hits){
  clearPaylines();
  hits.forEach(hit=>{
-  const points=hit.rows.map((row,col)=>[10+col*20,25+row*25]);
+  // 各絵柄の中心ではなく、隣り合うマスの境界にある角を結ぶ。
+  const cellH=100/3, points=[];
+  const firstY=(hit.rows[0]+0.5)*cellH;
+  points.push([0,firstY]);
+  for(let col=0;col<4;col++){
+   const rowA=hit.rows[col],rowB=hit.rows[col+1];
+   let cornerY;
+   if(rowA===rowB){
+    cornerY=rowA*cellH;
+   }else{
+    cornerY=(Math.min(rowA,rowB)+1)*cellH;
+   }
+   points.push([(col+1)*20,cornerY]);
+  }
+  points.push([100,(hit.rows[4]+0.5)*cellH]);
   const path=document.createElementNS('http://www.w3.org/2000/svg','path');
   path.setAttribute('d',points.map((p,i)=>(i?'L':'M')+p[0]+','+p[1]).join(' '));
   paylineOverlay.appendChild(path);
@@ -553,7 +567,7 @@ button.addEventListener('click',async()=>{
     {transform:'translateY(-3px)',offset:.92},
     {transform:'translateY(0px)',offset:1}
    ],
-   {duration:600,easing:'cubic-bezier(.18,.72,.24,1)',fill:'forwards'}
+   {duration:380,easing:'cubic-bezier(.18,.72,.24,1)',fill:'forwards'}
   );
   activeStopAnimations.push(stop);
   status.textContent=(i+1)+' / 5 リール停止中';

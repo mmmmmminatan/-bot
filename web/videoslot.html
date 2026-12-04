@@ -159,7 +159,7 @@ function setSceneBowl(stage){
 }
 function updateBowlForStoppedReel(reelIndex){
  // 5レーンの停止進行に合わせ、最後のレーンで空のどんぶり(stage 8)に到達させる。
- const stages=[5,6,7,7,8];
+ const stages=[5,6,7,8,8];
  setSceneBowl(stages[Math.max(0,Math.min(4,reelIndex))]);
 }
 
@@ -468,7 +468,8 @@ button.addEventListener('click',async()=>{
   spinControl.stopRequested=true;
   sound('manualStop');
   status.textContent='停止！';
-  setSceneBowl(8);
+  // 手動停止でも牛丼の減少演出は5段階で順番に進める。
+  void (async()=>{for(const stage of [5,6,7,8]){if(spinGeneration!==activeSpinGeneration)return;setSceneBowl(stage);await wait(150);}})();
   // Web側で先に決めた盤面を通信待ちなしで5列同時に表示。
   releaseAcceleration();
   loops.forEach(anim=>anim.cancel());

@@ -206,7 +206,7 @@ function evaluatePaylines(board){
  const hits=[];
  PAYLINES.forEach((rows,index)=>{
   const first=board[0][rows[0]];
-  if(first===rareSymbol)return;
+  if(first===rareSymbol||first===cheeseSymbol)return;
   let count=1;
   for(let col=1;col<5;col++){
    if(board[col][rows[col]]!==first)break;

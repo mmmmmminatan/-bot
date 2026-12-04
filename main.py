@@ -5977,9 +5977,10 @@ def web_videoslot_start():
     rare_symbol = "RARE_CHIGYU_TRIO"
     cheese_symbol = "CHEESE"
     client_board = payload.get("board")
+    allowed_client_symbols = symbols + [rare_symbol] + ([cheese_symbol] if is_free_spin else [])
     if (not isinstance(client_board, list) or len(client_board) != 5
             or any(not isinstance(lane, list) or len(lane) != 3 for lane in client_board)
-            or any(symbol not in symbols + [rare_symbol] for lane in client_board for symbol in lane)):
+            or any(symbol not in allowed_client_symbols for lane in client_board for symbol in lane)):
         return jsonify({"error": "invalid_board", "message": "盤面データが不正です。"}), 400
     board = [list(lane) for lane in client_board]
     rare_count = sum(symbol == rare_symbol for lane in board for symbol in lane)

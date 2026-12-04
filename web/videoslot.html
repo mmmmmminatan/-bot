@@ -497,7 +497,7 @@ button.addEventListener('click',async()=>{
   const data=await settleResponse.json();
   if(!settleResponse.ok)throw new Error(data.message||'WINの反映に失敗しました。ページを再読み込みして残高を確認してね。');
   return data;
- })();
+ })().catch(error=>({__settlementError:error}));
  freeGames=Number(startData.free_games||0);
  creditValue.textContent=Number(startData.balance).toLocaleString('ja-JP');
  activeFreeSpin=isFreeSpin;updateFreeGames(isFreeSpin);
@@ -576,6 +576,7 @@ button.addEventListener('click',async()=>{
  let settlement;
  try{
   settlement=await settlementPromise;
+  if(settlement.__settlementError)throw settlement.__settlementError;
  }catch(error){
   if(spinGeneration!==activeSpinGeneration)return;
   stopGoodLuckTyping();status.textContent=error.message||'精算に失敗しました。';

@@ -5426,6 +5426,7 @@ VIDEOSLOT_ASSET_KEYS = (
     "scene_bowl_6.webp",
     "scene_bowl_7.webp",
     "scene_bowl_8.webp",
+    "scene_background.mp4",
 )
 
 @app_commands.command(name="videoslot_assets", description="動画スロット演出用の画像7枚をNeonへ保存（Botオーナー専用）")
@@ -5497,6 +5498,55 @@ async def upload_videoslot_assets(
 
 
 bot.tree.add_command(upload_videoslot_assets)
+
+@app_commands.command(name="videoslot_video", description="VIDEO SLOTの背景動画をNeonへ保存（Botオーナー専用）")
+@app_commands.describe(video="背景に流すMP4動画（20MB以下）")
+async def upload_videoslot_video(interaction: discord.Interaction, video: discord.Attachment):
+    if not await bot.is_owner(interaction.user):
+        await interaction.response.send_message("このコマンドはBotオーナー専用です。", ephemeral=True)
+        return
+    if not DATABASE_URL:
+        await interaction.response.send_message("DATABASE_URLが設定されていないためNeonへ保存できません。", ephemeral=True)
+        return
+    content_type = (video.content_type or "").lower().split(";")[0].strip()
+    if content_type != "video/mp4" and not video.filename.lower().endswith(".mp4"):
+        await interaction.response.send_message("MP4動画を指定してください。", ephemeral=True)
+        return
+    if video.size > 20 * 1024 * 1024:
+        await interaction.response.send_message("動画は20MB以下にしてください。", ephemeral=True)
+        return
+    await interaction.response.defer(ephemeral=True, thinking=True)
+    try:
+        data = await video.read()
+        if not data:
+            raise ValueError("empty video")
+        def save_video():
+            with psycopg2.connect(DATABASE_URL, connect_timeout=20) as connection:
+                with connection.cursor() as cursor:
+                    cursor.execute("""
+                        CREATE TABLE IF NOT EXISTS web_videoslot_assets (
+                            asset_key TEXT PRIMARY KEY,
+                            content_type TEXT NOT NULL,
+                            asset_data BYTEA NOT NULL,
+                            updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                        )
+                    """)
+                    cursor.execute("""
+                        INSERT INTO web_videoslot_assets (asset_key, content_type, asset_data, updated_at)
+                        VALUES (%s, 'video/mp4', %s, NOW())
+                        ON CONFLICT (asset_key) DO UPDATE SET
+                            content_type=EXCLUDED.content_type,
+                            asset_data=EXCLUDED.asset_data,
+                            updated_at=NOW()
+                    """, ("scene_background.mp4", psycopg2.Binary(data)))
+        await asyncio.to_thread(save_video)
+        await interaction.followup.send("✅ 背景動画をNeonに保存しました。/videoslotでループ再生します。", ephemeral=True)
+    except Exception as error:
+        print(f"[VIDEOSLOT VIDEO UPLOAD ERROR] {error}")
+        await interaction.followup.send("❌ 動画のNeon保存に失敗しました。Renderログを確認してください。", ephemeral=True)
+
+
+bot.tree.add_command(upload_videoslot_video)
 
 
 def web_is_owner(user):
@@ -6515,6 +6565,8 @@ def web_videoslot_asset_from_neon(asset_key):
                 row = cursor.fetchone()
         if not row:
             return jsonify({"error": "asset_not_found", "asset": asset_key}), 404
+        if asset_key == "scene_background.mp4":
+            return send_file(BytesIO(bytes(row[1])), mimetype=row[0], conditional=True, max_age=3600, download_name=asset_key)
         response = Response(bytes(row[1]), mimetype=row[0])
         response.headers["Cache-Control"] = "public, max-age=3600"
         return response

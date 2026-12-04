@@ -390,7 +390,7 @@ button.addEventListener('click',async()=>{
     if(spinControl.stopRequested){resolve();return;}
     const t=Math.min(1,(now-accelStart)/2000);
     const rate=.65+2.15*(t*t*(3-2*t));
-    loops.forEach(anim=>anim.updatePlaybackRate(rate));
+    loops.forEach(anim=>{if(anim.playState==='running')anim.updatePlaybackRate(rate);});
     if(t<1)requestAnimationFrame(accelerate);else resolve();
    };
    requestAnimationFrame(accelerate);

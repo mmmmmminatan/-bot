@@ -462,7 +462,7 @@ function setFinalReel(reel,col){
  for(let i=0;i<27;i++)strip.appendChild(makeCell());
  reel.replaceChildren(strip);
  if(activeFreeSpin)addLockedCheeseOverlay(reel,col);
- const state={strip,offset:0,lastTime:0,frame:0,cellHeight,speed:1450,shiftCount:0,pendingSymbols:[],targetReadyAt:null,targetQueued:false,ready:false};
+ const state={strip,offset:0,lastTime:0,frame:0,cellHeight,speed:2100,shiftCount:0,pendingSymbols:[],targetReadyAt:null,targetQueued:false,ready:false};
  const tick=(now)=>{
   if(!state.lastTime)state.lastTime=now;
   const delta=Math.min(50,now-state.lastTime);
@@ -507,10 +507,10 @@ async function stopFinalReel(reel,state,finalSymbols){
  strip.style.transform='translate3d(0,'+y+'px,0)';
  const stop=strip.animate([
   {transform:'translate3d(0,'+y+'px,0)',offset:0},
-  {transform:'translate3d(0,-5px,0)',offset:.82},
-  {transform:'translate3d(0,2px,0)',offset:.94},
+  {transform:'translate3d(0,'+(y+3)+'px,0)',offset:.62},
+  {transform:'translate3d(0,'+(y-1)+'px,0)',offset:.86},
   {transform:'translate3d(0,0,0)',offset:1}
- ],{duration:420,easing:'cubic-bezier(.18,.72,.24,1)',fill:'forwards'});
+ ],{duration:160,easing:'cubic-bezier(.2,.75,.25,1)',fill:'forwards'});
  await stop.finished.catch(()=>{});
  strip.style.transform='translate3d(0,0,0)';
  stop.cancel();

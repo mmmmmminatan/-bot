@@ -447,23 +447,22 @@ function symbolFromCell(cell){
  return cell.dataset.symbol||'S1';
 }
 function setFinalReel(reel,col){
- // 表示3マスの上下に隠しマスを3個ずつ置く。下方向へ動き、下端から抜けたセルは上端へ戻す。
+ // 表示3マスの上下に隠しマスを置き、下方向へ連続スクロールする。
  const strip=document.createElement('div');strip.className='reel-strip';
  const cellHeight=Math.max(1,reel.getBoundingClientRect().height/3);
  strip.style.height=(cellHeight*27)+'px';
  strip.style.top=(-cellHeight*12)+'px';
- const makeCell=()=>{
+ const makeCell=(symbolOverride=null)=>{
   const cell=document.createElement('div');
   cell.style.height=cellHeight+'px';
   cell.style.flex='0 0 '+cellHeight+'px';
-  paint(cell,pickForReel(activeFreeSpin));
+  paint(cell,symbolOverride??pickForReel(activeFreeSpin));
   return cell;
  };
- // 上下12マスずつを先行生成し、表示範囲へ入る前に画像を準備する。
  for(let i=0;i<27;i++)strip.appendChild(makeCell());
  reel.replaceChildren(strip);
  if(activeFreeSpin)addLockedCheeseOverlay(reel,col);
- const state={strip,offset:0,lastTime:0,frame:0,cellHeight,speed:1050};
+ const state={strip,offset:0,lastTime:0,frame:0,cellHeight,speed:1050,shiftCount:0,pendingSymbols:[],targetReadyAt:null,targetQueued:false,ready:false};
  const tick=(now)=>{
   if(!state.lastTime)state.lastTime=now;
   const delta=Math.min(50,now-state.lastTime);
@@ -472,17 +471,36 @@ function setFinalReel(reel,col){
   while(state.offset>=state.cellHeight){
    const last=strip.lastElementChild;
    if(last)strip.removeChild(last);
-   strip.insertBefore(makeCell(),strip.firstElementChild);
+   const nextSymbol=state.pendingSymbols.length?state.pendingSymbols.shift():null;
+   strip.insertBefore(makeCell(nextSymbol),strip.firstElementChild);
    state.offset-=state.cellHeight;
+   state.shiftCount++;
   }
-  // 正のY方向へ移動＝画面上でシンボルが下へ流れる
+  if(state.targetReadyAt!==null&&state.shiftCount>=state.targetReadyAt){
+   state.offset=0;
+   strip.style.transform='translate3d(0,0,0)';
+   state.ready=true;
+   state.frame=0;
+   return;
+  }
   strip.style.transform='translate3d(0,'+state.offset+'px,0)';
   state.frame=requestAnimationFrame(tick);
  };
  state.frame=requestAnimationFrame(tick);
  return state;
 }
+function queueStopTarget(state,finalSymbols){
+ if(state.targetQueued)return;
+ // insertBeforeで順序が逆転するため、下段→中段→上段の順に投入する。
+ state.pendingSymbols=[finalSymbols[2],finalSymbols[1],finalSymbols[0]];
+ state.targetReadyAt=state.shiftCount+15;
+ state.targetQueued=true;
+}
 async function stopFinalReel(reel,state,finalSymbols){
+ if(!state.ready)await new Promise(resolve=>{
+  const check=()=>state.ready?resolve():requestAnimationFrame(check);
+  check();
+ });
  cancelAnimationFrame(state.frame);
  const strip=state.strip;
  const y=state.offset;
@@ -496,7 +514,7 @@ async function stopFinalReel(reel,state,finalSymbols){
  await stop.finished.catch(()=>{});
  strip.style.transform='translate3d(0,0,0)';
  stop.cancel();
- [...strip.children].slice(12,15).forEach((cell,index)=>paint(cell,finalSymbols[index]));
+ // 停止時の再描画は禁止。中央3マスには確定出目が流れ着いている。
 }
 function renderIdle(){
  reels.forEach(reel=>{
@@ -585,6 +603,8 @@ button.addEventListener('click',async()=>{
  activeFreeSpin=isFreeSpin;updateFreeGames(isFreeSpin);
  sound(isFreeSpin?'freeStart':'start');
  const result=startData.board.map(lane=>lane.slice());
+ // サーバー確定出目（固定チーズ反映後）を全レーンの隠しマスへ予約する。
+ strips.forEach((state,col)=>queueStopTarget(state,result[col]));
  spinningCheeseCells=cheeseCells.slice();
  const cheeseJpc=syncCheeseCollection(startData.cheese_cells);
  resultReady=true;

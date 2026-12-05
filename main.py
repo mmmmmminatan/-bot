@@ -5696,8 +5696,8 @@ def web_set_game_maintenance(game, enabled, message):
 @app.before_request
 def require_discord_link_for_web_games():
     path = request.path.rstrip('/') or '/'
-    is_game_page = path in {'/plinko', '/roulette', '/poker', '/poker.html', '/videoslot', '/videoslot.html'} or path.startswith('/games/')
-    is_game_api = path.startswith('/api/plinko/') or path.startswith('/api/roulette/') or path.startswith('/api/poker/') or path.startswith('/api/videoslot/') or path.startswith('/api/games/')
+    is_game_page = path in {'/plinko', '/roulette', '/poker', '/poker.html', '/videoslot', '/videoslot.html', '/blackjack'} or path.startswith('/games/')
+    is_game_api = path.startswith('/api/plinko/') or path.startswith('/api/roulette/') or path.startswith('/api/poker/') or path.startswith('/api/videoslot/') or path.startswith('/api/blackjack/') or path.startswith('/api/games/')
     if not (is_game_page or is_game_api):
         return None
     user = session.get('user')
@@ -6611,6 +6611,212 @@ def web_api_poker_leave():
     except Exception:
         app.logger.exception("Poker matchmaking leave failed")
         return jsonify({"error": "matchmaking_unavailable"}), 503
+
+
+# ==================================================
+# Web Blackjack: Neon共有スコアを使う1人用BJ
+# ==================================================
+def web_bj_draw(deck):
+    return deck.pop()
+
+def web_bj_value(cards):
+    total = 0
+    aces = 0
+    for card in cards:
+        rank = card["rank"]
+        if rank == "A":
+            total += 11
+            aces += 1
+        elif rank in ("J", "Q", "K"):
+            total += 10
+        else:
+            total += int(rank)
+    while total > 21 and aces:
+        total -= 10
+        aces -= 1
+    return total
+
+def web_bj_new_deck():
+    ranks = ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"]
+    suits = ["♠", "♥", "♦", "♣"]
+    deck = [{"rank": r, "suit": s} for s in suits for r in ranks]
+    random.shuffle(deck)
+    return deck
+
+def web_bj_public(state):
+    return {
+        "ok": True, "phase": state["phase"], "bet": state["bet"],
+        "player": state["player"], "dealer": state["dealer"],
+        "dealer_hidden": state["phase"] == "playing",
+        "player_total": web_bj_value(state["player"]),
+        "dealer_total": None if state["phase"] == "playing" else web_bj_value(state["dealer"]),
+        "message": state.get("message", ""), "result": state.get("result"),
+        "balance": state.get("balance")
+    }
+
+def web_bj_get_state(cursor, uid):
+    cursor.execute("SELECT state FROM web_blackjack_games WHERE user_id=%s FOR UPDATE", (uid,))
+    row = cursor.fetchone()
+    if not row:
+        return None
+    return row[0] if isinstance(row[0], dict) else json.loads(row[0])
+
+def web_bj_save(cursor, uid, state):
+    cursor.execute("""
+        INSERT INTO web_blackjack_games (user_id,state,updated_at)
+        VALUES (%s,%s::jsonb,NOW())
+        ON CONFLICT (user_id) DO UPDATE SET state=EXCLUDED.state,updated_at=NOW()
+    """, (uid, json.dumps(state, ensure_ascii=False)))
+
+def web_bj_settle(cursor, uid, state, outcome):
+    payout = 0
+    if outcome == "win":
+        payout = state["bet"] * 2
+    elif outcome == "blackjack":
+        payout = state["bet"] * 5 // 2
+    elif outcome == "push":
+        payout = state["bet"]
+    cursor.execute("SELECT payload ->> %s FROM bot_json_data WHERE data_key=%s FOR UPDATE",
+                   (uid, str(BALANCES_FILE)))
+    row = cursor.fetchone()
+    current = int(row[0]) if row and row[0] is not None else 0
+    after = current + payout
+    cursor.execute("""
+        UPDATE bot_json_data
+        SET payload=jsonb_set(payload,ARRAY[%s]::text[],to_jsonb(%s::bigint),true),updated_at=NOW()
+        WHERE data_key=%s
+    """, (uid, after, str(BALANCES_FILE)))
+    state["balance"] = after
+    state["phase"] = "finished"
+    state["result"] = {"outcome": outcome, "payout": payout, "net": payout - state["bet"]}
+    web_bj_save(cursor, uid, state)
+
+@app.route("/api/blackjack/start", methods=["POST"])
+def web_api_blackjack_start():
+    user = session.get("user")
+    if not isinstance(user, dict) or not user.get("id"):
+        return jsonify({"error":"login_required","message":"Discordログインが必要です。"}), 401
+    csrf = session.get("web_csrf_token")
+    supplied = request.headers.get("X-CSRF-Token", "")
+    if not csrf or not supplied or not secrets.compare_digest(csrf, supplied):
+        return jsonify({"error":"csrf_failed"}), 403
+    data = request.get_json(silent=True) or {}
+    bet = data.get("bet")
+    if isinstance(bet, bool) or not isinstance(bet, int) or bet < 10 or bet > 1000000:
+        return jsonify({"error":"invalid_bet","message":"賭けチップは10〜1,000,000の整数で指定してね。"}), 400
+    uid = str(user["id"])
+    try:
+        deck = web_bj_new_deck()
+        player = [web_bj_draw(deck), web_bj_draw(deck)]
+        dealer = [web_bj_draw(deck), web_bj_draw(deck)]
+        state = {"phase":"playing","bet":bet,"deck":deck,"player":player,"dealer":dealer,
+                 "message":"HIT・STAND・DOUBLEを選んでね。","result":None}
+        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+            with connection.cursor() as cursor:
+                cursor.execute("CREATE TABLE IF NOT EXISTS web_blackjack_games (user_id TEXT PRIMARY KEY,state JSONB NOT NULL,updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())")
+                cursor.execute("SELECT payload ->> %s FROM bot_json_data WHERE data_key=%s FOR UPDATE",
+                               (uid, str(BALANCES_FILE)))
+                row = cursor.fetchone()
+                balance = int(row[0]) if row and row[0] is not None else 0
+                if balance < bet:
+                    return jsonify({"error":"insufficient_score","message":"共有スコアが足りないよ。","balance":balance}), 400
+                after = balance - bet
+                cursor.execute("UPDATE bot_json_data SET payload=jsonb_set(payload,ARRAY[%s]::text[],to_jsonb(%s::bigint),true),updated_at=NOW() WHERE data_key=%s",
+                               (uid, after, str(BALANCES_FILE)))
+                state["balance"] = after
+                if web_bj_value(player) == 21 or web_bj_value(dealer) == 21:
+                    outcome = "push" if web_bj_value(player) == web_bj_value(dealer) else ("blackjack" if web_bj_value(player) == 21 else "lose")
+                    web_bj_settle(cursor, uid, state, outcome)
+                    state["message"] = {"push":"引き分け。賭けチップを返却したよ。","blackjack":"ブラックジャック！","lose":"ディーラーのブラックジャック。"}[outcome]
+                else:
+                    web_bj_save(cursor, uid, state)
+        return jsonify(web_bj_public(state))
+    except Exception:
+        app.logger.exception("Blackjack start failed")
+        return jsonify({"error":"blackjack_unavailable","message":"BJを開始できませんでした。"}), 503
+
+@app.route("/api/blackjack/state")
+def web_api_blackjack_state():
+    user = session.get("user")
+    if not isinstance(user, dict) or not user.get("id"):
+        return jsonify({"error":"login_required"}), 401
+    try:
+        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+            with connection.cursor() as cursor:
+                cursor.execute("CREATE TABLE IF NOT EXISTS web_blackjack_games (user_id TEXT PRIMARY KEY,state JSONB NOT NULL,updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())")
+                state = web_bj_get_state(cursor, str(user["id"]))
+        if not state:
+            return jsonify({"error":"no_game"}), 404
+        return jsonify(web_bj_public(state))
+    except Exception:
+        app.logger.exception("Blackjack state failed")
+        return jsonify({"error":"blackjack_state_failed"}), 503
+
+@app.route("/api/blackjack/action", methods=["POST"])
+def web_api_blackjack_action():
+    user = session.get("user")
+    if not isinstance(user, dict) or not user.get("id"):
+        return jsonify({"error":"login_required"}), 401
+    csrf = session.get("web_csrf_token")
+    supplied = request.headers.get("X-CSRF-Token", "")
+    if not csrf or not supplied or not secrets.compare_digest(csrf, supplied):
+        return jsonify({"error":"csrf_failed"}), 403
+    data = request.get_json(silent=True) or {}
+    action = data.get("action")
+    if action not in ("HIT","STAND","DOUBLE"):
+        return jsonify({"error":"invalid_action"}), 400
+    uid = str(user["id"])
+    try:
+        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+            with connection.cursor() as cursor:
+                cursor.execute("CREATE TABLE IF NOT EXISTS web_blackjack_games (user_id TEXT PRIMARY KEY,state JSONB NOT NULL,updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())")
+                state = web_bj_get_state(cursor, uid)
+                if not state or state["phase"] != "playing":
+                    return jsonify({"error":"no_active_game","message":"進行中のゲームがないよ。"}), 400
+                if action == "DOUBLE":
+                    if len(state["player"]) != 2:
+                        return jsonify({"error":"double_unavailable","message":"DOUBLEは最初の2枚のときだけ使えるよ。"}), 400
+                    cursor.execute("SELECT payload ->> %s FROM bot_json_data WHERE data_key=%s FOR UPDATE",
+                                   (uid, str(BALANCES_FILE)))
+                    row = cursor.fetchone()
+                    balance = int(row[0]) if row and row[0] is not None else 0
+                    if balance < state["bet"]:
+                        return jsonify({"error":"insufficient_score","message":"DOUBLE分のスコアが足りないよ。","balance":balance}), 400
+                    after = balance - state["bet"]
+                    cursor.execute("UPDATE bot_json_data SET payload=jsonb_set(payload,ARRAY[%s]::text[],to_jsonb(%s::bigint),true),updated_at=NOW() WHERE data_key=%s",
+                                   (uid, after, str(BALANCES_FILE)))
+                    state["bet"] *= 2
+                    state["balance"] = after
+                    state["player"].append(web_bj_draw(state["deck"]))
+                    action = "STAND"
+                if action == "HIT":
+                    state["player"].append(web_bj_draw(state["deck"]))
+                    total = web_bj_value(state["player"])
+                    if total > 21:
+                        web_bj_settle(cursor, uid, state, "lose")
+                        state["message"] = "BUST！今回は負け。"
+                    elif total == 21:
+                        action = "STAND"
+                if action == "STAND" and state["phase"] == "playing":
+                    while web_bj_value(state["dealer"]) < 17:
+                        state["dealer"].append(web_bj_draw(state["deck"]))
+                    player_total = web_bj_value(state["player"])
+                    dealer_total = web_bj_value(state["dealer"])
+                    if dealer_total > 21 or player_total > dealer_total:
+                        outcome = "win"
+                    elif player_total == dealer_total:
+                        outcome = "push"
+                    else:
+                        outcome = "lose"
+                    web_bj_settle(cursor, uid, state, outcome)
+                    state["message"] = {"win":"勝ち！","push":"引き分け。賭けチップを返却したよ。","lose":"ディーラーの勝ち。"}[outcome]
+                if state["phase"] == "playing":
+                    web_bj_save(cursor, uid, state)
+        return jsonify(web_bj_public(state))
+    except Exception:
+        app.logger.exception("Blackjack action failed")
+        return jsonify({"error":"blackjack_action_failed","message":"操作を処理できませんでした。"}), 503
+
 
 @app.route("/poker")
 @app.route("/poker.html")

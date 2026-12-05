@@ -6702,8 +6702,8 @@ def web_api_blackjack_start():
         return jsonify({"error":"csrf_failed"}), 403
     data = request.get_json(silent=True) or {}
     bet = data.get("bet")
-    if isinstance(bet, bool) or not isinstance(bet, int) or bet < 10 or bet > 1000000:
-        return jsonify({"error":"invalid_bet","message":"賭けチップは10〜1,000,000の整数で指定してね。"}), 400
+    if isinstance(bet, bool) or not isinstance(bet, int) or bet < 5 or bet > 1000000:
+        return jsonify({"error":"invalid_bet","message":"賭けチップは5〜1,000,000の整数で指定してね。"}), 400
     uid = str(user["id"])
     try:
         deck = web_bj_new_deck()

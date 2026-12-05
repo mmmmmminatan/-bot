@@ -511,7 +511,7 @@ function queueStopTarget(state,finalSymbols){
  if(state.targetQueued)return;
  // insertBeforeで順序が逆転するため、下段→中段→上段の順に投入する。
  state.pendingSymbols=[finalSymbols[2],finalSymbols[1],finalSymbols[0]];
- state.targetReadyAt=state.shiftCount+15;
+ state.targetReadyAt=state.shiftCount+13; // 上10マス+表示3マスの位置に確定出目を合わせる
  state.targetQueued=true;
 }
 async function stopFinalReel(reel,state,finalSymbols){

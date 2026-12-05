@@ -315,23 +315,22 @@ function evaluatePaylines(board){
 function showPaylines(hits){
  clearPaylines();
  hits.forEach(hit=>{
-  // 各絵柄の中心ではなく、隣り合うマスの境界にある角を結ぶ。
+  // 同じ段を進む区間は必ず各マスの中心を水平に通す。
+  // 段が変わる境目だけ、隣り合うマスの共有角を経由して次の中心へ進む。
   const cellH=100/3, points=[];
-  const firstY=(hit.rows[0]+0.5)*cellH;
-  points.push([0,firstY]);
+  const centerY=row=>(row+0.5)*cellH;
+  const centerX=col=>10+col*20;
+  points.push([centerX(0),centerY(hit.rows[0])]);
   for(let col=0;col<4;col++){
    const rowA=hit.rows[col],rowB=hit.rows[col+1];
-   let cornerY;
-   if(rowA===rowB){
-    cornerY=rowA*cellH;
-   }else{
-    cornerY=(Math.min(rowA,rowB)+1)*cellH;
+   if(rowA!==rowB){
+    const cornerY=rowB>rowA?(rowA+1)*cellH:rowA*cellH;
+    points.push([(col+1)*20,cornerY]);
    }
-   points.push([(col+1)*20,cornerY]);
+   points.push([centerX(col+1),centerY(rowB)]);
   }
-  points.push([100,(hit.rows[4]+0.5)*cellH]);
   const d=points.map((p,i)=>(i?'L':'M')+p[0]+','+p[1]).join(' ');
-  // 黒い外枠を先に描き、その上に太い黄色ラインを重ねて背景に埋もれないようにする。
+  // 黒い外枠を先に描き、その上に太い黄色ラインを重ねる。
   const outline=document.createElementNS('http://www.w3.org/2000/svg','path');
   outline.setAttribute('class','payline-outline');
   outline.setAttribute('d',d);

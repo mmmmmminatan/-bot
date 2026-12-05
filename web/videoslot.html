@@ -490,24 +490,9 @@ function setStripResult(state,finalSymbols){
 }
 function queueStopTarget(state,finalSymbols){setStripResult(state,finalSymbols);}
 async function stopFinalReel(reel,state,finalSymbols){
- const loop=state.loop;
- const duration=Number(loop.effect?.getTiming().duration)||900;
- const currentTime=Number(loop.currentTime)||0;
- const rate=Math.max(.1,Number(loop.playbackRate)||1);
- const remaining=(duration-(currentTime%duration))/rate;
- if(remaining>1)await wait(remaining);
- loop.cancel();
- const strip=state.strip;
- strip.style.transform='translate3d(0,0,0)';
- const stop=strip.animate([
-  {transform:'translate3d(0,0,0)',offset:0},
-  {transform:'translate3d(0,2px,0)',offset:.72},
-  {transform:'translate3d(0,0,0)',offset:1}
- ],{duration:130,easing:'cubic-bezier(.2,.75,.25,1)',fill:'forwards'});
- await stop.finished.catch(()=>{});
- strip.style.transform='translate3d(0,0,0)';stop.cancel();
- // 停止後は移動用30セルの帯を破棄し、確定した3セルだけをリール本体へ描画する。
- // バッファ領域や端数ピクセルが表示窓に残って黒く見える状態を防ぐ。
+ // 高速回転は停止指示で即座に止め、サーバー確定出目の3マスへ切り替える。
+ // 回転帯を出目の位置へ合わせる待ち時間や、停止時のバウンド演出は行わない。
+ state.loop.cancel();
  const finalCells=finalSymbols.map(symbol=>{
   const cell=document.createElement('div');
   cell.className='cell';

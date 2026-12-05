@@ -450,7 +450,7 @@ function setFinalReel(reel,col){
  // 表示3マスの上下に隠しマスを3個ずつ置く。下方向へ動き、下端から抜けたセルは上端へ戻す。
  const strip=document.createElement('div');strip.className='reel-strip';
  const cellHeight=Math.max(1,reel.getBoundingClientRect().height/3);
- strip.style.height=(cellHeight*9)+'px';
+ strip.style.height=(cellHeight*27)+'px';
  strip.style.top=(-cellHeight*12)+'px';
  const makeCell=()=>{
   const cell=document.createElement('div');

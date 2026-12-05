@@ -571,6 +571,16 @@ button.addEventListener('click',async()=>{
   // 自動停止は左から右へ0.15秒ずつずらす。手動停止が入ったら残りの予約を中止。
   if(i>0)await wait(150);
   if(spinControl.stopRequested)break;
+  // 先行レーンですでにレアが2個出ていて、このレーンに3個目がある場合は
+  // 最後のチャンスを見せるため、このレーンだけ回転を約1秒長くする。
+  const rareCountBeforeLane=result.slice(0,i).flat().filter(symbol=>symbol===rareSymbol).length;
+  if(!spinControl.stopRequested&&rareCountBeforeLane>=2&&result[i].includes(rareSymbol)){
+   reels[i].classList.add('next-highlight');
+   status.textContent='🔥 あと1個でトリオ！';
+   await wait(1000);
+   reels[i].classList.remove('next-highlight');
+   if(spinControl.stopRequested)break;
+  }
   // 3段すべてチーズのレーンは回さず、そのまま固定表示する。
   if(result[i].every(symbol=>symbol===cheeseSymbol)){
    loops[i].cancel();

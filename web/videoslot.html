@@ -390,33 +390,30 @@ function pickForReel(isFreeSpin){
  if(Math.random()<0.1)return rareSymbol;
  return pick();
 }
-// 8枚の個別画像を直接読み込む。旧スプライトシート方式は使用しない。
-const SYMBOL_ASSETS={
- S1:'/IMG_1808.jpeg',
- S2:'/IMG_1809.jpeg',
- S3:'/IMG_1810.jpeg',
- S4:'/IMG_1811.jpeg',
- S5:'/IMG_1812.jpeg',
- [rareSymbol]:'/IMG_1813.jpeg',
- S7:'/IMG_1814.png',
- S8:'/IMG_1815.webp'
-};
-const symbolAssetsReady=Promise.all(Object.values(SYMBOL_ASSETS).map(src=>new Promise(resolve=>{
- const image=new Image();image.onload=resolve;image.onerror=resolve;image.src=src;
+// 旧来の低画質リール用スプライトシートを再採用。個別8画像方式は使用しない。
+const REEL_SHEET='/669BCB45-CA31-4F1A-8670-5C7791F59B33.png?v=2';
+const SYMBOL_SHEET_INDEX={S1:0,S2:1,S3:2,S4:3,S5:4,[rareSymbol]:5,S7:6,S8:7};
+const symbolAssetsReady=new Promise(resolve=>{
+ const image=new Image();image.src=REEL_SHEET;
  if(typeof image.decode==='function')image.decode().then(resolve).catch(resolve);
-})));
+ else{image.onload=resolve;image.onerror=resolve;}
+});
 function paint(cell,s){
  const isTrio=isTrioSymbol(s);
  cell.className='cell'+(isTrio?' chigyu trio-rare':'')+(s===cheeseSymbol?' cheese-symbol':'');
  cell.dataset.symbol=isTrio?rareSymbol:s;
  if(isTrio)s=rareSymbol;
  if(s===cheeseSymbol){const img=document.createElement('span');img.className='cheese-reel-icon';img.textContent='🧀';img.setAttribute('role','img');img.setAttribute('aria-label','チーズ');cell.replaceChildren(img);return;}
- const image=document.createElement('img');
- image.className='symbol-image';
- image.src=SYMBOL_ASSETS[s]||SYMBOL_ASSETS.S1;
- image.alt=s===rareSymbol?'レアチー牛トリオ':'スロットシンボル '+s;
- image.decoding='async';
- cell.replaceChildren(image);
+ const tile=document.createElement('div');
+ tile.className='symbol-image';
+ tile.setAttribute('role','img');
+ tile.setAttribute('aria-label',s===rareSymbol?'レアチー牛トリオ':('スロットシンボル '+s));
+ const index=SYMBOL_SHEET_INDEX[s]??0;
+ tile.style.backgroundImage='url("'+REEL_SHEET+'")';
+ tile.style.backgroundSize='400% 200%';
+ tile.style.backgroundPosition=((index%4)*100/3)+'% '+(Math.floor(index/4)*100)+'%';
+ tile.style.backgroundRepeat='no-repeat';
+ cell.replaceChildren(tile);
 }
 function draw(reel){reel.querySelectorAll('.cell').forEach(cell=>paint(cell,pick()))}
 function makeResult(){

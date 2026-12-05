@@ -6095,7 +6095,7 @@ def web_videoslot_start():
         return jsonify({"error": "invalid_stake", "message": "現在のBETは250 score固定です。"}), 400
     is_free_spin = payload.get("free_spin") is True
     user_id = str(user["id"])
-    symbols = ["S1", "S2", "S3", "S4", "S5", "S8"]
+    symbols = ["S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8"]
     rare_symbol = "RARE_CHIGYU_TRIO"
     cheese_symbol = "CHEESE"
     client_board = payload.get("board")

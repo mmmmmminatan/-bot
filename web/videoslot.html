@@ -485,7 +485,6 @@ function setFinalReel(reel,col){
  return {strip,cellHeight,loop};
 }
 function setStripResult(state,finalSymbols){
- state.strip.children.length;
  [...state.strip.children].slice(0,3).forEach((cell,i)=>paint(cell,finalSymbols[i]));
 }
 function queueStopTarget(state,finalSymbols){setStripResult(state,finalSymbols);}
@@ -499,16 +498,19 @@ function renderIdle(){
  reels.forEach(reel=>{
   const strip=document.createElement('div');
   strip.className='reel-strip';
+  const cellHeight=reel.getBoundingClientRect().height/3;
   const visible=[pick(),pick(),pick()];
   const travel=Array.from({length:24},()=>pick());
   [...visible,...travel,...visible].forEach(symbol=>{
    const cell=document.createElement('div');
-   cell.style.height='1px';
-   cell.style.minHeight='1px';
-   cell.style.flexBasis='1px';
+   cell.style.height=cellHeight+'px';
+   cell.style.minHeight=cellHeight+'px';
+   cell.style.flexBasis=cellHeight+'px';
    paint(cell,symbol);
    strip.appendChild(cell);
   });
+  strip.style.height=(cellHeight*30)+'px';
+  strip.style.transform='translate3d(0,0,0)';
   reel.replaceChildren(strip);
  });
 }

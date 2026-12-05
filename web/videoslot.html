@@ -140,6 +140,7 @@ h1{text-align:center;font-size:clamp(25px,5vw,38px);margin:0 0 8px}.sub{text-ali
 const symbols=['S1','S2','S3','S4','S5','S6','S7','S8'];
 const rareSymbol='RARE_CHIGYU_TRIO';
 const cheeseSymbol='CHEESE';
+function isTrioSymbol(symbol){const key=String(symbol).toUpperCase();return key.includes('TRIO')||key.includes('CHIGYU');}
 const reels=[...document.querySelectorAll('.reel')],button=document.getElementById('spin'),status=document.getElementById('status'),freeCountEl=document.getElementById('freeCount'),machine=document.getElementById('machine'),bonusBanner=document.getElementById('bonusBanner');
 let freeGames=0,activeFreeSpin=false;
 let savedCheese=[];
@@ -291,7 +292,7 @@ function evaluatePaylines(board){
  const hits=[];
  PAYLINES.forEach((rows,index)=>{
   const first=board[0][rows[0]];
-  if(first===rareSymbol||first===cheeseSymbol||first==='CHIGYU_TRIO'||first==='TRIO')return;
+  if(isTrioSymbol(first)||first===cheeseSymbol)return;
   let count=1;
   for(let col=1;col<5;col++){
    if(board[col][rows[col]]!==first)break;
@@ -400,7 +401,7 @@ const symbolAssetsReady=Promise.all([...Object.values(SYMBOL_IMAGE_PATHS),'/rare
 })));
 function paint(cell,s){
  // トリオ系シンボルは通常版を作らず、すべてレア仕様で統一する。
- const isTrio=s===rareSymbol||s==='CHIGYU_TRIO'||s==='TRIO';
+ const isTrio=isTrioSymbol(s);
  cell.className='cell'+(isTrio?' chigyu trio-rare':'')+(s===cheeseSymbol?' cheese-symbol':'');
  cell.dataset.symbol=isTrio?rareSymbol:s;
  if(isTrio)s=rareSymbol;
@@ -580,7 +581,7 @@ button.addEventListener('click',async()=>{
   }
   // 先行レーンですでにレアが2個出ていて、このレーンに3個目がある場合は
   // 最後のチャンスを見せるため、このレーンだけ回転を約1秒長くする。
-  const rareCountBeforeLane=result.slice(0,i).flat().filter(symbol=>symbol===rareSymbol).length;
+  const rareCountBeforeLane=result.slice(0,i).flat().filter(isTrioSymbol).length;
   if(!spinControl.stopRequested&&rareCountBeforeLane>=2&&result[i].includes(rareSymbol)){
    reels[i].classList.add('next-highlight');
    status.textContent='🔥 あと1個でトリオ！';
@@ -626,7 +627,7 @@ button.addEventListener('click',async()=>{
  }
  await Promise.all(stopJobs);
  if(!spinControl.stopRequested&&!isFreeSpin){
-  const revealedRare=result.flat().filter(symbol=>symbol===rareSymbol).length;
+  const revealedRare=result.flat().filter(isTrioSymbol).length;
   if(revealedRare===1)sound('scatter1');
   else if(revealedRare===2){sound('scatter2');sound('tension');}
   else if(revealedRare>=3)sound('jackpot');
@@ -639,7 +640,7 @@ button.addEventListener('click',async()=>{
  let rareCount=0;
  reels.forEach((reel,i)=>{
   reel.replaceChildren();
-  result[i].forEach(s=>{const cell=document.createElement('div');paint(cell,s);reel.appendChild(cell);if(s===rareSymbol||s==='CHIGYU_TRIO'||s==='TRIO')rareCount++});
+  result[i].forEach(s=>{const cell=document.createElement('div');paint(cell,s);reel.appendChild(cell);if(isTrioSymbol(s))rareCount++});
   if(activeFreeSpin)addLockedCheeseOverlay(reel,i);
  });
  const paylineHits=evaluatePaylines(result);

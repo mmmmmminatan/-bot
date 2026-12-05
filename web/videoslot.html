@@ -461,76 +461,48 @@ function symbolFromCell(cell){
  return cell.dataset.symbol||'S1';
 }
 function setFinalReel(reel,col){
- // 表示3マスの上下に隠しマスを置き、下方向へ連続スクロールする。
+ // 高画質スプライトを先に全セルへ描画し、旧方式と同じ30セルの連続リールを作る。
+ const current=[...reel.querySelectorAll('.cell')].map(symbolFromCell);
  const strip=document.createElement('div');strip.className='reel-strip';
  const cellHeight=Math.max(1,reel.getBoundingClientRect().height/3);
- // 表示領域の上に予備10マス、下にも10マスを常時確保する。
- const BUFFER_CELLS=10;
- const VISIBLE_CELLS=3;
- const TOTAL_CELLS=BUFFER_CELLS+VISIBLE_CELLS+BUFFER_CELLS;
- strip.style.height=(cellHeight*TOTAL_CELLS)+'px';
- strip.style.top=(-cellHeight*BUFFER_CELLS)+'px';
- const makeCell=(symbolOverride=null)=>{
+ const makeCell=symbol=>{
   const cell=document.createElement('div');
-  cell.style.height=cellHeight+'px';
-  cell.style.flex='0 0 '+cellHeight+'px';
-  paint(cell,symbolOverride??pickForReel(activeFreeSpin));
-  return cell;
+  cell.style.height=cellHeight+'px';cell.style.flex='0 0 '+cellHeight+'px';
+  paint(cell,symbol);return cell;
  };
- for(let i=0;i<TOTAL_CELLS;i++)strip.appendChild(makeCell());
+ const travel=Array.from({length:24},()=>pickForReel(activeFreeSpin));
+ [...current,...travel,...current].forEach(symbol=>strip.appendChild(makeCell(symbol)));
+ strip.style.height=(cellHeight*30)+'px';strip.style.top='0px';
+ strip.style.transform='translateY(-90%)';
  reel.replaceChildren(strip);
  if(activeFreeSpin)addLockedCheeseOverlay(reel,col);
- const state={strip,offset:0,lastTime:0,frame:0,cellHeight,speed:2100,shiftCount:0,pendingSymbols:[],targetReadyAt:null,targetQueued:false,ready:false};
- const tick=(now)=>{
-  if(!state.lastTime)state.lastTime=now;
-  const delta=Math.min(50,now-state.lastTime);
-  state.lastTime=now;
-  state.offset+=state.speed*delta/1000;
-  while(state.offset>=state.cellHeight){
-   const last=strip.lastElementChild;
-   if(last)strip.removeChild(last);
-   const nextSymbol=state.pendingSymbols.length?state.pendingSymbols.shift():null;
-   strip.insertBefore(makeCell(nextSymbol),strip.firstElementChild);
-   state.offset-=state.cellHeight;
-   state.shiftCount++;
-  }
-  if(state.targetReadyAt!==null&&state.shiftCount>=state.targetReadyAt){
-   state.offset=0;
-   strip.style.transform='translate3d(0,0,0)';
-   state.ready=true;
-   state.frame=0;
-   return;
-  }
-  strip.style.transform='translate3d(0,'+state.offset+'px,0)';
-  state.frame=requestAnimationFrame(tick);
- };
- state.frame=requestAnimationFrame(tick);
- return state;
+ const loop=strip.animate(
+  [{transform:'translateY(-90%)'},{transform:'translateY(0%)'}],
+  {duration:900,easing:'linear',iterations:Infinity}
+ );
+ return {strip,cellHeight,loop};
 }
-function queueStopTarget(state,finalSymbols){
- if(state.targetQueued)return;
- // insertBeforeで順序が逆転するため、下段→中段→上段の順に投入する。
- state.pendingSymbols=[finalSymbols[2],finalSymbols[1],finalSymbols[0]];
- state.targetReadyAt=state.shiftCount+13; // 上10マス+表示3マスの位置に確定出目を合わせる
- state.targetQueued=true;
+function setStripResult(state,finalSymbols){
+ [...state.strip.children].slice(0,3).forEach((cell,i)=>paint(cell,finalSymbols[i]));
 }
+function queueStopTarget(state,finalSymbols){setStripResult(state,finalSymbols);}
 async function stopFinalReel(reel,state,finalSymbols){
- if(!state.ready)await new Promise(resolve=>{
-  const check=()=>state.ready?resolve():requestAnimationFrame(check);
-  check();
- });
- cancelAnimationFrame(state.frame);
+ const loop=state.loop;
+ const duration=Number(loop.effect?.getTiming().duration)||900;
+ const currentTime=Number(loop.currentTime)||0;
+ const rate=Math.max(.1,Number(loop.playbackRate)||1);
+ const remaining=(duration-(currentTime%duration))/rate;
+ if(remaining>1)await wait(remaining);
+ loop.cancel();
  const strip=state.strip;
- const y=state.offset;
- strip.style.transform='translate3d(0,'+y+'px,0)';
+ strip.style.transform='translateY(0%)';
  const stop=strip.animate([
-  {transform:'translate3d(0,'+y+'px,0)',offset:0},
-  {transform:'translate3d(0,0,0)',offset:1}
- ],{duration:220,easing:'cubic-bezier(.18,.72,.22,1)',fill:'forwards'});
+  {transform:'translateY(0%)',offset:0},
+  {transform:'translateY(2px)',offset:.72},
+  {transform:'translateY(0%)',offset:1}
+ ],{duration:130,easing:'cubic-bezier(.2,.75,.25,1)',fill:'forwards'});
  await stop.finished.catch(()=>{});
- strip.style.transform='translate3d(0,0,0)';
- stop.cancel();
- // 停止時の再描画は禁止。中央3マスには確定出目が流れ着いている。
+ strip.style.transform='translateY(0%)';stop.cancel();
 }
 function renderIdle(){
  reels.forEach(reel=>{
@@ -575,25 +547,24 @@ button.addEventListener('click',async()=>{
  status.textContent=isFreeSpin?'フリーゲーム回転中…':'回転中…';
  const strips=reels.map((reel,col)=>setFinalReel(reel,col));
  let releaseAcceleration=()=>{};
- let resultReady=false;
+ let accelerationFrame=0;
  const spinStartedAt=performance.now();
  const spinControl={stopRequested:false,stopNow:()=>{
   if(spinControl.stopRequested)return;
-  spinControl.stopRequested=true;
-  sound('manualStop');
-  status.textContent='停止！';
-  // 手動停止要求後も、下の停止ループで左から順に減速停止する。
+  spinControl.stopRequested=true;sound('manualStop');status.textContent='停止！';
   releaseAcceleration();
  }};
  activeSpinControl=spinControl;
- activeSpinControl=spinControl;
- button.disabled=false;
- sound('accel');
+ button.disabled=false;sound('accel');
  const acceleration=new Promise(resolve=>{
-  releaseAcceleration=resolve;
-  const remaining=1000-(performance.now()-spinStartedAt);
-  if(remaining>0)setTimeout(resolve,remaining);
-  else resolve();
+  const accelerate=now=>{
+   const t=Math.min(1,(now-spinStartedAt)/1000);
+   const rate=.65+2.15*(t*t*(3-2*t));
+   strips.forEach(state=>state.loop.updatePlaybackRate(rate));
+   if(t<1)accelerationFrame=requestAnimationFrame(accelerate);else resolve();
+  };
+  releaseAcceleration=()=>{if(accelerationFrame)cancelAnimationFrame(accelerationFrame);resolve();};
+  accelerationFrame=requestAnimationFrame(accelerate);
  });
  let startData;
  try{
@@ -601,7 +572,7 @@ button.addEventListener('click',async()=>{
   startData=await startResponse.json();
   if(!startResponse.ok)throw new Error(startData.message||'スコアの精算を開始できませんでした。');
  }catch(error){
-  strips.forEach(state=>cancelAnimationFrame(state.frame));
+  strips.forEach(state=>state.loop.cancel());
   if(activeSpinControl===spinControl)activeSpinControl=null;
   stopGoodLuckTyping();status.textContent=error.message||'ログイン状態を確認してね。';
   renderIdle();button.disabled=false;await refreshBalance();return;

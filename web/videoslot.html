@@ -451,7 +451,7 @@ function setFinalReel(reel,col){
  const strip=document.createElement('div');strip.className='reel-strip';
  const cellHeight=Math.max(1,reel.getBoundingClientRect().height/3);
  strip.style.height=(cellHeight*9)+'px';
- strip.style.top=(-cellHeight*3)+'px';
+ strip.style.top=(-cellHeight*12)+'px';
  const makeCell=()=>{
   const cell=document.createElement('div');
   cell.style.height=cellHeight+'px';
@@ -459,7 +459,8 @@ function setFinalReel(reel,col){
   paint(cell,pickForReel(activeFreeSpin));
   return cell;
  };
- for(let i=0;i<9;i++)strip.appendChild(makeCell());
+ // 上下12マスずつを先行生成し、表示範囲へ入る前に画像を準備する。
+ for(let i=0;i<27;i++)strip.appendChild(makeCell());
  reel.replaceChildren(strip);
  if(activeFreeSpin)addLockedCheeseOverlay(reel,col);
  const state={strip,offset:0,lastTime:0,frame:0,cellHeight,speed:1050};
@@ -495,7 +496,7 @@ async function stopFinalReel(reel,state,finalSymbols){
  await stop.finished.catch(()=>{});
  strip.style.transform='translate3d(0,0,0)';
  stop.cancel();
- [...strip.children].slice(3,6).forEach((cell,index)=>paint(cell,finalSymbols[index]));
+ [...strip.children].slice(12,15).forEach((cell,index)=>paint(cell,finalSymbols[index]));
 }
 function renderIdle(){
  reels.forEach(reel=>{

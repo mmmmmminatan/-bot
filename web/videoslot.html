@@ -445,22 +445,24 @@ function symbolFromCell(cell){
  return cell.dataset.symbol||'S1';
 }
 function setFinalReel(reel,col){
- // 旧リール方式：縦長の画像列は作らず、3つのセルを独立して高速切り替えする。
- const cells=Array.from({length:3},()=>{
-  const cell=document.createElement('div');
-  paint(cell,pickForReel(activeFreeSpin));
-  return cell;
+ // 6:26の参考動画と同じ、縦長のリール列を連続スクロールする方式。
+ const current=[...reel.querySelectorAll('.cell')].slice(0,3).map(symbolFromCell);
+ const strip=document.createElement('div');strip.className='reel-strip';
+ const travel=Array.from({length:24},()=>pickForReel(activeFreeSpin));
+ [...current,...travel,...current].forEach(symbol=>{
+  const cell=document.createElement('div');paint(cell,symbol);strip.appendChild(cell);
  });
- reel.replaceChildren(...cells);
+ reel.replaceChildren(strip);
  if(activeFreeSpin)addLockedCheeseOverlay(reel,col);
- const timer=setInterval(()=>{
-  cells.forEach(cell=>paint(cell,pickForReel(activeFreeSpin)));
- },75);
- return {cells,timer};
+ strip.style.transform='translateY(-90%)';
+ return strip;
 }
-function stopFinalReel(reel,reelState,finalSymbols){
- clearInterval(reelState.timer);
- reelState.cells.forEach((cell,row)=>paint(cell,finalSymbols[row]));
+function setStripResult(strip,finalSymbols){
+ [...strip.children].slice(0,3).forEach((cell,index)=>paint(cell,finalSymbols[index]));
+}
+function currentTranslateY(strip){
+ const matrix=new DOMMatrixReadOnly(getComputedStyle(strip).transform);
+ return matrix.m42;
 }
 function currentTranslateY(strip){
  const matrix=new DOMMatrixReadOnly(getComputedStyle(strip).transform);
@@ -508,18 +510,27 @@ button.addEventListener('click',async()=>{
  if(spinGeneration!==activeSpinGeneration)return;
  status.textContent=isFreeSpin?'フリーゲーム回転中…':'回転中…';
  const strips=reels.map((reel,col)=>setFinalReel(reel,col));
+ const loops=[];
+ const activeStopAnimations=[];
  let releaseAcceleration=()=>{};
  let resultReady=false;
  const spinStartedAt=performance.now();
- // 各レーンの3セルはsetFinalReel内のタイマーで独立して切り替わる。
+ // 5レーンを縦方向へ連続スクロール。各レーンは停止時に個別減速する。
+ for(let i=0;i<5;i++){
+  loops[i]=strips[i].animate(
+   [{transform:'translateY(-90%)'},{transform:'translateY(0%)'}],
+   {duration:650,easing:'linear',iterations:Infinity}
+  );
+ }
  const spinControl={stopRequested:false,stopNow:()=>{
   if(spinControl.stopRequested)return;
   spinControl.stopRequested=true;
   sound('manualStop');
   status.textContent='停止！';
-  // 停止要求だけを通知。DOM更新は下の単一停止ループだけが担当する。
+  // 手動停止要求後も、下の停止ループで左から順に減速停止する。
   releaseAcceleration();
  }};
+ activeSpinControl=spinControl;
  activeSpinControl=spinControl;
  button.disabled=false;
  sound('accel');
@@ -535,7 +546,7 @@ button.addEventListener('click',async()=>{
   startData=await startResponse.json();
   if(!startResponse.ok)throw new Error(startData.message||'スコアの精算を開始できませんでした。');
  }catch(error){
-  strips.forEach(state=>clearInterval(state.timer));
+  loops.forEach(anim=>anim.cancel());
   if(activeSpinControl===spinControl)activeSpinControl=null;
   stopGoodLuckTyping();status.textContent=error.message||'ログイン状態を確認してね。';
   renderIdle();button.disabled=false;await refreshBalance();return;
@@ -557,44 +568,47 @@ button.addEventListener('click',async()=>{
  const cheeseJpc=syncCheeseCollection(startData.cheese_cells);
  resultReady=true;
  await acceleration;
- // 手動停止・自動停止とも、下の1本のループで左から右へ順番に確定する。
- let revealedRareBefore=0;
- const stopJobs=[];
- let stoppedReelCount=0;
- for(let i=0;i<5;i++){
-  // 手動停止も自動停止も、左から右へ同じ順番で確定する。
-  if(i>0)await wait(150);
-  if(spinGeneration!==activeSpinGeneration)return;
-  if(spinControl.stopRequested){
-   stopFinalReel(reels[i],strips[i],result[i]);
-   updateBowlForStoppedReel(++stoppedReelCount);
+  // 手動停止・自動停止とも、縦スクロールを左から右へ順番に減速させる。
+  let revealedRareBefore=0;
+  const stopJobs=[];
+  let stoppedReelCount=0;
+  for(let i=0;i<5;i++){
+   if(i>0)await wait(150);
+   if(spinGeneration!==activeSpinGeneration)return;
+   const rareCountBeforeLane=result.slice(0,i).flat().filter(isTrioSymbol).length;
+   if(rareCountBeforeLane>=2&&result[i].includes(rareSymbol)){
+    reels[i].classList.add('next-highlight');
+    status.textContent='🔥 あと1個でトリオ！';
+    await wait(1000);
+    reels[i].classList.remove('next-highlight');
+   }
+   const reel=reels[i],strip=strips[i],loop=loops[i];
+   setStripResult(strip,result[i]);
+   if(result[i].every(symbol=>symbol===cheeseSymbol)){
+    loop.cancel();
+    strip.style.transform='translateY(0%)';
+    status.textContent=(i+1)+" / 5 レーン固定（チーズ）";
+    sound('stop');
+    updateBowlForStoppedReel(++stoppedReelCount);
+    continue;
+   }
+   status.textContent=(i+1)+' / 5 リール停止中';
+   const y=currentTranslateY(strip);
+   loop.cancel();
+   strip.style.transform='translateY('+y+'px)';
+   const stop=strip.animate([
+    {transform:'translateY('+y+'px)',offset:0},
+    {transform:'translateY(10px)',offset:.78},
+    {transform:'translateY(-3px)',offset:.92},
+    {transform:'translateY(0px)',offset:1}
+   ],{duration:380,easing:'cubic-bezier(.18,.72,.24,1)',fill:'forwards'});
+   activeStopAnimations.push(stop);
+   await stop.finished.catch(()=>{});
+   strip.style.transform='translateY(0px)';
    sound('stop');
-   continue;
-  }
-  // 先行レーンですでにレアが2個出ていて、このレーンに3個目がある場合は
-  // 最後のチャンスを見せるため、このレーンだけ回転を約1秒長くする。
-  const rareCountBeforeLane=result.slice(0,i).flat().filter(isTrioSymbol).length;
-  if(!spinControl.stopRequested&&rareCountBeforeLane>=2&&result[i].includes(rareSymbol)){
-   reels[i].classList.add('next-highlight');
-   status.textContent='🔥 あと1個でトリオ！';
-   await wait(1000);
-   reels[i].classList.remove('next-highlight');
-   if(spinControl.stopRequested)break;
-  }
-  // 3段すべてチーズのレーンは回さず、そのまま固定表示する。
-  if(result[i].every(symbol=>symbol===cheeseSymbol)){
-   stopFinalReel(reels[i],strips[i],result[i]);
-   status.textContent=(i+1)+" / 5 レーン固定（チーズ）";
    updateBowlForStoppedReel(++stoppedReelCount);
-   continue;
   }
-  const reel=reels[i];
-  status.textContent=(i+1)+' / 5 リール停止中';
-  // そのレーンの3セルだけ切り替えを止め、確定画像へ置き換える。
-  stopFinalReel(reel,strips[i],result[i]);
-  sound('stop');
-  updateBowlForStoppedReel(++stoppedReelCount);
- }
+  await Promise.all(stopJobs);
  await Promise.all(stopJobs);
  if(!spinControl.stopRequested&&!isFreeSpin){
   const revealedRare=result.flat().filter(isTrioSymbol).length;

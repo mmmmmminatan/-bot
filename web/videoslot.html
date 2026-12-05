@@ -461,23 +461,22 @@ function symbolFromCell(cell){
  return cell.dataset.symbol||'S1';
 }
 function setFinalReel(reel,col){
- // 高画質画像を事前描画。各セルと移動距離を同じ実ピクセル値で管理する。
- const current=[...reel.querySelectorAll('.cell')].map(symbolFromCell);
- const strip=document.createElement('div');strip.className='reel-strip';
+ // 各レーンに常設した30セルの縦長ストリップを再利用する。
+ const strip=reel.querySelector('.reel-strip');
+ const cells=[...strip.children];
  const cellHeight=reel.getBoundingClientRect().height/3;
- const makeCell=symbol=>{
-  const cell=document.createElement('div');
+ cells.forEach(cell=>{
   cell.style.height=cellHeight+'px';
   cell.style.minHeight=cellHeight+'px';
   cell.style.flexBasis=cellHeight+'px';
-  paint(cell,symbol);return cell;
- };
+ });
+ const current=cells.slice(0,3).map(symbolFromCell);
  const travel=Array.from({length:24},()=>pickForReel(activeFreeSpin));
- [...current,...travel,...current].forEach(symbol=>strip.appendChild(makeCell(symbol)));
+ const sequence=[...current,...travel,...current];
+ sequence.forEach((symbol,i)=>paint(cells[i],symbol));
  strip.style.height=(cellHeight*30)+'px';
  strip.style.top='0px';
  strip.style.transform='translate3d(0,'+(-cellHeight*27)+'px,0)';
- reel.replaceChildren(strip);
  if(activeFreeSpin)addLockedCheeseOverlay(reel,col);
  const loop=strip.animate([
   {transform:'translate3d(0,'+(-cellHeight*27)+'px,0)'},
@@ -486,25 +485,31 @@ function setFinalReel(reel,col){
  return {strip,cellHeight,loop};
 }
 function setStripResult(state,finalSymbols){
+ state.strip.children.length;
  [...state.strip.children].slice(0,3).forEach((cell,i)=>paint(cell,finalSymbols[i]));
 }
 function queueStopTarget(state,finalSymbols){setStripResult(state,finalSymbols);}
 async function stopFinalReel(reel,state,finalSymbols){
- // 高速回転は停止指示で即座に止め、サーバー確定出目の3マスへ切り替える。
- // 回転帯を出目の位置へ合わせる待ち時間や、停止時のバウンド演出は行わない。
+ // 30セル帯を即停止し、上端の3セルに確定出目を表示する。
  state.loop.cancel();
- const finalCells=finalSymbols.map(symbol=>{
-  const cell=document.createElement('div');
-  cell.className='cell';
-  paint(cell,symbol);
-  return cell;
- });
- reel.replaceChildren(...finalCells);
+ state.strip.style.transform='translate3d(0,0,0)';
+ [...state.strip.children].slice(0,3).forEach((cell,i)=>paint(cell,finalSymbols[i]));
 }
 function renderIdle(){
  reels.forEach(reel=>{
-  reel.innerHTML='';
-  for(let row=0;row<3;row++){const cell=document.createElement('div');paint(cell,pick());reel.appendChild(cell)}
+  const strip=document.createElement('div');
+  strip.className='reel-strip';
+  const visible=[pick(),pick(),pick()];
+  const travel=Array.from({length:24},()=>pick());
+  [...visible,...travel,...visible].forEach(symbol=>{
+   const cell=document.createElement('div');
+   cell.style.height='1px';
+   cell.style.minHeight='1px';
+   cell.style.flexBasis='1px';
+   paint(cell,symbol);
+   strip.appendChild(cell);
+  });
+  reel.replaceChildren(strip);
  });
 }
 renderIdle();updateFreeGames();

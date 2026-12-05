@@ -18,7 +18,7 @@ from flask import Flask, jsonify, redirect, request, session, send_from_director
 from itsdangerous import URLSafeTimedSerializer, BadSignature, SignatureExpired
 import psycopg2
 import secrets
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlparse
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError, URLError
 
@@ -5500,26 +5500,71 @@ async def upload_videoslot_assets(
 bot.tree.add_command(upload_videoslot_assets)
 
 @app_commands.command(name="videoslot_video", description="VIDEO SLOTの背景動画をNeonへ保存（Botオーナー専用）")
-@app_commands.describe(video="背景に流すMP4動画（20MB以下）")
-async def upload_videoslot_video(interaction: discord.Interaction, video: discord.Attachment):
+@app_commands.describe(
+    video="背景に流すMP4動画（直接添付する場合）",
+    video_url="Discordに投稿したMP4動画のリンク（添付できない場合）",
+)
+async def upload_videoslot_video(
+    interaction: discord.Interaction,
+    video: discord.Attachment = None,
+    video_url: str = None,
+):
     if not await bot.is_owner(interaction.user):
         await interaction.response.send_message("このコマンドはBotオーナー専用です。", ephemeral=True)
         return
     if not DATABASE_URL:
         await interaction.response.send_message("DATABASE_URLが設定されていないためNeonへ保存できません。", ephemeral=True)
         return
-    content_type = (video.content_type or "").lower().split(";")[0].strip()
-    if content_type != "video/mp4" and not video.filename.lower().endswith(".mp4"):
-        await interaction.response.send_message("MP4動画を指定してください。", ephemeral=True)
+    if (video is None) == (not video_url):
+        await interaction.response.send_message("MP4を添付するか、video_urlにDiscord動画リンクを指定してください。どちらか一方です。", ephemeral=True)
         return
-    if video.size > 20 * 1024 * 1024:
-        await interaction.response.send_message("動画は20MB以下にしてください。", ephemeral=True)
-        return
+
+    max_video_size = 20 * 1024 * 1024
+    if video is not None:
+        content_type = (video.content_type or "").lower().split(";")[0].strip()
+        if content_type != "video/mp4" and not video.filename.lower().endswith(".mp4"):
+            await interaction.response.send_message("MP4動画を指定してください。", ephemeral=True)
+            return
+        if video.size > max_video_size:
+            await interaction.response.send_message("動画は20MB以下にしてください。", ephemeral=True)
+            return
+    else:
+        parsed = urlparse(video_url.strip())
+        if (
+            parsed.scheme != "https"
+            or parsed.hostname not in {"cdn.discordapp.com", "media.discordapp.net"}
+            or not parsed.path.startswith("/attachments/")
+            or not parsed.path.lower().endswith(".mp4")
+        ):
+            await interaction.response.send_message("Discordの添付動画リンク（cdn.discordapp.com または media.discordapp.net の .mp4）を指定してください。", ephemeral=True)
+            return
+
     await interaction.response.defer(ephemeral=True, thinking=True)
     try:
-        data = await video.read()
+        if video is not None:
+            data = await video.read()
+        else:
+            def download_video():
+                req = Request(video_url.strip(), headers={"User-Agent": "Mbot-VideoSlot/1.0"})
+                with urlopen(req, timeout=20) as response:
+                    final_url = urlparse(response.geturl())
+                    if final_url.scheme != "https" or final_url.hostname not in {"cdn.discordapp.com", "media.discordapp.net"}:
+                        raise ValueError("unexpected download host")
+                    length = response.headers.get("Content-Length")
+                    if length and int(length) > max_video_size:
+                        raise ValueError("video exceeds 20MB")
+                    payload = response.read(max_video_size + 1)
+                    if len(payload) > max_video_size:
+                        raise ValueError("video exceeds 20MB")
+                    return payload
+            data = await asyncio.to_thread(download_video)
+
         if not data:
             raise ValueError("empty video")
+        if len(data) > max_video_size:
+            raise ValueError("video exceeds 20MB")
+        if len(data) < 12 or data[4:8] != b"ftyp":
+            raise ValueError("file is not a valid MP4")
         def save_video():
             with psycopg2.connect(DATABASE_URL, connect_timeout=20) as connection:
                 with connection.cursor() as cursor:
@@ -5543,8 +5588,12 @@ async def upload_videoslot_video(interaction: discord.Interaction, video: discor
         await interaction.followup.send("✅ 背景動画をNeonに保存しました。/videoslotでループ再生します。", ephemeral=True)
     except Exception as error:
         print(f"[VIDEOSLOT VIDEO UPLOAD ERROR] {error}")
-        await interaction.followup.send("❌ 動画のNeon保存に失敗しました。Renderログを確認してください。", ephemeral=True)
-
+        message = "動画のNeon保存に失敗しました。"
+        if "20MB" in str(error):
+            message = "動画は20MB以下にしてください。"
+        elif "valid MP4" in str(error):
+            message = "有効なMP4動画ではありません。"
+        await interaction.followup.send(f"❌ {message} Renderログを確認してください。", ephemeral=True)
 
 bot.tree.add_command(upload_videoslot_video)
 

@@ -674,7 +674,7 @@ button.addEventListener('click',async()=>{
  if(freeGames===0){
   reels.forEach(reel=>{
    reel.querySelectorAll('.locked-cheese').forEach(node=>node.remove());
-   reel.querySelectorAll('.cell.cheese-symbol').forEach(cell=>paint(cell,pick()));
+   // 確定したチーズの出目はそのまま保持する。
   });
  }
  activeFreeSpin=false;updateFreeGames();button.disabled=false;

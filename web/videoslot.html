@@ -291,7 +291,7 @@ function evaluatePaylines(board){
  const hits=[];
  PAYLINES.forEach((rows,index)=>{
   const first=board[0][rows[0]];
-  if(first===rareSymbol||first===cheeseSymbol)return;
+  if(first===rareSymbol||first===cheeseSymbol||first==='CHIGYU_TRIO'||first==='TRIO')return;
   let count=1;
   for(let col=1;col<5;col++){
    if(board[col][rows[col]]!==first)break;
@@ -598,6 +598,7 @@ button.addEventListener('click',async()=>{
    updateBowlForStoppedReel(++stoppedReelCount);
    continue;
   }
+  const reel=reels[i];
   const strip=strips[i],loop=loops[i];
   setStripResult(strip,result[i]);
   const y=currentTranslateY(strip);
@@ -619,10 +620,8 @@ button.addEventListener('click',async()=>{
   stopJobs.push(stop.finished.then(()=>{
    strip.style.transform='translateY('+endY+'px)';
    // レーンが完全に停止した瞬間に合図音を鳴らし、牛丼の段階を進める。
-   if(!spinControl.stopRequested){
-    sound('stop');
-    updateBowlForStoppedReel(++stoppedReelCount);
-   }
+   sound('stop');
+   updateBowlForStoppedReel(++stoppedReelCount);
   }).catch(()=>{}));
  }
  await Promise.all(stopJobs);

@@ -330,11 +330,7 @@ function showPaylines(hits){
    points.push([centerX(col+1),centerY(rowB)]);
   }
   const d=points.map((p,i)=>(i?'L':'M')+p[0]+','+p[1]).join(' ');
-  // 黒い外枠を先に描き、その上に太い黄色ラインを重ねる。
-  const outline=document.createElementNS('http://www.w3.org/2000/svg','path');
-  outline.setAttribute('class','payline-outline');
-  outline.setAttribute('d',d);
-  paylineOverlay.appendChild(outline);
+  // ラインは黄色1本のみ。黒い外枠は描画しない。
   const path=document.createElementNS('http://www.w3.org/2000/svg','path');
   path.setAttribute('d',d);
   paylineOverlay.appendChild(path);

@@ -5680,13 +5680,13 @@ def web_set_maintenance_state(enabled, message):
 
 
 def web_get_game_maintenance(game):
-    if game not in ("plinko", "roulette", "poker", "videoslot"):
+    if game not in ("plinko", "roulette", "poker", "videoslot", "blackjack"):
         raise ValueError("Unknown game")
     return web_get_setting(f"maintenance_{game}", f"{game.title()} is temporarily under maintenance.")
 
 
 def web_set_game_maintenance(game, enabled, message):
-    if game not in ("plinko", "roulette", "poker", "videoslot"):
+    if game not in ("plinko", "roulette", "poker", "videoslot", "blackjack"):
         raise ValueError("Unknown game")
     web_set_setting(f"maintenance_{game}", enabled, message)
 
@@ -5705,6 +5705,9 @@ def require_discord_link_for_web_games():
         if is_game_api:
             return jsonify({'error': 'login_required', 'message': 'Discord login required.'}), 401
         return redirect('/login')
+    # オーナーはメンテナンス中も動作確認できる。一般ユーザーには通常どおり停止を適用。
+    if web_is_owner(user):
+        return None
     try:
         maintenance = web_get_maintenance_state()
         if maintenance["enabled"]:
@@ -5714,7 +5717,9 @@ def require_discord_link_for_web_games():
         game = "plinko" if path.startswith("/plinko") or path.startswith("/api/plinko/") else (
             "roulette" if path.startswith("/roulette") or path.startswith("/api/roulette/") else (
                 "poker" if path.startswith("/poker") or path.startswith("/api/poker/") else (
-                    "videoslot" if path.startswith("/videoslot") or path.startswith("/api/videoslot/") else None
+                    "videoslot" if path.startswith("/videoslot") or path.startswith("/api/videoslot/") else (
+                        "blackjack" if path.startswith("/blackjack") or path.startswith("/api/blackjack/") else None
+                    )
                 )
             )
         )
@@ -5736,7 +5741,7 @@ def require_discord_link_for_web_games():
 def web_public_maintenance_status():
     game = request.args.get("game", "")
     try:
-        state = web_get_game_maintenance(game) if game in ("plinko", "roulette", "poker", "videoslot") else web_get_maintenance_state()
+        state = web_get_game_maintenance(game) if game in ("plinko", "roulette", "poker", "videoslot", "blackjack") else web_get_maintenance_state()
         return jsonify(state)
     except Exception:
         app.logger.exception("Could not read public maintenance status")
@@ -5777,6 +5782,7 @@ def web_owner_maintenance_api():
                     "roulette": web_get_game_maintenance("roulette"),
                     "poker": web_get_game_maintenance("poker"),
                     "videoslot": web_get_game_maintenance("videoslot"),
+                    "blackjack": web_get_game_maintenance("blackjack"),
                 },
             })
         except Exception:
@@ -6347,22 +6353,27 @@ def web_api_me():
         return jsonify({"authenticated": False}), 200
     if not session.get("web_csrf_token"):
         session["web_csrf_token"] = secrets.token_urlsafe(32)
+    response = {
+        "authenticated": True,
+        "user": user,
+        "csrf_token": session["web_csrf_token"],
+        "is_owner": web_is_owner(user),
+        "language": "en",
+        "balance": None,
+        "error": None,
+        "slot_free_games": 0,
+    }
     if not DATABASE_URL:
-        return jsonify({"authenticated": True, "user": user, "error": "database_unavailable"}), 503
+        response["error"] = "database_unavailable"
+        return jsonify(response), 200
     try:
-        balance = web_read_balance(user["id"])
-        return jsonify({
-            "authenticated": True,
-            "user": user,
-            "balance": balance,
-            "csrf_token": session["web_csrf_token"],
-            "slot_free_games": web_slot_get_free_games(user["id"]),
-            "language": web_get_language(user["id"]),
-            "is_owner": web_is_owner(user),
-        })
+        response["balance"] = web_read_balance(user["id"])
+        response["slot_free_games"] = web_slot_get_free_games(user["id"])
+        response["language"] = web_get_language(user["id"])
     except Exception:
         app.logger.exception("Could not read shared balance")
-        return jsonify({"authenticated": True, "user": user, "error": "balance_unavailable"}), 503
+        response["error"] = "balance_unavailable"
+    return jsonify(response), 200
 
 
 def web_poker_cards():

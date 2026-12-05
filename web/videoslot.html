@@ -506,6 +506,15 @@ async function stopFinalReel(reel,state,finalSymbols){
  ],{duration:130,easing:'cubic-bezier(.2,.75,.25,1)',fill:'forwards'});
  await stop.finished.catch(()=>{});
  strip.style.transform='translate3d(0,0,0)';stop.cancel();
+ // 停止後は移動用30セルの帯を破棄し、確定した3セルだけをリール本体へ描画する。
+ // バッファ領域や端数ピクセルが表示窓に残って黒く見える状態を防ぐ。
+ const finalCells=finalSymbols.map(symbol=>{
+  const cell=document.createElement('div');
+  cell.className='cell';
+  paint(cell,symbol);
+  return cell;
+ });
+ reel.replaceChildren(...finalCells);
 }
 function renderIdle(){
  reels.forEach(reel=>{

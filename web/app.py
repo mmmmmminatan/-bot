@@ -98,6 +98,12 @@ def videoslot_page():
     return send_from_directory(BASE_DIR, "videoslot.html")
 
 
+@app.get("/blackjack")
+@app.get("/blackjack.html")
+def blackjack_page():
+    return send_from_directory(BASE_DIR, "blackjack.html")
+
+
 @app.get("/health")
 def health():
     return jsonify({"ok": True})

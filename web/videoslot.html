@@ -169,9 +169,9 @@ function setSceneBowl(stage){
  if(sceneBowl.getAttribute("src")!==nextSrc)sceneBowl.src=nextSrc;
 }
 function updateBowlForStoppedReel(stoppedCount){
- // 5枚の登録画像を順番に使用。初期状態(scene_bowl_4)から停止に合わせて減らす。
- // 5レーン目では最終状態(scene_bowl_8)を維持する。
- const stages=[5,6,7,8,8];
+ // 回転開始時は満杯(scene_bowl_4)。1レーン目停止では維持し、
+ // 2〜5レーン目の停止ごとに1段階ずつ減らして、5レーン目で空の器(scene_bowl_8)にする。
+ const stages=[4,5,6,7,8];
  const stage=stages[Math.max(0,Math.min(stages.length-1,stoppedCount-1))];
  setSceneBowl(stage);
 }

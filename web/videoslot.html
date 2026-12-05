@@ -70,8 +70,9 @@ h1{text-align:center;font-size:clamp(25px,5vw,38px);margin:0 0 8px}.sub{text-ali
 .cheese-waterfall{position:absolute;inset:0;z-index:25;overflow:hidden;pointer-events:none;display:none}.cheese-waterfall.active{display:block}.cheese-waterfall span{position:absolute;top:-12%;left:var(--x);font-size:var(--size);filter:drop-shadow(0 3px 5px #0009);animation:cheeseFall var(--duration) cubic-bezier(.2,.65,.35,1) var(--delay) forwards}@keyframes cheeseFall{0%{transform:translate3d(0,-10vh,0) rotate(0deg);opacity:0}10%{opacity:1}85%{opacity:1}100%{transform:translate3d(var(--drift),115vh,0) rotate(var(--spin));opacity:0}}
 .bonus-banner{position:absolute;z-index:40;left:4%;right:4%;top:42%;text-align:center;pointer-events:none;opacity:0;color:#fff8cf;font-size:clamp(23px,7vw,48px);font-weight:1000;letter-spacing:.055em;line-height:1.08;text-shadow:0 3px 0 #7a3100,0 0 12px #ffb52e,0 0 28px #ffdf76}.bonus-banner.active{animation:bonusBannerFlow 3.1s cubic-bezier(.2,.75,.25,1) forwards}.bonus-banner .bonus-number{display:block;font-size:1.55em;background:linear-gradient(180deg,#fff9be,#ffd34f 55%,#e98a13);background-clip:text;-webkit-background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 3px 0 #7b3900) drop-shadow(0 0 12px #ffca47)}@keyframes bonusBannerFlow{0%{opacity:0;transform:translateY(-28px) scale(.82)}12%{opacity:1;transform:translateY(0) scale(1.04)}20%,78%{opacity:1;transform:translateY(0) scale(1)}100%{opacity:0;transform:translateY(85px) scale(.96)}}
 /* Video-slot reels form one seamless rectangular window. */
-.reels{gap:0!important;padding:0!important;border-radius:0!important;background:#f5f5f5!important;overflow:hidden}
-.reel{border:0!important;border-radius:0!important;box-shadow:none!important}
+.reels{gap:0!important;padding:0!important;border-radius:0!important;background:#f5f5f5!important;overflow:hidden;align-items:stretch;aspect-ratio:5/3}
+.reel{height:100%;min-height:0;aspect-ratio:auto;border:0!important;border-radius:0!important;box-shadow:none!important}
+.reel-strip{top:0;left:0;right:0;bottom:auto;height:1000%;}
 @media(max-width:430px){
  .reels{gap:0!important;padding:0!important;border-radius:0!important}
  .reel{border:0!important;border-radius:0!important;box-shadow:none!important}
@@ -391,9 +392,18 @@ const SYMBOL_IMAGE_PATHS={
  S7:'/IMG_1814.png?v=1',
  S8:'/IMG_1815.webp?v=1'
 };
+// 回転前に全シンボルを読み込み・デコードして、回転中の白抜けを防ぐ。
+const symbolAssetsReady=Promise.all([...Object.values(SYMBOL_IMAGE_PATHS),'/rare_chigyu.webp?v=8'].map(src=>new Promise(resolve=>{
+ const image=new Image();image.src=src;
+ if(typeof image.decode==='function')image.decode().then(resolve).catch(resolve);
+ else{image.onload=resolve;image.onerror=resolve;}
+})));
 function paint(cell,s){
- cell.className='cell'+(s===rareSymbol?' chigyu':'')+(s===cheeseSymbol?' cheese-symbol':'');
- cell.dataset.symbol=s;
+ // トリオ系シンボルは通常版を作らず、すべてレア仕様で統一する。
+ const isTrio=s===rareSymbol||s==='CHIGYU_TRIO'||s==='TRIO';
+ cell.className='cell'+(isTrio?' chigyu trio-rare':'')+(s===cheeseSymbol?' cheese-symbol':'');
+ cell.dataset.symbol=isTrio?rareSymbol:s;
+ if(isTrio)s=rareSymbol;
  if(s===cheeseSymbol){const img=document.createElement('span');img.className='cheese-reel-icon';img.textContent='🧀';img.setAttribute('role','img');img.setAttribute('aria-label','チーズ');cell.replaceChildren(img);return;}
  const img=document.createElement('img');
  img.className='symbol-image';
@@ -442,8 +452,12 @@ function setFinalReel(reel,col){
  return strip;
 }
 function setStripResult(strip,finalSymbols){
- const first=[...strip.children].slice(0,3);
- first.forEach((cell,i)=>paint(cell,finalSymbols[i]));
+ // 先頭と末尾の3マスを同じ確定出目にする。ループ境界で別画像が見えるのを防止。
+ const cells=[...strip.children];
+ for(let i=0;i<3;i++){
+  paint(cells[i],finalSymbols[i]);
+  paint(cells[cells.length-3+i],finalSymbols[i]);
+ }
 }
 function currentTranslateY(strip){
  const matrix=new DOMMatrixReadOnly(getComputedStyle(strip).transform);
@@ -485,8 +499,11 @@ button.addEventListener('click',async()=>{
  }
  // 固定チーズはNeonのサーバー状態を唯一の正として反映する。
  button.disabled=true;
- status.textContent=isFreeSpin?'フリーゲーム回転中…':'回転中…';
+ status.textContent=isFreeSpin?'画像を準備中…':'画像を準備中…';
  activeFreeSpin=isFreeSpin;
+ await symbolAssetsReady;
+ if(spinGeneration!==activeSpinGeneration)return;
+ status.textContent=isFreeSpin?'フリーゲーム回転中…':'回転中…';
  const strips=reels.map((reel,col)=>setFinalReel(reel,col));
  const loops=[];
  const activeStopAnimations=[];
@@ -495,7 +512,7 @@ button.addEventListener('click',async()=>{
  const spinStartedAt=performance.now();
  for(let i=0;i<5;i++){
   loops[i]=strips[i].animate(
-   [{transform:'translateY(-90%)'},{transform:'translateY(0%)'}],
+   [{transform:'translateY(0%)'},{transform:'translateY(-90%)'}],
    {duration:650,easing:'linear',iterations:Infinity}
   );
  }
@@ -504,21 +521,8 @@ button.addEventListener('click',async()=>{
   spinControl.stopRequested=true;
   sound('manualStop');
   status.textContent='停止！';
-  // 手動停止も左から右へ1レーンずつ停止し、その完了ごとに牛丼を減らす。
+  // 停止要求だけを通知。DOM更新は下の単一停止ループだけが担当する。
   releaseAcceleration();
-  void (async()=>{
-   loops.forEach(anim=>anim.cancel());
-   activeStopAnimations.forEach(anim=>anim.cancel());
-   for(let i=0;i<5;i++){
-    if(spinGeneration!==activeSpinGeneration)return;
-    const reel=reels[i];
-    reel.replaceChildren();
-    clientBoard[i].forEach(symbol=>{const cell=document.createElement('div');paint(cell,symbol);reel.appendChild(cell);});
-    updateBowlForStoppedReel(i+1);
-    sound('stop');
-    await wait(150);
-   }
-  })();
  }};
  activeSpinControl=spinControl;
  button.disabled=false;
@@ -557,22 +561,23 @@ button.addEventListener('click',async()=>{
  const cheeseJpc=syncCheeseCollection(startData.cheese_cells);
  resultReady=true;
  await acceleration;
- // 2回目のタップ済みなら、取得済みの確定出目を即座に5列同時表示する。
- if(spinControl.stopRequested){
-  loops.forEach(anim=>anim.cancel());
-  reels.forEach((reel,i)=>{
-   reel.replaceChildren();
-   result[i].forEach(symbol=>{const cell=document.createElement('div');paint(cell,symbol);reel.appendChild(cell);});
-  });
- }
- // 2回目のタップがなければ、従来どおり0.15秒間隔で停止を開始する。
+ // 手動停止・自動停止とも、下の1本のループで左から右へ順番に確定する。
  let revealedRareBefore=0;
  const stopJobs=[];
  let stoppedReelCount=0;
- if(!spinControl.stopRequested)for(let i=0;i<5;i++){
-  // 自動停止は左から右へ0.15秒ずつずらす。手動停止が入ったら残りの予約を中止。
+ for(let i=0;i<5;i++){
+  // 手動停止も自動停止も、左から右へ同じ順番で確定する。
   if(i>0)await wait(150);
-  if(spinControl.stopRequested)break;
+  if(spinGeneration!==activeSpinGeneration)return;
+  if(spinControl.stopRequested){
+   loops[i].cancel();
+   const reel=reels[i];reel.replaceChildren();
+   result[i].forEach(symbol=>{const cell=document.createElement('div');paint(cell,symbol);reel.appendChild(cell);});
+   if(activeFreeSpin)addLockedCheeseOverlay(reel,i);
+   updateBowlForStoppedReel(++stoppedReelCount);
+   sound('stop');
+   continue;
+  }
   // 先行レーンですでにレアが2個出ていて、このレーンに3個目がある場合は
   // 最後のチャンスを見せるため、このレーンだけ回転を約1秒長くする。
   const rareCountBeforeLane=result.slice(0,i).flat().filter(symbol=>symbol===rareSymbol).length;
@@ -588,6 +593,7 @@ button.addEventListener('click',async()=>{
    loops[i].cancel();
    const reel=reels[i];reel.replaceChildren();
    result[i].forEach(symbol=>{const cell=document.createElement("div");paint(cell,symbol);reel.appendChild(cell);});
+   if(activeFreeSpin)addLockedCheeseOverlay(reel,i);
    status.textContent=(i+1)+" / 5 レーン固定（チーズ）";
    updateBowlForStoppedReel(++stoppedReelCount);
    continue;
@@ -595,21 +601,23 @@ button.addEventListener('click',async()=>{
   const strip=strips[i],loop=loops[i];
   setStripResult(strip,result[i]);
   const y=currentTranslateY(strip);
+  const reelHeight=reel.clientHeight;
+  const endY=Math.abs(y)<reelHeight*4.5?0:-reelHeight*9;
   loop.cancel();
   strip.style.transform='translateY('+y+'px)';
   const stop=strip.animate(
    [
     {transform:'translateY('+y+'px)',offset:0},
-    {transform:'translateY(10px)',offset:.78},
-    {transform:'translateY(-3px)',offset:.92},
-    {transform:'translateY(0px)',offset:1}
+    {transform:'translateY('+(endY+(endY===0?8:-8))+'px)',offset:.82},
+    {transform:'translateY('+(endY+(endY===0?-3:3))+'px)',offset:.94},
+    {transform:'translateY('+endY+'px)',offset:1}
    ],
    {duration:380,easing:'cubic-bezier(.18,.72,.24,1)',fill:'forwards'}
   );
   activeStopAnimations.push(stop);
   status.textContent=(i+1)+' / 5 リール停止中';
   stopJobs.push(stop.finished.then(()=>{
-   strip.style.transform='translateY(0px)';
+   strip.style.transform='translateY('+endY+'px)';
    // レーンが完全に停止した瞬間に合図音を鳴らし、牛丼の段階を進める。
    if(!spinControl.stopRequested){
     sound('stop');
@@ -631,8 +639,9 @@ button.addEventListener('click',async()=>{
  // 出目表示後、サーバー精算が終わるまでは次のBETを受け付けない。
  let rareCount=0;
  reels.forEach((reel,i)=>{
-  reel.innerHTML='';
-  result[i].forEach(s=>{const cell=document.createElement('div');paint(cell,s);reel.appendChild(cell);if(s===rareSymbol)rareCount++});
+  reel.replaceChildren();
+  result[i].forEach(s=>{const cell=document.createElement('div');paint(cell,s);reel.appendChild(cell);if(s===rareSymbol||s==='CHIGYU_TRIO'||s==='TRIO')rareCount++});
+  if(activeFreeSpin)addLockedCheeseOverlay(reel,i);
  });
  const paylineHits=evaluatePaylines(result);
  showPaylines(paylineHits);

@@ -34,15 +34,7 @@ h1{text-align:center;font-size:clamp(25px,5vw,38px);margin:0 0 8px}.sub{text-ali
 .sound-controls{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:14px;color:#bbb;font-size:12px}.sound-toggle{border:1px solid #666;border-radius:99px;background:#242424;color:#fff;padding:7px 12px;font-weight:800;cursor:pointer}.sound-controls input{width:110px;accent-color:#ff394d}.free-count{text-align:center;color:#ffe28a;font-size:13px;font-weight:800;margin-top:9px;min-height:18px}
 @media(max-width:430px){.wrap{width:calc(100% - 18px)}.machine{padding:9px;border-radius:16px}.reels{gap:4px;padding:6px}.reel{gap:0;border-radius:6px}.cell{border-radius:0}.cell.seven{-webkit-text-stroke:1.5px #050505;text-shadow:1px 2px #050505,2px 3px #050505}}
 
-.symbol-image{display:block;width:100%;height:100%;min-width:0;min-height:0;background-image:url('/slot_symbols.webp?v=6');background-repeat:no-repeat;background-size:400% 200%;background-color:transparent;background-position-y:center;image-rendering:auto;transform:translateZ(0);backface-visibility:hidden;}
-.symbol-image.sym-1{background-position:0% 0%}
-.symbol-image.sym-2{background-position:33.333% 0%}
-.symbol-image.sym-3{background-position:66.666% 0%}
-.symbol-image.sym-4{background-position:100% 0%}
-.symbol-image.sym-5{background-position:0% 100%}
-.symbol-image.sym-6{background-position:33.333% 100%}
-.symbol-image.sym-7{background-position:66.666% 100%}
-.symbol-image.sym-8{background-position:100% 100%}
+.symbol-image{display:block;width:100%;height:100%;min-width:0;min-height:0;object-fit:contain;object-position:center;transform:translateZ(0);backface-visibility:hidden;}
 .cell.chigyu{position:relative;isolation:isolate;padding:0;background:radial-gradient(ellipse at 50% 42%,#51228b 0%,#210d4c 68%,#090512 100%);border:3px solid #ffd85c;outline:1px solid #fff1a5;outline-offset:-6px;box-shadow:inset 0 0 18px #ffdc68,0 0 10px #ffd85c,0 0 22px #b76cff;}
 .cell.chigyu .symbol-image{position:absolute;inset:2px 2px 17px;width:calc(100% - 4px);height:calc(100% - 20px);background-image:url('/rare_chigyu.webp?v=6')!important;background-size:contain!important;background-position:center!important;background-repeat:no-repeat!important;}
 .cell.chigyu::before{content:"✦  ✧  ✦";position:absolute;z-index:2;top:2px;left:0;right:0;text-align:center;color:#fff5b8;font-size:clamp(9px,2.5vw,16px);letter-spacing:.12em;text-shadow:0 0 5px #ffcf40,0 0 12px #fff;}
@@ -144,7 +136,7 @@ h1{text-align:center;font-size:clamp(25px,5vw,38px);margin:0 0 8px}.sub{text-ali
 </section></main>
 <script>
 (()=>{
-const symbols=['S1','S2','S3','S4','S5','S8'];
+const symbols=['S1','S2','S3','S4','S5','S6','S7','S8'];
 const rareSymbol='RARE_CHIGYU_TRIO';
 const cheeseSymbol='CHEESE';
 const reels=[...document.querySelectorAll('.reel')],button=document.getElementById('spin'),status=document.getElementById('status'),freeCountEl=document.getElementById('freeCount'),machine=document.getElementById('machine'),bonusBanner=document.getElementById('bonusBanner');
@@ -289,7 +281,7 @@ const PAYLINES=[
  [1,2,1,0,1]
 ];
 // 配当倍率（1ラインあたりのベットに対する倍率）
-const SYMBOL_PAYOUT={S1:1,S2:1,S3:2,S4:2,S5:3,S8:4};
+const SYMBOL_PAYOUT={S1:1,S2:1,S3:2,S4:2,S5:3,S6:1,S7:1,S8:4};
 function clearPaylines(){
  paylineOverlay.replaceChildren();
  reels.forEach(reel=>reel.querySelectorAll('.cell').forEach(cell=>cell.classList.remove('payline-win')));
@@ -389,13 +381,25 @@ function pickForReel(isFreeSpin){
  if(isFreeSpin&&Math.random()<0.2)return cheeseSymbol;
  return pick();
 }
+const SYMBOL_IMAGE_PATHS={
+ S1:'/IMG_1808.jpeg?v=1',
+ S2:'/IMG_1809.jpeg?v=1',
+ S3:'/IMG_1810.jpeg?v=1',
+ S4:'/IMG_1811.jpeg?v=1',
+ S5:'/IMG_1812.jpeg?v=1',
+ S6:'/IMG_1813.jpeg?v=1',
+ S7:'/IMG_1814.png?v=1',
+ S8:'/IMG_1815.webp?v=1'
+};
 function paint(cell,s){
  cell.className='cell'+(s===rareSymbol?' chigyu':'')+(s===cheeseSymbol?' cheese-symbol':'');
+ cell.dataset.symbol=s;
  if(s===cheeseSymbol){const img=document.createElement('span');img.className='cheese-reel-icon';img.textContent='🧀';img.setAttribute('role','img');img.setAttribute('aria-label','チーズ');cell.replaceChildren(img);return;}
- const img=document.createElement('span');
- img.className='symbol-image'+(s===rareSymbol?'':' sym-'+Number(s.slice(1)));
- img.setAttribute('role','img');
- img.setAttribute('aria-label',s===rareSymbol?'レアチー牛トリオ':'チー牛シンボル');
+ const img=document.createElement('img');
+ img.className='symbol-image';
+ img.src=s===rareSymbol?'/rare_chigyu.webp?v=7':(SYMBOL_IMAGE_PATHS[s]||SYMBOL_IMAGE_PATHS.S1);
+ img.alt=s===rareSymbol?'レアチー牛トリオ':('スロットシンボル '+s);
+ img.draggable=false;
  cell.replaceChildren(img);
 }
 function draw(reel){reel.querySelectorAll('.cell').forEach(cell=>paint(cell,pick()))}
@@ -425,9 +429,7 @@ function updateFreeGames(reveal=true){
 function symbolFromCell(cell){
  if(cell.classList.contains('chigyu'))return rareSymbol;
  if(cell.classList.contains('cheese-symbol')||cell.querySelector('.locked-cheese'))return cheeseSymbol;
- const img=cell.querySelector('.symbol-image');
- const match=img?.className.match(/\\bsym-(\\d+)\\b/);
- return match?'S'+match[1]:'S1';
+ return cell.dataset.symbol||'S1';
 }
 function setFinalReel(reel,col){
  const current=[...reel.querySelectorAll('.cell')].map(symbolFromCell);

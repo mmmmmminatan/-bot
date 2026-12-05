@@ -177,17 +177,18 @@
             return;
           }
           document.getElementById('plinkoStatus').textContent = translations[language].linked;
-          document.getElementById('username').textContent = data.user.display_name;
+          const displayName = data.user.display_name || data.user.global_name || data.user.username || 'Discord User';
+          document.getElementById('username').textContent = displayName;
           document.getElementById('welcomeText').textContent = translations[language].logged;
-          document.getElementById('accountName').textContent = data.user.display_name;
+          document.getElementById('accountName').textContent = displayName;
+          document.getElementById('loginButton').hidden = true;
+          document.getElementById('logoutButton').hidden = false;
           document.getElementById('discordTag').textContent = 'Discord ID: ' + data.user.id;
           csrfToken=data.csrf_token||'';language=data.language||'en';document.getElementById('languageSelect').value=language;applyLanguage();
           if(data.is_owner){document.getElementById('ownerControl').hidden=false;onlineCountButton.classList.add('owner-clickable');onlineCountButton.title='オンラインユーザーを表示';}
           document.getElementById('balanceValue').textContent = data.error ? translations[language].unavailable : '$' + Number(data.balance).toLocaleString('en-US');
           if (data.user.avatar) document.getElementById('avatar').src = data.user.avatar;
           document.getElementById('accountCard').classList.add('visible');
-          document.getElementById('loginButton').hidden = true;
-          document.getElementById('logoutButton').hidden = false;
         } catch (error) {
           document.getElementById('welcomeText').textContent = translations[language].accountError;
         }

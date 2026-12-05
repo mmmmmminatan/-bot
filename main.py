@@ -6818,6 +6818,11 @@ def web_api_blackjack_action():
         return jsonify({"error":"blackjack_action_failed","message":"操作を処理できませんでした。"}), 503
 
 
+@app.route("/blackjack")
+def web_blackjack_page():
+    return send_from_directory(str(WEB_DIR), "blackjack.html")
+
+
 @app.route("/poker")
 @app.route("/poker.html")
 def web_poker_page():

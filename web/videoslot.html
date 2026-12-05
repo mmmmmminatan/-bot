@@ -607,13 +607,26 @@ button.addEventListener('click',async()=>{
   }
   const reel=reels[i];
   const strip=strips[i],loop=loops[i];
+  // 従来方式：回転中の位置を取得し、リールを減速・バウンドさせてから確定表示へ移る。
+  const y=currentTranslateY(strip);
+  const reelHeight=reel.clientHeight;
+  const endY=y>-reelHeight*4.5?0:-reelHeight*9;
   loop.cancel();
+  strip.style.transform='translateY('+y+'px)';
   status.textContent=(i+1)+' / 5 リール停止中';
-  stopJobs.push(revealResultLayer(strip,resultLayers[i]).then(()=>{
-   // レーンの画像要素はそのまま残し、表示レイヤーだけ切り替える。
+  const stop=strip.animate([
+   {transform:'translateY('+y+'px)',offset:0},
+   {transform:'translateY('+(endY+(endY===0?10:-10))+'px)',offset:.78},
+   {transform:'translateY('+(endY+(endY===0?-4:4))+'px)',offset:.92},
+   {transform:'translateY('+endY+'px)',offset:1}
+  ],{duration:520,easing:'cubic-bezier(.18,.72,.24,1)',fill:'forwards'});
+  activeStopAnimations.push(stop);
+  stopJobs.push(stop.finished.then(async()=>{
+   strip.style.transform='translateY('+endY+'px)';
+   await revealResultLayer(strip,resultLayers[i]);
    sound('stop');
    updateBowlForStoppedReel(++stoppedReelCount);
-  }));
+  }).catch(()=>{}));
  }
  await Promise.all(stopJobs);
  if(!spinControl.stopRequested&&!isFreeSpin){

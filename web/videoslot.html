@@ -45,7 +45,10 @@ h1{text-align:center;font-size:clamp(25px,5vw,38px);margin:0 0 8px}.sub{text-ali
 .locked-cheese{position:absolute;left:0;width:100%;height:33.333%;display:grid;place-items:center;z-index:5;pointer-events:none;background:linear-gradient(145deg,#fff9df 0%,#f8e3a5 52%,#e6bf63 100%);border:3px solid #d99a18;box-shadow:inset 0 0 0 1px #fff4a8,inset 0 0 12px #fff8d9,0 0 5px #b8750c}.cell.cheese-symbol{position:relative;isolation:isolate;background:linear-gradient(145deg,#fff7d8,#e5b64e);border:3px solid #d99a18!important;box-shadow:inset 0 0 0 1px #fff4a8,inset 0 0 10px #fff4bd,0 0 6px #d99a18!important}.cell.cheese-symbol::after{content:"";position:absolute;inset:3px;border:1px solid #fff0a0;box-shadow:inset 0 0 5px #fff8c9;pointer-events:none;z-index:4}.cheese-reel-icon{position:relative;z-index:1}.cheese-reel-icon{display:grid;place-items:center;width:100%;height:100%;font-family:"Apple Color Emoji","Segoe UI Emoji",sans-serif;font-size:clamp(54px,12vw,88px);line-height:1;filter:drop-shadow(0 3px 4px #7b4a16);-webkit-font-smoothing:antialiased}
 
 .cell.cheese-symbol{background:linear-gradient(145deg,#fff9df 0%,#f8e3a5 52%,#e6bf63 100%);}
-.reel-strip{position:absolute;inset:0;display:flex;flex-direction:column;height:1000%;will-change:transform;}
+.reel-strip{position:absolute;inset:0;display:flex;flex-direction:column;height:1000%;will-change:transform;z-index:1;}
+/* Stop result is prepared as a separate layer; no image nodes are replaced during the stop. */
+.reel-result{position:absolute;inset:0;display:grid;grid-template-rows:repeat(3,minmax(0,1fr));width:100%;height:100%;z-index:4;opacity:0;pointer-events:none;overflow:hidden;}
+.reel-result .cell{width:100%;height:100%;min-height:0;}
 .reel.next-highlight{outline:3px solid #ffe36a;outline-offset:2px;box-shadow:0 0 12px #ffe36a,0 0 26px #ff9d27,inset 0 0 16px #fff2a0;animation:laneFocus .55s ease-in-out infinite alternate;z-index:2;}
 @keyframes laneFocus{from{filter:brightness(1)}to{filter:brightness(1.5)}}
 
@@ -452,13 +455,19 @@ function setFinalReel(reel,col){
  strip.style.transform='translateY(-90%)';
  return strip;
 }
-function setStripResult(strip,finalSymbols){
- // 先頭と末尾の3マスを同じ確定出目にする。ループ境界で別画像が見えるのを防止。
- const cells=[...strip.children];
- for(let i=0;i<3;i++){
-  paint(cells[i],finalSymbols[i]);
-  paint(cells[cells.length-3+i],finalSymbols[i]);
- }
+function createResultLayer(reel,finalSymbols,col){
+ const layer=document.createElement('div');layer.className='reel-result';
+ finalSymbols.forEach(symbol=>{const cell=document.createElement('div');paint(cell,symbol);layer.appendChild(cell)});
+ reel.appendChild(layer);
+ if(activeFreeSpin)addLockedCheeseOverlay(reel,col);
+ return layer;
+}
+async function revealResultLayer(strip,layer){
+ // リールのDOMや画像srcを差し替えず、2層をクロスフェードする。
+ const fadeOut=strip.animate([{opacity:1},{opacity:0}],{duration:140,easing:'ease-out',fill:'forwards'});
+ const fadeIn=layer.animate([{opacity:0},{opacity:1}],{duration:140,easing:'ease-out',fill:'forwards'});
+ await Promise.all([fadeOut.finished,fadeIn.finished]);
+ strip.style.opacity='0';layer.style.opacity='1';
 }
 function currentTranslateY(strip){
  const matrix=new DOMMatrixReadOnly(getComputedStyle(strip).transform);
@@ -559,6 +568,7 @@ button.addEventListener('click',async()=>{
  activeFreeSpin=isFreeSpin;updateFreeGames(isFreeSpin);
  sound(isFreeSpin?'freeStart':'start');
  const result=startData.board.map(lane=>lane.slice());
+ const resultLayers=reels.map((reel,i)=>createResultLayer(reel,result[i],i));
  spinningCheeseCells=cheeseCells.slice();
  const cheeseJpc=syncCheeseCollection(startData.cheese_cells);
  resultReady=true;
@@ -573,9 +583,7 @@ button.addEventListener('click',async()=>{
   if(spinGeneration!==activeSpinGeneration)return;
   if(spinControl.stopRequested){
    loops[i].cancel();
-   const reel=reels[i];reel.replaceChildren();
-   result[i].forEach(symbol=>{const cell=document.createElement('div');paint(cell,symbol);reel.appendChild(cell);});
-   if(activeFreeSpin)addLockedCheeseOverlay(reel,i);
+   await revealResultLayer(strips[i],resultLayers[i]);
    updateBowlForStoppedReel(++stoppedReelCount);
    sound('stop');
    continue;
@@ -593,44 +601,20 @@ button.addEventListener('click',async()=>{
   // 3段すべてチーズのレーンは回さず、そのまま固定表示する。
   if(result[i].every(symbol=>symbol===cheeseSymbol)){
    loops[i].cancel();
-   const reel=reels[i];reel.replaceChildren();
-   result[i].forEach(symbol=>{const cell=document.createElement("div");paint(cell,symbol);reel.appendChild(cell);});
-   if(activeFreeSpin)addLockedCheeseOverlay(reel,i);
+   await revealResultLayer(strips[i],resultLayers[i]);
    status.textContent=(i+1)+" / 5 レーン固定（チーズ）";
    updateBowlForStoppedReel(++stoppedReelCount);
    continue;
   }
   const reel=reels[i];
   const strip=strips[i],loop=loops[i];
-  const y=currentTranslateY(strip);
-  const reelHeight=reel.clientHeight;
-  const endY=Math.abs(y)<reelHeight*4.5?0:-reelHeight*9;
-  // 回転中に画像DOMを書き換えるとデコード待ちで白く点滅するため、
-  // アニメーションを止めてから確定出目をセットする。
   loop.cancel();
-  setStripResult(strip,result[i]);
-  strip.style.transform='translateY('+y+'px)';
-  const stop=strip.animate(
-   [
-    {transform:'translateY('+y+'px)',offset:0},
-    {transform:'translateY('+(endY+(endY===0?8:-8))+'px)',offset:.82},
-    {transform:'translateY('+(endY+(endY===0?-3:3))+'px)',offset:.94},
-    {transform:'translateY('+endY+'px)',offset:1}
-   ],
-   {duration:380,easing:'cubic-bezier(.18,.72,.24,1)',fill:'forwards'}
-  );
-  activeStopAnimations.push(stop);
   status.textContent=(i+1)+' / 5 リール停止中';
-  stopJobs.push(stop.finished.then(()=>{
-   strip.style.transform='translateY('+endY+'px)';
-   // 表示中の確定3マスをそのまま親へ移す。画像srcを再生成せず、停止後の点滅を防ぐ。
-   const visibleFinal=endY===0?[...strip.children].slice(0,3):[...strip.children].slice(-3);
-   reel.replaceChildren(...visibleFinal);
-   if(activeFreeSpin)addLockedCheeseOverlay(reel,i);
-   // レーンが完全に停止した瞬間に合図音を鳴らし、牛丼の段階を進める。
+  stopJobs.push(revealResultLayer(strip,resultLayers[i]).then(()=>{
+   // レーンの画像要素はそのまま残し、表示レイヤーだけ切り替える。
    sound('stop');
    updateBowlForStoppedReel(++stoppedReelCount);
-  }).catch(()=>{}));
+  }));
  }
  await Promise.all(stopJobs);
  if(!spinControl.stopRequested&&!isFreeSpin){

@@ -464,10 +464,7 @@ function currentTranslateY(strip){
  const matrix=new DOMMatrixReadOnly(getComputedStyle(strip).transform);
  return matrix.m42;
 }
-function currentTranslateY(strip){
- const matrix=new DOMMatrixReadOnly(getComputedStyle(strip).transform);
- return matrix.m42;
-}
+
 function renderIdle(){
  reels.forEach(reel=>{
   reel.innerHTML='';

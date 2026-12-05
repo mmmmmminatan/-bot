@@ -395,10 +395,19 @@ function pickForReel(isFreeSpin){
 // 旧来の低画質リール用スプライトシートを再採用。個別8画像方式は使用しない。
 const REEL_SHEET='/669BCB45-CA31-4F1A-8670-5C7791F59B33.png?v=3';
 const SYMBOL_SHEET_INDEX={S1:0,S2:1,S3:2,S4:3,S5:4,[rareSymbol]:5,S7:6,S8:7};
+let symbolSheetLoaded=false;
 const symbolAssetsReady=new Promise(resolve=>{
- const image=new Image();image.src=REEL_SHEET;
- if(typeof image.decode==='function')image.decode().then(resolve).catch(resolve);
- else{image.onload=resolve;image.onerror=resolve;}
+ const image=new Image();
+ image.onload=()=>{
+  symbolSheetLoaded=true;
+  document.querySelectorAll('.cell').forEach(cell=>{
+   const symbol=cell.dataset.symbol||'S1';
+   paint(cell,symbol);
+  });
+  resolve();
+ };
+ image.onerror=()=>resolve();
+ image.src=REEL_SHEET;
 });
 function paint(cell,s){
  const isTrio=isTrioSymbol(s);
@@ -411,10 +420,15 @@ function paint(cell,s){
  tile.setAttribute('role','img');
  tile.setAttribute('aria-label',s===rareSymbol?'レアチー牛トリオ':('スロットシンボル '+s));
  const index=SYMBOL_SHEET_INDEX[s]??0;
- tile.style.backgroundImage='url("'+REEL_SHEET+'")';
- tile.style.backgroundSize='400% 200%';
- tile.style.backgroundPosition=((index%4)*100/3)+'% '+(Math.floor(index/4)*100)+'%';
- tile.style.backgroundRepeat='no-repeat';
+ if(symbolSheetLoaded){
+  tile.style.backgroundImage='url("'+REEL_SHEET+'")';
+  tile.style.backgroundSize='400% 200%';
+  tile.style.backgroundPosition=((index%4)*100/3)+'% '+(Math.floor(index/4)*100)+'%';
+  tile.style.backgroundRepeat='no-repeat';
+ }else{
+  tile.textContent=s;
+  tile.style.cssText='display:grid;place-items:center;width:100%;height:100%;font-size:clamp(14px,4vw,28px);font-weight:900;color:#fff;background:linear-gradient(145deg,#333,#111);';
+ }
  cell.replaceChildren(tile);
 }
 function draw(reel){reel.querySelectorAll('.cell').forEach(cell=>paint(cell,pick()))}
@@ -507,10 +521,8 @@ async function stopFinalReel(reel,state,finalSymbols){
  strip.style.transform='translate3d(0,'+y+'px,0)';
  const stop=strip.animate([
   {transform:'translate3d(0,'+y+'px,0)',offset:0},
-  {transform:'translate3d(0,'+(y+3)+'px,0)',offset:.62},
-  {transform:'translate3d(0,'+(y-1)+'px,0)',offset:.86},
   {transform:'translate3d(0,0,0)',offset:1}
- ],{duration:160,easing:'cubic-bezier(.2,.75,.25,1)',fill:'forwards'});
+ ],{duration:220,easing:'cubic-bezier(.18,.72,.22,1)',fill:'forwards'});
  await stop.finished.catch(()=>{});
  strip.style.transform='translate3d(0,0,0)';
  stop.cancel();

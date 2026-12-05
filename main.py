@@ -6674,6 +6674,13 @@ def web_bj_save(cursor, uid, state):
     """, (uid, json.dumps(state, ensure_ascii=False)))
 
 def web_bj_settle(cursor, uid, state, outcome):
+    if not state.get("cards_discarded"):
+        discard = state.setdefault("discard", [])
+        hands = state.get("hands") or [state.get("player", [])]
+        for hand in hands:
+            discard.extend(hand)
+        discard.extend(state.get("dealer", []))
+        state["cards_discarded"] = True
     payout = 0
     if outcome == "win":
         payout = state["bet"] * 2
@@ -6721,7 +6728,7 @@ def web_api_blackjack_start():
                     return jsonify({"error":"active_game","message":"進行中のゲームを先に終わらせてね。"}), 400
                 deck = list(previous.get("deck", [])) if previous else web_bj_new_deck()
                 discard = list(previous.get("discard", [])) if previous else []
-                if previous:
+                if previous and not previous.get("cards_discarded"):
                     discard.extend(previous.get("player", []))
                     discard.extend(previous.get("dealer", []))
                 if len(deck) < 15:

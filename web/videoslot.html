@@ -462,7 +462,7 @@ function setFinalReel(reel,col){
  for(let i=0;i<27;i++)strip.appendChild(makeCell());
  reel.replaceChildren(strip);
  if(activeFreeSpin)addLockedCheeseOverlay(reel,col);
- const state={strip,offset:0,lastTime:0,frame:0,cellHeight,speed:1050,shiftCount:0,pendingSymbols:[],targetReadyAt:null,targetQueued:false,ready:false};
+ const state={strip,offset:0,lastTime:0,frame:0,cellHeight,speed:1450,shiftCount:0,pendingSymbols:[],targetReadyAt:null,targetQueued:false,ready:false};
  const tick=(now)=>{
   if(!state.lastTime)state.lastTime=now;
   const delta=Math.min(50,now-state.lastTime);

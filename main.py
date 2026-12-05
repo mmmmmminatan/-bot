@@ -6651,7 +6651,8 @@ def web_bj_public(state):
         "player_total": web_bj_value(state["player"]),
         "dealer_total": None if state["phase"] == "playing" else web_bj_value(state["dealer"]),
         "message": state.get("message", ""), "result": state.get("result"),
-        "balance": state.get("balance")
+        "balance": state.get("balance"), "deck_remaining": len(state.get("deck", [])),
+        "discard_count": len(state.get("discard", []))
     }
 
 def web_bj_get_state(cursor, uid):
@@ -6706,14 +6707,27 @@ def web_api_blackjack_start():
         return jsonify({"error":"invalid_bet","message":"賭けチップは5〜1,000,000の整数で指定してね。"}), 400
     uid = str(user["id"])
     try:
-        deck = web_bj_new_deck()
-        player = [web_bj_draw(deck), web_bj_draw(deck)]
-        dealer = [web_bj_draw(deck), web_bj_draw(deck)]
-        state = {"phase":"playing","bet":bet,"deck":deck,"player":player,"dealer":dealer,
-                 "message":"HIT・STAND・DOUBLEを選んでね。","result":None}
+        player = []
+        dealer = []
         with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
             with connection.cursor() as cursor:
                 cursor.execute("CREATE TABLE IF NOT EXISTS web_blackjack_games (user_id TEXT PRIMARY KEY,state JSONB NOT NULL,updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())")
+                previous = web_bj_get_state(cursor, uid)
+                if previous and previous.get("phase") == "playing":
+                    return jsonify({"error":"active_game","message":"進行中のゲームを先に終わらせてね。"}), 400
+                deck = list(previous.get("deck", [])) if previous else web_bj_new_deck()
+                discard = list(previous.get("discard", [])) if previous else []
+                if previous:
+                    discard.extend(previous.get("player", []))
+                    discard.extend(previous.get("dealer", []))
+                if len(deck) < 15:
+                    deck.extend(discard)
+                    random.shuffle(deck)
+                    discard = []
+                player = [web_bj_draw(deck), web_bj_draw(deck)]
+                dealer = [web_bj_draw(deck), web_bj_draw(deck)]
+                state = {"phase":"playing","bet":bet,"deck":deck,"discard":discard,"player":player,"dealer":dealer,
+                         "message":"HIT・STAND・DOUBLEを選んでね。","result":None}
                 cursor.execute("SELECT payload ->> %s FROM bot_json_data WHERE data_key=%s FOR UPDATE",
                                (uid, str(BALANCES_FILE)))
                 row = cursor.fetchone()

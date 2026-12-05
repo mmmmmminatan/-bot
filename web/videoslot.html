@@ -153,9 +153,19 @@ let savedCheese=[];
 try{savedCheese=JSON.parse(localStorage.getItem('mbot_cheese_collection')||'[]')}catch(error){}
 const cheeseCells=Array.from({length:15},(_,i)=>savedCheese[i]===true);
 const sceneBowl=document.getElementById('sceneBowl');
+// リール回転中でも牛丼画像を即時切り替えられるよう、全段階を先読みしておく。
+const sceneBowlImages=new Map();
+for(let stage=4;stage<=8;stage++){
+ const image=new Image();
+ image.src='/api/videoslot/assets/scene_bowl_'+stage+'.png?v=20261205';
+ sceneBowlImages.set(stage,image);
+ if(typeof image.decode==='function')image.decode().catch(()=>{});
+}
 function setSceneBowl(stage){
  if(!sceneBowl)return;
- const nextSrc='/api/videoslot/assets/scene_bowl_'+Math.max(4,Math.min(8,stage))+'.png?v=20261205';
+ const safeStage=Math.max(4,Math.min(8,stage));
+ const cached=sceneBowlImages.get(safeStage);
+ const nextSrc=cached?.src||('/api/videoslot/assets/scene_bowl_'+safeStage+'.png?v=20261205');
  if(sceneBowl.getAttribute("src")!==nextSrc)sceneBowl.src=nextSrc;
 }
 function updateBowlForStoppedReel(stoppedCount){

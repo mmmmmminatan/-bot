@@ -6775,9 +6775,8 @@ def web_api_blackjack_action():
     supplied = request.headers.get("X-CSRF-Token", "")
     if not csrf or not supplied or not secrets.compare_digest(csrf, supplied):
         return jsonify({"error":"csrf_failed"}), 403
-    data = request.get_json(silent=True) or {}
-    action = data.get("action")
-    if action not in ("HIT","STAND","DOUBLE"):
+    action = (request.get_json(silent=True) or {}).get("action")
+    if action not in ("HIT", "STAND", "DOUBLE", "SPLIT"):
         return jsonify({"error":"invalid_action"}), 400
     uid = str(user["id"])
     try:
@@ -6787,46 +6786,99 @@ def web_api_blackjack_action():
                 state = web_bj_get_state(cursor, uid)
                 if not state or state["phase"] != "playing":
                     return jsonify({"error":"no_active_game","message":"進行中のゲームがないよ。"}), 400
-                if action == "DOUBLE":
-                    if len(state["player"]) != 2:
-                        return jsonify({"error":"double_unavailable","message":"DOUBLEは最初の2枚のときだけ使えるよ。"}), 400
-                    cursor.execute("SELECT payload ->> %s FROM bot_json_data WHERE data_key=%s FOR UPDATE",
-                                   (uid, str(BALANCES_FILE)))
+                hands = state.setdefault("hands", [state["player"]])
+                bets = state.setdefault("hand_bets", [state["bet"]])
+                done = state.setdefault("hand_done", [False] * len(hands))
+                active = int(state.setdefault("active_hand", 0))
+                if action == "SPLIT":
+                    hand = hands[active]
+                    if len(hands) != 1 or len(hand) != 2 or hand[0]["rank"] != hand[1]["rank"]:
+                        return jsonify({"error":"split_unavailable","message":"同じ数字の2枚が最初の手札にあるときだけスプリットできるよ。"}), 400
+                    extra = bets[active]
+                    cursor.execute("SELECT payload ->> %s FROM bot_json_data WHERE data_key=%s FOR UPDATE", (uid, str(BALANCES_FILE)))
                     row = cursor.fetchone()
                     balance = int(row[0]) if row and row[0] is not None else 0
-                    if balance < state["bet"]:
-                        return jsonify({"error":"insufficient_score","message":"DOUBLE分のスコアが足りないよ。","balance":balance}), 400
-                    after = balance - state["bet"]
-                    cursor.execute("UPDATE bot_json_data SET payload=jsonb_set(payload,ARRAY[%s]::text[],to_jsonb(%s::bigint),true),updated_at=NOW() WHERE data_key=%s",
-                                   (uid, after, str(BALANCES_FILE)))
-                    state["bet"] *= 2
+                    if balance < extra:
+                        return jsonify({"error":"insufficient_score","message":"スプリット分の残高が足りないよ。","balance":balance}), 400
+                    after = balance - extra
+                    cursor.execute("UPDATE bot_json_data SET payload=jsonb_set(payload,ARRAY[%s]::text[],to_jsonb(%s::bigint),true),updated_at=NOW() WHERE data_key=%s", (uid, after, str(BALANCES_FILE)))
                     state["balance"] = after
-                    state["player"].append(web_bj_draw(state["deck"]))
-                    action = "STAND"
-                if action == "HIT":
-                    state["player"].append(web_bj_draw(state["deck"]))
-                    total = web_bj_value(state["player"])
-                    if total > 21:
-                        web_bj_settle(cursor, uid, state, "lose")
-                        state["message"] = "BUST！今回は負け。"
-                    elif total == 21:
-                        action = "STAND"
-                if action == "STAND" and state["phase"] == "playing":
-                    while web_bj_value(state["dealer"]) < 17:
-                        state["dealer"].append(web_bj_draw(state["deck"]))
-                    player_total = web_bj_value(state["player"])
-                    dealer_total = web_bj_value(state["dealer"])
-                    if dealer_total > 21 or player_total > dealer_total:
-                        outcome = "win"
-                    elif player_total == dealer_total:
-                        outcome = "push"
+                    first, second = hand
+                    hands = [[first, web_bj_draw(state["deck"])], [second, web_bj_draw(state["deck"])]]
+                    bets = [extra, extra]
+                    done = [False, False]
+                    state["hands"], state["hand_bets"], state["hand_done"], state["active_hand"] = hands, bets, done, 0
+                    state["bet"] = sum(bets)
+                    state["player"] = hands[0]
+                    state["message"] = "スプリット！1枚目の手札をプレイしてね。"
+                else:
+                    if active >= len(hands) or done[active]:
+                        return jsonify({"error":"hand_complete","message":"この手札は終了しているよ。"}), 400
+                    hand = hands[active]
+                    if action == "DOUBLE":
+                        if len(hand) != 2:
+                            return jsonify({"error":"double_unavailable","message":"DOUBLEは各手札の最初の2枚のときだけ使えるよ。"}), 400
+                        extra = bets[active]
+                        cursor.execute("SELECT payload ->> %s FROM bot_json_data WHERE data_key=%s FOR UPDATE", (uid, str(BALANCES_FILE)))
+                        row = cursor.fetchone()
+                        balance = int(row[0]) if row and row[0] is not None else 0
+                        if balance < extra:
+                            return jsonify({"error":"insufficient_score","message":"DOUBLE分の残高が足りないよ。","balance":balance}), 400
+                        after = balance - extra
+                        cursor.execute("UPDATE bot_json_data SET payload=jsonb_set(payload,ARRAY[%s]::text[],to_jsonb(%s::bigint),true),updated_at=NOW() WHERE data_key=%s", (uid, after, str(BALANCES_FILE)))
+                        state["balance"] = after
+                        bets[active] += extra
+                        hand.append(web_bj_draw(state["deck"]))
+                        done[active] = True
+                    elif action == "HIT":
+                        hand.append(web_bj_draw(state["deck"]))
+                        if web_bj_value(hand) >= 21:
+                            done[active] = True
+                    elif action == "STAND":
+                        done[active] = True
+                    state["hands"], state["hand_bets"], state["hand_done"] = hands, bets, done
+                    next_hand = next((i for i, is_done in enumerate(done) if not is_done), None)
+                    if next_hand is not None:
+                        state["active_hand"] = next_hand
+                        state["player"] = hands[next_hand]
+                        state["bet"] = sum(bets)
+                        state["message"] = f"{next_hand + 1}枚目の手札をプレイしてね。"
                     else:
-                        outcome = "lose"
-                    web_bj_settle(cursor, uid, state, outcome)
-                    state["message"] = {"win":"勝ち！","push":"引き分け。賭けチップを返却したよ。","lose":"ディーラーの勝ち。"}[outcome]
-                if state["phase"] == "playing":
-                    web_bj_save(cursor, uid, state)
-        return jsonify(web_bj_public(state))
+                        while web_bj_value(state["dealer"]) < 17:
+                            state["dealer"].append(web_bj_draw(state["deck"]))
+                        dealer_total = web_bj_value(state["dealer"])
+                        outcomes, payout = [], 0
+                        for player_hand, hand_bet in zip(hands, bets):
+                            total = web_bj_value(player_hand)
+                            if total > 21:
+                                outcome, hand_payout = "lose", 0
+                            elif dealer_total > 21 or total > dealer_total:
+                                outcome, hand_payout = "win", hand_bet * 2
+                            elif total == dealer_total:
+                                outcome, hand_payout = "push", hand_bet
+                            else:
+                                outcome, hand_payout = "lose", 0
+                            outcomes.append({"outcome":outcome,"payout":hand_payout,"bet":hand_bet})
+                            payout += hand_payout
+                        cursor.execute("SELECT payload ->> %s FROM bot_json_data WHERE data_key=%s FOR UPDATE", (uid, str(BALANCES_FILE)))
+                        row = cursor.fetchone()
+                        balance = int(row[0]) if row and row[0] is not None else 0
+                        after = balance + payout
+                        cursor.execute("UPDATE bot_json_data SET payload=jsonb_set(payload,ARRAY[%s]::text[],to_jsonb(%s::bigint),true),updated_at=NOW() WHERE data_key=%s", (uid, after, str(BALANCES_FILE)))
+                        state["balance"] = after
+                        state["phase"] = "finished"
+                        state["result"] = {"outcome":"win" if any(x["outcome"]=="win" for x in outcomes) else ("push" if all(x["outcome"]=="push" for x in outcomes) else "lose"),"payout":payout,"net":payout-sum(bets),"hands":outcomes}
+                        state["message"] = "2つの手札の勝敗が決まったよ。" if len(hands)>1 else {"win":"勝ち！","push":"引き分け。","lose":"ディーラーの勝ち。"}[state["result"]["outcome"]]
+                        state["bet"] = sum(bets)
+                    state["hands"], state["hand_bets"], state["hand_done"] = hands, bets, done
+                    state["player"] = hands[state.get("active_hand", 0)] if state["phase"] == "playing" else hands[0]
+                web_bj_save(cursor, uid, state)
+        result = web_bj_public(state)
+        result["player_hands"] = state.get("hands", [state["player"]])
+        result["hand_bets"] = state.get("hand_bets", [state["bet"]])
+        result["active_hand"] = state.get("active_hand", 0)
+        result["hand_done"] = state.get("hand_done", [False])
+        return jsonify(result)
     except Exception:
         app.logger.exception("Blackjack action failed")
         return jsonify({"error":"blackjack_action_failed","message":"操作を処理できませんでした。"}), 503

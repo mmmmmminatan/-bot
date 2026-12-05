@@ -48,8 +48,8 @@ h1{text-align:center;font-size:clamp(25px,5vw,38px);margin:0 0 8px}.sub{text-ali
 
 .cell.cheese-symbol{background:linear-gradient(145deg,#fff9df 0%,#f8e3a5 52%,#e6bf63 100%);}
 /* リール列はJSでセル高をpx固定し、表示3マス+上下バッファを正確に保持 */
-.reel-strip{position:absolute;left:0;right:0;top:0;height:auto;display:flex;flex-direction:column;flex-wrap:nowrap;will-change:transform;transform:translate3d(0,0,0);z-index:1;overflow:visible;}
-.reel-strip .cell{display:grid;flex:0 0 auto;width:100%;min-height:0;max-height:none;padding:0;margin:0;}
+.reel-strip{position:absolute;left:0;right:0;top:0;display:flex;flex-direction:column;flex-wrap:nowrap;box-sizing:border-box;will-change:transform;transform:translate3d(0,0,0);z-index:1;overflow:visible;}
+.reel-strip .cell{display:grid;box-sizing:border-box;flex:0 0 auto;width:100%;min-width:0;min-height:0;max-height:none;padding:0;margin:0;}
 /* Stop result is prepared as a separate layer; no image nodes are replaced during the stop. */
 .reel-result{position:absolute;inset:0;display:grid;grid-template-rows:repeat(3,minmax(0,1fr));width:100%;height:100%;z-index:4;opacity:0;pointer-events:none;overflow:hidden;}
 .reel-result .cell{width:100%;height:100%;min-height:0;}
@@ -461,25 +461,28 @@ function symbolFromCell(cell){
  return cell.dataset.symbol||'S1';
 }
 function setFinalReel(reel,col){
- // 高画質スプライトを先に全セルへ描画し、旧方式と同じ30セルの連続リールを作る。
+ // 高画質画像を事前描画。各セルと移動距離を同じ実ピクセル値で管理する。
  const current=[...reel.querySelectorAll('.cell')].map(symbolFromCell);
  const strip=document.createElement('div');strip.className='reel-strip';
- const cellHeight=Math.max(1,reel.getBoundingClientRect().height/3);
+ const cellHeight=reel.getBoundingClientRect().height/3;
  const makeCell=symbol=>{
   const cell=document.createElement('div');
-  cell.style.height=cellHeight+'px';cell.style.flex='0 0 '+cellHeight+'px';
+  cell.style.height=cellHeight+'px';
+  cell.style.minHeight=cellHeight+'px';
+  cell.style.flexBasis=cellHeight+'px';
   paint(cell,symbol);return cell;
  };
  const travel=Array.from({length:24},()=>pickForReel(activeFreeSpin));
  [...current,...travel,...current].forEach(symbol=>strip.appendChild(makeCell(symbol)));
- strip.style.height=(cellHeight*30)+'px';strip.style.top='0px';
- strip.style.transform='translateY(-90%)';
+ strip.style.height=(cellHeight*30)+'px';
+ strip.style.top='0px';
+ strip.style.transform='translate3d(0,'+(-cellHeight*27)+'px,0)';
  reel.replaceChildren(strip);
  if(activeFreeSpin)addLockedCheeseOverlay(reel,col);
- const loop=strip.animate(
-  [{transform:'translateY(-90%)'},{transform:'translateY(0%)'}],
-  {duration:900,easing:'linear',iterations:Infinity}
- );
+ const loop=strip.animate([
+  {transform:'translate3d(0,'+(-cellHeight*27)+'px,0)'},
+  {transform:'translate3d(0,0,0)'}
+ ],{duration:900,easing:'linear',iterations:Infinity});
  return {strip,cellHeight,loop};
 }
 function setStripResult(state,finalSymbols){
@@ -495,14 +498,14 @@ async function stopFinalReel(reel,state,finalSymbols){
  if(remaining>1)await wait(remaining);
  loop.cancel();
  const strip=state.strip;
- strip.style.transform='translateY(0%)';
+ strip.style.transform='translate3d(0,0,0)';
  const stop=strip.animate([
-  {transform:'translateY(0%)',offset:0},
-  {transform:'translateY(2px)',offset:.72},
-  {transform:'translateY(0%)',offset:1}
+  {transform:'translate3d(0,0,0)',offset:0},
+  {transform:'translate3d(0,2px,0)',offset:.72},
+  {transform:'translate3d(0,0,0)',offset:1}
  ],{duration:130,easing:'cubic-bezier(.2,.75,.25,1)',fill:'forwards'});
  await stop.finished.catch(()=>{});
- strip.style.transform='translateY(0%)';stop.cancel();
+ strip.style.transform='translate3d(0,0,0)';stop.cancel();
 }
 function renderIdle(){
  reels.forEach(reel=>{

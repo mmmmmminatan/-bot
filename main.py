@@ -5429,6 +5429,17 @@ VIDEOSLOT_ASSET_KEYS = (
     "scene_background.mp4",
 )
 
+# Neon内の既存キー（.webp）を維持しつつ、PNG実データに合わせてWeb公開URLは.pngに統一する。
+VIDEOSLOT_ASSET_ALIASES = {
+    "scene_bg.png": "scene_bg.webp",
+    "scene_character.png": "scene_character.webp",
+    "scene_bowl_4.png": "scene_bowl_4.webp",
+    "scene_bowl_5.png": "scene_bowl_5.webp",
+    "scene_bowl_6.png": "scene_bowl_6.webp",
+    "scene_bowl_7.png": "scene_bowl_7.webp",
+    "scene_bowl_8.png": "scene_bowl_8.webp",
+}
+
 @app_commands.command(name="videoslot_assets", description="動画スロット演出用の画像7枚をNeonへ保存（Botオーナー専用）")
 @app_commands.describe(
     background="1枚目：背景画像",
@@ -5468,7 +5479,19 @@ async def upload_videoslot_assets(
     try:
         payloads = []
         for key, attachment in zip(VIDEOSLOT_ASSET_KEYS, attachments):
-            payloads.append((key, attachment.content_type or "application/octet-stream", await attachment.read()))
+            data = await attachment.read()
+            # Discordの申告MIMEより実データのシグネチャを優先する。
+            if data.startswith(b"\x89PNG\r\n\x1a\n"):
+                content_type = "image/png"
+            elif data.startswith(b"RIFF") and data[8:12] == b"WEBP":
+                content_type = "image/webp"
+            elif data.startswith(b"\xff\xd8\xff"):
+                content_type = "image/jpeg"
+            elif data.startswith((b"GIF87a", b"GIF89a")):
+                content_type = "image/gif"
+            else:
+                content_type = attachment.content_type or "application/octet-stream"
+            payloads.append((key, content_type, data))
 
         def save_assets():
             with psycopg2.connect(DATABASE_URL, connect_timeout=15) as connection:
@@ -6602,22 +6625,37 @@ def web_videoslot_page():
 
 @app.route("/api/videoslot/assets/<asset_key>")
 def web_videoslot_asset_from_neon(asset_key):
-    if asset_key not in VIDEOSLOT_ASSET_KEYS or not DATABASE_URL:
+    # 公開URLは.png、Neonの既存保存キーは.webpのまま参照する。
+    storage_key = VIDEOSLOT_ASSET_ALIASES.get(asset_key, asset_key)
+    if (asset_key not in VIDEOSLOT_ASSET_KEYS and asset_key not in VIDEOSLOT_ASSET_ALIASES) or not DATABASE_URL:
         return jsonify({"error": "asset_not_found"}), 404
     try:
         with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
             with connection.cursor() as cursor:
                 cursor.execute(
                     "SELECT content_type, asset_data FROM web_videoslot_assets WHERE asset_key=%s",
-                    (asset_key,)
+                    (storage_key,)
                 )
                 row = cursor.fetchone()
         if not row:
-            return jsonify({"error": "asset_not_found", "asset": asset_key}), 404
+            return jsonify({"error": "asset_not_found", "asset": storage_key}), 404
+        asset_data = bytes(row[1])
+        content_type = row[0]
+        # 実データの形式を最終判定し、拡張子や古いDBのMIME値に依存しない。
+        if asset_key != "scene_background.mp4":
+            if asset_data.startswith(b"\x89PNG\r\n\x1a\n"):
+                content_type = "image/png"
+            elif asset_data.startswith(b"RIFF") and asset_data[8:12] == b"WEBP":
+                content_type = "image/webp"
+            elif asset_data.startswith(b"\xff\xd8\xff"):
+                content_type = "image/jpeg"
+            elif asset_data.startswith((b"GIF87a", b"GIF89a")):
+                content_type = "image/gif"
         if asset_key == "scene_background.mp4":
-            return send_file(BytesIO(bytes(row[1])), mimetype=row[0], conditional=True, max_age=3600, download_name=asset_key)
-        response = Response(bytes(row[1]), mimetype=row[0])
+            return send_file(BytesIO(asset_data), mimetype=content_type, conditional=True, max_age=3600, download_name=asset_key)
+        response = Response(asset_data, mimetype=content_type)
         response.headers["Cache-Control"] = "public, max-age=3600"
+        response.headers["X-Content-Type-Options"] = "nosniff"
         return response
     except Exception as error:
         print(f"[VIDEOSLOT ASSET READ ERROR] {asset_key}: {error}")

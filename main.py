@@ -6652,7 +6652,11 @@ def web_bj_public(state):
         "dealer_total": None if state["phase"] == "playing" else web_bj_value(state["dealer"]),
         "message": state.get("message", ""), "result": state.get("result"),
         "balance": state.get("balance"), "deck_remaining": len(state.get("deck", [])),
-        "discard_count": len(state.get("discard", []))
+        "discard_count": len(state.get("discard", [])),
+        "player_hands": state.get("hands", [state["player"]]),
+        "hand_bets": state.get("hand_bets", [state["bet"]]),
+        "active_hand": state.get("active_hand", 0),
+        "hand_done": state.get("hand_done", [False])
     }
 
 def web_bj_get_state(cursor, uid):

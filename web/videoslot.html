@@ -513,7 +513,8 @@ button.addEventListener('click',async()=>{
  const spinStartedAt=performance.now();
  for(let i=0;i<5;i++){
   loops[i]=strips[i].animate(
-   [{transform:'translateY(0%)'},{transform:'translateY(-90%)'}],
+   // -90% から 0% へ移動させ、シンボルが画面内を下方向へ流れるようにする。
+   [{transform:'translateY(-90%)'},{transform:'translateY(0%)'}],
    {duration:650,easing:'linear',iterations:Infinity}
   );
  }
@@ -601,11 +602,13 @@ button.addEventListener('click',async()=>{
   }
   const reel=reels[i];
   const strip=strips[i],loop=loops[i];
-  setStripResult(strip,result[i]);
   const y=currentTranslateY(strip);
   const reelHeight=reel.clientHeight;
   const endY=Math.abs(y)<reelHeight*4.5?0:-reelHeight*9;
+  // 回転中に画像DOMを書き換えるとデコード待ちで白く点滅するため、
+  // アニメーションを止めてから確定出目をセットする。
   loop.cancel();
+  setStripResult(strip,result[i]);
   strip.style.transform='translateY('+y+'px)';
   const stop=strip.animate(
    [
@@ -620,6 +623,10 @@ button.addEventListener('click',async()=>{
   status.textContent=(i+1)+' / 5 リール停止中';
   stopJobs.push(stop.finished.then(()=>{
    strip.style.transform='translateY('+endY+'px)';
+   // 表示中の確定3マスをそのまま親へ移す。画像srcを再生成せず、停止後の点滅を防ぐ。
+   const visibleFinal=endY===0?[...strip.children].slice(0,3):[...strip.children].slice(-3);
+   reel.replaceChildren(...visibleFinal);
+   if(activeFreeSpin)addLockedCheeseOverlay(reel,i);
    // レーンが完全に停止した瞬間に合図音を鳴らし、牛丼の段階を進める。
    sound('stop');
    updateBowlForStoppedReel(++stoppedReelCount);
@@ -638,11 +645,8 @@ button.addEventListener('click',async()=>{
  }
  // 出目表示後、サーバー精算が終わるまでは次のBETを受け付けない。
  let rareCount=0;
- reels.forEach((reel,i)=>{
-  reel.replaceChildren();
-  result[i].forEach(s=>{const cell=document.createElement('div');paint(cell,s);reel.appendChild(cell);if(isTrioSymbol(s))rareCount++});
-  if(activeFreeSpin)addLockedCheeseOverlay(reel,i);
- });
+ // 停止済みリールのDOMはそのまま保持し、画像の再生成による点滅を防ぐ。
+ result.forEach(lane=>lane.forEach(symbol=>{if(isTrioSymbol(symbol))rareCount++}));
  const paylineHits=evaluatePaylines(result);
  showPaylines(paylineHits);
  const totalMultiplier=paylineHits.reduce((sum,hit)=>sum+hit.multiplier,0);

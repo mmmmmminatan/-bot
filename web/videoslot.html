@@ -38,6 +38,9 @@ h1{text-align:center;font-size:clamp(25px,5vw,38px);margin:0 0 8px}.sub{text-ali
 .cell.chigyu{position:relative;isolation:isolate;padding:0;background:transparent;border:0!important;outline:0;box-shadow:none!important;}
 .cell.chigyu .symbol-image{position:absolute;inset:0;width:100%;height:100%;background-size:400% 200%;background-repeat:no-repeat;}
 .cell.chigyu::before,.cell.chigyu::after{content:none!important;}
+/* RARE TRIO専用の紫フレームとラベル */
+.cell.chigyu.trio-rare{outline:2px solid #b56cff!important;outline-offset:-3px;box-shadow:inset 0 0 0 2px #b56cff,0 0 10px #a855f7!important;z-index:3;}
+.cell.chigyu.trio-rare::after{content:"RARE TRIO"!important;position:absolute;top:3px;left:3px;z-index:6;padding:2px 4px;border:1px solid #e5c4ff;border-radius:4px;background:linear-gradient(135deg,#7e22ce,#4c1d95);color:#fff;font-size:clamp(5px,1.25vw,9px);font-weight:1000;letter-spacing:.04em;line-height:1.2;text-shadow:0 1px 2px #260044;box-shadow:0 0 7px #c084fc;pointer-events:none;}
 .machine.near-miss .cell.chigyu{animation:nearMissPulse .42s ease-in-out 4 alternate;filter:brightness(1.28);}
 .machine.near-miss .status{color:#ffe28a;text-shadow:0 0 8px #ffbf38,0 0 18px #ff8a00;font-weight:900;}
 @keyframes nearMissPulse{from{box-shadow:inset 0 0 18px #ffdc68,0 0 10px #ffd85c,0 0 22px #b76cff;transform:scale(1)}to{box-shadow:inset 0 0 28px #fff1a5,0 0 18px #fff0a0,0 0 34px #ff9d27;transform:scale(1.035)}}
@@ -387,31 +390,33 @@ function pickForReel(isFreeSpin){
  if(Math.random()<0.1)return rareSymbol;
  return pick();
 }
-const REEL_SHEET='/669BCB45-CA31-4F1A-8670-5C7791F59B33.png?v=2';
-// 4列×2行の1枚画像を先読みし、各マスは背景位置で切り出す。
-const SYMBOL_SHEET_INDEX={S1:0,S2:1,S3:2,S4:3,S5:4,[rareSymbol]:5,S7:6,S8:7};
-const symbolAssetsReady=new Promise(resolve=>{
- const image=new Image();image.src=REEL_SHEET;
+// 8枚の個別画像を直接読み込む。旧スプライトシート方式は使用しない。
+const SYMBOL_ASSETS={
+ S1:'/IMG_1808.jpeg',
+ S2:'/IMG_1809.jpeg',
+ S3:'/IMG_1810.jpeg',
+ S4:'/IMG_1811.jpeg',
+ S5:'/IMG_1812.jpeg',
+ [rareSymbol]:'/IMG_1813.jpeg',
+ S7:'/IMG_1814.png',
+ S8:'/IMG_1815.webp'
+};
+const symbolAssetsReady=Promise.all(Object.values(SYMBOL_ASSETS).map(src=>new Promise(resolve=>{
+ const image=new Image();image.onload=resolve;image.onerror=resolve;image.src=src;
  if(typeof image.decode==='function')image.decode().then(resolve).catch(resolve);
- else{image.onload=resolve;image.onerror=resolve;}
-});
+})));
 function paint(cell,s){
- // トリオ系シンボルは通常版を作らず、すべてレア仕様で統一する。
  const isTrio=isTrioSymbol(s);
  cell.className='cell'+(isTrio?' chigyu trio-rare':'')+(s===cheeseSymbol?' cheese-symbol':'');
  cell.dataset.symbol=isTrio?rareSymbol:s;
  if(isTrio)s=rareSymbol;
  if(s===cheeseSymbol){const img=document.createElement('span');img.className='cheese-reel-icon';img.textContent='🧀';img.setAttribute('role','img');img.setAttribute('aria-label','チーズ');cell.replaceChildren(img);return;}
- const tile=document.createElement('div');
- tile.className='symbol-image';
- tile.setAttribute('role','img');
- tile.setAttribute('aria-label',s===rareSymbol?'レアチー牛トリオ':('スロットシンボル '+s));
- const index=SYMBOL_SHEET_INDEX[s]??0;
- tile.style.backgroundImage='url("'+REEL_SHEET+'")';
- tile.style.backgroundSize='400% 200%';
- tile.style.backgroundPosition=((index%4)*100/3)+'% '+(Math.floor(index/4)*100)+'%';
- tile.style.backgroundRepeat='no-repeat';
- cell.replaceChildren(tile);
+ const image=document.createElement('img');
+ image.className='symbol-image';
+ image.src=SYMBOL_ASSETS[s]||SYMBOL_ASSETS.S1;
+ image.alt=s===rareSymbol?'レアチー牛トリオ':'スロットシンボル '+s;
+ image.decoding='async';
+ cell.replaceChildren(image);
 }
 function draw(reel){reel.querySelectorAll('.cell').forEach(cell=>paint(cell,pick()))}
 function makeResult(){

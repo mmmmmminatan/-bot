@@ -27,7 +27,7 @@ h1{text-align:center;font-size:clamp(25px,5vw,38px);margin:0 0 8px}.sub{text-ali
 .status{text-align:center;color:var(--muted);font-size:12px;margin-top:17px;min-height:18px}
 .scoreboard{display:grid;grid-template-columns:1fr 1.16fr 1fr;align-items:center;gap:0;width:60%;max-width:456px;margin:14px auto 2px;padding:0 3px;filter:drop-shadow(0 2px 4px #0009)}.score-box{position:relative;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;height:36px;padding:2px 4px;border:1px solid #d6b45c;border-radius:26px;background:linear-gradient(180deg,#17131f 0%,#07070d 48%,#17131f 100%);box-shadow:inset 0 1px 2px #fff2,inset 0 -2px 4px #000,0 0 2px #f5d47b66}.score-box:first-child{margin-right:-12px;padding-right:14px}.score-box:last-child{margin-left:-12px;padding-left:14px}.score-box.score-win{height:43px;border:1px solid #f1d477;border-radius:27px;transform:none;z-index:2;padding:3px 5px;box-shadow:inset 0 1px 2px #fff4,inset 0 -2px 4px #000,0 0 4px #ffdc7088}.score-label{font-size:6px;line-height:1.1;font-weight:900;letter-spacing:.08em;color:#e8d49a;white-space:nowrap}.score-box.score-win.good-luck strong{font-size:clamp(9px,2.1vw,14px)!important;line-height:1;letter-spacing:.02em;white-space:nowrap}.score-box.score-win.good-luck strong::after{content:"";display:inline-block;width:1.2px;height:.9em;margin-left:1.2px;vertical-align:-.08em;background:#ffe89a;animation:luckCursor .65s steps(2,end) infinite}@keyframes luckCursor{50%{opacity:0}}
 .score-box strong{font-size:clamp(14px,2.8vw,23px);line-height:1;color:#f4f6ff;text-shadow:0 1px 3px #8ab9ff88;font-variant-numeric:tabular-nums}.score-box small{font-size:7px;line-height:1.1;color:#e4e0eb;margin-top:1px;font-weight:800;letter-spacing:.03em}.score-unit{margin:2px 0 0;text-align:center;color:#e9dba9;font-size:6px;font-weight:800;letter-spacing:.06em;text-shadow:0 1px 2px #000}@media(max-width:430px){.scoreboard{margin-top:12px;padding:0 1px}.score-box{height:33px;border-width:1px}.score-box:first-child{margin-right:-10px;padding-right:12px}.score-box:last-child{margin-left:-10px;padding-left:12px}.score-box.score-win{height:39px;border-width:1px}.score-box strong{font-size:clamp(13px,3.8vw,17px)}.score-label{font-size:5.5px}.score-box small{font-size:6px}.score-unit{font-size:5.5px}}
-.payline-overlay{position:absolute;inset:clamp(6px,1.7vw,14px);width:calc(100% - 2 * clamp(6px,1.7vw,14px));height:calc(100% - 2 * clamp(6px,1.7vw,14px));z-index:8;overflow:visible;pointer-events:none}.payline-overlay path{fill:none;stroke:#ffe04b;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 2px #ff9d00) drop-shadow(0 0 5px #fff1a0);stroke-dasharray:120;stroke-dashoffset:0;animation:paylineGlow .8s ease-in-out infinite alternate}.payline-overlay text{fill:#fff4a6;font-size:5px;font-weight:900;paint-order:stroke;stroke:#381b00;stroke-width:1.2px}.cell.payline-win{filter:brightness(1.35);box-shadow:inset 0 0 0 2px #ffe04b,0 0 8px #ffbd28;z-index:1}@keyframes paylineGlow{from{opacity:.72}to{opacity:1}}
+.payline-overlay{position:absolute;inset:clamp(6px,1.7vw,14px);width:calc(100% - 2 * clamp(6px,1.7vw,14px));height:calc(100% - 2 * clamp(6px,1.7vw,14px));z-index:8;overflow:visible;pointer-events:none}.payline-overlay path{fill:none;stroke:#ffe22e;stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 2px #ff8c00) drop-shadow(0 0 7px #fff3a0);stroke-dasharray:none;stroke-dashoffset:0;animation:paylineGlow .65s ease-in-out infinite alternate}.payline-overlay path.payline-outline{stroke:#241500;stroke-width:6.8;filter:drop-shadow(0 1px 2px #000);animation:none}.payline-overlay text{fill:#fff4a6;font-size:5px;font-weight:900;paint-order:stroke;stroke:#381b00;stroke-width:1.2px}.cell.payline-win{filter:brightness(1.5) saturate(1.2);outline:3px solid #ffe22e;outline-offset:-4px;box-shadow:inset 0 0 0 3px #fff2a1,0 0 12px 3px #ffbd28;z-index:2;position:relative}@keyframes paylineGlow{from{opacity:.72}to{opacity:1}}
 .cheese-collection{margin:14px auto 4px;padding:12px 14px 10px;max-width:560px;border:2px solid #e8bd54;border-radius:15px;background:linear-gradient(145deg,#35220c,#17100b 55%,#39230b);box-shadow:0 0 14px #f6b93655,inset 0 1px #fff4}.cheese-collection[hidden]{display:none}.cheese-heading{display:flex;justify-content:space-between;align-items:center;color:#ffe7a2;font-size:12px;font-weight:900;letter-spacing:.06em}.cheese-heading strong{font-size:17px;color:#fff2bd}.cheese-slots{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:repeat(3,1fr);gap:6px;margin-top:9px}.cheese-slot{display:grid;place-items:center;aspect-ratio:1.35;border:2px solid #8b642d;border-radius:9px;background:linear-gradient(145deg,#23180d,#100c09);color:#8b785b;font-size:clamp(20px,5vw,30px);box-shadow:inset 0 2px 7px #000}.cheese-slot.spinning{animation:cheeseCellSpin .48s linear infinite;transform-style:preserve-3d;backface-visibility:hidden;border-color:#d5a94f;color:#f5d78e;box-shadow:0 0 8px #f4c75a55,inset 0 2px 7px #000}.cheese-slot.filled{animation:cheesePop .35s ease-out!important;transform:none!important;backface-visibility:visible;}
 @keyframes cheeseCellSpin{0%{transform:perspective(180px) rotateX(0deg);filter:brightness(1)}50%{transform:perspective(180px) rotateX(180deg);filter:brightness(1.45)}100%{transform:perspective(180px) rotateX(360deg);filter:brightness(1)}}
 .cheese-slot.filled{border-color:#ffe18a;background:radial-gradient(circle at 35% 25%,#fff4bd,#f4b83c 60%,#a75b0c);color:#fff8ce;text-shadow:0 2px 3px #874500;box-shadow:0 0 9px #ffda6a,inset 0 1px 4px #fff9;animation:cheesePop .35s ease-out}.cheese-caption{text-align:center;margin-top:7px;color:#d8bd83;font-size:10px;font-weight:800;letter-spacing:.05em}.cheese-collection.jpc-ready{animation:jpcReady .65s ease-in-out infinite alternate;border-color:#fff1a1}.cheese-collection.jpc-ready .cheese-caption{color:#fff1a1;font-size:12px}@keyframes cheesePop{from{transform:scale(.72)}to{transform:scale(1)}}@keyframes jpcReady{from{box-shadow:0 0 10px #ffcf47,inset 0 1px #fff4}to{box-shadow:0 0 25px #fff0a0,0 0 42px #ffad28,inset 0 1px #fff8}}
@@ -330,8 +330,14 @@ function showPaylines(hits){
    points.push([(col+1)*20,cornerY]);
   }
   points.push([100,(hit.rows[4]+0.5)*cellH]);
+  const d=points.map((p,i)=>(i?'L':'M')+p[0]+','+p[1]).join(' ');
+  // 黒い外枠を先に描き、その上に太い黄色ラインを重ねて背景に埋もれないようにする。
+  const outline=document.createElementNS('http://www.w3.org/2000/svg','path');
+  outline.setAttribute('class','payline-outline');
+  outline.setAttribute('d',d);
+  paylineOverlay.appendChild(outline);
   const path=document.createElementNS('http://www.w3.org/2000/svg','path');
-  path.setAttribute('d',points.map((p,i)=>(i?'L':'M')+p[0]+','+p[1]).join(' '));
+  path.setAttribute('d',d);
   paylineOverlay.appendChild(path);
   hit.rows.forEach((row,col)=>reels[col].children[row]?.classList.add('payline-win'));
  });
@@ -469,6 +475,12 @@ button.addEventListener('click',async()=>{
  lastWin=0;startGoodLuckTyping();
  const freeGamesBeforeSpin=freeGames;
  const isFreeSpin=freeGames>0;
+ // 通常回転はボタン押下直後に残高表示からBETを先行減算する。
+ // サーバーの開始応答で正式残高に同期し、失敗時はrefreshBalance()で戻す。
+ const displayedBalance=Number(String(creditValue.textContent).replace(/,/g,''));
+ if(!isFreeSpin&&Number.isFinite(displayedBalance)){
+  creditValue.textContent=Math.max(0,displayedBalance-BET_AMOUNT).toLocaleString('ja-JP');
+ }
  // 出目は回転開始時にWeb側で先に生成する。
  const clientBoard=Array.from({length:5},()=>Array.from({length:3},()=>pick()));
  for(let col=0;col<5;col++){

@@ -513,6 +513,7 @@ button.addEventListener('click',async()=>{
     reel.replaceChildren();
     clientBoard[i].forEach(symbol=>{const cell=document.createElement('div');paint(cell,symbol);reel.appendChild(cell);});
     updateBowlForStoppedReel(i+1);
+    sound('stop');
     await wait(150);
    }
   })();
@@ -595,11 +596,13 @@ button.addEventListener('click',async()=>{
   );
   activeStopAnimations.push(stop);
   status.textContent=(i+1)+' / 5 リール停止中';
-  sound('stop');
   stopJobs.push(stop.finished.then(()=>{
    strip.style.transform='translateY(0px)';
-   // このレーンの停止アニメーション完了時だけ段階を進める。
-   if(!spinControl.stopRequested)updateBowlForStoppedReel(++stoppedReelCount);
+   // レーンが完全に停止した瞬間に合図音を鳴らし、牛丼の段階を進める。
+   if(!spinControl.stopRequested){
+    sound('stop');
+    updateBowlForStoppedReel(++stoppedReelCount);
+   }
   }).catch(()=>{}));
  }
  await Promise.all(stopJobs);

@@ -6662,6 +6662,7 @@ def web_videoslot_asset_from_neon(asset_key):
         return jsonify({"error": "asset_unavailable"}), 503
 
 
+@app.route("/669BCB45-CA31-4F1A-8670-5C7791F59B33.png")
 @app.route("/slot_symbols.webp")
 @app.route("/rare_chigyu.webp")
 @app.route("/chigyu.webp")

@@ -538,7 +538,7 @@ async function setFinalReel(reel,col,finalSymbols){
  const targetY=(finalSymbols.length+bufferCount)*cellHeight;
  // 画像準備が終わるまで現在のリールDOMは触らない。初期位置をセットしてから一度だけ差し替える。
  strip.style.transform='translate3d(0,-'+targetY+'px,0)';
- reel.classList.remove('spinning');
+ reel.__quickSpinAnimation?.cancel();reel.__quickSpinAnimation=null;
  reel.replaceChildren(strip);
  const animation=strip.animate([
   {transform:'translate3d(0,-'+targetY+'px,0)'},
@@ -552,6 +552,28 @@ async function stopFinalReel(reel,reelState){
  try{await reelState.animation.finished;}catch(_){}
  reelState.strip.style.transform='translate3d(0,0,0)';
  reelState.animation.cancel();
+}
+function startImmediateReelSpin(reel){
+ const source=reel.querySelector('.reel-strip')?[...reel.querySelector('.reel-strip').children].slice(0,3):[...reel.children].filter(node=>node.classList?.contains('cell')).slice(0,3);
+ if(source.length!==3)return;
+ const height=reel.clientHeight/3;
+ if(!Number.isFinite(height)||height<=0)return;
+ const strip=document.createElement('div');
+ strip.className='reel-strip quick-spin-strip';
+ Object.assign(strip.style,{position:'absolute',left:'0',right:'0',top:'0',width:'100%',display:'flex',flexDirection:'column',overflow:'visible'});
+ const cells=Array.from({length:30},(_,i)=>{
+  const cell=source[i%3].cloneNode(true);
+  cell.style.flex='0 0 '+height+'px';cell.style.width='100%';cell.style.height=height+'px';cell.style.minHeight='0';
+  return cell;
+ });
+ strip.replaceChildren(...cells);
+ strip.style.transform='translate3d(0,-'+(27*height)+'px,0)';
+ reel.__quickSpinAnimation?.cancel();
+ reel.replaceChildren(strip);
+ reel.__quickSpinAnimation=strip.animate([
+  {transform:'translate3d(0,-'+(27*height)+'px,0)'},
+  {transform:'translate3d(0,-'+(24*height)+'px,0)'}
+ ],{duration:300,easing:'linear',iterations:Infinity});
 }
 function renderIdle(){
  reels.forEach(reel=>{
@@ -581,6 +603,7 @@ button.addEventListener('click',async()=>{
  setSceneBowl(4);
  initAudio();void startBgm();sound('tap');clearPaylines();
  lastWin=0;startGoodLuckTyping();
+ reels.forEach(startImmediateReelSpin);
  const freeGamesBeforeSpin=freeGames;
  const isFreeSpin=freeGames>0;
  // 通常回転はボタン押下直後に残高表示からBETを先行減算する。

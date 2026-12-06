@@ -531,16 +531,26 @@ async function setFinalReel(reel,col,finalSymbols){
  strip.style.transform='translate3d(0,-'+targetY+'px,0)';
  reel.__quickSpinAnimation?.cancel();reel.__quickSpinAnimation=null;
  reel.replaceChildren(strip);
+ // 回転中に、このレーンで使う全画像を裏側で読み込み・デコードする。
+ const imagesReady=Promise.all([...strip.querySelectorAll('img.symbol-image')].map(image=>new Promise(resolve=>{
+  const finish=async()=>{
+   if(image.naturalWidth&&typeof image.decode==='function'){try{await image.decode();}catch(_){}}
+   resolve();
+  };
+  if(image.complete){finish();return;}
+  image.addEventListener('load',finish,{once:true});
+  image.addEventListener('error',resolve,{once:true});
+ })));
  const animation=strip.animate([
   {transform:'translate3d(0,-'+targetY+'px,0)'},
   {transform:'translate3d(0,0,0)'}
  ],{duration:1250+col*100,delay:col*80,easing:'linear',fill:'forwards'});
  if(activeFreeSpin)addLockedCheeseOverlay(reel,col);
- return {strip,animation,targetY};
+ return {strip,animation,targetY,imagesReady};
 }
 async function stopFinalReel(reel,reelState){
- // 下方向スクロールの終点は0px。先頭の確定3シンボルをそのまま保持する。
- try{await reelState.animation.finished;}catch(_){}
+ // 回転中に裏読みした画像が揃ってから停止位置を確定し、白抜けを防ぐ。
+ await Promise.all([reelState.animation.finished,reelState.imagesReady]);
  reelState.strip.style.transform='translate3d(0,0,0)';
  reelState.animation.cancel();
 }

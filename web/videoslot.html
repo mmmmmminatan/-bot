@@ -468,25 +468,6 @@ function stopFinalReel(reel,reelState,finalSymbols){
  clearInterval(reelState.timer);
  reelState.cells.forEach((cell,row)=>paint(cell,finalSymbols[row]));
 }
-function setStripResult(state,finalSymbols){}
-function queueStopTarget(state,finalSymbols){}
-async function stopFinalReel(reel,state,finalSymbols){
- // 回転画像を即停止し、サーバー確定の3マスを最前面に表示する。
- state.loop.cancel();
- state.strip.style.transform='translate3d(0,0,0)';
- let result=reel.querySelector('.reel-result');
- if(!result){
-  result=document.createElement('div');
-  result.className='reel-result';
-  reel.appendChild(result);
- }
- result.replaceChildren();
- finalSymbols.forEach(symbol=>{
-  const cell=document.createElement('div');
-  paint(cell,symbol);
-  result.appendChild(cell);
- });
-}
 function renderIdle(){
  reels.forEach(reel=>{
   reel.innerHTML='';

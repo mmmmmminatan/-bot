@@ -41,9 +41,8 @@ h1{text-align:center;font-size:clamp(25px,5vw,38px);margin:0 0 8px}.sub{text-ali
 .cell.chigyu::before,.cell.chigyu::after{content:none!important;}
 /* RARE TRIO: scatter-style oversized symbol with ornate gold frame */
 .cell.chigyu.trio-rare{overflow:visible!important;z-index:7;transform:scale(1.12);isolation:isolate;filter:drop-shadow(0 2px 4px #12051f);}
-.cell.chigyu.trio-rare .symbol-image{z-index:1;transform:scale(1.08);filter:saturate(1.15) contrast(1.06);}
-.cell.chigyu.trio-rare::before{content:"";position:absolute;inset:-3px;z-index:4;pointer-events:none;border:3px solid transparent;border-radius:5px;background:linear-gradient(145deg,#fff4a6,#d99a25 20%,#fff0a0 36%,#8c4a0b 52%,#ffe58a 70%,#b36a12 88%,#fff0a0) border-box;box-shadow:inset 0 0 0 1px #5b2c08,inset 0 0 9px #fff1a8,0 0 0 1px #4b1b08,0 0 12px #ffc84d;}
-.cell.chigyu.trio-rare::after{content:"SCATTER"!important;position:absolute;left:-7%;right:-7%;bottom:5%;z-index:5;padding:1px 0 3px;text-align:center;white-space:nowrap;font-family:Georgia,serif;font-size:clamp(10px,2.6vw,21px);font-weight:1000;font-style:italic;letter-spacing:-.04em;color:#fff4a0;-webkit-text-stroke:.65px #5b2600;text-shadow:0 2px 0 #632800,0 3px 1px #1b071c,0 0 7px #ffd34d;background:linear-gradient(180deg,#8e3c0b00,#37110dcc 22%,#1b0a26ee 80%,#8e3c0b00);pointer-events:none;}
+.cell.chigyu.trio-rare .symbol-image{position:relative;z-index:1;transform:scale(1.08);filter:saturate(1.15) contrast(1.06);}
+.cell.chigyu.trio-rare::before,.cell.chigyu.trio-rare::after{content:none!important;display:none!important;}
 .machine.near-miss .cell.chigyu{animation:nearMissPulse .42s ease-in-out 4 alternate;filter:brightness(1.28);}
 .machine.near-miss .status{color:#ffe28a;text-shadow:0 0 8px #ffbf38,0 0 18px #ff8a00;font-weight:900;}
 @keyframes nearMissPulse{from{box-shadow:inset 0 0 18px #ffdc68,0 0 10px #ffd85c,0 0 22px #b76cff;transform:scale(1)}to{box-shadow:inset 0 0 28px #fff1a5,0 0 18px #fff0a0,0 0 34px #ff9d27;transform:scale(1.035)}}
@@ -402,7 +401,7 @@ const SYMBOL_ASSETS={
  S3:'/IMG_1810.jpeg',
  S4:'/IMG_1811.jpeg',
  S5:'/IMG_1812.jpeg',
- [rareSymbol]:'/IMG_1813.jpeg',
+ [rareSymbol]:'/cheese_god.png',
  S7:'/IMG_1814.png',
  S8:'/IMG_1815.webp'
 };

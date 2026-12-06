@@ -134,7 +134,8 @@ async function render(g,animateDeal=false){const previousPhase=current?.phase; i
  const startY=playerRect.bottom-chipSize/2;
  const targetX=stackOnTop?zoneRect.left+(zoneRect.width-chipSize)/2:zoneRect.right-chipSize-2;
  const targetY=zoneRect.top+(zoneRect.height-chipSize)/2;
- for(const value of values){
+ for(let valueIndex=0;valueIndex<values.length;valueIndex++){
+  const value=values[valueIndex];
   const chip=document.createElement("span");
   chip.className="bet-chip-layer";
   chip.style.color=colors[value];
@@ -163,7 +164,7 @@ async function render(g,animateDeal=false){const previousPhase=current?.phase; i
   holder.appendChild(chip);
   chip.style.position=stackOnTop?"absolute":"relative";
   chip.style.left=stackOnTop?"0":"auto";
-  chip.style.top=stackOnTop?(-values.indexOf(value)*6)+"px":"auto";
+  chip.style.top=stackOnTop?(-valueIndex*6)+"px":"auto";
   chip.style.width=chipSize+"px";
   chip.style.height=chipSize+"px";
   chip.style.minWidth=chipSize+"px";
@@ -172,7 +173,7 @@ async function render(g,animateDeal=false){const previousPhase=current?.phase; i
   chip.style.maxHeight=chipSize+"px";
   chip.style.opacity="1";
   chip.style.transform="none";
-  chip.style.zIndex=stackOnTop?String(30+values.indexOf(value)):"auto";
+  chip.style.zIndex=stackOnTop?String(30+valueIndex):"auto";
   chip.style.transition="none";
  }
 }

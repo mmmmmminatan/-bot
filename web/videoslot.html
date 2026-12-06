@@ -484,7 +484,11 @@ function waitForReelImage(image){
  });
 }
 async function setFinalReel(reel,col,finalSymbols){
- // 最終出目を含む同一DOMの縦列を作り、その列自体を動かす。停止時に別画像へ差し替えない。
+ // 現在見えている3マスをそのまま再利用し、回転開始時に別の出目へ差し替えない。
+ const existingStrip=reel.querySelector('.reel-strip');
+ const currentCells=existingStrip
+  ? [...existingStrip.children].slice(0,3)
+  : [...reel.children].filter(node=>node.classList?.contains('cell')).slice(0,3);
  const strip=document.createElement('div');
  strip.className='reel-strip';
  strip.style.position='absolute';
@@ -499,9 +503,9 @@ async function setFinalReel(reel,col,finalSymbols){
  const cellHeight=reel.clientHeight/3;
  if(!Number.isFinite(cellHeight)||cellHeight<=0)throw new Error('リールのサイズを取得できません。');
  const bufferCount=24;
- // 最終出目を先頭に置き、後ろに回転用コマを並べる。下方向へ流れて最終出目に着地する。
+ // 進行方向の先に仮シンボルを置き、その先頭に確定出目を配置する。
  const symbols=[...finalSymbols];
- for(let i=0;i<bufferCount+6;i++)symbols.push(pickForReel(activeFreeSpin));
+ for(let i=0;i<bufferCount;i++)symbols.push(pickForReel(activeFreeSpin));
  const cells=symbols.map(symbol=>{
   const cell=document.createElement('div');
   paint(cell,symbol);
@@ -512,7 +516,15 @@ async function setFinalReel(reel,col,finalSymbols){
   cell.style.overflow='hidden';
   return cell;
  });
- strip.replaceChildren(...cells);
+ // 末尾に回転開始前の実セルを置く。開始位置で現在の出目がそのまま見える。
+ currentCells.forEach(cell=>{
+  cell.style.flex='0 0 '+cellHeight+'px';
+  cell.style.width='100%';
+  cell.style.height=cellHeight+'px';
+  cell.style.minHeight='0';
+  cell.style.overflow='hidden';
+ });
+ strip.replaceChildren(...cells,...currentCells);
  reel.replaceChildren(strip);
  const images=[...strip.querySelectorAll('img.symbol-image')];
  await Promise.all(images.map(image=>new Promise(resolve=>{
@@ -524,20 +536,19 @@ async function setFinalReel(reel,col,finalSymbols){
   image.addEventListener('load',async()=>{if(typeof image.decode==='function'){try{await image.decode();}catch(_){}}resolve();},{once:true});
   image.addEventListener('error',resolve,{once:true});
  })));
- const targetY=bufferCount*cellHeight;
- // 開始位置を下側へずらし、translateYを0へ戻すことで下方向に回転させる。
+ const targetY=(finalSymbols.length+bufferCount)*cellHeight;
+ // 現在の出目が見える位置から下方向へ流し、確定出目（先頭3マス）で止める。
  strip.style.transform='translate3d(0,-'+targetY+'px,0)';
  const animation=strip.animate([
   {transform:'translate3d(0,-'+targetY+'px,0)'},
   {transform:'translate3d(0,0,0)'}
- ],{duration:1050+col*110,delay:col*90,easing:'linear',fill:'forwards'});
+ ],{duration:1250+col*100,delay:col*80,easing:'linear',fill:'forwards'});
  if(activeFreeSpin)addLockedCheeseOverlay(reel,col);
  return {strip,animation,targetY};
 }
 async function stopFinalReel(reel,reelState){
- // 画面内にある同じシンボル列を確定位置まで進めて止める。表示レイヤーの差し替えなし。
+ // 下方向スクロールの終点は0px。先頭の確定3シンボルをそのまま保持する。
  try{await reelState.animation.finished;}catch(_){}
- // 下方向スクロールの終点は0px。ここで最終3シンボル（先頭3セル）を表示したまま固定する。
  reelState.strip.style.transform='translate3d(0,0,0)';
  reelState.animation.cancel();
 }

@@ -76,78 +76,79 @@ async function api(url,options={}){const r=await fetch(url,{credentials:"same-or
 function chipSVG(cls="chip-icon"){return '<svg class="'+cls+'" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="47" fill="currentColor"/><circle cx="50" cy="50" r="32" fill="#fff"/><circle cx="50" cy="50" r="27" fill="currentColor"/><circle cx="50" cy="50" r="23" fill="#fff"/><g fill="#fff"><path d="M42 4H58L55 17H45Z"/><path d="M42 96H58L55 83H45Z"/><path d="M4 42V58L17 55V45Z"/><path d="M96 42V58L83 55V45Z"/><path d="M15 15L27 27L18 36L8 25Z"/><path d="M85 15L73 27L82 36L92 25Z"/><path d="M15 85L27 73L18 64L8 75Z"/><path d="M85 85L73 73L82 64L92 75Z"/></g></svg>'}
 function initChips(){const vals=[5,10,50,100,500,1000],colors=["#cbd5e1","#ff304f","#168bff","#ffd21f","#d52bff","#00ff9d"];$("chipPickerPanel").insertAdjacentHTML("beforeend",vals.map((v,i)=>'<button type="button" class="chip-choice" data-value="'+v+'" style="--chip-color:'+colors[i]+'">'+chipSVG()+'<span>'+(v===1000?"1k":v)+'</span></button>').join(""));document.querySelectorAll(".chip-choice").forEach(b=>b.addEventListener("click",()=>{selectedChip=Number(b.dataset.value);document.querySelectorAll(".chip-choice").forEach(x=>x.classList.toggle("selected",x===b));$("selectedChipReadout").textContent="選択中: "+(selectedChip===1000?"1k":selectedChip)+" $";$("selectedChipValue").textContent=selectedChip===1000?"1k":selectedChip;$("selectedChipGraphic").innerHTML=chipSVG();$("selectedChip").style.setProperty("--chip-color",colors[vals.indexOf(selectedChip)]);$("chipPicker").classList.remove("open")}));document.querySelector(".chip-choice[data-value=\"10\"]")?.classList.add("selected");$("selectedChipGraphic").innerHTML=chipSVG();$("selectedChip").style.setProperty("--chip-color",colors[1]);$("selectedChip").addEventListener("click",()=>{if(current?.phase!=="playing")$("chipPicker").classList.add("open")});$("chipClose").addEventListener("click",()=>$("chipPicker").classList.remove("open"));updateBetUI()}
 function formatBetChip(n){return n>=1000?(Number.isInteger(n/1000)?(n/1000)+"k":(n/1000).toFixed(1).replace(/\.0$/,"")+"k"):String(n)}
-function updateBetUI(){ $("bet").value=betAmount;$("betTotal").textContent="BET "+betAmount.toLocaleString("ja-JP")+" $";$("betDisplay").textContent=betAmount?"$"+betAmount.toLocaleString("ja-JP"):"---";$("deal").disabled=betAmount<5||betAmount>1000000;const stack=$("betStack");stack.innerHTML="";if(betAmount>0){const colors={5:"#cbd5e1",10:"#ff304f",50:"#168bff",100:"#ffd21f",500:"#d52bff",1000:"#00ff9d"};const count=Math.min(10,Math.max(1,placedChips.length));for(let index=0;index<count;index++){const depth=count-1-index;const chip=document.createElement("span");chip.className="bet-chip-layer";chip.style.color=colors[placedChips[index]||selectedChip];chip.style.zIndex=String(20+index);const y=-index*6;chip.style.transform="translate(-50%,calc(-50% + "+y+"px))";chip.innerHTML=chipSVG()+(index===count-1?"<b>"+formatBetChip(betAmount)+"</b>":"");stack.appendChild(chip)}}}function renderShoe(g){const used=$("discardPile").querySelector(".pile-cards"),deck=$("drawPile").querySelector(".pile-cards");used.innerHTML="";deck.innerHTML="";const usedCount=Number(g.discard_count||0),deckCount=Number(g.deck_remaining??52);for(let i=0;i<Math.min(3,usedCount);i++){const el=document.createElement("i");el.className="pile-card";used.appendChild(el)}for(let i=0;i<Math.min(3,deckCount);i++){const el=document.createElement("i");el.className="pile-card";deck.appendChild(el)}const uc=document.createElement("b");uc.className="pile-count";uc.textContent=usedCount;used.appendChild(uc);const dc=document.createElement("b");dc.className="pile-count";dc.textContent=deckCount;deck.appendChild(dc)}function cardHTML(c,back=false){if(back)return '<div class="card back"></div>';const red=["♥","♦"].includes(c.suit);return '<div class="card '+(red?'red ':'')+(c.rank==="10"?'ten':'')+'"><div class="face"><span class="rank">'+c.rank+'</span><span class="suit">'+c.suit+'</span><span></span><span></span><span class="rank">'+c.rank+'</span><span class="suit">'+c.suit+'</span></div></div>'}
-async function render(g,animateDeal=false){const previousPhase=current?.phase; if(animateDeal){$("playerCards").innerHTML="";$("dealerCards").innerHTML="";$("playerTotal").textContent="";$("dealerTotal").textContent="";}const oldPlayerCount=$("playerCards").children.length,oldDealerCount=$("dealerCards").children.length;current=g;betAmount=Number(g.bet)||0;updateBetUI();renderShoe(g);if(g.player_hands&&g.player_hands.length>1){$("playerCards").innerHTML="<div class=\"split-hands\">"+g.player_hands.map((hand,i)=>"<div class=\"split-hand "+(i===(g.active_hand||0)&&g.phase==="playing"?"active":"")+"\"><small>HAND "+(i+1)+" · $"+Number(g.hand_bets?.[i]||0).toLocaleString("ja-JP")+"</small><div class=\"cards\">"+hand.map(c=>cardHTML(c,false)).join("")+"</div></div>").join("")+"</div>";$("playerTotal").textContent="· "+g.player_hands.map((h,i)=>"H"+(i+1)+":"+h.reduce((t,c)=>t+(c.rank==="A"?11:["K","Q","J"].includes(c.rank)?10:Number(c.rank)),0)).join(" / ");}else $("playerTotal").textContent="· "+(animateDeal?dealerShownTotal(g.player.slice(0,oldPlayerCount)):g.player_total);$("dealerTotal").textContent=g.dealer_hidden?"· "+dealerShownTotal(g.dealer.slice(0,1)):"· "+((animateDeal&&previousPhase==="playing"&&oldDealerCount>=2)?dealerShownTotal(g.dealer.slice(0,1)):g.dealer_total);$("balance").textContent=Number(g.balance).toLocaleString("ja-JP");$("betDisplay").textContent=Number(g.bet).toLocaleString("ja-JP");const finalStatus=g.message+(g.result?" · "+({win:"WIN",blackjack:"BLACKJACK",push:"PUSH",lose:"LOSE"}[g.result.outcome]||"")+" / 払戻 $"+Number(g.result.payout).toLocaleString("ja-JP"):"");$("status").textContent=(g.phase!=="playing"&&animateDeal)?"ディーラーのカードを確認中…":finalStatus;$("winBanner").hidden=true;const playing=g.phase==="playing";$("selectedChip").hidden=true;$("dealerHand").hidden=false;$("playerHand").hidden=false;$("betZone").hidden=false;$("selectedChip").hidden=true;$("setup").hidden=playing;$("chipPicker").hidden=playing;$("betZone").classList.toggle("locked",playing);$("actions").hidden=true;$("again").hidden=playing;$("double").disabled=!playing||g.player.length!==2;$("split").disabled=!playing||!g.player_hands||g.player_hands.length!==1||g.player.length!==2||g.player[0].rank!==g.player[1].rank;if(animateDeal){dealing=true;$("deal").disabled=true;const sequence=[["player",0],["dealer",0],["player",1],["dealer",1]];for(const [hand,index] of sequence){const c=hand==="dealer"?g.dealer[index]:g.player[index];if(!c)continue;await animateHandDeal(hand==="dealer"?"dealerCards":"playerCards",c,hand==="dealer"&&index===1);appendDealtCard(hand,c,hand==="dealer"&&index===1);if(hand==="player")$("playerTotal").textContent="· "+dealerShownTotal(g.player.slice(0,index+1));else if(index===0)$("dealerTotal").textContent="· "+dealerShownTotal(g.dealer.slice(0,1));await new Promise(resolve=>setTimeout(resolve,380));}if(!g.dealer_hidden){const hiddenCard=$("dealerCards").children[1];if(hiddenCard){hiddenCard.outerHTML=cardHTML(g.dealer[1],false);const revealed=$("dealerCards").children[1];revealed.classList.add("flipping");await new Promise(resolve=>setTimeout(resolve,520));$("dealerTotal").textContent="· "+dealerShownTotal(g.dealer.slice(0,2));}}dealing=false;$("deal").disabled=false;$("status").textContent=finalStatus;}else{dealing=true;if(!g.player_hands||g.player_hands.length===1){for(let i=oldPlayerCount;i<g.player.length;i++){await animateHandDeal("playerCards",g.player[i],false);appendDealtCard("player",g.player[i],false);$("playerTotal").textContent="· "+dealerShownTotal(g.player.slice(0,i+1));await new Promise(resolve=>setTimeout(resolve,360));}}if(!g.dealer_hidden&&oldDealerCount>=2){const hiddenCard=$("dealerCards").children[1];if(hiddenCard&&hiddenCard.classList.contains("back")){await new Promise(resolve=>setTimeout(resolve,250));hiddenCard.classList.remove("back");hiddenCard.outerHTML=cardHTML(g.dealer[1],false);const revealed=$("dealerCards").children[1];revealed.classList.add("flipping");await new Promise(resolve=>setTimeout(resolve,500));$("dealerTotal").textContent="· "+dealerShownTotal(g.dealer.slice(0,2));}}for(let i=oldDealerCount;i<g.dealer.length;i++){const keepBack=!!g.dealer_hidden&&i===1;await animateHandDeal("dealerCards",g.dealer[i],keepBack);appendDealtCard("dealer",g.dealer[i],keepBack);if(!keepBack)$("dealerTotal").textContent="· "+dealerShownTotal(g.dealer.slice(0,i+1));await new Promise(resolve=>setTimeout(resolve,520));}dealing=false;}if(g.player_hands&&g.player_hands.length>1){$("playerCards").innerHTML="<div class=\"split-hands\">"+g.player_hands.map((hand,i)=>"<div class=\"split-hand "+(i===(g.active_hand||0)&&g.phase==="playing"?"active":"")+"\"><small>HAND "+(i+1)+" · $"+Number(g.hand_bets?.[i]||0).toLocaleString("ja-JP")+"</small><div class=\"cards\">"+hand.map(c=>cardHTML(c,false)).join("")+"</div></div>").join("")+"</div>";}if(!playing&&previousPhase==="playing"&&g.result){await collectCardsToUsedPile();renderShoe(g);if(["win","blackjack","push"].includes(g.result.outcome)){await animatePayoutToPlayer(g.result.payout);}else{await animateLossChips();$("betStack").innerHTML="";}}$("actions").hidden=!playing;if(!playing&&g.result?.outcome==="win"||!playing&&g.result?.outcome==="blackjack"){$("winAmount").textContent="$"+Number(g.result.payout).toLocaleString("ja-JP");$("winBanner").hidden=false;}document.querySelectorAll("#actions button").forEach(b=>b.disabled=!playing);$("double").disabled=!playing||g.player.length!==2;}async function animatePayoutToPlayer(amount){
- const zone=$("betZone"),player=$("playerCards"),betStack=$("betStack");
- if(!zone||!player||!betStack)return;
- const zoneRect=zone.getBoundingClientRect(),playerRect=player.getBoundingClientRect();
+function updateBetUI(){ $("bet").value=betAmount;$("betTotal").textContent="BET "+betAmount.toLocaleString("ja-JP")+" $";$("betDisplay").textContent=betAmount?"$"+betAmount.toLocaleString("ja-JP"):"---";$("deal").disabled=betAmount<5||betAmount>1000000;const stack=$("betStack");stack.innerHTML="";if(betAmount>0){const colors={5:"#cbd5e1",10:"#ff304f",50:"#168bff",100:"#ffd21f",500:"#d52bff",1000:"#00ff9d"};const count=Math.max(1,placedChips.length);for(let index=0;index<count;index++){const depth=count-1-index;const chip=document.createElement("span");chip.className="bet-chip-layer";chip.style.color=colors[placedChips[index]||selectedChip];chip.style.zIndex=String(20+index);const y=-index*6;chip.style.transform="translate(-50%,calc(-50% + "+y+"px))";chip.innerHTML=chipSVG()+(index===count-1?"<b>"+formatBetChip(betAmount)+"</b>":"");stack.appendChild(chip)}}}function renderShoe(g){const used=$("discardPile").querySelector(".pile-cards"),deck=$("drawPile").querySelector(".pile-cards");used.innerHTML="";deck.innerHTML="";const usedCount=Number(g.discard_count||0),deckCount=Number(g.deck_remaining??52);for(let i=0;i<Math.min(3,usedCount);i++){const el=document.createElement("i");el.className="pile-card";used.appendChild(el)}for(let i=0;i<Math.min(3,deckCount);i++){const el=document.createElement("i");el.className="pile-card";deck.appendChild(el)}const uc=document.createElement("b");uc.className="pile-count";uc.textContent=usedCount;used.appendChild(uc);const dc=document.createElement("b");dc.className="pile-count";dc.textContent=deckCount;deck.appendChild(dc)}function cardHTML(c,back=false){if(back)return '<div class="card back"></div>';const red=["♥","♦"].includes(c.suit);return '<div class="card '+(red?'red ':'')+(c.rank==="10"?'ten':'')+'"><div class="face"><span class="rank">'+c.rank+'</span><span class="suit">'+c.suit+'</span><span></span><span></span><span class="rank">'+c.rank+'</span><span class="suit">'+c.suit+'</span></div></div>'}
+async function render(g,animateDeal=false){const previousPhase=current?.phase; if(animateDeal){$("playerCards").innerHTML="";$("dealerCards").innerHTML="";$("playerTotal").textContent="";$("dealerTotal").textContent="";}const oldPlayerCount=$("playerCards").children.length,oldDealerCount=$("dealerCards").children.length;current=g;betAmount=Number(g.bet)||0;updateBetUI();renderShoe(g);if(g.player_hands&&g.player_hands.length>1){$("playerCards").innerHTML="<div class=\"split-hands\">"+g.player_hands.map((hand,i)=>"<div class=\"split-hand "+(i===(g.active_hand||0)&&g.phase==="playing"?"active":"")+"\"><small>HAND "+(i+1)+" · $"+Number(g.hand_bets?.[i]||0).toLocaleString("ja-JP")+"</small><div class=\"cards\">"+hand.map(c=>cardHTML(c,false)).join("")+"</div></div>").join("")+"</div>";$("playerTotal").textContent="· "+g.player_hands.map((h,i)=>"H"+(i+1)+":"+h.reduce((t,c)=>t+(c.rank==="A"?11:["K","Q","J"].includes(c.rank)?10:Number(c.rank)),0)).join(" / ");}else $("playerTotal").textContent="· "+(animateDeal?dealerShownTotal(g.player.slice(0,oldPlayerCount)):g.player_total);$("dealerTotal").textContent=g.dealer_hidden?"· "+dealerShownTotal(g.dealer.slice(0,1)):"· "+((animateDeal&&previousPhase==="playing"&&oldDealerCount>=2)?dealerShownTotal(g.dealer.slice(0,1)):g.dealer_total);$("balance").textContent=Number(g.balance).toLocaleString("ja-JP");$("betDisplay").textContent=Number(g.bet).toLocaleString("ja-JP");const finalStatus=g.message+(g.result?" · "+({win:"WIN",blackjack:"BLACKJACK",push:"PUSH",lose:"LOSE"}[g.result.outcome]||"")+" / 払戻 $"+Number(g.result.payout).toLocaleString("ja-JP"):"");$("status").textContent=(g.phase!=="playing"&&animateDeal)?"ディーラーのカードを確認中…":finalStatus;$("winBanner").hidden=true;const playing=g.phase==="playing";$("selectedChip").hidden=true;$("dealerHand").hidden=false;$("playerHand").hidden=false;$("betZone").hidden=false;$("selectedChip").hidden=true;$("setup").hidden=playing;$("chipPicker").hidden=playing;$("betZone").classList.toggle("locked",playing);$("actions").hidden=true;$("again").hidden=playing;$("double").disabled=!playing||g.player.length!==2;$("split").disabled=!playing||!g.player_hands||g.player_hands.length!==1||g.player.length!==2||g.player[0].rank!==g.player[1].rank;if(animateDeal){dealing=true;$("deal").disabled=true;const sequence=[["player",0],["dealer",0],["player",1],["dealer",1]];for(const [hand,index] of sequence){const c=hand==="dealer"?g.dealer[index]:g.player[index];if(!c)continue;await animateHandDeal(hand==="dealer"?"dealerCards":"playerCards",c,hand==="dealer"&&index===1);appendDealtCard(hand,c,hand==="dealer"&&index===1);if(hand==="player")$("playerTotal").textContent="· "+dealerShownTotal(g.player.slice(0,index+1));else if(index===0)$("dealerTotal").textContent="· "+dealerShownTotal(g.dealer.slice(0,1));await new Promise(resolve=>setTimeout(resolve,380));}if(!g.dealer_hidden){const hiddenCard=$("dealerCards").children[1];if(hiddenCard){hiddenCard.outerHTML=cardHTML(g.dealer[1],false);const revealed=$("dealerCards").children[1];revealed.classList.add("flipping");await new Promise(resolve=>setTimeout(resolve,520));$("dealerTotal").textContent="· "+dealerShownTotal(g.dealer.slice(0,2));}}dealing=false;$("deal").disabled=false;$("status").textContent=finalStatus;}else{dealing=true;if(!g.player_hands||g.player_hands.length===1){for(let i=oldPlayerCount;i<g.player.length;i++){await animateHandDeal("playerCards",g.player[i],false);appendDealtCard("player",g.player[i],false);$("playerTotal").textContent="· "+dealerShownTotal(g.player.slice(0,i+1));await new Promise(resolve=>setTimeout(resolve,360));}}if(!g.dealer_hidden&&oldDealerCount>=2){const hiddenCard=$("dealerCards").children[1];if(hiddenCard&&hiddenCard.classList.contains("back")){await new Promise(resolve=>setTimeout(resolve,250));hiddenCard.classList.remove("back");hiddenCard.outerHTML=cardHTML(g.dealer[1],false);const revealed=$("dealerCards").children[1];revealed.classList.add("flipping");await new Promise(resolve=>setTimeout(resolve,500));$("dealerTotal").textContent="· "+dealerShownTotal(g.dealer.slice(0,2));}}for(let i=oldDealerCount;i<g.dealer.length;i++){const keepBack=!!g.dealer_hidden&&i===1;await animateHandDeal("dealerCards",g.dealer[i],keepBack);appendDealtCard("dealer",g.dealer[i],keepBack);if(!keepBack)$("dealerTotal").textContent="· "+dealerShownTotal(g.dealer.slice(0,i+1));await new Promise(resolve=>setTimeout(resolve,520));}dealing=false;}if(g.player_hands&&g.player_hands.length>1){$("playerCards").innerHTML="<div class=\"split-hands\">"+g.player_hands.map((hand,i)=>"<div class=\"split-hand "+(i===(g.active_hand||0)&&g.phase==="playing"?"active":"")+"\"><small>HAND "+(i+1)+" · $"+Number(g.hand_bets?.[i]||0).toLocaleString("ja-JP")+"</small><div class=\"cards\">"+hand.map(c=>cardHTML(c,false)).join("")+"</div></div>").join("")+"</div>";}if(!playing&&previousPhase==="playing"&&g.result){await collectCardsToUsedPile();renderShoe(g);if(["win","blackjack","push"].includes(g.result.outcome)){await animatePayoutToPlayer(g.result.payout);}else{await animateLossChips();$("betStack").innerHTML="";}}$("actions").hidden=!playing;if(!playing&&g.result?.outcome==="win"||!playing&&g.result?.outcome==="blackjack"){$("winAmount").textContent="$"+Number(g.result.payout).toLocaleString("ja-JP");$("winBanner").hidden=false;}document.querySelectorAll("#actions button").forEach(b=>b.disabled=!playing);$("double").disabled=!playing||g.player.length!==2;}function playChipReturnSound(){
+ try{
+  const Ctx=window.AudioContext||window.webkitAudioContext;
+  if(!Ctx)return;
+  const ctx=window.__bjChipAudio||(window.__bjChipAudio=new Ctx());
+  if(ctx.state==="suspended")ctx.resume();
+  const now=ctx.currentTime;
+  const osc=ctx.createOscillator(),gain=ctx.createGain();
+  osc.type="triangle";
+  osc.frequency.setValueAtTime(1150+Math.random()*260,now);
+  osc.frequency.exponentialRampToValueAtTime(620,now+.075);
+  gain.gain.setValueAtTime(.0001,now);
+  gain.gain.exponentialRampToValueAtTime(.075,now+.006);
+  gain.gain.exponentialRampToValueAtTime(.0001,now+.09);
+  osc.connect(gain);gain.connect(ctx.destination);
+  osc.start(now);osc.stop(now+.095);
+ }catch(e){}
+}
+async function animatePayoutToPlayer(amount){
+ const zone=$("betZone"),player=$("playerCards"),stack=$("betStack");
+ if(!zone||!player||!stack)return;
  const payout=Math.max(0,Number(amount)||0);
  const originalBet=Math.max(0,Number(current?.bet||betAmount)||0);
  const profit=Math.max(0,payout-originalBet);
- let holder=$("playerPayoutStack");
- if(!holder){holder=document.createElement("div");holder.id="playerPayoutStack";holder.className="player-payout-stack";zone.appendChild(holder);}
- holder.replaceChildren();
  if(!profit)return;
  const colors={5:"#cbd5e1",10:"#ff304f",50:"#168bff",100:"#ffd21f",500:"#d52bff",1000:"#00ff9d"};
- const values=[];
+ const returned=[];
  let rest=profit;
- while(rest>=1000){values.push(1000);rest-=1000;}
- for(const denomination of [500,100,50,10,5])while(rest>=denomination){values.push(denomination);rest-=denomination;}
- const chipSize=56,offset=6;
- const originalChips=[...betStack.querySelectorAll(".bet-chip-layer")];
- const stackOnTop=originalChips.length>=1&&originalChips.length<=5;
- const betStackRect=betStack.getBoundingClientRect();
- betStack.style.position="absolute";
- betStack.style.left="8px";
- betStack.style.top="50%";
- betStack.style.width="72px";
- betStack.style.height="76px";
- betStack.style.transform="translateY(-50%)";
- if(stackOnTop){
-  if(!placedChips.length)placedChips.push(originalBet);
-  const pileCount=Math.ceil(values.length/5);
-  holder.style.cssText="position:absolute;left:"+(betStackRect.right-zoneRect.left+4)+"px;top:"+(betStackRect.top-zoneRect.top+10)+"px;width:"+(pileCount*chipSize)+"px;height:56px;overflow:visible;pointer-events:none;background:transparent;border:0;padding:0;z-index:8";
-  for(let i=0;i<values.length;i++){
-   const value=values[i],pile=Math.floor(i/5),depth=i%5;
-   const chip=document.createElement("span");
-   chip.className="bet-chip-layer";
-   chip.style.color=colors[value];
-   chip.style.position="fixed";
-   chip.style.left=(playerRect.left+playerRect.width/2-chipSize/2)+"px";
-   chip.style.top=(playerRect.bottom-chipSize/2)+"px";
-   chip.style.width=chipSize+"px";chip.style.height=chipSize+"px";
-   chip.style.minWidth=chipSize+"px";chip.style.minHeight=chipSize+"px";
-   chip.style.maxWidth=chipSize+"px";chip.style.maxHeight=chipSize+"px";
-   chip.style.opacity="0";chip.style.transform="none";chip.style.zIndex="1001";
-   chip.style.transition="left .32s cubic-bezier(.2,.7,.2,1),top .32s cubic-bezier(.2,.7,.2,1),opacity .12s ease";
-   chip.innerHTML=chipSVG()+"<b>"+formatBetChip(value)+"</b>";
-   document.body.appendChild(chip);
-   const targetX=zoneRect.left+(betStackRect.right-zoneRect.left+4)+pile*chipSize;
-   const targetY=zoneRect.top+(betStackRect.top-zoneRect.top+10)-depth*offset;
-   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>{
-    chip.style.opacity="1";chip.style.left=targetX+"px";chip.style.top=targetY+"px";resolve();
-   })));
-   await new Promise(resolve=>setTimeout(resolve,330));
-   holder.appendChild(chip);
-   chip.style.position="absolute";chip.style.left=(pile*chipSize)+"px";chip.style.top=(-depth*offset)+"px";
-   chip.style.width=chipSize+"px";chip.style.height=chipSize+"px";
-   chip.style.minWidth=chipSize+"px";chip.style.minHeight=chipSize+"px";
-   chip.style.maxWidth=chipSize+"px";chip.style.maxHeight=chipSize+"px";
-   chip.style.opacity="1";chip.style.transform="none";chip.style.zIndex=String(30+depth);chip.style.transition="none";
-  }
-  betAmount=payout;updateBetUI();
-  $("betDisplay").textContent="$"+payout.toLocaleString("ja-JP");
-  $("betTotal").textContent="BET "+payout.toLocaleString("ja-JP")+" $";
-  return;
+ while(rest>=1000){returned.push(1000);rest-=1000;}
+ for(const denomination of [500,100,50,10,5]){
+  while(rest>=denomination){returned.push(denomination);rest-=denomination;}
  }
- betStack.style.position="absolute";betStack.style.left="2px";betStack.style.top="50%";betStack.style.width="56px";betStack.style.height="76px";betStack.style.transform="translateY(-50%)";
- originalChips.forEach(chip=>{chip.style.width=chipSize+"px";chip.style.height=chipSize+"px";chip.style.transform=chip.style.transform.replace(/ scale\([^)]*\)/,"");});
- holder.style.position="absolute";holder.style.left="2px";holder.style.top="50%";holder.style.width="56px";holder.style.maxWidth="56px";holder.style.maxHeight="94px";holder.style.overflowY="auto";holder.style.overflowX="hidden";holder.style.display="flex";holder.style.flexDirection="column";holder.style.alignItems="center";holder.style.gap="2px";holder.style.padding="0";holder.style.background="transparent";holder.style.border="0";holder.style.transform="translateY(-50%)";
- for(let i=0;i<values.length;i++){
-  const value=values[i],chip=document.createElement("span");
-  chip.className="bet-chip-layer";chip.style.color=colors[value];chip.style.position="fixed";chip.style.left=(playerRect.left+playerRect.width/2-chipSize/2)+"px";chip.style.top=(playerRect.bottom-chipSize/2)+"px";chip.style.width=chipSize+"px";chip.style.height=chipSize+"px";chip.style.minWidth=chipSize+"px";chip.style.minHeight=chipSize+"px";chip.style.maxWidth=chipSize+"px";chip.style.maxHeight=chipSize+"px";chip.style.opacity="0";chip.style.transform="none";chip.style.zIndex="1001";chip.style.transition="left .32s cubic-bezier(.2,.7,.2,1),top .32s cubic-bezier(.2,.7,.2,1),opacity .12s ease";chip.innerHTML=chipSVG()+"<b>"+formatBetChip(value)+"</b>";document.body.appendChild(chip);
-  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>{chip.style.opacity="1";chip.style.left=(zoneRect.left+2)+"px";chip.style.top=(zoneRect.top+zoneRect.height/2-chipSize/2)+"px";resolve();})));
-  await new Promise(resolve=>setTimeout(resolve,330));holder.appendChild(chip);chip.style.position="relative";chip.style.left="auto";chip.style.top="auto";chip.style.width=chipSize+"px";chip.style.height=chipSize+"px";chip.style.minWidth=chipSize+"px";chip.style.minHeight=chipSize+"px";chip.style.maxWidth=chipSize+"px";chip.style.maxHeight=chipSize+"px";chip.style.opacity="1";chip.style.transform="none";chip.style.transition="none";
+ if(!placedChips.length)placedChips=[originalBet];
+ const oldCount=placedChips.length;
+ placedChips.push(...returned);
+ betAmount=payout;
+ updateBetUI();
+ $("betDisplay").textContent="$"+payout.toLocaleString("ja-JP");
+ $("betTotal").textContent="BET "+payout.toLocaleString("ja-JP")+" $";
+ const playerRect=player.getBoundingClientRect();
+ const startX=playerRect.left+playerRect.width/2-28;
+ const startY=playerRect.bottom-28;
+ const newChips=[...stack.querySelectorAll(".bet-chip-layer")].slice(oldCount);
+ for(let i=0;i<newChips.length;i++){
+  const target=newChips[i];
+  const targetRect=target.getBoundingClientRect();
+  const value=returned[i]||1000;
+  target.style.opacity="0";
+  const flying=document.createElement("span");
+  flying.className="bet-chip-layer";
+  flying.style.position="fixed";
+  flying.style.left=startX+"px";flying.style.top=startY+"px";
+  flying.style.width="56px";flying.style.height="56px";
+  flying.style.minWidth="56px";flying.style.minHeight="56px";
+  flying.style.maxWidth="56px";flying.style.maxHeight="56px";
+  flying.style.color=colors[value]||"#00ff9d";
+  flying.style.zIndex="2000";flying.style.opacity="0";
+  flying.style.transform="none";
+  flying.style.transition="left .3s cubic-bezier(.2,.7,.2,1),top .3s cubic-bezier(.2,.7,.2,1),opacity .08s ease";
+  flying.innerHTML=chipSVG()+"<b>"+formatBetChip(value)+"</b>";
+  document.body.appendChild(flying);
+  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>{
+   flying.style.opacity="1";
+   flying.style.left=(targetRect.left)+"px";
+   flying.style.top=(targetRect.top)+"px";
+   resolve();
+  })));
+  playChipReturnSound();
+  await new Promise(resolve=>setTimeout(resolve,305));
+  flying.remove();
+  target.style.opacity="1";
+  await new Promise(resolve=>setTimeout(resolve,45));
  }
 }
 function animatePayout(amount){const from=$("betZone").getBoundingClientRect(),to=$("playerCards").getBoundingClientRect();const el=document.createElement("div");el.className="payout-fly";el.style.left=(from.left+from.width/2-29)+"px";el.style.top=(from.top+from.height/2-29)+"px";el.style.setProperty("--dx",(to.left+to.width/2-from.left-from.width/2)+"px");el.style.setProperty("--dy",(to.top+to.height/2-from.top-from.height/2)+"px");el.innerHTML=chipSVG()+"<b>"+formatBetChip(Number(amount)||0)+"</b>";document.body.appendChild(el);el.addEventListener("animationend",()=>el.remove(),{once:true});}async function animateLossChips(){const stack=$("betStack"),chips=[...stack.querySelectorAll(".bet-chip-layer")];for(const chip of chips){chip.style.transition="opacity .16s ease,transform .16s ease";chip.style.opacity="0";chip.style.transform="translate(-50%,-50%) scale(.7)";await new Promise(resolve=>setTimeout(resolve,100));}}async function animateBetChips(){const stack=$("betStack"),chips=[...stack.querySelectorAll(".bet-chip-layer")];if(!chips.length)return;for(const chip of chips){chip.style.transition="opacity .1s ease, transform .1s ease";chip.style.opacity="0";chip.style.transform="translate(-50%,-50%) scale(.82)";await new Promise(resolve=>setTimeout(resolve,100));}stack.innerHTML="";}

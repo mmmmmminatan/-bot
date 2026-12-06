@@ -6097,8 +6097,8 @@ def web_videoslot_start():
         stake = int(payload.get("stake", 0))
     except (TypeError, ValueError, OverflowError):
         return jsonify({"error": "invalid_stake"}), 400
-    if stake != 250:
-        return jsonify({"error": "invalid_stake", "message": "現在のBETは250 score固定です。"}), 400
+    if stake < 5 or stake > 1000000:
+        return jsonify({"error": "invalid_stake", "message": "BETは5〜1,000,000 SCOREの範囲で指定してね。"}), 400
     is_free_spin = payload.get("free_spin") is True
     user_id = str(user["id"])
     symbols = ["S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8"]

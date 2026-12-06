@@ -96,23 +96,30 @@ async function render(g,animateDeal=false){const previousPhase=current?.phase; i
   while(rest>=denomination){values.push(denomination);rest-=denomination;}
  }
  const chipSize=56,gap=2;
- const stackOnTop=values.length<=3;
  const originalChips=[...betStack.querySelectorAll(".bet-chip-layer")];
- betStack.style.position="absolute";
- betStack.style.left="2px";
- betStack.style.top="50%";
- betStack.style.width="56px";
- betStack.style.height="76px";
- betStack.style.transform="translateY(-50%)";
- originalChips.forEach(chip=>{
-  chip.style.width=chipSize+"px";
-  chip.style.height=chipSize+"px";
-  chip.style.transform=chip.style.transform.replace(/ scale\([^)]*\)/,"");
- });
+ const stackOnTop=originalChips.length>=1&&originalChips.length<=5;
+ const betStackRect=betStack.getBoundingClientRect();
+ if(!stackOnTop){
+  betStack.style.position="absolute";
+  betStack.style.left="2px";
+  betStack.style.top="50%";
+  betStack.style.width="56px";
+  betStack.style.height="76px";
+  betStack.style.transform="translateY(-50%)";
+  originalChips.forEach(chip=>{
+   chip.style.width=chipSize+"px";
+   chip.style.height=chipSize+"px";
+   chip.style.transform=chip.style.transform.replace(/ scale\([^)]*\)/,"");
+  });
+ }
  holder.style.position="absolute";
- holder.style.right=stackOnTop?"auto":"2px";
- holder.style.left=stackOnTop?"50%":"auto";
- holder.style.top="50%";
+ holder.style.right="auto";
+ holder.style.left=stackOnTop
+  ?(betStackRect.left-zoneRect.left+(betStackRect.width-chipSize)/2)+"px"
+  :"2px";
+ holder.style.top=stackOnTop
+  ?(betStackRect.top-zoneRect.top+(betStackRect.height-chipSize)/2)+"px"
+  :"50%";
  holder.style.bottom="auto";
  holder.style.width="56px";
  holder.style.maxWidth="56px";
@@ -129,7 +136,7 @@ async function render(g,animateDeal=false){const previousPhase=current?.phase; i
  holder.style.background="transparent";
  holder.style.border="0";
  holder.style.borderRadius="0";
- holder.style.transform=stackOnTop?"translate(-50%,-50%)":"translateY(-50%)";
+ holder.style.transform=stackOnTop?"none":"translateY(-50%)";
  const startX=playerRect.left+playerRect.width/2-chipSize/2;
  const startY=playerRect.bottom-chipSize/2;
  const targetX=stackOnTop?zoneRect.left+(zoneRect.width-chipSize)/2:zoneRect.right-chipSize-2;

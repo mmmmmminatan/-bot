@@ -182,6 +182,35 @@ async function collectCardsToUsedPile(){const used=$("discardPile").getBoundingC
 function dealerShownTotal(cards){let total=0,aces=0;for(const card of cards||[]){const rank=card?.rank;let v=rank==="A"?11:["K","Q","J"].includes(rank)?10:Number(rank)||0;total+=v;if(rank==="A")aces++;}while(total>21&&aces>0){total-=10;aces--;}return total}function handDealEnabled(){try{return localStorage.getItem("bj_hand_deal")!=="off"}catch(e){return true}}async function animateHandDeal(targetId,c,back){if(!handDealEnabled())return;const table=document.querySelector(".table"),source=$("drawPile"),target=$(targetId),tr=table.getBoundingClientRect(),sr=source.getBoundingClientRect(),r=target.getBoundingClientRect(),hand=document.createElement("div");hand.className="deal-hand-emoji";hand.innerHTML='<span class="hand-glyph">🫱</span><div class="held-card">'+cardHTML(null,true)+'</div>';hand.style.left=(sr.left+sr.width*.25-tr.left)+"px";hand.style.top=(sr.top+sr.height*.65-tr.top)+"px";table.appendChild(hand);await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));hand.style.left=(r.left+r.width/2-tr.left)+"px";hand.style.top=(r.top+r.height/2-tr.top)+"px";await new Promise(resolve=>setTimeout(resolve,500));const holder=hand.querySelector(".held-card");if(holder){holder.innerHTML=cardHTML(c,back);await new Promise(resolve=>setTimeout(resolve,back?120:420));}hand.style.opacity="0";await new Promise(resolve=>setTimeout(resolve,180));hand.remove()}function appendDealtCard(hand,c,back){const node=document.createElement("div");node.innerHTML=cardHTML(c,back);const card=node.firstElementChild;card.classList.add("dealing");$(hand==="dealer"?"dealerCards":"playerCards").appendChild(card);}
 async function start(){if(dealing||current?.phase==="playing")return;if(betAmount<5){$("status").textContent="先にBETを置いてね";return}const bet=betAmount;$("deal").disabled=true;$("playerCards").innerHTML="";$("dealerCards").innerHTML="";$("playerTotal").textContent="";$("dealerTotal").textContent="";try{const game=await api("/api/blackjack/start",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":csrfToken},body:JSON.stringify({bet})});await render(game,true)}catch(e){$("status").textContent=e.message}finally{$("deal").disabled=false}}
 async function act(action){if(dealing||current?.phase!=="playing")return;dealing=true;const buttons=[...document.querySelectorAll("#actions button")];buttons.forEach(b=>b.disabled=true);try{const game=await api("/api/blackjack/action",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":csrfToken},body:JSON.stringify({action})});dealing=false;await render(game); }catch(e){dealing=false;$("status").textContent=e.message;buttons.forEach(b=>b.disabled=false)}}
-async function init(){try{const me=await api("/api/me");if(!me.authenticated){location.href="/login";return}csrfToken=me.csrf_token||"";$("balance").textContent=Number(me.balance||0).toLocaleString("ja-JP");const g=await api("/api/blackjack/state");render(g)}catch(e){$("dealerHand").hidden=true;$("playerHand").hidden=true;$("betZone").hidden=false;$("selectedChip").hidden=false;$("chipPicker").hidden=true;$("status").textContent="チップを選んでから、BET SPACEをタップしてね";if(e.message!=="no_game")$("status").textContent=e.message}}
+function resetBlackjackView(balance){
+ current=null;dealing=false;betAmount=0;placedChips=[];
+ $("balance").textContent=Number(balance||0).toLocaleString("ja-JP");
+ $("bet").value=0;$("betDisplay").textContent="---";$("betTotal").textContent="BET 0 $";
+ $("dealerCards").innerHTML="";$("playerCards").innerHTML="";
+ $("dealerTotal").textContent="";$("playerTotal").textContent="";
+ $("betStack").innerHTML="";$("playerPayoutStack")?.remove();
+ $("winBanner").hidden=true;$("winAmount").textContent="";
+ $("dealerHand").hidden=true;$("playerHand").hidden=true;
+ $("actions").hidden=true;$("again").hidden=true;
+ $("betZone").hidden=false;$("betZone").classList.remove("locked");
+ $("selectedChip").hidden=false;$("chipPicker").hidden=true;
+ $("setup").hidden=false;$("deal").disabled=true;
+ $("status").textContent="チップを選んでから、BET SPACEをタップしてね";
+ updateBetUI();
+}
+async function init(){try{
+ const me=await api("/api/me");
+ if(!me.authenticated){location.href="/login";return}
+ csrfToken=me.csrf_token||"";
+ $("balance").textContent=Number(me.balance||0).toLocaleString("ja-JP");
+ try{
+  const g=await api("/api/blackjack/state");
+  if(g&&g.phase==="playing"){render(g);return;}
+ }catch(e){if(e.message!=="no_game")throw e;}
+ resetBlackjackView(me.balance);
+}catch(e){
+ resetBlackjackView(0);
+ if(e.message!=="no_game")$("status").textContent=e.message;
+}}
 $("bjSettingsOpen").addEventListener("click",()=> $("bjSettingsPanel").classList.add("open"));$("bjSettingsClose").addEventListener("click",()=> $("bjSettingsPanel").classList.remove("open"));$("bjSettingsPanel").addEventListener("click",e=>{if(e.target.id==="bjSettingsPanel")e.currentTarget.classList.remove("open")});$("handDealToggle").checked=handDealEnabled();$("handDealToggle").addEventListener("change",e=>{try{localStorage.setItem("bj_hand_deal",e.target.checked?"on":"off")}catch(err){}});$("deal").addEventListener("click",start);$("betZone").addEventListener("click",()=>{if(current?.phase==="playing")return;if(betAmount+selectedChip>1000000){$("status").textContent="BET上限は$1,000,000だよ";return}betAmount+=selectedChip;placedChips.push(selectedChip);updateBetUI()});$("clearBet").addEventListener("click",()=>{if(current?.phase==="playing")return;betAmount=0;placedChips=[];updateBetUI()});$("undoBet").addEventListener("click",()=>{if(current?.phase==="playing")return;betAmount=Math.max(0,betAmount-selectedChip);placedChips.pop();updateBetUI()});$("hit").addEventListener("click",()=>act("HIT"));$("stand").addEventListener("click",()=>act("STAND"));$("double").addEventListener("click",()=>act("DOUBLE"));$("split").addEventListener("click",()=>act("SPLIT"));$("newGame").addEventListener("click",()=>{$("winBanner").hidden=true;current=null;betAmount=0;placedChips=[];updateBetUI();$("dealerHand").hidden=true;$("playerHand").hidden=true;$("betZone").hidden=false;$("selectedChip").hidden=false;$("playerCards").innerHTML="";$("dealerCards").innerHTML="";$("playerTotal").textContent="";$("dealerTotal").textContent="";$("betDisplay").textContent="---";$("status").textContent="チップを選んでから、BET SPACEをタップしてね";$("setup").hidden=false;$("again").hidden=true});const tableEl=document.querySelector(".table");const greenTable=Math.random()<0.5;tableEl.style.background=greenTable?"radial-gradient(ellipse at center,#174d36,#08251a 78%)":"radial-gradient(ellipse at center,#8e211c,#3d090b 78%)";tableEl.dataset.felt=greenTable?"green":"red";initChips();$("chipPicker").hidden=false;$("actions").hidden=true;$("again").hidden=true;init();
 </script></body></html>

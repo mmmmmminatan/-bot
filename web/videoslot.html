@@ -463,8 +463,9 @@ async function setFinalReel(reel,col){
  const result=reel.querySelector('.reel-result');
  if(result)result.remove();
  const laneImage=activeStrip?.querySelector('.reel-strip-image');
- if(!activeStrip||!laneImage)throw new Error('縦長リール画像を読み込めませんでした。');
- if(!laneImage.complete||laneImage.naturalWidth===0){
+ if(!activeStrip||!laneImage||laneImage.dataset.loadError==='true')throw new Error('縦長リール画像を読み込めませんでした。');
+ if(laneImage.complete&&laneImage.naturalWidth===0)throw new Error('縦長リール画像の読み込みに失敗しました。');
+ if(!laneImage.complete){
   await new Promise((resolve,reject)=>{
    laneImage.addEventListener('load',resolve,{once:true});
    laneImage.addEventListener('error',()=>reject(new Error('縦長リール画像の読み込みに失敗しました。')),{once:true});
@@ -526,12 +527,7 @@ function renderIdle(){
    if(copy===1)image.style.marginTop='-2px';
    image.onerror=()=>{
     if(reel.querySelector('.reel-strip')!==strip)return;
-    reel.replaceChildren();
-    for(let row=0;row<3;row++){
-     const cell=document.createElement('div');
-     paint(cell,pick());
-     reel.appendChild(cell);
-    }
+    image.dataset.loadError='true';
    };
    strip.appendChild(image);
    if(copy===0){
@@ -580,7 +576,12 @@ button.addEventListener('click',async()=>{
  await Promise.all([symbolAssetsReady,reelStripAssetsReady]);
  if(spinGeneration!==activeSpinGeneration)return;
  status.textContent=isFreeSpin?'フリーゲーム回転中…':'回転中…';
- const strips=await Promise.all(reels.map((reel,col)=>setFinalReel(reel,col)));
+ let strips;
+ try{strips=await Promise.all(reels.map((reel,col)=>setFinalReel(reel,col)));}
+ catch(error){
+  stopGoodLuckTyping();status.textContent=error.message||'リール画像を読み込めませんでした。';
+  activeSpinControl=null;renderIdle();button.disabled=false;await refreshBalance();return;
+ }
  let releaseAcceleration=()=>{};
  const spinStartedAt=performance.now();
  const spinControl={stopRequested:false,stopNow:()=>{

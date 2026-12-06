@@ -6111,7 +6111,7 @@ def web_videoslot_start():
             or any(symbol not in allowed_client_symbols for lane in client_board for symbol in lane)):
         return jsonify({"error": "invalid_board", "message": "盤面データが不正です。"}), 400
     board = [list(lane) for lane in client_board]
-    rare_count = sum(symbol == rare_symbol for lane in board for symbol in lane)
+    rare_count = sum(symbol in (rare_symbol, "S8") for lane in board for symbol in lane)
     paylines = [
         [1,1,1,1,1], [0,0,0,0,0], [2,2,2,2,2],
         [0,1,2,1,0], [2,1,0,1,2], [1,0,0,0,1],
@@ -6119,12 +6119,12 @@ def web_videoslot_start():
     ]
     # Reduced video-slot payouts: 3/4/5 matching symbols pay 1x/2x/3x the symbol value.
     # Maximum per line is now 12x instead of 60x.
-    symbol_payout = {"S1":1, "S2":1, "S3":2, "S4":2, "S5":3, "S8":4}
+    symbol_payout = {"S1":1, "S2":1, "S3":2, "S4":2, "S5":3, "S6":4, "S7":4}
     hits = []
     total_multiplier = 0
     for line_index, rows in enumerate(paylines, 1):
         first = board[0][rows[0]]
-        if first in (rare_symbol, cheese_symbol):
+        if first in (rare_symbol, cheese_symbol, "S8"):
             continue
         count = 1
         for col in range(1, 5):

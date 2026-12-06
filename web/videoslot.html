@@ -499,10 +499,9 @@ async function setFinalReel(reel,col,finalSymbols){
  const cellHeight=reel.clientHeight/3;
  if(!Number.isFinite(cellHeight)||cellHeight<=0)throw new Error('リールのサイズを取得できません。');
  const bufferCount=24;
- const symbols=Array.from({length:bufferCount},()=>pickForReel(activeFreeSpin));
- symbols.push(...finalSymbols);
- // 末尾側にも余分なコマを置き、スクロール終端で黒い領域が見えないようにする。
- for(let i=0;i<6;i++)symbols.push(pickForReel(activeFreeSpin));
+ // 最終出目を先頭に置き、後ろに回転用コマを並べる。下方向へ流れて最終出目に着地する。
+ const symbols=[...finalSymbols];
+ for(let i=0;i<bufferCount+6;i++)symbols.push(pickForReel(activeFreeSpin));
  const cells=symbols.map(symbol=>{
   const cell=document.createElement('div');
   paint(cell,symbol);
@@ -526,10 +525,12 @@ async function setFinalReel(reel,col,finalSymbols){
   image.addEventListener('error',resolve,{once:true});
  })));
  const targetY=bufferCount*cellHeight;
+ // 開始位置を下側へずらし、translateYを0へ戻すことで下方向に回転させる。
+ strip.style.transform='translate3d(0,-'+targetY+'px,0)';
  const animation=strip.animate([
-  {transform:'translate3d(0,0,0)'},
-  {transform:'translate3d(0,-'+targetY+'px,0)'}
- ],{duration:1550+col*180,delay:col*160,easing:'linear',fill:'forwards'});
+  {transform:'translate3d(0,-'+targetY+'px,0)'},
+  {transform:'translate3d(0,0,0)'}
+ ],{duration:1050+col*110,delay:col*90,easing:'linear',fill:'forwards'});
  if(activeFreeSpin)addLockedCheeseOverlay(reel,col);
  return {strip,animation,targetY};
 }
@@ -602,7 +603,7 @@ button.addEventListener('click',async()=>{
  sound('accel');
  const acceleration=new Promise(resolve=>{
   releaseAcceleration=resolve;
-  const remaining=1000-(performance.now()-spinStartedAt);
+  const remaining=250-(performance.now()-spinStartedAt);
   if(remaining>0)setTimeout(resolve,remaining);else resolve();
  });
  let startData;
@@ -639,7 +640,7 @@ button.addEventListener('click',async()=>{
  spinningCheeseCells=cheeseCells.slice();
  const cheeseJpc=syncCheeseCollection(startData.cheese_cells);
  await acceleration;
-  // 手動停止・自動停止とも、縦スクロールを左から右へ順番に減速させる。
+  // 手動停止・自動停止とも、縦スクロールを左から右へ順番に停止させる。
   let revealedRareBefore=0;
   const stopJobs=[];
   let stoppedReelCount=0;

@@ -26,7 +26,7 @@ h1{text-align:center;font-size:clamp(25px,5vw,38px);margin:0 0 8px}.sub{text-ali
 .controls{display:flex;justify-content:center;margin-top:22px}.spin{min-width:190px;padding:15px 34px;border:0;border-radius:999px;background:linear-gradient(#ff394d,#c90018);color:white;font-size:19px;font-weight:900;letter-spacing:.08em;box-shadow:0 5px 0 #76000e,0 9px 22px #0008;cursor:pointer}.spin:active{transform:translateY(3px);box-shadow:0 2px 0 #76000e}.spin:disabled{opacity:.55;cursor:wait}
 .status{text-align:center;color:var(--muted);font-size:12px;margin-top:17px;min-height:18px}
 .scoreboard{display:grid;grid-template-columns:1fr 1.16fr 1fr;align-items:center;gap:0;width:60%;max-width:456px;margin:14px auto 2px;padding:0 3px;filter:drop-shadow(0 2px 4px #0009)}.score-box{position:relative;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;height:36px;padding:2px 4px;border:1px solid #d6b45c;border-radius:26px;background:linear-gradient(180deg,#17131f 0%,#07070d 48%,#17131f 100%);box-shadow:inset 0 1px 2px #fff2,inset 0 -2px 4px #000,0 0 2px #f5d47b66}.score-box:first-child{margin-right:-12px;padding-right:14px}.score-box:last-child{margin-left:-12px;padding-left:14px}.score-box.score-win{height:43px;border:1px solid #f1d477;border-radius:27px;transform:none;z-index:2;padding:3px 5px;box-shadow:inset 0 1px 2px #fff4,inset 0 -2px 4px #000,0 0 4px #ffdc7088}.score-label{font-size:6px;line-height:1.1;font-weight:900;letter-spacing:.08em;color:#e8d49a;white-space:nowrap}.score-box.score-win.good-luck strong{font-size:clamp(9px,2.1vw,14px)!important;line-height:1;letter-spacing:.02em;white-space:nowrap}.score-box.score-win.good-luck strong::after{content:"";display:inline-block;width:1.2px;height:.9em;margin-left:1.2px;vertical-align:-.08em;background:#ffe89a;animation:luckCursor .65s steps(2,end) infinite}@keyframes luckCursor{50%{opacity:0}}
-.score-box strong{font-size:clamp(14px,2.8vw,23px);line-height:1;color:#f4f6ff;text-shadow:0 1px 3px #8ab9ff88;font-variant-numeric:tabular-nums}.score-box small{font-size:7px;line-height:1.1;color:#e4e0eb;margin-top:1px;font-weight:800;letter-spacing:.03em}.bet-adjuster{display:grid;grid-template-columns:38px auto minmax(84px,130px) 38px;align-items:center;justify-content:center;gap:8px;width:min(420px,94%);margin:10px auto 3px;padding:8px 10px;border:1px solid #8c713d;border-radius:12px;background:linear-gradient(180deg,#282016,#100e0b);box-shadow:inset 0 1px 3px #fff2,0 3px 10px #0008}.bet-adjuster label{font-size:12px;font-weight:900;letter-spacing:.08em;color:#f2d58c;text-align:right}.bet-adjuster input{width:100%;min-width:0;padding:8px 5px;border:1px solid #d5b45f;border-radius:8px;background:#080808;color:#fff;text-align:center;font-size:17px;font-weight:900;font-variant-numeric:tabular-nums}.bet-adjuster button{height:36px;border:1px solid #e7c66c;border-radius:9px;background:linear-gradient(#4b3b20,#21190e);color:#ffe8a4;font-size:23px;font-weight:900;cursor:pointer}.bet-adjuster button:disabled,.bet-adjuster input:disabled{opacity:.45;cursor:not-allowed}.bet-hint{grid-column:1/-1;text-align:center;color:#b8a77e;font-size:9px;font-weight:700}@media(max-width:430px){.bet-adjuster{gap:6px;padding:7px 8px}.bet-adjuster button{height:34px}}.score-unit{margin:2px 0 0;text-align:center;color:#e9dba9;font-size:6px;font-weight:800;letter-spacing:.06em;text-shadow:0 1px 2px #000}@media(max-width:430px){.scoreboard{margin-top:12px;padding:0 1px}.score-box{height:33px;border-width:1px}.score-box:first-child{margin-right:-10px;padding-right:12px}.score-box:last-child{margin-left:-10px;padding-left:12px}.score-box.score-win{height:39px;border-width:1px}.score-box strong{font-size:clamp(13px,3.8vw,17px)}.score-label{font-size:5.5px}.score-box small{font-size:6px}.score-unit{font-size:5.5px}}
+.score-box strong{font-size:clamp(14px,2.8vw,23px);line-height:1;color:#f4f6ff;text-shadow:0 1px 3px #8ab9ff88;font-variant-numeric:tabular-nums}.score-box small{font-size:7px;line-height:1.1;color:#e4e0eb;margin-top:1px;font-weight:800;letter-spacing:.03em}.score-unit{margin:2px 0 0;text-align:center;color:#e9dba9;font-size:6px;font-weight:800;letter-spacing:.06em;text-shadow:0 1px 2px #000}@media(max-width:430px){.scoreboard{margin-top:12px;padding:0 1px}.score-box{height:33px;border-width:1px}.score-box:first-child{margin-right:-10px;padding-right:12px}.score-box:last-child{margin-left:-10px;padding-left:12px}.score-box.score-win{height:39px;border-width:1px}.score-box strong{font-size:clamp(13px,3.8vw,17px)}.score-label{font-size:5.5px}.score-box small{font-size:6px}.score-unit{font-size:5.5px}}
 .payline-overlay{position:absolute;inset:clamp(6px,1.7vw,14px);width:calc(100% - 2 * clamp(6px,1.7vw,14px));height:calc(100% - 2 * clamp(6px,1.7vw,14px));z-index:8;overflow:visible;pointer-events:none}.payline-overlay path{fill:none;stroke:#ffe22e;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 1px #ff8c00) drop-shadow(0 0 2px #fff3a0);stroke-dasharray:none;stroke-dashoffset:0;animation:paylineGlow .65s ease-in-out infinite alternate}.payline-overlay path.payline-outline{stroke:#241500;stroke-width:3.2;filter:drop-shadow(0 1px 1px #000);animation:none}.payline-overlay text{fill:#fff4a6;font-size:5px;font-weight:900;paint-order:stroke;stroke:#381b00;stroke-width:1.2px}.cell.payline-win{filter:brightness(1.25) saturate(1.1);outline:1.5px solid #ffe22e;outline-offset:-3px;box-shadow:inset 0 0 0 1px #fff2a1,0 0 5px 1px #ffbd28;z-index:2;position:relative}@keyframes paylineGlow{from{opacity:.72}to{opacity:1}}
 .cheese-collection{margin:14px auto 4px;padding:12px 14px 10px;max-width:560px;border:2px solid #e8bd54;border-radius:15px;background:linear-gradient(145deg,#35220c,#17100b 55%,#39230b);box-shadow:0 0 14px #f6b93655,inset 0 1px #fff4}.cheese-collection[hidden]{display:none}.cheese-heading{display:flex;justify-content:space-between;align-items:center;color:#ffe7a2;font-size:12px;font-weight:900;letter-spacing:.06em}.cheese-heading strong{font-size:17px;color:#fff2bd}.cheese-slots{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:repeat(3,1fr);gap:6px;margin-top:9px}.cheese-slot{display:grid;place-items:center;aspect-ratio:1.35;border:2px solid #8b642d;border-radius:9px;background:linear-gradient(145deg,#23180d,#100c09);color:#8b785b;font-size:clamp(20px,5vw,30px);box-shadow:inset 0 2px 7px #000}.cheese-slot.spinning{animation:cheeseCellSpin .48s linear infinite;transform-style:preserve-3d;backface-visibility:hidden;border-color:#d5a94f;color:#f5d78e;box-shadow:0 0 8px #f4c75a55,inset 0 2px 7px #000}.cheese-slot.filled{animation:cheesePop .35s ease-out!important;transform:none!important;backface-visibility:visible;}
 @keyframes cheeseCellSpin{0%{transform:perspective(180px) rotateX(0deg);filter:brightness(1)}50%{transform:perspective(180px) rotateX(180deg);filter:brightness(1.45)}100%{transform:perspective(180px) rotateX(360deg);filter:brightness(1)}}
@@ -135,13 +135,6 @@ h1{text-align:center;font-size:clamp(25px,5vw,38px);margin:0 0 8px}.sub{text-ali
  <div class="score-box score-win"><span class="score-label">SCORE</span><strong id="winValue">0</strong><small>WIN</small></div>
  <div class="score-box"><span class="score-label">SCORE</span><strong id="betValue">250</strong><small>BET</small></div>
 </div>
-<div class="bet-adjuster" aria-label="BET変更">
- <button type="button" id="betDown" aria-label="BETを減らす">−</button>
- <label for="betInput">BET</label>
- <input id="betInput" type="number" inputmode="numeric" min="5" max="1000000" step="1" value="250" aria-label="BETスコア">
- <button type="button" id="betUp" aria-label="BETを増やす">＋</button>
- <span class="bet-hint">5〜1,000,000 SCORE</span>
-</div>
 <div class="score-unit">1 SCORE PER LINE</div>
 <div class="jpc-panel" id="jpcPanel" aria-live="polite"><div class="jpc-title">JACKPOT CHANCE</div><div class="jpc-sub">3×3の横3つ揃いで配当</div><div class="jpc-grid" id="jpcGrid"></div><div class="jpc-result" id="jpcResult"></div></div>
 
@@ -249,27 +242,7 @@ function addLockedCheeseOverlay(reel,col){
 }
 const paylineOverlay=document.getElementById('paylineOverlay');
 const creditValue=document.getElementById('creditValue'),winValue=document.getElementById('winValue'),betValue=document.getElementById('betValue');
-const BET_MIN=5,BET_MAX=1000000,BET_STEP=5;
-const betInput=document.getElementById("betInput"),betDown=document.getElementById("betDown"),betUp=document.getElementById("betUp");
-let BET_AMOUNT=250;
-function setBetAmount(value){
- const parsed=Number(value);
- if(!Number.isFinite(parsed))return false;
- BET_AMOUNT=Math.max(BET_MIN,Math.min(BET_MAX,Math.floor(parsed)));
- BET_AMOUNT=Math.floor(BET_AMOUNT/BET_STEP)*BET_STEP;
- betInput.value=String(BET_AMOUNT);betValue.textContent=BET_AMOUNT.toLocaleString("ja-JP");
- try{localStorage.setItem("mbot_videoslot_bet",String(BET_AMOUNT));}catch(error){}
- return true;
-}
-function setBetControlsDisabled(disabled){
- betInput.disabled=disabled;betDown.disabled=disabled;betUp.disabled=disabled;
-}
-try{const savedBet=Number(localStorage.getItem("mbot_videoslot_bet"));if(Number.isInteger(savedBet)&&savedBet>=BET_MIN&&savedBet<=BET_MAX)BET_AMOUNT=savedBet;}catch(error){}
-betInput.value=String(BET_AMOUNT);
-betInput.addEventListener("change",()=>setBetAmount(betInput.value));
-betInput.addEventListener("keydown",event=>{if(event.key==="Enter"){setBetAmount(betInput.value);betInput.blur();}});
-betDown.addEventListener("click",()=>setBetAmount(BET_AMOUNT-BET_STEP));
-betUp.addEventListener("click",()=>setBetAmount(BET_AMOUNT+BET_STEP));
+const BET_AMOUNT=250;
 let lastWin=0,winTypingToken=0,webCsrfToken='';
 betValue.textContent=BET_AMOUNT.toLocaleString('ja-JP');
 winValue.textContent='0';
@@ -635,7 +608,7 @@ button.addEventListener('click',async()=>{
   strips.forEach(state=>clearInterval(state.timer));
   if(activeSpinControl===spinControl)activeSpinControl=null;
   stopGoodLuckTyping();status.textContent=error.message||'ログイン状態を確認してね。';
-  renderIdle();button.disabled=false;setBetControlsDisabled(false);await refreshBalance();return;
+  renderIdle();button.disabled=false;await refreshBalance();return;
  }
  const pendingToken=startData.token;
  // 精算APIをリール演出と並行して開始し、5レーン停止後の待ち時間を短縮する。

@@ -105,7 +105,7 @@ async function render(g,animateDeal=false){const previousPhase=current?.phase; i
   chip.style.height="56px";
   chip.style.transform="scale(.65)";
   chip.style.transition="left .42s cubic-bezier(.2,.7,.2,1),top .42s cubic-bezier(.2,.7,.2,1),opacity .12s ease,transform .42s ease";
-  chip.innerHTML=chipSVG()+(i===count-1?"<b>"+formatBetChip(total)+"</b>":"");
+  const chipValue=Math.min(bet,total-i*bet);chip.innerHTML=chipSVG()+"<b>"+formatBetChip(chipValue)+"</b>";
   document.body.appendChild(chip);
   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>{
    chip.style.opacity="1";

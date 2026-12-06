@@ -102,6 +102,7 @@ async function render(g,animateDeal=false){const previousPhase=current?.phase; i
  if(stackOnTop){
   const stackX=betStackRect.left+betStackRect.width/2-chipSize/2;
   const stackY=betStackRect.top+betStackRect.height/2-chipSize/2;
+  if(!placedChips.length)placedChips.push(originalBet||Number(current?.bet)||0);
   for(const value of values){
    const chip=document.createElement("span");
    chip.className="bet-chip-layer";
@@ -131,8 +132,10 @@ async function render(g,animateDeal=false){const previousPhase=current?.phase; i
    chip.remove();
    placedChips.push(value);
   }
-  betAmount+=profit;
+  betAmount=payout;
   updateBetUI();
+  $("betDisplay").textContent="$"+payout.toLocaleString("ja-JP");
+  $("betTotal").textContent="BET "+payout.toLocaleString("ja-JP")+" $";
   return;
  }
  if(!stackOnTop){

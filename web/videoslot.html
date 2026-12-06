@@ -501,9 +501,8 @@ async function setFinalReel(reel,col){
  if(activeFreeSpin)addLockedCheeseOverlay(reel,col);
  return {strip,animations};
 }
-function stopFinalReel(reel,reelState,finalSymbols){
- // 長い縦リール画像はDOMに残し、結果だけを上のレイヤーに表示する。
- // 次回転ではこの結果レイヤーだけを外して同じ長尺画像を再利用する。
+async function stopFinalReel(reel,reelState,finalSymbols){
+ // 先に3マス分を非表示レイヤーへ構築し、画像の読み込み・decode完了後に一括で切り替える。
  reelState.animations.forEach(animation=>animation.cancel());
  let resultLayer=reel.querySelector('.reel-result');
  if(!resultLayer){
@@ -511,14 +510,29 @@ function stopFinalReel(reel,reelState,finalSymbols){
   resultLayer.className='reel-result';
   reel.appendChild(resultLayer);
  }
+ resultLayer.style.opacity='0';
  const finalCells=finalSymbols.map(symbol=>{
   const cell=document.createElement('div');
   paint(cell,symbol);
   return cell;
  });
  resultLayer.replaceChildren(...finalCells);
- // 3マス分の確定結果を一括表示。停止後に背面の長尺画像が見えないよう同時に隠す。
- resultLayer.style.opacity='0';
+ const resultImages=[...resultLayer.querySelectorAll('img.symbol-image')];
+ await Promise.all(resultImages.map(async image=>{
+  if(!image.complete)await new Promise(resolve=>{
+   image.addEventListener('load',resolve,{once:true});
+   image.addEventListener('error',resolve,{once:true});
+  });
+  if(image.complete&&image.naturalWidth&&typeof image.decode==='function'){
+   try{await image.decode();}catch(_){}
+  }
+ }));
+ // 表示寸法を確定してから、背面リールを隠し3マスを同じフレームで表示。
+ resultLayer.querySelectorAll('.cell').forEach(cell=>{
+  cell.style.width='100%';
+  cell.style.height='100%';
+  cell.style.minHeight='0';
+ });
  reelState.strip.style.visibility='hidden';
  resultLayer.style.opacity='1';
 }

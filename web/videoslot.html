@@ -551,11 +551,8 @@ button.addEventListener('click',async()=>{
  activeFreeSpin=isFreeSpin;updateFreeGames(isFreeSpin);
  sound(isFreeSpin?'freeStart':'start');
  const result=startData.board.map(lane=>lane.slice());
- // サーバー確定出目（固定チーズ反映後）を全レーンの隠しマスへ予約する。
- strips.forEach((state,col)=>queueStopTarget(state,result[col]));
  spinningCheeseCells=cheeseCells.slice();
  const cheeseJpc=syncCheeseCollection(startData.cheese_cells);
- resultReady=true;
  await acceleration;
   // 手動停止・自動停止とも、縦スクロールを左から右へ順番に減速させる。
   let revealedRareBefore=0;

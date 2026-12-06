@@ -602,6 +602,7 @@ button.addEventListener('click',async()=>{
  }
  // 固定チーズはNeonのサーバー状態を唯一の正として反映する。
  button.disabled=true;
+ setBetControlsDisabled(true);
  status.textContent=isFreeSpin?'画像を準備中…':'画像を準備中…';
  activeFreeSpin=isFreeSpin;
  await Promise.all([symbolAssetsReady,reelStripAssetsReady]);

@@ -523,84 +523,71 @@ function waitForReelImage(image){
  });
 }
 async function setFinalReel(reel,col,finalSymbols){
- // 現在見えている3マスをそのまま再利用し、回転開始時に別の出目へ差し替えない。
- const existingStrip=reel.querySelector('.reel-strip');
- const currentCells=(existingStrip
-  ? [...existingStrip.children].slice(0,3)
-  : [...reel.children].filter(node=>node.classList?.contains('cell')).slice(0,3)).map(cell=>cell.cloneNode(true));
- const strip=document.createElement('div');
- strip.className='reel-strip';
- strip.style.position='absolute';
- strip.style.left='0';
- strip.style.right='0';
- strip.style.top='0';
- strip.style.width='100%';
- strip.style.display='flex';
- strip.style.flexDirection='column';
- strip.style.overflow='visible';
- strip.style.visibility='visible';
+ // 5個のセルだけを循環再利用。新しいセルを上から入れ、最後尾を使い回す。
  const cellHeight=reel.clientHeight/3;
  if(!Number.isFinite(cellHeight)||cellHeight<=0)throw new Error('リールのサイズを取得できません。');
- const bufferCount=36;
- // 画面上端の見えない位置からランダムなシンボルを流し込み、下端から抜ける連続リール。
- // 最後の3マスだけ確定出目にして、停止時にそのまま表示する。
- const symbols=[];
- for(let i=0;i<bufferCount;i++)symbols.push(pickForReel(activeFreeSpin));
- symbols.push(...finalSymbols);
- const cells=symbols.map(symbol=>{
+ const strip=document.createElement('div');
+ strip.className='reel-strip';
+ Object.assign(strip.style,{
+  position:'absolute',left:'0',right:'0',top:'0',width:'100%',
+  height:(cellHeight*5)+'px',display:'flex',flexDirection:'column',
+  overflow:'visible',visibility:'visible',willChange:'transform',
+  gap:'0',padding:'0',margin:'0',boxSizing:'border-box'
+ });
+ const pool=Array.from({length:5},(_,index)=>{
   const cell=document.createElement('div');
-  paint(cell,symbol);
-  cell.style.flex='0 0 '+cellHeight+'px';
-  cell.style.flexShrink='0';
-  cell.style.boxSizing='border-box';
-  cell.style.margin='0';cell.style.padding='0';
-  cell.style.width='100%';
-  cell.style.height=cellHeight+'px';
-  cell.style.minHeight='0';
-  cell.style.overflow='hidden';
+  paint(cell,pickForReel(activeFreeSpin));
+  Object.assign(cell.style,{
+   flex:'0 0 '+cellHeight+'px',flexShrink:'0',boxSizing:'border-box',
+   width:'100%',height:cellHeight+'px',minHeight:'0',
+   margin:'0',padding:'0',overflow:'hidden'
+  });
   return cell;
  });
- // 既存の表示セルは複製して開始位置の末尾側に置き、元DOMを先に消さない。
- currentCells.forEach(cell=>{
-  cell.style.flex='0 0 '+cellHeight+'px';
-  cell.style.flexShrink='0';
-  cell.style.boxSizing='border-box';
-  cell.style.margin='0';cell.style.padding='0';
-  cell.style.width='100%';
-  cell.style.height=cellHeight+'px';
-  cell.style.minHeight='0';
-  cell.style.overflow='hidden';
- });
- // ランダム列の後ろに確定3マス、そのさらに後ろに開始時の表示を配置。
- strip.replaceChildren(...currentCells,...cells);
- strip.style.height=(currentCells.length+cells.length)*cellHeight+'px';
- const targetY=bufferCount*cellHeight;
- // 画像準備が終わるまで現在のリールDOMは触らない。初期位置をセットしてから一度だけ差し替える。
- strip.style.transform='translate3d(0,-'+targetY+'px,0)';
- reel.__quickSpinAnimation?.cancel();reel.__quickSpinAnimation=null;
+ strip.replaceChildren(...pool);
+ // 1マス分上に隠しておき、上から下へ流れ込む位置から開始。
+ strip.style.transform='translate3d(0,-'+cellHeight+'px,0)';
+ reel.__quickSpinAnimation?.cancel();
  reel.replaceChildren(strip);
- // 回転中に、このレーンで使う全画像を裏側で読み込み・デコードする。
- const imagesReady=Promise.all([...strip.querySelectorAll('img.symbol-image')].map(image=>new Promise(resolve=>{
-  const finish=async()=>{
-   if(image.naturalWidth&&typeof image.decode==='function'){try{await image.decode();}catch(_){}}
-   resolve();
+ const state={strip,col,cellHeight,finalSymbols:finalSymbols.slice(),
+  stopRequested:false,stopQueue:[],animation:null,resolve:null,
+  finished:new Promise(resolve=>{stateResolvePlaceholder=resolve;})};
+ state.resolve=stateResolvePlaceholder;
+ function cycle(nextSymbol){
+  if(nextSymbol===undefined)nextSymbol=pickForReel(activeFreeSpin);
+  const recycled=strip.lastElementChild;
+  paint(recycled,nextSymbol);
+  strip.insertBefore(recycled,strip.firstElementChild);
+  // 1セル分だけ移動。毎回同じ5DOM要素を使い回す。
+  strip.style.transform='translate3d(0,-'+cellHeight+'px,0)';
+  const animation=strip.animate([
+   {transform:'translate3d(0,-'+cellHeight+'px,0)'},
+   {transform:'translate3d(0,0,0)'}
+  ],{duration:115+col*4,easing:'linear',fill:'forwards'});
+  state.animation=animation;
+  animation.onfinish=()=>{
+   if(state.stopRequested){
+    if(state.stopQueue.length){
+     cycle(state.stopQueue.shift());
+    }else{
+     strip.style.transform='translate3d(0,0,0)';
+     state.resolve();
+    }
+   }else{
+    cycle();
+   }
   };
-  if(image.complete){finish();return;}
-  image.addEventListener('load',finish,{once:true});
-  image.addEventListener('error',resolve,{once:true});
- })));
- const animation=strip.animate([
-  {transform:'translate3d(0,-'+targetY+'px,0)'},
-  {transform:'translate3d(0,0,0)'}
- ],{duration:2400+col*250,delay:0,easing:'linear',fill:'forwards'});
+ }
+ cycle();
  if(activeFreeSpin)addLockedCheeseOverlay(reel,col);
- return {strip,animation,targetY,imagesReady};
+ return state;
 }
-async function stopFinalReel(reel,reelState){
- // 回転中に裏読みした画像が揃ってから停止位置を確定し、白抜けを防ぐ。
- await Promise.all([reelState.animation.finished,reelState.imagesReady]);
- reelState.strip.style.transform='translate3d(0,0,0)';
- reelState.animation.cancel();
+async function stopFinalReel(reel,state){
+ if(!state||state.stopRequested)return state?.finished;
+ // 現在の移動が終わってから、確定出目を3段階で流し込む。
+ state.stopRequested=true;
+ state.stopQueue=state.finalSymbols.slice().reverse();
+ return state.finished;
 }
 function renderIdle(){
  reels.forEach(reel=>{

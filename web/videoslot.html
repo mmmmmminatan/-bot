@@ -148,9 +148,9 @@ h1{text-align:center;font-size:clamp(25px,5vw,38px);margin:0 0 8px}.sub{text-ali
 (()=>{
 const rareSymbol='RARE_CHIGYU_TRIO';
 // 新しい4列×2行のスプライトシートに合わせ、通常シンボルは7種類。
-const symbols=['S1','S2','S3','S4','S5','S7','S8'];
+const symbols=['S1','S2','S3','S4','S5','S6','S7'];
 const cheeseSymbol='CHEESE';
-function isTrioSymbol(symbol){const key=String(symbol).toUpperCase();return key.includes('TRIO')||key.includes('CHIGYU');}
+function isTrioSymbol(symbol){const key=String(symbol).toUpperCase();return key==='S8'||key.includes('TRIO')||key.includes('CHIGYU');}
 const reels=[...document.querySelectorAll('.reel')],button=document.getElementById('spin'),status=document.getElementById('status'),freeCountEl=document.getElementById('freeCount'),machine=document.getElementById('machine'),bonusBanner=document.getElementById('bonusBanner');
 let freeGames=0,activeFreeSpin=false;
 let savedCheese=[];
@@ -396,14 +396,15 @@ function pickForReel(isFreeSpin){
 }
 // 8枚の個別画像を直接読み込む。旧スプライトシート方式は使用しない。
 const SYMBOL_ASSETS={
- S1:'/symbol_1_cow.png',
- S2:'/symbol_2_cheese.png',
- S3:'/symbol_3_cheese_bowl.png',
- S4:'/symbol_4_glasses_woman.png',
- S5:'/symbol_5_glasses_man.png',
- [rareSymbol]:'/cheese_god.png',
- S7:'/symbol_7_red_topping.png',
- S8:'/symbol_8_eggs.png'
+ S1:'/symbol_7_red_topping.png',
+ S2:'/symbol_8_eggs.png',
+ S3:'/symbol_2_cheese.png',
+ S4:'/symbol_1_cow.png',
+ S5:'/symbol_4_glasses_woman.png',
+ S6:'/symbol_5_glasses_man.png',
+ S7:'/symbol_3_cheese_bowl.png',
+ S8:'/cheese_god.png',
+ [rareSymbol]:'/cheese_god.png'
 };
 const symbolAssetsReady=Promise.all(Object.values(SYMBOL_ASSETS).map(src=>new Promise(resolve=>{
  const image=new Image();

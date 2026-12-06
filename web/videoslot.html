@@ -337,7 +337,7 @@ function showPaylines(hits){
   const path=document.createElementNS('http://www.w3.org/2000/svg','path');
   path.setAttribute('d',d);
   paylineOverlay.appendChild(path);
-  hit.rows.forEach((row,col)=>reels[col].querySelector('.reel-result')?.children[row]?.classList.add('payline-win'));
+  hit.rows.forEach((row,col)=>reels[col].querySelector('.reel-strip')?.children[row]?.classList.add('payline-win'));
  });
 }
 
@@ -537,7 +537,8 @@ async function setFinalReel(reel,col,finalSymbols){
 async function stopFinalReel(reel,reelState){
  // 画面内にある同じシンボル列を確定位置まで進めて止める。表示レイヤーの差し替えなし。
  try{await reelState.animation.finished;}catch(_){}
- reelState.strip.style.transform='translate3d(0,-'+reelState.targetY+'px,0)';
+ // 下方向スクロールの終点は0px。ここで最終3シンボル（先頭3セル）を表示したまま固定する。
+ reelState.strip.style.transform='translate3d(0,0,0)';
  reelState.animation.cancel();
 }
 function renderIdle(){

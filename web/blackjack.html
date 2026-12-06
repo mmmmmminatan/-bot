@@ -96,6 +96,7 @@ async function render(g,animateDeal=false){const previousPhase=current?.phase; i
   while(rest>=denomination){values.push(denomination);rest-=denomination;}
  }
  const chipSize=56,gap=2;
+ const stackOnTop=values.length<=3;
  const originalChips=[...betStack.querySelectorAll(".bet-chip-layer")];
  betStack.style.position="absolute";
  betStack.style.left="2px";
@@ -109,28 +110,29 @@ async function render(g,animateDeal=false){const previousPhase=current?.phase; i
   chip.style.transform=chip.style.transform.replace(/ scale\([^)]*\)/,"");
  });
  holder.style.position="absolute";
- holder.style.right="2px";
- holder.style.left="auto";
+ holder.style.right=stackOnTop?"auto":"2px";
+ holder.style.left=stackOnTop?"50%":"auto";
  holder.style.top="50%";
  holder.style.bottom="auto";
  holder.style.width="56px";
  holder.style.maxWidth="56px";
- holder.style.maxHeight="94px";
- holder.style.overflowY="auto";
+ holder.style.maxHeight=stackOnTop?"76px":"94px";
+ holder.style.overflow=stackOnTop?"visible":"hidden";
+ holder.style.overflowY=stackOnTop?"visible":"auto";
  holder.style.overflowX="hidden";
- holder.style.display="flex";
+ holder.style.display=stackOnTop?"block":"flex";
  holder.style.flexDirection="column";
  holder.style.alignItems="center";
  holder.style.justifyContent="flex-start";
- holder.style.gap="2px";
+ holder.style.gap=stackOnTop?"0":"2px";
  holder.style.padding="0";
  holder.style.background="transparent";
  holder.style.border="0";
  holder.style.borderRadius="0";
- holder.style.transform="translateY(-50%)";
+ holder.style.transform=stackOnTop?"translate(-50%,-50%)":"translateY(-50%)";
  const startX=playerRect.left+playerRect.width/2-chipSize/2;
  const startY=playerRect.bottom-chipSize/2;
- const targetX=zoneRect.right-chipSize-2;
+ const targetX=stackOnTop?zoneRect.left+(zoneRect.width-chipSize)/2:zoneRect.right-chipSize-2;
  const targetY=zoneRect.top+(zoneRect.height-chipSize)/2;
  for(const value of values){
   const chip=document.createElement("span");
@@ -159,9 +161,9 @@ async function render(g,animateDeal=false){const previousPhase=current?.phase; i
   })));
   await new Promise(resolve=>setTimeout(resolve,330));
   holder.appendChild(chip);
-  chip.style.position="relative";
-  chip.style.left="auto";
-  chip.style.top="auto";
+  chip.style.position=stackOnTop?"absolute":"relative";
+  chip.style.left=stackOnTop?"0":"auto";
+  chip.style.top=stackOnTop?(-values.indexOf(value)*6)+"px":"auto";
   chip.style.width=chipSize+"px";
   chip.style.height=chipSize+"px";
   chip.style.minWidth=chipSize+"px";
@@ -170,7 +172,7 @@ async function render(g,animateDeal=false){const previousPhase=current?.phase; i
   chip.style.maxHeight=chipSize+"px";
   chip.style.opacity="1";
   chip.style.transform="none";
-  chip.style.zIndex="auto";
+  chip.style.zIndex=stackOnTop?String(30+values.indexOf(value)):"auto";
   chip.style.transition="none";
  }
 }

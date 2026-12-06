@@ -481,9 +481,13 @@ function setFinalReel(reel,col){
   if(activeFreeSpin)addLockedCheeseOverlay(reel,col);
   return {fallback:true,cells,timer};
  }
- const laneOffset=col*10;
- const laneOffsetTransform='translate3d(0,-'+laneOffset+'%,0)';
- const laneLoopTransform='translate3d(0,calc(-50% - '+laneOffset+'%),0)';
+ // 2枚目を2pxだけ重ね、画像端のJPEG由来の暗い線を隠す。
+ const laneImageHeight=laneImage.getBoundingClientRect().height;
+ const seamOverlap=2;
+ const loopDistance=laneImageHeight-seamOverlap;
+ const laneOffset=col*(laneImageHeight/5);
+ const laneOffsetTransform='translate3d(0,-'+laneOffset+'px,0)';
+ const laneLoopTransform='translate3d(0,-'+(loopDistance+laneOffset)+'px,0)';
  activeStrip.style.transform=laneLoopTransform;
  const animation=activeStrip.animate([
   {transform:laneLoopTransform},
@@ -510,9 +514,8 @@ function renderIdle(){
   reel.replaceChildren();
   const strip=document.createElement('div');
   strip.className='reel-strip';
-  // 20コマのうち4コマずつ位相をずらし、5レーンが同じ絵から始まらないようにする。
-  const laneOffset=col*10;
-  strip.style.transform='translate3d(0,-'+laneOffset+'%,0)';
+  // 20コマのうち4コマずつ位相をずらす。画像の実寸から位置を計算して端数ピクセルの隙間を防ぐ。
+  const laneOffsetFrames=col*4;
   // 同じ20コマ画像を2本連結。半周分移動すると同じ画像位置に重なるため継ぎ目が出ない。
   for(let copy=0;copy<2;copy++){
    const image=document.createElement('img');
@@ -521,6 +524,7 @@ function renderIdle(){
    image.draggable=false;
    image.decoding='async';
    image.src=REEL_STRIP_ASSETS[col];
+   if(copy===1)image.style.marginTop='-2px';
    image.onerror=()=>{
     if(reel.querySelector('.reel-strip')!==strip)return;
     reel.replaceChildren();
@@ -531,6 +535,13 @@ function renderIdle(){
     }
    };
    strip.appendChild(image);
+   if(copy===0){
+    image.addEventListener('load',()=>{
+     if(reel.querySelector('.reel-strip')!==strip)return;
+     const h=image.getBoundingClientRect().height;
+     strip.style.transform='translate3d(0,-'+(h*laneOffsetFrames/20)+'px,0)';
+    },{once:true});
+   }
   }
   reel.appendChild(strip);
  });

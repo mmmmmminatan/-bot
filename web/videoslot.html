@@ -549,10 +549,10 @@ async function setFinalReel(reel,col,finalSymbols){
  strip.style.transform='translate3d(0,-'+cellHeight+'px,0)';
  reel.__quickSpinAnimation?.cancel();
  reel.replaceChildren(strip);
+ let finishSpin;
+ const finished=new Promise(resolve=>{finishSpin=resolve;});
  const state={strip,col,cellHeight,finalSymbols:finalSymbols.slice(),
-  stopRequested:false,stopQueue:[],animation:null,resolve:null,
-  finished:new Promise(resolve=>{stateResolvePlaceholder=resolve;})};
- state.resolve=stateResolvePlaceholder;
+  stopRequested:false,stopQueue:[],animation:null,resolve:finishSpin,finished};
  function cycle(nextSymbol){
   if(nextSymbol===undefined)nextSymbol=pickForReel(activeFreeSpin);
   const recycled=strip.lastElementChild;

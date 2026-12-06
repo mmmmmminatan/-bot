@@ -43,7 +43,7 @@ h1{text-align:center;font-size:clamp(25px,5vw,38px);margin:0 0 8px}.sub{text-ali
 .cell[data-symbol="S6"]>.symbol-image,
 .cell[data-symbol="S7"]>.symbol-image{width:62%;height:62%;}
 
-.cell:not(.trio-rare)>.symbol-fallback{width:50%;height:50%;background:transparent;color:#222;font-size:clamp(10px,2.4vw,18px);}
+.cell:not(.trio-rare)>.symbol-fallback{display:block;width:60%;height:60%;border-radius:50%;background:radial-gradient(circle,#fff8dc 0 35%,#d7b96d 70%,transparent 72%);opacity:.45;}
 .cell.trio-rare>.symbol-image{width:100%;height:100%;object-fit:contain;background:transparent;}
 .cheese-reel-icon{width:50%;height:50%;font-size:clamp(20px,5vw,42px);background:transparent;}
 
@@ -438,10 +438,14 @@ const SYMBOL_ASSETS={
  S8:'/cheese_god.png',
  [rareSymbol]:'/cheese_god.png'
 };
-const symbolAssetsReady=Promise.all(Object.values(SYMBOL_ASSETS).map(src=>new Promise(resolve=>{
+const symbolImageCache=new Map();
+const symbolAssetsReady=Promise.all([...new Set(Object.values(SYMBOL_ASSETS))].map(src=>new Promise(resolve=>{
  const image=new Image();
- image.onload=()=>{if(typeof image.decode==='function')image.decode().then(resolve).catch(resolve);else resolve();};
- image.onerror=resolve;
+ image.onload=async()=>{
+  if(typeof image.decode==='function'){try{await image.decode();}catch(_){}}
+  symbolImageCache.set(src,image);resolve();
+ };
+ image.onerror=()=>{symbolImageCache.set(src,null);resolve();};
  image.src=src;
 })));
 function paint(cell,s){
@@ -450,29 +454,22 @@ function paint(cell,s){
  cell.dataset.symbol=isTrio?rareSymbol:s;
  if(isTrio)s=rareSymbol;
  if(s===cheeseSymbol){const img=document.createElement('span');img.className='cheese-reel-icon';img.textContent='🧀';img.setAttribute('role','img');img.setAttribute('aria-label','チーズ');cell.replaceChildren(img);return;}
- const fallback=document.createElement('span');
- fallback.className='symbol-fallback';
- fallback.textContent=s;
- fallback.setAttribute('role','img');
- fallback.setAttribute('aria-label','シンボル '+s);
- // 画像が読み込まれるまでは必ず代替シンボルを表示し、空白セルを作らない。
- cell.replaceChildren(fallback);
+ const src=SYMBOL_ASSETS[s]||SYMBOL_ASSETS.S1;
+ const cached=symbolImageCache.get(src);
  const image=document.createElement('img');
  image.className='symbol-image';
  image.alt=s===rareSymbol?'レアチー牛トリオ':'スロットシンボル '+s;
- image.decoding='async';
- image.onload=async()=>{
-  if(typeof image.decode==='function'){try{await image.decode();}catch(_){}}
-  if(cell.isConnected)cell.replaceChildren(image);
- };
- image.onerror=()=>{
-  // 読み込み失敗時は先に置いた代替シンボルをそのまま残す。
-  if(cell.isConnected&&cell.firstElementChild!==fallback)cell.replaceChildren(fallback);
- };
- image.src=SYMBOL_ASSETS[s]||SYMBOL_ASSETS.S1;
- if(image.complete&&image.naturalWidth){
-  if(typeof image.decode==='function')image.decode().then(()=>{if(cell.isConnected)cell.replaceChildren(image);}).catch(()=>{});
-  else if(cell.isConnected)cell.replaceChildren(image);
+ image.decoding='sync';
+ if(cached){
+  image.src=src;
+  cell.replaceChildren(image);
+ }else{
+  const placeholder=document.createElement('span');
+  placeholder.className='symbol-fallback';
+  placeholder.setAttribute('aria-label','シンボル画像を準備中');
+  cell.replaceChildren(placeholder);
+  image.src=src;
+  image.onload=()=>{if(cell.isConnected)cell.replaceChildren(image);};
  }
 }
 function draw(reel){reel.querySelectorAll('.cell').forEach(cell=>paint(cell,pick()))}
@@ -609,6 +606,7 @@ function renderIdle(){
  });
 }
 renderIdle();updateFreeGames();
+void symbolAssetsReady.then(()=>renderIdle());
 refreshBalance();
 setInterval(refreshBalance,15000);
 let activeSpinGeneration=0;
@@ -632,6 +630,8 @@ button.addEventListener('click',async()=>{
  if(!isFreeSpin&&Number.isFinite(displayedBalance)){
   creditValue.textContent=Math.max(0,displayedBalance-BET_AMOUNT).toLocaleString('ja-JP');
  }
+ // 起動時に先読みした画像を使い、文字や未読込画像をリールに入れない。
+ await symbolAssetsReady;
  // 出目は回転開始時にWeb側で先に生成する。
  const clientBoard=Array.from({length:5},()=>Array.from({length:3},()=>pick()));
  for(let col=0;col<5;col++){

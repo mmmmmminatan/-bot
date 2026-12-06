@@ -459,23 +459,30 @@ const reelStripAssetsReady=new Promise(resolve=>{
  image.onerror=()=>resolve(false);
  image.src=REEL_STRIP_ASSET;
 });
+function waitForReelImage(image){
+ return new Promise((resolve,reject)=>{
+  if(!image)return reject(new Error('縦長リール画像が見つかりません。'));
+  const finish=async()=>{
+   if(!image.naturalWidth)return reject(new Error('縦長リール画像の読み込みに失敗しました。'));
+   try{if(typeof image.decode==='function')await image.decode();}catch(_){}
+   resolve();
+  };
+  if(image.complete){finish();return;}
+  image.addEventListener('load',finish,{once:true});
+  image.addEventListener('error',()=>reject(new Error('縦長リール画像の読み込みに失敗しました。')),{once:true});
+ });
+}
 async function setFinalReel(reel,col){
- // 長い画像全体を親レイヤーとして動かさず、2枚の画像を個別に動かす。
- // iOS Safariで巨大な合成レイヤーが黒く抜ける現象を避ける。
+ // 2枚の縦長画像を両方decodeしてから動かす。片方だけ未読込のまま動かすと
+ // iOS Safariで交互に黒い帯が出るため、実際に表示する画像ノードを待つ。
  const strip=reel.querySelector('.reel-strip');
  const result=reel.querySelector('.reel-result');
  if(result)result.remove();
  const images=strip?[...strip.querySelectorAll('.reel-strip-image')]:[];
- const first=images[0];
- if(!strip||images.length!==2||!first||first.dataset.loadError==='true')throw new Error('縦長リール画像を読み込めませんでした。');
- if(first.complete&&first.naturalWidth===0)throw new Error('縦長リール画像の読み込みに失敗しました。');
- if(!first.complete){
-  await new Promise((resolve,reject)=>{
-   first.addEventListener('load',resolve,{once:true});
-   first.addEventListener('error',()=>reject(new Error('縦長リール画像の読み込みに失敗しました。')),{once:true});
-  });
- }
- const h=first.getBoundingClientRect().height;
+ if(!strip||images.length!==2||images.some(image=>image.dataset.loadError==='true'))
+  throw new Error('縦長リール画像を読み込めませんでした。');
+ await Promise.all(images.map(waitForReelImage));
+ const h=images[0].getBoundingClientRect().height;
  if(!Number.isFinite(h)||h<=0)throw new Error('縦長リール画像のサイズを取得できません。');
  const laneOffset=col*(h/5);
  strip.style.height='100%';
@@ -484,6 +491,7 @@ async function setFinalReel(reel,col){
   image.style.top=(index*h-laneOffset)+'px';
   image.style.transform='translate3d(0,0,0)';
  });
+ // 同じ長さの2枚を同じ位相で動かし、継ぎ目の瞬間も表示を途切れさせない。
  const animations=images.map(image=>image.animate([
   {transform:'translate3d(0,0,0)'},
   {transform:'translate3d(0,-'+h+'px,0)'}

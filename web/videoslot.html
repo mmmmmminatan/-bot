@@ -570,7 +570,6 @@ button.addEventListener('click',async()=>{
  }
  // 固定チーズはNeonのサーバー状態を唯一の正として反映する。
  button.disabled=true;
- setBetControlsDisabled(true);
  status.textContent=isFreeSpin?'画像を準備中…':'画像を準備中…';
  activeFreeSpin=isFreeSpin;
  await Promise.all([symbolAssetsReady,reelStripAssetsReady]);
@@ -670,7 +669,7 @@ button.addEventListener('click',async()=>{
   if(spinGeneration!==activeSpinGeneration)return;
   stopGoodLuckTyping();status.textContent=error.message||'精算に失敗しました。';
   if(activeSpinControl===spinControl)activeSpinControl=null;
-  button.disabled=false;setBetControlsDisabled(false);await refreshBalance();return;
+  button.disabled=false;await refreshBalance();return;
  }
  if(spinGeneration!==activeSpinGeneration)return;
  freeGames=Number(settlement.free_games||0);
@@ -709,7 +708,7 @@ button.addEventListener('click',async()=>{
    // 確定したチーズの出目はそのまま保持する。
   });
  }
- activeFreeSpin=false;updateFreeGames();button.disabled=false;setBetControlsDisabled(false);
+ activeFreeSpin=false;updateFreeGames();button.disabled=false;
 });
 })();
 </script></body></html>

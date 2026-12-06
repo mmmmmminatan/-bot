@@ -584,7 +584,7 @@ button.addEventListener('click',async()=>{
  button.disabled=true;
  status.textContent=isFreeSpin?'画像を準備中…':'画像を準備中…';
  activeFreeSpin=isFreeSpin;
- await Promise.all([symbolAssetsReady,reelStripAssetsReady]);
+ await symbolAssetsReady;
  if(spinGeneration!==activeSpinGeneration)return;
  status.textContent=isFreeSpin?'フリーゲーム回転中…':'回転中…';
  let strips=[];

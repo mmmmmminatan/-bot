@@ -249,7 +249,27 @@ function addLockedCheeseOverlay(reel,col){
 }
 const paylineOverlay=document.getElementById('paylineOverlay');
 const creditValue=document.getElementById('creditValue'),winValue=document.getElementById('winValue'),betValue=document.getElementById('betValue');
-const BET_MIN=5,BET_MAX=1000000,BET_STEP=5;\nconst betInput=document.getElementById("betInput"),betDown=document.getElementById("betDown"),betUp=document.getElementById("betUp");\nlet BET_AMOUNT=250;\nfunction setBetAmount(value){\n const parsed=Number(value);\n if(!Number.isFinite(parsed))return false;\n BET_AMOUNT=Math.max(BET_MIN,Math.min(BET_MAX,Math.floor(parsed)));\n BET_AMOUNT=Math.floor(BET_AMOUNT/BET_STEP)*BET_STEP;\n betInput.value=String(BET_AMOUNT);betValue.textContent=BET_AMOUNT.toLocaleString("ja-JP");\n try{localStorage.setItem("mbot_videoslot_bet",String(BET_AMOUNT));}catch(error){}\n return true;\n}\ntry{const savedBet=Number(localStorage.getItem("mbot_videoslot_bet"));if(Number.isInteger(savedBet)&&savedBet>=BET_MIN&&savedBet<=BET_MAX)BET_AMOUNT=savedBet;}catch(error){}\nbetInput.value=String(BET_AMOUNT);\nbetInput.addEventListener("change",()=>setBetAmount(betInput.value));\nbetInput.addEventListener("keydown",event=>{if(event.key==="Enter"){setBetAmount(betInput.value);betInput.blur();}});\nbetDown.addEventListener("click",()=>setBetAmount(BET_AMOUNT-BET_STEP));\nbetUp.addEventListener("click",()=>setBetAmount(BET_AMOUNT+BET_STEP));
+const BET_MIN=5,BET_MAX=1000000,BET_STEP=5;
+const betInput=document.getElementById("betInput"),betDown=document.getElementById("betDown"),betUp=document.getElementById("betUp");
+let BET_AMOUNT=250;
+function setBetAmount(value){
+ const parsed=Number(value);
+ if(!Number.isFinite(parsed))return false;
+ BET_AMOUNT=Math.max(BET_MIN,Math.min(BET_MAX,Math.floor(parsed)));
+ BET_AMOUNT=Math.floor(BET_AMOUNT/BET_STEP)*BET_STEP;
+ betInput.value=String(BET_AMOUNT);betValue.textContent=BET_AMOUNT.toLocaleString("ja-JP");
+ try{localStorage.setItem("mbot_videoslot_bet",String(BET_AMOUNT));}catch(error){}
+ return true;
+}
+function setBetControlsDisabled(disabled){
+ betInput.disabled=disabled;betDown.disabled=disabled;betUp.disabled=disabled;
+}
+try{const savedBet=Number(localStorage.getItem("mbot_videoslot_bet"));if(Number.isInteger(savedBet)&&savedBet>=BET_MIN&&savedBet<=BET_MAX)BET_AMOUNT=savedBet;}catch(error){}
+betInput.value=String(BET_AMOUNT);
+betInput.addEventListener("change",()=>setBetAmount(betInput.value));
+betInput.addEventListener("keydown",event=>{if(event.key==="Enter"){setBetAmount(betInput.value);betInput.blur();}});
+betDown.addEventListener("click",()=>setBetAmount(BET_AMOUNT-BET_STEP));
+betUp.addEventListener("click",()=>setBetAmount(BET_AMOUNT+BET_STEP));
 let lastWin=0,winTypingToken=0,webCsrfToken='';
 betValue.textContent=BET_AMOUNT.toLocaleString('ja-JP');
 winValue.textContent='0';
@@ -614,7 +634,7 @@ button.addEventListener('click',async()=>{
   strips.forEach(state=>clearInterval(state.timer));
   if(activeSpinControl===spinControl)activeSpinControl=null;
   stopGoodLuckTyping();status.textContent=error.message||'ログイン状態を確認してね。';
-  renderIdle();button.disabled=false;await refreshBalance();return;
+  renderIdle();button.disabled=false;setBetControlsDisabled(false);await refreshBalance();return;
  }
  const pendingToken=startData.token;
  // 精算APIをリール演出と並行して開始し、5レーン停止後の待ち時間を短縮する。
@@ -681,7 +701,7 @@ button.addEventListener('click',async()=>{
   if(spinGeneration!==activeSpinGeneration)return;
   stopGoodLuckTyping();status.textContent=error.message||'精算に失敗しました。';
   if(activeSpinControl===spinControl)activeSpinControl=null;
-  button.disabled=false;await refreshBalance();return;
+  button.disabled=false;setBetControlsDisabled(false);await refreshBalance();return;
  }
  if(spinGeneration!==activeSpinGeneration)return;
  freeGames=Number(settlement.free_games||0);
@@ -720,7 +740,7 @@ button.addEventListener('click',async()=>{
    // 確定したチーズの出目はそのまま保持する。
   });
  }
- activeFreeSpin=false;updateFreeGames();button.disabled=false;
+ activeFreeSpin=false;updateFreeGames();button.disabled=false;setBetControlsDisabled(false);
 });
 })();
 </script></body></html>

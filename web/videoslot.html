@@ -585,7 +585,7 @@ async function setFinalReel(reel,col,finalSymbols){
  const animation=strip.animate([
   {transform:'translate3d(0,-'+targetY+'px,0)'},
   {transform:'translate3d(0,0,0)'}
- ],{duration:1250+col*100,delay:col*80,easing:'linear',fill:'forwards'});
+ ],{duration:2400+col*250,delay:0,easing:'linear',fill:'forwards'});
  if(activeFreeSpin)addLockedCheeseOverlay(reel,col);
  return {strip,animation,targetY,imagesReady};
 }
@@ -621,7 +621,7 @@ button.addEventListener('click',async()=>{
  if(button.disabled)return;
  const spinGeneration=++activeSpinGeneration;
  setSceneBowl(4);
- initAudio();void startBgm();sound('tap');clearPaylines();
+ initAudio();void startBgm();sound('tap');sound(isFreeSpin?'freeStart':'start');clearPaylines();
  lastWin=0;startGoodLuckTyping();
  const freeGamesBeforeSpin=freeGames;
  const isFreeSpin=freeGames>0;
@@ -690,7 +690,6 @@ button.addEventListener('click',async()=>{
  freeGames=Number(startData.free_games||0);
  creditValue.textContent=Number(startData.balance).toLocaleString('ja-JP');
  activeFreeSpin=isFreeSpin;updateFreeGames(isFreeSpin);
- sound(isFreeSpin?'freeStart':'start');
  const result=startData.board.map(lane=>lane.slice());
  // サーバー応答後も同じ本番リールを使い、表示中のDOMは差し替えない。
  spinningCheeseCells=cheeseCells.slice();

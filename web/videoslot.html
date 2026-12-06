@@ -580,7 +580,6 @@ button.addEventListener('click',async()=>{
    sound('stop');
    updateBowlForStoppedReel(++stoppedReelCount);
   }
-  await Promise.all(stopJobs);
  await Promise.all(stopJobs);
  if(!spinControl.stopRequested&&!isFreeSpin){
   const revealedRare=result.flat().filter(isTrioSymbol).length;

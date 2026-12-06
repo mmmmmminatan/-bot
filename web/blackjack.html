@@ -170,6 +170,16 @@ body{position:fixed;inset:0;min-height:100svh;touch-action:manipulation}
  .table .table-actions.choosing .btn.chosen-action{width:min(58%,230px);height:64px;min-height:64px;max-height:64px}
 }
 
+
+/* Mobile: keep action controls clear of the player's cards */
+@media(max-width:600px){
+  .table .table-actions{top:57%!important;bottom:auto!important;left:10px!important;right:10px!important;transform:none!important;gap:6px!important;padding:9px 8px 20px!important}
+  .table .table-actions .btn{height:76px!important;min-height:76px!important;max-height:76px!important}
+  .table .table-actions .action-hit,.table .table-actions .action-stand{height:100px!important;min-height:100px!important;max-height:100px!important;flex:1.2 1 0!important}
+  .table .table-actions .action-double,.table .table-actions .action-split{height:76px!important;min-height:76px!important;max-height:76px!important}
+  .table .table-actions .action-hit:before,.table .table-actions .action-stand:before{font-size:36px!important}
+}
+
 </style></head>
 <body><div class="shell"><header><div class="brand">MBOT WEB</div><div style="display:flex;gap:8px;align-items:center"><button type="button" class="bj-settings-trigger" id="bjSettingsOpen">⚙ BJ設定</button><a class="back" href="/">← ホーム</a></div></header><main><h1>♠ BLACKJACK</h1><div class="sub">21を目指すカードゲーム · 共有ゲーム内スコアを使用</div>
 <div class="wallet"><span>残高 $<b id="balance">---</b></span><span>今回のBET <b id="betDisplay">---</b></span></div>

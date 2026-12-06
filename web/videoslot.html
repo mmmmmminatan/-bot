@@ -525,7 +525,6 @@ async function setFinalReel(reel,col,finalSymbols){
   cell.style.overflow='hidden';
  });
  strip.replaceChildren(...cells,...currentCells);
- reel.replaceChildren(strip);
  const images=[...strip.querySelectorAll('img.symbol-image')];
  await Promise.all(images.map(image=>new Promise(resolve=>{
   if(image.complete){
@@ -537,8 +536,9 @@ async function setFinalReel(reel,col,finalSymbols){
   image.addEventListener('error',resolve,{once:true});
  })));
  const targetY=(finalSymbols.length+bufferCount)*cellHeight;
- // 現在の出目が見える位置から下方向へ流し、確定出目（先頭3マス）で止める。
+ // 画像準備が終わるまで現在のリールDOMは触らない。初期位置をセットしてから一度だけ差し替える。
  strip.style.transform='translate3d(0,-'+targetY+'px,0)';
+ reel.replaceChildren(strip);
  const animation=strip.animate([
   {transform:'translate3d(0,-'+targetY+'px,0)'},
   {transform:'translate3d(0,0,0)'}

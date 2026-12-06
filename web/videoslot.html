@@ -512,9 +512,8 @@ async function setFinalReel(reel,col){
  if(activeFreeSpin)addLockedCheeseOverlay(reel,col);
  return {strip,animations};
 }
-async function stopFinalReel(reel,reelState,finalSymbols){
- // 先に3マス分を非表示レイヤーへ構築し、画像の読み込み・decode完了後に一括で切り替える。
- reelState.animations.forEach(animation=>animation.cancel());
+async function prepareFinalReel(reel,finalSymbols){
+ // 停止前に確定出目3マスを作成し、全画像を読み込んでおく。
  let resultLayer=reel.querySelector('.reel-result');
  if(!resultLayer){
   resultLayer=document.createElement('div');
@@ -529,25 +528,26 @@ async function stopFinalReel(reel,reelState,finalSymbols){
  });
  resultLayer.replaceChildren(...finalCells);
  const resultImages=[...resultLayer.querySelectorAll('img.symbol-image')];
- await Promise.all(resultImages.map(async image=>{
-  if(!image.complete)await new Promise(resolve=>{
-   image.addEventListener('load',resolve,{once:true});
-   image.addEventListener('error',resolve,{once:true});
-  });
-  if(image.complete&&image.naturalWidth&&typeof image.decode==='function'){
-   try{await image.decode();}catch(_){}
+ await Promise.all(resultImages.map(image=>new Promise(resolve=>{
+  if(image.complete){
+   if(image.naturalWidth&&typeof image.decode==='function')image.decode().catch(()=>{}).finally(resolve);
+   else resolve();
+   return;
   }
- }));
- // 表示寸法を確定してから、背面リールを隠し3マスを同じフレームで表示。
- resultLayer.querySelectorAll('.cell').forEach(cell=>{
-  cell.style.width='100%';
-  cell.style.height='100%';
-  cell.style.minHeight='0';
- });
- reelState.strip.style.visibility='hidden';
- resultLayer.style.opacity='1';
+  image.addEventListener('load',async()=>{
+   if(typeof image.decode==='function'){try{await image.decode();}catch(_){}}
+   resolve();
+  },{once:true});
+  image.addEventListener('error',resolve,{once:true});
+ })));
 }
-function renderIdle(){
+function stopFinalReel(reel,reelState){
+ // 停止時は作成済みの3マスを同じ描画フレームで表示するだけ。出目DOMは作り直さない。
+ reelState.animations.forEach(animation=>animation.cancel());
+ reelState.strip.style.visibility='hidden';
+ const resultLayer=reel.querySelector('.reel-result');
+ if(resultLayer)resultLayer.style.opacity='1';
+}function renderIdle(){
  reels.forEach((reel,col)=>{
   reel.replaceChildren();
   const strip=document.createElement('div');
@@ -669,6 +669,7 @@ button.addEventListener('click',async()=>{
  activeFreeSpin=isFreeSpin;updateFreeGames(isFreeSpin);
  sound(isFreeSpin?'freeStart':'start');
  const result=startData.board.map(lane=>lane.slice());
+ await Promise.all(reels.map((reel,col)=>prepareFinalReel(reel,result[col])));
  spinningCheeseCells=cheeseCells.slice();
  const cheeseJpc=syncCheeseCollection(startData.cheese_cells);
  await acceleration;
@@ -688,7 +689,7 @@ button.addEventListener('click',async()=>{
    }
    const reel=reels[i],state=strips[i];
    status.textContent=(i+1)+' / 5 リール停止中';
-   await stopFinalReel(reel,state,result[i]);
+   stopFinalReel(reel,state);
    if(result[i].every(symbol=>symbol===cheeseSymbol)){
     status.textContent=(i+1)+" / 5 レーン固定（チーズ）";
    }

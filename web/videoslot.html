@@ -526,16 +526,6 @@ async function setFinalReel(reel,col,finalSymbols){
   cell.style.overflow='hidden';
  });
  strip.replaceChildren(...cells,...currentCells);
- const images=[...strip.querySelectorAll('img.symbol-image')];
- await Promise.all(images.map(image=>new Promise(resolve=>{
-  if(image.complete){
-   if(image.naturalWidth&&typeof image.decode==='function')image.decode().catch(()=>{}).finally(resolve);
-   else resolve();
-   return;
-  }
-  image.addEventListener('load',async()=>{if(typeof image.decode==='function'){try{await image.decode();}catch(_){}}resolve();},{once:true});
-  image.addEventListener('error',resolve,{once:true});
- })));
  const targetY=(finalSymbols.length+bufferCount)*cellHeight;
  // 画像準備が終わるまで現在のリールDOMは触らない。初期位置をセットしてから一度だけ差し替える。
  strip.style.transform='translate3d(0,-'+targetY+'px,0)';
@@ -553,28 +543,6 @@ async function stopFinalReel(reel,reelState){
  try{await reelState.animation.finished;}catch(_){}
  reelState.strip.style.transform='translate3d(0,0,0)';
  reelState.animation.cancel();
-}
-function startImmediateReelSpin(reel){
- const source=reel.querySelector('.reel-strip')?[...reel.querySelector('.reel-strip').children].slice(0,3):[...reel.children].filter(node=>node.classList?.contains('cell')).slice(0,3);
- if(source.length!==3)return;
- const height=reel.clientHeight/3;
- if(!Number.isFinite(height)||height<=0)return;
- const strip=document.createElement('div');
- strip.className='reel-strip quick-spin-strip';
- Object.assign(strip.style,{position:'absolute',left:'0',right:'0',top:'0',width:'100%',display:'flex',flexDirection:'column',overflow:'visible'});
- const cells=Array.from({length:30},(_,i)=>{
-  const cell=source[i%3].cloneNode(true);
-  cell.style.flex='0 0 '+height+'px';cell.style.width='100%';cell.style.height=height+'px';cell.style.minHeight='0';
-  return cell;
- });
- strip.replaceChildren(...cells);
- strip.style.transform='translate3d(0,-'+(27*height)+'px,0)';
- reel.__quickSpinAnimation?.cancel();
- reel.replaceChildren(strip);
- reel.__quickSpinAnimation=strip.animate([
-  {transform:'translate3d(0,-'+(27*height)+'px,0)'},
-  {transform:'translate3d(0,-'+(24*height)+'px,0)'}
- ],{duration:300,easing:'linear',iterations:Infinity});
 }
 function renderIdle(){
  reels.forEach(reel=>{
@@ -604,7 +572,6 @@ button.addEventListener('click',async()=>{
  setSceneBowl(4);
  initAudio();void startBgm();sound('tap');clearPaylines();
  lastWin=0;startGoodLuckTyping();
- reels.forEach(startImmediateReelSpin);
  const freeGamesBeforeSpin=freeGames;
  const isFreeSpin=freeGames>0;
  // 通常回転はボタン押下直後に残高表示からBETを先行減算する。
@@ -618,13 +585,20 @@ button.addEventListener('click',async()=>{
  for(let col=0;col<5;col++){
   if(Math.random()<0.1)clientBoard[col][Math.floor(Math.random()*3)]=rareSymbol;
  }
+ // 仮リールは作らず、確定予定の本番リールを押下直後から回す。
+ let strips=[];
+ try{
+  strips=await Promise.all(reels.map((reel,col)=>setFinalReel(reel,col,clientBoard[col])));
+ }catch(error){
+  stopGoodLuckTyping();status.textContent=error.message||'リールを開始できませんでした。';
+  renderIdle();button.disabled=false;await refreshBalance();return;
+ }
  // 固定チーズはNeonのサーバー状態を唯一の正として反映する。
  button.disabled=true;
  status.textContent=isFreeSpin?'回転中…':'回転中…';
  activeFreeSpin=isFreeSpin;
  if(spinGeneration!==activeSpinGeneration)return;
  status.textContent=isFreeSpin?'フリーゲーム回転中…':'回転中…';
- let strips=[];
  let releaseAcceleration=()=>{};
  const spinStartedAt=performance.now();
  const spinControl={stopRequested:false,stopNow:()=>{
@@ -667,14 +641,7 @@ button.addEventListener('click',async()=>{
  activeFreeSpin=isFreeSpin;updateFreeGames(isFreeSpin);
  sound(isFreeSpin?'freeStart':'start');
  const result=startData.board.map(lane=>lane.slice());
- try{
-  strips=await Promise.all(reels.map((reel,col)=>setFinalReel(reel,col,result[col])));
- }catch(error){
-  stopGoodLuckTyping();status.textContent=error.message||'リール画像を読み込めませんでした。';
-  reels.forEach(reel=>reel.classList.remove('spinning'));
-  if(activeSpinControl===spinControl)activeSpinControl=null;
-  renderIdle();button.disabled=false;await refreshBalance();return;
- }
+ // サーバー応答後も同じ本番リールを使い、表示中のDOMは差し替えない。
  spinningCheeseCells=cheeseCells.slice();
  const cheeseJpc=syncCheeseCollection(startData.cheese_cells);
  await acceleration;

@@ -457,15 +457,6 @@ const reelStripAssetsReady=Promise.all(REEL_STRIP_ASSETS.map(src=>new Promise(re
  image.onerror=()=>resolve(false);
  image.src=src;
 })));
-async function waitForReelImages(){
- await Promise.all(reels.map(reel=>new Promise(resolve=>{
-  const image=reel.querySelector('.reel-strip-image');
-  if(!image){resolve(false);return;}
-  if(image.complete){resolve(image.naturalWidth>0);return;}
-  image.addEventListener('load',()=>resolve(true),{once:true});
-  image.addEventListener('error',()=>resolve(false),{once:true});
- })));
-}
 function setFinalReel(reel,col){
  // 事前生成済みの縦長レーンをスクロールする。1レーンの失敗で全レーンを再描画しない。
  const activeStrip=reel.querySelector('.reel-strip');
@@ -583,7 +574,6 @@ button.addEventListener('click',async()=>{
  status.textContent=isFreeSpin?'画像を準備中…':'画像を準備中…';
  activeFreeSpin=isFreeSpin;
  await Promise.all([symbolAssetsReady,reelStripAssetsReady]);
- await waitForReelImages();
  if(spinGeneration!==activeSpinGeneration)return;
  status.textContent=isFreeSpin?'フリーゲーム回転中…':'回転中…';
  const strips=reels.map((reel,col)=>setFinalReel(reel,col));

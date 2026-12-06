@@ -621,10 +621,11 @@ button.addEventListener('click',async()=>{
  if(button.disabled)return;
  const spinGeneration=++activeSpinGeneration;
  setSceneBowl(4);
- initAudio();void startBgm();sound('tap');sound(isFreeSpin?'freeStart':'start');clearPaylines();
+ initAudio();void startBgm();sound('tap');clearPaylines();
  lastWin=0;startGoodLuckTyping();
  const freeGamesBeforeSpin=freeGames;
  const isFreeSpin=freeGames>0;
+ sound(isFreeSpin?'freeStart':'start');
  // 通常回転はボタン押下直後に残高表示からBETを先行減算する。
  // サーバーの開始応答で正式残高に同期し、失敗時はrefreshBalance()で戻す。
  const displayedBalance=Number(String(creditValue.textContent).replace(/,/g,''));

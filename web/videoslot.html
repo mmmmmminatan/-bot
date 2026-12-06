@@ -121,6 +121,18 @@ h1{text-align:center;font-size:clamp(25px,5vw,38px);margin:0 0 8px}.sub{text-ali
 .scene-bowl{position:absolute;z-index:2;right:1%;bottom:0;width:24%;height:47%;object-fit:contain;object-position:right bottom;pointer-events:none;transition:none;transform:none;transform-origin:right bottom;will-change:auto}
 @media(max-width:430px){.scene-display{margin-bottom:10px;border-radius:9px}.scene-character{left:1%;width:39%;height:92%}.scene-bowl{right:0;width:24%;height:47%}}
 
+
+/* レアGODはセル内に全体を収め、文字・装飾が欠けないようにする */
+#reels .cell.chigyu.trio-rare{overflow:visible!important;transform:none!important;z-index:8!important;}
+#reels .cell.chigyu.trio-rare .symbol-image{position:absolute!important;inset:5%!important;width:90%!important;height:90%!important;object-fit:contain!important;transform:none!important;}
+/* 5レーンの境界線：左はオレンジ、右へ進むほど黄色に */
+#reels>.reel{position:relative;}
+#reels>.reel:not(:last-child)::after{content:"";position:absolute;z-index:12;top:0;right:0;bottom:0;width:2px;pointer-events:none;}
+#reels>.reel:nth-child(1)::after{background:#ff7900;}
+#reels>.reel:nth-child(2)::after{background:linear-gradient(to bottom,#ff8a00,#ffbd00);}
+#reels>.reel:nth-child(3)::after{background:linear-gradient(to bottom,#ffb000,#ffdc00);}
+#reels>.reel:nth-child(4)::after{background:#ffe500;}
+
 /* Mobile performance: keep free-game styling bright without continuously animating large shadows. */
 .machine.free-mode{animation:none!important;box-shadow:0 0 0 3px #9c58ff,0 0 12px #ffe68c,0 0 22px #b56cff,0 18px 40px #000b,inset 0 0 24px #ffdf8a66!important}
 .machine.free-mode::before{animation:none!important;opacity:.8!important}

@@ -122,6 +122,14 @@ h1{text-align:center;font-size:clamp(25px,5vw,38px);margin:0 0 8px}.sub{text-ali
 @media(max-width:430px){.scene-display{margin-bottom:10px;border-radius:9px}.scene-character{left:1%;width:39%;height:92%}.scene-bowl{right:0;width:24%;height:47%}}
 
 
+/* シンボルサイズ：顔3種と牛丼はセルいっぱい、その他通常シンボルは60% */
+#reels .cell[data-symbol="S4"]>.symbol-image,
+#reels .cell[data-symbol="S5"]>.symbol-image,
+#reels .cell[data-symbol="S6"]>.symbol-image,
+#reels .cell[data-symbol="S7"]>.symbol-image{width:100%!important;height:100%!important;object-fit:contain!important;}
+#reels .cell[data-symbol="S1"]>.symbol-image,
+#reels .cell[data-symbol="S2"]>.symbol-image,
+#reels .cell[data-symbol="S3"]>.symbol-image{width:60%!important;height:60%!important;object-fit:contain!important;}
 /* レアGODはセル内に全体を収め、文字・装飾が欠けないようにする */
 #reels .cell.chigyu.trio-rare{overflow:visible!important;transform:none!important;z-index:8!important;}
 #reels .cell.chigyu.trio-rare .symbol-image{position:absolute!important;inset:5%!important;width:90%!important;height:90%!important;object-fit:contain!important;transform:none!important;}

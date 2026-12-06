@@ -457,31 +457,29 @@ const reelStripAssetsReady=Promise.all(REEL_STRIP_ASSETS.map(src=>new Promise(re
  image.onerror=()=>resolve(false);
  image.src=src;
 })));
-function setFinalReel(reel,col){
- // 事前生成済みの縦長レーンをスクロールする。1レーンの失敗で全レーンを再描画しない。
+async function setFinalReel(reel,col){
+ // 5レーンとも縦長画像そのものを下方向へ連続スクロールする。セル差し替え式の代替回転は使わない。
  const activeStrip=reel.querySelector('.reel-strip');
  const result=reel.querySelector('.reel-result');
  if(result)result.remove();
  const laneImage=activeStrip?.querySelector('.reel-strip-image');
- if(!activeStrip||!laneImage||!laneImage.complete||laneImage.naturalWidth===0){
-  // 画像取得に失敗した場合も壊れた画像アイコンを表示せず、セル表示へ退避する。
-  const cells=Array.from({length:3},()=>{
-   const cell=document.createElement('div');
-   paint(cell,pickForReel(activeFreeSpin));
-   return cell;
+ if(!activeStrip||!laneImage)throw new Error('縦長リール画像を読み込めませんでした。');
+ if(!laneImage.complete||laneImage.naturalWidth===0){
+  await new Promise((resolve,reject)=>{
+   laneImage.addEventListener('load',resolve,{once:true});
+   laneImage.addEventListener('error',()=>reject(new Error('縦長リール画像の読み込みに失敗しました。')),{once:true});
   });
-  reel.replaceChildren(...cells);
-  const timer=setInterval(()=>cells.forEach(cell=>paint(cell,pickForReel(activeFreeSpin))),75);
-  if(activeFreeSpin)addLockedCheeseOverlay(reel,col);
-  return {fallback:true,cells,timer};
  }
- // 2枚目を2pxだけ重ね、画像端のJPEG由来の暗い線を隠す。
+ if(laneImage.decode)await laneImage.decode();
  const laneImageHeight=laneImage.getBoundingClientRect().height;
+ if(!Number.isFinite(laneImageHeight)||laneImageHeight<=0)throw new Error('縦長リール画像のサイズを取得できません。');
  const seamOverlap=2;
  const loopDistance=laneImageHeight-seamOverlap;
  const laneOffset=col*(laneImageHeight/5);
  const laneOffsetTransform='translate3d(0,-'+laneOffset+'px,0)';
  const laneLoopTransform='translate3d(0,-'+(loopDistance+laneOffset)+'px,0)';
+ // 2枚を連結した長さを明示し、スクロール中に画像領域が縮んで空白が出るのを防止。
+ activeStrip.style.height=(laneImageHeight*2-seamOverlap)+'px';
  activeStrip.style.transform=laneLoopTransform;
  const animation=activeStrip.animate([
   {transform:laneLoopTransform},
@@ -516,7 +514,9 @@ function renderIdle(){
    image.className='reel-strip-image';
    image.alt='';
    image.draggable=false;
-   image.decoding='async';
+   image.decoding='sync';
+   image.loading='eager';
+   image.fetchPriority='high';
    image.src=REEL_STRIP_ASSETS[col];
    if(copy===1)image.style.marginTop='-2px';
    image.onerror=()=>{
@@ -575,7 +575,7 @@ button.addEventListener('click',async()=>{
  await Promise.all([symbolAssetsReady,reelStripAssetsReady]);
  if(spinGeneration!==activeSpinGeneration)return;
  status.textContent=isFreeSpin?'フリーゲーム回転中…':'回転中…';
- const strips=reels.map((reel,col)=>setFinalReel(reel,col));
+ const strips=await Promise.all(reels.map((reel,col)=>setFinalReel(reel,col)));
  let releaseAcceleration=()=>{};
  const spinStartedAt=performance.now();
  const spinControl={stopRequested:false,stopNow:()=>{
@@ -599,7 +599,7 @@ button.addEventListener('click',async()=>{
   startData=await startResponse.json();
   if(!startResponse.ok)throw new Error(startData.message||'スコアの精算を開始できませんでした。');
  }catch(error){
-  strips.forEach(state=>clearInterval(state.timer));
+  strips.forEach(state=>state.animation?.cancel());
   if(activeSpinControl===spinControl)activeSpinControl=null;
   stopGoodLuckTyping();status.textContent=error.message||'ログイン状態を確認してね。';
   renderIdle();button.disabled=false;await refreshBalance();return;

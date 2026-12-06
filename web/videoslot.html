@@ -493,26 +493,17 @@ function setFinalReel(reel,col){
  return {strip:activeStrip,animation};
 }
 function stopFinalReel(reel,reelState,finalSymbols){
- if(reelState.fallback){
-  clearInterval(reelState.timer);
-  reelState.cells.forEach((cell,row)=>paint(cell,finalSymbols[row]));
-  return;
- }
- reelState.animation.cancel();
- reelState.strip.style.transform='translate3d(0,0,0)';
- let result=reel.querySelector('.reel-result');
- if(!result){
-  result=document.createElement('div');
-  result.className='reel-result';
-  reel.appendChild(result);
- }
- result.replaceChildren();
- finalSymbols.forEach(symbol=>{
+ // 停止時は回転レーン自体をDOMから外し、最終3マスを一度に置き換える。
+ // 旧レーンや透明な結果レイヤーを残さず、背景画像が隙間から見えるのを防ぐ。
+ if(reelState.fallback)clearInterval(reelState.timer);
+ else reelState.animation.cancel();
+ const finalCells=finalSymbols.map(symbol=>{
   const cell=document.createElement('div');
+  cell.style.background='#fff';
   paint(cell,symbol);
-  result.appendChild(cell);
+  return cell;
  });
- result.style.opacity='1';
+ reel.replaceChildren(...finalCells);
 }
 function renderIdle(){
  reels.forEach((reel,col)=>{

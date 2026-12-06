@@ -622,7 +622,7 @@ button.addEventListener('click',async()=>{
   startData=await startResponse.json();
   if(!startResponse.ok)throw new Error(startData.message||'スコアの精算を開始できませんでした。');
  }catch(error){
-  strips.forEach(state=>state.animations?.forEach(animation=>animation.cancel()));
+  strips.forEach(state=>state.animation?.cancel());
   if(activeSpinControl===spinControl)activeSpinControl=null;
   stopGoodLuckTyping();status.textContent=error.message||'ログイン状態を確認してね。';
   reels.forEach(reel=>reel.classList.remove('spinning'));

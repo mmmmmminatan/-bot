@@ -479,6 +479,7 @@ async function setFinalReel(reel,col){
  const result=reel.querySelector('.reel-result');
  if(result)result.remove();
  const images=strip?[...strip.querySelectorAll('.reel-strip-image')]:[];
+ strip.style.visibility='visible';
  if(!strip||images.length!==2||images.some(image=>image.dataset.loadError==='true'))
   throw new Error('縦長リール画像を読み込めませんでした。');
  await Promise.all(images.map(waitForReelImage));

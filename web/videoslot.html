@@ -470,7 +470,7 @@ async function setFinalReel(reel,col){
    laneImage.addEventListener('error',()=>reject(new Error('縦長リール画像の読み込みに失敗しました。')),{once:true});
   });
  }
- if(laneImage.decode)await laneImage.decode();
+ // 事前ロード済み画像のデコード完了待ちは行わず、停止・再回転の開始を遅らせない。
  const laneImageHeight=laneImage.getBoundingClientRect().height;
  if(!Number.isFinite(laneImageHeight)||laneImageHeight<=0)throw new Error('縦長リール画像のサイズを取得できません。');
  const seamOverlap=2;
@@ -489,17 +489,22 @@ async function setFinalReel(reel,col){
  return {strip:activeStrip,animation};
 }
 function stopFinalReel(reel,reelState,finalSymbols){
- // 停止時は回転レーン自体をDOMから外し、最終3マスを一度に置き換える。
- // 旧レーンや透明な結果レイヤーを残さず、背景画像が隙間から見えるのを防ぐ。
- if(reelState.fallback)clearInterval(reelState.timer);
- else reelState.animation.cancel();
+ // 長い縦リール画像はDOMに残し、結果だけを上のレイヤーに表示する。
+ // 次回転ではこの結果レイヤーだけを外して同じ長尺画像を再利用する。
+ reelState.animation.cancel();
+ let resultLayer=reel.querySelector('.reel-result');
+ if(!resultLayer){
+  resultLayer=document.createElement('div');
+  resultLayer.className='reel-result';
+  reel.appendChild(resultLayer);
+ }
  const finalCells=finalSymbols.map(symbol=>{
   const cell=document.createElement('div');
-  cell.style.background='#fff';
   paint(cell,symbol);
   return cell;
  });
- reel.replaceChildren(...finalCells);
+ resultLayer.replaceChildren(...finalCells);
+ resultLayer.style.opacity='1';
 }
 function renderIdle(){
  reels.forEach((reel,col)=>{

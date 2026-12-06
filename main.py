@@ -6657,7 +6657,7 @@ def web_bj_new_deck():
 def web_bj_public(state):
     return {
         "ok": True, "phase": state["phase"], "bet": state["bet"],
-        "player": state["player"], "dealer": state["dealer"],
+        "player": state["player"], "dealer": ([state["dealer"][0], {"hidden": True}] if state["phase"] == "playing" and len(state["dealer"]) > 1 else state["dealer"]),
         "dealer_hidden": state["phase"] == "playing",
         "player_total": web_bj_value(state["player"]),
         "dealer_total": None if state["phase"] == "playing" else web_bj_value(state["dealer"]),

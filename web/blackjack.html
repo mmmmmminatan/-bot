@@ -106,14 +106,27 @@ function primeBlackjackAudio(){
 document.addEventListener("pointerdown",primeBlackjackAudio,{passive:true});
 function playBlackjackSound(index,volume=1){
  try{
-  const audio=bjAudioPlayers[index];
-  if(audio){audio.pause();audio.currentTime=0;audio.volume=volume;audio.muted=false;const promise=audio.play();if(promise&&promise.catch)promise.catch(error=>console.warn("BJ HTML sound playback failed:",bjSoundFiles[index],error));}
+  // 以前から使っている実ファイルの音だけを再生する。合成音は使わない。
   if(bjAudioContext&&bjAudioContext.state==="running"&&bjSoundBuffers[index]){
-   const source=bjAudioContext.createBufferSource(),gain=bjAudioContext.createGain();source.buffer=bjSoundBuffers[index];gain.gain.value=volume;source.connect(gain);gain.connect(bjAudioContext.destination);source.start(0);
-  }else if(bjAudioContext&&bjAudioContext.state==="running"){
-   const osc=bjAudioContext.createOscillator(),gain=bjAudioContext.createGain();osc.type="triangle";osc.frequency.value=index===1?880:index===2?520:620;gain.gain.setValueAtTime(.0001,bjAudioContext.currentTime);gain.gain.exponentialRampToValueAtTime(.05*volume,bjAudioContext.currentTime+.008);gain.gain.exponentialRampToValueAtTime(.0001,bjAudioContext.currentTime+(index===1?.11:.075));osc.connect(gain);gain.connect(bjAudioContext.destination);osc.start();osc.stop(bjAudioContext.currentTime+(index===1?.12:.085));
+   const source=bjAudioContext.createBufferSource();
+   const gain=bjAudioContext.createGain();
+   source.buffer=bjSoundBuffers[index];
+   gain.gain.value=volume;
+   source.connect(gain);gain.connect(bjAudioContext.destination);
+   source.start(0);
+   return;
   }
- }catch(error){console.warn("BJ sound playback failed:",error);}
+  const audio=bjAudioPlayers[index];
+  if(audio){
+   audio.pause();audio.currentTime=0;audio.volume=volume;audio.muted=false;
+   const p=audio.play();
+   if(p&&p.catch)p.catch(error=>console.warn("BJ sound playback failed:",bjSoundFiles[index],error));
+  }
+ }catch(error){
+  console.warn("BJ sound playback failed:",error);
+  const audio=bjAudioPlayers[index];
+  if(audio){audio.currentTime=0;audio.volume=volume;audio.play().catch(()=>{});}
+ }
 }
 function playCardDealSound(){playBlackjackSound(0);}
 function playCardFlipSound(){playBlackjackSound(1,.9);}

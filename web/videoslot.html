@@ -457,18 +457,22 @@ const reelStripAssetsReady=Promise.all(REEL_STRIP_ASSETS.map(src=>new Promise(re
  image.onerror=()=>resolve(false);
  image.src=src;
 })));
+async function waitForReelImages(){
+ await Promise.all(reels.map(reel=>new Promise(resolve=>{
+  const image=reel.querySelector('.reel-strip-image');
+  if(!image){resolve(false);return;}
+  if(image.complete){resolve(image.naturalWidth>0);return;}
+  image.addEventListener('load',()=>resolve(true),{once:true});
+  image.addEventListener('error',()=>resolve(false),{once:true});
+ })));
+}
 function setFinalReel(reel,col){
- // 事前生成済みの1×30 SVGレーンをそのまま縦方向へスクロールする。
- const strip=reel.querySelector('.reel-strip');
- const image=strip?.querySelector('.reel-strip-image');
- if(!strip||!image||!image.complete||image.naturalWidth===0){
-  renderIdle();
- }
+ // 事前生成済みの縦長レーンをスクロールする。1レーンの失敗で全レーンを再描画しない。
  const activeStrip=reel.querySelector('.reel-strip');
  const result=reel.querySelector('.reel-result');
  if(result)result.remove();
  const laneImage=activeStrip?.querySelector('.reel-strip-image');
- if(!activeStrip||!laneImage||laneImage.naturalWidth===0){
+ if(!activeStrip||!laneImage||!laneImage.complete||laneImage.naturalWidth===0){
   // 画像取得に失敗した場合も壊れた画像アイコンを表示せず、セル表示へ退避する。
   const cells=Array.from({length:3},()=>{
    const cell=document.createElement('div');
@@ -579,6 +583,7 @@ button.addEventListener('click',async()=>{
  status.textContent=isFreeSpin?'画像を準備中…':'画像を準備中…';
  activeFreeSpin=isFreeSpin;
  await Promise.all([symbolAssetsReady,reelStripAssetsReady]);
+ await waitForReelImages();
  if(spinGeneration!==activeSpinGeneration)return;
  status.textContent=isFreeSpin?'フリーゲーム回転中…':'回転中…';
  const strips=reels.map((reel,col)=>setFinalReel(reel,col));

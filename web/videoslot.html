@@ -481,10 +481,13 @@ function setFinalReel(reel,col){
   if(activeFreeSpin)addLockedCheeseOverlay(reel,col);
   return {fallback:true,cells,timer};
  }
- activeStrip.style.transform='translate3d(0,-50%,0)';
+ const laneOffset=col*10;
+ const laneOffsetTransform='translate3d(0,-'+laneOffset+'%,0)';
+ const laneLoopTransform='translate3d(0,calc(-50% - '+laneOffset+'%),0)';
+ activeStrip.style.transform=laneLoopTransform;
  const animation=activeStrip.animate([
-  {transform:'translate3d(0,-50%,0)'},
-  {transform:'translate3d(0,0,0)'}
+  {transform:laneLoopTransform},
+  {transform:laneOffsetTransform}
  ],{duration:600,easing:'linear',iterations:Infinity});
  if(activeFreeSpin)addLockedCheeseOverlay(reel,col);
  return {strip:activeStrip,animation};
@@ -516,6 +519,9 @@ function renderIdle(){
   reel.replaceChildren();
   const strip=document.createElement('div');
   strip.className='reel-strip';
+  // 20コマのうち4コマずつ位相をずらし、5レーンが同じ絵から始まらないようにする。
+  const laneOffset=col*10;
+  strip.style.transform='translate3d(0,-'+laneOffset+'%,0)';
   // 同じ20コマ画像を2本連結。半周分移動すると同じ画像位置に重なるため継ぎ目が出ない。
   for(let copy=0;copy<2;copy++){
    const image=document.createElement('img');

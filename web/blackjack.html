@@ -107,13 +107,13 @@ async function render(g,animateDeal=false){const previousPhase=current?.phase; i
   chip.style.height="56px";
   chip.style.transform="scale(.65)";
   chip.style.transition="left .48s cubic-bezier(.2,.7,.2,1),top .48s cubic-bezier(.2,.7,.2,1),opacity .12s ease,transform .48s ease";
-  chip.innerHTML=chipSVG()+"<b>"+formatBetChip(value)+"</b>";
+  chip.innerHTML=chipSVG()+(i===count-1?"<b>"+formatBetChip(value)+"</b>":"");
   document.body.appendChild(chip);
   flights.push(new Promise(resolve=>setTimeout(()=>{
    requestAnimationFrame(()=>requestAnimationFrame(()=>{
     chip.style.opacity="1";
     chip.style.left=targetX+"px";
-    chip.style.top=(targetY-i*2.5)+"px";
+    chip.style.top=(targetY-i*4)+"px";
     chip.style.transform="scale(1)";
     setTimeout(()=>{
      chip.remove();
@@ -123,7 +123,7 @@ async function render(g,animateDeal=false){const previousPhase=current?.phase; i
      chip.style.width="56px";
      chip.style.height="56px";
      chip.style.opacity="1";
-     chip.style.transform="translate(-50%,calc(-50% + "+(-i*2.5)+"px))";
+     chip.style.transform="translate(-50%,calc(-50% + "+(-i*4)+"px))";
      chip.style.transition="none";
      holder.appendChild(chip);
      resolve();

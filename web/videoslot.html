@@ -547,7 +547,8 @@ function stopFinalReel(reel,reelState){
  reelState.strip.style.visibility='hidden';
  const resultLayer=reel.querySelector('.reel-result');
  if(resultLayer)resultLayer.style.opacity='1';
-}function renderIdle(){
+}
+function renderIdle(){
  reels.forEach((reel,col)=>{
   reel.replaceChildren();
   const strip=document.createElement('div');

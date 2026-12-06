@@ -125,14 +125,14 @@ h1{text-align:center;font-size:clamp(25px,5vw,38px);margin:0 0 8px}.sub{text-ali
 /* シンボルサイズ：顔3種と牛丼はセルいっぱい、その他通常シンボルは60% */
 #reels .cell[data-symbol="S4"]>.symbol-image,
 #reels .cell[data-symbol="S5"]>.symbol-image,
-#reels .cell[data-symbol="S6"]>.symbol-image,
+#reels .cell[data-symbol="S6"]>.symbol-image{width:90%!important;height:90%!important;object-fit:contain!important;}
 #reels .cell[data-symbol="S7"]>.symbol-image{width:100%!important;height:100%!important;object-fit:contain!important;}
 #reels .cell[data-symbol="S1"]>.symbol-image,
 #reels .cell[data-symbol="S2"]>.symbol-image,
 #reels .cell[data-symbol="S3"]>.symbol-image{width:60%!important;height:60%!important;object-fit:contain!important;}
 /* レアGODはセル内に全体を収め、文字・装飾が欠けないようにする */
 #reels .cell.chigyu.trio-rare{overflow:visible!important;transform:none!important;z-index:8!important;}
-#reels .cell.chigyu.trio-rare .symbol-image{position:absolute!important;inset:5%!important;width:90%!important;height:90%!important;object-fit:contain!important;transform:none!important;}
+#reels .cell.chigyu.trio-rare .symbol-image{position:absolute!important;inset:2.5%!important;width:95%!important;height:95%!important;object-fit:contain!important;transform:none!important;}
 /* 5レーンの境界線：左はオレンジ、右へ進むほど黄色に */
 #reels>.reel{position:relative;}
 #reels>.reel:not(:last-child)::after{content:"";position:absolute;z-index:12;top:0;right:0;bottom:0;width:2px;pointer-events:none;}

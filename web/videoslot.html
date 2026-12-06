@@ -486,9 +486,9 @@ function waitForReelImage(image){
 async function setFinalReel(reel,col,finalSymbols){
  // 現在見えている3マスをそのまま再利用し、回転開始時に別の出目へ差し替えない。
  const existingStrip=reel.querySelector('.reel-strip');
- const currentCells=existingStrip
+ const currentCells=(existingStrip
   ? [...existingStrip.children].slice(0,3)
-  : [...reel.children].filter(node=>node.classList?.contains('cell')).slice(0,3);
+  : [...reel.children].filter(node=>node.classList?.contains('cell')).slice(0,3)).map(cell=>cell.cloneNode(true));
  const strip=document.createElement('div');
  strip.className='reel-strip';
  strip.style.position='absolute';
@@ -581,6 +581,8 @@ button.addEventListener('click',async()=>{
  setSceneBowl(4);
  initAudio();void startBgm();sound('tap');clearPaylines();
  lastWin=0;startGoodLuckTyping();
+  // 押下直後に現在の出目を動かし始める。
+  reels.forEach(reel=>reel.classList.add('spinning'));
  const freeGamesBeforeSpin=freeGames;
  const isFreeSpin=freeGames>0;
  // 通常回転はボタン押下直後に残高表示からBETを先行減算する。

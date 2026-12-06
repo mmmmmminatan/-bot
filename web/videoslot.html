@@ -538,6 +538,7 @@ async function setFinalReel(reel,col,finalSymbols){
  const targetY=(finalSymbols.length+bufferCount)*cellHeight;
  // 画像準備が終わるまで現在のリールDOMは触らない。初期位置をセットしてから一度だけ差し替える。
  strip.style.transform='translate3d(0,-'+targetY+'px,0)';
+ reel.classList.remove('spinning');
  reel.replaceChildren(strip);
  const animation=strip.animate([
   {transform:'translate3d(0,-'+targetY+'px,0)'},
@@ -595,9 +596,8 @@ button.addEventListener('click',async()=>{
  }
  // 固定チーズはNeonのサーバー状態を唯一の正として反映する。
  button.disabled=true;
- status.textContent=isFreeSpin?'画像を準備中…':'画像を準備中…';
+ status.textContent=isFreeSpin?'回転中…':'回転中…';
  activeFreeSpin=isFreeSpin;
- await symbolAssetsReady;
  if(spinGeneration!==activeSpinGeneration)return;
  status.textContent=isFreeSpin?'フリーゲーム回転中…':'回転中…';
  let strips=[];
@@ -627,6 +627,7 @@ button.addEventListener('click',async()=>{
   strips.forEach(state=>state.animations?.forEach(animation=>animation.cancel()));
   if(activeSpinControl===spinControl)activeSpinControl=null;
   stopGoodLuckTyping();status.textContent=error.message||'ログイン状態を確認してね。';
+  reels.forEach(reel=>reel.classList.remove('spinning'));
   renderIdle();button.disabled=false;await refreshBalance();return;
  }
  const pendingToken=startData.token;
@@ -646,6 +647,7 @@ button.addEventListener('click',async()=>{
   strips=await Promise.all(reels.map((reel,col)=>setFinalReel(reel,col,result[col])));
  }catch(error){
   stopGoodLuckTyping();status.textContent=error.message||'リール画像を読み込めませんでした。';
+  reels.forEach(reel=>reel.classList.remove('spinning'));
   if(activeSpinControl===spinControl)activeSpinControl=null;
   renderIdle();button.disabled=false;await refreshBalance();return;
  }

@@ -6975,6 +6975,13 @@ def web_videoslot_asset_from_neon(asset_key):
 @app.route("/IMG_1814.png")
 @app.route("/IMG_1815.webp")
 @app.route("/image.jpeg")
+@app.route("/symbol_7_red_topping.png")
+@app.route("/symbol_8_eggs.png")
+@app.route("/symbol_2_cheese.png")
+@app.route("/symbol_1_cow.png")
+@app.route("/symbol_4_glasses_woman.png")
+@app.route("/symbol_5_glasses_man.png")
+@app.route("/symbol_3_cheese_bowl.png")
 def web_videoslot_asset():
     from flask import request
     return send_from_directory(str(WEB_DIR), request.path.lstrip("/"))

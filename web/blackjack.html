@@ -99,6 +99,42 @@ async function render(g,animateDeal=false){const previousPhase=current?.phase; i
  const originalChips=[...betStack.querySelectorAll(".bet-chip-layer")];
  const stackOnTop=originalChips.length>=1&&originalChips.length<=5;
  const betStackRect=betStack.getBoundingClientRect();
+ if(stackOnTop){
+  const stackX=betStackRect.left+betStackRect.width/2-chipSize/2;
+  const stackY=betStackRect.top+betStackRect.height/2-chipSize/2;
+  for(const value of values){
+   const chip=document.createElement("span");
+   chip.className="bet-chip-layer";
+   chip.style.color=colors[value];
+   chip.style.position="fixed";
+   chip.style.left=(playerRect.left+playerRect.width/2-chipSize/2)+"px";
+   chip.style.top=(playerRect.bottom-chipSize/2)+"px";
+   chip.style.width=chipSize+"px";
+   chip.style.height=chipSize+"px";
+   chip.style.minWidth=chipSize+"px";
+   chip.style.minHeight=chipSize+"px";
+   chip.style.maxWidth=chipSize+"px";
+   chip.style.maxHeight=chipSize+"px";
+   chip.style.opacity="0";
+   chip.style.transform="none";
+   chip.style.zIndex="1001";
+   chip.style.transition="left .32s cubic-bezier(.2,.7,.2,1),top .32s cubic-bezier(.2,.7,.2,1),opacity .12s ease";
+   chip.innerHTML=chipSVG()+"<b>"+formatBetChip(value)+"</b>";
+   document.body.appendChild(chip);
+   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>{
+    chip.style.opacity="1";
+    chip.style.left=stackX+"px";
+    chip.style.top=stackY+"px";
+    resolve();
+   })));
+   await new Promise(resolve=>setTimeout(resolve,330));
+   chip.remove();
+   placedChips.push(value);
+  }
+  betAmount+=profit;
+  updateBetUI();
+  return;
+ }
  if(!stackOnTop){
   betStack.style.position="absolute";
   betStack.style.left="2px";

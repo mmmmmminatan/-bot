@@ -468,8 +468,9 @@ function paint(cell,s){
   placeholder.className='symbol-fallback';
   placeholder.setAttribute('aria-label','シンボル画像を準備中');
   cell.replaceChildren(placeholder);
+  const expectedSymbol=cell.dataset.symbol;
   image.src=src;
-  image.onload=()=>{if(cell.isConnected)cell.replaceChildren(image);};
+  image.onload=()=>{if(cell.isConnected&&cell.dataset.symbol===expectedSymbol)cell.replaceChildren(image);};
  }
 }
 function draw(reel){reel.querySelectorAll('.cell').forEach(cell=>paint(cell,pick()))}
@@ -566,6 +567,8 @@ async function setFinalReel(reel,col,finalSymbols){
   ],{duration:115+col*4,easing:'linear',fill:'forwards'});
   state.animation=animation;
   animation.onfinish=()=>{
+   // 前のWAAPI効果を解除してから次の1マス移動へ。transformの競合を防ぐ。
+   animation.cancel();
    if(state.stopRequested){
     if(state.stopQueue.length){
      cycle(state.stopQueue.shift());

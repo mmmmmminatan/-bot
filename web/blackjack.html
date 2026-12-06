@@ -28,15 +28,14 @@
 /* Floating roulette-style score chip selector */
 .chip-picker{display:none;position:absolute;left:50%;top:auto;right:auto;bottom:104px;transform:translateX(-50%);z-index:20;width:280px;height:250px;place-items:center;background:transparent;border-radius:0;backdrop-filter:none;pointer-events:none}
 .chip-picker.open{display:grid}
-.chip-picker-panel{position:relative;width:280px;height:250px;border:0;border-radius:0;background:radial-gradient(ellipse at center,#7b382d55 0%,#34120e22 58%,transparent 76%);box-shadow:none;display:block;padding:0;pointer-events:none}
-.chip-picker-panel:before{content:"";position:absolute;left:50%;top:50%;width:100px;height:100px;transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(circle,#6a3328,#21100e 72%);border:1px solid #ffffff22;box-shadow:0 5px 22px #0009}
+.chip-picker-panel{position:relative;width:280px;height:250px;border:0;border-radius:0;background:transparent;box-shadow:none;display:block;padding:0;pointer-events:none}
 .chip-picker-panel .chip-close{position:absolute;right:2px;top:0;z-index:8;width:24px;height:24px;border:0;background:transparent;color:#fff;font-size:22px;pointer-events:auto}
 .chip-picker-panel .chip-choice{position:absolute;left:50%;top:50%;width:68px;height:68px;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;background:#111b;border:2px solid var(--chip-color);border-radius:50%;padding:5px;color:#fff;font-weight:900;cursor:pointer;pointer-events:auto;box-shadow:0 3px 10px #0009,inset 0 0 0 3px #ffffff22}
-.chip-picker-panel .chip-choice:nth-of-type(2){left:25%;top:27%}
+.chip-picker-panel .chip-choice:nth-of-type(2){left:15%;top:25%}
 .chip-picker-panel .chip-choice:nth-of-type(3){left:50%;top:12%}
-.chip-picker-panel .chip-choice:nth-of-type(4){left:75%;top:27%}
-.chip-picker-panel .chip-choice:nth-of-type(5){left:18%;top:67%}
-.chip-picker-panel .chip-choice:nth-of-type(6){left:82%;top:67%}
+.chip-picker-panel .chip-choice:nth-of-type(4){left:85%;top:25%}
+.chip-picker-panel .chip-choice:nth-of-type(5){left:15%;top:75%}
+.chip-picker-panel .chip-choice:nth-of-type(6){left:85%;top:75%}
 .chip-picker-panel .chip-choice:nth-of-type(7){left:50%;top:88%}
 .chip-picker-panel .chip-choice .chip-icon{width:48px;height:48px}
 .chip-picker-panel .chip-choice span{font-size:11px;margin-top:-4px;text-shadow:0 1px 3px #000}
@@ -86,13 +85,15 @@ async function render(g,animateDeal=false){const previousPhase=current?.phase; i
  holder.replaceChildren();
  const total=Math.max(0,Number(amount)||0);
  if(!total)return;
- const bet=Math.max(1,Number(current?.bet)||1);
- const count=Math.min(10,Math.max(1,Math.ceil(total/bet)));
- const targetLeft=playerRect.left+playerRect.width/2-tableRect.left-36;
- const targetTop=playerRect.top-tableRect.top-58;
- holder.style.left=targetLeft+"px";
- holder.style.top=targetTop+"px";
+ const unit=1000;
+ const count=Math.max(1,Math.ceil(total/unit));
+ const targetX=playerRect.left+playerRect.width/2-28;
+ const targetY=playerRect.top-58;
+ holder.style.left=(targetX-tableRect.left-8)+"px";
+ holder.style.top=(targetY-tableRect.top-10)+"px";
+ const flights=[];
  for(let i=0;i<count;i++){
+  const value=Math.min(unit,total-i*unit);
   const chip=document.createElement("span");
   chip.className="bet-chip-layer";
   chip.style.color="#00d995";
@@ -104,29 +105,32 @@ async function render(g,animateDeal=false){const previousPhase=current?.phase; i
   chip.style.width="56px";
   chip.style.height="56px";
   chip.style.transform="scale(.65)";
-  chip.style.transition="left .42s cubic-bezier(.2,.7,.2,1),top .42s cubic-bezier(.2,.7,.2,1),opacity .12s ease,transform .42s ease";
-  const chipValue=Math.min(bet,total-i*bet);chip.innerHTML=chipSVG()+"<b>"+formatBetChip(chipValue)+"</b>";
+  chip.style.transition="left .48s cubic-bezier(.2,.7,.2,1),top .48s cubic-bezier(.2,.7,.2,1),opacity .12s ease,transform .48s ease";
+  chip.innerHTML=chipSVG()+"<b>"+formatBetChip(value)+"</b>";
   document.body.appendChild(chip);
-  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>{
-   chip.style.opacity="1";
-   chip.style.left=(playerRect.left+playerRect.width/2-28)+"px";
-   chip.style.top=(playerRect.top-58-i*5)+"px";
-   chip.style.transform="scale(1)";
-   resolve();
-  })));
-  await new Promise(resolve=>setTimeout(resolve,85));
-  await new Promise(resolve=>setTimeout(resolve,360));
-  chip.remove();
-  chip.style.position="absolute";
-  chip.style.left="50%";
-  chip.style.top="50%";
-  chip.style.width="56px";
-  chip.style.height="56px";
-  chip.style.opacity="1";
-  chip.style.transform="translate(-50%,calc(-50% + "+(-i*5)+"px))";
-  chip.style.transition="none";
-  holder.appendChild(chip);
+  flights.push(new Promise(resolve=>setTimeout(()=>{
+   requestAnimationFrame(()=>requestAnimationFrame(()=>{
+    chip.style.opacity="1";
+    chip.style.left=targetX+"px";
+    chip.style.top=(targetY-i*2.5)+"px";
+    chip.style.transform="scale(1)";
+    setTimeout(()=>{
+     chip.remove();
+     chip.style.position="absolute";
+     chip.style.left="50%";
+     chip.style.top="50%";
+     chip.style.width="56px";
+     chip.style.height="56px";
+     chip.style.opacity="1";
+     chip.style.transform="translate(-50%,calc(-50% + "+(-i*2.5)+"px))";
+     chip.style.transition="none";
+     holder.appendChild(chip);
+     resolve();
+    },500);
+   }));
+  },i*35)));
  }
+ await Promise.all(flights);
 }
 function animatePayout(amount){const from=$("betZone").getBoundingClientRect(),to=$("playerCards").getBoundingClientRect();const el=document.createElement("div");el.className="payout-fly";el.style.left=(from.left+from.width/2-29)+"px";el.style.top=(from.top+from.height/2-29)+"px";el.style.setProperty("--dx",(to.left+to.width/2-from.left-from.width/2)+"px");el.style.setProperty("--dy",(to.top+to.height/2-from.top-from.height/2)+"px");el.innerHTML=chipSVG()+"<b>"+formatBetChip(Number(amount)||0)+"</b>";document.body.appendChild(el);el.addEventListener("animationend",()=>el.remove(),{once:true});}async function animateLossChips(){const stack=$("betStack"),chips=[...stack.querySelectorAll(".bet-chip-layer")];for(const chip of chips){chip.style.transition="opacity .16s ease,transform .16s ease";chip.style.opacity="0";chip.style.transform="translate(-50%,-50%) scale(.7)";await new Promise(resolve=>setTimeout(resolve,100));}}async function animateBetChips(){const stack=$("betStack"),chips=[...stack.querySelectorAll(".bet-chip-layer")];if(!chips.length)return;for(const chip of chips){chip.style.transition="opacity .1s ease, transform .1s ease";chip.style.opacity="0";chip.style.transform="translate(-50%,-50%) scale(.82)";await new Promise(resolve=>setTimeout(resolve,100));}stack.innerHTML="";}
 async function collectCardsToUsedPile(){const used=$("discardPile").getBoundingClientRect();const targetX=used.left+used.width/2,targetY=used.top+used.height/2;const cards=[...$("dealerCards").querySelectorAll(".card"),...$("playerCards").querySelectorAll(".card")];const flights=cards.map(card=>{const r=card.getBoundingClientRect();const ghost=card.cloneNode(true);ghost.style.position="fixed";ghost.style.left=r.left+"px";ghost.style.top=r.top+"px";ghost.style.width=r.width+"px";ghost.style.height=r.height+"px";ghost.style.margin="0";ghost.style.zIndex="9999";ghost.style.pointerEvents="none";ghost.style.transition="transform .42s cubic-bezier(.2,.7,.2,1),opacity .42s ease";document.body.appendChild(ghost);card.style.visibility="hidden";requestAnimationFrame(()=>{ghost.style.transform="translate("+(targetX-r.left-r.width/2)+"px,"+(targetY-r.top-r.height/2)+"px) scale(.18) rotate(12deg)";ghost.style.opacity="0.15";});return new Promise(resolve=>setTimeout(()=>{ghost.remove();resolve();},450));});await Promise.all(flights);$("dealerCards").innerHTML="";$("playerCards").innerHTML="";}

@@ -581,8 +581,6 @@ button.addEventListener('click',async()=>{
  setSceneBowl(4);
  initAudio();void startBgm();sound('tap');clearPaylines();
  lastWin=0;startGoodLuckTyping();
-  // 押下直後に現在の出目を動かし始める。
-  reels.forEach(reel=>reel.classList.add('spinning'));
  const freeGamesBeforeSpin=freeGames;
  const isFreeSpin=freeGames>0;
  // 通常回転はボタン押下直後に残高表示からBETを先行減算する。

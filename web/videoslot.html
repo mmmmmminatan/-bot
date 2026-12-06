@@ -541,30 +541,40 @@ async function setFinalReel(reel,col,finalSymbols){
  strip.style.visibility='visible';
  const cellHeight=reel.clientHeight/3;
  if(!Number.isFinite(cellHeight)||cellHeight<=0)throw new Error('リールのサイズを取得できません。');
- const bufferCount=24;
- // 進行方向の先に仮シンボルを置き、その先頭に確定出目を配置する。
- const symbols=[...finalSymbols];
+ const bufferCount=36;
+ // 画面上端の見えない位置からランダムなシンボルを流し込み、下端から抜ける連続リール。
+ // 最後の3マスだけ確定出目にして、停止時にそのまま表示する。
+ const symbols=[];
  for(let i=0;i<bufferCount;i++)symbols.push(pickForReel(activeFreeSpin));
+ symbols.push(...finalSymbols);
  const cells=symbols.map(symbol=>{
   const cell=document.createElement('div');
   paint(cell,symbol);
   cell.style.flex='0 0 '+cellHeight+'px';
+  cell.style.flexShrink='0';
+  cell.style.boxSizing='border-box';
+  cell.style.margin='0';cell.style.padding='0';
   cell.style.width='100%';
   cell.style.height=cellHeight+'px';
   cell.style.minHeight='0';
   cell.style.overflow='hidden';
   return cell;
  });
- // 末尾に回転開始前の実セルを置く。開始位置で現在の出目がそのまま見える。
+ // 既存の表示セルは複製して開始位置の末尾側に置き、元DOMを先に消さない。
  currentCells.forEach(cell=>{
   cell.style.flex='0 0 '+cellHeight+'px';
+  cell.style.flexShrink='0';
+  cell.style.boxSizing='border-box';
+  cell.style.margin='0';cell.style.padding='0';
   cell.style.width='100%';
   cell.style.height=cellHeight+'px';
   cell.style.minHeight='0';
   cell.style.overflow='hidden';
  });
- strip.replaceChildren(...cells,...currentCells);
- const targetY=(finalSymbols.length+bufferCount)*cellHeight;
+ // ランダム列の後ろに確定3マス、そのさらに後ろに開始時の表示を配置。
+ strip.replaceChildren(...currentCells,...cells);
+ strip.style.height=(currentCells.length+cells.length)*cellHeight+'px';
+ const targetY=bufferCount*cellHeight;
  // 画像準備が終わるまで現在のリールDOMは触らない。初期位置をセットしてから一度だけ差し替える。
  strip.style.transform='translate3d(0,-'+targetY+'px,0)';
  reel.__quickSpinAnimation?.cancel();reel.__quickSpinAnimation=null;

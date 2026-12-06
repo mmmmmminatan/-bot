@@ -34,7 +34,7 @@ h1{text-align:center;font-size:clamp(25px,5vw,38px);margin:0 0 8px}.sub{text-ali
 .sound-controls{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:14px;color:#bbb;font-size:12px}.sound-toggle{border:1px solid #666;border-radius:99px;background:#242424;color:#fff;padding:7px 12px;font-weight:800;cursor:pointer}.sound-controls input{width:110px;accent-color:#ff394d}.free-count{text-align:center;color:#ffe28a;font-size:13px;font-weight:800;margin-top:9px;min-height:18px}
 @media(max-width:430px){.wrap{width:calc(100% - 18px)}.machine{padding:9px;border-radius:16px}.reels{gap:4px;padding:6px}.reel{gap:0;border-radius:6px}.cell{border-radius:0}.cell.seven{-webkit-text-stroke:1.5px #050505;text-shadow:1px 2px #050505,2px 3px #050505}}
 
-.symbol-image{display:block;width:100%;height:100%;min-width:0;min-height:0;object-fit:contain;object-position:center;transform:translateZ(0);backface-visibility:hidden;}
+.symbol-image{display:block;width:100%;height:100%;min-width:0;min-height:0;object-fit:fill;object-position:center;transform:translateZ(0);backface-visibility:hidden;}
 .cell.chigyu{position:relative;isolation:isolate;padding:0;background:transparent;border:0!important;outline:0;box-shadow:none!important;}
 .cell.chigyu .symbol-image{position:absolute;inset:0;width:100%;height:100%;background-size:400% 200%;background-repeat:no-repeat;}
 .cell.chigyu::before,.cell.chigyu::after{content:none!important;}
@@ -482,7 +482,8 @@ async function setFinalReel(reel,col){
  if(!strip||images.length!==2||images.some(image=>image.dataset.loadError==='true'))
   throw new Error('縦長リール画像を読み込めませんでした。');
  await Promise.all(images.map(waitForReelImage));
- const h=images[0].getBoundingClientRect().height;
+ const h=reel.clientHeight*(20/3);
+ images.forEach(image=>{image.style.height=h+'px';image.style.width='100%';});
  if(!Number.isFinite(h)||h<=0)throw new Error('縦長リール画像のサイズを取得できません。');
  const laneOffset=col*(h/5);
  strip.style.height='100%';
@@ -515,6 +516,9 @@ function stopFinalReel(reel,reelState,finalSymbols){
   return cell;
  });
  resultLayer.replaceChildren(...finalCells);
+ // 3マス分の確定結果を一括表示。停止後に背面の長尺画像が見えないよう同時に隠す。
+ resultLayer.style.opacity='0';
+ reelState.strip.style.visibility='hidden';
  resultLayer.style.opacity='1';
 }
 function renderIdle(){
@@ -542,7 +546,8 @@ function renderIdle(){
   }
   const placeImages=()=>{
    if(reel.querySelector('.reel-strip')!==strip)return;
-   const h=images[0].getBoundingClientRect().height;
+   const h=reel.clientHeight*(20/3);
+ images.forEach(image=>{image.style.height=h+'px';image.style.width='100%';});
    if(!Number.isFinite(h)||h<=0)return;
    const offset=col*(h/5);
    images.forEach((image,index)=>{

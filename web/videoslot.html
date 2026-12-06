@@ -393,44 +393,33 @@ function pickForReel(isFreeSpin){
  if(Math.random()<0.1)return rareSymbol;
  return pick();
 }
-// 旧来の低画質リール用スプライトシートを再採用。個別8画像方式は使用しない。
-const REEL_SHEET='/669BCB45-CA31-4F1A-8670-5C7791F59B33.png?v=3';
-const SYMBOL_SHEET_INDEX={S1:0,S2:1,S3:2,S4:3,S5:4,[rareSymbol]:5,S7:6,S8:7};
-let symbolSheetLoaded=false;
-const symbolAssetsReady=new Promise(resolve=>{
- const image=new Image();
- image.onload=()=>{
-  symbolSheetLoaded=true;
-  document.querySelectorAll('.cell').forEach(cell=>{
-   const symbol=cell.dataset.symbol||'S1';
-   paint(cell,symbol);
-  });
-  resolve();
- };
- image.onerror=()=>resolve();
- image.src=REEL_SHEET;
-});
+// 8枚の個別画像を直接読み込む。旧スプライトシート方式は使用しない。
+const SYMBOL_ASSETS={
+ S1:'/IMG_1808.jpeg',
+ S2:'/IMG_1809.jpeg',
+ S3:'/IMG_1810.jpeg',
+ S4:'/IMG_1811.jpeg',
+ S5:'/IMG_1812.jpeg',
+ [rareSymbol]:'/IMG_1813.jpeg',
+ S7:'/IMG_1814.png',
+ S8:'/IMG_1815.webp'
+};
+const symbolAssetsReady=Promise.all(Object.values(SYMBOL_ASSETS).map(src=>new Promise(resolve=>{
+ const image=new Image();image.onload=resolve;image.onerror=resolve;image.src=src;
+ if(typeof image.decode==='function')image.decode().then(resolve).catch(resolve);
+})));
 function paint(cell,s){
  const isTrio=isTrioSymbol(s);
  cell.className='cell'+(isTrio?' chigyu trio-rare':'')+(s===cheeseSymbol?' cheese-symbol':'');
  cell.dataset.symbol=isTrio?rareSymbol:s;
  if(isTrio)s=rareSymbol;
  if(s===cheeseSymbol){const img=document.createElement('span');img.className='cheese-reel-icon';img.textContent='🧀';img.setAttribute('role','img');img.setAttribute('aria-label','チーズ');cell.replaceChildren(img);return;}
- const tile=document.createElement('div');
- tile.className='symbol-image';
- tile.setAttribute('role','img');
- tile.setAttribute('aria-label',s===rareSymbol?'レアチー牛トリオ':('スロットシンボル '+s));
- const index=SYMBOL_SHEET_INDEX[s]??0;
- if(symbolSheetLoaded){
-  tile.style.backgroundImage='url("'+REEL_SHEET+'")';
-  tile.style.backgroundSize='400% 200%';
-  tile.style.backgroundPosition=((index%4)*100/3)+'% '+(Math.floor(index/4)*100)+'%';
-  tile.style.backgroundRepeat='no-repeat';
- }else{
-  tile.textContent=s;
-  tile.style.cssText='display:grid;place-items:center;width:100%;height:100%;font-size:clamp(14px,4vw,28px);font-weight:900;color:#fff;background:linear-gradient(145deg,#333,#111);';
- }
- cell.replaceChildren(tile);
+ const image=document.createElement('img');
+ image.className='symbol-image';
+ image.src=SYMBOL_ASSETS[s]||SYMBOL_ASSETS.S1;
+ image.alt=s===rareSymbol?'レアチー牛トリオ':'スロットシンボル '+s;
+ image.decoding='async';
+ cell.replaceChildren(image);
 }
 function draw(reel){reel.querySelectorAll('.cell').forEach(cell=>paint(cell,pick()))}
 function makeResult(){
@@ -462,16 +451,22 @@ function symbolFromCell(cell){
  return cell.dataset.symbol||'S1';
 }
 function setFinalReel(reel,col){
- // 事前作成した1×30の縦長画像をレーンごとに読み込み、画像全体を下方向へスクロールする。
- const strip=reel.querySelector('.reel-strip');
- reel.querySelector('.reel-result')?.remove();
- strip.style.transform='translate3d(0,-90%,0)';
- const loop=strip.animate([
-  {transform:'translate3d(0,-90%,0)'},
-  {transform:'translate3d(0,0,0)'}
- ],{duration:900,easing:'linear',iterations:Infinity});
+ // 旧リール方式：縦長の画像列は作らず、3つのセルを独立して高速切り替えする。
+ const cells=Array.from({length:3},()=>{
+  const cell=document.createElement('div');
+  paint(cell,pickForReel(activeFreeSpin));
+  return cell;
+ });
+ reel.replaceChildren(...cells);
  if(activeFreeSpin)addLockedCheeseOverlay(reel,col);
- return {strip,loop};
+ const timer=setInterval(()=>{
+  cells.forEach(cell=>paint(cell,pickForReel(activeFreeSpin)));
+ },75);
+ return {cells,timer};
+}
+function stopFinalReel(reel,reelState,finalSymbols){
+ clearInterval(reelState.timer);
+ reelState.cells.forEach((cell,row)=>paint(cell,finalSymbols[row]));
 }
 function setStripResult(state,finalSymbols){}
 function queueStopTarget(state,finalSymbols){}
@@ -493,17 +488,9 @@ async function stopFinalReel(reel,state,finalSymbols){
  });
 }
 function renderIdle(){
- reels.forEach((reel,col)=>{
-  const strip=document.createElement('div');
-  strip.className='reel-strip';
-  const image=document.createElement('img');
-  image.className='reel-strip-image';
-  image.alt='';
-  image.draggable=false;
-  image.src='/reels/reel-atlas.svg?v=20261207';
-  image.style.marginLeft=(-col*100)+'%';
-  strip.appendChild(image);
-  reel.replaceChildren(strip);
+ reels.forEach(reel=>{
+  reel.innerHTML='';
+  for(let row=0;row<3;row++){const cell=document.createElement('div');paint(cell,pick());reel.appendChild(cell)}
  });
 }
 renderIdle();updateFreeGames();
@@ -543,24 +530,21 @@ button.addEventListener('click',async()=>{
  status.textContent=isFreeSpin?'フリーゲーム回転中…':'回転中…';
  const strips=reels.map((reel,col)=>setFinalReel(reel,col));
  let releaseAcceleration=()=>{};
- let accelerationFrame=0;
  const spinStartedAt=performance.now();
  const spinControl={stopRequested:false,stopNow:()=>{
   if(spinControl.stopRequested)return;
-  spinControl.stopRequested=true;sound('manualStop');status.textContent='停止！';
+  spinControl.stopRequested=true;
+  sound('manualStop');
+  status.textContent='停止！';
   releaseAcceleration();
  }};
  activeSpinControl=spinControl;
- button.disabled=false;sound('accel');
+ button.disabled=false;
+ sound('accel');
  const acceleration=new Promise(resolve=>{
-  const accelerate=now=>{
-   const t=Math.min(1,(now-spinStartedAt)/1000);
-   const rate=.65+2.15*(t*t*(3-2*t));
-   strips.forEach(state=>state.loop.updatePlaybackRate(rate));
-   if(t<1)accelerationFrame=requestAnimationFrame(accelerate);else resolve();
-  };
-  releaseAcceleration=()=>{if(accelerationFrame)cancelAnimationFrame(accelerationFrame);resolve();};
-  accelerationFrame=requestAnimationFrame(accelerate);
+  releaseAcceleration=resolve;
+  const remaining=1000-(performance.now()-spinStartedAt);
+  if(remaining>0)setTimeout(resolve,remaining);else resolve();
  });
  let startData;
  try{
@@ -568,7 +552,7 @@ button.addEventListener('click',async()=>{
   startData=await startResponse.json();
   if(!startResponse.ok)throw new Error(startData.message||'スコアの精算を開始できませんでした。');
  }catch(error){
-  strips.forEach(state=>state.loop.cancel());
+  strips.forEach(state=>clearInterval(state.timer));
   if(activeSpinControl===spinControl)activeSpinControl=null;
   stopGoodLuckTyping();status.textContent=error.message||'ログイン状態を確認してね。';
   renderIdle();button.disabled=false;await refreshBalance();return;

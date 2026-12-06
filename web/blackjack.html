@@ -197,6 +197,41 @@ body{position:fixed;inset:0;min-height:100svh;touch-action:manipulation}
   .table .chip-picker-panel .chip-choice{width:clamp(48px,13vw,60px)!important;height:clamp(48px,13vw,60px)!important}
 }
 
+
+/* Portrait phone/tablet viewport: force action controls below both hands */
+@media (orientation:portrait) and (max-width:900px){
+  .table .table-actions{
+    position:absolute!important;
+    top:64%!important;
+    bottom:auto!important;
+    left:10px!important;
+    right:10px!important;
+    width:auto!important;
+    transform:none!important;
+    z-index:20!important;
+    padding:10px 8px 22px!important;
+    gap:7px!important;
+  }
+  .table .table-actions .btn{
+    height:82px!important;
+    min-height:82px!important;
+    max-height:82px!important;
+  }
+  .table .table-actions .action-hit,
+  .table .table-actions .action-stand{
+    height:112px!important;
+    min-height:112px!important;
+    max-height:112px!important;
+    flex:1.25 1 0!important;
+  }
+  .table .table-actions .action-double,
+  .table .table-actions .action-split{
+    height:82px!important;
+    min-height:82px!important;
+    max-height:82px!important;
+  }
+}
+
 </style></head>
 <body><div class="shell"><header><div class="brand">MBOT WEB</div><div style="display:flex;gap:8px;align-items:center"><button type="button" class="bj-settings-trigger" id="bjSettingsOpen">⚙ BJ設定</button><a class="back" href="/">← ホーム</a></div></header><main><h1>♠ BLACKJACK</h1><div class="sub">21を目指すカードゲーム · 共有ゲーム内スコアを使用</div>
 <div class="wallet"><span>残高 $<b id="balance">---</b></span><span>今回のBET <b id="betDisplay">---</b></span></div>

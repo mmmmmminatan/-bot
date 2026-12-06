@@ -483,109 +483,73 @@ function waitForReelImage(image){
   image.addEventListener('error',()=>reject(new Error('縦長リール画像の読み込みに失敗しました。')),{once:true});
  });
 }
-async function setFinalReel(reel,col){
- // 2枚の縦長画像を両方decodeしてから動かす。片方だけ未読込のまま動かすと
- // iOS Safariで交互に黒い帯が出るため、実際に表示する画像ノードを待つ。
- const strip=reel.querySelector('.reel-strip');
- const result=reel.querySelector('.reel-result');
- if(result)result.remove();
- const images=strip?[...strip.querySelectorAll('.reel-strip-image')]:[];
+async function setFinalReel(reel,col,finalSymbols){
+ // 最終出目を含む同一DOMの縦列を作り、その列自体を動かす。停止時に別画像へ差し替えない。
+ const strip=document.createElement('div');
+ strip.className='reel-strip';
+ strip.style.position='absolute';
+ strip.style.left='0';
+ strip.style.right='0';
+ strip.style.top='0';
+ strip.style.width='100%';
+ strip.style.display='flex';
+ strip.style.flexDirection='column';
+ strip.style.overflow='visible';
  strip.style.visibility='visible';
- if(!strip||images.length!==2||images.some(image=>image.dataset.loadError==='true'))
-  throw new Error('縦長リール画像を読み込めませんでした。');
- await Promise.all(images.map(waitForReelImage));
- const h=reel.clientHeight*(20/3);
- images.forEach(image=>{image.style.height=h+'px';image.style.width='100%';});
- if(!Number.isFinite(h)||h<=0)throw new Error('縦長リール画像のサイズを取得できません。');
- const laneOffset=col*(h/5);
- strip.style.height='100%';
- strip.style.transform='none';
- images.forEach((image,index)=>{
-  image.style.top=(index*h-laneOffset)+'px';
-  image.style.transform='translate3d(0,0,0)';
- });
- // 同じ長さの2枚を同じ位相で動かし、継ぎ目の瞬間も表示を途切れさせない。
- const animations=images.map(image=>image.animate([
-  {transform:'translate3d(0,0,0)'},
-  {transform:'translate3d(0,-'+h+'px,0)'}
- ],{duration:600,easing:'linear',iterations:Infinity}));
- if(activeFreeSpin)addLockedCheeseOverlay(reel,col);
- return {strip,animations};
-}
-async function prepareFinalReel(reel,finalSymbols){
- // 停止前に確定出目3マスを作成し、全画像を読み込んでおく。
- let resultLayer=reel.querySelector('.reel-result');
- if(!resultLayer){
-  resultLayer=document.createElement('div');
-  resultLayer.className='reel-result';
-  reel.appendChild(resultLayer);
- }
- resultLayer.style.opacity='0';
- const finalCells=finalSymbols.map(symbol=>{
+ const cellHeight=reel.clientHeight/3;
+ if(!Number.isFinite(cellHeight)||cellHeight<=0)throw new Error('リールのサイズを取得できません。');
+ const bufferCount=24;
+ const symbols=Array.from({length:bufferCount},()=>pickForReel(activeFreeSpin));
+ symbols.push(...finalSymbols);
+ // 末尾側にも余分なコマを置き、スクロール終端で黒い領域が見えないようにする。
+ for(let i=0;i<6;i++)symbols.push(pickForReel(activeFreeSpin));
+ const cells=symbols.map(symbol=>{
   const cell=document.createElement('div');
   paint(cell,symbol);
+  cell.style.flex='0 0 '+cellHeight+'px';
+  cell.style.width='100%';
+  cell.style.height=cellHeight+'px';
+  cell.style.minHeight='0';
+  cell.style.overflow='hidden';
   return cell;
  });
- resultLayer.replaceChildren(...finalCells);
- const resultImages=[...resultLayer.querySelectorAll('img.symbol-image')];
- await Promise.all(resultImages.map(image=>new Promise(resolve=>{
+ strip.replaceChildren(...cells);
+ reel.replaceChildren(strip);
+ const images=[...strip.querySelectorAll('img.symbol-image')];
+ await Promise.all(images.map(image=>new Promise(resolve=>{
   if(image.complete){
    if(image.naturalWidth&&typeof image.decode==='function')image.decode().catch(()=>{}).finally(resolve);
    else resolve();
    return;
   }
-  image.addEventListener('load',async()=>{
-   if(typeof image.decode==='function'){try{await image.decode();}catch(_){}}
-   resolve();
-  },{once:true});
+  image.addEventListener('load',async()=>{if(typeof image.decode==='function'){try{await image.decode();}catch(_){}}resolve();},{once:true});
   image.addEventListener('error',resolve,{once:true});
  })));
+ const targetY=bufferCount*cellHeight;
+ const animation=strip.animate([
+  {transform:'translate3d(0,0,0)'},
+  {transform:'translate3d(0,-'+targetY+'px,0)'}
+ ],{duration:1550+col*180,delay:col*160,easing:'linear',fill:'forwards'});
+ if(activeFreeSpin)addLockedCheeseOverlay(reel,col);
+ return {strip,animation,targetY};
 }
-function stopFinalReel(reel,reelState){
- // 停止時は作成済みの3マスを同じ描画フレームで表示するだけ。出目DOMは作り直さない。
- reelState.animations.forEach(animation=>animation.cancel());
- reelState.strip.style.visibility='hidden';
- const resultLayer=reel.querySelector('.reel-result');
- if(resultLayer)resultLayer.style.opacity='1';
+async function stopFinalReel(reel,reelState){
+ // 画面内にある同じシンボル列を確定位置まで進めて止める。表示レイヤーの差し替えなし。
+ try{await reelState.animation.finished;}catch(_){}
+ reelState.strip.style.transform='translate3d(0,-'+reelState.targetY+'px,0)';
+ reelState.animation.cancel();
 }
 function renderIdle(){
- reels.forEach((reel,col)=>{
+ reels.forEach(reel=>{
   reel.replaceChildren();
-  const strip=document.createElement('div');
-  strip.className='reel-strip';
-  strip.style.height='100%';
-  const images=[];
-  for(let copy=0;copy<2;copy++){
-   const image=document.createElement('img');
-   image.className='reel-strip-image';
-   image.alt='';
-   image.draggable=false;
-   image.decoding='sync';
-   image.loading='eager';
-   image.fetchPriority='high';
-   image.src=REEL_STRIP_ASSET;
-   image.onerror=()=>{
-    if(reel.querySelector('.reel-strip')!==strip)return;
-    image.dataset.loadError='true';
-   };
-   images.push(image);
-   strip.appendChild(image);
-  }
-  const placeImages=()=>{
-   if(reel.querySelector('.reel-strip')!==strip)return;
-   const h=reel.clientHeight*(20/3);
- images.forEach(image=>{image.style.height=h+'px';image.style.width='100%';});
-   if(!Number.isFinite(h)||h<=0)return;
-   const offset=col*(h/5);
-   images.forEach((image,index)=>{
-    image.style.top=(index*h-offset)+'px';
-    image.style.transform='translate3d(0,0,0)';
-   });
-  };
-  images[0].addEventListener('load',placeImages,{once:true});
-  if(images[0].complete&&images[0].naturalWidth)placeImages();
-  reel.appendChild(strip);
-  if(images[0].complete&&images[0].naturalWidth)placeImages();
+  const idleCells=Array.from({length:3},()=>pick()).map(symbol=>{
+   const cell=document.createElement('div');
+   paint(cell,symbol);
+   cell.style.width='100%';
+   cell.style.height='100%';
+   return cell;
+  });
+  reel.replaceChildren(...idleCells);
  });
 }
 renderIdle();updateFreeGames();
@@ -623,12 +587,7 @@ button.addEventListener('click',async()=>{
  await Promise.all([symbolAssetsReady,reelStripAssetsReady]);
  if(spinGeneration!==activeSpinGeneration)return;
  status.textContent=isFreeSpin?'フリーゲーム回転中…':'回転中…';
- let strips;
- try{strips=await Promise.all(reels.map((reel,col)=>setFinalReel(reel,col)));}
- catch(error){
-  stopGoodLuckTyping();status.textContent=error.message||'リール画像を読み込めませんでした。';
-  activeSpinControl=null;renderIdle();button.disabled=false;await refreshBalance();return;
- }
+ let strips=[];
  let releaseAcceleration=()=>{};
  const spinStartedAt=performance.now();
  const spinControl={stopRequested:false,stopNow:()=>{
@@ -670,7 +629,13 @@ button.addEventListener('click',async()=>{
  activeFreeSpin=isFreeSpin;updateFreeGames(isFreeSpin);
  sound(isFreeSpin?'freeStart':'start');
  const result=startData.board.map(lane=>lane.slice());
- await Promise.all(reels.map((reel,col)=>prepareFinalReel(reel,result[col])));
+ try{
+  strips=await Promise.all(reels.map((reel,col)=>setFinalReel(reel,col,result[col])));
+ }catch(error){
+  stopGoodLuckTyping();status.textContent=error.message||'リール画像を読み込めませんでした。';
+  if(activeSpinControl===spinControl)activeSpinControl=null;
+  renderIdle();button.disabled=false;await refreshBalance();return;
+ }
  spinningCheeseCells=cheeseCells.slice();
  const cheeseJpc=syncCheeseCollection(startData.cheese_cells);
  await acceleration;
@@ -690,7 +655,7 @@ button.addEventListener('click',async()=>{
    }
    const reel=reels[i],state=strips[i];
    status.textContent=(i+1)+' / 5 リール停止中';
-   stopFinalReel(reel,state);
+   await stopFinalReel(reel,state);
    if(result[i].every(symbol=>symbol===cheeseSymbol)){
     status.textContent=(i+1)+" / 5 レーン固定（チーズ）";
    }

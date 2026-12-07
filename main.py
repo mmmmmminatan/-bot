@@ -38,6 +38,9 @@ bot = commands.Bot(
     case_insensitive=True,
 )
 
+# Discord Botの実行ループをon_ready内で保持し、Flaskスレッドから安全にログを送る
+WEB_BOT_LOOP = None
+
 # ==========================================
 # 2. あう検知設定
 # ==========================================
@@ -141,6 +144,9 @@ class AuPaymentView(discord.ui.View):
 
 @bot.event
 async def on_ready():
+    global WEB_BOT_LOOP
+    WEB_BOT_LOOP = asyncio.get_running_loop()
+    print(f"[WEB LOG] Discord event loop ready: {WEB_BOT_LOOP.is_running()}")
     print(f"ログイン成功: {bot.user} ({bot.user.id})")
 
     try:
@@ -1522,16 +1528,23 @@ async def send_web_coin_log(user, game, event, change, before, after, details=""
 
 
 def schedule_web_coin_log(user, game, event, change, before, after, details=""):
-    """Schedule Discord logging from a Flask request thread without blocking it."""
+    """Schedule Discord logging from a Flask request thread without accessing bot.loop."""
     try:
-        loop = bot.loop
-        if loop is None or not loop.is_running():
-            print("[WEB COIN LOG] Bot event loop is not running; log was not sent.")
+        loop = WEB_BOT_LOOP
+        if loop is None or loop.is_closed() or not loop.is_running():
+            print("[WEB COIN LOG] Stored Discord event loop is unavailable; log was not sent.")
             return
-        asyncio.run_coroutine_threadsafe(
+        future = asyncio.run_coroutine_threadsafe(
             send_web_coin_log(user, game, event, change, before, after, details),
             loop,
         )
+        def _report_web_log_result(done):
+            try:
+                done.result()
+            except Exception:
+                print("[WEB COIN LOG FUTURE ERROR]")
+                traceback.print_exc()
+        future.add_done_callback(_report_web_log_result)
     except Exception:
         print("[WEB COIN LOG SCHEDULE ERROR]")
         traceback.print_exc()

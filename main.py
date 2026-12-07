@@ -7079,6 +7079,328 @@ def web_api_blackjack_leave():
         return jsonify({"error":"leave_failed"}), 503
 
 
+
+
+# ==================================================
+# Shared multiplayer Blackjack room engine
+# ==================================================
+BJ_TABLE_LIMITS = {
+    "beginner-1": 100, "beginner-2": 250, "beginner-3": 500,
+    "standard-1": 1000, "standard-2": 5000, "standard-3": 10000,
+    "high-1": 50000, "high-2": 250000, "high-3": 1000000,
+}
+BJ_ROOM_MAX_PLAYERS = 5
+BJ_BET_WINDOW_SECONDS = 15
+BJ_TURN_SECONDS = 15
+
+def bj_room_default(table_id):
+    return {"table_id": table_id, "phase": "waiting", "seats": [], "queue": [],
+            "round_id": 0, "deck": [], "dealer": [], "turn_index": 0,
+            "deadline": None, "message": "PLAYで席を確保してね", "results": []}
+
+def bj_room_balance(cursor, uid):
+    cursor.execute("SELECT payload ->> %s FROM bot_json_data WHERE data_key=%s FOR UPDATE",
+                   (str(uid), str(BALANCES_FILE)))
+    row = cursor.fetchone()
+    return int(row[0]) if row and row[0] is not None else 0
+
+def bj_room_set_balance(cursor, uid, value):
+    cursor.execute("UPDATE bot_json_data SET payload=jsonb_set(payload,ARRAY[%s]::text[],to_jsonb(%s::bigint),true),updated_at=NOW() WHERE data_key=%s",
+                   (str(uid), int(value), str(BALANCES_FILE)))
+
+def bj_room_public(state, uid):
+    seats = state.get("seats", [])
+    me = next((p for p in seats if p.get("user_id") == uid), None)
+    now = datetime.now(timezone.utc).timestamp()
+    public_players = []
+    for i, p in enumerate(seats):
+        is_me = p.get("user_id") == uid
+        hands = p.get("hands", [])
+        public_players.append({
+            "seat": i + 1, "user_id": p.get("user_id") if is_me else None,
+            "name": p.get("name", "PLAYER"), "status": p.get("status", "seated"),
+            "bet": int(p.get("bet") or 0), "has_bet": bool(p.get("bet")),
+            "is_turn": state.get("phase") == "playing" and i == state.get("turn_index"),
+            "hand_count": len(hands[0]) if hands else 0,
+            "hands": hands if is_me else [[{"hidden": True}] * len(h) for h in hands],
+            "hand_values": [web_bj_value(h) for h in hands] if is_me else [],
+            "active_hand": p.get("active_hand", 0) if is_me else None,
+            "hand_done": p.get("hand_done", []) if is_me else [],
+            "result": p.get("result") if is_me else None,
+            "balance": p.get("balance") if is_me else None,
+        })
+    return {
+        "ok": True, "table_id": state.get("table_id"), "phase": state.get("phase", "waiting"),
+        "seat_count": len(seats), "seat_limit": BJ_ROOM_MAX_PLAYERS,
+        "my_seat": next((i + 1 for i,p in enumerate(seats) if p.get("user_id")==uid), None),
+        "queue_count": len(state.get("queue", [])),
+        "queue": [{"name": q.get("name","PLAYER")} for q in state.get("queue", [])],
+        "players": public_players, "seats": [{"seat":i+1,"name":p.get("name","PLAYER"),
+            "user_id":p.get("user_id") if p.get("user_id")==uid else None,
+            "status":p.get("status","seated")} for i,p in enumerate(seats)],
+        "dealer": ([state["dealer"][0], {"hidden": True}] if state.get("phase") == "playing" and len(state.get("dealer", [])) > 1 else state.get("dealer", [])),
+        "dealer_hidden": state.get("phase") == "playing",
+        "dealer_total": None if state.get("phase") == "playing" else (web_bj_value(state.get("dealer", [])) if state.get("dealer") else None),
+        "current_turn": (seats[state["turn_index"]].get("name") if state.get("phase")=="playing" and state.get("turn_index",0)<len(seats) else None),
+        "deadline": state.get("deadline"), "seconds_left": max(0, int((state["deadline"] or now)-now)) if state.get("deadline") else None,
+        "message": state.get("message",""), "my_player": me,
+        "my_turn": bool(me and state.get("phase")=="playing" and seats.index(me)==state.get("turn_index")),
+        "results": state.get("results", []),
+    }
+
+def bj_room_ensure(cursor, table_id):
+    cursor.execute("CREATE TABLE IF NOT EXISTS web_blackjack_rooms (table_id TEXT PRIMARY KEY,state JSONB NOT NULL,updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())")
+    cursor.execute("INSERT INTO web_blackjack_rooms(table_id,state) VALUES(%s,%s::jsonb) ON CONFLICT(table_id) DO NOTHING",
+                   (table_id, json.dumps(bj_room_default(table_id))))
+    return web_bj_room_read(cursor, table_id)
+
+def bj_room_finish_turn(state):
+    seats = state["seats"]
+    p = seats[state["turn_index"]]
+    while p["active_hand"] < len(p["hands"]) and p["hand_done"][p["active_hand"]]:
+        p["active_hand"] += 1
+    if p["active_hand"] >= len(p["hands"]):
+        p["status"] = "done"
+        state["turn_index"] += 1
+    while state["turn_index"] < len(seats) and seats[state["turn_index"]].get("status") == "done":
+        state["turn_index"] += 1
+    if state["turn_index"] >= len(seats):
+        while web_bj_value(state["dealer"]) < 17:
+            state["dealer"].append(web_bj_draw(state["deck"]))
+        dealer_total = web_bj_value(state["dealer"])
+        results = []
+        for p in seats:
+            payout = 0
+            outcomes = []
+            for hand, bet in zip(p["hands"], p["hand_bets"]):
+                total = web_bj_value(hand)
+                outcome = "lose" if total > 21 or (dealer_total <= 21 and total < dealer_total) else ("push" if total == dealer_total else "win")
+                amount = 0 if outcome == "lose" else (bet if outcome == "push" else bet * 2)
+                payout += amount
+                outcomes.append({"outcome": outcome, "bet": bet, "payout": amount, "total": total})
+            p["payout"] = payout
+            p["result"] = outcomes
+            p["status"] = "finished"
+            results.append({"name":p["name"],"outcomes":outcomes,"payout":payout})
+        state["phase"] = "finished"
+        state["deadline"] = None
+        state["results"] = results
+        state["message"] = "ラウンド終了"
+        return
+    state["deadline"] = (datetime.now(timezone.utc) + timedelta(seconds=BJ_TURN_SECONDS)).timestamp()
+    state["message"] = f'{seats[state["turn_index"]]["name"]} のターン'
+
+def bj_room_apply_action(state, p, action, automatic=False):
+    hi = p["active_hand"]
+    hand = p["hands"][hi]
+    bet = p["hand_bets"][hi]
+    if action == "HIT":
+        hand.append(web_bj_draw(state["deck"]))
+        if web_bj_value(hand) >= 21: p["hand_done"][hi] = True
+    elif action == "STAND":
+        p["hand_done"][hi] = True
+    elif action == "DOUBLE":
+        if len(hand) != 2: raise ValueError("DOUBLEは最初の2枚だけ使えるよ。")
+        if not automatic:
+            bal = bj_room_balance_for_player(p)
+            if bal < bet: raise ValueError("DOUBLE分のスコアが足りないよ。")
+            p["balance"] = bal - bet
+        p["hand_bets"][hi] += bet
+        hand.append(web_bj_draw(state["deck"]))
+        p["hand_done"][hi] = True
+    elif action == "SPLIT":
+        if len(hand) != 2 or hand[0]["rank"] != hand[1]["rank"] or len(p["hands"]) != 1:
+            raise ValueError("同じ数字の2枚のときだけSPLITできるよ。")
+        if not automatic:
+            bal = bj_room_balance_for_player(p)
+            if bal < bet: raise ValueError("SPLIT分のスコアが足りないよ。")
+            p["balance"] = bal - bet
+        first, second = hand
+        p["hands"] = [[first, web_bj_draw(state["deck"])], [second, web_bj_draw(state["deck"])]]
+        p["hand_bets"] = [bet, bet]
+        p["hand_done"] = [False, False]
+        p["active_hand"] = 0
+    else:
+        raise ValueError("操作が無効です。")
+    bj_room_finish_turn(state)
+
+def bj_room_balance_for_player(p):
+    return int(p.get("_balance_for_action", 0))
+
+def bj_room_auto_action(state, p):
+    hand = p["hands"][p["active_hand"]]
+    total = web_bj_value(hand)
+    dealer = web_bj_value(state["dealer"][:1])
+    # Basic strategy fallback: avoid risking another action; stand on hard 17+, hit otherwise.
+    if total >= 17: action = "STAND"
+    elif total <= 11: action = "HIT"
+    elif total >= 13 and dealer <= 6: action = "STAND"
+    else: action = "HIT"
+    if action == "HIT" and total < 21:
+        hand.append(web_bj_draw(state["deck"]))
+        if web_bj_value(hand) >= 21: p["hand_done"][p["active_hand"]] = True
+    else:
+        p["hand_done"][p["active_hand"]] = True
+    bj_room_finish_turn(state)
+
+def bj_room_advance_expired(cursor, state):
+    now = datetime.now(timezone.utc).timestamp()
+    if not state.get("deadline") or now < float(state["deadline"]): return
+    if state.get("phase") == "betting":
+        participants = [p for p in state["seats"] if int(p.get("bet") or 0) >= 5]
+        if not participants:
+            state["phase"] = "waiting"; state["deadline"] = None
+            state["message"] = "BETがなかったためラウンドをキャンセルしました"
+            return
+        state["seats"] = participants
+        state["deck"] = web_bj_new_deck()
+        state["dealer"] = [web_bj_draw(state["deck"]), web_bj_draw(state["deck"])]
+        for p in participants:
+            p["hands"] = [[web_bj_draw(state["deck"]), web_bj_draw(state["deck"])]]
+            p["hand_bets"] = [int(p["bet"])]
+            p["hand_done"] = [web_bj_value(p["hands"][0]) >= 21]
+            p["active_hand"] = 0
+            p["status"] = "playing" if not p["hand_done"][0] else "done"
+            if p["hand_done"][0]:
+                p["active_hand"] = 1
+        state["phase"] = "playing"
+        state["turn_index"] = 0
+        state["message"] = "ラウンド開始"
+        if all(p["status"] == "done" for p in participants):
+            state["turn_index"] = len(participants)
+            bj_room_finish_turn(state)
+        else:
+            while state["turn_index"] < len(participants) and participants[state["turn_index"]]["status"] == "done":
+                state["turn_index"] += 1
+            state["deadline"] = (datetime.now(timezone.utc) + timedelta(seconds=BJ_TURN_SECONDS)).timestamp()
+        return
+    if state.get("phase") == "playing" and state.get("turn_index",0) < len(state.get("seats",[])):
+        p = state["seats"][state["turn_index"]]
+        if p.get("status") == "playing":
+            bj_room_auto_action(state, p)
+
+def bj_room_settle_balances(cursor, state):
+    for p in state.get("seats", []):
+        uid = p["user_id"]
+        balance = bj_room_balance(cursor, uid)
+        payout = int(p.get("payout", 0))
+        bj_room_set_balance(cursor, uid, balance + payout)
+        p["balance"] = balance + payout
+
+@app.route("/api/blackjack/room/bet", methods=["POST"])
+def web_api_blackjack_room_bet():
+    user, error = web_bj_room_auth(True)
+    if error: return error
+    data = request.get_json(silent=True) or {}
+    table_id = str(data.get("table_id","standard-1"))
+    bet = data.get("bet")
+    if table_id not in BJ_TABLE_LIMITS: return jsonify({"error":"invalid_table"}),400
+    if isinstance(bet,bool) or not isinstance(bet,int) or bet < 5 or bet > BJ_TABLE_LIMITS[table_id]:
+        return jsonify({"error":"invalid_bet","message":f'BETは5〜{BJ_TABLE_LIMITS[table_id]:,}スコアだよ。'}),400
+    uid = str(user["id"])
+    if table_id.startswith("high-"):
+        try:
+            if not web_member_has_blackjack_vip(uid): return jsonify({"error":"vip_required","message":"HIGH TABLEはVIP限定です。"}),403
+        except Exception:
+            app.logger.exception("BJ VIP validation failed")
+            return jsonify({"error":"vip_check_unavailable"}),503
+    try:
+        with psycopg2.connect(DATABASE_URL,connect_timeout=8) as connection:
+            with connection.cursor() as cursor:
+                state = bj_room_ensure(cursor,table_id)
+                bj_room_advance_expired(cursor,state)
+                if state.get("phase") not in ("waiting","betting"):
+                    return jsonify({"error":"round_active","message":"現在のラウンド終了後に参加できます。"}),409
+                p = next((x for x in state["seats"] if x["user_id"]==uid),None)
+                if not p: return jsonify({"error":"not_seated","message":"先にPLAYで席を確保してね。"}),400
+                if state["phase"] == "waiting":
+                    state["phase"]="betting"
+                    state["message"]="BET受付中"
+                    state["deadline"]=(datetime.now(timezone.utc)+timedelta(seconds=BJ_BET_WINDOW_SECONDS)).timestamp()
+                bal = bj_room_balance(cursor,uid)
+                if bal < bet: return jsonify({"error":"insufficient_score","message":"スコアが足りないよ。"}),400
+                # Replace the user's bet atomically; only deduct once when the round begins.
+                p["bet"]=bet
+                p["name"]=str(user.get("global_name") or user.get("username") or p.get("name") or "PLAYER")[:32]
+                p["balance"]=bal
+                all_bet = all(int(x.get("bet") or 0)>=5 for x in state["seats"])
+                if len(state["seats"])==1 and all_bet:
+                    state["deadline"]=(datetime.now(timezone.utc)+timedelta(seconds=5)).timestamp()
+                    state["message"]="参加者を5秒間待っています"
+                elif len(state["seats"])>1 and all_bet:
+                    state["deadline"]=datetime.now(timezone.utc).timestamp()
+                web_bj_room_save(cursor,table_id,state)
+        return jsonify(bj_room_public(state,uid))
+    except Exception:
+        app.logger.exception("BJ room bet failed")
+        return jsonify({"error":"room_bet_failed"}),503
+
+@app.route("/api/blackjack/room/action", methods=["POST"])
+def web_api_blackjack_room_action():
+    user, error = web_bj_room_auth(True)
+    if error: return error
+    data=request.get_json(silent=True) or {}
+    table_id=str(data.get("table_id","standard-1"))
+    action=str(data.get("action","")).upper()
+    if table_id not in BJ_TABLE_LIMITS or action not in ("HIT","STAND","DOUBLE","SPLIT"):
+        return jsonify({"error":"invalid_action"}),400
+    uid=str(user["id"])
+    try:
+        with psycopg2.connect(DATABASE_URL,connect_timeout=8) as connection:
+            with connection.cursor() as cursor:
+                state=bj_room_ensure(cursor,table_id)
+                bj_room_advance_expired(cursor,state)
+                if state.get("phase")!="playing" or state.get("turn_index",0)>=len(state["seats"]):
+                    return jsonify({"error":"no_turn","message":"現在あなたのターンではありません。"}),409
+                p=state["seats"][state["turn_index"]]
+                if p["user_id"]!=uid:
+                    return jsonify({"error":"not_your_turn","message":"ほかのプレイヤーのターンです。"}),409
+                if p.get("status")!="playing": return jsonify({"error":"hand_complete"}),409
+                if action in ("DOUBLE","SPLIT"):
+                    bal=bj_room_balance(cursor,uid)
+                    extra=int(p["hand_bets"][p["active_hand"]])
+                    if bal<extra: return jsonify({"error":"insufficient_score","message":"追加スコアが足りないよ。"}),400
+                    bj_room_set_balance(cursor,uid,bal-extra)
+                    p["_balance_for_action"]=bal-extra
+                try:
+                    bj_room_apply_action(state,p,action)
+                except ValueError as exc:
+                    return jsonify({"error":"action_unavailable","message":str(exc)}),400
+                p.pop("_balance_for_action",None)
+                if state.get("phase")=="finished":
+                    bj_room_settle_balances(cursor,state)
+                elif state.get("phase")=="playing" and state.get("turn_index",0)<len(state["seats"]):
+                    state["deadline"]=(datetime.now(timezone.utc)+timedelta(seconds=BJ_TURN_SECONDS)).timestamp()
+                web_bj_room_save(cursor,table_id,state)
+        return jsonify(bj_room_public(state,uid))
+    except Exception:
+        app.logger.exception("BJ room action failed")
+        return jsonify({"error":"room_action_failed"}),503
+
+@app.route("/api/blackjack/room/state")
+def web_api_blackjack_room_state():
+    user,error=web_bj_room_auth()
+    if error: return error
+    table_id=str(request.args.get("table_id","standard-1"))
+    if table_id not in BJ_TABLE_LIMITS: return jsonify({"error":"invalid_table"}),400
+    uid=str(user["id"])
+    try:
+        with psycopg2.connect(DATABASE_URL,connect_timeout=8) as connection:
+            with connection.cursor() as cursor:
+                state=bj_room_ensure(cursor,table_id)
+                bj_room_advance_expired(cursor,state)
+                if state.get("phase")=="finished" and state.get("deadline") is not None:
+                    state["deadline"]=None
+                # When a deadline auto-play completes a round, settle every player's score.
+                if state.get("phase")=="finished" and not state.get("settled"):
+                    bj_room_settle_balances(cursor,state)
+                    state["settled"]=True
+                web_bj_room_save(cursor,table_id,state)
+        return jsonify(bj_room_public(state,uid))
+    except Exception:
+        app.logger.exception("BJ room state failed")
+        return jsonify({"error":"room_state_failed"}),503
+
 @app.route("/blackjack/tables")
 def web_blackjack_tables_page():
     return send_from_directory(str(WEB_DIR), "blackjack_tables.html")

@@ -6956,6 +6956,129 @@ def web_api_blackjack_action():
         return jsonify({"error":"blackjack_action_failed","message":"操作を処理できませんでした。"}), 503
 
 
+
+
+# Shared blackjack table seating (5 seats per table).
+def web_bj_room_read(cursor, table_id):
+    cursor.execute("SELECT state FROM web_blackjack_rooms WHERE table_id=%s FOR UPDATE", (table_id,))
+    row = cursor.fetchone()
+    if not row:
+        return {"table_id": table_id, "phase": "waiting", "seats": [], "queue": [], "updated_at": None}
+    return row[0] if isinstance(row[0], dict) else json.loads(row[0])
+
+def web_bj_room_save(cursor, table_id, state):
+    cursor.execute("""
+        INSERT INTO web_blackjack_rooms(table_id,state,updated_at)
+        VALUES(%s,%s::jsonb,NOW())
+        ON CONFLICT(table_id) DO UPDATE SET state=EXCLUDED.state,updated_at=NOW()
+    """, (table_id, json.dumps(state, ensure_ascii=False)))
+
+def web_bj_room_public(state, uid=None):
+    seats = state.get("seats", [])
+    return {
+        "ok": True, "table_id": state.get("table_id"),
+        "phase": state.get("phase", "waiting"),
+        "seat_count": len(seats), "seat_limit": 5,
+        "my_seat": next((i + 1 for i, seat in enumerate(seats) if seat.get("user_id") == uid), None),
+        "seats": [{"seat": i + 1, "user_id": s.get("user_id"),
+                   "name": s.get("name", "PLAYER"), "status": s.get("status", "seated")}
+                  for i, s in enumerate(seats)],
+        "queue_count": len(state.get("queue", []))
+    }
+
+def web_bj_room_auth(require_csrf=False):
+    user = session.get("user")
+    if not isinstance(user, dict) or not user.get("id"):
+        return None, (jsonify({"error":"login_required","message":"Discordログインが必要です。"}), 401)
+    if require_csrf:
+        csrf = session.get("web_csrf_token")
+        supplied = request.headers.get("X-CSRF-Token", "")
+        if not csrf or not supplied or not secrets.compare_digest(csrf, supplied):
+            return None, (jsonify({"error":"csrf_failed"}), 403)
+    return user, None
+
+@app.route("/api/blackjack/room")
+def web_api_blackjack_room():
+    user, error = web_bj_room_auth()
+    if error: return error
+    table_id = str(request.args.get("table_id", "standard-1"))
+    allowed = {"beginner-1","beginner-2","beginner-3","standard-1","standard-2","standard-3","high-1","high-2","high-3"}
+    if table_id not in allowed: return jsonify({"error":"invalid_table"}), 400
+    try:
+        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+            with connection.cursor() as cursor:
+                cursor.execute("CREATE TABLE IF NOT EXISTS web_blackjack_rooms (table_id TEXT PRIMARY KEY,state JSONB NOT NULL,updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())")
+                state = web_bj_room_read(cursor, table_id)
+        return jsonify(web_bj_room_public(state, str(user["id"])))
+    except Exception:
+        app.logger.exception("Blackjack room read failed")
+        return jsonify({"error":"room_unavailable","message":"テーブル情報を取得できませんでした。"}), 503
+
+@app.route("/api/blackjack/join", methods=["POST"])
+def web_api_blackjack_join():
+    user, error = web_bj_room_auth(True)
+    if error: return error
+    data = request.get_json(silent=True) or {}
+    table_id = str(data.get("table_id", "standard-1"))
+    allowed = {"beginner-1","beginner-2","beginner-3","standard-1","standard-2","standard-3","high-1","high-2","high-3"}
+    if table_id not in allowed: return jsonify({"error":"invalid_table"}), 400
+    if table_id.startswith("high-"):
+        try:
+            if not web_member_has_blackjack_vip(user["id"]):
+                return jsonify({"error":"vip_required","message":"HIGH TABLEはVIP限定です。"}), 403
+        except (HTTPError, URLError, TimeoutError, ValueError):
+            app.logger.exception("Blackjack VIP check failed")
+            return jsonify({"error":"vip_check_unavailable","message":"VIP確認に失敗しました。"}), 503
+    uid = str(user["id"])
+    name = str(user.get("global_name") or user.get("username") or "PLAYER")[:32]
+    try:
+        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+            with connection.cursor() as cursor:
+                cursor.execute("CREATE TABLE IF NOT EXISTS web_blackjack_rooms (table_id TEXT PRIMARY KEY,state JSONB NOT NULL,updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())")
+                cursor.execute("INSERT INTO web_blackjack_rooms(table_id,state) VALUES(%s,%s::jsonb) ON CONFLICT(table_id) DO NOTHING",
+                               (table_id, json.dumps({"table_id":table_id,"phase":"waiting","seats":[],"queue":[]})))
+                state = web_bj_room_read(cursor, table_id)
+                seats = state.setdefault("seats", [])
+                queue = state.setdefault("queue", [])
+                if any(s.get("user_id") == uid for s in seats):
+                    pass
+                elif any(s.get("user_id") == uid for s in queue):
+                    pass
+                elif len(seats) < 5 and state.get("phase") != "playing":
+                    seats.append({"user_id":uid,"name":name,"status":"seated"})
+                elif state.get("phase") == "playing":
+                    queue.append({"user_id":uid,"name":name,"status":"next_round"})
+                else:
+                    return jsonify({"error":"table_full","message":"このテーブルは満席です。"}), 409
+                web_bj_room_save(cursor, table_id, state)
+        return jsonify(web_bj_room_public(state, uid))
+    except Exception:
+        app.logger.exception("Blackjack join failed")
+        return jsonify({"error":"join_failed","message":"席を確保できませんでした。"}), 503
+
+@app.route("/api/blackjack/leave", methods=["POST"])
+def web_api_blackjack_leave():
+    user, error = web_bj_room_auth(True)
+    if error: return error
+    data = request.get_json(silent=True) or {}
+    table_id = str(data.get("table_id", "standard-1"))
+    uid = str(user["id"])
+    try:
+        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+            with connection.cursor() as cursor:
+                cursor.execute("CREATE TABLE IF NOT EXISTS web_blackjack_rooms (table_id TEXT PRIMARY KEY,state JSONB NOT NULL,updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())")
+                state = web_bj_room_read(cursor, table_id)
+                if state.get("phase") == "playing":
+                    return jsonify({"error":"round_active","message":"ラウンド中は席を離れられません。"}), 409
+                state["seats"] = [s for s in state.get("seats", []) if s.get("user_id") != uid]
+                state["queue"] = [s for s in state.get("queue", []) if s.get("user_id") != uid]
+                web_bj_room_save(cursor, table_id, state)
+        return jsonify(web_bj_room_public(state, uid))
+    except Exception:
+        app.logger.exception("Blackjack leave failed")
+        return jsonify({"error":"leave_failed"}), 503
+
+
 @app.route("/blackjack/tables")
 def web_blackjack_tables_page():
     return send_from_directory(str(WEB_DIR), "blackjack_tables.html")

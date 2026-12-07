@@ -6155,8 +6155,9 @@ def web_api_highlow_action():
                             event="SAME失敗"
                     else:
                         if oldv==newv:
-                            correct=True; bonus=0
-                            state["last_result"]="同じ数字！引き分けでスコア維持。"
+                            correct=False
+                            state.update({"finished":True,"payout":0,"last_result":"同じ数字！HIGH / LOW は負け。"})
+                            event="同数字で敗北"
                         else:
                             correct=(newv>oldv) if action=="high" else (newv<oldv)
                             remaining=state.get("deck",[])

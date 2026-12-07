@@ -8509,6 +8509,9 @@ def web_roulette_spin():
         return jsonify({"error": "csrf_failed", "message": "ページを再読み込みしてね。"}), 403
 
     payload = request.get_json(silent=True) or {}
+    currency = str(payload.get("currency", "$")).upper()
+    if currency not in ("$", "OWO"):
+        return jsonify({"error": "invalid_currency"}), 400
     raw_bets = payload.get("bets")
     if not isinstance(raw_bets, list) or not raw_bets or len(raw_bets) > 100:
         return jsonify({"error": "invalid_bets", "message": "チップを置いてからスピンしてね。"}), 400
@@ -8570,17 +8573,18 @@ def web_roulette_spin():
         if won:
             winning.append({"type": kind, "value": value, "amount": amount, "payout": returned})
 
-    with WEB_BALANCE_LOCK:
-        before = get_balance(user["id"])
-        if before < total_stake:
-            return jsonify({
-                "error": "insufficient_score",
-                "balance": before,
-                "required": total_stake,
-                "message": f"残高が足りないよ。必要額は${total_stake:,}。",
-            }), 400
-        after = before - total_stake + payout
-        set_balance(user["id"], after)
+    try:
+        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+            with connection.cursor() as cursor:
+                before = web_hl_balance(cursor, str(user["id"]), currency)
+                if before < total_stake:
+                    return jsonify({"error":"insufficient_score","balance":before,"required":total_stake,
+                                    "message":"残高が足りないよ。必要額は"+currency+format(total_stake,",")+"。"}), 400
+                after = before - total_stake + payout
+                web_hl_set_balance(cursor, str(user["id"]), after, currency)
+    except Exception:
+        app.logger.exception("Roulette balance settlement failed")
+        return jsonify({"error":"database_error","message":"残高の更新に失敗したよ。"}), 503
 
     record_coin({
         "type": "web_roulette",
@@ -8607,6 +8611,7 @@ def web_roulette_spin():
         "total_payout": payout,
         "net_change": after - before,
         "balance": after,
+        "currency": currency,
         "winning_bets": winning,
     })
 

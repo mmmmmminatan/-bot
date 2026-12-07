@@ -384,6 +384,7 @@ async function refreshRoom(){
  try{
   const room=await api("/api/blackjack/room/state?table_id="+encodeURIComponent(tableId));
   paintRoom(room);
+  if(idleLeavePending && room.phase!=="playing") autoLeaveBlackjackSeat();
   const view=sharedView(room);
   const sig=JSON.stringify({phase:room.phase,turn:room.current_turn,players:room.players,dealer:room.dealer,my:view});
   if(!view&&(room.phase==="waiting"||room.phase==="betting")){
@@ -562,5 +563,26 @@ async function init(){try{
  resetBlackjackView(me.balance);
  await refreshRoom();
 }catch(e){resetBlackjackView(0);$("status").textContent=e.message;}}
+let idleLeavePending=false,idleLeaveRunning=false,lastUserActivity=Date.now();
+function markBlackjackActivity(){lastUserActivity=Date.now();if(idleLeavePending&&!idleLeaveRunning){idleLeavePending=false;}}
+async function autoLeaveBlackjackSeat(){
+ if(idleLeaveRunning||!idleLeavePending)return;
+ idleLeaveRunning=true;
+ try{
+  const result=await api("/api/blackjack/leave",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":csrfToken},body:JSON.stringify({table_id:tableId})});
+  idleLeavePending=false;roomJoined=false;betAmount=0;placedChips=[];updateBetUI();lastSharedSignature="";
+  $("actions").hidden=true;$("playerHand").hidden=true;$("dealerHand").hidden=true;
+  $("status").textContent="3分間操作がなかったため、席の予約を自動キャンセルしました";
+  paintRoom(result);
+ }catch(e){
+  if(e.message!=="ラウンド中は席を離れられません。")$("roomMessage").textContent=e.message;
+ }finally{idleLeaveRunning=false;}
+}
+["pointerdown","keydown","touchstart","click","input"].forEach(type=>document.addEventListener(type,markBlackjackActivity,{passive:true}));
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)markBlackjackActivity();});
+setInterval(()=>{
+ if(!idleLeavePending&&Date.now()-lastUserActivity>=180000){idleLeavePending=true;}
+ if(idleLeavePending&&!idleLeaveRunning)autoLeaveBlackjackSeat();
+},5000);
 $("roomJoin").addEventListener("click",joinRoom);$("roomLeave").addEventListener("click",leaveRoom);refreshRoom();roomPollHandle=setInterval(refreshRoom,1000);$("bjSettingsOpen").addEventListener("click",()=> $("bjSettingsPanel").classList.add("open"));$("bjSettingsClose").addEventListener("click",()=> $("bjSettingsPanel").classList.remove("open"));$("bjSettingsPanel").addEventListener("click",e=>{if(e.target.id==="bjSettingsPanel")e.currentTarget.classList.remove("open")});$("handDealToggle").checked=handDealEnabled();$("handDealToggle").addEventListener("change",e=>{try{localStorage.setItem("bj_hand_deal",e.target.checked?"on":"off")}catch(err){}});$("deal").addEventListener("click",start);$("betZone").addEventListener("click",()=>{if(current?.phase==="playing")return;if(betAmount+selectedChip>tableMax){$("status").textContent="このテーブルのBET上限は$"+tableMax.toLocaleString("ja-JP")+"だよ";return}betAmount+=selectedChip;placedChips.push(selectedChip);updateBetUI();playBlackjackSound(2,.82)});$("clearBet").addEventListener("click",()=>{if(current?.phase==="playing")return;betAmount=0;placedChips=[];updateBetUI();playChipReturnSound()});$("undoBet").addEventListener("click",()=>{if(current?.phase==="playing")return;betAmount=Math.max(0,betAmount-selectedChip);placedChips.pop();updateBetUI();playChipReturnSound()});$("hit").addEventListener("click",e=>act("HIT",e.currentTarget));$("stand").addEventListener("click",e=>act("STAND",e.currentTarget));$("double").addEventListener("click",e=>act("DOUBLE",e.currentTarget));$("split").addEventListener("click",e=>act("SPLIT",e.currentTarget));$("newGame").addEventListener("click",()=>{$("winBanner").hidden=true;current=null;betAmount=0;placedChips=[];updateBetUI();$("dealerHand").hidden=true;$("playerHand").hidden=true;$("betZone").hidden=false;$("selectedChip").hidden=false;$("playerCards").innerHTML="";$("dealerCards").innerHTML="";$("playerTotal").textContent="";$("dealerTotal").textContent="";$("betDisplay").textContent="---";$("status").textContent="チップを選んでから、BET SPACEをタップしてね";$("setup").hidden=false;$("again").hidden=true;joinRoom()});const tableEl=document.querySelector(".table");const tableThemes={"beginner-1":"red","beginner-2":"green","beginner-3":"red","standard-1":"green","standard-2":"red","standard-3":"green","high-1":"black-gold","high-2":"white-gold","high-3":"black-gold"};const tableTheme=tableThemes[tableId]||"red";tableEl.dataset.tableTheme=tableTheme;tableEl.dataset.felt=tableTheme;initChips();$("chipPicker").hidden=false;$("actions").hidden=true;$("again").hidden=true;init();
 </script></body></html>

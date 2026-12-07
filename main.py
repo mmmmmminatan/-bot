@@ -7533,6 +7533,36 @@ def web_api_blackjack_room_state():
         app.logger.exception("BJ room state failed")
         return jsonify({"error":"room_state_failed"}),503
 
+@app.route("/api/blackjack/tables/status")
+def web_api_blackjack_tables_status():
+    user,error=web_bj_room_auth()
+    if error:
+        return error
+    try:
+        tables=[]
+        with psycopg2.connect(DATABASE_URL,connect_timeout=8) as connection:
+            with connection.cursor() as cursor:
+                for table_id in BJ_TABLE_LIMITS:
+                    state=bj_room_ensure(cursor,table_id)
+                    bj_room_advance_expired(cursor,state)
+                    if state.get("phase")=="finished" and not state.get("settled"):
+                        bj_room_settle_balances(cursor,state)
+                        state["settled"]=True
+                    if state.get("phase")=="finished":
+                        state["deadline"]=None
+                    web_bj_room_save(cursor,table_id,state)
+                    tables.append({
+                        "table_id":table_id,
+                        "players":len(state.get("seats",[])),
+                        "limit":BJ_ROOM_MAX_PLAYERS,
+                        "queue":len(state.get("queue",[])),
+                        "phase":state.get("phase","waiting"),
+                    })
+        return jsonify({"ok":True,"tables":tables})
+    except Exception:
+        app.logger.exception("BJ table status failed")
+        return jsonify({"error":"table_status_failed"}),503
+
 @app.route("/blackjack/tables")
 def web_blackjack_tables_page():
     return send_from_directory(str(WEB_DIR), "blackjack_tables.html")

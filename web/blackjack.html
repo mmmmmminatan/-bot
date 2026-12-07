@@ -1345,6 +1345,61 @@ body .table #setup #undoBet,body .table #setup #clearBet{
 body #selectedChipReadout{display:none!important}
 body #chipPicker,body #chipPicker .chip-picker-panel{animation:none!important;transition:none!important}
 </style>
+
+<style id="mbot-blackjack-fix-hidden-controls-fixed-height">
+/* Never let forced flex layouts override the HTML hidden state. */
+body .table #setup[hidden],
+body .table #again[hidden],
+body .table #actions[hidden],
+body .table #chipPicker[hidden],
+body .table .win-banner[hidden],
+body .table .hand[hidden]{display:none!important}
+
+/* Keep setup controls and in-round action controls in separate layout layers. */
+body .table #setup.board-controls{
+ position:fixed!important;left:50%!important;right:auto!important;
+ top:auto!important;bottom:calc(env(safe-area-inset-bottom,0px) + 360px)!important;
+ transform:translateX(-50%)!important;z-index:100001!important;
+ width:min(350px,94vw)!important;max-width:94vw!important;
+ display:flex!important;align-items:center!important;justify-content:center!important;
+ gap:8px!important;margin:0!important;padding:0!important
+}
+body .table #actions.table-actions{
+ position:absolute!important;left:10px!important;right:10px!important;
+ top:auto!important;bottom:clamp(104px,15vh,140px)!important;
+ transform:none!important;z-index:20!important;
+ width:auto!important;max-width:none!important;
+ display:flex!important;box-sizing:border-box!important;
+ flex-direction:row!important;align-items:stretch!important;
+ justify-content:space-between!important;gap:7px!important;
+}
+body .table #actions.table-actions[hidden]{display:none!important}
+
+/* The selected denomination is a fixed-size anchor; changing chip value never changes its size or table height. */
+body .table #selectedChip{
+ width:92px!important;height:92px!important;min-width:92px!important;min-height:92px!important;
+ max-width:92px!important;max-height:92px!important;flex:0 0 92px!important;
+ box-sizing:border-box!important;
+}
+body .table #selectedChip .chip-icon{width:62px!important;height:62px!important}
+body .table #selectedChip b{font-size:13px!important;line-height:1!important}
+body .table #selectedChip[hidden]{display:none!important}
+
+/* The picker is an overlay only; it must not contribute to table flow or alter table dimensions. */
+body .table #chipPicker{position:fixed!important;inset:0!important}
+body .table #chipPicker .chip-picker-panel{position:absolute!important}
+body .table{box-sizing:border-box!important}
+@media(max-width:600px){
+ body .table #actions.table-actions{
+  left:8px!important;right:8px!important;bottom:clamp(104px,15vh,140px)!important;
+  top:auto!important;width:auto!important;gap:6px!important
+ }
+ body .table #setup.board-controls{
+  bottom:calc(env(safe-area-inset-bottom,0px) + 350px)!important;
+  width:min(350px,94vw)!important
+ }
+}
+</style>
 </head>
 <body><div class="shell"><header><div class="brand">MBOT WEB</div><div style="display:flex;gap:8px;align-items:center"><button type="button" class="bj-settings-trigger" id="bjSettingsOpen">⚙ BJ設定</button><a class="back" href="/">← ホーム</a></div></header><div class="bj-currency-row"><div class="bj-currency-picker" id="bjCurrencyPicker" aria-label="使用する通貨"><span class="bj-currency-label">CURRENCY</span><button type="button" class="bj-currency-option active" data-currency="$">$ SCORE</button><button type="button" class="bj-currency-option" data-currency="OWO">OWO</button></div></div><main><h1>♠ BLACKJACK</h1><div class="sub">21を目指すカードゲーム · 共有ゲーム内スコアを使用</div>
 

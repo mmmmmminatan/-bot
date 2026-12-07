@@ -290,8 +290,9 @@ function paintRoom(room){
  $("roomJoin").textContent=room.my_seat?"席を確保済み":"PLAY / 席を確保";
  const players=room.players||room.seats||[];
  for(let i=0;i<5;i++){
-  const p=players[i],el=document.querySelector('.bj-seat[data-seat="'+(i+1)+'"]');
+  const el=document.querySelector('.bj-seat[data-seat="'+(i+1)+'"]');
   if(!el)continue;
+  const p=players.find(x=>Number(x.seat)===i+1&&!x.user_id)||null;
   el.classList.toggle("is-occupied",!!p);
   el.classList.toggle("is-active",!!p&&!!p.is_turn);
   el.dataset.player=p?(p.name||"PLAYER"):"";

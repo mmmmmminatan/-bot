@@ -7043,6 +7043,23 @@ def web_api_blackjack_join():
 
                 # A finished round becomes the next lobby only when someone requests PLAY.
                 if state.get("phase") == "finished":
+                    # Give players who queued during the completed round first access
+                    # to the next round, then retain previous seated players in free seats.
+                    queued_ids = set()
+                    next_seats = []
+                    for queued in queue:
+                        qid = str(queued.get("user_id"))
+                        if qid and qid not in queued_ids and len(next_seats) < BJ_ROOM_MAX_PLAYERS:
+                            queued_ids.add(qid)
+                            next_seats.append({"user_id":qid,"name":queued.get("name","PLAYER"),
+                                               "status":"seated","bet":0,"hands":[],"hand_bets":[],
+                                               "hand_done":[],"active_hand":0,"result":None,"payout":0})
+                    for old_player in seats:
+                        oid = str(old_player.get("user_id"))
+                        if oid and oid not in queued_ids and len(next_seats) < BJ_ROOM_MAX_PLAYERS:
+                            next_seats.append(old_player)
+                    state["seats"] = seats = next_seats
+                    state["queue"] = queue = [q for q in queue if str(q.get("user_id")) not in queued_ids]
                     state["phase"] = "waiting"
                     state["results"] = []
                     state["dealer"] = []

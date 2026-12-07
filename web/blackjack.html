@@ -808,6 +808,29 @@ body{position:fixed;inset:0;min-height:100svh;touch-action:manipulation}
  .card.ten .face span:nth-child(6){font-size:24px!important}
 }
 </style>
+
+<style id="bj-chip-picker-motion-centering">
+/* Chip selector: exact horizontal centering and balanced semicircle layout */
+.table .chip-picker.open{display:flex!important;align-items:flex-end!important;justify-content:center!important}
+.table .chip-picker-panel{left:50%!important;transform:translateX(-50%) translateY(0)!important;transform-origin:50% 100%!important;animation:bjPickerRise .28s cubic-bezier(.2,.8,.2,1) both!important}
+.table .chip-picker-panel .chip-choice{margin:0!important;transform:translate(-50%,-50%)!important}
+.table .chip-picker-panel .chip-choice.selected{transform:translate(-50%,-50%) scale(1.08)!important}
+.table .chip-picker-panel .chip-choice[data-value="5"]{left:10%!important;top:60%!important}
+.table .chip-picker-panel .chip-choice[data-value="10"]{left:21%!important;top:40%!important}
+.table .chip-picker-panel .chip-choice[data-value="25"]{left:36%!important;top:27%!important}
+.table .chip-picker-panel .chip-choice[data-value="50"]{left:50%!important;top:23%!important}
+.table .chip-picker-panel .chip-choice[data-value="100"]{left:64%!important;top:27%!important}
+.table .chip-picker-panel .chip-choice[data-value="250"]{left:79%!important;top:40%!important}
+.table .chip-picker-panel .chip-choice[data-value="500"]{left:90%!important;top:60%!important}
+.table .chip-picker-panel .chip-choice[data-value="1000"]{left:50%!important;top:73%!important}
+.table .chip-picker-panel .chip-choice[data-value="10000"]{left:10%!important;top:78%!important}
+.table #selectedChip{left:50%!important;right:auto!important;transform:translateX(-50%)!important}
+@keyframes bjPickerRise{from{opacity:0;transform:translateX(-50%) translateY(105%)}to{opacity:1;transform:translateX(-50%) translateY(0)}}
+.table .chip-picker.closing .chip-picker-panel{animation:bjPickerFall .24s cubic-bezier(.4,0,.8,.3) both!important}
+.table .chip-picker.closing{background:rgba(0,0,0,.0)!important;transition:background .24s ease}
+@keyframes bjPickerFall{from{opacity:1;transform:translateX(-50%) translateY(0)}to{opacity:0;transform:translateX(-50%) translateY(105%)}}
+@media(prefers-reduced-motion:reduce){.table .chip-picker-panel,.table .chip-picker.closing .chip-picker-panel{animation:none!important}}
+</style>
 </head>
 <body><div class="shell"><header><div class="brand">MBOT WEB</div><div style="display:flex;gap:8px;align-items:center"><button type="button" class="bj-settings-trigger" id="bjSettingsOpen">⚙ BJ設定</button><a class="back" href="/">← ホーム</a></div></header><div class="bj-currency-row"><div class="bj-currency-picker" id="bjCurrencyPicker" aria-label="使用する通貨"><span class="bj-currency-label">CURRENCY</span><button type="button" class="bj-currency-option active" data-currency="$">$ SCORE</button><button type="button" class="bj-currency-option" data-currency="OWO">OWO</button></div></div><main><h1>♠ BLACKJACK</h1><div class="sub">21を目指すカードゲーム · 共有ゲーム内スコアを使用</div>
 
@@ -964,6 +987,8 @@ async function leaveRoom(){
  finally{b.disabled=false;}
 }
 
+function closeChipPicker(){const picker=$("chipPicker");if(picker.hidden||!picker.classList.contains("open")){picker.hidden=true;picker.classList.remove("open","closing");return;}picker.classList.remove("open");picker.classList.add("closing");window.setTimeout(()=>{picker.classList.remove("closing");picker.hidden=true;},250);}
+function openChipPicker(){const picker=$("chipPicker");picker.hidden=false;picker.classList.remove("closing");picker.classList.add("open");}
 function initChips(){
  const vipTable=tableId.startsWith("high-");
  const vals=[5,10,25,50,100,250,500,1000,...(vipTable?[10000]:[])];
@@ -976,12 +1001,12 @@ function initChips(){
   $("selectedChipReadout").textContent="選択中: "+label(selectedChip)+" "+currencyLabel();
   $("selectedChipValue").textContent=label(selectedChip);$("pickerSelectedValue").textContent=label(selectedChip);
   $("selectedChipGraphic").innerHTML=chipSVG();$("selectedChip").style.setProperty("--chip-color",colors[vals.indexOf(selectedChip)]);
-  $("chipPicker").classList.remove("open");$("chipPicker").hidden=true;
+  closeChipPicker();
  }));
  document.querySelector('.chip-choice[data-value="10"]')?.classList.add("selected");
  $("selectedChipGraphic").innerHTML=chipSVG();$("selectedChip").style.setProperty("--chip-color",colors[1]);
- $("selectedChip").addEventListener("click",()=>{if(roomPhase!=="playing"&&!betSubmitted){$("chipPicker").hidden=false;$("chipPicker").classList.add("open")}});
- $("chipClose").addEventListener("click",()=>{$("chipPicker").classList.remove("open");$("chipPicker").hidden=true});
+ $("selectedChip").addEventListener("click",()=>{if(roomPhase!=="playing"&&!betSubmitted)openChipPicker()});
+ $("chipClose").addEventListener("click",closeChipPicker);
  updateBetUI();
 }
 function formatBetChip(n){return n>=1000?(Number.isInteger(n/1000)?(n/1000)+"k":(n/1000).toFixed(1).replace(/\.0$/,"")+"k"):String(n)}

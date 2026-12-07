@@ -1510,6 +1510,23 @@ body .table:not(:has(#chipPicker.open)) #selectedChip{
  margin:0!important;box-sizing:border-box!important;
 }
 </style>
+
+<style id="mbot-bj-picker-controls-clearance-v2">
+/* Keep UNDO / DEAL / CLEAR completely above the chip arc. */
+body .table:has(#chipPicker.open) #setup.board-controls{
+ position:fixed!important;
+ left:50%!important;right:auto!important;top:auto!important;
+ bottom:calc(env(safe-area-inset-bottom,0px) + 500px)!important;
+ transform:translateX(-50%)!important;
+ z-index:100003!important;
+ margin:0!important;
+}
+@media(max-height:680px){
+ body .table:has(#chipPicker.open) #setup.board-controls{
+  bottom:calc(env(safe-area-inset-bottom,0px) + 470px)!important;
+ }
+}
+</style>
 </head>
 <body><div class="shell"><header><div class="brand">MBOT WEB</div><div style="display:flex;gap:8px;align-items:center"><button type="button" class="bj-settings-trigger" id="bjSettingsOpen">⚙ BJ設定</button><a class="back" href="/">← ホーム</a></div></header><div class="bj-currency-row"><div class="bj-currency-picker" id="bjCurrencyPicker" aria-label="使用する通貨"><span class="bj-currency-label">CURRENCY</span><button type="button" class="bj-currency-option active" data-currency="$">$ SCORE</button><button type="button" class="bj-currency-option" data-currency="OWO">OWO</button></div></div><main><h1>♠ BLACKJACK</h1><div class="sub">21を目指すカードゲーム · 共有ゲーム内スコアを使用</div>
 

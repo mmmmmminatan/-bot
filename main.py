@@ -7384,9 +7384,11 @@ def web_api_blackjack_room_bet():
                     state["message"]="BET受付中"
                     wait_seconds = BJ_SOLO_BET_WINDOW_SECONDS if len(state["seats"]) == 1 else BJ_BET_WINDOW_SECONDS
                     state["deadline"]=(datetime.now(timezone.utc)+timedelta(seconds=wait_seconds)).timestamp()
+                # Lock each player's bet after their first BET/DEAL submission.
+                if int(p.get("bet") or 0) >= 5:
+                    return jsonify({"error":"bet_locked","message":"BET送信済みのため、このラウンド中はBETを変更できません。"}),409
                 bal = bj_room_balance(cursor,uid)
                 if bal < bet: return jsonify({"error":"insufficient_score","message":"スコアが足りないよ。"}),400
-                # Replace the user's bet atomically; only deduct once when the round begins.
                 p["bet"]=bet
                 p["name"]=str(user.get("global_name") or user.get("username") or p.get("name") or "PLAYER")[:32]
                 p["balance"]=bal

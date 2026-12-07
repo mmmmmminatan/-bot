@@ -4182,7 +4182,11 @@ async def casino_win_log(interaction: discord.Interaction, channel: discord.Text
         await interaction.response.send_message("Neonへの保存に失敗したよ。ログを確認してね。", ephemeral=True)
         traceback.print_exc()
         return
-    await interaction.response.send_message(f"✅ 勝利ログの送信先を {channel.mention} に設定したよ。\nWeb版・Discord版の両方で、純利益がプラスになった勝利だけを送信するよ。", ephemeral=True)
+    success_message = f"✅ 勝利ログの送信先を {channel.mention} に設定したよ。\nWeb版・Discord版の両方で、純利益がプラスになった勝利だけを送信するよ。"
+    if interaction.response.is_done():
+        await interaction.followup.send(success_message, ephemeral=True)
+    else:
+        await interaction.response.send_message(success_message, ephemeral=True)
 
 bot.tree.add_command(casino_group)
 

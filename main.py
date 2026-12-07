@@ -1626,9 +1626,9 @@ def schedule_web_coin_log(user, game, event, change, before, after, details=""):
         Thread(
             target=send_web_coin_log_sync,
             args=(dict(user), str(game), str(event), int(change), int(before), int(after), str(details or "")),
-            daemon=True,
+            daemon=False,
         ).start()
-        print(f"[WEB WIN LOG] queued channel={get_win_log_channel_id()} game={game} event={event}")
+        print(f"[WEB GAME LOG] queued channel={get_win_log_channel_id()} game={game} event={event}")
     except Exception:
         print("[WEB COIN LOG SCHEDULE ERROR]")
         traceback.print_exc()

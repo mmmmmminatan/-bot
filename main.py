@@ -6742,16 +6742,14 @@ def web_videoslot_start():
         return jsonify({"error": "invalid_stake", "message": "現在のBETは250 score固定です。"}), 400
     is_free_spin = payload.get("free_spin") is True
     user_id = str(user["id"])
-    symbols = ["S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8"]
+    symbols = ["S1", "S2", "S3", "S4", "S5", "S6", "S7"]
     rare_symbol = "RARE_CHIGYU_TRIO"
     cheese_symbol = "CHEESE"
-    client_board = payload.get("board")
-    allowed_client_symbols = symbols + [rare_symbol] + ([cheese_symbol] if is_free_spin else [])
-    if (not isinstance(client_board, list) or len(client_board) != 5
-            or any(not isinstance(lane, list) or len(lane) != 3 for lane in client_board)
-            or any(symbol not in allowed_client_symbols for lane in client_board for symbol in lane)):
-        return jsonify({"error": "invalid_board", "message": "盤面データが不正です。"}), 400
-    board = [list(lane) for lane in client_board]
+    # 確定出目はサーバー側で生成。各マスは20%でGOD(S8)、残り80%は通常7種から均等抽選。
+    board = [
+        [("S8" if secrets.randbelow(5) == 0 else secrets.choice(symbols)) for _ in range(3)]
+        for _ in range(5)
+    ]
     rare_count = sum(symbol in (rare_symbol, "S8") for lane in board for symbol in lane)
     paylines = [
         [1,1,1,1,1], [0,0,0,0,0], [2,2,2,2,2],

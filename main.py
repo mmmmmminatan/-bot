@@ -7040,6 +7040,14 @@ def web_api_blackjack_join():
                 state = web_bj_room_read(cursor, table_id)
                 seats = state.setdefault("seats", [])
                 queue = state.setdefault("queue", [])
+                if state.get("phase") == "finished":
+                    state["phase"] = "waiting"
+                    state["results"] = []
+                    state["dealer"] = []
+                    state["deadline"] = None
+                    state["message"] = "次のラウンドの参加受付中"
+                    for old_player in seats:
+                        old_player.update({"status":"seated","bet":0,"hands":[],"hand_bets":[],"hand_done":[],"active_hand":0,"result":None,"payout":0})
                 if any(s.get("user_id") == uid for s in seats):
                     pass
                 elif any(s.get("user_id") == uid for s in queue):

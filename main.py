@@ -7742,15 +7742,23 @@ def bj_room_default(table_id):
             "round_id": 0, "deck": [], "dealer": [], "turn_index": 0,
             "deadline": None, "message": "PLAYで席を確保してね", "results": []}
 
-def bj_room_balance(cursor, uid):
-    cursor.execute("SELECT payload ->> %s FROM bot_json_data WHERE data_key=%s FOR UPDATE",
-                   (str(uid), str(BALANCES_FILE)))
+def bj_room_balance(cursor, uid, currency="$"):
+    if currency == "OWO":
+        cursor.execute("INSERT INTO web_owo_balances (user_id, balance) VALUES (%s, 0) ON CONFLICT (user_id) DO NOTHING", (str(uid),))
+        cursor.execute("SELECT balance FROM web_owo_balances WHERE user_id=%s FOR UPDATE", (str(uid),))
+    else:
+        cursor.execute("SELECT payload ->> %s FROM bot_json_data WHERE data_key=%s FOR UPDATE",
+                       (str(uid), str(BALANCES_FILE)))
     row = cursor.fetchone()
     return int(row[0]) if row and row[0] is not None else 0
 
-def bj_room_set_balance(cursor, uid, value):
-    cursor.execute("UPDATE bot_json_data SET payload=jsonb_set(payload,ARRAY[%s]::text[],to_jsonb(%s::bigint),true),updated_at=NOW() WHERE data_key=%s",
-                   (str(uid), int(value), str(BALANCES_FILE)))
+def bj_room_set_balance(cursor, uid, value, currency="$"):
+    if currency == "OWO":
+        cursor.execute("UPDATE web_owo_balances SET balance=%s, updated_at=NOW() WHERE user_id=%s",
+                       (int(value), str(uid)))
+    else:
+        cursor.execute("UPDATE bot_json_data SET payload=jsonb_set(payload,ARRAY[%s]::text[],to_jsonb(%s::bigint),true),updated_at=NOW() WHERE data_key=%s",
+                       (str(uid), int(value), str(BALANCES_FILE)))
 
 def bj_room_public(state, uid):
     seats = state.get("seats", [])
@@ -7763,7 +7771,7 @@ def bj_room_public(state, uid):
         public_players.append({
             "seat": i + 1, "user_id": p.get("user_id") if is_me else None,
             "name": p.get("name", "PLAYER"), "status": p.get("status", "seated"),
-            "bet": int(p.get("bet") or 0), "has_bet": bool(p.get("bet")),
+            "bet": int(p.get("bet") or 0), "has_bet": bool(p.get("bet")), "currency": p.get("currency", "$"),
             "is_turn": state.get("phase") == "playing" and p.get("status") == "playing",
             "hand_count": len(hands[0]) if hands else 0, "hands": hands,
             "hand_values": [web_bj_value(h) for h in hands],
@@ -7944,12 +7952,13 @@ def bj_room_advance_expired(cursor, state):
             return
         state["seats"] = participants
         for p in participants:
-            balance = bj_room_balance(cursor, p["user_id"])
+            currency = p.get("currency", "$")
+            balance = bj_room_balance(cursor, p["user_id"], currency)
             bet = int(p["bet"])
             if balance < bet:
                 p["bet"], p["status"] = 0, "insufficient_score"
                 continue
-            bj_room_set_balance(cursor, p["user_id"], balance - bet)
+            bj_room_set_balance(cursor, p["user_id"], balance - bet, currency)
             p["balance"] = balance - bet
         participants = [p for p in participants if int(p.get("bet") or 0) >= 5]
         state["seats"] = participants
@@ -7986,9 +7995,10 @@ def bj_room_advance_expired(cursor, state):
 def bj_room_settle_balances(cursor, state):
     for p in state.get("seats", []):
         uid = p["user_id"]
-        balance = bj_room_balance(cursor, uid)
+        currency = p.get("currency", "$")
+        balance = bj_room_balance(cursor, uid, currency)
         payout = int(p.get("payout", 0))
-        bj_room_set_balance(cursor, uid, balance + payout)
+        bj_room_set_balance(cursor, uid, balance + payout, currency)
         p["balance"] = balance + payout
 
 @app.route("/api/blackjack/room/bet", methods=["POST"])
@@ -7998,6 +8008,9 @@ def web_api_blackjack_room_bet():
     data = request.get_json(silent=True) or {}
     table_id = str(data.get("table_id","standard-1"))
     bet = data.get("bet")
+    currency = str(data.get("currency", "$")).upper()
+    if currency not in ("$", "OWO"):
+        return jsonify({"error":"invalid_currency","message":"通貨を選択し直してね。"}),400
     if table_id not in BJ_TABLE_LIMITS: return jsonify({"error":"invalid_table"}),400
     if isinstance(bet,bool) or not isinstance(bet,int) or bet < 5 or bet > BJ_TABLE_LIMITS[table_id]:
         return jsonify({"error":"invalid_bet","message":f'BETは5〜{BJ_TABLE_LIMITS[table_id]:,}スコアだよ。'}),400
@@ -8025,9 +8038,10 @@ def web_api_blackjack_room_bet():
                 # Lock each player's bet after their first BET/DEAL submission.
                 if int(p.get("bet") or 0) >= 5:
                     return jsonify({"error":"bet_locked","message":"BET送信済みのため、このラウンド中はBETを変更できません。"}),409
-                bal = bj_room_balance(cursor,uid)
-                if bal < bet: return jsonify({"error":"insufficient_score","message":"スコアが足りないよ。"}),400
+                bal = bj_room_balance(cursor,uid,currency)
+                if bal < bet: return jsonify({"error":"insufficient_score","message":("OWOスコア" if currency=="OWO" else "スコア")+"が足りないよ。"}),400
                 p["bet"]=bet
+                p["currency"]=currency
                 p["name"]=str(user.get("global_name") or user.get("username") or p.get("name") or "PLAYER")[:32]
                 p["balance"]=bal
                 # Keep the full 15-second BET window even when everyone has submitted early.
@@ -8066,10 +8080,11 @@ def web_api_blackjack_room_action():
                 if action == "SPLIT" and (len(active_hand) != 2 or active_hand[0]["rank"] != active_hand[1]["rank"] or len(p["hands"]) != 1):
                     return jsonify({"error":"action_unavailable","message":"同じ数字の2枚のときだけSPLITできるよ。"}),400
                 if action in ("DOUBLE","SPLIT"):
-                    bal=bj_room_balance(cursor,uid)
+                    currency=p.get("currency", "$")
+                    bal=bj_room_balance(cursor,uid,currency)
                     extra=int(p["hand_bets"][p["active_hand"]])
                     if bal<extra: return jsonify({"error":"insufficient_score","message":"追加スコアが足りないよ。"}),400
-                    bj_room_set_balance(cursor,uid,bal-extra)
+                    bj_room_set_balance(cursor,uid,bal-extra,currency)
                     p["_balance_for_action"]=bal-extra
                     p["balance"]=bal-extra
                 p["action_deadline"] = (datetime.now(timezone.utc) + timedelta(seconds=BJ_TURN_SECONDS)).timestamp()

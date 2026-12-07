@@ -540,6 +540,24 @@ body{position:fixed;inset:0;min-height:100svh;touch-action:manipulation}
  .table #selectedChip{width:112px!important;height:112px!important;bottom:72px!important}
  .table #selectedChip .chip-icon{width:74px!important;height:74px!important}
 }
+</style><style id="bj-chip-selector-ascending-order">
+/* Match the reference: chip values rise continuously from left to right across the arc. */
+.table .chip-picker-panel .chip-choice[data-value="5"]{left:12%!important;top:61%!important}
+.table .chip-picker-panel .chip-choice[data-value="10"]{left:25%!important;top:40%!important}
+.table .chip-picker-panel .chip-choice[data-value="50"]{left:39%!important;top:25%!important}
+.table .chip-picker-panel .chip-choice[data-value="100"]{left:53%!important;top:20%!important}
+.table .chip-picker-panel .chip-choice[data-value="500"]{left:67%!important;top:25%!important}
+.table .chip-picker-panel .chip-choice[data-value="1000"]{left:81%!important;top:40%!important}
+.table .chip-picker-panel .chip-choice[data-value="10000"]{left:91%!important;top:61%!important}
+@media(max-width:600px){
+ .table .chip-picker-panel .chip-choice[data-value="5"]{left:12%!important;top:58%!important}
+ .table .chip-picker-panel .chip-choice[data-value="10"]{left:25%!important;top:39%!important}
+ .table .chip-picker-panel .chip-choice[data-value="50"]{left:39%!important;top:25%!important}
+ .table .chip-picker-panel .chip-choice[data-value="100"]{left:53%!important;top:21%!important}
+ .table .chip-picker-panel .chip-choice[data-value="500"]{left:67%!important;top:25%!important}
+ .table .chip-picker-panel .chip-choice[data-value="1000"]{left:81%!important;top:39%!important}
+ .table .chip-picker-panel .chip-choice[data-value="10000"]{left:91%!important;top:58%!important}
+}
 </style></head>
 <body><div class="shell"><header><div class="brand">MBOT WEB</div><div style="display:flex;gap:8px;align-items:center"><button type="button" class="bj-settings-trigger" id="bjSettingsOpen">⚙ BJ設定</button><a class="back" href="/">← ホーム</a></div></header><main><h1>♠ BLACKJACK</h1><div class="sub">21を目指すカードゲーム · 共有ゲーム内スコアを使用</div>
 <div class="wallet"><span>残高 $<b id="balance">---</b></span><span>今回のBET <b id="betDisplay">---</b></span></div>

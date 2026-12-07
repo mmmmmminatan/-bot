@@ -1561,15 +1561,21 @@ async def send_win_log(guild, user, game, profit, payout, bet=None, details=""):
     """勝利したゲームだけを共有設定チャンネルへ記録する。"""
     if int(profit) <= 0:
         return
-    channel_id = BIG_WIN_LOG_CHANNEL_ID if int(profit) >= BIG_WIN_PAYOUT_THRESHOLD else get_win_log_channel_id()
-    channel = bot.get_channel(channel_id)
-    if channel is None:
-        try:
-            channel = await bot.fetch_channel(channel_id)
-        except Exception:
-            print(f"[WIN LOG ERROR] Cannot fetch configured channel: {channel_id}")
-            traceback.print_exc()
-            return
+    is_big_win = int(profit) >= BIG_WIN_PAYOUT_THRESHOLD
+    channel_ids = [get_win_log_channel_id(), BIG_WIN_LOG_CHANNEL_ID] if is_big_win else [get_win_log_channel_id()]
+    channels = []
+    for channel_id in dict.fromkeys(channel_ids):
+        channel = bot.get_channel(channel_id)
+        if channel is None:
+            try:
+                channel = await bot.fetch_channel(channel_id)
+            except Exception:
+                print(f"[WIN LOG ERROR] Cannot fetch configured channel: {channel_id}")
+                traceback.print_exc()
+                continue
+        channels.append((channel_id, channel))
+    if not channels:
+        return
     # コンパクトな緑色Embed。勝利時の純利益だけを表示する。
     win_emoji = "<:emoji_38:1579605247867752558>"
     try:
@@ -1581,8 +1587,9 @@ async def send_win_log(guild, user, game, profit, payout, bet=None, details=""):
             name=str(user),
             icon_url=user.display_avatar.url if getattr(user, "display_avatar", None) else None,
         )
-        await channel.send(embed=embed)
-        print(f"[WIN LOG] sent game={game} channel={channel_id} user={user.id}")
+        for channel_id, channel in channels:
+            await channel.send(embed=embed)
+            print(f"[WIN LOG] sent game={game} channel={channel_id} user={user.id}")
     except Exception:
         print("[WIN LOG SEND ERROR]")
         traceback.print_exc()
@@ -1609,7 +1616,7 @@ def send_web_coin_log_sync(user, game, event, change, before, after, details="",
     # 終了イベントかつBET差引後の純増がプラスのときだけWinner Logへ送る。
     is_win = str(event).strip() in win_events and change > 0
     is_big_win = is_win and change >= BIG_WIN_PAYOUT_THRESHOLD
-    channel_id = BIG_WIN_LOG_CHANNEL_ID if is_big_win else (get_win_log_channel_id() if is_win else LOG_CHANNEL_ID)
+    channel_ids = ([get_win_log_channel_id(), BIG_WIN_LOG_CHANNEL_ID] if is_big_win else ([get_win_log_channel_id()] if is_win else [LOG_CHANNEL_ID]))
 
     try:
         headers = {
@@ -1619,16 +1626,17 @@ def send_web_coin_log_sync(user, game, event, change, before, after, details="",
         }
         expected_guild_id = 1553043298023637122
 
-        channel_req = Request(
-            f"https://discord.com/api/v10/channels/{channel_id}",
-            headers=headers,
-            method="GET",
-        )
-        with urlopen(channel_req, timeout=10) as response:
-            channel_data = json.loads(response.read().decode("utf-8"))
-        if str(channel_data.get("guild_id")) != str(expected_guild_id):
-            print(f"[WEB COIN LOG ERROR] Channel guild mismatch: channel={channel_id} guild={channel_data.get('guild_id')}")
-            return
+        for channel_id in dict.fromkeys(channel_ids):
+            channel_req = Request(
+                f"https://discord.com/api/v10/channels/{channel_id}",
+                headers=headers,
+                method="GET",
+            )
+            with urlopen(channel_req, timeout=10) as response:
+                channel_data = json.loads(response.read().decode("utf-8"))
+            if str(channel_data.get("guild_id")) != str(expected_guild_id):
+                print(f"[WEB COIN LOG ERROR] Channel guild mismatch: channel={channel_id} guild={channel_data.get('guild_id')}")
+                continue
 
         if is_win:
             win_emoji = "<:owo:416043450337853441>" if currency == "OWO" else "<:emoji_38:1579605247867752558>"
@@ -1657,17 +1665,18 @@ def send_web_coin_log_sync(user, game, event, change, before, after, details="",
             }
 
         payload = json.dumps(payload_data, ensure_ascii=False).encode("utf-8")
-        send_req = Request(
-            f"https://discord.com/api/v10/channels/{channel_id}/messages",
-            data=payload,
-            headers=headers,
-            method="POST",
-        )
-        with urlopen(send_req, timeout=10) as response:
-            response_body = response.read().decode("utf-8", errors="replace")
-            discord_message = json.loads(response_body) if response_body else {}
-        destination = "Big Win Log" if is_big_win else ("Casino Win Log" if is_win else "Mbot logs")
-        print(f"[WEB GAME LOG] sent destination={destination} game={game} event={event} channel={channel_id} message={discord_message.get('id')} user={user_id}")
+        for channel_id in dict.fromkeys(channel_ids):
+            send_req = Request(
+                f"https://discord.com/api/v10/channels/{channel_id}/messages",
+                data=payload,
+                headers=headers,
+                method="POST",
+            )
+            with urlopen(send_req, timeout=10) as response:
+                response_body = response.read().decode("utf-8", errors="replace")
+                discord_message = json.loads(response_body) if response_body else {}
+            destination = "Big Win Log + Casino Win Log" if is_big_win else ("Casino Win Log" if is_win else "Mbot logs")
+            print(f"[WEB GAME LOG] sent destination={destination} channel={channel_id} message={discord_message.get('id')} user={user_id}")
     except HTTPError as exc:
         print(f"[WEB COIN LOG HTTP ERROR] status={exc.code} body={exc.read().decode('utf-8', errors='replace')[:1000]}")
     except Exception:

@@ -192,71 +192,7 @@
           document.getElementById('discordTag').textContent = 'Discord ID: ' + data.user.id;
           csrfToken=data.csrf_token||'';language=data.language||'en';document.getElementById('languageSelect').value=language;applyLanguage();
           if(data.is_owner){document.getElementById('ownerControl').hidden=false;onlineCountButton.classList.add('owner-clickable');onlineCountButton.title='オンラインユーザーを表示';}
-          document.getElementById('balanceValue').textContent = data.error ? translations[language].unavailable : '
-          if (data.user.avatar) document.getElementById('avatar').src = data.user.avatar;
-          document.getElementById('accountCard').classList.add('visible');
-        } catch (error) {
-          document.getElementById('welcomeText').textContent = translations[language].accountError;
-        }
-      }
-      document.getElementById('languageSelect').addEventListener('change',async()=>{
-        const next=document.getElementById('languageSelect').value;
-        try{
-          if(csrfToken){const response=await fetch('/api/preferences/language',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':csrfToken},body:JSON.stringify({language:next})});if(!response.ok)throw Error();}
-          else {document.getElementById('languageSelect').value=language;return;}
-          language=next;applyLanguage();
-        }catch(error){document.getElementById('languageSelect').value=language;}
-      });
-      document.getElementById('logoutButton').addEventListener('click', async () => {
-        await fetch('/logout', {method:'POST', credentials:'same-origin'});
-        window.location.reload();
-      });
-      async function updateOnlineCount(){
-        try{
-          const response=await fetch('/api/presence',{method:'POST',credentials:'same-origin'});
-          if(!response.ok)throw Error();
-          const data=await response.json();
-          document.getElementById('onlineCount').textContent='🟢'+Number(data.online||0);
-        }catch(error){}
-      }
-      const onlineCountButton=document.getElementById('onlineCount');
-      const onlineDialog=document.getElementById('onlineDialog');
-      const onlineUserList=document.getElementById('onlineUserList');
-      onlineCountButton.addEventListener('click',async()=>{
-        if(!onlineCountButton.classList.contains('owner-clickable'))return;
-        onlineDialog.showModal();
-        onlineUserList.textContent='読み込み中…';
-        try{
-          const response=await fetch('/api/presence/users',{credentials:'same-origin'});
-          if(!response.ok)throw Error('取得できませんでした');
-          const data=await response.json();
-          onlineUserList.replaceChildren();
-          if(!data.users.length){
-            onlineUserList.textContent='オンラインのユーザーはいません';
-            return;
-          }
-          data.users.forEach(user=>{
-            const row=document.createElement('div');row.className='online-user';
-            if(user.avatar){
-              const avatar=document.createElement('img');avatar.src=user.avatar;avatar.alt='';row.appendChild(avatar);
-            }
-            const details=document.createElement('div');
-            const name=document.createElement('div');name.className='online-user-name';name.textContent=user.display_name;
-            const sub=document.createElement('div');sub.className='online-user-sub';sub.textContent=user.authenticated?(user.username?'@'+user.username:'Discord連携済み'):'ゲスト';
-            details.append(name,sub);row.appendChild(details);onlineUserList.appendChild(row);
-          });
-          document.getElementById('onlineDialogTitle').textContent='オンラインのユーザー ('+data.online+')';
-        }catch(error){onlineUserList.textContent=error.message||'取得できませんでした';}
-      });
-      document.getElementById('closeOnlineDialog').addEventListener('click',()=>onlineDialog.close());
-      updateOnlineCount();
-      setInterval(updateOnlineCount,30000);
-      applyLanguage();
-      loadAccount();
-    })();
-  </script>
-</body>
-</html> + Number(data.balance).toLocaleString('en-US');
+          document.getElementById('balanceValue').textContent = data.error ? translations[language].unavailable : Number(data.balance).toLocaleString('en-US');
           document.getElementById('owoBalanceValue').textContent = data.error ? translations[language].unavailable : Number(data.owo_balance || 0).toLocaleString('en-US');
           if (data.user.avatar) document.getElementById('avatar').src = data.user.avatar;
           document.getElementById('accountCard').classList.add('visible');

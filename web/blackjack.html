@@ -395,13 +395,13 @@ body{position:fixed;inset:0;min-height:100svh;touch-action:manipulation}
 .chip-picker-panel{position:relative!important;display:grid!important;grid-template-columns:repeat(3,1fr)!important;grid-template-rows:repeat(3,1fr)!important;place-items:center!important;gap:0!important;padding:18px 18px 82px!important;width:min(340px,90vw)!important;height:min(340px,90vw)!important;min-height:300px!important}
 .chip-picker-panel .chip-choice{position:relative!important;grid-area:auto!important;width:clamp(54px,15vw,68px)!important;height:clamp(54px,15vw,68px)!important}
 .chip-picker-panel .chip-choice:nth-of-type(2){grid-column:2;grid-row:1}
-.chip-picker-panel .chip-choice:nth-of-type(3){grid-column:3;grid-row:2}
+.chip-picker-panel .chip-choice:nth-of-type(3){grid-column:3;grid-row:1}
 .chip-picker-panel .chip-choice:nth-of-type(4){grid-column:3;grid-row:3}
-.chip-picker-panel .chip-choice:nth-of-type(5){grid-column:2;grid-row:4}
-.chip-picker-panel .chip-choice:nth-of-type(6){grid-column:1;grid-row:3}
-.chip-picker-panel .chip-choice:nth-of-type(7){grid-column:1;grid-row:2}
+.chip-picker-panel .chip-choice:nth-of-type(5){grid-column:3;grid-row:3}
+.chip-picker-panel .chip-choice:nth-of-type(6){grid-column:2;grid-row:3}
+.chip-picker-panel .chip-choice:nth-of-type(7){grid-column:1;grid-row:3}
 .chip-picker-panel .chip-choice:nth-of-type(8){grid-column:2;grid-row:2}
-.chip-picker-panel:has(.chip-choice[data-value="10000"]) .chip-choice:nth-of-type(8){grid-column:1;grid-row:4}
+.chip-picker-panel:has(.chip-choice[data-value="10000"]) .chip-choice:nth-of-type(8){grid-column:1;grid-row:2}
 .chip-picker-panel .chip-close{position:absolute!important;right:12px!important;top:10px!important;z-index:5}
 .picker-selected{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);display:flex;align-items:center;justify-content:center;gap:8px;min-width:110px;padding:8px 16px;border-radius:30px;background:#101a16;border:1px solid #d6c06c;color:#fff;z-index:4}
 .picker-selected span{font-size:10px;color:#d6c06c}.picker-selected strong{font-size:16px}

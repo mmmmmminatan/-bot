@@ -70,6 +70,17 @@ def discord_request(url, data=None, access_token=None):
         return json.loads(response.read().decode("utf-8"))
 
 
+def read_owo_balance(discord_user_id):
+    with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT balance FROM web_owo_balances WHERE user_id = %s",
+                (str(discord_user_id),),
+            )
+            row = cursor.fetchone()
+    return int(row[0]) if row else 0
+
+
 def read_balance(discord_user_id):
     # Read the same JSONB object the Discord bot uses. The web app never writes balances.
     with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
@@ -180,7 +191,8 @@ def api_me():
         return jsonify({"authenticated": True, "user": user, "error": "database_unavailable"}), 503
     try:
         balance = read_balance(user["id"])
-        return jsonify({"authenticated": True, "user": user, "balance": balance, "is_owner": is_owner()})
+        owo_balance = read_owo_balance(user["id"])
+        return jsonify({"authenticated": True, "user": user, "balance": balance, "owo_balance": owo_balance, "is_owner": is_owner()})
     except Exception:
         app.logger.exception("Could not read shared balance")
         return jsonify({"authenticated": True, "user": user, "error": "balance_unavailable"}), 503

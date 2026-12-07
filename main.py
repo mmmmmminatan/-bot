@@ -5831,6 +5831,40 @@ def web_discord_request(url, data=None, access_token=None):
     with urlopen(req, timeout=12) as response:
         return json.loads(response.read().decode("utf-8"))
 
+BLACKJACK_VIP_GUILD_ID = "1553043298023637122"
+BLACKJACK_VIP_ROLE_NAME = "VIP"
+
+def web_member_has_blackjack_vip(user_id):
+    """Check the logged-in Discord account's current VIP role in the configured guild."""
+    if not TOKEN:
+        raise RuntimeError("DISCORD_TOKEN is not configured")
+    headers = {"Authorization": f"Bot {TOKEN}", "User-Agent": "MBOT-Web/1.0"}
+    roles_req = Request(
+        f"https://discord.com/api/guilds/{BLACKJACK_VIP_GUILD_ID}/roles",
+        headers=headers,
+    )
+    with urlopen(roles_req, timeout=10) as response:
+        guild_roles = json.loads(response.read().decode("utf-8"))
+    vip_role_ids = {
+        str(role["id"]) for role in guild_roles
+        if str(role.get("name", "")).casefold() == BLACKJACK_VIP_ROLE_NAME.casefold()
+    }
+    if not vip_role_ids:
+        return False
+    member_req = Request(
+        f"https://discord.com/api/guilds/{BLACKJACK_VIP_GUILD_ID}/members/{user_id}",
+        headers=headers,
+    )
+    try:
+        with urlopen(member_req, timeout=10) as response:
+            member = json.loads(response.read().decode("utf-8"))
+    except HTTPError as exc:
+        if exc.code == 404:
+            return False
+        raise
+    member_role_ids = {str(role_id) for role_id in member.get("roles", [])}
+    return bool(vip_role_ids & member_role_ids)
+
 
 def web_slot_get_free_games(discord_user_id):
     with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
@@ -6734,6 +6768,13 @@ def web_api_blackjack_start():
     table_max = table_limits.get(table_id)
     if table_max is None:
         return jsonify({"error":"invalid_table","message":"テーブルを選び直してね。"}), 400
+    if table_id.startswith("high-"):
+        try:
+            if not web_member_has_blackjack_vip(user["id"]):
+                return jsonify({"error":"vip_required","message":"HIGH TABLEは指定サーバーのVIPロール所持者限定です。"}), 403
+        except (HTTPError, URLError, TimeoutError, ValueError):
+            app.logger.exception("Could not verify Blackjack VIP role")
+            return jsonify({"error":"vip_check_unavailable","message":"VIP確認に失敗しました。少し時間をおいて再試行してください。"}), 503
     if isinstance(bet, bool) or not isinstance(bet, int) or bet < 5 or bet > table_max:
         return jsonify({"error":"invalid_bet","message":f"このテーブルのBET上限は{table_max:,}スコアだよ。"}), 400
     uid = str(user["id"])

@@ -158,10 +158,7 @@ class OwoDeposit(commands.Cog):
             ),
             color=discord.Color.dark_grey(),
         )
-        if interaction.response.is_done():
-            await interaction.followup.send(embed=embed, view=OwoPanel(), ephemeral=False)
-        else:
-            await interaction.response.send_message(embed=embed, view=OwoPanel(), ephemeral=False)
+        await interaction.followup.send(embed=embed, view=OwoPanel(), ephemeral=False)
 
     @commands.Cog.listener()
     async def on_message(self, message: discord.Message):

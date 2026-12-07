@@ -7045,7 +7045,17 @@ def web_api_blackjack_join():
                 elif any(s.get("user_id") == uid for s in queue):
                     pass
                 elif len(seats) < 5 and state.get("phase") != "playing":
-                    seats.append({"user_id":uid,"name":name,"status":"seated"})
+                    if state.get("phase") == "finished":
+                        state["phase"] = "waiting"
+                        state["results"] = []
+                        state["dealer"] = []
+                        state["deadline"] = None
+                        for old_player in seats:
+                            old_player.update({"status":"seated","bet":0,"hands":[],"hand_bets":[],"hand_done":[],"active_hand":0,"result":None,"payout":0})
+                    seats.append({"user_id":uid,"name":name,"status":"seated","bet":0})
+                    if state.get("phase") == "betting":
+                        state["deadline"] = (datetime.now(timezone.utc) + timedelta(seconds=BJ_BET_WINDOW_SECONDS)).timestamp()
+                        state["message"] = "新しい参加者が入りました。BET受付中"
                 elif state.get("phase") == "playing":
                     queue.append({"user_id":uid,"name":name,"status":"next_round"})
                 else:
@@ -7127,6 +7137,7 @@ def bj_room_public(state, uid):
             "active_hand": p.get("active_hand", 0) if is_me else None,
             "hand_done": p.get("hand_done", []) if is_me else [],
             "result": p.get("result") if is_me else None,
+            "payout": p.get("payout") if is_me else None,
             "balance": p.get("balance") if is_me else None,
         })
     return {

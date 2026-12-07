@@ -1527,6 +1527,39 @@ body .table:has(#chipPicker.open) #setup.board-controls{
  }
 }
 </style>
+
+<style id="mbot-chip-picker-vertical-motion-centering-fix">
+/* Keep the overlay centered and animate only the panel vertically. */
+body #chipPicker.open,
+body #chipPicker.closing{
+ display:flex!important;
+ align-items:flex-end!important;
+ justify-content:center!important;
+}
+body #chipPicker .chip-picker-panel{
+ left:50%!important;
+ right:auto!important;
+ transform:translateX(-50%)!important;
+ transform-origin:50% 100%!important;
+ animation:mbotChipPickerRise .34s cubic-bezier(.18,.82,.22,1) both!important;
+ will-change:transform,opacity;
+}
+body #chipPicker.closing .chip-picker-panel{
+ animation:mbotChipPickerFall .26s cubic-bezier(.4,0,.8,.3) both!important;
+}
+@keyframes mbotChipPickerRise{
+ from{opacity:0;transform:translate(-50%,64px) scale(.97)}
+ to{opacity:1;transform:translate(-50%,0) scale(1)}
+}
+@keyframes mbotChipPickerFall{
+ from{opacity:1;transform:translate(-50%,0) scale(1)}
+ to{opacity:0;transform:translate(-50%,54px) scale(.98)}
+}
+@media(prefers-reduced-motion:reduce){
+ body #chipPicker .chip-picker-panel,
+ body #chipPicker.closing .chip-picker-panel{animation:none!important}
+}
+</style>
 </head>
 <body><div class="shell"><header><div class="brand">MBOT WEB</div><div style="display:flex;gap:8px;align-items:center"><button type="button" class="bj-settings-trigger" id="bjSettingsOpen">⚙ BJ設定</button><a class="back" href="/">← ホーム</a></div></header><div class="bj-currency-row"><div class="bj-currency-picker" id="bjCurrencyPicker" aria-label="使用する通貨"><span class="bj-currency-label">CURRENCY</span><button type="button" class="bj-currency-option active" data-currency="$">$ SCORE</button><button type="button" class="bj-currency-option" data-currency="OWO">OWO</button></div></div><main><h1>♠ BLACKJACK</h1><div class="sub">21を目指すカードゲーム · 共有ゲーム内スコアを使用</div>
 

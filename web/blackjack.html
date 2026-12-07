@@ -253,11 +253,11 @@ body{position:fixed;inset:0;min-height:100svh;touch-action:manipulation}
 /* Opponent cards: 30% of normal card size, including rank and suit.
    Rotate each hand toward the player seated at that edge of the table. */
 .bj-seat-cards{width:333.333%;margin-left:-116.666%;min-height:34px;transform:scale(.3);transform-origin:50% 50%;overflow:visible}
-.bj-seat-cards .card{flex:0 0 67.5px;width:67.5px;height:101.25px;margin-left:-20px;transform:none!important;transform-origin:50% 50%}
-.bj-seat-cards .card:first-child{margin-left:0}
-.bj-seat-cards .card:nth-child(2){transform:rotate(-4deg)!important}
-.bj-seat-cards .card:nth-child(3){transform:rotate(0deg)!important}
-.bj-seat-cards .card:nth-child(4){transform:rotate(4deg)!important}
+.bj-seat-cards .card{flex:0 0 67.5px;width:67.5px;height:101.25px;margin-left:-34px;transform-origin:50% 50%;overflow:visible}
+.bj-seat-cards .card:first-child{margin-left:0;transform:translateY(17px) rotate(-8deg)!important}
+.bj-seat-cards .card:nth-child(2){transform:translateY(-17px) rotate(8deg)!important}
+.bj-seat-cards .card:nth-child(3){transform:translateY(-24px) rotate(12deg)!important}
+.bj-seat-cards .card:nth-child(4){transform:translateY(-31px) rotate(16deg)!important}
 .bj-seat-1 .bj-seat-cards{transform:scale(.3) rotate(45deg)}
 .bj-seat-2 .bj-seat-cards{transform:scale(.3) rotate(-45deg)}
 .bj-seat-3 .bj-seat-cards{transform:scale(.3) rotate(-90deg)}

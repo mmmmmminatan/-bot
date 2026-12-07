@@ -137,7 +137,7 @@ class OwoDeposit(commands.Cog):
             return
         # Acknowledge promptly; fall back to followup if another hook already acknowledged it.
         if not interaction.response.is_done():
-            await interaction.response.defer(ephemeral=True)
+            await interaction.response.defer(ephemeral=False)
         ensure_tables()
         embed = discord.Embed(
             title="OWO SCORE",

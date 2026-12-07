@@ -1,4 +1,5 @@
 import re
+import asyncio
 import psycopg2
 import discord
 from discord import app_commands
@@ -235,6 +236,15 @@ class OwoDeposit(commands.Cog):
                         return
                 cur.execute("UPDATE web_owo_requests SET status='completed' WHERE id=%s", (req_id,))
         await message.channel.send(f"✅ OWO送金を確認。Web OWOスコア **{amount:,}** を{ '加算' if kind == 'deposit' else '減算' }したよ。申請は完了。")
+        if kind == "deposit":
+            # Keep the completion notice visible briefly, then remove the private request channel.
+            await asyncio.sleep(5)
+            try:
+                await message.channel.delete(reason="OWO入金とWebスコア加算が正常に完了したため")
+            except discord.Forbidden:
+                await message.channel.send("⚠️ 入金は完了したけど、チャンネル削除権限がないため手動削除が必要です。")
+            except discord.HTTPException:
+                pass
 
 async def setup(bot):
     ensure_tables()

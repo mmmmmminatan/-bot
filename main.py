@@ -6023,6 +6023,175 @@ def web_highlow_page():
     return send_from_directory(str(WEB_DIR), "highlow.html")
 
 
+
+# ==================================================
+# Web HIGH & LOW API
+# ==================================================
+HL_WEB_SUITS = ["♠", "♣", "♦", "♥"]
+
+def web_hl_deck():
+    cards=[{"suit":s,"value":v} for s in HL_WEB_SUITS for v in range(1,14)]
+    cards.extend([{"suit":"JOKER","value":0},{"suit":"JOKER","value":0}])
+    random.shuffle(cards)
+    return cards
+
+def web_hl_balance(cursor, uid):
+    cursor.execute("SELECT payload ->> %s FROM bot_json_data WHERE data_key=%s FOR UPDATE",
+                   (str(uid), str(BALANCES_FILE)))
+    row=cursor.fetchone()
+    return int(row[0]) if row and row[0] is not None else 0
+
+def web_hl_set_balance(cursor, uid, value):
+    cursor.execute("UPDATE bot_json_data SET payload=jsonb_set(payload,ARRAY[%s]::text[],to_jsonb(%s::bigint),true),updated_at=NOW() WHERE data_key=%s",
+                   (str(uid),int(value),str(BALANCES_FILE)))
+
+def web_hl_public(state, balance):
+    return {"ok":True,"state":state,"balance":int(balance)}
+
+@app.route("/api/highlow/state")
+def web_api_highlow_state():
+    user=session.get("user")
+    if not isinstance(user,dict) or not user.get("id"):
+        return jsonify({"error":"login_required"}),401
+    try:
+        with psycopg2.connect(DATABASE_URL,connect_timeout=8) as connection:
+            with connection.cursor() as cursor:
+                cursor.execute("CREATE TABLE IF NOT EXISTS web_highlow_games (user_id TEXT PRIMARY KEY,state JSONB NOT NULL,updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())")
+                cursor.execute("SELECT state FROM web_highlow_games WHERE user_id=%s",(str(user["id"]),))
+                row=cursor.fetchone()
+                cursor.execute("SELECT payload ->> %s FROM bot_json_data WHERE data_key=%s",
+                               (str(user["id"]),str(BALANCES_FILE)))
+                balrow=cursor.fetchone()
+                balance=int(balrow[0]) if balrow and balrow[0] is not None else 0
+        return jsonify(web_hl_public(row[0] if row else None,balance))
+    except Exception:
+        app.logger.exception("HIGHLOW state failed")
+        return jsonify({"error":"highlow_unavailable"}),503
+
+@app.route("/api/highlow/start",methods=["POST"])
+def web_api_highlow_start():
+    user=session.get("user")
+    if not isinstance(user,dict) or not user.get("id"):
+        return jsonify({"error":"login_required"}),401
+    csrf=session.get("web_csrf_token"); supplied=request.headers.get("X-CSRF-Token","")
+    if not csrf or not supplied or not secrets.compare_digest(csrf,supplied):
+        return jsonify({"error":"csrf_failed"}),403
+    bet=(request.get_json(silent=True) or {}).get("bet")
+    if isinstance(bet,bool) or not isinstance(bet,int) or bet<5 or bet>1000000:
+        return jsonify({"error":"invalid_bet","message":"BETは5〜1,000,000 scoreで指定してね。"}),400
+    uid=str(user["id"])
+    try:
+        with psycopg2.connect(DATABASE_URL,connect_timeout=8) as connection:
+            with connection.cursor() as cursor:
+                cursor.execute("CREATE TABLE IF NOT EXISTS web_highlow_games (user_id TEXT PRIMARY KEY,state JSONB NOT NULL,updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())")
+                cursor.execute("INSERT INTO web_highlow_games(user_id,state) VALUES(%s,'{}'::jsonb) ON CONFLICT(user_id) DO NOTHING",(uid,))
+                cursor.execute("SELECT state FROM web_highlow_games WHERE user_id=%s FOR UPDATE",(uid,))
+                old=cursor.fetchone()[0]
+                if old and not old.get("finished"):
+                    return jsonify({"error":"game_active","message":"進行中のゲームがあるよ。"}),409
+                before=web_hl_balance(cursor,uid)
+                if before<bet:
+                    return jsonify({"error":"insufficient_score","message":"スコアが足りないよ。"}),400
+                web_hl_set_balance(cursor,uid,before-bet)
+                deck=web_hl_deck()
+                current=deck.pop(); nxt=deck.pop()
+                state={"bet":bet,"prize":bet,"streak":0,"current":current,"next":nxt,
+                       "deck":deck,"history":[],"finished":False,"payout":0,
+                       "last_result":"スタート！ HIGH / LOW / SAME を選んでね。"}
+                cursor.execute("UPDATE web_highlow_games SET state=%s::jsonb,updated_at=NOW() WHERE user_id=%s",
+                               (json.dumps(state,ensure_ascii=False),uid))
+                after=before-bet
+        schedule_web_coin_log(user,"ハイ＆ロー","START",-bet,before,after,"BET "+format(bet,",")+" score")
+        return jsonify(web_hl_public(state,after))
+    except Exception:
+        app.logger.exception("HIGHLOW start failed")
+        return jsonify({"error":"highlow_unavailable"}),503
+
+@app.route("/api/highlow/action",methods=["POST"])
+def web_api_highlow_action():
+    user=session.get("user")
+    if not isinstance(user,dict) or not user.get("id"):
+        return jsonify({"error":"login_required"}),401
+    csrf=session.get("web_csrf_token"); supplied=request.headers.get("X-CSRF-Token","")
+    if not csrf or not supplied or not secrets.compare_digest(csrf,supplied):
+        return jsonify({"error":"csrf_failed"}),403
+    action=str((request.get_json(silent=True) or {}).get("action","")).lower()
+    if action not in ("high","low","same","fin"):
+        return jsonify({"error":"invalid_action"}),400
+    uid=str(user["id"])
+    try:
+        with psycopg2.connect(DATABASE_URL,connect_timeout=8) as connection:
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT state FROM web_highlow_games WHERE user_id=%s FOR UPDATE",(uid,))
+                row=cursor.fetchone()
+                if not row:return jsonify({"error":"no_game"}),404
+                state=row[0]
+                if not state or state.get("finished"):
+                    return jsonify({"error":"game_finished"}),409
+                before=web_hl_balance(cursor,uid)
+                bet=int(state["bet"]); event=action.upper()
+                if action=="fin":
+                    payout=int(state.get("prize",bet))
+                    web_hl_set_balance(cursor,uid,before+payout)
+                    state.update({"finished":True,"payout":payout,"last_result":"FIN：スコアを確定したよ。"})
+                else:
+                    current=state["current"]; nxt=state["next"]
+                    oldv=int(current["value"]); newv=int(nxt["value"])
+                    state.setdefault("history",[]).append(current)
+                    state["current"]=nxt
+                    if current["suit"]=="JOKER" or nxt["suit"]=="JOKER":
+                        state["last_result"]="JOKER：引き分け。スコアはそのまま。"
+                    elif action=="same":
+                        if oldv==newv:
+                            payout=bet*10
+                            web_hl_set_balance(cursor,uid,before+payout)
+                            state.update({"finished":True,"payout":payout,"prize":payout,
+                                          "last_result":"SAME成功！10倍スコア確定！"})
+                            event="SAME成功"
+                        else:
+                            state.update({"finished":True,"payout":0,"last_result":"SAME失敗。ゲーム終了。"})
+                            event="SAME失敗"
+                    else:
+                        if oldv==newv:
+                            correct=True; bonus=0
+                            state["last_result"]="同じ数字！引き分けでスコア維持。"
+                        else:
+                            correct=(newv>oldv) if action=="high" else (newv<oldv)
+                            remaining=state.get("deck",[])
+                            eligible=sum(1 for c in remaining+[nxt] if c["suit"]!="JOKER" and ((int(c["value"])>oldv) if action=="high" else (int(c["value"])<oldv)))
+                            total=len(remaining)+1
+                            odds=max(1.05,round(total/max(eligible,1)*0.95,2))
+                            bonus=max(1,int(bet*(odds-1))) if correct else 0
+                            state["last_result"]=("正解！ +"+format(bonus,",")+" score（"+str(odds)+"x）") if correct else "不正解！ゲーム終了。"
+                        if correct:
+                            state["streak"]=int(state.get("streak",0))+1
+                            state["prize"]=int(state.get("prize",bet))+bonus
+                        else:
+                            state.update({"finished":True,"payout":0})
+                    if not state.get("finished"):
+                        deck=state.get("deck",[])
+                        if not deck:
+                            payout=int(state.get("prize",bet))
+                            web_hl_set_balance(cursor,uid,before+payout)
+                            state.update({"finished":True,"payout":payout,"last_result":"山札終了！スコアを確定したよ。"})
+                        else:
+                            state["next"]=deck.pop()
+                            state["deck"]=deck
+                after=before
+                if state.get("finished") and int(state.get("payout",0))>0 and action!="fin" and event!="SAME成功":
+                    after=before+int(state["payout"])
+                elif action=="fin":
+                    after=before+int(state.get("payout",0))
+                cursor.execute("UPDATE web_highlow_games SET state=%s::jsonb,updated_at=NOW() WHERE user_id=%s",
+                               (json.dumps(state,ensure_ascii=False),uid))
+        change=after-before
+        schedule_web_coin_log(user,"ハイ＆ロー",event,change,before,after,
+                              "BET "+format(bet,",")+" · Combo "+str(state.get("streak",0))+" · "+state.get("last_result",""))
+        return jsonify(web_hl_public(state,after))
+    except Exception:
+        app.logger.exception("HIGHLOW action failed")
+        return jsonify({"error":"highlow_action_failed"}),503
+
 @app.route("/")
 def home():
     return send_from_directory(str(WEB_DIR), "index.html")

@@ -1578,48 +1578,77 @@ async def send_win_log(guild, user, game, profit, payout, bet=None, details=""):
         traceback.print_exc()
 
 def send_web_coin_log_sync(user, game, event, change, before, after, details=""):
-    """ゲーム終了が確定したプラス収支だけをWinner Logへ送信する。"""
-    final_events = {
-        "FIN", "SAME成功", "山札終了", "プレイ精算",
-        "精算", "WIN", "JPC払い出し", "JPC WIN",
-    }
-    if str(event) not in final_events or int(change) <= 0:
-        return
+    """勝利だけをCasino Win Logへ、それ以外のWebゲーム記録はMbot logsへ送る。"""
     token = TOKEN
     if not token:
         print("[WEB COIN LOG ERROR] DISCORD_TOKEN is missing.")
         return
+
+    user_id = str(user.get("id") or "不明")
+    currency = str(user.get("currency") or "$").upper()
+    change = int(change)
+    before = int(before)
+    after = int(after)
+
+    # 払い戻し額ではなく、賭け金を差し引いた純増が正の場合だけ勝利扱い。
+    win_events = {
+        "FIN", "SAME成功", "山札終了", "プレイ精算", "精算", "WIN",
+        "JPC払い出し", "JPC配当", "JPC WIN", "払い戻し",
+        "ゲーム精算・払い戻し",
+    }
+    is_win = str(event) in win_events and change > 0
+    channel_id = get_win_log_channel_id() if is_win else LOG_CHANNEL_ID
+
     try:
         headers = {
             "Authorization": f"Bot {token}",
             "Content-Type": "application/json",
             "User-Agent": "DiscordBot (https://github.com/mmmmmminatan/-bot, 1.0)",
         }
+        expected_guild_id = 1553043298023637122
+
         channel_req = Request(
-            f"https://discord.com/api/v10/channels/{get_win_log_channel_id()}",
+            f"https://discord.com/api/v10/channels/{channel_id}",
             headers=headers,
             method="GET",
         )
         with urlopen(channel_req, timeout=10) as response:
             channel_data = json.loads(response.read().decode("utf-8"))
-        expected_guild_id = 1553043298023637122
         if str(channel_data.get("guild_id")) != str(expected_guild_id):
-            print(f"[WEB COIN LOG ERROR] Channel guild mismatch: {channel_data.get('guild_id')}")
+            print(f"[WEB COIN LOG ERROR] Channel guild mismatch: channel={channel_id} guild={channel_data.get('guild_id')}")
             return
 
-        user_id = str(user.get("id") or "不明")
-        currency = str(user.get("currency") or "$").upper()
-        win_emoji = "<:owo:416043450337853441>" if currency == "OWO" else "<:emoji_38:1579605247867752558>"
-        payload = json.dumps({"content": f"{game}　+{int(change):,}{win_emoji}"}, ensure_ascii=False).encode("utf-8")
+        if is_win:
+            win_emoji = "<:owo:416043450337853441>" if currency == "OWO" else "<:emoji_38:1579605247867752558>"
+            payload_data = {"content": f"{game}　+{change:,}{win_emoji}"}
+        else:
+            payload_data = {
+                "embeds": [{
+                    "title": f"🎮 {game}｜{event}",
+                    "description": (
+                        f"ユーザー：<@{user_id}> (\u0060{user_id}\u0060)\n"
+                        f"{str(details or '詳細なし')[:2500]}"
+                    ),
+                    "color": 0x5865F2,
+                    "fields": [
+                        {"name": "収支", "value": f"{change:+,} score", "inline": True},
+                        {"name": "変更前", "value": f"{before:,}", "inline": True},
+                        {"name": "変更後", "value": f"{after:,}", "inline": True},
+                    ],
+                }]
+            }
+
+        payload = json.dumps(payload_data, ensure_ascii=False).encode("utf-8")
         send_req = Request(
-            f"https://discord.com/api/v10/channels/{get_win_log_channel_id()}/messages",
+            f"https://discord.com/api/v10/channels/{channel_id}/messages",
             data=payload,
             headers=headers,
             method="POST",
         )
         with urlopen(send_req, timeout=10) as response:
             response.read()
-        print(f"[WEB WIN LOG] Discord送信成功: guild={expected_guild_id} channel={get_win_log_channel_id()} user={user_id}")
+        destination = "Casino Win Log" if is_win else "Mbot logs"
+        print(f"[WEB GAME LOG] sent destination={destination} game={game} event={event} channel={channel_id} user={user_id}")
     except HTTPError as exc:
         print(f"[WEB COIN LOG HTTP ERROR] status={exc.code} body={exc.read().decode('utf-8', errors='replace')[:1000]}")
     except Exception:
@@ -1628,14 +1657,14 @@ def send_web_coin_log_sync(user, game, event, change, before, after, details="")
 
 
 def schedule_web_coin_log(user, game, event, change, before, after, details=""):
-    """Send logs from the Flask request worker without relying on the Discord client loop."""
+    """Flaskの各ゲーム処理から共通ログ振り分けを実行する。"""
     try:
         Thread(
             target=send_web_coin_log_sync,
             args=(dict(user), str(game), str(event), int(change), int(before), int(after), str(details or "")),
-            daemon=False,
+            daemon=True,
         ).start()
-        print(f"[WEB GAME LOG] queued channel={get_win_log_channel_id()} game={game} event={event}")
+        print(f"[WEB GAME LOG] queued game={game} event={event}")
     except Exception:
         print("[WEB COIN LOG SCHEDULE ERROR]")
         traceback.print_exc()
@@ -6491,7 +6520,8 @@ def web_api_highlow_action():
                     after=before+int(state.get("payout",0))
                 cursor.execute("UPDATE web_highlow_games SET state=%s::jsonb,updated_at=NOW() WHERE user_id=%s",
                                (json.dumps(state,ensure_ascii=False),uid))
-        change=after-before
+        # 開始時にBETを差し引いているため、終了時はBETを引いた純利益で勝利判定する。
+        change=(after-before-bet) if state.get("finished") else 0
         schedule_web_coin_log(user,"ハイ＆ロー",event,change,before,after,
                               "BET "+format(bet,",")+" · Combo "+str(state.get("streak",0))+" · "+state.get("last_result",""))
         return jsonify(web_hl_public(state,after))
@@ -7045,7 +7075,7 @@ def web_api_poker_start():
         if balance < buyin: return jsonify({'error':'insufficient_score','message':'スコアが足りないよ','balance':balance}),400
         deck=web_poker_cards(); players=[{'name':user.get('display_name') or 'YOU','cards':[deck.pop(),deck.pop()],'stack':buyin,'round_bet':0,'folded':False,'reveal':True}]
         for n in range(1,6): players.append({'name':'NPC '+str(n),'cards':[deck.pop(),deck.pop()],'stack':buyin,'round_bet':0,'folded':False,'reveal':False})
-        state={'phase':'playing','stage':'preflop','deck':deck,'community':[],'players':players,'pot':0,'current_bet':0,'message':'ゲーム開始！アクションを選んでね','result':None,'balance':balance-buyin}
+        state={'phase':'playing','stage':'preflop','deck':deck,'community':[],'players':players,'pot':0,'current_bet':0,'message':'ゲーム開始！アクションを選んでね','result':None,'balance':balance-buyin,'buyin':buyin}
         with psycopg2.connect(DATABASE_URL,connect_timeout=8) as connection:
             with connection.cursor() as cursor:
                 cursor.execute('CREATE TABLE IF NOT EXISTS web_poker_games (user_id TEXT PRIMARY KEY, state JSONB NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())')
@@ -7112,7 +7142,7 @@ def web_api_poker_action():
                 web_poker_save(cursor,uid,state)
         if state['phase']=='finished':
             balance_after_payout = int(state.get('balance', 0))
-            net_change = balance_after_payout - balance_before_payout
+            net_change = balance_after_payout - balance_before_payout - int(state.get("buyin", 0))
             record_coin({
                 "type": "web_poker_settle", "user_id": uid, "payout": int(payout),
                 "before": balance_before_payout, "after": balance_after_payout,
@@ -8447,7 +8477,7 @@ def web_plinko_settle():
                  "after": balance, "net_change": net_change, "pocket": int(pocket),
                  "path": path, "source": "web"})
     schedule_web_coin_log(
-        user, "プリンコ", "払い戻し", int(payout), balance - int(payout), balance,
+        user, "プリンコ", "払い戻し", net_change, balance - int(payout), balance,
         f"払い戻し: {int(payout):,} score / 投入: {int(stake):,} score / 倍率: x{float(multiplier):g} / 純増減: {net_change:+,} score / ポケット: {int(pocket)}"
     )
     return jsonify({"ok": True, "stake": int(stake), "payout": int(payout),

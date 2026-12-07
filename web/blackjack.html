@@ -1862,6 +1862,11 @@ body .table #actions.table-actions.choosing .turn-timer{
 }
 .table .table-actions.choosing .turn-timer{display:none!important}
 </style>
+<style id="mbot-action-center-slide-fix">
+body .table #actions.table-actions.choosing .btn.chosen-action{position:relative!important;left:auto!important;top:auto!important;width:var(--chosen-width,auto)!important;height:var(--chosen-height,auto)!important;min-width:0!important;max-width:none!important;min-height:0!important;max-height:none!important;flex:initial!important;transform:translate3d(var(--move-x,0px),var(--move-y,0px),0)!important;transition:transform .48s cubic-bezier(.22,.72,.18,1)!important;filter:none!important;opacity:1!important;z-index:5!important}
+body .table #actions.table-actions.choosing .btn.other-action{visibility:hidden!important;opacity:0!important;pointer-events:none!important;transform:none!important;filter:none!important}
+body .table #actions.table-actions.choosing .turn-timer{visibility:hidden!important}
+</style>
 </head>
 <body><div class="shell"><header><div class="brand">MBOT WEB</div><div style="display:flex;gap:8px;align-items:center"><button type="button" class="bj-settings-trigger" id="bjSettingsOpen">⚙ BJ設定</button><a class="back" href="/">← ホーム</a></div></header><div class="bj-currency-row"><div class="bj-currency-picker" id="bjCurrencyPicker" aria-label="使用する通貨"><span class="bj-currency-label">CURRENCY</span><button type="button" class="bj-currency-option active" data-currency="$">$ SCORE</button><button type="button" class="bj-currency-option" data-currency="OWO">OWO</button></div></div><main><h1>♠ BLACKJACK</h1><div class="sub">21を目指すカードゲーム · 共有ゲーム内スコアを使用</div>
 
@@ -2223,7 +2228,8 @@ async function act(action,chosenButton){
  chosenButton.style.setProperty("max-width",originalButtonRect.width+"px","important");
  chosenButton.style.setProperty("min-height",originalButtonRect.height+"px","important");
  chosenButton.style.setProperty("max-height",originalButtonRect.height+"px","important");
- chosenButton.style.translate=dx+"px "+dy+"px";
+ chosenButton.style.setProperty("--move-x",(-dx)+"px");
+ chosenButton.style.setProperty("--move-y",(-dy)+"px");
  panel.classList.add("choosing");
  buttons.forEach(b=>{
   b.disabled=true;
@@ -2232,8 +2238,8 @@ async function act(action,chosenButton){
  });
  panel.querySelector(".turn-timer")?.setAttribute("hidden","");
  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
- chosenButton.style.transition="translate .32s cubic-bezier(.22,.7,.2,1)";
- chosenButton.style.translate="0px 0px";
+ chosenButton.style.setProperty("--move-x","0px");
+ chosenButton.style.setProperty("--move-y","0px");
  try{
   await api("/api/blackjack/room/action",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":csrfToken},body:JSON.stringify({action,table_id:tableId})});
   dealing=false;lastSharedSignature="";await refreshRoom();

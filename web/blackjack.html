@@ -843,12 +843,12 @@ function paintRoom(room){
   }
   if(p&&p.has_bet)el.dataset.player=(p.name||"PLAYER")+" · BET "+Number(p.bet).toLocaleString("ja-JP");
  }
- const betTimer=$("bjBetTimer"),betSeconds=Math.max(0,Math.min(15,Number(room.seconds_left??15)));
+ const betTimer=$("bjBetTimer"),betWindow=Math.max(1,Number(room.bet_window_seconds??15)),betSeconds=Math.max(0,Math.min(betWindow,Number(room.seconds_left??betWindow)));
  betTimer.hidden=room.phase!=="betting";
  if(room.phase==="betting"){
   $("roomMessage").textContent="BET受付中";
   $("bjBetTimerText").textContent=betSeconds;
-  $("bjBetTimerFill").style.width=(betSeconds/15*100)+"%";
+  $("bjBetTimerFill").style.width=(betSeconds/betWindow*100)+"%";
   betTimer.classList.toggle("urgent",betSeconds<=5);
  }else{
   betTimer.classList.remove("urgent");

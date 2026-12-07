@@ -7392,6 +7392,11 @@ def web_api_blackjack_room_action():
                 if p["user_id"]!=uid:
                     return jsonify({"error":"not_your_turn","message":"ほかのプレイヤーのターンです。"}),409
                 if p.get("status")!="playing": return jsonify({"error":"hand_complete"}),409
+                active_hand = p["hands"][p["active_hand"]]
+                if action == "DOUBLE" and len(active_hand) != 2:
+                    return jsonify({"error":"action_unavailable","message":"DOUBLEは最初の2枚だけ使えるよ。"}),400
+                if action == "SPLIT" and (len(active_hand) != 2 or active_hand[0]["rank"] != active_hand[1]["rank"] or len(p["hands"]) != 1):
+                    return jsonify({"error":"action_unavailable","message":"同じ数字の2枚のときだけSPLITできるよ。"}),400
                 if action in ("DOUBLE","SPLIT"):
                     bal=bj_room_balance(cursor,uid)
                     extra=int(p["hand_bets"][p["active_hand"]])

@@ -6164,13 +6164,21 @@ def web_api_highlow_action():
                                 and current["suit"]!="JOKER" and nxt["suit"]!="JOKER"
                                 and oldv==newv)
                     if tie_redraw:
-                        # 同じ数字なら現在カードを維持し、次のカードだけ自動で引き直す。
-                        state["last_result"]="同じ数字！自動で引き直し。"
-                        event="SAME引き直し"
                         deck=state.get("deck",[])
-                        state["next"]=right
-                        state["right"]=deck.pop() if deck else None
-                        state["deck"]=deck
+                        if right is None:
+                            # 引き直し用カードが尽きた場合は、現在の獲得スコアを確定する。
+                            payout=int(state.get("prize",bet))
+                            web_hl_set_balance(cursor,uid,before+payout)
+                            state.update({"finished":True,"payout":payout,"last_won":payout,
+                                          "last_result":"引き直しカード終了！スコアを確定したよ。"})
+                            event="山札終了"
+                        else:
+                            # 同じ数字なら現在カードを維持し、次のカードだけ自動で引き直す。
+                            state["last_result"]="同じ数字！自動で引き直し。"
+                            event="SAME引き直し"
+                            state["next"]=right
+                            state["right"]=deck.pop() if deck else None
+                            state["deck"]=deck
                     else:
                         state.setdefault("history",[]).append(current)
                         state["current"]=nxt

@@ -1496,27 +1496,62 @@ async def send_coin_log(guild, embed):
         print("[COIN LOG SEND ERROR]")
         traceback.print_exc()
 
+WIN_LOG_SETTING_KEY = "casino_win_log_channel_id"
+
+def get_win_log_channel_id():
+    """Discord版とWeb版で共有する勝利ログ送信先をNeonから取得する。"""
+    try:
+        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+            with connection.cursor() as cursor:
+                cursor.execute("CREATE TABLE IF NOT EXISTS mbot_app_settings (setting_key TEXT PRIMARY KEY, setting_value TEXT NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())")
+                cursor.execute("SELECT setting_value FROM mbot_app_settings WHERE setting_key=%s", (WIN_LOG_SETTING_KEY,))
+                row = cursor.fetchone()
+                return int(row[0]) if row and row[0] else LOG_CHANNEL_ID
+    except Exception:
+        print("[WIN LOG CONFIG ERROR] Could not read shared log channel; using default.")
+        traceback.print_exc()
+        return LOG_CHANNEL_ID
+
+async def set_win_log_channel_id(channel_id):
+    with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+        with connection.cursor() as cursor:
+            cursor.execute("CREATE TABLE IF NOT EXISTS mbot_app_settings (setting_key TEXT PRIMARY KEY, setting_value TEXT NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())")
+            cursor.execute("INSERT INTO mbot_app_settings(setting_key, setting_value) VALUES (%s, %s) ON CONFLICT(setting_key) DO UPDATE SET setting_value=EXCLUDED.setting_value, updated_at=NOW()", (WIN_LOG_SETTING_KEY, str(int(channel_id))))
+
 async def send_win_log(guild, user, game, profit, payout, bet=None, details=""):
-    """勝利したゲームだけを固定ログチャンネルへ記録する。"""
+    """勝利したゲームだけを共有設定チャンネルへ記録する。"""
     if int(profit) <= 0:
         return
-    embed = discord.Embed(
-        title=f"🏆 Mbot ROYAL｜{game} WIN",
-        description=f"**{user.mention} が勝利！**",
-        color=discord.Color.gold(),
-        timestamp=datetime.now(timezone.utc),
-    )
+    channel_id = get_win_log_channel_id()
+    channel = bot.get_channel(channel_id)
+    if channel is None:
+        try:
+            channel = await bot.fetch_channel(channel_id)
+        except Exception:
+            print(f"[WIN LOG ERROR] Cannot fetch configured channel: {channel_id}")
+            traceback.print_exc()
+            return
+    embed = discord.Embed(title=f"🏆 Mbot ROYAL｜{game} WIN", description=f"**{user.mention} が勝利！**", color=discord.Color.gold(), timestamp=datetime.now(timezone.utc))
     embed.add_field(name="プレイヤー", value=f"{user} (`{user.id}`)", inline=False)
     if bet is not None:
         embed.add_field(name="BET", value=money(bet), inline=True)
     embed.add_field(name="獲得配当", value=money(payout), inline=True)
     embed.add_field(name="純利益", value=money_change(profit), inline=True)
+    if guild is not None:
+        embed.add_field(name="プレイしたサーバー", value=f"{guild.name} (`{guild.id}`)", inline=False)
     if details:
         embed.add_field(name="ゲーム詳細", value=str(details)[:1024], inline=False)
-    await send_coin_log(guild, embed)
+    try:
+        await channel.send(embed=embed)
+        print(f"[WIN LOG] sent game={game} channel={channel_id} user={user.id}")
+    except Exception:
+        print("[WIN LOG SEND ERROR]")
+        traceback.print_exc()
 
 def send_web_coin_log_sync(user, game, event, change, before, after, details=""):
-    """Send Web game logs through Discord REST; works even when Flask and Bot run separately."""
+    """Send positive Web game results to the shared Mbot ROYAL win-log channel."""
+    if int(change) <= 0:
+        return
     token = TOKEN
     if not token:
         print("[WEB COIN LOG ERROR] DISCORD_TOKEN is missing.")
@@ -1528,7 +1563,7 @@ def send_web_coin_log_sync(user, game, event, change, before, after, details="")
             "User-Agent": "DiscordBot (https://github.com/mmmmmminatan/-bot, 1.0)",
         }
         channel_req = Request(
-            f"https://discord.com/api/v10/channels/{LOG_CHANNEL_ID}",
+            f"https://discord.com/api/v10/channels/{get_win_log_channel_id()}",
             headers=headers,
             method="GET",
         )
@@ -1558,14 +1593,14 @@ def send_web_coin_log_sync(user, game, event, change, before, after, details="")
             embed["fields"].append({"name": "ゲーム詳細", "value": str(details)[:1024], "inline": False})
         payload = json.dumps({"embeds": [embed]}, ensure_ascii=False).encode("utf-8")
         send_req = Request(
-            f"https://discord.com/api/v10/channels/{LOG_CHANNEL_ID}/messages",
+            f"https://discord.com/api/v10/channels/{get_win_log_channel_id()}/messages",
             data=payload,
             headers=headers,
             method="POST",
         )
         with urlopen(send_req, timeout=10) as response:
             response.read()
-        print(f"[WEB COIN LOG] Discord送信成功: guild={expected_guild_id} channel={LOG_CHANNEL_ID} user={user_id}")
+        print(f"[WEB WIN LOG] Discord送信成功: guild={expected_guild_id} channel={get_win_log_channel_id()} user={user_id}")
     except HTTPError as exc:
         print(f"[WEB COIN LOG HTTP ERROR] status={exc.code} body={exc.read().decode('utf-8', errors='replace')[:1000]}")
     except Exception:
@@ -1581,7 +1616,7 @@ def schedule_web_coin_log(user, game, event, change, before, after, details=""):
             args=(dict(user), str(game), str(event), int(change), int(before), int(after), str(details or "")),
             daemon=True,
         ).start()
-        print(f"[WEB COIN LOG] queued guild=1553043298023637122 channel={LOG_CHANNEL_ID} game={game} event={event}")
+        print(f"[WEB WIN LOG] queued channel={get_win_log_channel_id()} game={game} event={event}")
     except Exception:
         print("[WEB COIN LOG SCHEDULE ERROR]")
         traceback.print_exc()
@@ -4121,6 +4156,35 @@ async def log_panel(interaction: discord.Interaction):
     await interaction.response.send_message(embed=embed, ephemeral=True)
 
 bot.tree.add_command(log_group)
+
+# ==================================================
+# /casino win log — Web版・Discord版共通の勝利ログ送信先
+# ==================================================
+casino_group = app_commands.Group(name="casino", description="Mbot ROYALの設定")
+casino_win_group = app_commands.Group(name="win", description="勝利ログ設定", parent=casino_group)
+
+@casino_win_group.command(name="log", description="勝利ログの送信先チャンネルを設定する")
+@app_commands.describe(channel="Web版・Discord版の勝利ログを送るチャンネル")
+async def casino_win_log(interaction: discord.Interaction, channel: discord.TextChannel):
+    if not await require_owner(interaction):
+        return
+    if interaction.guild is None:
+        await interaction.response.send_message("サーバー内で実行してね。", ephemeral=True)
+        return
+    me = interaction.guild.me
+    permissions = channel.permissions_for(me) if me else None
+    if permissions is None or not permissions.send_messages or not permissions.embed_links:
+        await interaction.response.send_message("そのチャンネルにメッセージ送信・埋め込みリンクの権限が必要だよ。", ephemeral=True)
+        return
+    try:
+        await set_win_log_channel_id(channel.id)
+    except Exception:
+        await interaction.response.send_message("Neonへの保存に失敗したよ。ログを確認してね。", ephemeral=True)
+        traceback.print_exc()
+        return
+    await interaction.response.send_message(f"✅ 勝利ログの送信先を {channel.mention} に設定したよ。\nWeb版・Discord版の両方で、純利益がプラスになった勝利だけを送信するよ。", ephemeral=True)
+
+bot.tree.add_command(casino_group)
 
 # ==================================================
 # .slothelp スロットの説明

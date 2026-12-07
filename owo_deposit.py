@@ -135,6 +135,9 @@ class OwoDeposit(commands.Cog):
         if interaction.user.id != OWNER_ID:
             await interaction.response.send_message("オーナー専用コマンドだよ。", ephemeral=True)
             return
+        # Acknowledge promptly; fall back to followup if another hook already acknowledged it.
+        if not interaction.response.is_done():
+            await interaction.response.defer(ephemeral=True)
         ensure_tables()
         embed = discord.Embed(
             title="OWO SCORE",
@@ -145,7 +148,7 @@ class OwoDeposit(commands.Cog):
             ),
             color=discord.Color.dark_grey(),
         )
-        await interaction.response.send_message(embed=embed, view=OwoPanel())
+        await interaction.followup.send(embed=embed, view=OwoPanel(), ephemeral=False)
 
     @commands.Cog.listener()
     async def on_message(self, message: discord.Message):

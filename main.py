@@ -1493,58 +1493,69 @@ async def send_coin_log(guild, embed):
         print("[COIN LOG SEND ERROR]")
         traceback.print_exc()
 
-async def send_web_coin_log(user, game, event, change, before, after, details=""):
-    """Send Web game score changes to the fixed Discord log channel."""
+def send_web_coin_log_sync(user, game, event, change, before, after, details=""):
+    """Send Web game logs through Discord REST; works even when Flask and Bot run separately."""
+    token = TOKEN
+    if not token:
+        print("[WEB COIN LOG ERROR] DISCORD_TOKEN is missing.")
+        return
     try:
-        channel = bot.get_channel(LOG_CHANNEL_ID)
-        if channel is None:
-            channel = await bot.fetch_channel(LOG_CHANNEL_ID)
-        if not isinstance(channel, discord.TextChannel):
-            print("[WEB COIN LOG] 固定ログ先がテキストチャンネルではありません。")
+        headers = {"Authorization": f"Bot {token}", "Content-Type": "application/json"}
+        channel_req = Request(
+            f"https://discord.com/api/v10/channels/{LOG_CHANNEL_ID}",
+            headers=headers,
+            method="GET",
+        )
+        with urlopen(channel_req, timeout=10) as response:
+            channel_data = json.loads(response.read().decode("utf-8"))
+        expected_guild_id = 1553043298023637122
+        if str(channel_data.get("guild_id")) != str(expected_guild_id):
+            print(f"[WEB COIN LOG ERROR] Channel guild mismatch: {channel_data.get('guild_id')}")
             return
 
-        display_name = str(
-            user.get("display_name") or user.get("username") or user.get("id") or "不明"
-        )
+        display_name = str(user.get("display_name") or user.get("username") or user.get("id") or "不明")
         user_id = str(user.get("id") or "不明")
-        color = discord.Color.green() if int(change) >= 0 else discord.Color.red()
-        embed = discord.Embed(
-            title=f"🌐 Webゲーム｜{game}｜{event}",
-            color=color,
-            timestamp=datetime.now(timezone.utc),
-        )
-        embed.add_field(name="ユーザー", value=f"{display_name} (<@{user_id}>)", inline=False)
-        embed.add_field(name="増減", value=f"{int(change):+,} score", inline=True)
-        embed.add_field(name="変更前", value=f"{int(before):,} score", inline=True)
-        embed.add_field(name="変更後", value=f"{int(after):,} score", inline=True)
+        color = 0x2ECC71 if int(change) >= 0 else 0xE74C3C
+        embed = {
+            "title": f"🌐 Webゲーム｜{game}｜{event}",
+            "color": color,
+            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "fields": [
+                {"name": "ユーザー", "value": f"{display_name} (<@{user_id}>)", "inline": False},
+                {"name": "増減", "value": f"{int(change):+,} $", "inline": True},
+                {"name": "変更前", "value": f"{int(before):,} $", "inline": True},
+                {"name": "変更後", "value": f"{int(after):,} $", "inline": True},
+            ],
+            "footer": {"text": f"Discord ID: {user_id} · Web"},
+        }
         if details:
-            embed.add_field(name="ゲーム詳細", value=str(details)[:1024], inline=False)
-        embed.set_footer(text=f"Discord ID: {user_id} · Web")
-        await channel.send(embed=embed)
-        print(f"[WEB COIN LOG] Discord送信成功: channel={channel.id} user={user_id}")
+            embed["fields"].append({"name": "ゲーム詳細", "value": str(details)[:1024], "inline": False})
+        payload = json.dumps({"embeds": [embed]}, ensure_ascii=False).encode("utf-8")
+        send_req = Request(
+            f"https://discord.com/api/v10/channels/{LOG_CHANNEL_ID}/messages",
+            data=payload,
+            headers=headers,
+            method="POST",
+        )
+        with urlopen(send_req, timeout=10) as response:
+            response.read()
+        print(f"[WEB COIN LOG] Discord送信成功: guild={expected_guild_id} channel={LOG_CHANNEL_ID} user={user_id}")
+    except HTTPError as exc:
+        print(f"[WEB COIN LOG HTTP ERROR] status={exc.code} body={exc.read().decode('utf-8', errors='replace')[:1000]}")
     except Exception:
         print("[WEB COIN LOG SEND ERROR]")
         traceback.print_exc()
 
 
 def schedule_web_coin_log(user, game, event, change, before, after, details=""):
-    """Schedule Discord logging from a Flask request thread without accessing bot.loop."""
+    """Send logs from the Flask request worker without relying on the Discord client loop."""
     try:
-        loop = WEB_BOT_LOOP
-        if loop is None or loop.is_closed() or not loop.is_running():
-            print("[WEB COIN LOG] Stored Discord event loop is unavailable; log was not sent.")
-            return
-        future = asyncio.run_coroutine_threadsafe(
-            send_web_coin_log(user, game, event, change, before, after, details),
-            loop,
-        )
-        def _report_web_log_result(done):
-            try:
-                done.result()
-            except Exception:
-                print("[WEB COIN LOG FUTURE ERROR]")
-                traceback.print_exc()
-        future.add_done_callback(_report_web_log_result)
+        Thread(
+            target=send_web_coin_log_sync,
+            args=(dict(user), str(game), str(event), int(change), int(before), int(after), str(details or "")),
+            daemon=True,
+        ).start()
+        print(f"[WEB COIN LOG] queued guild=1553043298023637122 channel={LOG_CHANNEL_ID} game={game} event={event}")
     except Exception:
         print("[WEB COIN LOG SCHEDULE ERROR]")
         traceback.print_exc()

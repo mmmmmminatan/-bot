@@ -1500,7 +1500,11 @@ def send_web_coin_log_sync(user, game, event, change, before, after, details="")
         print("[WEB COIN LOG ERROR] DISCORD_TOKEN is missing.")
         return
     try:
-        headers = {"Authorization": f"Bot {token}", "Content-Type": "application/json"}
+        headers = {
+            "Authorization": f"Bot {token}",
+            "Content-Type": "application/json",
+            "User-Agent": "DiscordBot (https://github.com/mmmmmminatan/-bot, 1.0)",
+        }
         channel_req = Request(
             f"https://discord.com/api/v10/channels/{LOG_CHANNEL_ID}",
             headers=headers,

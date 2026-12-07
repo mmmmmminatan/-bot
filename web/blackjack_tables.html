@@ -15,4 +15,42 @@ a.card[href*="beginner-1"],a.card[href*="beginner-3"],a.card[href*="standard-2"]
 <a class="card" href="/blackjack?table=high-1"><span class="tag">HIGH · 01</span><span class="name">ELITE</span><span class="limits">BET 5 – 50,000</span><span class="meta">高上限テーブル</span><span class="enter">ENTER TABLE →</span></a>
 <a class="card" href="/blackjack?table=high-2"><span class="tag">HIGH · 02</span><span class="name">VIP</span><span class="limits">BET 5 – 250,000</span><span class="meta">さらに高い上限</span><span class="enter">ENTER TABLE →</span></a>
 <a class="card" href="/blackjack?table=high-3"><span class="tag">HIGH · 03</span><span class="name">LEGEND</span><span class="limits">BET 5 – 1,000,000</span><span class="meta">最大BET上限</span><span class="enter">ENTER TABLE →</span></a></div></section>
-<div class="note">すべてゲーム内スコアを使用します。現金・เงินจริงは扱いません。</div></div></body></html>
+<div class="note">すべてゲーム内スコアを使用します。現金・เงินจริงは扱いません。</div></div>
+<style>
+.player-count{display:flex;align-items:center;gap:7px;margin-top:9px;font-size:12px;font-weight:800;color:#f4d77c}
+.player-count .count-dot{width:7px;height:7px;border-radius:50%;background:#777;box-shadow:0 0 7px currentColor}
+.player-count.busy .count-dot{background:#39d98a;color:#39d98a}
+.player-count.full{color:#ff9b83}.player-count.full .count-dot{background:#ff6d52;color:#ff6d52}
+</style>
+<script>
+(()=>{
+ const ids=["beginner-1","beginner-2","beginner-3","standard-1","standard-2","standard-3","high-1","high-2","high-3"];
+ const cards=new Map();
+ document.querySelectorAll(".card[href*='?table=']").forEach(card=>{
+  const id=new URL(card.href).searchParams.get("table");
+  if(!ids.includes(id))return;
+  const count=document.createElement("span");
+  count.className="player-count";
+  count.innerHTML='<i class="count-dot"></i><b>接続中…</b>';
+  card.querySelector(".enter").before(count);
+  cards.set(id,count);
+ });
+ async function refresh(){
+  try{
+   const response=await fetch("/api/blackjack/tables/status",{credentials:"same-origin",cache:"no-store"});
+   if(!response.ok)throw new Error("status");
+   const data=await response.json();
+   for(const item of data.tables||[]){
+    const el=cards.get(item.table_id);if(!el)continue;
+    const n=Number(item.players||0),max=Number(item.limit||5);
+    el.classList.toggle("busy",n>0&&n<max);
+    el.classList.toggle("full",n>=max);
+    el.querySelector("b").textContent=n>=max?"満席 "+n+"/"+max:"プレイ中 "+n+"/"+max+"人";
+   }
+  }catch(e){
+   for(const el of cards.values())el.querySelector("b").textContent="人数取得エラー";
+  }
+ }
+ refresh();setInterval(refresh,4000);
+})();
+</script></div></body></html>

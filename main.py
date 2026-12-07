@@ -6094,8 +6094,8 @@ def web_api_highlow_start():
                     return jsonify({"error":"insufficient_score","message":"スコアが足りないよ。"}),400
                 web_hl_set_balance(cursor,uid,before-bet)
                 deck=web_hl_deck()
-                current=deck.pop(); nxt=deck.pop()
-                state={"bet":bet,"prize":bet,"streak":0,"current":current,"next":nxt,
+                current=deck.pop(); nxt=deck.pop(); right=deck.pop()
+                state={"bet":bet,"prize":bet,"streak":0,"current":current,"next":nxt,"right":right,
                        "deck":deck,"history":[],"finished":False,"payout":0,
                        "last_result":"スタート！ HIGH / LOW / SAME を選んでね。"}
                 cursor.execute("UPDATE web_highlow_games SET state=%s::jsonb,updated_at=NOW() WHERE user_id=%s",
@@ -6135,10 +6135,11 @@ def web_api_highlow_action():
                     web_hl_set_balance(cursor,uid,before+payout)
                     state.update({"finished":True,"payout":payout,"last_result":"FIN：スコアを確定したよ。"})
                 else:
-                    current=state["current"]; nxt=state["next"]
+                    current=state["current"]; nxt=state["next"]; right=state.get("right")
                     oldv=int(current["value"]); newv=int(nxt["value"])
                     state.setdefault("history",[]).append(current)
                     state["current"]=nxt
+                    state["next"]=right
                     if current["suit"]=="JOKER" or nxt["suit"]=="JOKER":
                         state["last_result"]="JOKER：引き分け。スコアはそのまま。"
                     elif action=="same":
@@ -6175,7 +6176,7 @@ def web_api_highlow_action():
                             web_hl_set_balance(cursor,uid,before+payout)
                             state.update({"finished":True,"payout":payout,"last_result":"山札終了！スコアを確定したよ。"})
                         else:
-                            state["next"]=deck.pop()
+                            state["right"]=deck.pop()
                             state["deck"]=deck
                 after=before
                 if state.get("finished") and int(state.get("payout",0))>0:

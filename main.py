@@ -5767,7 +5767,7 @@ def web_public_maintenance_status():
 def web_maintenance_page():
     game = request.args.get("game", "")
     try:
-        state = web_get_game_maintenance(game) if game in ("plinko", "roulette", "poker", "videoslot") else web_get_maintenance_state()
+        state = web_get_game_maintenance(game) if game in ("plinko", "roulette", "poker", "videoslot", "highlow") else web_get_maintenance_state()
     except Exception:
         state = {"enabled": True, "message": "The games are temporarily unavailable. Please try again later."}
     if not state["enabled"]:
@@ -5815,7 +5815,7 @@ def web_owner_maintenance_api():
     game = payload.get("game")
     if not isinstance(enabled, bool) or not isinstance(message, str) or len(message) > 240:
         return jsonify({"error": "invalid_request"}), 400
-    if game is not None and game not in ("plinko", "roulette", "poker", "videoslot"):
+    if game is not None and game not in ("plinko", "roulette", "poker", "videoslot", "highlow"):
         return jsonify({"error": "invalid_game"}), 400
     try:
         clean_message = message.strip() or "The games are temporarily unavailable for maintenance."
@@ -6178,7 +6178,7 @@ def web_api_highlow_action():
                             state["next"]=deck.pop()
                             state["deck"]=deck
                 after=before
-                if state.get("finished") and int(state.get("payout",0))>0 and action!="fin" and event!="SAME成功":
+                if state.get("finished") and int(state.get("payout",0))>0:
                     after=before+int(state["payout"])
                 elif action=="fin":
                     after=before+int(state.get("payout",0))

@@ -35,6 +35,17 @@
     .category-tabs{display:flex;gap:10px;overflow-x:auto;scrollbar-width:none;padding:0 0 6px;margin:0 0 42px}.category-tabs::-webkit-scrollbar{display:none}.category-tab{white-space:nowrap;border:1px solid transparent;background:#151319;color:var(--muted);border-radius:14px;padding:15px 20px;font-size:14px;font-weight:850}.category-tab.active{background:#24212a;color:#fff;border-color:#302b37}
     .section-head{display:flex;align-items:center;gap:12px;margin:0 0 20px}.section-head h2{margin:0;font-size:23px;font-weight:900;letter-spacing:-.03em}.section-head:after{content:"";height:1px;background:var(--line);flex:1}
     .games{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+    .game-category{margin:0 0 42px}.section-more{margin-left:auto;color:var(--muted);font-size:11px;white-space:nowrap}
+    .horizontal-games{display:flex;gap:14px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;padding:2px 2px 12px}
+    .horizontal-games::-webkit-scrollbar{display:none}.horizontal-games .game{flex:0 0 220px;width:220px;scroll-snap-align:start}
+    .horizontal-games .game-icon{height:150px}
+    .game-icon{position:relative;isolation:isolate}
+    .icon-blackjack{background:radial-gradient(circle at 50% 35%,#633b8e,#17121f 72%)!important}
+    .icon-highlow{background:radial-gradient(circle at 50% 35%,#164d40,#101a18 72%)!important}
+    .icon-poker{background:radial-gradient(circle at 50% 35%,#5b2735,#1c1117 72%)!important}
+    .icon-videoslot{background:radial-gradient(circle at 50% 35%,#7b351d,#1c1110 72%)!important}
+    .icon-plinko{background:radial-gradient(circle at 50% 35%,#244d7b,#101722 72%)!important}
+    .icon-roulette{background:radial-gradient(circle at 50% 35%,#77531d,#1b160e 72%)!important}
     .game{min-width:0;display:flex;flex-direction:column;gap:0;padding:0;border:1px solid #25212b;border-radius:18px;overflow:hidden;background:var(--card);color:inherit;text-decoration:none;transition:transform .18s,border-color .18s}
     .game:hover{transform:translateY(-3px);border-color:#55505e}
     .game-icon{width:100%;height:160px;display:grid;place-items:center;border-radius:0;background:radial-gradient(circle at 50% 30%,#34304b,#14121b 70%);font-size:76px}
@@ -101,39 +112,25 @@
         <button class="category-tab" type="button" data-filter="slots">♨　スロット</button>
         <button class="category-tab" type="button" data-filter="arcade">◈　アーケード</button>
       </nav>
-      <section aria-labelledby="gamesTitle">
-        <div class="section-head"><h2 id="gamesTitle">✦　人気ゲーム</h2></div>
-        <div class="games">
-          <a class="game" data-category="arcade" href="/plinko" aria-label="Plinkoをプレイ">
-            <div class="game-icon" aria-hidden="true">🔴</div>
-            <div><div class="game-name">プリンコ</div><div class="game-meta">PLINKO</div><span class="status" id="plinkoStatus">Discord連携必須</span></div>
-            <span class="arrow" aria-hidden="true">›</span>
-          </a>
-          <a class="game" data-category="table" href="/blackjack/tables" aria-label="ブラックジャックのテーブルを選ぶ">
-            <div class="game-icon" aria-hidden="true">🂡</div>
-            <div><div class="game-name">ブラックジャック</div><div class="game-meta">BLACKJACK · 21</div><span class="status">SCORE GAME</span></div>
-            <span class="arrow" aria-hidden="true">›</span>
-          </a>
-          <a class="game" data-category="table" href="/highlow" aria-label="ハイ＆ローをプレイ">
-            <div class="game-icon" aria-hidden="true">♠️</div>
-            <div><div class="game-name">ハイ＆ロー</div><div class="game-meta">HIGH & LOW</div><span class="status">SCORE GAME</span></div>
-            <span class="arrow" aria-hidden="true">›</span>
-          </a>
-          <a class="game" data-category="table" href="/poker.html" aria-label="ポーカーをプレイ">
-            <div class="game-icon" aria-hidden="true">🃏</div>
-            <div><div class="game-name">ポーカー</div><div class="game-meta">TEXAS HOLD'EM</div><span class="status">ONLINE · NPC</span></div>
-            <span class="arrow" aria-hidden="true">›</span>
-          </a>
-          <a class="game" data-category="slots" href="/videoslot" aria-label="ビデオスロットをプレイ">
-            <div class="game-icon" aria-hidden="true">🎰</div>
-            <div><div class="game-name">ビデオスロット</div><div class="game-meta">VIDEO SLOT</div><span class="status">5 REELS · 3 ROWS</span></div>
-            <span class="arrow" aria-hidden="true">›</span>
-          </a>
-          <a class="game" data-category="slots" href="/roulette" aria-label="ルーレットをプレイ">
-            <div class="game-icon" aria-hidden="true">🎡</div>
-            <div><div class="game-name">ルーレット</div><div class="game-meta">ROULETTE</div><span class="status">SCORE GAME</span></div>
-            <span class="arrow" aria-hidden="true">›</span>
-          </a>
+      <section class="game-category" aria-labelledby="cardGamesTitle">
+        <div class="section-head"><h2 id="cardGamesTitle">♠　カードゲーム</h2><span class="section-more">横にスワイプ　›</span></div>
+        <div class="games horizontal-games">
+          <a class="game" data-category="table" href="/blackjack/tables" aria-label="ブラックジャックをプレイ"><div class="game-icon icon-blackjack">🂡</div><div><div class="game-name">ブラックジャック</div><div class="game-meta">BLACKJACK · 21</div><span class="status">SCORE GAME</span></div></a>
+          <a class="game" data-category="table" href="/highlow" aria-label="ハイ＆ローをプレイ"><div class="game-icon icon-highlow">⬆️⬇️</div><div><div class="game-name">ハイ＆ロー</div><div class="game-meta">HIGH & LOW</div><span class="status">SCORE GAME</span></div></a>
+          <a class="game" data-category="table" href="/poker.html" aria-label="ポーカーをプレイ"><div class="game-icon icon-poker">🃏</div><div><div class="game-name">ポーカー</div><div class="game-meta">TEXAS HOLD'EM</div><span class="status">ONLINE · NPC</span></div></a>
+        </div>
+      </section>
+      <section class="game-category" aria-labelledby="slotsTitle">
+        <div class="section-head"><h2 id="slotsTitle">🎰　スロット</h2><span class="section-more">横にスワイプ　›</span></div>
+        <div class="games horizontal-games">
+          <a class="game" data-category="slots" href="/videoslot" aria-label="ビデオスロットをプレイ"><div class="game-icon icon-videoslot">🎰</div><div><div class="game-name">ビデオスロット</div><div class="game-meta">VIDEO SLOT</div><span class="status">5 REELS · 3 ROWS</span></div></a>
+        </div>
+      </section>
+      <section class="game-category" aria-labelledby="otherGamesTitle">
+        <div class="section-head"><h2 id="otherGamesTitle">✦　その他</h2><span class="section-more">横にスワイプ　›</span></div>
+        <div class="games horizontal-games">
+          <a class="game" data-category="arcade" href="/plinko" aria-label="プリンコをプレイ"><div class="game-icon icon-plinko">🎲</div><div><div class="game-name">プリンコ</div><div class="game-meta">PLINKO</div><span class="status" id="plinkoStatus">Discord連携必須</span></div></a>
+          <a class="game" data-category="slots" href="/roulette" aria-label="ルーレットをプレイ"><div class="game-icon icon-roulette">🎡</div><div><div class="game-name">ルーレット</div><div class="game-meta">ROULETTE</div><span class="status">SCORE GAME</span></div></a>
         </div>
       </section>
     </main>

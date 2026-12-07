@@ -14,6 +14,13 @@ def db():
     from os import environ
     return psycopg2.connect(environ["DATABASE_URL"], connect_timeout=10)
 
+def get_web_owo_balance(user_id):
+    with db() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT balance FROM web_owo_balances WHERE user_id=%s", (str(user_id),))
+            row = cur.fetchone()
+            return int(row[0]) if row else 0
+
 def ensure_tables():
     with db() as conn:
         with conn.cursor() as cur:
@@ -61,16 +68,22 @@ class AmountModal(discord.ui.Modal):
         super().__init__(title="OWO 入金申請" if kind == "deposit" else "OWO 出金申請")
         self.kind = kind
         self.amount = discord.ui.TextInput(
-            label="数量（整数）", placeholder="例：100", min_length=1, max_length=12
+            label="数量（出金は all で全額）", placeholder="例：100 / all", min_length=1, max_length=12
         )
         self.add_item(self.amount)
 
     async def on_submit(self, interaction: discord.Interaction):
-        raw = str(self.amount.value).replace(",", "").strip()
-        if not raw.isdigit() or int(raw) <= 0 or int(raw) > 2_000_000_000:
-            await interaction.response.send_message("1以上の整数を入力してね。", ephemeral=True)
-            return
-        amount = int(raw)
+        raw = str(self.amount.value).replace(",", "").strip().lower()
+        if self.kind == "withdraw" and raw == "all":
+            amount = get_web_owo_balance(interaction.user.id)
+            if amount <= 0:
+                await interaction.response.send_message("出金できるOWOスコアがありません。", ephemeral=True)
+                return
+        else:
+            if not raw.isdigit() or int(raw) <= 0 or int(raw) > 2_000_000_000:
+                await interaction.response.send_message("1以上の整数、または出金時は all を入力してね。", ephemeral=True)
+                return
+            amount = int(raw)
         if interaction.guild is None:
             await interaction.response.send_message("サーバー内で操作してね。", ephemeral=True)
             return
@@ -135,9 +148,6 @@ class OwoDeposit(commands.Cog):
         if interaction.user.id != OWNER_ID:
             await interaction.response.send_message("オーナー専用コマンドだよ。", ephemeral=True)
             return
-        # Acknowledge promptly; fall back to followup if another hook already acknowledged it.
-        if not interaction.response.is_done():
-            await interaction.response.defer(ephemeral=False)
         ensure_tables()
         embed = discord.Embed(
             title="OWO SCORE",
@@ -148,7 +158,10 @@ class OwoDeposit(commands.Cog):
             ),
             color=discord.Color.dark_grey(),
         )
-        await interaction.followup.send(embed=embed, view=OwoPanel(), ephemeral=False)
+        if interaction.response.is_done():
+            await interaction.followup.send(embed=embed, view=OwoPanel(), ephemeral=False)
+        else:
+            await interaction.response.send_message(embed=embed, view=OwoPanel(), ephemeral=False)
 
     @commands.Cog.listener()
     async def on_message(self, message: discord.Message):

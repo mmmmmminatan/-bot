@@ -3960,10 +3960,17 @@ def register_minatann_features(bot):
                 exc_info=(type(error), error, error.__traceback__)
             )
             message = "エラーが発生したよ。時間をおいてもう一度試してね。"
-        if interaction.response.is_done():
-            await interaction.followup.send(message, ephemeral=True)
-        else:
-            await interaction.response.send_message(message, ephemeral=True)
+        try:
+            if interaction.response.is_done():
+                await interaction.followup.send(message, ephemeral=True)
+            else:
+                await interaction.response.send_message(message, ephemeral=True)
+        except discord.HTTPException as response_error:
+            logger.warning("エラー通知の送信に失敗: %s", response_error)
+            try:
+                await interaction.followup.send(message, ephemeral=True)
+            except discord.HTTPException:
+                logger.warning("エラー通知の followup も送信できませんでした")
     
     
     @bot.listen()

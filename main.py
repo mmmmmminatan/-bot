@@ -6879,8 +6879,9 @@ def web_videoslot_jpc():
             record_coin({"type": "web_videoslot_jpc", "user_id": user_id, "stake": 0,
                          "payout": payout, "before": before, "after": after,
                          "net_change": payout, "source": "web"})
-            schedule_web_coin_log(user, "ビデオスロット", "JPC配当", payout, before, after,
-                                  "JPC 3×3 / 配当: {:,} score".format(payout))
+        schedule_web_coin_log(user, "ビデオスロット", "JPC配当" if payout > 0 else "JPC不当選",
+                              payout, before, after,
+                              "JPC 3×3 / 配当: {:,} score".format(payout))
         return jsonify({"ok": True, "board": board, "winning_rows": winning_rows,
                         "payout": payout, "balance": after})
     except Exception:
@@ -6943,11 +6944,11 @@ def web_videoslot_settle():
             "payout": int(payout), "before": balance_before_spin, "after": after,
             "net_change": net_change, "rare_count": int(rare_count), "source": "web"
         })
-        if net_change > 0:
-            schedule_web_coin_log(
-                user, "ビデオスロット", "WIN", net_change, balance_before_spin, after,
-                f"BET: {int(stake):,} score / WIN: {int(payout):,} score / 純利益: {net_change:,} score / トリオ: {int(rare_count)}個"
-            )
+        schedule_web_coin_log(
+            user, "ビデオスロット", "WIN" if net_change > 0 else "LOSS",
+            net_change, balance_before_spin, after,
+            f"BET: {int(stake):,} score / WIN: {int(payout):,} score / 純利益: {net_change:+,} score / トリオ: {int(rare_count)}個"
+        )
         return jsonify({"ok": True, "balance": after, "payout": int(payout),
                         "stake": int(stake), "net_change": net_change,
                         "free_games": free_games, "rare_count": int(rare_count)})

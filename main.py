@@ -7258,6 +7258,8 @@ def web_api_blackjack_room():
             with connection.cursor() as cursor:
                 cursor.execute("CREATE TABLE IF NOT EXISTS web_blackjack_rooms (table_id TEXT PRIMARY KEY,state JSONB NOT NULL,updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())")
                 state = web_bj_room_read(cursor, table_id)
+                bj_room_evict_idle_players(state)
+                web_bj_room_save(cursor, table_id, state)
         return jsonify(web_bj_room_public(state, str(user["id"])))
     except Exception:
         app.logger.exception("Blackjack room read failed")
@@ -7287,6 +7289,7 @@ def web_api_blackjack_join():
                 cursor.execute("INSERT INTO web_blackjack_rooms(table_id,state) VALUES(%s,%s::jsonb) ON CONFLICT(table_id) DO NOTHING",
                                (table_id, json.dumps({"table_id":table_id,"phase":"waiting","seats":[],"queue":[]})))
                 state = web_bj_room_read(cursor, table_id)
+                bj_room_evict_idle_players(state)
                 seats = state.setdefault("seats", [])
                 queue = state.setdefault("queue", [])
 
@@ -7334,10 +7337,12 @@ def web_api_blackjack_join():
                 elif any(x.get("user_id") == uid for x in queue):
                     pass
                 elif state.get("phase") == "playing":
-                    queue.append({"user_id":uid,"name":name,"status":"next_round"})
+                    queue.append({"user_id":uid,"name":name,"status":"next_round",
+                                  "joined_at":datetime.now(timezone.utc).timestamp()})
                 elif len(seats) < BJ_ROOM_MAX_PLAYERS:
                     seats.append({"user_id":uid,"name":name,"status":"seated","bet":0,
-                                  "hands":[],"hand_bets":[],"hand_done":[],"active_hand":0})
+                                  "hands":[],"hand_bets":[],"hand_done":[],"active_hand":0,
+                                  "joined_at":datetime.now(timezone.utc).timestamp()})
                     if state.get("phase") == "betting":
                         # A new player joining during the solo 5-second grace period
                         # reopens the normal 15-second shared BET window.
@@ -7455,6 +7460,51 @@ def bj_room_ensure(cursor, table_id):
     cursor.execute("INSERT INTO web_blackjack_rooms(table_id,state) VALUES(%s,%s::jsonb) ON CONFLICT(table_id) DO NOTHING",
                    (table_id, json.dumps(bj_room_default(table_id))))
     return web_bj_room_read(cursor, table_id)
+
+BJ_IDLE_DEAL_SECONDS = 180
+
+def bj_room_evict_idle_players(state):
+    """Remove players who have occupied a seat for 3 minutes without submitting a BET/DEAL."""
+    now = datetime.now(timezone.utc).timestamp()
+    seats = state.setdefault("seats", [])
+    queue = state.setdefault("queue", [])
+
+    kept_seats = []
+    removed = []
+    for player in seats:
+        if player.get("status", "seated") == "seated" and int(player.get("bet") or 0) < 5 and not player.get("hands"):
+            joined_at = player.get("joined_at")
+            if not joined_at:
+                player["joined_at"] = now
+                kept_seats.append(player)
+                continue
+            if now - float(joined_at) >= BJ_IDLE_DEAL_SECONDS:
+                removed.append(player.get("name", "PLAYER"))
+                continue
+        kept_seats.append(player)
+    state["seats"] = seats = kept_seats
+
+    kept_queue = []
+    for player in queue:
+        queued_at = player.get("joined_at") or player.get("queued_at")
+        if not queued_at:
+            player["joined_at"] = now
+            kept_queue.append(player)
+            continue
+        if now - float(queued_at) >= BJ_IDLE_DEAL_SECONDS:
+            continue
+        kept_queue.append(player)
+    state["queue"] = kept_queue
+
+    while state["queue"] and len(seats) < BJ_ROOM_MAX_PLAYERS and state.get("phase") != "playing":
+        queued = state["queue"].pop(0)
+        seats.append({"user_id":str(queued["user_id"]),"name":queued.get("name","PLAYER"),
+                      "status":"seated","bet":0,"hands":[],"hand_bets":[],"hand_done":[],
+                      "active_hand":0,"joined_at":queued.get("joined_at") or queued.get("queued_at") or now})
+
+    if removed:
+        state["message"] = "DEAL未操作のプレイヤーを3分経過で退出させました"
+    return bool(removed)
 
 def bj_room_finish_turn(state):
     now = datetime.now(timezone.utc).timestamp()
@@ -7667,6 +7717,7 @@ def web_api_blackjack_room_action():
         with psycopg2.connect(DATABASE_URL,connect_timeout=8) as connection:
             with connection.cursor() as cursor:
                 state=bj_room_ensure(cursor,table_id)
+                bj_room_evict_idle_players(state)
                 bj_room_advance_expired(cursor,state)
                 if state.get("phase")!="playing":
                     return jsonify({"error":"no_turn","message":"現在操作できるラウンドではありません。"}),409
@@ -7737,6 +7788,7 @@ def web_api_blackjack_tables_status():
             with connection.cursor() as cursor:
                 for table_id in BJ_TABLE_LIMITS:
                     state=bj_room_ensure(cursor,table_id)
+                    bj_room_evict_idle_players(state)
                     bj_room_advance_expired(cursor,state)
                     if state.get("phase")=="finished" and not state.get("settled"):
                         bj_room_settle_balances(cursor,state)

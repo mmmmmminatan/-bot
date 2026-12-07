@@ -1568,25 +1568,22 @@ async def send_win_log(guild, user, game, profit, payout, bet=None, details=""):
             print(f"[WIN LOG ERROR] Cannot fetch configured channel: {channel_id}")
             traceback.print_exc()
             return
-    # Winner Logは最終純利益がプラスのゲームだけを、ゲーム名と獲得分だけで記録する。
+    # 小さな1行ログ。勝利時の純利益だけを送る。
     win_emoji = "<:emoji_38:1579605247867752558>"
-    embed = discord.Embed(
-        title="🏆 WINNER LOG",
-        description=f"**{game}　+{int(profit):,}{win_emoji}**",
-        color=discord.Color.gold(),
-        timestamp=datetime.now(timezone.utc),
-    )
     try:
-        await channel.send(embed=embed)
+        await channel.send(f"{game}　+{int(profit):,}{win_emoji}")
         print(f"[WIN LOG] sent game={game} channel={channel_id} user={user.id}")
     except Exception:
         print("[WIN LOG SEND ERROR]")
         traceback.print_exc()
 
 def send_web_coin_log_sync(user, game, event, change, before, after, details=""):
-    """Winner Logにはゲーム終了時の純利益がプラスの場合だけ送信する。"""
-    # 開始・BET・途中経過・引き分け・負けはWinner Logに送らない。
-    if int(change) <= 0:
+    """ゲーム終了が確定したプラス収支だけをWinner Logへ送信する。"""
+    final_events = {
+        "FIN", "SAME成功", "山札終了", "プレイ精算",
+        "精算", "WIN", "JPC払い出し", "JPC WIN",
+    }
+    if str(event) not in final_events or int(change) <= 0:
         return
     token = TOKEN
     if not token:
@@ -1610,18 +1607,10 @@ def send_web_coin_log_sync(user, game, event, change, before, after, details="")
             print(f"[WEB COIN LOG ERROR] Channel guild mismatch: {channel_data.get('guild_id')}")
             return
 
-        display_name = str(user.get("display_name") or user.get("username") or user.get("id") or "不明")
         user_id = str(user.get("id") or "不明")
-        color = 0x2ECC71 if int(change) > 0 else (0xE74C3C if int(change) < 0 else 0x5865F2)
-        embed = {
-            "title": "🏆 WINNER LOG",
-            "color": color,
-            "timestamp": datetime.now(timezone.utc).isoformat(),
-            "description": f"**{game}　+{int(change):,}$**",
-            "fields": [],
-            "footer": {"text": "Mbot ROYAL · Web"},
-        }
-        payload = json.dumps({"embeds": [embed]}, ensure_ascii=False).encode("utf-8")
+        currency = str(user.get("currency") or "$").upper()
+        win_emoji = "<:owo:416043450337853441>" if currency == "OWO" else "<:emoji_38:1579605247867752558>"
+        payload = json.dumps({"content": f"{game}　+{int(change):,}{win_emoji}"}, ensure_ascii=False).encode("utf-8")
         send_req = Request(
             f"https://discord.com/api/v10/channels/{get_win_log_channel_id()}/messages",
             data=payload,
@@ -6284,62 +6273,6 @@ def web_language_preference():
         app.logger.exception("Could not save web language preference")
         return jsonify({"error": "database_error"}), 503
 
-
-
-@app.after_request
-def web_game_action_log(response):
-    """Log every successful POST action for every Web game to the shared Discord log channel."""
-    try:
-        path = request.path or ""
-        game_routes = {
-            "/api/plinko/": "Plinko",
-            "/api/roulette/": "Roulette",
-            "/api/poker/": "Poker",
-            "/api/videoslot/": "Video Slot",
-            "/api/blackjack/": "Blackjack",
-            "/api/highlow/": "High & Low",
-            "/api/games/": "Web Game",
-        }
-        game = next((name for prefix, name in game_routes.items() if path.startswith(prefix)), None)
-        if (
-            game is None
-            or request.method != "POST"
-            or response.status_code < 200
-            or response.status_code >= 300
-        ):
-            return response
-
-        user = session.get("user")
-        if not isinstance(user, dict) or not user.get("id"):
-            return response
-
-        payload = request.get_json(silent=True) or {}
-        result = response.get_json(silent=True) or {}
-        balance = result.get("balance")
-        if balance is None and isinstance(result.get("state"), dict):
-            balance = result["state"].get("balance")
-        if balance is None and isinstance(result.get("data"), dict):
-            balance = result["data"].get("balance")
-        try:
-            balance_value = int(balance) if balance is not None else 0
-        except (TypeError, ValueError, OverflowError):
-            balance_value = 0
-
-        action = str(payload.get("action") or payload.get("bet") or payload.get("table_id") or path.rsplit("/", 1)[-1] or "プレイ操作")
-        if payload.get("action"):
-            action = str(payload["action"]).upper()
-        details = (
-            f"API: {path}\n操作: {action}\n"
-            f"HTTP: {response.status_code}\n"
-            f"現在スコア: {balance_value:,} score"
-        )
-        schedule_web_coin_log(
-            user, game, "ゲーム操作", 0,
-            balance_value, balance_value, details
-        )
-    except Exception:
-        app.logger.exception("Could not schedule Web game action log")
-    return response
 
 
 @app.route("/highlow")

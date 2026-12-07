@@ -1563,9 +1563,7 @@ async def send_win_log(guild, user, game, profit, payout, bet=None, details=""):
         traceback.print_exc()
 
 def send_web_coin_log_sync(user, game, event, change, before, after, details=""):
-    """Send positive Web game results to the shared Mbot ROYAL win-log channel."""
-    if int(change) <= 0:
-        return
+    """Send Web game activity and score changes to the shared Mbot ROYAL log channel."""
     token = TOKEN
     if not token:
         print("[WEB COIN LOG ERROR] DISCORD_TOKEN is missing.")
@@ -1590,7 +1588,7 @@ def send_web_coin_log_sync(user, game, event, change, before, after, details="")
 
         display_name = str(user.get("display_name") or user.get("username") or user.get("id") or "不明")
         user_id = str(user.get("id") or "不明")
-        color = 0x2ECC71 if int(change) >= 0 else 0xE74C3C
+        color = 0x2ECC71 if int(change) > 0 else (0xE74C3C if int(change) < 0 else 0x5865F2)
         embed = {
             "title": f"🌐 Webゲーム｜{game}｜{event}",
             "color": color,
@@ -6270,13 +6268,23 @@ def web_language_preference():
 
 
 @app.after_request
-def web_blackjack_action_log(response):
-    """Log every successful web Blackjack action to the fixed Discord log channel."""
+def web_game_action_log(response):
+    """Log every successful POST action for every Web game to the shared Discord log channel."""
     try:
         path = request.path or ""
+        game_routes = {
+            "/api/plinko/": "Plinko",
+            "/api/roulette/": "Roulette",
+            "/api/poker/": "Poker",
+            "/api/videoslot/": "Video Slot",
+            "/api/blackjack/": "Blackjack",
+            "/api/highlow/": "High & Low",
+            "/api/games/": "Web Game",
+        }
+        game = next((name for prefix, name in game_routes.items() if path.startswith(prefix)), None)
         if (
-            request.method != "POST"
-            or not path.startswith("/api/blackjack/")
+            game is None
+            or request.method != "POST"
             or response.status_code < 200
             or response.status_code >= 300
         ):
@@ -6291,13 +6299,15 @@ def web_blackjack_action_log(response):
         balance = result.get("balance")
         if balance is None and isinstance(result.get("state"), dict):
             balance = result["state"].get("balance")
+        if balance is None and isinstance(result.get("data"), dict):
+            balance = result["data"].get("balance")
         try:
             balance_value = int(balance) if balance is not None else 0
         except (TypeError, ValueError, OverflowError):
             balance_value = 0
 
-        action = str(payload.get("action") or payload.get("bet") or payload.get("table_id") or "プレイ操作")
-        if path.endswith("/action") and payload.get("action"):
+        action = str(payload.get("action") or payload.get("bet") or payload.get("table_id") or path.rsplit("/", 1)[-1] or "プレイ操作")
+        if payload.get("action"):
             action = str(payload["action"]).upper()
         details = (
             f"API: {path}\n操作: {action}\n"
@@ -6305,11 +6315,11 @@ def web_blackjack_action_log(response):
             f"現在スコア: {balance_value:,} score"
         )
         schedule_web_coin_log(
-            user, "ブラックジャック", "ゲーム操作", 0,
+            user, game, "ゲーム操作", 0,
             balance_value, balance_value, details
         )
     except Exception:
-        app.logger.exception("Could not schedule Blackjack action log")
+        app.logger.exception("Could not schedule Web game action log")
     return response
 
 

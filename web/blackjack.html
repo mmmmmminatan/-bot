@@ -1400,6 +1400,38 @@ body .table{box-sizing:border-box!important}
  }
 }
 </style>
+
+<style id="mbot-blackjack-selected-chip-centered-larger-v2">
+/* Raise the setup row clear of the chip arc. */
+body .table:has(#chipPicker.open) #setup.board-controls{
+ bottom:calc(env(safe-area-inset-bottom,0px) + 420px)!important;
+ z-index:100003!important;
+}
+@media(max-width:600px){
+ body .table:has(#chipPicker.open) #setup.board-controls{
+  bottom:calc(env(safe-area-inset-bottom,0px) + 420px)!important;
+ }
+}
+/* Center the selected chip on the semicircle's vertical centerline and enlarge it. */
+body .table:has(#chipPicker.open) #selectedChip{
+ position:fixed!important;left:50%!important;right:auto!important;
+ top:auto!important;
+ bottom:calc(env(safe-area-inset-bottom,0px) + 138px)!important;
+ width:124px!important;height:124px!important;
+ min-width:124px!important;min-height:124px!important;
+ max-width:124px!important;max-height:124px!important;
+ flex:0 0 124px!important;
+ transform:translateX(-50%)!important;
+ display:flex!important;align-items:center!important;justify-content:center!important;
+ z-index:100002!important;box-sizing:border-box!important;
+}
+body .table:has(#chipPicker.open) #selectedChip .chip-icon{
+ width:84px!important;height:84px!important;max-width:84px!important;max-height:84px!important;
+}
+body .table:has(#chipPicker.open) #selectedChip b{
+ font-size:29px!important;line-height:1!important;margin-top:-12px!important;
+}
+</style>
 </head>
 <body><div class="shell"><header><div class="brand">MBOT WEB</div><div style="display:flex;gap:8px;align-items:center"><button type="button" class="bj-settings-trigger" id="bjSettingsOpen">⚙ BJ設定</button><a class="back" href="/">← ホーム</a></div></header><div class="bj-currency-row"><div class="bj-currency-picker" id="bjCurrencyPicker" aria-label="使用する通貨"><span class="bj-currency-label">CURRENCY</span><button type="button" class="bj-currency-option active" data-currency="$">$ SCORE</button><button type="button" class="bj-currency-option" data-currency="OWO">OWO</button></div></div><main><h1>♠ BLACKJACK</h1><div class="sub">21を目指すカードゲーム · 共有ゲーム内スコアを使用</div>
 

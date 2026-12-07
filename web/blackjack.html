@@ -1878,6 +1878,9 @@ body .table #chipPicker.closing{display:grid!important;animation:mbotChipPickerE
 body .table #chipPicker.closing .chip-picker-panel{animation:mbotChipPickerPanelExit .28s ease-in both}
 body .table #actions[hidden]{display:none!important}
 </style>
+<style id="mbot-force-hide-actions-outside-playing">
+body .table #actions.table-actions[hidden]{display:none!important;visibility:hidden!important;pointer-events:none!important}
+</style>
 </head>
 <body><div class="shell"><header><div class="brand">MBOT WEB</div><div style="display:flex;gap:8px;align-items:center"><button type="button" class="bj-settings-trigger" id="bjSettingsOpen">⚙ BJ設定</button><a class="back" href="/">← ホーム</a></div></header><div class="bj-currency-row"><div class="bj-currency-picker" id="bjCurrencyPicker" aria-label="使用する通貨"><span class="bj-currency-label">CURRENCY</span><button type="button" class="bj-currency-option active" data-currency="$">$ SCORE</button><button type="button" class="bj-currency-option" data-currency="OWO">OWO</button></div></div><main><h1>♠ BLACKJACK</h1><div class="sub">21を目指すカードゲーム · 共有ゲーム内スコアを使用</div>
 
@@ -1927,6 +1930,14 @@ function chipSVG(cls="chip-icon"){return '<svg class="'+cls+'" viewBox="0 0 100 
 let roomPollHandle=null,roomJoined=false,lastSharedSignature="",roomPhase="waiting",lastRoomRoundId=null;
 function paintRoom(room){
  roomPhase=room.phase||"waiting";
+ if(roomPhase!=="playing"){
+  const actionPanel=$("actions");
+  clearTimeout(actionPanel._actionMotionTimer);
+  actionPanel.hidden=true;
+  actionPanel.classList.remove("choosing","collapsing","spread","revealing","turn-active");
+  actionPanel.querySelectorAll("button").forEach(b=>b.classList.remove("chosen-action","other-action"));
+ }
+
  const incomingRoundId=Number(room.round_id||0);
  if(lastRoomRoundId!==null&&incomingRoundId!==lastRoomRoundId)betSubmitted=false;
  lastRoomRoundId=incomingRoundId;

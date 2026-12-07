@@ -7056,7 +7056,7 @@ def web_api_blackjack_join():
                     if state.get("phase") == "betting":
                         state["deadline"] = (datetime.now(timezone.utc) + timedelta(seconds=BJ_BET_WINDOW_SECONDS)).timestamp()
                         state["message"] = "新しい参加者が入りました。BET受付中"
-                elif state.get("phase") == "playing":
+                elif state.get("phase") in ("playing","finished"):
                     queue.append({"user_id":uid,"name":name,"status":"next_round"})
                 else:
                     return jsonify({"error":"table_full","message":"このテーブルは満席です。"}), 409
@@ -7082,6 +7082,10 @@ def web_api_blackjack_leave():
                     return jsonify({"error":"round_active","message":"ラウンド中は席を離れられません。"}), 409
                 state["seats"] = [s for s in state.get("seats", []) if s.get("user_id") != uid]
                 state["queue"] = [s for s in state.get("queue", []) if s.get("user_id") != uid]
+                while state.get("queue") and len(state.get("seats", [])) < 5:
+                    queued = state["queue"].pop(0)
+                    state["seats"].append({"user_id":queued["user_id"],"name":queued.get("name","PLAYER"),
+                                           "status":"seated","bet":0,"hands":[],"hand_bets":[],"hand_done":[],"active_hand":0})
                 web_bj_room_save(cursor, table_id, state)
         return jsonify(web_bj_room_public(state, uid))
     except Exception:
@@ -7204,6 +7208,12 @@ def bj_room_finish_turn(state):
         state["phase"] = "finished"
         state["deadline"] = None
         state["results"] = results
+        # PLAY requests made during the round reserve the next available seats.
+        queue = state.setdefault("queue", [])
+        while queue and len(state["seats"]) < BJ_ROOM_MAX_PLAYERS:
+            queued = queue.pop(0)
+            state["seats"].append({"user_id":queued["user_id"],"name":queued.get("name","PLAYER"),
+                                   "status":"seated","bet":0,"hands":[],"hand_bets":[],"hand_done":[],"active_hand":0})
         state["message"] = "ラウンド終了"
         return
     state["deadline"] = (datetime.now(timezone.utc) + timedelta(seconds=BJ_TURN_SECONDS)).timestamp()

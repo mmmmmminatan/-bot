@@ -199,7 +199,9 @@
           }
           document.getElementById('plinkoStatus').textContent = translations[language].linked;
           const displayName = data.user.display_name || data.user.global_name || data.user.username || 'Discord User';
-          document.getElementById('username').textContent = displayName;\n          document.getElementById('welcomePrefix').textContent = language==='ja' ? 'ようこそ、' : 'Welcome, ';\n          document.getElementById('welcomeSuffix').textContent = language==='ja' ? 'さん。' : '!';
+          document.getElementById('username').textContent = displayName;
+          document.getElementById('welcomePrefix').textContent = language==='ja' ? 'ようこそ、' : 'Welcome, ';
+          document.getElementById('welcomeSuffix').textContent = language==='ja' ? 'さん。' : '!';
           document.getElementById('welcomeText').textContent = translations[language].logged;
           document.getElementById('accountName').textContent = displayName;
           document.getElementById('loginButton').hidden = true;

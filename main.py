@@ -2012,6 +2012,7 @@ async def process_guess_message(message):
             color=discord.Color.green(),
         )
         await send_coin_log(message.guild, log_embed)
+        await send_win_log(message.guild, message.author, "数字・言葉当てゲーム", reward, reward, details=f"正解: {answer}")
 
 guess_group = app_commands.Group(
     name="guess",
@@ -10603,6 +10604,8 @@ async def execute_roulette_game(ctx, message, bet, target_clean, target_raw):
                 color=color,
             ),
         )
+        if profit > 0:
+            await send_win_log(ctx.guild, ctx.author, "ルーレット", profit, payout, bet, f"出目: {color_emoji} {landed_number}")
 
 
 # 3. ルーレットコマンド本体（ベット確認画面 ＋ チップ配置画像表示）

@@ -304,6 +304,10 @@ async function refreshRoom(){
   paintRoom(room);
   const view=sharedView(room);
   const sig=JSON.stringify({phase:room.phase,turn:room.current_turn,players:room.players,dealer:room.dealer,my:view});
+  if(!view&&(room.phase==="waiting"||room.phase==="betting")){
+   if(current){resetBlackjackView(current.balance||0);lastSharedSignature="";}
+   $("status").textContent=room.message||"チップを選んでBETしてね";
+  }
   if(view&&sig!==lastSharedSignature&&!dealing){
    lastSharedSignature=sig;
    await render(view);

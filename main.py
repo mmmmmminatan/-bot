@@ -3288,9 +3288,9 @@ async def execute_slot(ctx, base_bet, line_choice, interaction=None):
     active_lines_count = line_choice
     total_bet = base_bet * line_choice
 
-    # 1回のスピンの合計賭け金は$30まで
-    if total_bet > 30:
-        msg = "スロットの最高賭け金は1回あたり **$30** だよ。"
+    # 1ラインあたりの賭け金上限は$30（ライン数に応じた合計額は許可）
+    if base_bet > 30:
+        msg = "スロットの最高賭け金は1ラインあたり **$30** だよ。"
         if interaction:
             await interaction.response.send_message(msg, ephemeral=True)
         else:

@@ -5700,6 +5700,21 @@ BALANCE_DATA_KEY = os.environ.get("BALANCE_DATA_KEY", "balances.json")
 WEB_DIR = Path(__file__).resolve().parent / "web"
 WEB_OWNER_DISCORD_ID = str(OWNER_USER_ID)
 
+# 一時的なオーナー限定モード。OAuth入口と静的ファイル以外はWebオーナーのみ利用可能。
+@app.before_request
+def web_owner_only_gate():
+    allowed_endpoints = {"web_login", "web_callback", "health"}
+    if request.endpoint in allowed_endpoints or request.endpoint == "static":
+        return None
+    if request.path.startswith("/static/") or request.path == "/favicon.ico":
+        return None
+    user = session.get("user")
+    if not isinstance(user, dict) or not user.get("id"):
+        return redirect("/login")
+    if not web_is_owner(user):
+        return ("Mbot Web is temporarily restricted to the Web owner.", 403)
+    return None
+
  
 VIDEOSLOT_ASSET_KEYS = (
     "scene_bg.webp",

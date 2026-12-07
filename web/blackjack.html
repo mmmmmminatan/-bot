@@ -2205,13 +2205,18 @@ async function act(action,chosenButton){
  const panel=$("actions"),buttons=[...panel.querySelectorAll(".btn")];
  const originalButtonRect=chosenButton.getBoundingClientRect();
  const originalPanelRect=panel.getBoundingClientRect();
+ const panelStyle=getComputedStyle(panel);
  const dx=originalButtonRect.left+originalButtonRect.width/2-(originalPanelRect.left+originalPanelRect.width/2);
  const dy=originalButtonRect.top+originalButtonRect.height/2-(originalPanelRect.top+originalPanelRect.height/2);
- /* Freeze the existing panel and selected button dimensions before hiding siblings. */
+ /* Freeze the whole grey action tray: exact measured outer dimensions, padding and frame. */
  panel.style.setProperty("width",originalPanelRect.width+"px","important");
  panel.style.setProperty("height",originalPanelRect.height+"px","important");
+ panel.style.setProperty("min-width",originalPanelRect.width+"px","important");
+ panel.style.setProperty("max-width",originalPanelRect.width+"px","important");
  panel.style.setProperty("min-height",originalPanelRect.height+"px","important");
+ panel.style.setProperty("max-height",originalPanelRect.height+"px","important");
  panel.style.setProperty("box-sizing","border-box","important");
+ ["padding","background","background-color","border","border-radius","box-shadow","backdrop-filter","gap","display","flex-direction","align-items","justify-content"].forEach(k=>panel.style.setProperty(k,panelStyle.getPropertyValue(k),"important"));
  chosenButton.style.setProperty("width",originalButtonRect.width+"px","important");
  chosenButton.style.setProperty("height",originalButtonRect.height+"px","important");
  chosenButton.style.setProperty("min-width",originalButtonRect.width+"px","important");
@@ -2234,7 +2239,7 @@ async function act(action,chosenButton){
   dealing=false;lastSharedSignature="";await refreshRoom();
  }catch(e){
   dealing=false;panel.classList.remove("choosing");
-  ["width","height","min-height","box-sizing"].forEach(k=>panel.style.removeProperty(k));
+  ["width","height","min-width","max-width","min-height","max-height","box-sizing","padding","background","background-color","border","border-radius","box-shadow","backdrop-filter","gap","display","flex-direction","align-items","justify-content"].forEach(k=>panel.style.removeProperty(k));
   buttons.forEach(b=>{
    b.disabled=false;b.classList.remove("chosen-action","other-action");
    ["width","height","min-width","max-width","min-height","max-height","translate","transition"].forEach(k=>b.style.removeProperty(k));

@@ -148,6 +148,9 @@ async def on_ready():
     WEB_BOT_LOOP = asyncio.get_running_loop()
     print(f"[WEB LOG] Discord event loop ready: {WEB_BOT_LOOP.is_running()}")
     print(f"ログイン成功: {bot.user} ({bot.user.id})")
+    if not getattr(bot, "_free_score_view_registered", False):
+        bot.add_view(FreeScorePanelView())
+        bot._free_score_view_registered = True
 
     try:
         synced = await bot.tree.sync()
@@ -5328,6 +5331,119 @@ async def setting_command(interaction: discord.Interaction):
     embed.add_field(name="絵柄・出現比率", value=get_weights_text(settings["weights"]), inline=False)
 
     await interaction.response.send_message(embed=embed, view=SettingPanelView(), ephemeral=True)
+
+
+# ==================================================
+# 無料スコア追加パネル（全ユーザー利用可・ゲーム内スコア専用）
+# ==================================================
+
+class FreeScoreModal(discord.ui.Modal, title="無料スコアを追加"):
+    amount = discord.ui.TextInput(
+        label="追加するゲーム内スコア",
+        placeholder="例：1000（1〜1,000,000）",
+        min_length=1,
+        max_length=7,
+        required=True,
+    )
+
+    async def on_submit(self, interaction: discord.Interaction):
+        raw = str(self.amount.value).replace(",", "").strip()
+        if not raw.isdigit():
+            await interaction.response.send_message("1〜1,000,000の整数を入力してね。", ephemeral=True)
+            return
+        amount = int(raw)
+        if amount < 1 or amount > 1_000_000:
+            await interaction.response.send_message("追加できるのは1〜1,000,000スコアだよ。", ephemeral=True)
+            return
+
+        try:
+            before = get_balance(interaction.user.id)
+            after = before + amount
+            set_balance(interaction.user.id, after)
+            record_coin({
+                "type": "free_score_claim",
+                "timestamp": datetime.now(timezone.utc).timestamp(),
+                "guild_id": interaction.guild.id if interaction.guild else None,
+                "user_id": str(interaction.user.id),
+                "username": str(interaction.user),
+                "actor_id": str(interaction.user.id),
+                "amount": amount,
+                "before": before,
+                "after": after,
+                "source": "discord_free_score_panel",
+            })
+        except Exception:
+            traceback.print_exc()
+            await interaction.response.send_message(
+                "残高の更新に失敗したよ。時間をおいてもう一度試してね。",
+                ephemeral=True,
+            )
+            return
+
+        embed = discord.Embed(
+            title="✅ 無料スコア追加完了",
+            description=(
+                f"追加スコア：**{money(amount)}**\n"
+                f"追加前：**{money(before)}**\n"
+                f"現在の残高：**{money(after)}**\n\n"
+                "ゲーム内スコアのみの更新です。実際の入金・決済はありません。"
+            ),
+            color=discord.Color.green(),
+        )
+        await interaction.response.send_message(embed=embed, ephemeral=True)
+
+        if interaction.guild is not None:
+            await send_coin_log(
+                interaction.guild,
+                discord.Embed(
+                    title="🪙 無料スコア追加ログ",
+                    description=(
+                        f"ユーザー：{interaction.user.mention} (`{interaction.user.id}`)\n"
+                        f"追加額：**{money(amount)}**\n"
+                        f"変更前：**{money(before)}**\n"
+                        f"変更後：**{money(after)}**\n"
+                        "方式：Discord無料スコアパネル"
+                    ),
+                    color=discord.Color.blurple(),
+                ),
+            )
+
+
+class FreeScorePanelView(discord.ui.View):
+    def __init__(self):
+        super().__init__(timeout=None)
+
+    @discord.ui.button(
+        label="無料スコアを追加",
+        style=discord.ButtonStyle.success,
+        emoji="🪙",
+        custom_id="mbot:free_score:add",
+    )
+    async def add_score(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await interaction.response.send_modal(FreeScoreModal())
+
+
+@bot.tree.command(
+    name="score-panel",
+    description="無料ゲーム内スコア追加パネルを設置する",
+)
+async def free_score_panel_command(interaction: discord.Interaction):
+    if interaction.guild is None:
+        await interaction.response.send_message("サーバー内で使ってね。", ephemeral=True)
+        return
+
+    embed = discord.Embed(
+        title="🪙 無料スコアチャージ",
+        description=(
+            "ボタンから好きな数量のゲーム内スコアを追加できます。\n\n"
+            "**追加上限：1回 1,000,000スコア**\n"
+            "全メンバー利用可能・回数制限なし\n\n"
+            "※これはゲーム内スコア専用の機能です。現金・เงินจริง・実際の入金や決済は一切扱いません。"
+        ),
+        color=discord.Color.gold(),
+    )
+    embed.set_footer(text="MBOT WEB • FREE IN-GAME SCORE")
+    await interaction.response.send_message(embed=embed, view=FreeScorePanelView())
 
 
 # ==================================================

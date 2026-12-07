@@ -1459,6 +1459,29 @@ body .table #actions.table-actions.choosing .btn.other-action{
 }
 body .table #actions.table-actions.choosing .turn-timer{display:none!important}
 </style>
+
+<style id="mbot-bj-selected-chip-move-above-bet-zone">
+/* Normal table state: move the active-chip control above BET SPACE, never over its yellow base. */
+body .table:not(:has(#chipPicker.open)) #selectedChip{
+ position:absolute!important;
+ left:50%!important;right:auto!important;
+ top:76%!important;bottom:auto!important;
+ transform:translate(-50%,-50%)!important;
+ width:92px!important;height:92px!important;
+ min-width:92px!important;min-height:92px!important;
+ max-width:92px!important;max-height:92px!important;
+ border-radius:50%!important;
+ background:radial-gradient(circle,#30343b 0%,#111419 72%)!important;
+ z-index:9!important;
+ margin:0!important;box-sizing:border-box!important;
+}
+body .table:not(:has(#chipPicker.open)) #selectedChip .chip-icon{
+ width:62px!important;height:62px!important
+}
+body .table:not(:has(#chipPicker.open)) #selectedChip b{
+ font-size:13px!important;line-height:1!important
+}
+</style>
 </head>
 <body><div class="shell"><header><div class="brand">MBOT WEB</div><div style="display:flex;gap:8px;align-items:center"><button type="button" class="bj-settings-trigger" id="bjSettingsOpen">⚙ BJ設定</button><a class="back" href="/">← ホーム</a></div></header><div class="bj-currency-row"><div class="bj-currency-picker" id="bjCurrencyPicker" aria-label="使用する通貨"><span class="bj-currency-label">CURRENCY</span><button type="button" class="bj-currency-option active" data-currency="$">$ SCORE</button><button type="button" class="bj-currency-option" data-currency="OWO">OWO</button></div></div><main><h1>♠ BLACKJACK</h1><div class="sub">21を目指すカードゲーム · 共有ゲーム内スコアを使用</div>
 

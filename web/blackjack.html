@@ -610,6 +610,68 @@ body{position:fixed;inset:0;min-height:100svh;touch-action:manipulation}
  .table .chip-picker-panel .chip-choice[data-value="1000"]{left:75%!important;top:38%!important}
  .table .chip-picker-panel .chip-choice[data-value="10000"]{left:86%!important;top:58%!important}
 }
+</style><style id="bj-chip-selector-reference-layout">
+/* Rainbet-inspired bottom semicircle selector */
+.table .chip-picker,.table .chip-picker.open{
+ position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;height:100dvh!important;
+ display:none!important;align-items:flex-end!important;justify-content:center!important;
+ padding:0!important;margin:0!important;overflow:hidden!important;
+ background:rgba(0,0,0,.60)!important;backdrop-filter:blur(7px)!important;-webkit-backdrop-filter:blur(7px)!important;
+ z-index:99999!important;
+}
+.table .chip-picker.open{display:flex!important}
+.table .chip-picker-panel{
+ position:relative!important;flex:0 0 auto!important;width:min(100vw,700px)!important;
+ height:min(570px,72vh)!important;min-height:430px!important;max-height:570px!important;
+ margin:0!important;padding:0!important;overflow:visible!important;aspect-ratio:auto!important;
+ border-radius:50% 50% 0 0 / 34% 34% 0 0!important;
+ background:rgba(9,12,17,.90)!important;border:1px solid rgba(220,225,235,.38)!important;border-bottom:0!important;
+ box-shadow:0 -8px 40px #0009,inset 0 1px 0 #ffffff24!important;
+ backdrop-filter:blur(12px)!important;-webkit-backdrop-filter:blur(12px)!important;
+}
+.table .chip-picker-panel .chip-choice{
+ position:absolute!important;left:50%!important;top:50%!important;
+ width:clamp(54px,12vw,76px)!important;height:clamp(54px,12vw,76px)!important;
+ margin:0!important;transform:translate(-50%,-50%)!important;
+ display:flex!important;align-items:center!important;justify-content:center!important;z-index:4!important;
+}
+.table .chip-picker-panel .chip-choice .chip-icon{width:82%!important;height:82%!important}
+.table .chip-picker-panel .chip-choice[data-value="5"]{left:14%!important;top:62%!important}
+.table .chip-picker-panel .chip-choice[data-value="10"]{left:20%!important;top:43%!important}
+.table .chip-picker-panel .chip-choice[data-value="25"]{left:34%!important;top:27%!important}
+.table .chip-picker-panel .chip-choice[data-value="50"]{left:46%!important;top:18%!important}
+.table .chip-picker-panel .chip-choice[data-value="100"]{left:58%!important;top:18%!important}
+.table .chip-picker-panel .chip-choice[data-value="250"]{left:72%!important;top:27%!important}
+.table .chip-picker-panel .chip-choice[data-value="500"]{left:84%!important;top:43%!important}
+.table .chip-picker-panel .chip-choice[data-value="1000"]{left:90%!important;top:62%!important}
+.table .chip-picker-panel .chip-choice[data-value="10000"]{left:50%!important;top:76%!important}
+.table .chip-picker-panel .chip-choice.selected{z-index:7!important;transform:translate(-50%,-50%) scale(1.08)!important}
+.table .chip-picker-panel .chip-close{position:absolute!important;right:8%!important;top:8%!important;z-index:15!important;font-size:28px!important}
+.table .chip-picker-panel .picker-selected{display:none!important}
+.table #selectedChipReadout{display:none!important}
+.table:has(.chip-picker.open) #selectedChip{
+ position:fixed!important;left:50%!important;bottom:calc(env(safe-area-inset-bottom,0px) + 145px)!important;top:auto!important;
+ transform:translateX(-50%)!important;width:clamp(112px,24vw,154px)!important;height:clamp(112px,24vw,154px)!important;
+ border:5px solid var(--chip-color,#343a40)!important;border-radius:50%!important;
+ background:radial-gradient(circle,#30343b,#080a0d 72%)!important;
+ box-shadow:0 0 0 8px #ffffff12,0 0 28px color-mix(in srgb,var(--chip-color,#343a40) 48%,transparent)!important;
+}
+.table:has(.chip-picker.open) #selectedChip .chip-icon{width:78%!important;height:78%!important}
+.table:has(.chip-picker.open) #selectedChip b{font-size:clamp(23px,6vw,34px)!important}
+@media(max-width:600px){
+ .table .chip-picker-panel{width:100vw!important;height:min(560px,66vh)!important;min-height:420px!important;border-radius:50% 50% 0 0 / 28% 28% 0 0!important}
+ .table .chip-picker-panel .chip-choice{width:clamp(52px,14vw,66px)!important;height:clamp(52px,14vw,66px)!important}
+ .table .chip-picker-panel .chip-choice[data-value="5"]{left:14%!important;top:61%!important}
+ .table .chip-picker-panel .chip-choice[data-value="10"]{left:20%!important;top:43%!important}
+ .table .chip-picker-panel .chip-choice[data-value="25"]{left:34%!important;top:27%!important}
+ .table .chip-picker-panel .chip-choice[data-value="50"]{left:46%!important;top:18%!important}
+ .table .chip-picker-panel .chip-choice[data-value="100"]{left:58%!important;top:18%!important}
+ .table .chip-picker-panel .chip-choice[data-value="250"]{left:72%!important;top:27%!important}
+ .table .chip-picker-panel .chip-choice[data-value="500"]{left:84%!important;top:43%!important}
+ .table .chip-picker-panel .chip-choice[data-value="1000"]{left:90%!important;top:61%!important}
+ .table .chip-picker-panel .chip-choice[data-value="10000"]{left:50%!important;top:75%!important}
+ .table:has(.chip-picker.open) #selectedChip{bottom:calc(env(safe-area-inset-bottom,0px) + 132px)!important}
+}
 </style></head>
 <body><div class="shell"><header><div class="brand">MBOT WEB</div><div style="display:flex;gap:8px;align-items:center"><button type="button" class="bj-settings-trigger" id="bjSettingsOpen">⚙ BJ設定</button><a class="back" href="/">← ホーム</a></div></header><main><h1>♠ BLACKJACK</h1><div class="sub">21を目指すカードゲーム · 共有ゲーム内スコアを使用</div>
 <div class="wallet"><span>残高 $<b id="balance">---</b></span><span>今回のBET <b id="betDisplay">---</b></span></div>
@@ -721,8 +783,8 @@ async function leaveRoom(){
 
 function initChips(){
  const vipTable=tableId.startsWith("high-");
- const vals=[5,10,50,100,500,1000,...(vipTable?[10000]:[])];
- const colors=["#cbd5e1","#ff304f","#168bff","#ffd21f","#d52bff","#00ff9d","#ff8a24"];
+ const vals=[5,10,25,50,100,250,500,1000,...(vipTable?[10000]:[])];
+ const colors=["#e52b35","#f26a21","#a72ce8","#19a94b","#343a40","#287be8","#dc278f","#ed941c","#ff8a24"];
  const label=v=>v===1000?"1k":v===10000?"10k":String(v);
  $("chipPickerPanel").insertAdjacentHTML("beforeend",vals.map((v,i)=>'<button type="button" class="chip-choice" data-value="'+v+'" style="--chip-color:'+colors[i]+'">'+chipSVG()+'<span>'+label(v)+'</span></button>').join("")+'<div class="picker-selected"><span>選択中</span><strong id="pickerSelectedValue">10</strong></div>');
  document.querySelectorAll(".chip-choice").forEach(b=>b.addEventListener("click",e=>{

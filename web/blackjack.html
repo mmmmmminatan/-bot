@@ -800,9 +800,13 @@ const tableMax={ "beginner-1":100,"beginner-2":250,"beginner-3":500,"standard-1"
 async function api(url,options={}){const r=await fetch(url,{credentials:"same-origin",...options});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.message||d.error||"通信エラー");return d}
 function chipSVG(cls="chip-icon"){return '<svg class="'+cls+'" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="47" fill="currentColor"/><circle cx="50" cy="50" r="32" fill="#fff"/><circle cx="50" cy="50" r="27" fill="currentColor"/><circle cx="50" cy="50" r="23" fill="#fff"/><g fill="#fff"><path d="M42 4H58L55 17H45Z"/><path d="M42 96H58L55 83H45Z"/><path d="M4 42V58L17 55V45Z"/><path d="M96 42V58L83 55V45Z"/><path d="M15 15L27 27L18 36L8 25Z"/><path d="M85 15L73 27L82 36L92 25Z"/><path d="M15 85L27 73L18 64L8 75Z"/><path d="M85 85L73 73L82 64L92 75Z"/></g></svg>'}
 
-let roomPollHandle=null,roomJoined=false,lastSharedSignature="";
+let roomPollHandle=null,roomJoined=false,lastSharedSignature="",roomPhase="waiting",lastRoomRoundId=null;
 function paintRoom(room){
- if(room.phase==="waiting")betSubmitted=false;
+ roomPhase=room.phase||"waiting";
+ const incomingRoundId=Number(room.round_id||0);
+ if(lastRoomRoundId!==null&&incomingRoundId!==lastRoomRoundId)betSubmitted=false;
+ lastRoomRoundId=incomingRoundId;
+ if(roomPhase==="waiting"||roomPhase==="finished")betSubmitted=false;
  $("roomCount").textContent=(room.seat_count||0)+" / 5";
  $("roomMessage").textContent=room.my_seat?"SEAT "+room.my_seat+" 確保済み":(room.queue_count?"次ラウンド待機":"参加待ち");
  $("roomJoin").textContent=room.my_seat?"席を確保済み":"PLAY / 席を確保";
@@ -910,7 +914,7 @@ function initChips(){
  }));
  document.querySelector('.chip-choice[data-value="10"]')?.classList.add("selected");
  $("selectedChipGraphic").innerHTML=chipSVG();$("selectedChip").style.setProperty("--chip-color",colors[1]);
- $("selectedChip").addEventListener("click",()=>{if(current?.phase!=="playing"){$("chipPicker").hidden=false;$("chipPicker").classList.add("open")}});
+ $("selectedChip").addEventListener("click",()=>{if(roomPhase!=="playing"&&!betSubmitted){$("chipPicker").hidden=false;$("chipPicker").classList.add("open")}});
  $("chipClose").addEventListener("click",()=>{$("chipPicker").classList.remove("open");$("chipPicker").hidden=true});
  updateBetUI();
 }

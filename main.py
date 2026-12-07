@@ -1568,10 +1568,18 @@ async def send_win_log(guild, user, game, profit, payout, bet=None, details=""):
             print(f"[WIN LOG ERROR] Cannot fetch configured channel: {channel_id}")
             traceback.print_exc()
             return
-    # 小さな1行ログ。勝利時の純利益だけを送る。
+    # コンパクトな緑色Embed。勝利時の純利益だけを表示する。
     win_emoji = "<:emoji_38:1579605247867752558>"
     try:
-        await channel.send(f"{game}　+{int(profit):,}{win_emoji}")
+        embed = discord.Embed(
+            description=f"**{game}**　+{int(profit):,}{win_emoji}",
+            color=discord.Color.green(),
+        )
+        embed.set_author(
+            name=str(user),
+            icon_url=user.display_avatar.url if getattr(user, "display_avatar", None) else None,
+        )
+        await channel.send(embed=embed)
         print(f"[WIN LOG] sent game={game} channel={channel_id} user={user.id}")
     except Exception:
         print("[WIN LOG SEND ERROR]")
@@ -1596,7 +1604,8 @@ def send_web_coin_log_sync(user, game, event, change, before, after, details="")
         "JPC払い出し", "JPC配当", "JPC WIN", "払い戻し",
         "ゲーム精算・払い戻し",
     }
-    is_win = str(event) in win_events and change > 0
+    # 終了イベントかつBET差引後の純増がプラスのときだけWinner Logへ送る。
+    is_win = str(event).strip() in win_events and change > 0
     channel_id = get_win_log_channel_id() if is_win else LOG_CHANNEL_ID
 
     try:
@@ -1620,7 +1629,13 @@ def send_web_coin_log_sync(user, game, event, change, before, after, details="")
 
         if is_win:
             win_emoji = "<:owo:416043450337853441>" if currency == "OWO" else "<:emoji_38:1579605247867752558>"
-            payload_data = {"content": f"{game}　+{change:,}{win_emoji}"}
+            payload_data = {
+                "embeds": [{
+                    "description": f"**{game}**　+{change:,}{win_emoji}",
+                    "color": 0x2ECC71,
+                    "author": {"name": str(user.get("username") or user_id)},
+                }]
+            }
         else:
             payload_data = {
                 "embeds": [{
@@ -1646,9 +1661,10 @@ def send_web_coin_log_sync(user, game, event, change, before, after, details="")
             method="POST",
         )
         with urlopen(send_req, timeout=10) as response:
-            response.read()
+            response_body = response.read().decode("utf-8", errors="replace")
+            discord_message = json.loads(response_body) if response_body else {}
         destination = "Casino Win Log" if is_win else "Mbot logs"
-        print(f"[WEB GAME LOG] sent destination={destination} game={game} event={event} channel={channel_id} user={user_id}")
+        print(f"[WEB GAME LOG] sent destination={destination} game={game} event={event} channel={channel_id} message={discord_message.get('id')} user={user_id}")
     except HTTPError as exc:
         print(f"[WEB COIN LOG HTTP ERROR] status={exc.code} body={exc.read().decode('utf-8', errors='replace')[:1000]}")
     except Exception:

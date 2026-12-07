@@ -6332,15 +6332,24 @@ def web_hl_deck():
     random.shuffle(cards)
     return cards
 
-def web_hl_balance(cursor, uid):
-    cursor.execute("SELECT payload ->> %s FROM bot_json_data WHERE data_key=%s FOR UPDATE",
-                   (str(uid), str(BALANCES_FILE)))
-    row=cursor.fetchone()
+def web_hl_balance(cursor, uid, currency="$"):
+    if currency == "OWO":
+        cursor.execute("INSERT INTO web_owo_balances (user_id, balance) VALUES (%s, 0) ON CONFLICT (user_id) DO NOTHING", (str(uid),))
+        cursor.execute("SELECT balance FROM web_owo_balances WHERE user_id=%s FOR UPDATE", (str(uid),))
+        row=cursor.fetchone()
+    else:
+        cursor.execute("SELECT payload ->> %s FROM bot_json_data WHERE data_key=%s FOR UPDATE",
+                       (str(uid), str(BALANCES_FILE)))
+        row=cursor.fetchone()
     return int(row[0]) if row and row[0] is not None else 0
 
-def web_hl_set_balance(cursor, uid, value):
-    cursor.execute("UPDATE bot_json_data SET payload=jsonb_set(payload,ARRAY[%s]::text[],to_jsonb(%s::bigint),true),updated_at=NOW() WHERE data_key=%s",
-                   (str(uid),int(value),str(BALANCES_FILE)))
+def web_hl_set_balance(cursor, uid, value, currency="$"):
+    if currency == "OWO":
+        cursor.execute("UPDATE web_owo_balances SET balance=%s, updated_at=NOW() WHERE user_id=%s",
+                       (int(value), str(uid)))
+    else:
+        cursor.execute("UPDATE bot_json_data SET payload=jsonb_set(payload,ARRAY[%s]::text[],to_jsonb(%s::bigint),true),updated_at=NOW() WHERE data_key=%s",
+                       (str(uid),int(value),str(BALANCES_FILE)))
 
 def web_hl_public(state, balance):
     return {"ok":True,"state":state,"balance":int(balance)}
@@ -6356,11 +6365,11 @@ def web_api_highlow_state():
                 cursor.execute("CREATE TABLE IF NOT EXISTS web_highlow_games (user_id TEXT PRIMARY KEY,state JSONB NOT NULL,updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())")
                 cursor.execute("SELECT state FROM web_highlow_games WHERE user_id=%s",(str(user["id"]),))
                 row=cursor.fetchone()
-                cursor.execute("SELECT payload ->> %s FROM bot_json_data WHERE data_key=%s",
-                               (str(user["id"]),str(BALANCES_FILE)))
-                balrow=cursor.fetchone()
-                balance=int(balrow[0]) if balrow and balrow[0] is not None else 0
-        return jsonify(web_hl_public(row[0] if row else None,balance))
+                game_state=row[0] if row else None
+                currency=(game_state or {}).get("currency") or request.args.get("currency","$")
+                if currency not in ("$","OWO"): currency="$"
+                balance=web_hl_balance(cursor,str(user["id"]),currency)
+        return jsonify(web_hl_public(game_state,balance))
     except Exception:
         app.logger.exception("HIGHLOW state failed")
         return jsonify({"error":"highlow_unavailable"}),503
@@ -6376,6 +6385,9 @@ def web_api_highlow_start():
     payload=request.get_json(silent=True) or {}
     bet=payload.get("bet")
     mode=str(payload.get("mode","normal")).lower()
+    currency=str(payload.get("currency","$")).upper()
+    if currency not in ("$","OWO"):
+        return jsonify({"error":"invalid_currency","message":"通貨を選択してね。"}),400
     if mode not in ("normal","no_same"):
         return jsonify({"error":"invalid_mode"}),400
     if isinstance(bet,bool) or not isinstance(bet,int) or bet<5 or bet>1000000:
@@ -6390,13 +6402,13 @@ def web_api_highlow_start():
                 old=cursor.fetchone()[0]
                 if old and not old.get("finished"):
                     return jsonify({"error":"game_active","message":"進行中のゲームがあるよ。"}),409
-                before=web_hl_balance(cursor,uid)
+                before=web_hl_balance(cursor,uid,currency)
                 if before<bet:
                     return jsonify({"error":"insufficient_score","message":"スコアが足りないよ。"}),400
-                web_hl_set_balance(cursor,uid,before-bet)
+                web_hl_set_balance(cursor,uid,before-bet,currency)
                 deck=web_hl_deck()
                 current=deck.pop(); nxt=deck.pop(); right=deck.pop()
-                state={"bet":bet,"mode":mode,"prize":bet,"streak":0,"current":current,"next":nxt,"right":right,
+                state={"bet":bet,"mode":mode,"currency":currency,"prize":bet,"streak":0,"current":current,"next":nxt,"right":right,
                        "deck":deck,"history":[],"finished":False,"payout":0,
                        "last_result":"スタート！ "+("HIGH / LOW を選んでね。" if mode=="no_same" else "HIGH / LOW / SAME を選んでね。")}
                 cursor.execute("UPDATE web_highlow_games SET state=%s::jsonb,updated_at=NOW() WHERE user_id=%s",
@@ -6429,12 +6441,13 @@ def web_api_highlow_action():
                 state=row[0]
                 if not state or state.get("finished"):
                     return jsonify({"error":"game_finished"}),409
-                before=web_hl_balance(cursor,uid)
+                currency=state.get("currency","$")
+                before=web_hl_balance(cursor,uid,currency)
                 bet=int(state["bet"]); event=action.upper()
                 state["last_won"]=0
                 if action=="fin":
                     payout=int(state.get("prize",bet))
-                    web_hl_set_balance(cursor,uid,before+payout)
+                    web_hl_set_balance(cursor,uid,before+payout,currency)
                     state.update({"finished":True,"payout":payout,"last_won":payout,"last_result":"FIN：スコアを確定したよ。"})
                 else:
                     current=state["current"]; nxt=state["next"]; right=state.get("right")
@@ -6450,7 +6463,7 @@ def web_api_highlow_action():
                         if right is None:
                             # 引き直し用カードが尽きた場合は、現在の獲得スコアを確定する。
                             payout=int(state.get("prize",bet))
-                            web_hl_set_balance(cursor,uid,before+payout)
+                            web_hl_set_balance(cursor,uid,before+payout,currency)
                             state.update({"finished":True,"payout":payout,"last_won":payout,
                                           "last_result":"引き直しカード終了！スコアを確定したよ。"})
                             event="山札終了"
@@ -6472,7 +6485,7 @@ def web_api_highlow_action():
                                 combo_bonus=min(2.00,(int(state.get("streak",0))//3)*0.25)
                                 same_multiplier=round(10.0+combo_bonus,2)
                                 payout=int(bet*same_multiplier)
-                                web_hl_set_balance(cursor,uid,before+payout)
+                                web_hl_set_balance(cursor,uid,before+payout,currency)
                                 state.update({"finished":True,"payout":payout,"prize":payout,"last_won":payout,
                                               "last_result":"SAME成功！"+format(same_multiplier,".2f")+"倍スコア確定！（COMBO +"+format(combo_bonus,".2f")+"x）"})
                                 event="SAME成功"
@@ -6506,7 +6519,7 @@ def web_api_highlow_action():
                         deck=state.get("deck",[])
                         if not deck:
                             payout=int(state.get("prize",bet))
-                            web_hl_set_balance(cursor,uid,before+payout)
+                            web_hl_set_balance(cursor,uid,before+payout,currency)
                             state.update({"finished":True,"payout":payout,"last_won":payout,"last_result":"山札終了！スコアを確定したよ。"})
                         else:
                             state["right"]=deck.pop()

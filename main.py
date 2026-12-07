@@ -1170,6 +1170,13 @@ bot = commands.Bot(
 
 @bot.event
 async def on_ready():
+    if not bot.get_cog("OwoDeposit"):
+        try:
+            await bot.load_extension("owo_deposit")
+            print("OWO score panel extension loaded")
+        except Exception:
+            print("[OWO EXTENSION LOAD ERROR]")
+            traceback.print_exc()
     print(f"ログイン成功: {bot.user} ({bot.user.id})")
     print(f"固定ログチャンネルID: {LOG_CHANNEL_ID}")
     print(f"オーナー専用ID: {OWNER_USER_ID}")

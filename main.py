@@ -7156,15 +7156,16 @@ def bj_room_ensure(cursor, table_id):
 
 def bj_room_finish_turn(state):
     seats = state["seats"]
-    p = seats[state["turn_index"]]
-    while p["active_hand"] < len(p["hands"]) and p["hand_done"][p["active_hand"]]:
-        p["active_hand"] += 1
-    if p["active_hand"] >= len(p["hands"]):
-        p["status"] = "done"
+    if state.get("turn_index", 0) < len(seats):
+        p = seats[state["turn_index"]]
+        while p["active_hand"] < len(p["hands"]) and p["hand_done"][p["active_hand"]]:
+            p["active_hand"] += 1
+        if p["active_hand"] >= len(p["hands"]):
+            p["status"] = "done"
+            state["turn_index"] += 1
+    while state.get("turn_index", 0) < len(seats) and seats[state["turn_index"]].get("status") == "done":
         state["turn_index"] += 1
-    while state["turn_index"] < len(seats) and seats[state["turn_index"]].get("status") == "done":
-        state["turn_index"] += 1
-    if state["turn_index"] >= len(seats):
+    if state.get("turn_index", 0) >= len(seats):
         while web_bj_value(state["dealer"]) < 17:
             state["dealer"].append(web_bj_draw(state["deck"]))
         dealer_total = web_bj_value(state["dealer"])
@@ -7174,14 +7175,21 @@ def bj_room_finish_turn(state):
             outcomes = []
             for hand, bet in zip(p["hands"], p["hand_bets"]):
                 total = web_bj_value(hand)
-                outcome = "lose" if total > 21 or (dealer_total <= 21 and total < dealer_total) else ("push" if total == dealer_total else "win")
-                amount = 0 if outcome == "lose" else (bet if outcome == "push" else bet * 2)
+                natural = len(hand) == 2 and total == 21
+                if total > 21 or (dealer_total <= 21 and total < dealer_total):
+                    outcome, amount = "lose", 0
+                elif total == dealer_total:
+                    outcome, amount = "push", bet
+                elif natural and not (len(state["dealer"]) == 2 and dealer_total == 21):
+                    outcome, amount = "blackjack", bet * 5 // 2
+                else:
+                    outcome, amount = "win", bet * 2
                 payout += amount
                 outcomes.append({"outcome": outcome, "bet": bet, "payout": amount, "total": total})
             p["payout"] = payout
             p["result"] = outcomes
             p["status"] = "finished"
-            results.append({"name":p["name"],"outcomes":outcomes,"payout":payout})
+            results.append({"name": p["name"], "outcomes": outcomes, "payout": payout})
         state["phase"] = "finished"
         state["deadline"] = None
         state["results"] = results
@@ -7379,6 +7387,7 @@ def web_api_blackjack_room_action():
                     if bal<extra: return jsonify({"error":"insufficient_score","message":"追加スコアが足りないよ。"}),400
                     bj_room_set_balance(cursor,uid,bal-extra)
                     p["_balance_for_action"]=bal-extra
+                    p["balance"]=bal-extra
                 try:
                     bj_room_apply_action(state,p,action)
                 except ValueError as exc:

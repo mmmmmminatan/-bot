@@ -6091,7 +6091,11 @@ def web_api_highlow_start():
     csrf=session.get("web_csrf_token"); supplied=request.headers.get("X-CSRF-Token","")
     if not csrf or not supplied or not secrets.compare_digest(csrf,supplied):
         return jsonify({"error":"csrf_failed"}),403
-    bet=(request.get_json(silent=True) or {}).get("bet")
+    payload=request.get_json(silent=True) or {}
+    bet=payload.get("bet")
+    mode=str(payload.get("mode","normal")).lower()
+    if mode not in ("normal","no_same"):
+        return jsonify({"error":"invalid_mode"}),400
     if isinstance(bet,bool) or not isinstance(bet,int) or bet<5 or bet>1000000:
         return jsonify({"error":"invalid_bet","message":"BETは5〜1,000,000 scoreで指定してね。"}),400
     uid=str(user["id"])
@@ -6110,9 +6114,9 @@ def web_api_highlow_start():
                 web_hl_set_balance(cursor,uid,before-bet)
                 deck=web_hl_deck()
                 current=deck.pop(); nxt=deck.pop(); right=deck.pop()
-                state={"bet":bet,"prize":bet,"streak":0,"current":current,"next":nxt,"right":right,
+                state={"bet":bet,"mode":mode,"prize":bet,"streak":0,"current":current,"next":nxt,"right":right,
                        "deck":deck,"history":[],"finished":False,"payout":0,
-                       "last_result":"スタート！ HIGH / LOW / SAME を選んでね。"}
+                       "last_result":"スタート！ "+("HIGH / LOW を選んでね。" if mode=="no_same" else "HIGH / LOW / SAME を選んでね。")}
                 cursor.execute("UPDATE web_highlow_games SET state=%s::jsonb,updated_at=NOW() WHERE user_id=%s",
                                (json.dumps(state,ensure_ascii=False),uid))
                 after=before-bet
@@ -6153,45 +6157,63 @@ def web_api_highlow_action():
                 else:
                     current=state["current"]; nxt=state["next"]; right=state.get("right")
                     oldv=int(current["value"]); newv=int(nxt["value"])
-                    state.setdefault("history",[]).append(current)
-                    state["current"]=nxt
-                    state["next"]=right
-                    if current["suit"]=="JOKER" or nxt["suit"]=="JOKER":
-                        state["last_result"]="JOKER：引き分け。スコアはそのまま。"
-                    elif action=="same":
-                        if oldv==newv:
-                            combo_bonus=min(2.00,(int(state.get("streak",0))//3)*0.25)
-                            same_multiplier=round(10.0+combo_bonus,2)
-                            payout=int(bet*same_multiplier)
-                            web_hl_set_balance(cursor,uid,before+payout)
-                            state.update({"finished":True,"payout":payout,"prize":payout,"last_won":payout,
-                                          "last_result":"SAME成功！"+format(same_multiplier,".2f")+"倍スコア確定！（COMBO +"+format(combo_bonus,".2f")+"x）"})
-                            event="SAME成功"
-                        else:
-                            state.update({"finished":True,"payout":0,"last_result":"SAME失敗。ゲーム終了。"})
-                            event="SAME失敗"
+                    is_no_same=state.get("mode")=="no_same"
+                    if action=="same" and is_no_same:
+                        return jsonify({"error":"same_disabled","message":"SAMEなしモードではHIGH / LOWを選んでね。"}),400
+                    tie_redraw=(is_no_same and action in ("high","low")
+                                and current["suit"]!="JOKER" and nxt["suit"]!="JOKER"
+                                and oldv==newv)
+                    if tie_redraw:
+                        # 同じ数字なら現在カードを維持し、次のカードだけ自動で引き直す。
+                        state["last_result"]="同じ数字！自動で引き直し。"
+                        event="SAME引き直し"
+                        deck=state.get("deck",[])
+                        state["next"]=right
+                        state["right"]=deck.pop() if deck else None
+                        state["deck"]=deck
                     else:
-                        if oldv==newv:
-                            correct=False
-                            state.update({"finished":True,"payout":0,"last_result":"同じ数字！HIGH / LOW は負け。"})
-                            event="同数字で敗北"
+                        state.setdefault("history",[]).append(current)
+                        state["current"]=nxt
+                        state["next"]=right
+                        if current["suit"]=="JOKER" or nxt["suit"]=="JOKER":
+                            state["last_result"]="JOKER：引き分け。スコアはそのまま。"
+                        elif action=="same":
+                            if oldv==newv:
+                                combo_bonus=min(2.00,(int(state.get("streak",0))//3)*0.25)
+                                same_multiplier=round(10.0+combo_bonus,2)
+                                payout=int(bet*same_multiplier)
+                                web_hl_set_balance(cursor,uid,before+payout)
+                                state.update({"finished":True,"payout":payout,"prize":payout,"last_won":payout,
+                                              "last_result":"SAME成功！"+format(same_multiplier,".2f")+"倍スコア確定！（COMBO +"+format(combo_bonus,".2f")+"x）"})
+                                event="SAME成功"
+                            else:
+                                state.update({"finished":True,"payout":0,"last_result":"SAME失敗。ゲーム終了。"})
+                                event="SAME失敗"
                         else:
-                            correct=(newv>oldv) if action=="high" else (newv<oldv)
-                            remaining=state.get("deck",[])
-                            eligible=sum(1 for c in remaining+[nxt] if c["suit"]!="JOKER" and ((int(c["value"])>oldv) if action=="high" else (int(c["value"])<oldv)))
-                            total=len(remaining)+1
-                            odds=max(1.05,round(total/max(eligible,1)*0.95,2))
-                            combo_bonus=min(2.00,(int(state.get("streak",0))//3)*0.25)
-                            effective_odds=round(odds+combo_bonus,2)
-                            bonus=max(1,int(bet*(effective_odds-1))) if correct else 0
-                            state["last_result"]=("正解！ +"+format(bonus,",")+" score（"+str(effective_odds)+"x / COMBO +"+format(combo_bonus,".2f")+"x）") if correct else "不正解！ゲーム終了。"
-                        if correct:
-                            state["last_won"]=bonus
-                            state["streak"]=int(state.get("streak",0))+1
-                            state["prize"]=int(state.get("prize",bet))+bonus
-                        else:
-                            state.update({"finished":True,"payout":0})
-                    if not state.get("finished"):
+                            if oldv==newv:
+                                correct=False
+                                state.update({"finished":True,"payout":0,"last_result":"同じ数字！HIGH / LOW は負け。"})
+                                event="同数字で敗北"
+                            else:
+                                correct=(newv>oldv) if action=="high" else (newv<oldv)
+                                remaining=state.get("deck",[])
+                                eligible=sum(1 for c in remaining+[nxt] if c["suit"]!="JOKER" and ((int(c["value"])>oldv) if action=="high" else (int(c["value"])<oldv)))
+                                total=len(remaining)+1
+                                odds=max(1.05,round(total/max(eligible,1)*0.95,2))
+                                combo_bonus=min(2.00,(int(state.get("streak",0))//3)*0.25)
+                                if is_no_same:
+                                    odds=max(1.05,round(odds*0.8,2))
+                                    combo_bonus=round(combo_bonus*0.8,2)
+                                effective_odds=round(odds+combo_bonus,2)
+                                bonus=max(1,int(bet*(effective_odds-1))) if correct else 0
+                                state["last_result"]=("正解！ +"+format(bonus,",")+" score（"+str(effective_odds)+"x / COMBO +"+format(combo_bonus,".2f")+"x）") if correct else "不正解！ゲーム終了。"
+                            if correct:
+                                state["last_won"]=bonus
+                                state["streak"]=int(state.get("streak",0))+1
+                                state["prize"]=int(state.get("prize",bet))+bonus
+                            else:
+                                state.update({"finished":True,"payout":0})
+                    if not state.get("finished") and not tie_redraw:
                         deck=state.get("deck",[])
                         if not deck:
                             payout=int(state.get("prize",bet))

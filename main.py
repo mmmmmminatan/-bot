@@ -7142,6 +7142,7 @@ BJ_TABLE_LIMITS = {
 }
 BJ_ROOM_MAX_PLAYERS = 5
 BJ_BET_WINDOW_SECONDS = 15
+BJ_SOLO_BET_WINDOW_SECONDS = 5
 BJ_TURN_SECONDS = 15
 
 def bj_room_default(table_id):
@@ -7381,7 +7382,8 @@ def web_api_blackjack_room_bet():
                 if state["phase"] == "waiting":
                     state["phase"]="betting"
                     state["message"]="BET受付中"
-                    state["deadline"]=(datetime.now(timezone.utc)+timedelta(seconds=BJ_BET_WINDOW_SECONDS)).timestamp()
+                    wait_seconds = BJ_SOLO_BET_WINDOW_SECONDS if len(state["seats"]) == 1 else BJ_BET_WINDOW_SECONDS
+                    state["deadline"]=(datetime.now(timezone.utc)+timedelta(seconds=wait_seconds)).timestamp()
                 bal = bj_room_balance(cursor,uid)
                 if bal < bet: return jsonify({"error":"insufficient_score","message":"スコアが足りないよ。"}),400
                 # Replace the user's bet atomically; only deduct once when the round begins.

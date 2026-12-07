@@ -2208,15 +2208,16 @@ async function act(action,chosenButton){
  const dx=originalButtonRect.left+originalButtonRect.width/2-(originalPanelRect.left+originalPanelRect.width/2);
  const dy=originalButtonRect.top+originalButtonRect.height/2-(originalPanelRect.top+originalPanelRect.height/2);
  /* Freeze the existing panel and selected button dimensions before hiding siblings. */
- panel.style.width=originalPanelRect.width+"px";
- panel.style.height=originalPanelRect.height+"px";
- panel.style.boxSizing="border-box";
- chosenButton.style.width=originalButtonRect.width+"px";
- chosenButton.style.height=originalButtonRect.height+"px";
- chosenButton.style.minWidth=originalButtonRect.width+"px";
- chosenButton.style.maxWidth=originalButtonRect.width+"px";
- chosenButton.style.minHeight=originalButtonRect.height+"px";
- chosenButton.style.maxHeight=originalButtonRect.height+"px";
+ panel.style.setProperty("width",originalPanelRect.width+"px","important");
+ panel.style.setProperty("height",originalPanelRect.height+"px","important");
+ panel.style.setProperty("min-height",originalPanelRect.height+"px","important");
+ panel.style.setProperty("box-sizing","border-box","important");
+ chosenButton.style.setProperty("width",originalButtonRect.width+"px","important");
+ chosenButton.style.setProperty("height",originalButtonRect.height+"px","important");
+ chosenButton.style.setProperty("min-width",originalButtonRect.width+"px","important");
+ chosenButton.style.setProperty("max-width",originalButtonRect.width+"px","important");
+ chosenButton.style.setProperty("min-height",originalButtonRect.height+"px","important");
+ chosenButton.style.setProperty("max-height",originalButtonRect.height+"px","important");
  chosenButton.style.translate=dx+"px "+dy+"px";
  panel.classList.add("choosing");
  buttons.forEach(b=>{
@@ -2233,7 +2234,7 @@ async function act(action,chosenButton){
   dealing=false;lastSharedSignature="";await refreshRoom();
  }catch(e){
   dealing=false;panel.classList.remove("choosing");
-  panel.style.removeProperty("width");panel.style.removeProperty("height");panel.style.removeProperty("box-sizing");
+  ["width","height","min-height","box-sizing"].forEach(k=>panel.style.removeProperty(k));
   buttons.forEach(b=>{
    b.disabled=false;b.classList.remove("chosen-action","other-action");
    ["width","height","min-width","max-width","min-height","max-height","translate","transition"].forEach(k=>b.style.removeProperty(k));

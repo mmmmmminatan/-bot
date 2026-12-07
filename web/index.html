@@ -7,7 +7,7 @@
   <title>MBOT WEB</title>
   <style>
     :root{color-scheme:dark;--bg:#09090c;--surface:#151319;--card:#19171e;--text:#f7f5fa;--muted:#96919d;--line:#29252f;--accent:#13ef82;--accent-text:#06150d}
-    *{box-sizing:border-box}
+    *{box-sizing:border-box}\n    [hidden]{display:none!important}
     body{margin:0;min-height:100vh;background:var(--bg);color:var(--text);font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding-bottom:86px}
     .shell{width:min(1120px,calc(100% - 40px));margin:0 auto}
     header{height:86px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);gap:14px}
@@ -94,7 +94,7 @@
     <main>
       <section class="hero">
         <div class="eyebrow">MBOT ROYAL · GAME LOBBY</div>
-        <h1>ようこそ、<span id="username">ゲスト</span>さん。</h1>
+        <h1><span id="welcomePrefix">Welcome, </span><span id="username">Guest</span><span id="welcomeSuffix">!</span></h1>
         <div class="sub" id="welcomeText">Discordアカウントでログインして、ゲームロビーに参加しよう。</div>
         <a class="hero-cta" href="/highlow">PLAY NOW　›</a>
       </section>
@@ -153,29 +153,24 @@
         ja:{themeDark:'☾ ダーク',themeLight:'☀ ライト',login:'Discordでログイン',logout:'ログアウト',welcome:'Welcome, ',guest:'ゲスト',welcomeText:'Discordアカウントでログインすると、あなたのプロフィールと残高を確認できます。',logged:'Discordアカウントでログイン中',accountError:'アカウント情報を読み込めませんでした。',games:'ゲーム一覧',balance:'共有残高',loading:'読み込み中…',unavailable:'取得できません',linked:'Discord連携済み · プレイ可能',required:'Discord連携必須',plinko:'プリンコ',blackjack:'ブラックジャック',highlow:'ハイ＆ロー',poker:'ポーカー',videoslot:'ビデオスロット',roulette:'ルーレット',playPlinko:'プリンコをプレイ',playBlackjack:'ブラックジャックをプレイ',playHighlow:'ハイ＆ローをプレイ',playPoker:'ポーカーをプレイ',playVideoslot:'ビデオスロットをプレイ',playRoulette:'ルーレットをプレイ',owner:'オーナー管理'}
       };
       function applyLanguage(){
-        const t=translations[language];document.documentElement.lang=language;
+        const t=translations[language];
+        document.documentElement.lang=language;
         button.textContent=root.dataset.theme==='dark'?t.themeLight:t.themeDark;
         document.getElementById('loginButton').textContent=t.login;
         document.getElementById('logoutButton').textContent=t.logout;
-        document.getElementById('gamesTitle').textContent=t.games;
         document.getElementById('ownerControl').textContent=t.owner;
-        document.querySelector('.hero h1').childNodes[0].textContent=t.welcome;
-        if(document.querySelector('.hero h1').childNodes[2])document.querySelector('.hero h1').childNodes[2].textContent='!';
-        if(!document.getElementById('accountCard').classList.contains('visible'))document.getElementById('username').textContent=t.guest;
-        document.getElementById('welcomeText').textContent=document.getElementById('accountCard').classList.contains('visible')?t.logged:t.welcomeText;
-        document.querySelector('.balance .muted').textContent=t.balance;
-        const gameCards=[...document.querySelectorAll('.game')];
-        const gameNames=[t.plinko,t.blackjack,t.highlow,t.poker,t.videoslot,t.roulette];
-        const gameLabels=[t.playPlinko,t.playBlackjack,t.playHighlow,t.playPoker,t.playVideoslot,t.playRoulette];
-        gameCards.forEach((card,index)=>{
-          const name=card.querySelector('.game-name');
-          if(name&&gameNames[index])name.textContent=gameNames[index];
-          if(gameLabels[index])card.setAttribute('aria-label',gameLabels[index]);
-        });
+        document.getElementById('welcomePrefix').textContent=language==='ja'?'ようこそ、':'Welcome, ';
+        document.getElementById('welcomeSuffix').textContent=language==='ja'?'さん。':'!';
+        if(!document.getElementById('accountCard').classList.contains('visible')) {
+          document.getElementById('username').textContent=t.guest;
+          document.getElementById('welcomeText').textContent=t.welcomeText;
+        } else {
+          document.getElementById('welcomeText').textContent=t.logged;
+        }
         document.getElementById('plinkoStatus').textContent=document.getElementById('accountCard').classList.contains('visible')?t.linked:t.required;
         if(document.getElementById('balanceValue').textContent==='読み込み中…')document.getElementById('balanceValue').textContent=t.loading;
       }
-      const saved = localStorage.getItem('mbot-theme');
+            const saved = localStorage.getItem('mbot-theme');
       const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
       function applyTheme(theme) {
         root.dataset.theme = theme;
@@ -204,7 +199,7 @@
           }
           document.getElementById('plinkoStatus').textContent = translations[language].linked;
           const displayName = data.user.display_name || data.user.global_name || data.user.username || 'Discord User';
-          document.getElementById('username').textContent = displayName;
+          document.getElementById('username').textContent = displayName;\n          document.getElementById('welcomePrefix').textContent = language==='ja' ? 'ようこそ、' : 'Welcome, ';\n          document.getElementById('welcomeSuffix').textContent = language==='ja' ? 'さん。' : '!';
           document.getElementById('welcomeText').textContent = translations[language].logged;
           document.getElementById('accountName').textContent = displayName;
           document.getElementById('loginButton').hidden = true;
@@ -283,6 +278,9 @@
           const matchesCategory=activeCategory==='all'||card.dataset.category===activeCategory;
           const matchesText=card.textContent.toLocaleLowerCase().includes(q);
           card.hidden=!(matchesCategory&&matchesText);
+        });
+        document.querySelectorAll('.game-category').forEach(section=>{
+          section.hidden=!section.querySelector('.game:not([hidden])');
         });
       }
       gameSearch.addEventListener('input',filterGames);

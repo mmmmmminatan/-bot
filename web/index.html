@@ -179,7 +179,7 @@
       });
       async function loadAccount() {
         try {
-          const response = await fetch('/api/me', {credentials:'same-origin'});
+          const response = await fetch('/api/me', {credentials:'same-origin', cache:'no-store'});
           const data = await response.json();
           if (!data.authenticated) {
             document.getElementById('languageSelect').disabled = true;

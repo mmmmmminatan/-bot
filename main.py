@@ -3032,6 +3032,35 @@ async def mine_command(ctx, bet_text: str, size: int, bomb_count: int):
 
 @bot.command(name="cash", aliases=["balance", "bal", "残高"])
 async def cash_command(ctx, member: discord.Member = None):
+    # 同じDiscordメッセージが複数のBotプロセスに届いても、返信は1回だけにする。
+    # Neonの一意制約で原子的に処理し、プロセス間でも重複を防止する。
+    try:
+        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+            with connection.cursor() as cursor:
+                cursor.execute("""
+                    CREATE TABLE IF NOT EXISTS bot_command_dedupe (
+                        message_id BIGINT PRIMARY KEY,
+                        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                    )
+                """)
+                cursor.execute("""
+                    INSERT INTO bot_command_dedupe (message_id)
+                    VALUES (%s)
+                    ON CONFLICT (message_id) DO NOTHING
+                    RETURNING message_id
+                """, (int(ctx.message.id),))
+                claimed = cursor.fetchone()
+                if not claimed:
+                    return
+                cursor.execute("""
+                    DELETE FROM bot_command_dedupe
+                    WHERE created_at < NOW() - INTERVAL '7 days'
+                """)
+    except Exception:
+        # DB重複防止が使えない場合は既存の残高表示を止めず、エラーを記録する。
+        print("[CASH DEDUPE ERROR] Neon dedupe claim failed")
+        traceback.print_exc()
+
     # Web版で変更された残高を、表示前にNeonから同期する。
     refresh_balances_from_neon()
     member = member or ctx.author

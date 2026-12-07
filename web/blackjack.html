@@ -360,6 +360,37 @@ body{position:fixed;inset:0;min-height:100svh;touch-action:manipulation}
 .table .table-actions.choosing .btn.other-action{display:none!important}
 .table .table-actions.choosing .btn.chosen-action{display:flex!important;left:50%!important;top:50%!important;transform:translate(-50%,-50%) scale(1)!important;margin:0!important;opacity:1!important;filter:none!important}
 .table .table-actions.choosing .turn-timer{display:none!important}
+</style><style id="bj-card-and-bet-layout-reference">
+/* Reference layout: dealer cards high, player's cards below the arc, betting area beneath the hand. */
+@media(max-width:600px){
+ .table #dealerHand{top:3%!important;height:14%!important}
+ .table #dealerCards{justify-content:center!important;align-items:flex-start!important}
+ .table #playerHand{
+  top:38%!important;left:50%!important;right:auto!important;
+  width:min(88%,390px)!important;height:17%!important;
+  transform:translateX(-50%)!important;z-index:5!important;
+ }
+ .table #playerCards{justify-content:center!important;align-items:flex-start!important;gap:0!important}
+ .table #playerCards .card{transform-origin:50% 100%!important}
+ .table #status{top:57%!important;z-index:6!important}
+ .table #betZone{
+  top:72%!important;left:50%!important;
+  width:112px!important;min-width:112px!important;
+  height:88px!important;min-height:88px!important;
+  transform:translate(-50%,-50%)!important;z-index:7!important;
+ }
+ .table #selectedChip{top:86%!important;left:50%!important;transform:translateX(-50%)!important;z-index:8!important}
+ .table .selected-chip-readout{top:calc(86% + 60px)!important}
+ .table .chip-picker{bottom:4%!important;top:auto!important}
+}
+@media(min-width:601px){
+ .table #dealerHand{top:3%!important}
+ .table #playerHand{top:39%!important}
+ .table #status{top:57%!important}
+ .table #betZone{top:72%!important}
+ .table #selectedChip{top:86%!important}
+ .table .selected-chip-readout{top:calc(86% + 70px)!important}
+}
 </style></head>
 <body><div class="shell"><header><div class="brand">MBOT WEB</div><div style="display:flex;gap:8px;align-items:center"><button type="button" class="bj-settings-trigger" id="bjSettingsOpen">⚙ BJ設定</button><a class="back" href="/">← ホーム</a></div></header><main><h1>♠ BLACKJACK</h1><div class="sub">21を目指すカードゲーム · 共有ゲーム内スコアを使用</div>
 <div class="wallet"><span>残高 $<b id="balance">---</b></span><span>今回のBET <b id="betDisplay">---</b></span></div>

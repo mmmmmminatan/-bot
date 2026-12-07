@@ -1613,8 +1613,12 @@ def send_web_coin_log_sync(user, game, event, change, before, after, details="",
         "JPC払い出し", "JPC配当", "JPC WIN", "払い戻し",
         "ゲーム精算・払い戻し",
     }
-    # 終了イベントかつBET差引後の純増がプラスのときだけWinner Logへ送る。
-    is_win = str(event).strip() in win_events and change > 0
+    # 開始・参加費・投入などのイベントを除き、純増がプラスなら全ゲーム共通で勝利扱い。
+    non_win_events = {
+        "START", "開始", "ゲーム開始・参加費", "投入", "ベット", "BET",
+        "LOSS", "LOSE", "敗北", "不当選", "JPC不当選",
+    }
+    is_win = str(event).strip() not in non_win_events and change > 0
     is_big_win = is_win and change >= BIG_WIN_PAYOUT_THRESHOLD
     channel_ids = ([get_win_log_channel_id(), BIG_WIN_LOG_CHANNEL_ID] if is_big_win else ([get_win_log_channel_id()] if is_win else [LOG_CHANNEL_ID]))
 
@@ -9468,6 +9472,18 @@ class BlackjackView(discord.ui.View):
                 )
 
             await channel.send(embed=embed)
+
+            # 勝利時は全ゲーム共通のCasino Win Logにも記録する。
+            if self.final_profit > 0:
+                await send_win_log(
+                    self.ctx.guild,
+                    self.ctx.author,
+                    "BLACKJACK",
+                    self.final_profit,
+                    self.final_returned,
+                    self.bet,
+                    f"結果: {self.final_result}",
+                )
 
         except Exception as e:
 

@@ -6130,10 +6130,11 @@ def web_api_highlow_action():
                     return jsonify({"error":"game_finished"}),409
                 before=web_hl_balance(cursor,uid)
                 bet=int(state["bet"]); event=action.upper()
+                state["last_won"]=0
                 if action=="fin":
                     payout=int(state.get("prize",bet))
                     web_hl_set_balance(cursor,uid,before+payout)
-                    state.update({"finished":True,"payout":payout,"last_result":"FIN：スコアを確定したよ。"})
+                    state.update({"finished":True,"payout":payout,"last_won":payout,"last_result":"FIN：スコアを確定したよ。"})
                 else:
                     current=state["current"]; nxt=state["next"]; right=state.get("right")
                     oldv=int(current["value"]); newv=int(nxt["value"])
@@ -6146,7 +6147,7 @@ def web_api_highlow_action():
                         if oldv==newv:
                             payout=bet*10
                             web_hl_set_balance(cursor,uid,before+payout)
-                            state.update({"finished":True,"payout":payout,"prize":payout,
+                            state.update({"finished":True,"payout":payout,"prize":payout,"last_won":payout,
                                           "last_result":"SAME成功！10倍スコア確定！"})
                             event="SAME成功"
                         else:
@@ -6165,6 +6166,7 @@ def web_api_highlow_action():
                             bonus=max(1,int(bet*(odds-1))) if correct else 0
                             state["last_result"]=("正解！ +"+format(bonus,",")+" score（"+str(odds)+"x）") if correct else "不正解！ゲーム終了。"
                         if correct:
+                            state["last_won"]=bonus
                             state["streak"]=int(state.get("streak",0))+1
                             state["prize"]=int(state.get("prize",bet))+bonus
                         else:
@@ -6174,7 +6176,7 @@ def web_api_highlow_action():
                         if not deck:
                             payout=int(state.get("prize",bet))
                             web_hl_set_balance(cursor,uid,before+payout)
-                            state.update({"finished":True,"payout":payout,"last_result":"山札終了！スコアを確定したよ。"})
+                            state.update({"finished":True,"payout":payout,"last_won":payout,"last_result":"山札終了！スコアを確定したよ。"})
                         else:
                             state["right"]=deck.pop()
                             state["deck"]=deck

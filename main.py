@@ -7240,7 +7240,7 @@ def bj_room_public(state, uid):
         })
     active_deadlines = [float(p.get("action_deadline") or now) for p in seats if p.get("status") == "playing"]
     return {
-        "ok": True, "table_id": state.get("table_id"), "phase": state.get("phase", "waiting"),
+        "ok": True, "table_id": state.get("table_id"), "round_id": int(state.get("round_id", 0)), "phase": state.get("phase", "waiting"),
         "seat_count": len(seats), "seat_limit": BJ_ROOM_MAX_PLAYERS,
         "my_seat": next((i + 1 for i,p in enumerate(seats) if p.get("user_id")==uid), None),
         "queue_count": len(state.get("queue", [])),

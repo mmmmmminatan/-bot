@@ -115,7 +115,7 @@ class AmountModal(discord.ui.Modal):
                 f"{interaction.user.mention} の入金申請：**{amount:,} cowoncy**\n"
                 f"このチャンネルで次のコマンドを実行してね：\n"
                 f"`OWO GIVE <@{OWNER_ID}> {amount}`\n"
-                "OWO Botの送金完了メッセージを確認後、Web独自OWOスコアへ同数を加算するよ。"
+                "OWO Botの確認画面が出たら、必ず本人が✅ Confirmを押してね。Confirm後の送金完了メッセージを確認できた場合だけ加算するよ。送信前・確認待ち・Declined・Cancelでは一切加算しない。"
             )
         else:
             instructions = (
@@ -154,7 +154,7 @@ class OwoDeposit(commands.Cog):
             description=(
                 "Mbot Web専用スコアの入金・出金申請パネルです。\n"
                 "DiscordのOWO BotのcowoncyとWeb側のOWOスコアは別管理です。\n"
-                "送金完了メッセージを照合して数量を反映します。"
+                "OWO BotのConfirm後に届く送金完了メッセージだけを照合して数量を反映します。"
             ),
             color=discord.Color.dark_grey(),
         )
@@ -166,6 +166,27 @@ class OwoDeposit(commands.Cog):
             return
         ensure_tables()
         text = extract_text(message)
+        normalized = re.sub(r"\\s+", " ", text).strip().lower()
+
+        # OwO first posts a confirmation prompt. That is NOT a completed transfer.
+        # Credit only after the bot posts its final successful-transfer response.
+        failure_markers = (
+            "declined the transaction", "cancelled the transaction",
+            "canceled the transaction", "transaction declined",
+            "transaction cancelled", "transaction canceled",
+            "are about to give", "to confirm this transaction",
+            "click ✅ confirm", "click ❌ cancel",
+        )
+        success_markers = (
+            "successfully gave", "successfully sent",
+            "successfully transferred", "has given",
+            "gave you", "gave <@", "sent you",
+        )
+        if any(marker in normalized for marker in failure_markers):
+            return
+        if not any(marker in normalized for marker in success_markers):
+            return
+
         match = AMOUNT_RE.search(text)
         mentions = [int(x) for x in MENTION_RE.findall(text)]
         if not match or len(mentions) < 2:

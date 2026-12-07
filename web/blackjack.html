@@ -1808,6 +1808,44 @@ body .table #actions.table-actions.choosing .turn-timer{
  display:none!important;visibility:hidden!important;
 }
 </style>
+
+<style id="mbot-bj-bet-controls-no-overlap-v1">
+/* Separate the instruction, action row and betting target into distinct vertical lanes. */
+@media(max-width:600px){
+ body .table #status{
+  position:absolute!important;
+  left:8px!important;right:8px!important;
+  top:48%!important;bottom:auto!important;
+  transform:none!important;
+  z-index:8!important;
+  margin:0!important;
+  line-height:1.35!important;
+  text-align:center!important;
+ }
+ body .table #setup.board-controls{
+  position:absolute!important;
+  left:50%!important;right:auto!important;
+  top:57%!important;bottom:auto!important;
+  transform:translateX(-50%)!important;
+  width:min(290px,88%)!important;max-width:88%!important;
+  display:flex!important;align-items:center!important;justify-content:center!important;
+  gap:8px!important;margin:0!important;padding:0!important;
+  z-index:13!important;
+ }
+ body .table #setup.board-controls .btn{
+  height:48px!important;min-height:48px!important;max-height:48px!important;
+ }
+ body .table #betZone{
+  position:absolute!important;
+  left:50%!important;right:auto!important;
+  top:77%!important;bottom:auto!important;
+  transform:translate(-50%,-50%)!important;
+  width:min(240px,calc(100% - 40px))!important;
+  height:118px!important;min-height:118px!important;max-height:118px!important;
+  margin:0!important;z-index:4!important;
+ }
+}
+</style>
 </head>
 <body><div class="shell"><header><div class="brand">MBOT WEB</div><div style="display:flex;gap:8px;align-items:center"><button type="button" class="bj-settings-trigger" id="bjSettingsOpen">⚙ BJ設定</button><a class="back" href="/">← ホーム</a></div></header><div class="bj-currency-row"><div class="bj-currency-picker" id="bjCurrencyPicker" aria-label="使用する通貨"><span class="bj-currency-label">CURRENCY</span><button type="button" class="bj-currency-option active" data-currency="$">$ SCORE</button><button type="button" class="bj-currency-option" data-currency="OWO">OWO</button></div></div><main><h1>♠ BLACKJACK</h1><div class="sub">21を目指すカードゲーム · 共有ゲーム内スコアを使用</div>
 

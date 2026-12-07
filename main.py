@@ -7549,7 +7549,7 @@ BJ_TABLE_LIMITS = {
 }
 BJ_ROOM_MAX_PLAYERS = 5
 BJ_BET_WINDOW_SECONDS = 15
-BJ_SOLO_BET_WINDOW_SECONDS = 5
+BJ_SOLO_BET_WINDOW_SECONDS = 15
 BJ_TURN_SECONDS = 15
 
 def bj_room_default(table_id):
@@ -7845,11 +7845,7 @@ def web_api_blackjack_room_bet():
                 p["bet"]=bet
                 p["name"]=str(user.get("global_name") or user.get("username") or p.get("name") or "PLAYER")[:32]
                 p["balance"]=bal
-                all_bet = all(int(x.get("bet") or 0)>=5 for x in state["seats"])
-                # Start the shared 15-second betting countdown on the first bet.
-                # Do not shorten it when only one player has placed a bet.
-                if all_bet and len(state["seats"]) > 1:
-                    state["deadline"]=datetime.now(timezone.utc).timestamp()
+                # Keep the full 15-second BET window even when everyone has submitted early.
                 web_bj_room_save(cursor,table_id,state)
         return jsonify(bj_room_public(state,uid))
     except Exception:

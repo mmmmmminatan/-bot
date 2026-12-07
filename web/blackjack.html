@@ -1651,6 +1651,25 @@ body .table #winBanner.win-banner strong{
  font-weight:1000!important;text-shadow:0 2px 8px #000!important;
 }
 </style>
+
+<style id="mbot-bj-wallet-remove-all-gaps">
+/* Flush the balance strip to the game viewport edges. */
+body .shell .wallet{
+ position:fixed!important;
+ left:0!important;right:0!important;bottom:0!important;
+ width:100%!important;max-width:none!important;
+ margin:0!important;
+ border-radius:0!important;
+ border-left:0!important;border-right:0!important;border-bottom:0!important;
+ box-sizing:border-box!important;
+}
+@media(max-width:600px){
+ body .shell .wallet{
+  left:0!important;right:0!important;bottom:0!important;
+  padding-left:18px!important;padding-right:18px!important;
+ }
+}
+</style>
 </head>
 <body><div class="shell"><header><div class="brand">MBOT WEB</div><div style="display:flex;gap:8px;align-items:center"><button type="button" class="bj-settings-trigger" id="bjSettingsOpen">⚙ BJ設定</button><a class="back" href="/">← ホーム</a></div></header><div class="bj-currency-row"><div class="bj-currency-picker" id="bjCurrencyPicker" aria-label="使用する通貨"><span class="bj-currency-label">CURRENCY</span><button type="button" class="bj-currency-option active" data-currency="$">$ SCORE</button><button type="button" class="bj-currency-option" data-currency="OWO">OWO</button></div></div><main><h1>♠ BLACKJACK</h1><div class="sub">21を目指すカードゲーム · 共有ゲーム内スコアを使用</div>
 

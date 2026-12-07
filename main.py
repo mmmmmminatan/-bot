@@ -1545,16 +1545,14 @@ async def send_win_log(guild, user, game, profit, payout, bet=None, details=""):
             print(f"[WIN LOG ERROR] Cannot fetch configured channel: {channel_id}")
             traceback.print_exc()
             return
-    embed = discord.Embed(title=f"🏆 Mbot ROYAL｜{game} WIN", description=f"**{user.mention} が勝利！**", color=discord.Color.gold(), timestamp=datetime.now(timezone.utc))
-    embed.add_field(name="プレイヤー", value=f"{user} (`{user.id}`)", inline=False)
-    if bet is not None:
-        embed.add_field(name="BET", value=money(bet), inline=True)
-    embed.add_field(name="獲得配当", value=money(payout), inline=True)
-    embed.add_field(name="純利益", value=money_change(profit), inline=True)
-    if guild is not None:
-        embed.add_field(name="プレイしたサーバー", value=f"{guild.name} (`{guild.id}`)", inline=False)
-    if details:
-        embed.add_field(name="ゲーム詳細", value=str(details)[:1024], inline=False)
+    # Winner Logは最終純利益がプラスのゲームだけを、ゲーム名と獲得分だけで記録する。
+    win_emoji = "<:emoji_38:1579605247867752558>"
+    embed = discord.Embed(
+        title="🏆 WINNER LOG",
+        description=f"**{game}　+{int(profit):,}{win_emoji}**",
+        color=discord.Color.gold(),
+        timestamp=datetime.now(timezone.utc),
+    )
     try:
         await channel.send(embed=embed)
         print(f"[WIN LOG] sent game={game} channel={channel_id} user={user.id}")
@@ -11051,6 +11049,15 @@ class HighLowView(discord.ui.LayoutView):
     else:
       message += f"\n\n💸 賭け金 **{self.bet:,} コイン** を失いました…（所持金: {final_balance:,} コイン）"
 
+    if profit > 0 and self.guild is not None:
+      winner = bot.get_user(self.owner_id)
+      if winner is None:
+        try:
+          winner = await bot.fetch_user(self.owner_id)
+        except Exception:
+          winner = None
+      if winner is not None:
+        await send_win_log(self.guild, winner, "HIGH&LOW", profit, final_payout, self.bet)
     if self.guild is not None:
       await send_coin_log(
           self.guild,
@@ -11518,6 +11525,16 @@ class TreasureHuntView(discord.ui.View):
                     color=discord.Color.green() if self.profit >= 0 else discord.Color.red(),
                 ),
             )
+            if self.profit > 0:
+                await send_win_log(
+                    self.guild,
+                    self.ctx.author,
+                    "TREASURE HUNT",
+                    self.profit,
+                    self.profit + self.bet,
+                    self.bet,
+                    f"Digs: {self.total_digs} / {reason}",
+                )
         except Exception:
             print("[TREASURE HUNT LOG ERROR]")
             traceback.print_exc()

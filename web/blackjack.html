@@ -1848,33 +1848,15 @@ body .table #actions.table-actions.choosing .turn-timer{
 </style>
 
 <style id="bj-action-selection-exact-size-final">
-/* Keep the four-button panel and each button at their measured pre-click dimensions. */
-.table .table-actions.choosing{
- box-sizing:border-box!important;
- padding:0!important;
- min-height:0!important;
- overflow:visible!important;
-}
+/* Hide unselected actions; JS freezes the panel and chosen button at their original measured sizes. */
 .table .table-actions.choosing .btn.other-action{
- display:none!important;
- visibility:hidden!important;
- opacity:0!important;
- pointer-events:none!important;
+ display:none!important;visibility:hidden!important;pointer-events:none!important;
 }
 .table .table-actions.choosing .btn.chosen-action{
- position:absolute!important;
- left:50%!important;top:50%!important;
- width:var(--unused)!important;
- flex:none!important;
- margin:0!important;
- padding:initial!important;
+ position:absolute!important;left:50%!important;top:50%!important;
+ flex:none!important;margin:0!important;
  box-sizing:border-box!important;
- transform:none!important;
- scale:none!important;
- filter:none!important;
- opacity:1!important;
- border-radius:inherit!important;
- font-size:inherit!important;
+ transform:none!important;filter:none!important;opacity:1!important;
  transition:translate .32s cubic-bezier(.22,.7,.2,1)!important;
  z-index:10!important;
 }

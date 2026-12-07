@@ -478,6 +478,68 @@ body{position:fixed;inset:0;min-height:100svh;touch-action:manipulation}
 .table .chip-picker-panel .chip-close{position:absolute!important;right:12%!important;top:8%!important;z-index:10!important}
 .table .chip-picker-panel .picker-selected{position:absolute!important;left:50%!important;bottom:-26px!important;top:auto!important;transform:translateX(-50%)!important;z-index:12!important;display:flex!important;align-items:center!important;justify-content:center!important;min-width:126px!important;padding:8px 18px!important;border-radius:24px!important;background:#101a16!important;border:1px solid #d6c06a!important;color:#fff!important}
 @media(max-width:600px){.table .chip-picker-panel{width:min(320px,84vw)!important;height:350px!important;min-height:350px!important;max-height:350px!important}.table .chip-picker-panel .chip-choice{width:52px!important;height:52px!important}.table .chip-picker-panel .chip-choice .chip-icon{width:36px!important;height:36px!important}}
+</style><style id="bj-chip-selector-rainbet-inspired">
+/* Bottom-anchored semicircular chip selector: denomination chips on the arc, active chip in the center. */
+.table .chip-picker,.table .chip-picker.open{
+ position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;height:100dvh!important;
+ display:none!important;align-items:flex-end!important;justify-content:center!important;
+ background:rgba(0,0,0,.68)!important;backdrop-filter:blur(6px)!important;
+ z-index:9999!important;overflow:hidden!important;padding:0!important;
+}
+.table .chip-picker.open{display:flex!important}
+.table .chip-picker-panel{
+ position:relative!important;flex:0 0 auto!important;
+ width:min(100vw,520px)!important;height:440px!important;min-height:440px!important;max-height:440px!important;
+ margin:0!important;padding:0!important;overflow:visible!important;
+ border:1px solid rgba(255,255,255,.36)!important;border-bottom:0!important;
+ border-radius:52% 52% 0 0 / 32% 32% 0 0!important;
+ background:linear-gradient(180deg,rgba(35,39,48,.94),rgba(17,20,27,.99) 52%)!important;
+ box-shadow:0 -10px 45px #0009,inset 0 1px 0 #ffffff44!important;
+}
+/* Position all chip choices along the semicircle. */
+.table .chip-picker-panel .chip-choice{
+ position:absolute!important;left:50%!important;top:50%!important;
+ width:66px!important;height:66px!important;margin:0!important;
+ transform:translate(-50%,-50%)!important;
+ display:flex!important;align-items:center!important;justify-content:center!important;
+ border-width:3px!important;z-index:4!important;
+}
+.table .chip-picker-panel .chip-choice .chip-icon{width:48px!important;height:48px!important}
+.table .chip-picker-panel .chip-choice[data-value="5"]{left:14%!important;top:56%!important}
+.table .chip-picker-panel .chip-choice[data-value="10"]{left:28%!important;top:34%!important}
+.table .chip-picker-panel .chip-choice[data-value="50"]{left:43%!important;top:23%!important}
+.table .chip-picker-panel .chip-choice[data-value="100"]{left:57%!important;top:23%!important}
+.table .chip-picker-panel .chip-choice[data-value="500"]{left:72%!important;top:34%!important}
+.table .chip-picker-panel .chip-choice[data-value="1000"]{left:86%!important;top:56%!important}
+.table .chip-picker-panel .chip-choice[data-value="10000"]{left:8%!important;top:75%!important}
+.table .chip-picker-panel .chip-choice.selected{z-index:6!important;transform:translate(-50%,-50%) scale(1.08)!important}
+/* The currently selected denomination is the large central chip. */
+.table #selectedChip{
+ position:fixed!important;left:50%!important;bottom:82px!important;top:auto!important;
+ transform:translateX(-50%)!important;width:126px!important;height:126px!important;
+ z-index:10002!important;border:5px solid var(--chip-color,#ff304f)!important;
+ background:radial-gradient(circle,#34383d,#11151a 70%)!important;
+ box-shadow:0 0 0 8px #ffffff12,0 0 28px color-mix(in srgb,var(--chip-color,#ff304f) 45%,transparent)!important;
+}
+.table #selectedChip .chip-icon{width:84px!important;height:84px!important}
+.table #selectedChip b{font-size:25px!important;margin-top:-10px!important}
+.table .chip-picker-panel .chip-close{position:absolute!important;right:22px!important;top:22px!important;z-index:12!important;font-size:28px!important}
+.table .chip-picker-panel .picker-selected{display:none!important}
+.table #selectedChipReadout{display:none!important}
+@media(max-width:600px){
+ .table .chip-picker-panel{width:100vw!important;height:410px!important;min-height:410px!important;max-height:410px!important;border-radius:54% 54% 0 0 / 26% 26% 0 0!important}
+ .table .chip-picker-panel .chip-choice{width:58px!important;height:58px!important}
+ .table .chip-picker-panel .chip-choice .chip-icon{width:42px!important;height:42px!important}
+ .table .chip-picker-panel .chip-choice[data-value="5"]{left:13%!important;top:52%!important}
+ .table .chip-picker-panel .chip-choice[data-value="10"]{left:27%!important;top:31%!important}
+ .table .chip-picker-panel .chip-choice[data-value="50"]{left:43%!important;top:20%!important}
+ .table .chip-picker-panel .chip-choice[data-value="100"]{left:57%!important;top:20%!important}
+ .table .chip-picker-panel .chip-choice[data-value="500"]{left:73%!important;top:31%!important}
+ .table .chip-picker-panel .chip-choice[data-value="1000"]{left:87%!important;top:52%!important}
+ .table .chip-picker-panel .chip-choice[data-value="10000"]{left:8%!important;top:73%!important}
+ .table #selectedChip{width:112px!important;height:112px!important;bottom:72px!important}
+ .table #selectedChip .chip-icon{width:74px!important;height:74px!important}
+}
 </style></head>
 <body><div class="shell"><header><div class="brand">MBOT WEB</div><div style="display:flex;gap:8px;align-items:center"><button type="button" class="bj-settings-trigger" id="bjSettingsOpen">⚙ BJ設定</button><a class="back" href="/">← ホーム</a></div></header><main><h1>♠ BLACKJACK</h1><div class="sub">21を目指すカードゲーム · 共有ゲーム内スコアを使用</div>
 <div class="wallet"><span>残高 $<b id="balance">---</b></span><span>今回のBET <b id="betDisplay">---</b></span></div>

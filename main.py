@@ -6325,10 +6325,9 @@ def web_api_highlow_action():
                                 total=len(remaining)+1
                                 odds=max(1.05,round(total/max(eligible,1)*0.95,2))
                                 combo_bonus=min(2.00,(int(state.get("streak",0))//3)*0.25)
-                                if is_no_same:
-                                    odds=max(1.05,round(odds*0.8,2))
-                                    combo_bonus=round(combo_bonus*0.8,2)
                                 effective_odds=round(odds+combo_bonus,2)
+                                if is_no_same:
+                                    effective_odds=max(1.05,round(effective_odds*0.8,2))
                                 bonus=max(1,int(bet*(effective_odds-1))) if correct else 0
                                 state["last_result"]=("正解！ +"+format(bonus,",")+" score（"+str(effective_odds)+"x / COMBO +"+format(combo_bonus,".2f")+"x）") if correct else "不正解！ゲーム終了。"
                             if correct:

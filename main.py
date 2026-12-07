@@ -144,6 +144,13 @@ class AuPaymentView(discord.ui.View):
 
 @bot.event
 async def on_ready():
+    if not bot.get_cog("OwoDeposit"):
+        try:
+            await bot.load_extension("owo_deposit")
+            print("OWO score panel extension loaded")
+        except Exception:
+            print("[OWO EXTENSION LOAD ERROR]")
+            traceback.print_exc()
     global WEB_BOT_LOOP
     WEB_BOT_LOOP = asyncio.get_running_loop()
     print(f"[WEB LOG] Discord event loop ready: {WEB_BOT_LOOP.is_running()}")

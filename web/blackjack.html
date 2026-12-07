@@ -315,6 +315,46 @@ body{position:fixed;inset:0;min-height:100svh;touch-action:manipulation}
  .bj-seat-5{left:50%;top:37%;transform:translateX(-50%)}
 }
 </style>
+<style id="bj-requested-ui-adjustments">
+/* Make the finished-round PLAY button prominent and lower on the felt. */
+.table #again{
+ position:absolute!important;left:50%!important;right:auto!important;
+ top:auto!important;bottom:11%!important;transform:translateX(-50%)!important;
+ z-index:30!important;margin:0!important;width:auto!important;
+}
+.table #again .btn{
+ width:clamp(150px,42vw,210px)!important;min-width:clamp(150px,42vw,210px)!important;
+ min-height:64px!important;padding:16px 28px!important;font-size:19px!important;
+ font-weight:950!important;border-radius:14px!important;
+ box-shadow:0 5px 0 #9b741c,0 8px 22px #0005!important;
+}
+/* Curve color follows the felt theme for clear contrast. */
+.table:before{border-bottom-color:#777!important;box-shadow:0 5px 10px #7772!important}
+.table[data-table-theme="white-gold"]:before{border-bottom-color:#858585!important;box-shadow:0 5px 10px #85858522!important}
+.table[data-table-theme="black-gold"]:before{border-bottom-color:#fff!important;box-shadow:0 5px 10px #fff2!important}
+.table[data-table-theme="red"]:before{border-bottom-color:#64100d!important;box-shadow:0 5px 10px #64100d33!important}
+.table[data-table-theme="green"]:before{border-bottom-color:#063d2b!important;box-shadow:0 5px 10px #063d2b33!important}
+/* Keep one readable bet chip beside each player's hand while the round is active. */
+.bj-seat{position:absolute}
+.bj-seat-bet{
+ position:absolute!important;left:calc(100% - 9px)!important;top:42%!important;
+ margin:0!important;min-height:0!important;z-index:9!important;
+ display:flex!important;align-items:center!important;gap:2px!important;
+}
+.bj-seat-bet[hidden]{display:none!important}
+.bj-seat-chip,.bj-seat-chip-svg{
+ width:34px!important;height:34px!important;flex:0 0 34px!important;
+}
+.bj-seat-chip b{font-size:9px!important;color:#fff!important;text-shadow:0 1px 2px #000!important}
+.bj-seat-bet small{font-size:8px!important;color:inherit!important;text-shadow:0 1px 2px #000!important}
+@media(max-width:520px){
+ .table #again{bottom:10%!important}
+ .table #again .btn{min-height:62px!important;font-size:18px!important}
+ .bj-seat-bet{left:calc(100% - 8px)!important;top:42%!important}
+ .bj-seat-chip,.bj-seat-chip-svg{width:30px!important;height:30px!important;flex-basis:30px!important}
+ .bj-seat-chip b{font-size:8px!important}
+}
+</style>
 </head>
 <body><div class="shell"><header><div class="brand">MBOT WEB</div><div style="display:flex;gap:8px;align-items:center"><button type="button" class="bj-settings-trigger" id="bjSettingsOpen">⚙ BJ設定</button><a class="back" href="/">← ホーム</a></div></header><main><h1>♠ BLACKJACK</h1><div class="sub">21を目指すカードゲーム · 共有ゲーム内スコアを使用</div>
 <div class="wallet"><span>残高 $<b id="balance">---</b></span><span>今回のBET <b id="betDisplay">---</b></span></div>

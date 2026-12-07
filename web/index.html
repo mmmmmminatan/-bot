@@ -208,12 +208,11 @@
           document.getElementById('walletButton').hidden = false;
           document.getElementById('logoutButton').hidden = false;
           document.getElementById('discordTag').textContent = 'Discord ID: ' + data.user.id;
-          csrfToken=data.csrf_token||'';language=data.language||'en';document.getElementById('languageSelect').value=language;applyLanguage();
+          csrfToken=data.csrf_token||'';language=data.language||'en';document.getElementById('languageSelect').value=language;document.getElementById('accountCard').classList.add('visible');applyLanguage();
           if(data.is_owner){document.getElementById('ownerControl').hidden=false;onlineCountButton.classList.add('owner-clickable');onlineCountButton.title='オンラインユーザーを表示';}
           document.getElementById('balanceValue').textContent = data.error ? translations[language].unavailable : Number(data.balance).toLocaleString('en-US');
           document.getElementById('owoBalanceValue').textContent = data.error ? translations[language].unavailable : Number(data.owo_balance || 0).toLocaleString('en-US');
           if (data.user.avatar) document.getElementById('avatar').src = data.user.avatar;
-          document.getElementById('accountCard').classList.add('visible');
         } catch (error) {
           document.getElementById('welcomeText').textContent = translations[language].accountError;
         }

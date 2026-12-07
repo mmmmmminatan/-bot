@@ -1797,8 +1797,8 @@ body .table #actions.table-actions.choosing .btn.other-action{
 body .table #actions.table-actions.choosing .btn.chosen-action{
  position:absolute!important;left:50%!important;right:auto!important;
  top:50%!important;bottom:auto!important;
- width:min(58%,230px)!important;
- height:76px!important;min-height:76px!important;max-height:76px!important;
+ width:var(--chosen-width)!important;
+ height:var(--chosen-height)!important;min-height:var(--chosen-height)!important;max-height:var(--chosen-height)!important;
  flex:none!important;margin:0!important;
  transform:translate(-50%,-50%)!important;
  transition:none!important;animation:none!important;
@@ -2150,6 +2150,8 @@ async function act(action,chosenButton){
  dealing=true;
  const panel=$("actions"),buttons=[...panel.querySelectorAll(".btn")];
  const oldRect=chosenButton.getBoundingClientRect();
+ chosenButton.style.setProperty("--chosen-width",oldRect.width+"px");
+ chosenButton.style.setProperty("--chosen-height",oldRect.height+"px");
  panel.classList.add("choosing");
  buttons.forEach(b=>{
   b.disabled=true;

@@ -1267,6 +1267,29 @@ async def on_message(message):
                 print("[AU DETECTION ERROR]")
                 traceback.print_exc()
 
+    # 同じDiscordコマンドを複数のBotプロセスが受信しても、1回だけ実行する。
+    command_ctx = await bot.get_context(message)
+    if command_ctx.command is not None:
+        try:
+            with psycopg2.connect(DATABASE_URL, connect_timeout=5) as connection:
+                with connection.cursor() as cursor:
+                    cursor.execute("""
+                        CREATE TABLE IF NOT EXISTS mbot_processed_discord_commands (
+                            message_id TEXT PRIMARY KEY,
+                            processed_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                        )
+                    """)
+                    cursor.execute(
+                        "INSERT INTO mbot_processed_discord_commands(message_id) VALUES (%s) ON CONFLICT DO NOTHING RETURNING message_id",
+                        (str(message.id),),
+                    )
+                    if cursor.fetchone() is None:
+                        print(f"[COMMAND DEDUPE] duplicate ignored: {message.id}")
+                        return
+        except Exception:
+            print("[COMMAND DEDUPE ERROR] Processing command normally.")
+            traceback.print_exc()
+
     # 既存機能
     await process_guess_message(message)
     await bot.process_commands(message)
@@ -1561,7 +1584,10 @@ async def send_win_log(guild, user, game, profit, payout, bet=None, details=""):
         traceback.print_exc()
 
 def send_web_coin_log_sync(user, game, event, change, before, after, details=""):
-    """Send Web game activity and score changes to the shared Mbot ROYAL log channel."""
+    """Winner Logにはゲーム終了時の純利益がプラスの場合だけ送信する。"""
+    # 開始・BET・途中経過・引き分け・負けはWinner Logに送らない。
+    if int(change) <= 0:
+        return
     token = TOKEN
     if not token:
         print("[WEB COIN LOG ERROR] DISCORD_TOKEN is missing.")
@@ -1588,19 +1614,13 @@ def send_web_coin_log_sync(user, game, event, change, before, after, details="")
         user_id = str(user.get("id") or "不明")
         color = 0x2ECC71 if int(change) > 0 else (0xE74C3C if int(change) < 0 else 0x5865F2)
         embed = {
-            "title": f"🌐 Webゲーム｜{game}｜{event}",
+            "title": "🏆 WINNER LOG",
             "color": color,
             "timestamp": datetime.now(timezone.utc).isoformat(),
-            "fields": [
-                {"name": "ユーザー", "value": f"{display_name} (<@{user_id}>)", "inline": False},
-                {"name": "増減", "value": f"{int(change):+,} $", "inline": True},
-                {"name": "変更前", "value": f"{int(before):,} $", "inline": True},
-                {"name": "変更後", "value": f"{int(after):,} $", "inline": True},
-            ],
-            "footer": {"text": f"Discord ID: {user_id} · Web"},
+            "description": f"**{game}　+{int(change):,}$**",
+            "fields": [],
+            "footer": {"text": "Mbot ROYAL · Web"},
         }
-        if details:
-            embed["fields"].append({"name": "ゲーム詳細", "value": str(details)[:1024], "inline": False})
         payload = json.dumps({"embeds": [embed]}, ensure_ascii=False).encode("utf-8")
         send_req = Request(
             f"https://discord.com/api/v10/channels/{get_win_log_channel_id()}/messages",

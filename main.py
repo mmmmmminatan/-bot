@@ -1496,6 +1496,25 @@ async def send_coin_log(guild, embed):
         print("[COIN LOG SEND ERROR]")
         traceback.print_exc()
 
+async def send_win_log(guild, user, game, profit, payout, bet=None, details=""):
+    """勝利したゲームだけを固定ログチャンネルへ記録する。"""
+    if int(profit) <= 0:
+        return
+    embed = discord.Embed(
+        title=f"🏆 Mbot ROYAL｜{game} WIN",
+        description=f"**{user.mention} が勝利！**",
+        color=discord.Color.gold(),
+        timestamp=datetime.now(timezone.utc),
+    )
+    embed.add_field(name="プレイヤー", value=f"{user} (`{user.id}`)", inline=False)
+    if bet is not None:
+        embed.add_field(name="BET", value=money(bet), inline=True)
+    embed.add_field(name="獲得配当", value=money(payout), inline=True)
+    embed.add_field(name="純利益", value=money_change(profit), inline=True)
+    if details:
+        embed.add_field(name="ゲーム詳細", value=str(details)[:1024], inline=False)
+    await send_coin_log(guild, embed)
+
 def send_web_coin_log_sync(user, game, event, change, before, after, details=""):
     """Send Web game logs through Discord REST; works even when Flask and Bot run separately."""
     token = TOKEN
@@ -2247,6 +2266,9 @@ class ColorBetView(discord.ui.View):
 
         await interaction.response.edit_message(embed=embed, view=self)
 
+        if won:
+            await send_win_log(interaction.guild, interaction.user, "2択ゲーム", profit, payout, self.bet, f"選択: {chosen_color} / 正解: {winning_color}")
+
         record_coin({
             "type": "color",
             "timestamp": datetime.now(timezone.utc).timestamp(),
@@ -2961,6 +2983,8 @@ class MineGameView(discord.ui.LayoutView):
         if house_result is not None:
             log_embed.add_field(name="胴元の残高変動", value=money_change(house_result["change"]), inline=True)
         await send_mine_log(self.guild, log_embed)
+        if result == "win" and profit > 0:
+            await send_win_log(self.guild, self.ctx.author, "MINES", profit, payout, self.bet, f"最終倍率: {self.multiplier:.2f}倍")
 
     async def on_timeout(self):
         if not self.finished:
@@ -3500,6 +3524,8 @@ async def execute_slot(ctx, base_bet, line_choice, interaction=None):
         ctx.guild,
         discord.Embed(title="🎰 スロットログ", description=log_description, color=color),
     )
+    if profit > 0:
+        await send_win_log(ctx.guild, ctx.author, "スロット", profit, total_payout, total_bet, f"当選絵柄: {winning_symbol or '複数'}" + (" / JACKPOT" if hit_jackpot else ""))
 
 
 # ==================================================
@@ -3652,6 +3678,8 @@ async def scratch_command(ctx, bet_text: str = None):
         color=discord.Color.gold(),
     )
     await send_coin_log(ctx.guild, log_embed)
+    if profit > 0:
+        await send_win_log(ctx.guild, ctx.author, "スクラッチ", profit, returned, bet, f"出目: {result} / 倍率: {multiplier}倍")
 
 
 # ==================================================
@@ -6799,10 +6827,11 @@ def web_videoslot_settle():
             "payout": int(payout), "before": balance_before_spin, "after": after,
             "net_change": net_change, "rare_count": int(rare_count), "source": "web"
         })
-        schedule_web_coin_log(
-            user, "ビデオスロット", "プレイ精算", net_change, balance_before_spin, after,
-            f"BET: {int(stake):,} score / WIN: {int(payout):,} score / トリオ: {int(rare_count)}個"
-        )
+        if net_change > 0:
+            schedule_web_coin_log(
+                user, "ビデオスロット", "WIN", net_change, balance_before_spin, after,
+                f"BET: {int(stake):,} score / WIN: {int(payout):,} score / 純利益: {net_change:,} score / トリオ: {int(rare_count)}個"
+            )
         return jsonify({"ok": True, "balance": after, "payout": int(payout),
                         "stake": int(stake), "net_change": net_change,
                         "free_games": free_games, "rare_count": int(rare_count)})

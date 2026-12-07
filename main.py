@@ -6156,6 +6156,18 @@ def web_slot_get_free_games(discord_user_id):
     return int(row[0]) if row else 0
 
 
+def web_read_owo_balance(discord_user_id):
+    """Read the independent Mbot Web OWO score ledger."""
+    with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT balance FROM web_owo_balances WHERE user_id = %s",
+                (str(discord_user_id),),
+            )
+            row = cursor.fetchone()
+    return int(row[0]) if row else 0
+
+
 def web_read_balance(discord_user_id):
     # Botが使用しているbalances.jsonを読み取り専用で参照する。
     with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
@@ -6937,6 +6949,7 @@ def web_api_me():
         return jsonify(response), 200
     try:
         response["balance"] = web_read_balance(user["id"])
+        response["owo_balance"] = web_read_owo_balance(user["id"])
         response["slot_free_games"] = web_slot_get_free_games(user["id"])
         response["language"] = web_get_language(user["id"])
     except Exception:

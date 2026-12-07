@@ -5958,6 +5958,50 @@ def web_language_preference():
 
 
 
+@app.after_request
+def web_blackjack_action_log(response):
+    """Log every successful web Blackjack action to the fixed Discord log channel."""
+    try:
+        path = request.path or ""
+        if (
+            request.method != "POST"
+            or not path.startswith("/api/blackjack/")
+            or response.status_code < 200
+            or response.status_code >= 300
+        ):
+            return response
+
+        user = session.get("user")
+        if not isinstance(user, dict) or not user.get("id"):
+            return response
+
+        payload = request.get_json(silent=True) or {}
+        result = response.get_json(silent=True) or {}
+        balance = result.get("balance")
+        if balance is None and isinstance(result.get("state"), dict):
+            balance = result["state"].get("balance")
+        try:
+            balance_value = int(balance) if balance is not None else 0
+        except (TypeError, ValueError, OverflowError):
+            balance_value = 0
+
+        action = str(payload.get("action") or payload.get("bet") or payload.get("table_id") or "プレイ操作")
+        if path.endswith("/action") and payload.get("action"):
+            action = str(payload["action"]).upper()
+        details = (
+            f"API: {path}\n操作: {action}\n"
+            f"HTTP: {response.status_code}\n"
+            f"現在スコア: {balance_value:,} score"
+        )
+        schedule_web_coin_log(
+            user, "ブラックジャック", "ゲーム操作", 0,
+            balance_value, balance_value, details
+        )
+    except Exception:
+        app.logger.exception("Could not schedule Blackjack action log")
+    return response
+
+
 @app.route("/")
 def home():
     return send_from_directory(str(WEB_DIR), "index.html")

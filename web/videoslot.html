@@ -423,7 +423,6 @@ const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 function pick(){return symbols[Math.floor(Math.random()*symbols.length)]}
 function pickForReel(isFreeSpin){
  if(isFreeSpin&&Math.random()<0.2)return cheeseSymbol;
- if(Math.random()<0.1)return rareSymbol;
  return pick();
 }
 // 8枚の個別画像を直接読み込む。旧スプライトシート方式は使用しない。
@@ -524,7 +523,6 @@ function waitForReelImage(image){
  });
 }
 async function setFinalReel(reel,col,finalSymbols){
- // 5個のセルだけを循環再利用。新しいセルを上から入れ、最後尾を使い回す。
  const cellHeight=reel.clientHeight/3;
  if(!Number.isFinite(cellHeight)||cellHeight<=0)throw new Error('リールのサイズを取得できません。');
  const strip=document.createElement('div');
@@ -535,7 +533,7 @@ async function setFinalReel(reel,col,finalSymbols){
   overflow:'visible',visibility:'visible',willChange:'transform',
   gap:'0',padding:'0',margin:'0',boxSizing:'border-box'
  });
- const pool=Array.from({length:5},(_,index)=>{
+ const pool=Array.from({length:5},()=>{
   const cell=document.createElement('div');
   paint(cell,pickForReel(activeFreeSpin));
   Object.assign(cell.style,{
@@ -546,48 +544,39 @@ async function setFinalReel(reel,col,finalSymbols){
   return cell;
  });
  strip.replaceChildren(...pool);
- // 1マス分上に隠しておき、上から下へ流れ込む位置から開始。
  strip.style.transform='translate3d(0,-'+cellHeight+'px,0)';
- reel.__quickSpinAnimation?.cancel();
  reel.replaceChildren(strip);
  let finishSpin;
  const finished=new Promise(resolve=>{finishSpin=resolve;});
  const state={strip,col,cellHeight,finalSymbols:finalSymbols.slice(),
-  stopRequested:false,stopQueue:[],animation:null,resolve:finishSpin,finished};
- function cycle(nextSymbol){
-  if(nextSymbol===undefined)nextSymbol=pickForReel(activeFreeSpin);
-  const recycled=strip.lastElementChild;
-  paint(recycled,nextSymbol);
-  strip.insertBefore(recycled,strip.firstElementChild);
-  // 1セル分だけ移動。毎回同じ5DOM要素を使い回す。
-  strip.style.transform='translate3d(0,-'+cellHeight+'px,0)';
-  const animation=strip.animate([
-   {transform:'translate3d(0,-'+cellHeight+'px,0)'},
-   {transform:'translate3d(0,0,0)'}
-  ],{duration:115+col*4,easing:'linear',fill:'forwards'});
-  state.animation=animation;
-  animation.onfinish=()=>{
-   // 前のWAAPI効果を解除してから次の1マス移動へ。transformの競合を防ぐ。
-   animation.cancel();
-   if(state.stopRequested){
-    if(state.stopQueue.length){
-     cycle(state.stopQueue.shift());
-    }else{
-     strip.style.transform='translate3d(0,0,0)';
-     state.resolve();
-    }
-   }else{
-    cycle();
+  stopRequested:false,stopQueue:[],raf:0,lastTime:0,progress:0,
+  speed:cellHeight/(0.115+col*0.004),resolve:finishSpin,finished};
+ const tick=(now)=>{
+  if(!state.lastTime)state.lastTime=now;
+  const delta=Math.min(40,now-state.lastTime);
+  state.lastTime=now;
+  state.progress+=delta*state.speed;
+  if(state.progress>=cellHeight){
+   state.progress-=cellHeight;
+   const recycled=strip.lastElementChild;
+   const nextSymbol=state.stopRequested?state.stopQueue.shift():undefined;
+   paint(recycled,nextSymbol===undefined?pickForReel(activeFreeSpin):nextSymbol);
+   strip.insertBefore(recycled,strip.firstElementChild);
+   if(state.stopRequested&&!state.stopQueue.length){
+    strip.style.transform='translate3d(0,0,0)';
+    state.resolve();
+    return;
    }
-  };
- }
- cycle();
+  }
+  strip.style.transform='translate3d(0,'+(-cellHeight+state.progress)+'px,0)';
+  state.raf=requestAnimationFrame(tick);
+ };
+ state.raf=requestAnimationFrame(tick);
  if(activeFreeSpin)addLockedCheeseOverlay(reel,col);
  return state;
 }
 async function stopFinalReel(reel,state){
  if(!state||state.stopRequested)return state?.finished;
- // 現在の移動が終わってから、確定出目を3段階で流し込む。
  state.stopRequested=true;
  state.stopQueue=state.finalSymbols.slice().reverse();
  return state.finished;
@@ -632,15 +621,10 @@ button.addEventListener('click',async()=>{
  }
  // 起動時に先読みした画像を使い、文字や未読込画像をリールに入れない。
  await symbolAssetsReady;
- // 出目は回転開始時にWeb側で先に生成する。
- const clientBoard=Array.from({length:5},()=>Array.from({length:3},()=>pick()));
- for(let col=0;col<5;col++){
-  if(Math.random()<0.1)clientBoard[col][Math.floor(Math.random()*3)]=rareSymbol;
- }
- // 仮リールは作らず、確定予定の本番リールを押下直後から回す。
+ // 回転中の表示はランダムに流し、確定盤面はサーバーが生成する。
  let strips=[];
  try{
-  strips=await Promise.all(reels.map((reel,col)=>setFinalReel(reel,col,clientBoard[col])));
+  strips=await Promise.all(reels.map((reel,col)=>setFinalReel(reel,col,Array(3).fill('S1'))));
  }catch(error){
   stopGoodLuckTyping();status.textContent=error.message||'リールを開始できませんでした。';
   renderIdle();button.disabled=false;await refreshBalance();return;
@@ -670,7 +654,7 @@ button.addEventListener('click',async()=>{
  });
  let startData;
  try{
-  const startResponse=await fetch('/api/videoslot/start',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':webCsrfToken},body:JSON.stringify({stake:BET_AMOUNT,free_spin:isFreeSpin,board:clientBoard})});
+  const startResponse=await fetch('/api/videoslot/start',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':webCsrfToken},body:JSON.stringify({stake:BET_AMOUNT,free_spin:isFreeSpin})});
   startData=await startResponse.json();
   if(!startResponse.ok)throw new Error(startData.message||'スコアの精算を開始できませんでした。');
  }catch(error){
@@ -692,7 +676,8 @@ button.addEventListener('click',async()=>{
  creditValue.textContent=Number(startData.balance).toLocaleString('ja-JP');
  activeFreeSpin=isFreeSpin;updateFreeGames(isFreeSpin);
  const result=startData.board.map(lane=>lane.slice());
- // サーバー応答後も同じ本番リールを使い、表示中のDOMは差し替えない。
+ // サーバーが返した確定盤面を、回転中の同じリールに停止目として渡す。
+ strips.forEach((state,col)=>{state.finalSymbols=result[col].slice();});
  spinningCheeseCells=cheeseCells.slice();
  const cheeseJpc=syncCheeseCollection(startData.cheese_cells);
  await acceleration;

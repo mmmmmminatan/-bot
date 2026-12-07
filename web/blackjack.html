@@ -1432,6 +1432,33 @@ body .table:has(#chipPicker.open) #selectedChip b{
  font-size:29px!important;line-height:1!important;margin-top:-12px!important;
 }
 </style>
+
+<style id="mbot-action-panel-constant-height-centered-single-button-v3">
+/* Keep the action background exactly the same height in full and single-action states. */
+body .table #actions.table-actions.choosing{
+ box-sizing:border-box!important;
+ height:74px!important;min-height:74px!important;max-height:74px!important;
+ padding:8px 10px!important;
+ display:flex!important;align-items:center!important;justify-content:center!important;
+ overflow:visible!important;
+}
+/* The selected action is centered within the fixed panel, not aligned to the side buttons. */
+body .table #actions.table-actions.choosing .btn.chosen-action{
+ position:absolute!important;
+ left:50%!important;top:50%!important;right:auto!important;bottom:auto!important;
+ width:min(58%,230px)!important;
+ height:56px!important;min-height:56px!important;max-height:56px!important;
+ margin:0!important;padding:0 10px!important;
+ transform:translate(-50%,-50%)!important;
+ display:flex!important;align-items:center!important;justify-content:center!important;
+ z-index:5!important;
+}
+/* Hidden alternatives must not reserve layout space or affect the panel dimensions. */
+body .table #actions.table-actions.choosing .btn.other-action{
+ display:none!important;visibility:hidden!important;pointer-events:none!important;
+}
+body .table #actions.table-actions.choosing .turn-timer{display:none!important}
+</style>
 </head>
 <body><div class="shell"><header><div class="brand">MBOT WEB</div><div style="display:flex;gap:8px;align-items:center"><button type="button" class="bj-settings-trigger" id="bjSettingsOpen">⚙ BJ設定</button><a class="back" href="/">← ホーム</a></div></header><div class="bj-currency-row"><div class="bj-currency-picker" id="bjCurrencyPicker" aria-label="使用する通貨"><span class="bj-currency-label">CURRENCY</span><button type="button" class="bj-currency-option active" data-currency="$">$ SCORE</button><button type="button" class="bj-currency-option" data-currency="OWO">OWO</button></div></div><main><h1>♠ BLACKJACK</h1><div class="sub">21を目指すカードゲーム · 共有ゲーム内スコアを使用</div>
 

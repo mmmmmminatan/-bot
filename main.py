@@ -1561,7 +1561,7 @@ async def send_win_log(guild, user, game, profit, payout, bet=None, details=""):
     """勝利したゲームだけを共有設定チャンネルへ記録する。"""
     if int(profit) <= 0:
         return
-    channel_id = BIG_WIN_LOG_CHANNEL_ID if int(payout) >= BIG_WIN_PAYOUT_THRESHOLD else get_win_log_channel_id()
+    channel_id = BIG_WIN_LOG_CHANNEL_ID if int(profit) >= BIG_WIN_PAYOUT_THRESHOLD else get_win_log_channel_id()
     channel = bot.get_channel(channel_id)
     if channel is None:
         try:
@@ -1608,8 +1608,7 @@ def send_web_coin_log_sync(user, game, event, change, before, after, details="",
     }
     # 終了イベントかつBET差引後の純増がプラスのときだけWinner Logへ送る。
     is_win = str(event).strip() in win_events and change > 0
-    gross_payout = int(payout) if payout is not None else 0
-    is_big_win = is_win and gross_payout >= BIG_WIN_PAYOUT_THRESHOLD
+    is_big_win = is_win and change >= BIG_WIN_PAYOUT_THRESHOLD
     channel_id = BIG_WIN_LOG_CHANNEL_ID if is_big_win else (get_win_log_channel_id() if is_win else LOG_CHANNEL_ID)
 
     try:

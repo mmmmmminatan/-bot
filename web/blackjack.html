@@ -1029,6 +1029,109 @@ body #selectedChipReadout{display:none!important}
  body .table:has(#chipPicker.open) #selectedChip{width:92px!important;height:92px!important}
 }
 </style>
+
+<style id="mbot-blackjack-rainbet-chip-arc">
+/* Full-screen dim layer; keep the dealer table and deal controls visible behind it. */
+body #chipPicker{
+ position:fixed!important;inset:0!important;z-index:100000!important;
+ display:none!important;align-items:flex-end!important;justify-content:center!important;
+ width:100vw!important;height:100vh!important;height:100dvh!important;
+ margin:0!important;padding:0!important;overflow:hidden!important;
+ border-radius:0!important;background:rgba(0,0,0,.58)!important;
+ -webkit-backdrop-filter:blur(3px)!important;backdrop-filter:blur(3px)!important;
+}
+body #chipPicker.open{display:flex!important}
+body #chipPicker .chip-picker-panel{
+ position:absolute!important;left:50%!important;right:auto!important;top:auto!important;
+ bottom:0!important;transform:translateX(-50%)!important;
+ width:min(100vw,700px)!important;height:clamp(285px,39vh,360px)!important;
+ min-height:285px!important;max-height:360px!important;
+ display:block!important;overflow:visible!important;margin:0!important;padding:0!important;
+ border:1px solid rgba(190,196,207,.72)!important;border-bottom:0!important;
+ border-radius:50% 50% 0 0 / 30% 30% 0 0!important;
+ background:linear-gradient(180deg,#22252b 0%,#191c21 58%,#111317 100%)!important;
+ box-shadow:0 -8px 34px #000b,inset 0 2px 0 #ffffff20!important;
+}
+body #chipPicker .chip-picker-panel .chip-choice{
+ position:absolute!important;display:flex!important;left:50%!important;top:50%!important;
+ right:auto!important;bottom:auto!important;width:clamp(48px,12vw,66px)!important;
+ height:clamp(48px,12vw,66px)!important;min-width:0!important;max-width:none!important;
+ min-height:0!important;max-height:none!important;margin:0!important;padding:3px!important;
+ box-sizing:border-box!important;transform:translate(-50%,-50%)!important;
+ border:2px solid var(--chip-color)!important;border-radius:50%!important;
+ background:linear-gradient(145deg,#3a3e45,#111419)!important;
+ box-shadow:0 3px 10px #000c,inset 0 0 0 3px #ffffff28!important;
+ z-index:5!important;touch-action:manipulation!important;
+}
+body #chipPicker .chip-picker-panel .chip-choice .chip-icon{width:84%!important;height:84%!important}
+body #chipPicker .chip-picker-panel .chip-choice span{
+ font-size:clamp(10px,2.7vw,14px)!important;line-height:1!important;
+ margin-top:-5px!important;white-space:nowrap!important
+}
+body #chipPicker .chip-picker-panel .chip-choice.selected{
+ transform:translate(-50%,-50%) scale(1.08)!important;z-index:8!important;
+ box-shadow:0 0 0 2px #fff9,0 0 18px var(--chip-color)!important
+}
+/* Eight chips follow a wide upward-curving arc, ordered left to right. */
+body #chipPicker .chip-choice[data-value="5"]{left:9%!important;top:66%!important}
+body #chipPicker .chip-choice[data-value="10"]{left:20%!important;top:45%!important}
+body #chipPicker .chip-choice[data-value="25"]{left:32%!important;top:28%!important}
+body #chipPicker .chip-choice[data-value="50"]{left:42%!important;top:19%!important}
+body #chipPicker .chip-choice[data-value="100"]{left:58%!important;top:19%!important}
+body #chipPicker .chip-choice[data-value="250"]{left:68%!important;top:28%!important}
+body #chipPicker .chip-choice[data-value="500"]{left:80%!important;top:45%!important}
+body #chipPicker .chip-choice[data-value="1000"]{left:91%!important;top:66%!important}
+body #chipPicker .picker-selected{display:none!important}
+body #chipPicker .chip-close{
+ position:absolute!important;right:7%!important;top:10%!important;z-index:20!important;
+ width:30px!important;height:30px!important;border-radius:50%!important;
+ border:1px solid #ffffff55!important;background:#34383d!important;color:#fff!important;
+ font-size:21px!important;line-height:1!important
+}
+/* Selected chip is the large center anchor beneath the arc. */
+body .table:has(#chipPicker.open) #selectedChip{
+ display:flex!important;position:fixed!important;left:50%!important;right:auto!important;
+ top:auto!important;bottom:calc(env(safe-area-inset-bottom,0px) + 17px)!important;
+ transform:translateX(-50%)!important;width:clamp(112px,27vw,142px)!important;
+ height:clamp(112px,27vw,142px)!important;z-index:100002!important;
+ border:5px solid #59616d!important;border-radius:50%!important;
+ background:radial-gradient(circle,#30343b 0%,#111419 72%)!important;
+ box-shadow:0 0 0 6px #ffffff12,0 8px 28px #000c!important
+}
+body .table:has(#chipPicker.open) #selectedChip .chip-icon{width:78%!important;height:78%!important}
+body .table:has(#chipPicker.open) #selectedChip b{
+ font-size:clamp(23px,5.6vw,32px)!important;margin-top:-12px!important
+}
+/* DEAL stays directly above the arc; UNDO and CLEAR remain available at its sides. */
+body .table #setup.board-controls{
+ position:fixed!important;left:50%!important;right:auto!important;top:auto!important;
+ bottom:calc(clamp(285px,39vh,360px) + 12px)!important;
+ transform:translateX(-50%)!important;z-index:100001!important;
+ width:min(360px,94vw)!important;max-width:94vw!important;
+ display:flex!important;align-items:center!important;justify-content:center!important;
+ gap:8px!important;margin:0!important;padding:0!important
+}
+body .table #setup.board-controls .btn{
+ height:46px!important;min-height:46px!important;max-height:46px!important;
+ border-radius:999px!important;padding:0 12px!important;font-size:11px!important
+}
+body .table #setup #deal{
+ flex:1 1 auto!important;min-width:140px!important;
+ color:#f8f8fa!important;background:linear-gradient(180deg,#4b4f58,#1b1e24)!important;
+ border:2px solid #e4e6eb!important;box-shadow:0 0 0 3px #747984!important;
+ font-size:15px!important;font-weight:950!important
+}
+body .table #setup #undoBet,body .table #setup #clearBet{
+ flex:0 0 auto!important;min-width:58px!important;
+ color:#eee!important;background:#282c32!important;border:1px solid #ffffff55!important
+}
+body #selectedChipReadout{display:none!important}
+@media(max-height:680px){
+ body #chipPicker .chip-picker-panel{height:300px!important;min-height:270px!important}
+ body .table #setup.board-controls{bottom:312px!important}
+ body .table:has(#chipPicker.open) #selectedChip{width:100px!important;height:100px!important}
+}
+</style>
 </head>
 <body><div class="shell"><header><div class="brand">MBOT WEB</div><div style="display:flex;gap:8px;align-items:center"><button type="button" class="bj-settings-trigger" id="bjSettingsOpen">⚙ BJ設定</button><a class="back" href="/">← ホーム</a></div></header><div class="bj-currency-row"><div class="bj-currency-picker" id="bjCurrencyPicker" aria-label="使用する通貨"><span class="bj-currency-label">CURRENCY</span><button type="button" class="bj-currency-option active" data-currency="$">$ SCORE</button><button type="button" class="bj-currency-option" data-currency="OWO">OWO</button></div></div><main><h1>♠ BLACKJACK</h1><div class="sub">21を目指すカードゲーム · 共有ゲーム内スコアを使用</div>
 
@@ -1189,8 +1292,8 @@ function closeChipPicker(){const picker=$("chipPicker");if(picker.hidden||!picke
 function openChipPicker(){const picker=$("chipPicker");picker.hidden=false;picker.classList.remove("closing");picker.classList.add("open");}
 function initChips(){
  const vipTable=tableId.startsWith("high-");
- const vals=[5,10,25,50,100,250,500,1000,...(vipTable?[10000]:[])];
- const colors=["#e52b35","#f26a21","#a72ce8","#19a94b","#343a40","#287be8","#dc278f","#ed941c","#ff8a24"];
+ const vals=[5,10,25,50,100,250,500,1000];
+ const colors=["#e52b35","#f26a21","#a72ce8","#19a94b","#343a40","#287be8","#dc278f","#ed941c"];
  const label=v=>v===1000?"1k":v===10000?"10k":String(v);
  $("chipPickerPanel").insertAdjacentHTML("beforeend",vals.map((v,i)=>'<button type="button" class="chip-choice" data-value="'+v+'" style="--chip-color:'+colors[i]+'">'+chipSVG()+'<span>'+label(v)+'</span></button>').join("")+'<div class="picker-selected"><span>選択中</span><strong id="pickerSelectedValue">10</strong></div>');
  document.querySelectorAll(".chip-choice").forEach(b=>b.addEventListener("click",e=>{

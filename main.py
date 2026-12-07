@@ -1534,6 +1534,8 @@ async def send_coin_log(guild, embed):
         traceback.print_exc()
 
 WIN_LOG_SETTING_KEY = "casino_win_log_channel_id"
+BIG_WIN_LOG_CHANNEL_ID = 1579623047365791804
+BIG_WIN_PAYOUT_THRESHOLD = 100000
 
 def get_win_log_channel_id():
     """Discord版とWeb版で共有する勝利ログ送信先をNeonから取得する。"""
@@ -1559,7 +1561,7 @@ async def send_win_log(guild, user, game, profit, payout, bet=None, details=""):
     """勝利したゲームだけを共有設定チャンネルへ記録する。"""
     if int(profit) <= 0:
         return
-    channel_id = get_win_log_channel_id()
+    channel_id = BIG_WIN_LOG_CHANNEL_ID if int(payout) >= BIG_WIN_PAYOUT_THRESHOLD else get_win_log_channel_id()
     channel = bot.get_channel(channel_id)
     if channel is None:
         try:
@@ -1585,7 +1587,7 @@ async def send_win_log(guild, user, game, profit, payout, bet=None, details=""):
         print("[WIN LOG SEND ERROR]")
         traceback.print_exc()
 
-def send_web_coin_log_sync(user, game, event, change, before, after, details=""):
+def send_web_coin_log_sync(user, game, event, change, before, after, details="", payout=None):
     """勝利だけをCasino Win Logへ、それ以外のWebゲーム記録はMbot logsへ送る。"""
     token = TOKEN
     if not token:
@@ -1606,7 +1608,9 @@ def send_web_coin_log_sync(user, game, event, change, before, after, details="")
     }
     # 終了イベントかつBET差引後の純増がプラスのときだけWinner Logへ送る。
     is_win = str(event).strip() in win_events and change > 0
-    channel_id = get_win_log_channel_id() if is_win else LOG_CHANNEL_ID
+    gross_payout = int(payout) if payout is not None else 0
+    is_big_win = is_win and gross_payout >= BIG_WIN_PAYOUT_THRESHOLD
+    channel_id = BIG_WIN_LOG_CHANNEL_ID if is_big_win else (get_win_log_channel_id() if is_win else LOG_CHANNEL_ID)
 
     try:
         headers = {
@@ -1663,7 +1667,7 @@ def send_web_coin_log_sync(user, game, event, change, before, after, details="")
         with urlopen(send_req, timeout=10) as response:
             response_body = response.read().decode("utf-8", errors="replace")
             discord_message = json.loads(response_body) if response_body else {}
-        destination = "Casino Win Log" if is_win else "Mbot logs"
+        destination = "Big Win Log" if is_big_win else ("Casino Win Log" if is_win else "Mbot logs")
         print(f"[WEB GAME LOG] sent destination={destination} game={game} event={event} channel={channel_id} message={discord_message.get('id')} user={user_id}")
     except HTTPError as exc:
         print(f"[WEB COIN LOG HTTP ERROR] status={exc.code} body={exc.read().decode('utf-8', errors='replace')[:1000]}")
@@ -1672,12 +1676,12 @@ def send_web_coin_log_sync(user, game, event, change, before, after, details="")
         traceback.print_exc()
 
 
-def schedule_web_coin_log(user, game, event, change, before, after, details=""):
+def schedule_web_coin_log(user, game, event, change, before, after, details="", payout=None):
     """Flaskの各ゲーム処理から共通ログ振り分けを実行する。"""
     try:
         Thread(
             target=send_web_coin_log_sync,
-            args=(dict(user), str(game), str(event), int(change), int(before), int(after), str(details or "")),
+            args=(dict(user), str(game), str(event), int(change), int(before), int(after), str(details or ""), payout),
             daemon=True,
         ).start()
         print(f"[WEB GAME LOG] queued game={game} event={event}")
@@ -6539,7 +6543,7 @@ def web_api_highlow_action():
         # 開始時にBETを差し引いているため、終了時はBETを引いた純利益で勝利判定する。
         change=(after-before-bet) if state.get("finished") else 0
         schedule_web_coin_log(user,"ハイ＆ロー",event,change,before,after,
-                              "BET "+format(bet,",")+" · Combo "+str(state.get("streak",0))+" · "+state.get("last_result",""))
+                              "BET "+format(bet,",")+" · Combo "+str(state.get("streak",0))+" · "+state.get("last_result",""), payout=int(state.get("payout", 0) or 0))
         return jsonify(web_hl_public(state,after))
     except Exception:
         app.logger.exception("HIGHLOW action failed")
@@ -6897,7 +6901,7 @@ def web_videoslot_jpc():
                          "net_change": payout, "source": "web"})
         schedule_web_coin_log(user, "ビデオスロット", "JPC配当" if payout > 0 else "JPC不当選",
                               payout, before, after,
-                              "JPC 3×3 / 配当: {:,} score".format(payout))
+                              "JPC 3×3 / 配当: {:,} score".format(payout), payout=int(payout))
         return jsonify({"ok": True, "board": board, "winning_rows": winning_rows,
                         "payout": payout, "balance": after})
     except Exception:
@@ -6963,7 +6967,8 @@ def web_videoslot_settle():
         schedule_web_coin_log(
             user, "ビデオスロット", "WIN" if net_change > 0 else "LOSS",
             net_change, balance_before_spin, after,
-            f"BET: {int(stake):,} score / WIN: {int(payout):,} score / 純利益: {net_change:+,} score / トリオ: {int(rare_count)}個"
+            f"BET: {int(stake):,} score / WIN: {int(payout):,} score / 純利益: {net_change:+,} score / トリオ: {int(rare_count)}個",
+            payout=int(payout)
         )
         return jsonify({"ok": True, "balance": after, "payout": int(payout),
                         "stake": int(stake), "net_change": net_change,
@@ -7170,7 +7175,8 @@ def web_api_poker_action():
             schedule_web_coin_log(
                 user, "ポーカー", "ゲーム精算・払い戻し", net_change,
                 balance_before_payout, balance_after_payout,
-                f"払い戻し: {int(payout):,} score / 勝者: {result.get('winner', '不明')} / 役: {result.get('hand', '不明')} / 最終増減: {net_change:+,} score"
+                f"払い戻し: {int(payout):,} score / 勝者: {result.get('winner', '不明')} / 役: {result.get('hand', '不明')} / 最終増減: {net_change:+,} score",
+                payout=int(payout)
             )
         return jsonify(web_poker_public(state))
     except Exception:
@@ -8315,7 +8321,8 @@ def web_plinko_play():
     })
     schedule_web_coin_log(
         user, "プリンコ", "プレイ精算", after - before, before, after,
-        f"投入: {stake:,} score / 払い戻し: {payout:,} score / 倍率: x{multiplier} / ポケット: {pocket}"
+        f"投入: {stake:,} score / 払い戻し: {payout:,} score / 倍率: x{multiplier} / ポケット: {pocket}",
+        payout=int(payout)
     )
 
     return jsonify({
@@ -8495,7 +8502,8 @@ def web_plinko_settle():
                  "path": path, "source": "web"})
     schedule_web_coin_log(
         user, "プリンコ", "払い戻し", net_change, balance - int(payout), balance,
-        f"払い戻し: {int(payout):,} score / 投入: {int(stake):,} score / 倍率: x{float(multiplier):g} / 純増減: {net_change:+,} score / ポケット: {int(pocket)}"
+        f"払い戻し: {int(payout):,} score / 投入: {int(stake):,} score / 倍率: x{float(multiplier):g} / 純増減: {net_change:+,} score / ポケット: {int(pocket)}",
+        payout=int(payout)
     )
     return jsonify({"ok": True, "stake": int(stake), "payout": int(payout),
                     "multiplier": float(multiplier), "pocket": int(pocket),
@@ -8623,7 +8631,8 @@ def web_roulette_spin():
     })
     schedule_web_coin_log(
         user, "ルーレット", "プレイ精算", after - before, before, after,
-        f"出目: {landed} ({color}) / 投入: {total_stake:,} score / 払い戻し: {payout:,} score / 純増減: {after - before:+,} score / 賭け数: {len(bets)}"
+        f"出目: {landed} ({color}) / 投入: {total_stake:,} score / 払い戻し: {payout:,} score / 純増減: {after - before:+,} score / 賭け数: {len(bets)}",
+        payout=int(payout)
     )
     return jsonify({
         "ok": True,

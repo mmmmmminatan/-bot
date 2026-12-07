@@ -726,6 +726,57 @@ body{position:fixed;inset:0;min-height:100svh;touch-action:manipulation}
  .table .chip-picker-panel .chip-choice[data-value="1000"]{left:85%!important;top:62%!important}
  .table .chip-picker-panel .chip-choice[data-value="10000"]{left:72%!important;top:80%!important}
 }
+</style><style id="bj-chip-selector-reference-exact-v2">
+/* Reference geometry: a full circle, bottom-cropped by the viewport like the supplied screenshot. */
+.table .chip-picker,.table .chip-picker.open{
+ position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;height:100dvh!important;
+ display:none!important;align-items:flex-end!important;justify-content:center!important;
+ padding:0!important;margin:0!important;overflow:hidden!important;
+ background:rgba(0,0,0,.62)!important;backdrop-filter:blur(7px)!important;-webkit-backdrop-filter:blur(7px)!important;
+ z-index:99999!important;
+}
+.table .chip-picker.open{display:flex!important}
+.table .chip-picker-panel{
+ position:relative!important;flex:0 0 auto!important;
+ width:min(100vw,720px)!important;height:min(100vw,720px)!important;
+ min-height:min(100vw,720px)!important;max-height:min(100vw,720px)!important;
+ aspect-ratio:1/1!important;box-sizing:border-box!important;
+ margin:0!important;padding:0!important;overflow:visible!important;
+ border-radius:50%!important;transform:translateY(41.5%)!important;
+ background:rgba(9,11,15,.94)!important;
+ border:1px solid rgba(225,230,240,.56)!important;
+ box-shadow:0 -5px 34px #0009,inset 0 1px 0 #ffffff18!important;
+ backdrop-filter:blur(10px)!important;-webkit-backdrop-filter:blur(10px)!important;
+ display:block!important;
+}
+.table .chip-picker-panel .chip-choice{
+ position:absolute!important;left:50%!important;top:50%!important;
+ width:clamp(56px,11vw,76px)!important;height:clamp(56px,11vw,76px)!important;
+ margin:0!important;padding:4px!important;box-sizing:border-box!important;
+ transform:translate(-50%,-50%)!important;display:flex!important;
+ flex-direction:column!important;align-items:center!important;justify-content:center!important;
+ z-index:4!important;
+}
+.table .chip-picker-panel .chip-choice .chip-icon{width:82%!important;height:82%!important}
+.table .chip-picker-panel .chip-choice[data-value="5"]{left:14%!important;top:41%!important}
+.table .chip-picker-panel .chip-choice[data-value="10"]{left:19%!important;top:28%!important}
+.table .chip-picker-panel .chip-choice[data-value="25"]{left:29%!important;top:16%!important}
+.table .chip-picker-panel .chip-choice[data-value="50"]{left:42%!important;top:10%!important}
+.table .chip-picker-panel .chip-choice[data-value="100"]{left:58%!important;top:10%!important}
+.table .chip-picker-panel .chip-choice[data-value="250"]{left:71%!important;top:16%!important}
+.table .chip-picker-panel .chip-choice[data-value="500"]{left:81%!important;top:28%!important}
+.table .chip-picker-panel .chip-choice[data-value="1000"]{left:86%!important;top:41%!important}
+.table .chip-picker-panel .chip-choice[data-value="10000"]{left:50%!important;top:65%!important}
+.table .chip-picker-panel .chip-choice.selected{z-index:8!important;transform:translate(-50%,-50%) scale(1.12)!important}
+.table .chip-picker-panel .chip-close{position:absolute!important;left:84%!important;right:auto!important;top:10%!important;z-index:15!important;font-size:28px!important}
+.table .chip-picker-panel .picker-selected{display:none!important}
+.table #selectedChipReadout{display:none!important}
+.table #selectedChip{display:none!important}
+.table .chip-picker.open~#selectedChip{display:none!important}
+@media(max-width:600px){
+ .table .chip-picker-panel{width:100vw!important;height:100vw!important;min-height:100vw!important;max-height:100vw!important;transform:translateY(41.5%)!important}
+ .table .chip-picker-panel .chip-choice{width:clamp(54px,11vw,68px)!important;height:clamp(54px,11vw,68px)!important}
+}
 </style></head>
 <body><div class="shell"><header><div class="brand">MBOT WEB</div><div style="display:flex;gap:8px;align-items:center"><button type="button" class="bj-settings-trigger" id="bjSettingsOpen">⚙ BJ設定</button><a class="back" href="/">← ホーム</a></div></header><main><h1>♠ BLACKJACK</h1><div class="sub">21を目指すカードゲーム · 共有ゲーム内スコアを使用</div>
 <div class="wallet"><span>残高 $<b id="balance">---</b></span><span>今回のBET <b id="betDisplay">---</b></span></div>

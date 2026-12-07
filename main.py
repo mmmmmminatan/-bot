@@ -6156,10 +6156,12 @@ def web_api_highlow_action():
                         state["last_result"]="JOKER：引き分け。スコアはそのまま。"
                     elif action=="same":
                         if oldv==newv:
-                            payout=bet*10
+                            combo_bonus=min(0.50,(int(state.get("streak",0))//3)*0.10)
+                            same_multiplier=round(10.0+combo_bonus,2)
+                            payout=int(bet*same_multiplier)
                             web_hl_set_balance(cursor,uid,before+payout)
                             state.update({"finished":True,"payout":payout,"prize":payout,"last_won":payout,
-                                          "last_result":"SAME成功！10倍スコア確定！"})
+                                          "last_result":"SAME成功！"+format(same_multiplier,".2f")+"倍スコア確定！（COMBO +"+format(combo_bonus,".2f")+"x）"})
                             event="SAME成功"
                         else:
                             state.update({"finished":True,"payout":0,"last_result":"SAME失敗。ゲーム終了。"})
@@ -6175,8 +6177,10 @@ def web_api_highlow_action():
                             eligible=sum(1 for c in remaining+[nxt] if c["suit"]!="JOKER" and ((int(c["value"])>oldv) if action=="high" else (int(c["value"])<oldv)))
                             total=len(remaining)+1
                             odds=max(1.05,round(total/max(eligible,1)*0.95,2))
-                            bonus=max(1,int(bet*(odds-1))) if correct else 0
-                            state["last_result"]=("正解！ +"+format(bonus,",")+" score（"+str(odds)+"x）") if correct else "不正解！ゲーム終了。"
+                            combo_bonus=min(0.50,(int(state.get("streak",0))//3)*0.10)
+                            effective_odds=round(odds+combo_bonus,2)
+                            bonus=max(1,int(bet*(effective_odds-1))) if correct else 0
+                            state["last_result"]=("正解！ +"+format(bonus,",")+" score（"+str(effective_odds)+"x / COMBO +"+format(combo_bonus,".2f")+"x）") if correct else "不正解！ゲーム終了。"
                         if correct:
                             state["last_won"]=bonus
                             state["streak"]=int(state.get("streak",0))+1

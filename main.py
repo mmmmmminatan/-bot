@@ -6156,7 +6156,7 @@ def web_api_highlow_action():
                         state["last_result"]="JOKER：引き分け。スコアはそのまま。"
                     elif action=="same":
                         if oldv==newv:
-                            combo_bonus=min(0.50,(int(state.get("streak",0))//3)*0.10)
+                            combo_bonus=min(2.00,(int(state.get("streak",0))//3)*0.25)
                             same_multiplier=round(10.0+combo_bonus,2)
                             payout=int(bet*same_multiplier)
                             web_hl_set_balance(cursor,uid,before+payout)
@@ -6177,7 +6177,7 @@ def web_api_highlow_action():
                             eligible=sum(1 for c in remaining+[nxt] if c["suit"]!="JOKER" and ((int(c["value"])>oldv) if action=="high" else (int(c["value"])<oldv)))
                             total=len(remaining)+1
                             odds=max(1.05,round(total/max(eligible,1)*0.95,2))
-                            combo_bonus=min(0.50,(int(state.get("streak",0))//3)*0.10)
+                            combo_bonus=min(2.00,(int(state.get("streak",0))//3)*0.25)
                             effective_odds=round(odds+combo_bonus,2)
                             bonus=max(1,int(bet*(effective_odds-1))) if correct else 0
                             state["last_result"]=("正解！ +"+format(bonus,",")+" score（"+str(effective_odds)+"x / COMBO +"+format(combo_bonus,".2f")+"x）") if correct else "不正解！ゲーム終了。"

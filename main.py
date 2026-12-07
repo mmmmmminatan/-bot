@@ -7040,34 +7040,46 @@ def web_api_blackjack_join():
                 state = web_bj_room_read(cursor, table_id)
                 seats = state.setdefault("seats", [])
                 queue = state.setdefault("queue", [])
+
+                # A finished round becomes the next lobby only when someone requests PLAY.
                 if state.get("phase") == "finished":
                     state["phase"] = "waiting"
                     state["results"] = []
                     state["dealer"] = []
+                    state["deck"] = []
                     state["deadline"] = None
+                    state["settled"] = False
+                    state["turn_index"] = 0
                     state["message"] = "次のラウンドの参加受付中"
                     for old_player in seats:
-                        old_player.update({"status":"seated","bet":0,"hands":[],"hand_bets":[],"hand_done":[],"active_hand":0,"result":None,"payout":0})
-                if any(s.get("user_id") == uid for s in seats):
+                        old_player.update({"status":"seated","bet":0,"hands":[],"hand_bets":[],
+                                           "hand_done":[],"active_hand":0,"result":None,"payout":0})
+
+                # Promote queued PLAY requests into any vacant seats before admitting new users.
+                while queue and len(seats) < BJ_ROOM_MAX_PLAYERS:
+                    queued = queue.pop(0)
+                    if not any(x.get("user_id") == queued.get("user_id") for x in seats):
+                        seats.append({"user_id":str(queued["user_id"]),"name":queued.get("name","PLAYER"),
+                                      "status":"seated","bet":0,"hands":[],"hand_bets":[],
+                                      "hand_done":[],"active_hand":0,"result":None,"payout":0})
+
+                if any(x.get("user_id") == uid for x in seats):
                     pass
-                elif any(s.get("user_id") == uid for s in queue):
+                elif any(x.get("user_id") == uid for x in queue):
                     pass
-                elif len(seats) < 5 and state.get("phase") != "playing":
-                    if state.get("phase") == "finished":
-                        state["phase"] = "waiting"
-                        state["results"] = []
-                        state["dealer"] = []
-                        state["deadline"] = None
-                        for old_player in seats:
-                            old_player.update({"status":"seated","bet":0,"hands":[],"hand_bets":[],"hand_done":[],"active_hand":0,"result":None,"payout":0})
-                    seats.append({"user_id":uid,"name":name,"status":"seated","bet":0})
+                elif state.get("phase") == "playing":
+                    queue.append({"user_id":uid,"name":name,"status":"next_round"})
+                elif len(seats) < BJ_ROOM_MAX_PLAYERS:
+                    seats.append({"user_id":uid,"name":name,"status":"seated","bet":0,
+                                  "hands":[],"hand_bets":[],"hand_done":[],"active_hand":0})
                     if state.get("phase") == "betting":
+                        # A new player joining during the solo 5-second grace period
+                        # reopens the normal 15-second shared BET window.
                         state["deadline"] = (datetime.now(timezone.utc) + timedelta(seconds=BJ_BET_WINDOW_SECONDS)).timestamp()
                         state["message"] = "新しい参加者が入りました。BET受付中"
-                elif state.get("phase") in ("playing","finished"):
-                    queue.append({"user_id":uid,"name":name,"status":"next_round"})
                 else:
                     return jsonify({"error":"table_full","message":"このテーブルは満席です。"}), 409
+
                 web_bj_room_save(cursor, table_id, state)
         return jsonify(web_bj_room_public(state, uid))
     except Exception:
@@ -7199,12 +7211,15 @@ def bj_room_finish_turn(state):
             for hand, bet in zip(p["hands"], p["hand_bets"]):
                 total = web_bj_value(hand)
                 natural = len(hand) == 2 and total == 21
-                if total > 21 or (dealer_total <= 21 and total < dealer_total):
+                dealer_natural = len(state["dealer"]) == 2 and dealer_total == 21
+                if natural and not dealer_natural:
+                    outcome, amount = "blackjack", bet * 5 // 2
+                elif natural and dealer_natural:
+                    outcome, amount = "push", bet
+                elif total > 21 or (dealer_total <= 21 and total < dealer_total):
                     outcome, amount = "lose", 0
                 elif total == dealer_total:
                     outcome, amount = "push", bet
-                elif natural and not (len(state["dealer"]) == 2 and dealer_total == 21):
-                    outcome, amount = "blackjack", bet * 5 // 2
                 else:
                     outcome, amount = "win", bet * 2
                 payout += amount

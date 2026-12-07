@@ -7393,10 +7393,9 @@ def web_api_blackjack_room_bet():
                 p["name"]=str(user.get("global_name") or user.get("username") or p.get("name") or "PLAYER")[:32]
                 p["balance"]=bal
                 all_bet = all(int(x.get("bet") or 0)>=5 for x in state["seats"])
-                if len(state["seats"])==1 and all_bet:
-                    state["deadline"]=(datetime.now(timezone.utc)+timedelta(seconds=5)).timestamp()
-                    state["message"]="参加者を5秒間待っています"
-                elif len(state["seats"])>1 and all_bet:
+                # Start the shared 15-second betting countdown on the first bet.
+                # Do not shorten it when only one player has placed a bet.
+                if all_bet and len(state["seats"]) > 1:
                     state["deadline"]=datetime.now(timezone.utc).timestamp()
                 web_bj_room_save(cursor,table_id,state)
         return jsonify(bj_room_public(state,uid))

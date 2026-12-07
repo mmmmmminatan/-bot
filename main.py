@@ -7253,6 +7253,23 @@ def bj_room_advance_expired(cursor, state):
             state["message"] = "BETがなかったためラウンドをキャンセルしました"
             return
         state["seats"] = participants
+        # Reserve each player's in-game score in one transaction before dealing.
+        for p in participants:
+            balance = bj_room_balance(cursor, p["user_id"])
+            bet = int(p["bet"])
+            if balance < bet:
+                p["bet"] = 0
+                p["status"] = "insufficient_score"
+                continue
+            bj_room_set_balance(cursor, p["user_id"], balance - bet)
+            p["balance"] = balance - bet
+        participants = [p for p in participants if int(p.get("bet") or 0) >= 5]
+        state["seats"] = participants
+        if not participants:
+            state["phase"] = "waiting"
+            state["deadline"] = None
+            state["message"] = "スコア不足のためラウンドを開始できませんでした"
+            return
         state["deck"] = web_bj_new_deck()
         state["dealer"] = [web_bj_draw(state["deck"]), web_bj_draw(state["deck"])]
         for p in participants:
@@ -7367,8 +7384,9 @@ def web_api_blackjack_room_action():
                 except ValueError as exc:
                     return jsonify({"error":"action_unavailable","message":str(exc)}),400
                 p.pop("_balance_for_action",None)
-                if state.get("phase")=="finished":
+                if state.get("phase")=="finished" and not state.get("settled"):
                     bj_room_settle_balances(cursor,state)
+                    state["settled"]=True
                 elif state.get("phase")=="playing" and state.get("turn_index",0)<len(state["seats"]):
                     state["deadline"]=(datetime.now(timezone.utc)+timedelta(seconds=BJ_TURN_SECONDS)).timestamp()
                 web_bj_room_save(cursor,table_id,state)

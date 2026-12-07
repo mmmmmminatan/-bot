@@ -2203,10 +2203,18 @@ def register_minatann_features(bot):
         if is_owner_user(interaction.user):
             return True
         message = "この設定はBot所有者だけが変更できます。"
-        if interaction.response.is_done():
-            await interaction.followup.send(message, ephemeral=True)
-        else:
-            await interaction.response.send_message(message, ephemeral=True)
+        try:
+            if interaction.response.is_done():
+                await interaction.followup.send(message, ephemeral=True)
+            else:
+                await interaction.response.send_message(message, ephemeral=True)
+        except discord.HTTPException as response_error:
+            # The interaction may have been acknowledged between the state check and send.
+            logger.warning("エラー通知の送信に失敗: %s", response_error)
+            try:
+                await interaction.followup.send(message, ephemeral=True)
+            except discord.HTTPException:
+                logger.warning("エラー通知の followup も送信できませんでした")
         return False
     
     

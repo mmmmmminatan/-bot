@@ -292,9 +292,9 @@ function sharedView(room){
  const outcomes=p.result||[];
  const outcome=outcomes.some(x=>x.outcome==="win")?"win":(outcomes.length&&outcomes.every(x=>x.outcome==="push")?"push":"lose");
  return {phase:room.phase==="playing"?"playing":(room.phase==="finished"?"finished":"waiting"),
-  bet:Number(p.bet||0),player:hand,dealer:room.dealer||[],dealer_hidden:!!room.dealer_hidden,
+  bet:(p.hand_bets||[p.bet]).reduce((sum,x)=>sum+Number(x||0),0),player:hand,dealer:room.dealer||[],dealer_hidden:!!room.dealer_hidden,
   player_total:hand.reduce((t,c)=>t+(c.rank==="A"?11:["K","Q","J"].includes(c.rank)?10:Number(c.rank)),0),
-  dealer_total:room.dealer_total,message:room.message,result:room.phase==="finished"?{outcome,payout:Number(p.payout||0),net:Number(p.payout||0)-Number(p.bet||0)}:null,
+  dealer_total:room.dealer_total,message:room.message,result:room.phase==="finished"?{outcome,payout:Number(p.payout||0),net:Number(p.payout||0)-(p.hand_bets||[p.bet]).reduce((sum,x)=>sum+Number(x||0),0)}:null,
   balance:p.balance,deck_remaining:room.deck_remaining||0,discard_count:0,player_hands:p.hands,
   hand_bets:p.hand_bets||[p.bet],active_hand:p.active_hand||0,hand_done:p.hand_done||[]};
 }

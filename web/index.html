@@ -144,8 +144,8 @@
         document.getElementById('welcomeText').textContent=document.getElementById('accountCard').classList.contains('visible')?t.logged:t.welcomeText;
         document.querySelector('.balance .muted').textContent=t.balance;
         const gameCards=[...document.querySelectorAll('.game')];
-        const gameNames=[t.plinko,t.blackjack,t.poker,t.videoslot,t.roulette];
-        const gameLabels=[t.playPlinko,t.playBlackjack,t.playPoker,t.playVideoslot,t.playRoulette];
+        const gameNames=[t.plinko,t.blackjack,t.highlow,t.poker,t.videoslot,t.roulette];
+        const gameLabels=[t.playPlinko,t.playBlackjack,t.playHighlow,t.playPoker,t.playVideoslot,t.playRoulette];
         gameCards.forEach((card,index)=>{
           const name=card.querySelector('.game-name');
           if(name&&gameNames[index])name.textContent=gameNames[index];

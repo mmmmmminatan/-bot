@@ -1846,6 +1846,40 @@ body .table #actions.table-actions.choosing .turn-timer{
  }
 }
 </style>
+
+<style id="bj-action-selection-exact-size-final">
+/* Keep the four-button panel and each button at their measured pre-click dimensions. */
+.table .table-actions.choosing{
+ box-sizing:border-box!important;
+ padding:0!important;
+ min-height:0!important;
+ overflow:visible!important;
+}
+.table .table-actions.choosing .btn.other-action{
+ display:none!important;
+ visibility:hidden!important;
+ opacity:0!important;
+ pointer-events:none!important;
+}
+.table .table-actions.choosing .btn.chosen-action{
+ position:absolute!important;
+ left:50%!important;top:50%!important;
+ width:var(--unused)!important;
+ flex:none!important;
+ margin:0!important;
+ padding:initial!important;
+ box-sizing:border-box!important;
+ transform:none!important;
+ scale:none!important;
+ filter:none!important;
+ opacity:1!important;
+ border-radius:inherit!important;
+ font-size:inherit!important;
+ transition:translate .32s cubic-bezier(.22,.7,.2,1)!important;
+ z-index:10!important;
+}
+.table .table-actions.choosing .turn-timer{display:none!important}
+</style>
 </head>
 <body><div class="shell"><header><div class="brand">MBOT WEB</div><div style="display:flex;gap:8px;align-items:center"><button type="button" class="bj-settings-trigger" id="bjSettingsOpen">⚙ BJ設定</button><a class="back" href="/">← ホーム</a></div></header><div class="bj-currency-row"><div class="bj-currency-picker" id="bjCurrencyPicker" aria-label="使用する通貨"><span class="bj-currency-label">CURRENCY</span><button type="button" class="bj-currency-option active" data-currency="$">$ SCORE</button><button type="button" class="bj-currency-option" data-currency="OWO">OWO</button></div></div><main><h1>♠ BLACKJACK</h1><div class="sub">21を目指すカードゲーム · 共有ゲーム内スコアを使用</div>
 
@@ -2187,9 +2221,21 @@ async function act(action,chosenButton){
  if(dealing||current?.phase!=="playing")return;
  dealing=true;
  const panel=$("actions"),buttons=[...panel.querySelectorAll(".btn")];
- const oldRect=chosenButton.getBoundingClientRect();
- chosenButton.style.setProperty("--chosen-width",oldRect.width+"px");
- chosenButton.style.setProperty("--chosen-height",oldRect.height+"px");
+ const originalButtonRect=chosenButton.getBoundingClientRect();
+ const originalPanelRect=panel.getBoundingClientRect();
+ const dx=originalButtonRect.left+originalButtonRect.width/2-(originalPanelRect.left+originalPanelRect.width/2);
+ const dy=originalButtonRect.top+originalButtonRect.height/2-(originalPanelRect.top+originalPanelRect.height/2);
+ /* Freeze the existing panel and selected button dimensions before hiding siblings. */
+ panel.style.width=originalPanelRect.width+"px";
+ panel.style.height=originalPanelRect.height+"px";
+ panel.style.boxSizing="border-box";
+ chosenButton.style.width=originalButtonRect.width+"px";
+ chosenButton.style.height=originalButtonRect.height+"px";
+ chosenButton.style.minWidth=originalButtonRect.width+"px";
+ chosenButton.style.maxWidth=originalButtonRect.width+"px";
+ chosenButton.style.minHeight=originalButtonRect.height+"px";
+ chosenButton.style.maxHeight=originalButtonRect.height+"px";
+ chosenButton.style.translate=dx+"px "+dy+"px";
  panel.classList.add("choosing");
  buttons.forEach(b=>{
   b.disabled=true;
@@ -2197,25 +2243,19 @@ async function act(action,chosenButton){
   b.classList.toggle("other-action",b!==chosenButton);
  });
  panel.querySelector(".turn-timer")?.setAttribute("hidden","");
- /* Other three buttons disappear immediately. The chosen button only translates
-    to the center; its original size and the panel's fixed height are preserved. */
- await new Promise(resolve=>requestAnimationFrame(resolve));
- const newRect=chosenButton.getBoundingClientRect();
- const dx=oldRect.left+oldRect.width/2-(newRect.left+newRect.width/2);
- const dy=oldRect.top+oldRect.height/2-(newRect.top+newRect.height/2);
- chosenButton.style.transition="none";
- chosenButton.style.translate=dx+"px "+dy+"px";
- void chosenButton.offsetWidth;
- requestAnimationFrame(()=>{
-  chosenButton.style.transition="translate .24s ease-out";
-  chosenButton.style.translate="0px 0px";
- });
+ await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+ chosenButton.style.transition="translate .32s cubic-bezier(.22,.7,.2,1)";
+ chosenButton.style.translate="0px 0px";
  try{
   await api("/api/blackjack/room/action",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":csrfToken},body:JSON.stringify({action,table_id:tableId})});
   dealing=false;lastSharedSignature="";await refreshRoom();
  }catch(e){
   dealing=false;panel.classList.remove("choosing");
-  buttons.forEach(b=>{b.disabled=false;b.classList.remove("chosen-action","other-action");b.style.removeProperty("translate");b.style.removeProperty("transition")});
+  panel.style.removeProperty("width");panel.style.removeProperty("height");panel.style.removeProperty("box-sizing");
+  buttons.forEach(b=>{
+   b.disabled=false;b.classList.remove("chosen-action","other-action");
+   ["width","height","min-width","max-width","min-height","max-height","translate","transition"].forEach(k=>b.style.removeProperty(k));
+  });
   panel.querySelector(".turn-timer")?.removeAttribute("hidden");
   $("status").textContent=e.message;
  }

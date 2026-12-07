@@ -250,6 +250,19 @@ body{position:fixed;inset:0;min-height:100svh;touch-action:manipulation}
 @media(max-width:600px){.bj-seat{display:none}.bj-seat.is-occupied{display:block}.table #dealerHand{top:4%;width:min(54%,250px);height:13%}.table #playerHand{top:24%;left:50%;width:min(62%,280px);height:15%;transform:translateX(-50%);z-index:4}.table #status{top:41%}.bj-seat-1{left:2%;top:4%}.bj-seat-2{right:2%;top:4%}.bj-seat-3{right:1%;top:20%}.bj-seat-4{left:1%;top:20%}.bj-seat-5{top:35%}}
 @media(min-width:601px){.bj-seat{display:none}.bj-seat.is-occupied{display:block}.bj-seat-1{left:5%;top:5%}.bj-seat-2{right:5%;top:5%}.bj-seat-3{right:3%;top:22%}.bj-seat-4{left:3%;top:22%}.bj-seat-5{top:39%}}
 
+/* Opponent cards: 30% of normal card size, including rank and suit.
+   Rotate each hand toward the player seated at that edge of the table. */
+.bj-seat-cards{width:333.333%;margin-left:-116.666%;min-height:34px;transform:scale(.3);transform-origin:50% 50%;overflow:visible}
+.bj-seat-cards .card{flex:0 0 67.5px;width:67.5px;height:101.25px;margin-left:-20px;transform:none!important;transform-origin:50% 50%}
+.bj-seat-cards .card:first-child{margin-left:0}
+.bj-seat-cards .card:nth-child(2){transform:rotate(-4deg)!important}
+.bj-seat-cards .card:nth-child(3){transform:rotate(0deg)!important}
+.bj-seat-cards .card:nth-child(4){transform:rotate(4deg)!important}
+.bj-seat-1 .bj-seat-cards{transform:scale(.3) rotate(45deg)}
+.bj-seat-2 .bj-seat-cards{transform:scale(.3) rotate(-45deg)}
+.bj-seat-3 .bj-seat-cards{transform:scale(.3) rotate(-90deg)}
+.bj-seat-4 .bj-seat-cards{transform:scale(.3) rotate(90deg)}
+.bj-seat-5 .bj-seat-cards{transform:scale(.3) rotate(180deg)}
 /* Compact card sizing and public multiplayer bet chips */
 .card{width:67.5px;height:101.25px}
 .bj-seat-bet{display:flex;align-items:center;justify-content:center;gap:3px;margin:3px auto 0;min-height:20px;color:#ffe7a3}

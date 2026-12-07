@@ -6725,8 +6725,17 @@ def web_api_blackjack_start():
         return jsonify({"error":"csrf_failed"}), 403
     data = request.get_json(silent=True) or {}
     bet = data.get("bet")
-    if isinstance(bet, bool) or not isinstance(bet, int) or bet < 5 or bet > 1000000:
-        return jsonify({"error":"invalid_bet","message":"賭けチップは5〜1,000,000の整数で指定してね。"}), 400
+    table_id = str(data.get("table_id", "standard-1"))
+    table_limits = {
+        "beginner-1": 100, "beginner-2": 250, "beginner-3": 500,
+        "standard-1": 1000, "standard-2": 5000, "standard-3": 10000,
+        "high-1": 50000, "high-2": 250000, "high-3": 1000000,
+    }
+    table_max = table_limits.get(table_id)
+    if table_max is None:
+        return jsonify({"error":"invalid_table","message":"テーブルを選び直してね。"}), 400
+    if isinstance(bet, bool) or not isinstance(bet, int) or bet < 5 or bet > table_max:
+        return jsonify({"error":"invalid_bet","message":f"このテーブルのBET上限は{table_max:,}スコアだよ。"}), 400
     uid = str(user["id"])
     try:
         player = []
@@ -6748,7 +6757,7 @@ def web_api_blackjack_start():
                     discard = []
                 player = [web_bj_draw(deck), web_bj_draw(deck)]
                 dealer = [web_bj_draw(deck), web_bj_draw(deck)]
-                state = {"phase":"playing","bet":bet,"deck":deck,"discard":discard,"player":player,"dealer":dealer,
+                state = {"phase":"playing","bet":bet,"table_id":table_id,"deck":deck,"discard":discard,"player":player,"dealer":dealer,
                          "message":"HIT・STAND・DOUBLEを選んでね。","result":None}
                 cursor.execute("SELECT payload ->> %s FROM bot_json_data WHERE data_key=%s FOR UPDATE",
                                (uid, str(BALANCES_FILE)))
@@ -6904,6 +6913,11 @@ def web_api_blackjack_action():
     except Exception:
         app.logger.exception("Blackjack action failed")
         return jsonify({"error":"blackjack_action_failed","message":"操作を処理できませんでした。"}), 503
+
+
+@app.route("/blackjack/tables")
+def web_blackjack_tables_page():
+    return send_from_directory(str(WEB_DIR), "blackjack_tables.html")
 
 
 @app.route("/blackjack")

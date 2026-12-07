@@ -813,7 +813,7 @@ body{position:fixed;inset:0;min-height:100svh;touch-action:manipulation}
 /* Stable 8-chip radial layout; close button is excluded from chip positioning */
 #chipPicker{display:none;position:absolute;inset:0;z-index:30;place-items:center;background:#0009;border-radius:24px;backdrop-filter:blur(3px);overflow:hidden}
 #chipPicker.open,#chipPicker.closing{display:grid!important}
-#chipPicker .chip-picker-panel{position:relative!important;width:min(320px,90vw)!important;height:300px!important;display:block!important;padding:0!important;left:auto!important;top:auto!important;transform:none!important;animation:bjPickerEnter .32s cubic-bezier(.2,.8,.2,1) both!important;transform-origin:50% 100%!important}
+#chipPicker .chip-picker-panel{position:relative!important;width:min(320px,90vw)!important;height:300px!important;display:block!important;padding:0!important;left:auto!important;top:auto!important;transform:none;animation:bjPickerEnter .32s cubic-bezier(.2,.8,.2,1) both!important;transform-origin:50% 100%!important}
 #chipPicker .chip-choice{position:absolute!important;left:var(--chip-x)!important;top:var(--chip-y)!important;right:auto!important;bottom:auto!important;margin:0!important;transform:translate(-50%,-50%)!important;width:66px!important;height:66px!important}
 #chipPicker .chip-choice.selected{transform:translate(-50%,-50%) scale(1.1)!important}
 #chipPicker .chip-choice[data-value="5"]{--chip-x:15%;--chip-y:68%}
@@ -827,8 +827,8 @@ body{position:fixed;inset:0;min-height:100svh;touch-action:manipulation}
 #chipPicker .picker-selected{position:absolute;left:50%;top:56%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:5px;pointer-events:none;color:#fff}
 #chipPicker .chip-close{position:absolute;right:10px;top:8px;z-index:5}
 #chipPicker.closing .chip-picker-panel{animation:bjPickerExit .28s cubic-bezier(.4,0,.8,.3) both!important}
-@keyframes bjPickerEnter{from{opacity:0;transform:translateY(75px) scale(.94)!important}to{opacity:1;transform:translateY(0) scale(1)!important}}
-@keyframes bjPickerExit{from{opacity:1;transform:translateY(0) scale(1)!important}to{opacity:0;transform:translateY(110%) scale(.94)!important}}
+@keyframes bjPickerEnter{from{opacity:0;transform:translateY(75px) scale(.94)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes bjPickerExit{from{opacity:1;transform:translateY(0) scale(1)!important}to{opacity:0;transform:translateY(110%) scale(.94)}}
 @media(prefers-reduced-motion:reduce){#chipPicker .chip-picker-panel{animation:none!important}}
 </style>
 </head>
@@ -987,7 +987,7 @@ async function leaveRoom(){
  finally{b.disabled=false;}
 }
 
-function closeChipPicker(){const picker=$("chipPicker");if(picker.hidden||!picker.classList.contains("open")){picker.hidden=true;picker.classList.remove("open","closing");return;}picker.classList.remove("open");picker.classList.add("closing");window.setTimeout(()=>{picker.classList.remove("closing");picker.hidden=true;},250);}
+function closeChipPicker(){const picker=$("chipPicker");if(picker.hidden||!picker.classList.contains("open")){picker.hidden=true;picker.classList.remove("open","closing");return;}picker.classList.remove("open");picker.classList.add("closing");window.setTimeout(()=>{picker.classList.remove("closing");picker.hidden=true;},320);}
 function openChipPicker(){const picker=$("chipPicker");picker.hidden=false;picker.classList.remove("closing");picker.classList.add("open");}
 function initChips(){
  const vipTable=tableId.startsWith("high-");

@@ -1560,6 +1560,45 @@ body #chipPicker.closing .chip-picker-panel{
  body #chipPicker.closing .chip-picker-panel{animation:none!important}
 }
 </style>
+
+<style id="mbot-bj-single-action-reuse-four-button-ui-v4">
+/* Reuse the four-action panel geometry; never shrink the background in one-action mode. */
+body .table #actions.table-actions.choosing{
+ box-sizing:border-box!important;
+ height:104px!important;min-height:104px!important;max-height:104px!important;
+ padding:10px!important;
+ display:flex!important;align-items:center!important;justify-content:center!important;
+ overflow:visible!important;
+}
+/* Keep the original HIT button dimensions from the four-action layout. */
+body .table #actions.table-actions.choosing .btn.chosen-action{
+ position:absolute!important;
+ left:50%!important;right:auto!important;top:50%!important;bottom:auto!important;
+ width:min(58%,230px)!important;
+ height:108px!important;min-height:108px!important;max-height:108px!important;
+ flex:none!important;box-sizing:border-box!important;
+ margin:0!important;padding:0 10px!important;
+ transform:translate(-50%,-50%)!important;
+ display:flex!important;align-items:center!important;justify-content:center!important;
+ border-radius:13px!important;
+ z-index:5!important;
+}
+/* The other controls disappear without changing the fixed panel geometry. */
+body .table #actions.table-actions.choosing .btn.other-action,
+body .table #actions.table-actions.choosing .turn-timer{
+ display:none!important;visibility:hidden!important;pointer-events:none!important;
+}
+@media(max-width:600px){
+ body .table #actions.table-actions.choosing{
+  height:104px!important;min-height:104px!important;max-height:104px!important;
+  left:8px!important;right:8px!important;width:auto!important;
+ }
+ body .table #actions.table-actions.choosing .btn.chosen-action{
+  width:min(58%,230px)!important;
+  height:108px!important;min-height:108px!important;max-height:108px!important;
+ }
+}
+</style>
 </head>
 <body><div class="shell"><header><div class="brand">MBOT WEB</div><div style="display:flex;gap:8px;align-items:center"><button type="button" class="bj-settings-trigger" id="bjSettingsOpen">⚙ BJ設定</button><a class="back" href="/">← ホーム</a></div></header><div class="bj-currency-row"><div class="bj-currency-picker" id="bjCurrencyPicker" aria-label="使用する通貨"><span class="bj-currency-label">CURRENCY</span><button type="button" class="bj-currency-option active" data-currency="$">$ SCORE</button><button type="button" class="bj-currency-option" data-currency="OWO">OWO</button></div></div><main><h1>♠ BLACKJACK</h1><div class="sub">21を目指すカードゲーム · 共有ゲーム内スコアを使用</div>
 

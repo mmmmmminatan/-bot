@@ -7253,6 +7253,7 @@ def bj_room_public(state, uid):
         "current_turn": "全プレイヤー同時選択" if state.get("phase") == "playing" else None,
         "deadline": me.get("action_deadline") if me else state.get("deadline"),
         "seconds_left": max(0, int(float(me.get("action_deadline") or now)-now)) if me and me.get("action_deadline") else (max(0, int((state.get("deadline") or now)-now)) if state.get("deadline") else None),
+        "bet_window_seconds": (BJ_SOLO_BET_WINDOW_SECONDS if len(seats) == 1 else BJ_BET_WINDOW_SECONDS) if state.get("phase") == "betting" else None,
         "message": state.get("message",""), "my_player": me,
         "my_turn": bool(me and state.get("phase")=="playing" and me.get("status")=="playing"),
         "results": state.get("results", []),

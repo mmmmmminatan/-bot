@@ -134,7 +134,7 @@ button:disabled{opacity:.55;cursor:wait}
    const {move}=visual;let index=0;
    const step=()=>{
     if(index>=points.length-1){resolve();return}
-    const from=points[index],to=points[index+1],duration=24,start=performance.now();
+    const from=points[index],to=points[index+1],duration=65,start=performance.now();
     const frame=now=>{
      const t=Math.min(1,(now-start)/duration),eased=t*t*(3-2*t);
      move(from[0]+(to[0]-from[0])*eased,from[1]+(to[1]-from[1])*eased);

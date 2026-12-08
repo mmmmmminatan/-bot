@@ -585,29 +585,8 @@ window.animatePhysicalRoulette=function(){
               }
             }
           }
-          // 金属仕切り板の衝突。実際の回転角に追従する。
-          const dividerAngleOffset=rotor.rotation.y;
-          for(let di=0;di<COUNT;di++){
-            const a=(di+1)*STEP-Math.PI/2-dividerAngleOffset;
-            const ux=Math.cos(a),uz=Math.sin(a);
-            // 衝突するのはポケット仕切りと赤黒緑の数字マス内部まで。
-            // 数字帯の外周にある銀色の装飾レールは見た目だけで、当たり判定を持たせない。
-            const inner=(POCKET_R_INNER+.015)*CENTER_WHEEL_SCALE,outer=(NUMBER_BAND_OUTER-.065)*CENTER_WHEEL_SCALE;
-            const along=bx*ux+bz*uz;
-            const clamped=Math.max(inner,Math.min(outer,along));
-            const px=ux*clamped,pz=uz*clamped;
-            const dx=bx-px,dz=bz-pz,dist=Math.hypot(dx,dz);
-            const hitDist=BALL_R+.035;
-            if(dist<hitDist&&dist>.0001){
-              const cnx=dx/dist,cnz=dz/dist;
-              bx=px+cnx*hitDist;bz=pz+cnz*hitDist;
-              const vDot=vx*cnx+vz*cnz;
-              if(vDot<0){
-                vx-=1.82*vDot*cnx;vz-=1.82*vDot*cnz;
-                vx*=.94;vz*=.94;bounceY=.085;
-              }
-            }
-          }
+          // 銀色のポケット仕切り・枠は見た目だけにし、ボールの物理衝突から除外。
+          // 仕切りに引っかかってボールが停止するのを防ぐ。
           newR=Math.hypot(bx,bz);
           const minR=POCKET_R_INNER*CENTER_WHEEL_SCALE+BALL_R*.5;
           if(newR<minR){

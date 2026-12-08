@@ -122,6 +122,23 @@ def discord_request(url, data=None, access_token=None):
         return json.loads(response.read().decode("utf-8"))
 
 
+@app.after_request
+def inject_global_game_header(response):
+    # Add one shared navigation and wallet selector to every game HTML page.
+    if (response.mimetype == "text/html" and request.path != "/"
+            and not request.path.startswith(("/api/", "/login", "/callback", "/logout"))
+            and response.status_code == 200):
+        try:
+            html = response.get_data(as_text=True)
+            if "</head>" in html and "global-header.js" not in html:
+                assets = '<link rel="stylesheet" href="/global-header.css?v=1"><script defer src="/global-header.js?v=1"></script>'
+                html = html.replace("</head>", assets + "</head>", 1)
+                response.set_data(html)
+        except Exception:
+            app.logger.exception("Could not inject global game header")
+    return response
+
+
 def read_owo_balance(discord_user_id):
     with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
         with connection.cursor() as cursor:

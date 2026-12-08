@@ -60,7 +60,7 @@ const canvas=document.getElementById('rouletteCanvas');
 const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 const scene=new THREE.Scene();scene.background=new THREE.Color('#142b35');
-const camera=new THREE.PerspectiveCamera(36,1,.1,100);camera.position.set(0,9.2,11.8);camera.lookAt(0,.18,0);
+const camera=new THREE.PerspectiveCamera(36,1,.1,100);camera.position.set(0,8.6,10.6);camera.lookAt(0,.35,0);
 scene.add(new THREE.HemisphereLight(0xffe9cc,0x23120d,2.0));
 const key=new THREE.DirectionalLight(0xffe0ad,3.6);key.position.set(-5,11,7);key.castShadow=true;key.shadow.mapSize.set(2048,2048);scene.add(key);
 const fill=new THREE.PointLight(0x9ac8d8,1.2,24);fill.position.set(5,6,-5);scene.add(fill);
@@ -78,7 +78,7 @@ function lathe(parent,profile,mat){const pts=profile.map(([r,y])=>new THREE.Vect
 const base=new THREE.Group();scene.add(base);
 // Thick, polished red wooden bowl with a visibly concave sloping inner dish.
 cylinder(base,4.23,4.35,.42,darkWood,-.02);
-lathe(base,[[4.28,-.48],[4.38,-.30],[4.43,.18],[4.43,.72],[4.36,1.02],[4.20,1.08],[4.08,.96],[3.98,.76],[3.82,.52],[3.60,.30],[3.38,.16],[3.16,.15],[2.96,.24],[2.78,.38],[2.62,.46]],wood);
+lathe(base,[[4.28,-.48],[4.38,-.30],[4.43,.18],[4.43,.72],[4.36,1.02],[4.20,1.08],[4.08,.96],[3.98,.76],[3.78,.54],[3.45,.46],[3.08,.43],[2.65,.47],[2.32,.50]],wood);
 lathe(base,[[4.40,.66],[4.43,.86],[4.38,1.04],[4.22,1.10],[4.10,1.00]],woodLight);
 lathe(base,[[4.14,.91],[4.10,.98],[4.02,.97],[3.98,.88]],darkWood);
 lathe(base,[[3.68,.34],[3.58,.29],[3.49,.22],[3.43,.18]],woodLight);

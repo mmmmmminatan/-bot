@@ -71,7 +71,7 @@ const followRenderer=new THREE.WebGLRenderer({canvas:followCanvas,antialias:true
 followRenderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5));
 followRenderer.setSize(132,132,false);
 followRenderer.outputColorSpace=THREE.SRGBColorSpace;
-const followCamera=new THREE.OrthographicCamera(-1.65,1.65,1.65,-1.65,.1,30);
+const followCamera=new THREE.OrthographicCamera(-0.85,0.85,0.85,-0.85,.1,30);
 followCamera.up.set(0,0,-1);
 const CAMERA_TARGET=new THREE.Vector3(0,.35,0);
 const CAMERA_DISTANCE=13.65;

@@ -42,7 +42,24 @@ function buildBetTargets(){
  for(let row=0;row<2;row++)for(let col=0;col<11;col++)add('corner',[n(row,col),n(row+1,col),n(row,col+1),n(row+1,col+1)],(col+1)+' / span 2',(row+1)+' / span 2','corner-target');
 }
 buildBetTargets();
-document.querySelectorAll('.chip').forEach(btn=>btn.addEventListener('click',()=>{if(busy)return;selected=Number(btn.dataset.value);document.querySelectorAll('.chip').forEach(x=>x.classList.toggle('active',x===btn));renderBets()}));
+// チップ選択は個別ボタンのリスナーに依存させず、親要素でイベント委譲する。
+const chipTray=$('chips');
+chipTray.addEventListener('click',event=>{
+ const btn=event.target.closest('.chip');
+ if(!btn||!chipTray.contains(btn)||busy)return;
+ selected=Number(btn.dataset.value);
+ chipTray.querySelectorAll('.chip').forEach(x=>x.classList.toggle('active',x===btn));
+ renderBets();
+});
+chipTray.addEventListener('pointerup',event=>{
+ if(event.pointerType==='mouse'||busy)return;
+ const btn=event.target.closest('.chip');
+ if(!btn||!chipTray.contains(btn))return;
+ event.preventDefault();
+ selected=Number(btn.dataset.value);
+ chipTray.querySelectorAll('.chip').forEach(x=>x.classList.toggle('active',x===btn));
+ renderBets();
+},{passive:false});
 $('undo').addEventListener('click',()=>{if(!busy){bets.pop();renderBets()}});$('clear').addEventListener('click',()=>{if(!busy){bets=[];renderBets()}});
 async function init(){try{const r=await fetch('/api/me',{credentials:'same-origin'}),d=await r.json();if(!d.authenticated){location.href='/login';return}if(d.error)throw Error('balance');balance=Number(d.balance);csrf=d.csrf_token;language=d.language||'en';$('languageSelect').value=language;applyLanguage();$('balance').textContent=currency+' '+balance.toLocaleString(language==='ja'?'ja-JP':'en-US')}catch(e){$('balance').textContent=L[language].error}}init();
 $('languageSelect').addEventListener('change',async()=>{const next=$('languageSelect').value;try{const r=await fetch('/api/preferences/language',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':csrf},body:JSON.stringify({language:next})});if(!r.ok)throw Error();language=next;applyLanguage();renderBets()}catch(e){$('languageSelect').value=language}});

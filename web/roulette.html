@@ -313,7 +313,7 @@ for(let i=0;i<COUNT;i++){
   rotor.add(numberBand);
 
   const label=makeNumberBadge(String(nums[i]),nums[i]===0?'#b9ffda':'#ffffff');
-  label.position.set(Math.cos(mid)*2.60,POCKET_FLOOR_Y+.025,Math.sin(mid)*2.60); // 数字を色帯の表面より上に表示
+  label.position.set(Math.cos(mid)*2.60,POCKET_FLOOR_Y+.13,Math.sin(mid)*2.60); // 色帯の上面より十分高くして数字が埋もれないようにする
   label.rotation.set(-Math.PI/2,0,-mid-Math.PI/2);
   label.scale.set(.36,.36,1);
   rotor.add(label);

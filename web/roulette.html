@@ -347,7 +347,7 @@ rotor.add(innerRing);
 
 // 中央ハブは丸い山にせず、外周を急角度で立ち上げた高めの平らな円盤にする。
 lathe(rotor,[
-  [POCKET_R_INNER,POCKET_FLOOR_Y+.04],[1.53,.62],[1.43,.98],[1.34,1.16],[1.12,1.16],[.72,1.16],[.05,1.16]
+  [POCKET_R_INNER,POCKET_FLOOR_Y+.04],[1.58,.58],[1.49,.78],[1.36,.84],[1.12,.84],[.72,.84],[.05,.84]
 ],chrome);
 
 // 中央の銀色円盤にMRチップ意匠を浅い彫刻風で追加（色調は銀のまま）
@@ -402,7 +402,7 @@ const mrEngraving=new THREE.Mesh(
   })
 );
 mrEngraving.rotation.x=-Math.PI/2;
-mrEngraving.position.y=1.175;
+mrEngraving.position.y=.855;
 mrEngraving.renderOrder=2;
 rotor.add(mrEngraving);
 
@@ -410,7 +410,7 @@ for(let i=0;i<37;i++){
   const a=i*STEP;
   // 中央側の放射状フィンも暗い灰色を使わず、全て鏡面クロームに統一
   const fin=new THREE.Mesh(new THREE.BoxGeometry(.032,.024,.72),chrome);
-  fin.position.set(Math.cos(a)*1.38,1.18,Math.sin(a)*1.38);
+  fin.position.set(Math.cos(a)*1.38,.86,Math.sin(a)*1.38);
   fin.rotation.y=-a;
   fin.rotation.z=.18;
   rotor.add(fin);
@@ -651,7 +651,7 @@ window.animatePhysicalRoulette=function(){
           const innerFrameR=POCKET_R_INNER*CENTER_WHEEL_SCALE-BALL_R*.48;
           const frameCrossedOuter=previousR>outerFrameR && newR<=outerFrameR;
           // 中央ハブの立ち上がり。外側から中央へ侵入する玉をここで確実に押し戻す。
-          const hubBarrierR=1.56;
+          const hubBarrierR=1.64;
           const frameCrossedInner=previousR>hubBarrierR && newR<=hubBarrierR;
           if(frameCrossedOuter || frameCrossedInner){
             const nx=bx/Math.max(.001,newR),nz=bz/Math.max(.001,newR);
@@ -668,7 +668,10 @@ window.animatePhysicalRoulette=function(){
         }
         bounceY*=.88;
         const curR=Math.hypot(bx,bz);
-        const surfY=curR>2.36?getSlopeSurfaceY(curR):POCKET_FLOOR_Y;
+        // 数字帯（赤・黒・緑）の表面高さに玉の底面を合わせ、帯へ沈まないようにする。
+        const slopeY=curR>2.36?getSlopeSurfaceY(curR):POCKET_FLOOR_Y;
+        const numberBandTop=getSlopeSurfaceY(2.60)+.12;
+        const surfY=(curR>=2.36&&curR<=2.82)?Math.max(slopeY,numberBandTop):slopeY;
         ball.position.set(bx,surfY+ROTOR_DROP+BALL_R+bounceY,bz);
         ballShadow.position.set(bx,surfY+ROTOR_DROP+.005,bz);
       }

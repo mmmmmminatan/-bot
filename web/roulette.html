@@ -78,6 +78,23 @@ const fill=new THREE.PointLight(0xaad2e0,1.3,24);
 fill.position.set(6,7,-5);
 scene.add(fill);
 
+// 鏡面クローム用のスタジオ環境マップ。金属面に白いソフトボックスと暗部を映り込ませる。
+const envCanvas=document.createElement('canvas');
+envCanvas.width=1024;envCanvas.height=512;
+const envCtx=envCanvas.getContext('2d');
+const envGrad=envCtx.createLinearGradient(0,0,0,512);
+envGrad.addColorStop(0,'#101820');envGrad.addColorStop(.28,'#53616a');envGrad.addColorStop(.5,'#dce5eb');envGrad.addColorStop(.72,'#394750');envGrad.addColorStop(1,'#0b1118');
+envCtx.fillStyle=envGrad;envCtx.fillRect(0,0,1024,512);
+for(const panel of [{x:90,y:90,w:150,h:250},{x:390,y:35,w:190,h:170},{x:730,y:80,w:125,h:280},{x:900,y:280,w:90,h:130}]){
+  const g=envCtx.createLinearGradient(panel.x,panel.y,panel.x+panel.w,panel.y+panel.h);
+  g.addColorStop(0,'rgba(255,255,255,.18)');g.addColorStop(.5,'rgba(255,255,255,.98)');g.addColorStop(1,'rgba(220,235,245,.28)');
+  envCtx.fillStyle=g;envCtx.fillRect(panel.x,panel.y,panel.w,panel.h);
+}
+const chromeEnv=new THREE.CanvasTexture(envCanvas);
+chromeEnv.mapping=THREE.EquirectangularReflectionMapping;
+chromeEnv.colorSpace=THREE.SRGBColorSpace;
+scene.environment=chromeEnv;
+
 // 緑の00を除いた全37マス（時計回り）
 const POCKETS=[
   ['0','green'],['2','red'],['14','black'],['35','red'],['23','black'],['4','red'],['16','black'],
@@ -96,7 +113,7 @@ const wood=new THREE.MeshStandardMaterial({color:0x82221a,roughness:.24,metalnes
 const woodLight=new THREE.MeshStandardMaterial({color:0xa83226,roughness:.22,metalness:.10});
 const darkWood=new THREE.MeshStandardMaterial({color:0x32120e,roughness:.28,metalness:.18});
 const gold=new THREE.MeshStandardMaterial({color:0xc99a43,metalness:.82,roughness:.22});
-const chrome=new THREE.MeshStandardMaterial({color:0xd8dfe2,metalness:.95,roughness:.14});
+const chrome=new THREE.MeshPhysicalMaterial({color:0xf0f4f7,metalness:1,roughness:.105,envMapIntensity:1.85,clearcoat:.38,clearcoatRoughness:.08});
 const chromeDark=new THREE.MeshStandardMaterial({color:0x66727a,metalness:.92,roughness:.20});
 
 function cylinder(parent,rt,rb,h,mat,y,segments=128){
@@ -182,9 +199,7 @@ cylinder(rotor,2.37,2.42,.14,darkWood,.34);
 
 // 数字の内側は全ポケット共通の銀色金属。数字カラーは外側の帯に分離する。
 const pocketMats=[
-  new THREE.MeshStandardMaterial({color:0xbfc6ca,metalness:.82,roughness:.24}),
-  new THREE.MeshStandardMaterial({color:0xbfc6ca,metalness:.82,roughness:.24}),
-  new THREE.MeshStandardMaterial({color:0xbfc6ca,metalness:.82,roughness:.24})
+  chrome,chrome,chrome
 ];
 const numberBandMats=[
   new THREE.MeshStandardMaterial({color:0x17834a,metalness:.32,roughness:.3}),
@@ -240,7 +255,7 @@ for(let i=0;i<COUNT;i++){
   const matIdx=POCKETS[i].color==='green'?0:POCKETS[i].color==='red'?1:2;
   // ポケットの側面も明るいクローム銀に統一（茶色く沈まない仕上げ）
   // 側面は環境光が弱くても銀色に見えるサテンシルバー
-  const pocketSideMat=new THREE.MeshStandardMaterial({color:0xd7dfe3,metalness:.28,roughness:.34,emissive:0x343b40,emissiveIntensity:.22});
+  const pocketSideMat=chrome;
   const pocket=new THREE.Mesh(
     new THREE.ExtrudeGeometry(shape,{depth:.05,bevelEnabled:false}),
     [pocketMats[matIdx],pocketSideMat]
@@ -258,7 +273,7 @@ for(let i=0;i<COUNT;i++){
   bandShape.absarc(0,0,NUMBER_BAND_INNER,a1,a0,true);
   bandShape.closePath();
   const bandIdx=POCKETS[i].color==='green'?0:POCKETS[i].color==='red'?1:2;
-  const bandSideMat=new THREE.MeshStandardMaterial({color:0xd7dfe3,metalness:.28,roughness:.34,emissive:0x343b40,emissiveIntensity:.22});
+  const bandSideMat=chrome;
   const numberBand=new THREE.Mesh(
     new THREE.ExtrudeGeometry(bandShape,{depth:.035,bevelEnabled:false}),
     [numberBandMats[bandIdx],bandSideMat]

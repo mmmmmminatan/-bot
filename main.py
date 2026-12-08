@@ -8511,32 +8511,39 @@ def web_plinko_play():
     })
 
 
-def _simulate_plinko_2d():
-    """Server-authoritative 2D circle/peg simulation; returns sampled SVG coordinates and pocket."""
+def _simulate_plinko_2d(rows=16):
+    """Server-authoritative Plinko simulation with a selectable number of peg rows."""
     import math
     import random
 
+    rows = max(8, min(24, int(rows)))
     rng = random.SystemRandom()
-    x, y = 540.0 + rng.choice((-1.0, 1.0)) * rng.uniform(18.0, 21.0), 12.0
+    center, top, slot_y = 540.0, 41.0, 726.0
+    spacing = min(44.0, 760.0 / (rows + 1))
+    row_gap = (slot_y - top) / (rows - 1)
+    x = center + rng.choice((-1.0, 1.0)) * rng.uniform(18.0, 21.0)
+    y = 12.0
     vx, vy = rng.uniform(-25.0, 25.0), 0.0
-    radius, peg_radius = 13.0, 4.5
+    radius, peg_radius = min(13.0, spacing * 0.29), min(4.5, spacing * 0.102)
     gravity, restitution = 2800.0, 0.28
     dt, sample_every = 1.0 / 240.0, 4
     pegs = []
-    for row in range(16):
+    for row in range(rows):
         visible = row + 2
-        py = 41.0 + row * 43.6
+        py = top + row * row_gap
         for j in range(visible + 1):
-            pegs.append((540.0 - visible * 22.0 + j * 44.0, py))
+            pegs.append((center - visible * spacing / 2 + j * spacing, py))
     frames = []
-    for tick in range(240 * 5):
+    left_bound = center - (rows + 1) * spacing / 2 - 24.0
+    right_bound = center + (rows + 1) * spacing / 2 + 24.0
+    for tick in range(240 * 7):
         vy += gravity * dt
         x += vx * dt
         y += vy * dt
-        if x < 120.0 + radius:
-            x, vx = 120.0 + radius, abs(vx) * restitution
-        elif x > 960.0 - radius:
-            x, vx = 960.0 - radius, -abs(vx) * restitution
+        if x < left_bound + radius:
+            x, vx = left_bound + radius, abs(vx) * restitution
+        elif x > right_bound - radius:
+            x, vx = right_bound - radius, -abs(vx) * restitution
         for px, py in pegs:
             dx, dy = x - px, y - py
             min_dist = radius + peg_radius
@@ -8557,13 +8564,26 @@ def _simulate_plinko_2d():
                     vy -= nx * tangent * 0.018
         if tick % sample_every == 0:
             frames.append([round(x, 2), round(y, 2)])
-        if y >= 718.0:
+        if y >= slot_y - 8:
             break
-    pocket = max(0, min(16, int(round((x - 540.0) / 44.0)) + 8))
-    target_x = 187.0 + pocket * 44.0
-    frames.append([target_x, 747.0])
+    pocket = max(0, min(rows, int(round((x - center) / spacing)) + rows // 2))
+    target_x = center - rows * spacing / 2 + pocket * spacing
+    frames.append([round(target_x, 2), 747.0])
     return frames, pocket
 
+
+def _plinko_multipliers(rows=16):
+    """Interpolate the existing symmetric multiplier curve for rows + 1 pockets."""
+    base = [16, 9, 2, 1.4, 1.4, 1.2, 1.1, 1, 0.5, 1, 1.1, 1.2, 1.4, 1.4, 2, 9, 16]
+    count = max(8, min(24, int(rows))) + 1
+    values = []
+    for index in range(count):
+        position = index * 16 / (count - 1)
+        low = int(position)
+        high = min(16, low + 1)
+        fraction = position - low
+        values.append(round(base[low] * (1 - fraction) + base[high] * fraction, 2))
+    return values
 
 @app.route("/api/plinko/batch", methods=["POST"])
 def web_plinko_batch():
@@ -8582,8 +8602,14 @@ def web_plinko_batch():
         return jsonify({"error": "invalid_input"}), 400
     if stake < 1 or stake > 1000000:
         return jsonify({"error": "stake_range", "message": "1〜1,000,000で指定してね。"}), 400
-    trajectory, pocket = _simulate_plinko_2d()
-    multipliers = [16, 9, 2, 1.4, 1.4, 1.2, 1.1, 1, 0.5, 1, 1.1, 1.2, 1.4, 1.4, 2, 9, 16]
+    try:
+        rows = int(payload.get("rows", 16))
+    except (TypeError, ValueError, OverflowError):
+        return jsonify({"error": "invalid_rows", "message": "段数が不正です。"}), 400
+    if rows not in (8, 10, 12, 14, 16, 18, 20, 22, 24):
+        return jsonify({"error": "invalid_rows", "message": "段数は8〜24から選んでね。"}), 400
+    trajectory, pocket = _simulate_plinko_2d(rows)
+    multipliers = _plinko_multipliers(rows)
     multiplier = multipliers[pocket]
     payout = int(stake * multiplier)
     user_id = str(user["id"])

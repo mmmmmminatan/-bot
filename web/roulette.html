@@ -398,6 +398,26 @@ window.animatePhysicalRoulette=function(){
             if(vDotN>0){vx-=1.35*vDotN*cnx;vz-=1.35*vDotN*cnz}
             newR=maxR;
           }
+          // 外周8個の金属突起との衝突（突起は固定ボウル側にあるため回転しない）
+          for(const obstacle of DEFLECTORS){
+            const dx=bx-obstacle.x,dz=bz-obstacle.z;
+            const dist=Math.hypot(dx,dz);
+            const hitDist=BALL_R+obstacle.radius;
+            if(dist<hitDist&&dist>.0001){
+              const nx=dx/dist,nz=dz/dist;
+              bx=obstacle.x+nx*hitDist;
+              bz=obstacle.z+nz*hitDist;
+              const vn=vx*nx+vz*nz;
+              if(vn<0){
+                // 突起に当たった速度を反射し、少しだけエネルギーを失わせる
+                vx-=1.72*vn*nx;
+                vz-=1.72*vn*nz;
+                vx*=.985;
+                vz*=.985;
+                bounceY=Math.max(bounceY,.11);
+              }
+            }
+          }
           // 金属仕切り板の衝突。実際の回転角に追従する。
           const dividerAngleOffset=rotor.rotation.y;
           for(let di=0;di<COUNT;di++){

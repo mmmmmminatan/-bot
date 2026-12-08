@@ -429,35 +429,36 @@ const spindleTop=new THREE.Mesh(new THREE.SphereGeometry(.14,32,20),chrome);
 spindleTop.position.set(0,1.96,0);
 spindleTop.castShadow=true;spindle.add(spindleTop);
 
-// 中央スピンドルの先端に載せる金色の王冠
+// 中央スピンドルの先端に載せる、薄く控えめな金色の王冠
 const crownGroup=new THREE.Group();
 crownGroup.position.set(0,2.13,0);
 spindle.add(crownGroup);
 const crownGold=new THREE.MeshPhysicalMaterial({
-  color:0xf2bd3e,metalness:.82,roughness:.24,
-  clearcoat:.65,clearcoatRoughness:.18
+  color:0xd9a92f,metalness:.72,roughness:.34,
+  clearcoat:.28,clearcoatRoughness:.3
 });
-// 王冠の下帯と上下の縁
-const crownBand=new THREE.Mesh(new THREE.CylinderGeometry(.205,.19,.105,64),crownGold);
-crownBand.position.y=.055;crownBand.castShadow=true;crownGroup.add(crownBand);
-for(const y of [.012,.105]){
-  const rim=new THREE.Mesh(new THREE.TorusGeometry(y===.012?.195:.205,.018,12,64),crownGold);
+// 厚みを抑えた細い王冠の台座
+const crownBand=new THREE.Mesh(new THREE.CylinderGeometry(.135,.13,.055,48),crownGold);
+crownBand.position.y=.028;crownBand.castShadow=true;crownGroup.add(crownBand);
+// 上下の縁も細くして、丸い塊に見えないようにする
+for(const y of [.006,.052]){
+  const rim=new THREE.Mesh(new THREE.TorusGeometry(y===.006?.13:.135,.007,8,48),crownGold);
   rim.rotation.x=Math.PI/2;rim.position.y=y;crownGroup.add(rim);
 }
-// 五つの尖った冠飾り
+// 小ぶりな五つの冠飾り
 for(let i=0;i<5;i++){
   const a=i*Math.PI*2/5-Math.PI/2;
-  const spike=new THREE.Mesh(new THREE.ConeGeometry(.052,.235,4),crownGold);
-  spike.position.set(Math.cos(a)*.17,.205,Math.sin(a)*.17);
+  const spike=new THREE.Mesh(new THREE.ConeGeometry(.027,.115,4),crownGold);
+  spike.position.set(Math.cos(a)*.105,.112,Math.sin(a)*.105);
   spike.rotation.y=a+Math.PI/4;
   spike.castShadow=true;crownGroup.add(spike);
 }
-// 王冠の正面に小さな金色の宝石風アクセント
+// 正面の宝石も小さく控えめに
 const crownGem=new THREE.Mesh(
-  new THREE.SphereGeometry(.045,20,16),
-  new THREE.MeshPhysicalMaterial({color:0xffe39a,metalness:.55,roughness:.16,clearcoat:1})
+  new THREE.SphereGeometry(.022,16,12),
+  new THREE.MeshPhysicalMaterial({color:0xffdf8a,metalness:.5,roughness:.3,clearcoat:.45})
 );
-crownGem.position.set(0,.065,.197);crownGroup.add(crownGem);
+crownGem.position.set(0,.032,.132);crownGroup.add(crownGem);
 
 // 3. ボール
 const BALL_R=0.095;

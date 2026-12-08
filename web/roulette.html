@@ -193,6 +193,17 @@ const numberBandMats=[
 ];
 const NUMBER_BAND_INNER=2.34,NUMBER_BAND_OUTER=2.82;
 
+// 赤黒緑の数字帯の内外周だけを細い銀色レールで縁取る
+const numberEdgeSilver=new THREE.MeshStandardMaterial({color:0xbfc8cd,metalness:.86,roughness:.26});
+for(const radius of [NUMBER_BAND_INNER,NUMBER_BAND_OUTER]){
+  const edge=new THREE.Mesh(new THREE.TorusGeometry(radius,.022,8,192),numberEdgeSilver);
+  edge.rotation.x=Math.PI/2;
+  edge.position.y=getSlopeSurfaceY(2.60)+.145;
+  edge.castShadow=true;
+  edge.receiveShadow=true;
+  rotor.add(edge);
+}
+
 function makeNumberBadge(text,color){
   const c=document.createElement('canvas');
   c.width=256;c.height=256;

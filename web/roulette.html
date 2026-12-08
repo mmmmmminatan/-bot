@@ -721,8 +721,8 @@ window.animatePhysicalRoulette=function(){
       renderer.render(scene,camera);
       followCamera.position.set(bx,ball.position.y+5.2,bz);
       // ミニカメラの上方向を回転盤のローカル上方向に同期し、数字の向きを常に正立させる。
-      const ballLocalAngle=Math.atan2(bz,bx);
-       followCamera.up.set(-Math.sin(currentRotorRot+ballLocalAngle),0,-Math.cos(currentRotorRot+ballLocalAngle));
+      // Radial outward points toward the numbered pockets; inner silver wheel stays below.
+      followCamera.up.set(bx,0,bz).normalize();
       followCamera.lookAt(bx,ball.position.y,bz);
       followRenderer.render(scene,followCamera);
       if(rawT<1)requestAnimationFrame(frame);
@@ -733,8 +733,8 @@ window.animatePhysicalRoulette=function(){
         const finalIndex=Math.floor(relative/STEP)%COUNT;
         renderer.render(scene,camera);
         followCamera.position.set(bx,ball.position.y+5.2,bz);
-        const ballLocalAngle=Math.atan2(bz,bx);
-       followCamera.up.set(-Math.sin(currentRotorRot+ballLocalAngle),0,-Math.cos(currentRotorRot+ballLocalAngle));
+      // Radial outward points toward the numbered pockets; inner silver wheel stays below.
+      followCamera.up.set(bx,0,bz).normalize();
         followCamera.lookAt(bx,ball.position.y,bz);
         followRenderer.render(scene,followCamera);
         resolve(nums[finalIndex]);

@@ -96,7 +96,7 @@ button:disabled{opacity:.55;cursor:wait}
     const peg=document.createElementNS(svgNS,'circle');
     peg.setAttribute('cx',center-visible*spacing/2+j*spacing);
     peg.setAttribute('cy',top+row*rowGap);
-    peg.setAttribute('r',Math.min(4.5,spacing*.102));
+    peg.setAttribute('r',Math.min(5.5,spacing*.125));
     $('pegs').appendChild(peg);
    }
   }
@@ -119,7 +119,7 @@ button:disabled{opacity:.55;cursor:wait}
  renderBoard();
  function spawnBall(){
   const ball=document.createElementNS('http://www.w3.org/2000/svg','circle');
-  ball.setAttribute('r','10.5');ball.setAttribute('fill','#f0443e');ball.setAttribute('stroke','#ffd6d2');ball.setAttribute('stroke-width','1.4');
+  ball.setAttribute('r','11.5');ball.setAttribute('fill','#f0443e');ball.setAttribute('stroke','#ffd6d2');ball.setAttribute('stroke-width','1.4');
   ball.style.filter='drop-shadow(0 2px 3px #000b) drop-shadow(0 0 2px #ff5a4f)';
   const shine=document.createElementNS('http://www.w3.org/2000/svg','circle');
   shine.setAttribute('r','1.8');shine.setAttribute('fill','#ffd8d2');shine.setAttribute('opacity','.9');
@@ -131,16 +131,22 @@ button:disabled{opacity:.55;cursor:wait}
  function animatePhysics(points,visual){
   return new Promise(resolve=>{
    if(!Array.isArray(points)||points.length<2){resolve();return}
-   const {move}=visual;let index=0;
-   const step=()=>{
-    if(index>=points.length-1){resolve();return}
-    const from=points[index],to=points[index+1],duration=24,start=performance.now();
-    const frame=now=>{
-     const t=Math.min(1,(now-start)/duration),eased=t*t*(3-2*t);
-     move(from[0]+(to[0]-from[0])*eased,from[1]+(to[1]-from[1])*eased);
-     if(t<1)requestAnimationFrame(frame);else{index++;step()}
-    };requestAnimationFrame(frame);
-   };step();
+   const {move}=visual;
+   // 1点ずつ24ms待つ方式をやめ、軌道全体を一定時間で再生する。
+   // サーバーの高密度な物理軌道を補間し、落下を約2秒に短縮する。
+   const duration=Math.min(2200,Math.max(1100,points.length*2.5));
+   const start=performance.now(),last=points.length-1;
+   function frame(now){
+    const progress=Math.min(1,(now-start)/duration);
+    const position=progress*last;
+    const index=Math.min(last-1,Math.floor(position));
+    const t=position-index;
+    const from=points[index],to=points[index+1];
+    move(from[0]+(to[0]-from[0])*t,from[1]+(to[1]-from[1])*t);
+    if(progress<1)requestAnimationFrame(frame);
+    else{move(points[last][0],points[last][1]);resolve()}
+   }
+   requestAnimationFrame(frame);
   });
  }
  function animate(path,pocket,visual){

@@ -8602,12 +8602,8 @@ def web_plinko_batch():
         return jsonify({"error": "invalid_input"}), 400
     if stake < 1 or stake > 1000000:
         return jsonify({"error": "stake_range", "message": "1〜1,000,000で指定してね。"}), 400
-    try:
-        rows = int(payload.get("rows", 16))
-    except (TypeError, ValueError, OverflowError):
-        return jsonify({"error": "invalid_rows", "message": "段数が不正です。"}), 400
-    if rows not in (8, 10, 12, 14, 16, 18, 20, 22, 24):
-        return jsonify({"error": "invalid_rows", "message": "段数は8〜24から選んでね。"}), 400
+    # Keep Plinko fixed at 16 rows until other board sizes are enabled.
+    rows = 16
     trajectory, pocket = _simulate_plinko_2d(rows)
     multipliers = _plinko_multipliers(rows)
     multiplier = multipliers[pocket]

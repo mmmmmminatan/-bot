@@ -11,7 +11,7 @@
 <div class="chips" id="chips"><button class="chip active" data-value="1">$1</button><button class="chip" data-value="5">$5</button><button class="chip" data-value="10">$10</button><button class="chip" data-value="25">$25</button><button class="chip" data-value="100">$100</button><button class="chip" data-value="500">$500</button></div>
 <div class="table-wrap" style="margin-top:15px"><div class="table" id="numberTable"></div><div class="bets-row" id="dozens"></div><div class="bets-row" id="outside"></div></div>
 <div class="bet-info"><span id="totalLabel">Total bet</span><strong id="total">$0</strong></div><div class="bet-info"><span class="muted" id="betCount">0 chips placed</span><span class="muted"><span id="selectedLabel">Selected chip:</span> <b id="selectedChip">$1</b></span></div>
-<div class="actions"><button id="undo">Undo</button><button id="clear">Clear all</button></div><div class="result" id="result"><div class="muted">賭けたい場所にチップを置いてね。</div></div><div class="muted" id="payoutRules" style="margin-top:12px">Payout: Number 35:1 (36x including stake) / Red-Black, Odd-Even, Low-High 1:1 / Dozens and columns 2:1. Single zero is green.</div><div class="history" id="history"></div></section><audio id="chipSound" preload="auto" src="/roulette-chip-sound"></audio>
+<div class="actions"><button id="undo">Undo</button><button id="clear">Clear all</button></div><div class="result" id="result"><div class="muted">賭けたい場所にチップを置いてね。</div></div><div class="muted" id="payoutRules" style="margin-top:12px">Payout: Straight 35:1 / Split 17:1 / Corner 8:1 / Red-Black, Odd-Even, Low-High 1:1 / Dozens and columns 2:1. Single zero is green.</div><div class="history" id="history"></div></section><audio id="chipSound" preload="auto" src="/roulette-chip-sound"></audio>
 </div>
 <script>
 (()=>{
@@ -43,7 +43,6 @@ function buildBetTargets(){
 buildBetTargets();
 document.querySelectorAll('.chip').forEach(btn=>btn.addEventListener('click',()=>{if(busy)return;selected=Number(btn.dataset.value);document.querySelectorAll('.chip').forEach(x=>x.classList.toggle('active',x===btn));renderBets()}));
 $('undo').addEventListener('click',()=>{if(!busy){bets.pop();renderBets()}});$('clear').addEventListener('click',()=>{if(!busy){bets=[];renderBets()}});
-/* Legacy SVG wheel renderer removed: the current wheel is drawn on rouletteCanvas. */
 async function init(){try{const r=await fetch('/api/me',{credentials:'same-origin'}),d=await r.json();if(!d.authenticated){location.href='/login';return}if(d.error)throw Error('balance');balance=Number(d.balance);csrf=d.csrf_token;language=d.language||'en';$('languageSelect').value=language;applyLanguage();$('balance').textContent=currency+' '+balance.toLocaleString(language==='ja'?'ja-JP':'en-US')}catch(e){$('balance').textContent=L[language].error}}init();
 $('languageSelect').addEventListener('change',async()=>{const next=$('languageSelect').value;try{const r=await fetch('/api/preferences/language',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':csrf},body:JSON.stringify({language:next})});if(!r.ok)throw Error();language=next;applyLanguage();renderBets()}catch(e){$('languageSelect').value=language}});
 $('spin').addEventListener('click',async()=>{if(busy)return;if(!bets.length){$('result').textContent=L[language].need;return}const stake=total();if(stake>1000000){$('result').textContent=L[language].limit;return}busy=true;document.querySelectorAll('button').forEach(b=>b.disabled=true);$('result').textContent=L[language].spinning;
@@ -55,93 +54,296 @@ document.querySelectorAll('[data-currency]').forEach(btn=>btn.addEventListener('
 </script>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
-let RAPIER=null;
+
 const canvas=document.getElementById('rouletteCanvas');
 const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});
-renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
-const scene=new THREE.Scene();scene.background=new THREE.Color('#142b35');
-const camera=new THREE.PerspectiveCamera(36,1,.1,100);camera.position.set(0,8.6,10.6);camera.lookAt(0,.35,0);
-scene.add(new THREE.HemisphereLight(0xffe9cc,0x23120d,2.0));
-const key=new THREE.DirectionalLight(0xffe0ad,3.6);key.position.set(-5,11,7);key.castShadow=true;key.shadow.mapSize.set(2048,2048);scene.add(key);
-const fill=new THREE.PointLight(0x9ac8d8,1.2,24);fill.position.set(5,6,-5);scene.add(fill);
-const POCKETS=[['0','green'],['2','red'],['14','black'],['35','red'],['23','black'],['4','red'],['16','black'],['33','red'],['21','black'],['6','red'],['18','black'],['31','red'],['19','black'],['8','red'],['12','black'],['29','red'],['25','black'],['10','red'],['27','black'],['1','red'],['13','black'],['36','red'],['24','black'],['3','red'],['15','black'],['34','red'],['22','black'],['5','red'],['17','black'],['32','red'],['20','black'],['7','red'],['11','black'],['30','red'],['26','black'],['9','red'],['28','black']].map(([num,color])=>({num:Number(num),color}));
-const nums=POCKETS.map(p=>p.num),red=new Set(POCKETS.filter(p=>p.color==='red').map(p=>p.num)),black=new Set(POCKETS.filter(p=>p.color==='black').map(p=>p.num));
-const wood=new THREE.MeshStandardMaterial({color:0x741d1c,roughness:.32,metalness:.12});
-const woodLight=new THREE.MeshStandardMaterial({color:0x9d3028,roughness:.3,metalness:.1});
-const darkWood=new THREE.MeshStandardMaterial({color:0x351513,roughness:.36,metalness:.18});
-const gold=new THREE.MeshStandardMaterial({color:0xc99a43,metalness:.82,roughness:.22});
-const silver=new THREE.MeshStandardMaterial({color:0xbfc6c8,metalness:.92,roughness:.2});
-const silverDark=new THREE.MeshStandardMaterial({color:0x58636a,metalness:.9,roughness:.24});
-const felt=new THREE.MeshStandardMaterial({color:0x17191b,metalness:.28,roughness:.3});
-function cylinder(parent,rt,rb,h,mat,y,segments=128){const m=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,segments),mat);m.position.y=y;m.castShadow=true;m.receiveShadow=true;parent.add(m);return m}
-function lathe(parent,profile,mat){const pts=profile.map(([r,y])=>new THREE.Vector2(r,y));const m=new THREE.Mesh(new THREE.LatheGeometry(pts,192),mat);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m}
-const base=new THREE.Group();scene.add(base);
-// Thick, polished red wooden bowl with a visibly concave sloping inner dish.
-cylinder(base,4.23,4.35,.42,darkWood,-.02);
-lathe(base,[[4.28,-.48],[4.38,-.30],[4.43,.18],[4.43,.72],[4.36,1.02],[4.20,1.08],[4.08,.96],[3.98,.76],[3.78,.54],[3.45,.46],[3.08,.43],[2.65,.47],[2.32,.50]],wood);
-lathe(base,[[4.40,.66],[4.43,.86],[4.38,1.04],[4.22,1.10],[4.10,1.00]],woodLight);
-lathe(base,[[4.14,.91],[4.10,.98],[4.02,.97],[3.98,.88]],darkWood);
-lathe(base,[[3.68,.34],[3.58,.29],[3.49,.22],[3.43,.18]],woodLight);
-// Thin decorative inlay bands on the outside wall.
-for(const y of [-.17,-.08]){const band=new THREE.Mesh(new THREE.TorusGeometry(4.27,.025,8,160),gold);band.rotation.x=Math.PI/2;band.position.y=y;base.add(band)}
-// Fixed outer ball track: recessed dark polished channel with metal lips and deflector pins.
-const track=new THREE.Group();base.add(track);
-const channel=new THREE.Mesh(new THREE.TorusGeometry(4.04,.18,32,224),new THREE.MeshStandardMaterial({color:0x28100e,roughness:.18,metalness:.32}));channel.rotation.x=Math.PI/2;channel.position.y=.94;track.add(channel);
-for(const r of [3.82,4.25]){const lip=new THREE.Mesh(new THREE.TorusGeometry(r,.055,12,192),gold);lip.rotation.x=Math.PI/2;lip.position.y=.96;track.add(lip)}
-// Eight polished diamond-shaped deflectors on the sloped mahogany bowl.
-const deflectorMat=new THREE.MeshStandardMaterial({color:0xd5dcdf,metalness:.98,roughness:.12});
-for(let i=0;i<8;i++){const a=i*Math.PI*2/8+.12;const d=new THREE.Mesh(new THREE.OctahedronGeometry(.16,0),deflectorMat);d.position.set(Math.cos(a)*3.53,.62,Math.sin(a)*3.53);d.scale.set(.72,.55,1.65);d.rotation.y=-a;d.rotation.z=.22;d.castShadow=true;track.add(d)}
-// Separate rotating inner roulette rotor.
-const rotor=new THREE.Group();scene.add(rotor);
-cylinder(rotor,2.42,2.48,.18,darkWood,.26);
-cylinder(rotor,2.36,2.42,.10,gold,.38);
-cylinder(rotor,2.30,2.34,.10,silverDark,.45);
-const pocketGroup=new THREE.Group();pocketGroup.position.y=.505;rotor.add(pocketGroup);
-const pocketMats=[new THREE.MeshStandardMaterial({color:0x16a34a,metalness:.3,roughness:.28}),new THREE.MeshStandardMaterial({color:0xdc2626,metalness:.25,roughness:.3}),new THREE.MeshStandardMaterial({color:0x111827,metalness:.3,roughness:.28})];
-for(let i=0;i<37;i++){
- const a0=i*Math.PI*2/37-Math.PI/2,a1=(i+1)*Math.PI*2/37-Math.PI/2;
- const shape=new THREE.Shape();shape.moveTo(Math.cos(a0)*2.28,Math.sin(a0)*2.28);shape.absarc(0,0,2.28,a0,a1,false);shape.lineTo(Math.cos(a1)*1.78,Math.sin(a1)*1.78);shape.absarc(0,0,1.78,a1,a0,true);shape.closePath();
- const pocket=new THREE.Mesh(new THREE.ExtrudeGeometry(shape,{depth:.085,bevelEnabled:true,bevelSegments:1,steps:1,bevelSize:.012,bevelThickness:.012}),pocketMats[POCKETS[i].color==='green'?0:POCKETS[i].color==='red'?1:2]);pocket.rotation.x=-Math.PI/2;pocket.rotation.x=-Math.PI/2;pocket.position.y=.02;pocketGroup.add(pocket);
- const mid=(a0+a1)/2;const label=makeLabel(String(nums[i]),nums[i]===0?'#a5ffd0':'#ffffff');label.position.set(Math.cos(mid)*2.03,.56,Math.sin(mid)*2.03);label.rotation.set(-Math.PI/2,0,-mid+Math.PI/2);label.scale.set(.22,.18,1);rotor.add(label);
- // Raised silver separator between pockets.
- const sep=new THREE.Mesh(new THREE.BoxGeometry(.025,.10,.50),silver);sep.position.set(Math.cos(a1)*2.03,.59,Math.sin(a1)*2.03);sep.rotation.y=-a1;sep.castShadow=true;rotor.add(sep);
+renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+
+const scene=new THREE.Scene();
+scene.background=new THREE.Color('#142b35');
+const camera=new THREE.PerspectiveCamera(35,1,.1,100);
+camera.position.set(0,9.4,10.2);
+camera.lookAt(0,.35,0);
+
+scene.add(new THREE.HemisphereLight(0xfff0d8,0x2a120e,2.3));
+const key=new THREE.DirectionalLight(0xffe4b5,3.8);
+key.position.set(-4,13,7);
+key.castShadow=true;
+key.shadow.mapSize.set(2048,2048);
+scene.add(key);
+const fill=new THREE.PointLight(0xaad2e0,1.3,24);
+fill.position.set(6,7,-5);
+scene.add(fill);
+
+// 緑の00を除いた全37マス（時計回り）
+const POCKETS=[
+  ['0','green'],['2','red'],['14','black'],['35','red'],['23','black'],['4','red'],['16','black'],
+  ['33','red'],['21','black'],['6','red'],['18','black'],['31','red'],['19','black'],['8','red'],
+  ['12','black'],['29','red'],['25','black'],['10','red'],['27','black'],['1','red'],['13','black'],
+  ['36','red'],['24','black'],['3','red'],['15','black'],['34','red'],['22','black'],['5','red'],
+  ['17','black'],['32','red'],['20','black'],['7','red'],['11','black'],['30','red'],['26','black'],
+  ['9','red'],['28','black']
+].map(([num,color])=>({num:Number(num),color}));
+
+const COUNT=37;
+const STEP=Math.PI*2/COUNT;
+const nums=POCKETS.map(p=>p.num);
+
+const wood=new THREE.MeshStandardMaterial({color:0x7c1d18,roughness:.24,metalness:.12});
+const woodLight=new THREE.MeshStandardMaterial({color:0xa83226,roughness:.22,metalness:.10});
+const darkWood=new THREE.MeshStandardMaterial({color:0x3d1410,roughness:.30,metalness:.16});
+const chrome=new THREE.MeshStandardMaterial({color:0xd8dfe2,metalness:.95,roughness:.14});
+const chromeDark=new THREE.MeshStandardMaterial({color:0x66727a,metalness:.92,roughness:.20});
+
+function cylinder(parent,rt,rb,h,mat,y,segments=128){
+  const m=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,segments),mat);
+  m.position.y=y;m.castShadow=true;m.receiveShadow=true;parent.add(m);return m;
 }
-function makeLabel(text,color){const c=document.createElement('canvas');c.width=128;c.height=128;const x=c.getContext('2d');x.clearRect(0,0,128,128);x.fillStyle=color;x.font='bold 78px Arial';x.textAlign='center';x.textBaseline='middle';x.fillText(text,64,66);const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;return new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({map:tex,transparent:true,side:THREE.DoubleSide,depthWrite:false}))}
-// Silver sloped rotor bowl and radial metallic flutes.
-const dish=lathe(rotor,[[1.78,.52],[1.68,.58],[1.52,.66],[1.32,.76],[1.08,.87],[.82,.96],[.56,1.02],[.28,1.06],[.08,1.08]],silver);
-for(let i=0;i<24;i++){const a=i*Math.PI*2/24;const rib=new THREE.Mesh(new THREE.BoxGeometry(.035,.035,1.02),i%2?silver:silverDark);rib.position.set(Math.cos(a)*1.24,.80,Math.sin(a)*1.24);rib.rotation.y=-a;rotor.add(rib)}
-cylinder(rotor,1.0,.82,.18,silverDark,1.08);cylinder(rotor,.76,.58,.22,silver,1.20);cylinder(rotor,.50,.38,.22,silverDark,1.36);cylinder(rotor,.31,.24,.20,silver,1.51);
-const spindle=cylinder(rotor,.19,.25,.44,silver,1.78,64);spindle.position.y=1.78;
-const cap=new THREE.Mesh(new THREE.SphereGeometry(.22,32,20),silver);cap.position.y=2.02;cap.castShadow=true;rotor.add(cap);
-const ball=new THREE.Mesh(new THREE.SphereGeometry(.105,32,24),new THREE.MeshPhysicalMaterial({color:0xffffff,metalness:.08,roughness:.12,clearcoat:1}));ball.castShadow=true;scene.add(ball);
-const ballShadow=new THREE.Mesh(new THREE.CircleGeometry(.15,32),new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:.32}));ballShadow.rotation.x=-Math.PI/2;scene.add(ballShadow);
-const floor=new THREE.Mesh(new THREE.CircleGeometry(5,128),new THREE.MeshStandardMaterial({color:0x10232b,roughness:.85}));floor.rotation.x=-Math.PI/2;floor.position.y=-.29;floor.receiveShadow=true;scene.add(floor);
-function resize(){const w=Math.max(1,canvas.clientWidth),h=Math.max(1,canvas.clientHeight);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();renderer.render(scene,camera)}
-window.addEventListener('resize',resize);resize();requestAnimationFrame(()=>{resize();requestAnimationFrame(resize)});
-window.animatePhysicalRoulette=async function(number){
- if(!RAPIER){const mod=await import('https://cdn.jsdelivr.net/npm/@dimforge/rapier2d-compat@0.17.3/+esm');RAPIER=mod.default;await RAPIER.init()}
- const world=new RAPIER.World({x:0,y:0});world.timestep=1/120;
- const rails=[];for(let i=0;i<144;i++){const a=i*Math.PI*2/144;for(const r of [4.25,3.82]){const body=world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(Math.cos(a)*r,Math.sin(a)*r).setRotation(a+Math.PI/2));world.createCollider(RAPIER.ColliderDesc.cuboid(.10,.09).setFriction(.7).setRestitution(.38),body);rails.push(body)}}
- // Launch from the outermost recessed groove with a strong tangential impulse.
- // Keep the ball circulating there for many full laps before allowing it to descend.
- const startA=Math.random()*Math.PI*2,dir=Math.random()<.5?-1:1,speed=48+Math.random()*10;
- const b=world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(Math.cos(startA)*4.04,Math.sin(startA)*4.04).setLinearDamping(.018+Math.random()*.012).lockRotations());
- world.createCollider(RAPIER.ColliderDesc.ball(.105).setDensity(1.4).setFriction(.32).setRestitution(.72),b);
- b.setLinvel({x:-Math.sin(startA)*speed*dir,y:Math.cos(startA)*speed*dir},true);
- let start=performance.now(),last=start,rot=0,rafId;const rotorDir=Math.random()<.5?-1:1,rotSpeed=(1.1+Math.random()*.8)*rotorDir,duration=15+Math.random()*2;
- const idx=nums.indexOf(number),targetA=-Math.PI/2+(idx+.5)*Math.PI*2/37;
- return new Promise(resolve=>{function frame(now){
- const dt=Math.min((now-last)/1000,1/30);last=now;const t=(now-start)/1000,progress=Math.min(1,t/duration);rot+=rotSpeed*Math.pow(1-progress,1.5)*dt;rotor.rotation.y=rot;
- const p=b.translation(),r=Math.max(.01,Math.hypot(p.x,p.y));
- // Hold the ball in the outer groove for ~8 seconds (roughly a dozen laps),
- // then apply a gradually increasing inward force to carry it down the long slope.
- const inward=Math.min(3.8,Math.max(0,t-8.0)*.34);b.applyImpulse({x:-p.x/r*inward*dt,y:-p.y/r*inward*dt},true);
- world.step();const q=b.translation();ball.position.set(q.x,1.045,q.y);ballShadow.position.set(q.x,.94,q.y);renderer.render(scene,camera);
- if(t<duration){rafId=requestAnimationFrame(frame);return}
- const settleAt=performance.now(),from={x:q.x,y:q.y};
- function settle(now){const k=Math.min(1,(now-settleAt)/1500),e=k*k*(3-2*k),a=targetA+rot,rad=4.04*(1-e)+2.04*e;const x=from.x*(1-e)+Math.cos(a)*rad*e,y=from.y*(1-e)+Math.sin(a)*rad*e;ball.position.set(x,1.045-.415*e,y);ballShadow.position.set(x,.94-.41*e,y);renderer.render(scene,camera);if(k<1){rafId=requestAnimationFrame(settle);return}world.free();resolve()}
- rafId=requestAnimationFrame(settle)
- }rafId=requestAnimationFrame(frame)})
+function lathe(parent,profile,mat){
+  const pts=profile.map(([r,y])=>new THREE.Vector2(r,y));
+  const m=new THREE.Mesh(new THREE.LatheGeometry(pts,192),mat);
+  m.castShadow=true;m.receiveShadow=true;parent.add(m);return m;
+}
+
+// 1. 広く緩やかな赤木ボウル＆スロープ（段差・引っかかりゼロ）
+const base=new THREE.Group();
+scene.add(base);
+cylinder(base,4.42,4.55,.46,darkWood,-.04);
+
+lathe(base,[
+  [4.46,-.52],[4.56,-.32],[4.60,.20],[4.60,.76],[4.52,.98],
+  [4.34,1.01],[4.16,.90],[4.02,.76],[3.92,.70],
+  [3.52,.65],[3.12,.60],[2.72,.55],[2.36,.50]
+],wood);
+
+lathe(base,[[4.58,.72],[4.60,.86],[4.53,1.00],[4.35,1.03],[4.20,.94]],woodLight);
+
+// 8つの金属製ひし形デフレクター（外周・内周どちらの端からも十分離して斜面中央 r=3.24 に配置）
+for(let i=0;i<8;i++){
+  const a=i*Math.PI*2/8+.15;
+  const rDef=3.24;
+  const yDef=0.70+(0.50-0.70)*((3.92-rDef)/(3.92-2.36))+0.012;
+  const d=new THREE.Mesh(new THREE.OctahedronGeometry(.10,0),chrome);
+  d.position.set(Math.cos(a)*rDef,yDef,Math.sin(a)*rDef);
+  d.scale.set(.55,.32,1.15);
+  d.rotation.y=-a;
+  d.rotation.z=.128;
+  d.castShadow=true;
+  base.add(d);
+}
+
+// 2. 回転盤（ローター：37個のポケット溝・仕切り板・鮮明な数字リング・放射状フィン・スピンドル）
+const rotor=new THREE.Group();
+scene.add(rotor);
+cylinder(rotor,2.37,2.42,.14,darkWood,.34);
+
+const pocketMats=[
+  new THREE.MeshStandardMaterial({color:0x16a34a,metalness:.22,roughness:.28}),
+  new THREE.MeshStandardMaterial({color:0xdc2626,metalness:.22,roughness:.28}),
+  new THREE.MeshStandardMaterial({color:0x14181f,metalness:.25,roughness:.28})
+];
+
+function makeNumberBadge(text,color){
+  const c=document.createElement('canvas');
+  c.width=256;c.height=256;
+  const x=c.getContext('2d');
+  x.clearRect(0,0,256,256);
+  x.fillStyle=color;
+  x.font='900 142px Arial, sans-serif';
+  x.textAlign='center';
+  x.textBaseline='middle';
+  x.lineWidth=14;
+  x.strokeStyle='rgba(0,0,0,0.7)';
+  x.strokeText(text,128,132);
+  x.fillText(text,128,132);
+  const tex=new THREE.CanvasTexture(c);
+  tex.colorSpace=THREE.SRGBColorSpace;
+  return new THREE.Mesh(
+    new THREE.PlaneGeometry(1,1),
+    new THREE.MeshBasicMaterial({map:tex,transparent:true,side:THREE.DoubleSide,depthWrite:false})
+  );
+}
+
+const POCKET_R_OUTER=2.34;
+const POCKET_R_INNER=1.82;
+const POCKET_R_MID=(POCKET_R_OUTER+POCKET_R_INNER)/2;
+const POCKET_FLOOR_Y=0.47;
+
+for(let i=0;i<COUNT;i++){
+  const a0=i*STEP-Math.PI/2;
+  const a1=(i+1)*STEP-Math.PI/2;
+  const mid=(a0+a1)/2;
+
+  const shape=new THREE.Shape();
+  shape.moveTo(Math.cos(a0)*POCKET_R_OUTER,Math.sin(a0)*POCKET_R_OUTER);
+  shape.absarc(0,0,POCKET_R_OUTER,a0,a1,false);
+  shape.lineTo(Math.cos(a1)*POCKET_R_INNER,Math.sin(a1)*POCKET_R_INNER);
+  shape.absarc(0,0,POCKET_R_INNER,a1,a0,true);
+  shape.closePath();
+
+  const matIdx=POCKETS[i].color==='green'?0:POCKETS[i].color==='red'?1:2;
+  const pocket=new THREE.Mesh(
+    new THREE.ExtrudeGeometry(shape,{depth:.05,bevelEnabled:false}),
+    pocketMats[matIdx]
+  );
+  pocket.rotation.x=-Math.PI/2;
+  pocket.position.y=POCKET_FLOOR_Y-.04;
+  pocket.receiveShadow=true;
+  rotor.add(pocket);
+
+  const label=makeNumberBadge(String(nums[i]),nums[i]===0?'#b9ffda':'#ffffff');
+  label.position.set(Math.cos(mid)*2.18,POCKET_FLOOR_Y+.035,Math.sin(mid)*2.18);
+  label.rotation.set(-Math.PI/2,0,-mid-Math.PI/2);
+  label.scale.set(.25,.25,1);
+  rotor.add(label);
+
+  const sep=new THREE.Mesh(new THREE.BoxGeometry(.022,.085,POCKET_R_OUTER-POCKET_R_INNER),chrome);
+  sep.position.set(Math.cos(a1)*POCKET_R_MID,POCKET_FLOOR_Y+.04,Math.sin(a1)*POCKET_R_MID);
+  sep.rotation.y=-a1;
+  sep.castShadow=true;
+  rotor.add(sep);
+}
+
+const innerRing=new THREE.Mesh(new THREE.TorusGeometry(POCKET_R_INNER,.032,16,128),chrome);
+innerRing.rotation.x=Math.PI/2;
+innerRing.position.y=POCKET_FLOOR_Y+.045;
+rotor.add(innerRing);
+
+lathe(rotor,[
+  [POCKET_R_INNER,POCKET_FLOOR_Y+.04],[1.56,.60],[1.22,.74],[.88,.86],[.56,.96],[.26,1.02],[.05,1.05]
+],chrome);
+
+for(let i=0;i<37;i++){
+  const a=i*STEP;
+  const fin=new THREE.Mesh(new THREE.BoxGeometry(.032,.024,.72),i%2?chrome:chromeDark);
+  fin.position.set(Math.cos(a)*1.38,.69,Math.sin(a)*1.38);
+  fin.rotation.y=-a;
+  fin.rotation.z=.18;
+  rotor.add(fin);
+}
+
+lathe(rotor,[
+  [.00,.98],[.34,1.02],[.28,1.16],[.18,1.26],[.24,1.38],[.15,1.50],[.22,1.64],[.14,1.76],[.20,1.88],[.00,1.96]
+],chrome);
+
+// 3. ボールと緩やかな斜面に沿う高さ計算
+const BALL_R=0.095;
+const SETTLED_Y=POCKET_FLOOR_Y+BALL_R;
+const TRACK_R=3.92;
+
+function getSlopeSurfaceY(r){
+  if(r>=3.92)return 0.70+(r-3.92)*0.45;
+  if(r<=2.36)return 0.50;
+  const t=(3.92-r)/(3.92-2.36);
+  return 0.70+(0.50-0.70)*t;
+}
+
+const ball=new THREE.Mesh(
+  new THREE.SphereGeometry(BALL_R,32,24),
+  new THREE.MeshPhysicalMaterial({color:0xffffff,metalness:.06,roughness:.12,clearcoat:1})
+);
+ball.castShadow=true;
+scene.add(ball);
+
+const ballShadow=new THREE.Mesh(
+  new THREE.CircleGeometry(.12,32),
+  new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:.32})
+);
+ballShadow.rotation.x=-Math.PI/2;
+scene.add(ballShadow);
+
+const floor=new THREE.Mesh(
+  new THREE.CircleGeometry(5.3,128),
+  new THREE.MeshStandardMaterial({color:0x10232b,roughness:.85})
+);
+floor.rotation.x=-Math.PI/2;floor.position.y=-.32;floor.receiveShadow=true;
+scene.add(floor);
+
+function resize(){
+  const w=Math.max(1,canvas.clientWidth),h=Math.max(1,canvas.clientHeight);
+  renderer.setSize(w,h,false);
+  camera.aspect=w/h;
+  camera.updateProjectionMatrix();
+  renderer.render(scene,camera);
+}
+window.addEventListener('resize',resize);
+resize();
+requestAnimationFrame(()=>{resize();requestAnimationFrame(resize)});
+
+let currentRotorRot=0;
+function placeBallInPocket(index,rotorRot){
+  const localMid=-Math.PI/2+(index+.5)*STEP;
+  const worldAngle=localMid-rotorRot;
+  const x=Math.cos(worldAngle)*POCKET_R_MID;
+  const z=Math.sin(worldAngle)*POCKET_R_MID;
+  ball.position.set(x,SETTLED_Y,z);
+  ballShadow.position.set(x,POCKET_FLOOR_Y+.005,z);
+}
+placeBallInPocket(0,0);
+
+window.animatePhysicalRoulette=function(number){
+  const idx=Math.max(0,nums.indexOf(Number(number)));
+  const totalMs=6800;
+  const start=performance.now();
+  const startRot=currentRotorRot;
+  const rotorSpinDelta=(Math.random()<.5?-1:1)*(Math.PI*2*(5+Math.random()*2));
+  const endRot=startRot+rotorSpinDelta;
+
+  const localMid=-Math.PI/2+(idx+.5)*STEP;
+  const finalPocketWorldAngle=localMid-endRot;
+  const ballStartAngle=Math.random()*Math.PI*2;
+  const ballSpinDelta=-Math.PI*2*11;
+  const rawFinalAngle=ballStartAngle+ballSpinDelta;
+  const diff=((finalPocketWorldAngle-rawFinalAngle+Math.PI)%(Math.PI*2)+Math.PI*2)%(Math.PI*2)-Math.PI;
+  const finalBallAngle=rawFinalAngle+diff;
+
+  return new Promise(resolve=>{
+    function frame(now){
+      const rawT=Math.min(1,(now-start)/totalMs);
+      const easeOut=1-Math.pow(1-rawT,2.8);
+
+      currentRotorRot=startRot+(endRot-startRot)*easeOut;
+      rotor.rotation.y=currentRotorRot;
+
+      const dropStart=0.46;
+      let r,y,shadowY;
+      if(rawT<dropStart){
+        r=TRACK_R;
+        const surfY=getSlopeSurfaceY(r);
+        y=surfY+BALL_R;
+        shadowY=surfY+.005;
+      }else{
+        const dt=(rawT-dropStart)/(1-dropStart);
+        const de=dt*dt*(3-2*dt);
+        r=TRACK_R+(POCKET_R_MID-TRACK_R)*de;
+
+        const surfY=r>2.36?getSlopeSurfaceY(r):POCKET_FLOOR_Y;
+        const bounce=dt>0.65?Math.abs(Math.sin((dt-0.65)*Math.PI*5))*Math.pow(1-dt,1.6)*0.09:0;
+        y=surfY+BALL_R+bounce;
+        shadowY=surfY+.005;
+      }
+
+      const angle=ballStartAngle+(finalBallAngle-ballStartAngle)*easeOut;
+      const x=Math.cos(angle)*r;
+      const z=Math.sin(angle)*r;
+
+      ball.position.set(x,y,z);
+      ballShadow.position.set(x,shadowY,z);
+      renderer.render(scene,camera);
+
+      if(rawT<1){
+        requestAnimationFrame(frame);
+      }else{
+        placeBallInPocket(idx,currentRotorRot);
+        renderer.render(scene,camera);
+        resolve();
+      }
+    }
+    requestAnimationFrame(frame);
+  });
 };
 renderer.render(scene,camera);
 </script>

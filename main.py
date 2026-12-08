@@ -1620,6 +1620,29 @@ def send_web_coin_log_sync(user, game, event, change, before, after, details="",
         "LOSS", "LOSE", "敗北", "不当選", "JPC不当選",
     }
     is_win = str(event).strip() not in non_win_events and change > 0
+    if is_win and DATABASE_URL:
+        try:
+            with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+                with connection.cursor() as cursor:
+                    cursor.execute("""
+                        CREATE TABLE IF NOT EXISTS web_user_win_history (
+                            id BIGSERIAL PRIMARY KEY,
+                            user_id TEXT NOT NULL,
+                            game TEXT NOT NULL,
+                            currency TEXT NOT NULL DEFAULT '$',
+                            net_win BIGINT NOT NULL,
+                            balance_after BIGINT NOT NULL,
+                            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                        )
+                    """)
+                    cursor.execute("""
+                        INSERT INTO web_user_win_history
+                            (user_id, game, currency, net_win, balance_after)
+                        VALUES (%s, %s, %s, %s, %s)
+                    """, (user_id, str(game)[:80], currency, change, after))
+        except Exception:
+            print("[WEB WIN HISTORY SAVE ERROR]")
+            traceback.print_exc()
     is_big_win = is_win and change >= BIG_WIN_PAYOUT_THRESHOLD
     channel_ids = ([get_win_log_channel_id(), BIG_WIN_LOG_CHANNEL_ID] if is_big_win else ([get_win_log_channel_id()] if is_win else [LOG_CHANNEL_ID]))
 
@@ -6339,6 +6362,121 @@ def web_language_preference():
 
 
 
+def web_get_preferences(discord_user_id):
+    with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+        with connection.cursor() as cursor:
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS web_user_preferences (
+                    user_id TEXT PRIMARY KEY,
+                    language TEXT NOT NULL DEFAULT 'en',
+                    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                )
+            """)
+            cursor.execute("ALTER TABLE web_user_preferences ADD COLUMN IF NOT EXISTS theme TEXT NOT NULL DEFAULT 'dark'")
+            cursor.execute("ALTER TABLE web_user_preferences ADD COLUMN IF NOT EXISTS currency TEXT NOT NULL DEFAULT '$'")
+            cursor.execute(
+                "SELECT language, theme, currency FROM web_user_preferences WHERE user_id = %s",
+                (str(discord_user_id),),
+            )
+            row = cursor.fetchone()
+    if not row:
+        return {"language": "en", "theme": "dark", "currency": "$"}
+    return {
+        "language": row[0] if row[0] in ("ja", "en") else "en",
+        "theme": row[1] if row[1] in ("dark", "light") else "dark",
+        "currency": row[2] if row[2] in ("$", "OWO") else "$",
+    }
+
+
+@app.route("/api/preferences", methods=["GET", "POST"])
+def web_preferences_api():
+    user = session.get("user")
+    if not isinstance(user, dict) or not user.get("id"):
+        return jsonify({"error": "login_required"}), 401
+    if not DATABASE_URL:
+        return jsonify({"error": "database_unavailable"}), 503
+    if request.method == "GET":
+        try:
+            return jsonify({"ok": True, **web_get_preferences(user["id"])})
+        except Exception:
+            app.logger.exception("Could not read web preferences")
+            return jsonify({"error": "database_error"}), 503
+    csrf = session.get("web_csrf_token")
+    supplied_csrf = request.headers.get("X-CSRF-Token", "")
+    if not csrf or not supplied_csrf or not secrets.compare_digest(csrf, supplied_csrf):
+        return jsonify({"error": "csrf_failed"}), 403
+    payload = request.get_json(silent=True) or {}
+    language = payload.get("language")
+    theme = payload.get("theme")
+    currency = payload.get("currency")
+    if language not in ("ja", "en") or theme not in ("dark", "light") or currency not in ("$", "OWO"):
+        return jsonify({"error": "invalid_preferences"}), 400
+    try:
+        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+            with connection.cursor() as cursor:
+                cursor.execute("""
+                    CREATE TABLE IF NOT EXISTS web_user_preferences (
+                        user_id TEXT PRIMARY KEY,
+                        language TEXT NOT NULL DEFAULT 'en',
+                        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                    )
+                """)
+                cursor.execute("ALTER TABLE web_user_preferences ADD COLUMN IF NOT EXISTS theme TEXT NOT NULL DEFAULT 'dark'")
+                cursor.execute("ALTER TABLE web_user_preferences ADD COLUMN IF NOT EXISTS currency TEXT NOT NULL DEFAULT '$'")
+                cursor.execute("""
+                    INSERT INTO web_user_preferences (user_id, language, theme, currency, updated_at)
+                    VALUES (%s, %s, %s, %s, NOW())
+                    ON CONFLICT (user_id) DO UPDATE SET
+                        language = EXCLUDED.language,
+                        theme = EXCLUDED.theme,
+                        currency = EXCLUDED.currency,
+                        updated_at = NOW()
+                """, (str(user["id"]), language, theme, currency))
+        return jsonify({"ok": True, "language": language, "theme": theme, "currency": currency})
+    except Exception:
+        app.logger.exception("Could not save web preferences")
+        return jsonify({"error": "database_error"}), 503
+
+
+@app.route("/api/win-history")
+def web_win_history_api():
+    user = session.get("user")
+    if not isinstance(user, dict) or not user.get("id"):
+        return jsonify({"error": "login_required"}), 401
+    if not DATABASE_URL:
+        return jsonify({"error": "database_unavailable"}), 503
+    try:
+        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+            with connection.cursor() as cursor:
+                cursor.execute("""
+                    CREATE TABLE IF NOT EXISTS web_user_win_history (
+                        id BIGSERIAL PRIMARY KEY,
+                        user_id TEXT NOT NULL,
+                        game TEXT NOT NULL,
+                        currency TEXT NOT NULL DEFAULT '$',
+                        net_win BIGINT NOT NULL,
+                        balance_after BIGINT NOT NULL,
+                        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                    )
+                """)
+                cursor.execute("""
+                    SELECT game, currency, net_win, balance_after, created_at
+                    FROM web_user_win_history
+                    WHERE user_id = %s
+                    ORDER BY created_at DESC, id DESC
+                    LIMIT 50
+                """, (str(user["id"]),))
+                rows = cursor.fetchall()
+        return jsonify({"ok": True, "wins": [
+            {"game": row[0], "currency": row[1], "net_win": int(row[2]),
+             "balance_after": int(row[3]), "created_at": row[4].isoformat()}
+            for row in rows
+        ]})
+    except Exception:
+        app.logger.exception("Could not read web win history")
+        return jsonify({"error": "history_unavailable"}), 503
+
+
 def web_th_csrf_ok():
     expected=session.get("web_csrf_token")
     supplied=request.headers.get("X-CSRF-Token","")
@@ -7176,7 +7314,10 @@ def web_api_me():
         app.logger.exception("Could not read slot free games")
         response["slot_free_games"] = 0
     try:
-        response["language"] = web_get_language(user["id"])
+        preferences = web_get_preferences(user["id"])
+        response["language"] = preferences["language"]
+        response["theme"] = preferences["theme"]
+        response["currency"] = preferences["currency"]
     except Exception:
         app.logger.exception("Could not read web language preference")
         response["language"] = "en"

@@ -131,7 +131,7 @@ const darkWood=new THREE.MeshStandardMaterial({color:0x32120e,roughness:.28,meta
 const gold=new THREE.MeshStandardMaterial({color:0xc99a43,metalness:.82,roughness:.22});
 const chrome=new THREE.MeshPhysicalMaterial({color:0xf0f4f7,metalness:1,roughness:.105,envMapIntensity:1.85,clearcoat:.38,clearcoatRoughness:.08});
 const chromeDark=new THREE.MeshStandardMaterial({color:0x66727a,metalness:.92,roughness:.20});
-const frostedSilver=new THREE.MeshStandardMaterial({color:0xc7d0d6,metalness:.32,roughness:.72,envMapIntensity:.38});
+const frostedSilver=new THREE.MeshStandardMaterial({color:0xc7d0d6,metalness:0,roughness:1,envMapIntensity:0});
 
 function cylinder(parent,rt,rb,h,mat,y,segments=128){
   const m=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,segments),mat);

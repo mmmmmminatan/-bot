@@ -497,7 +497,7 @@ function resize(){
 }
 window.addEventListener('resize',resize);
 // カメラ操作は画面端の2本のゲージだけで行う。ホイール上のスワイプでは視点を動かさない。
-canvas.style.touchAction='pan-y';
+canvas.style.touchAction='none';
 window.addEventListener('resize',resize);
 resize();
 requestAnimationFrame(()=>{resize();requestAnimationFrame(resize)});

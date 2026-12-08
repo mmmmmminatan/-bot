@@ -534,6 +534,8 @@ window.animatePhysicalRoulette=function(){
   let vz=Math.cos(initAngle)*initSpeed*ballDir;
   let bounceY=0;
   let landedIndex=null;
+  let nextWheelBumpAt=.35+Math.random()*.55;
+  let lastDividerBounceAt=-1;
   return new Promise(resolve=>{
     function frame(now){
       const dt=Math.min((now-last)/1000,1/30);
@@ -559,6 +561,33 @@ window.animatePhysicalRoulette=function(){
           vx*=dragFactor;vz*=dragFactor;
           bx+=vx*sdt;bz+=vz*sdt;
           let newR=Math.hypot(bx,bz);
+          // 仕切り板に触れたときは小さく弾く。回転中のホイール角度に合わせて判定する。
+          const wheelLocalAngle=Math.atan2(bz,bx)+currentRotorRot+Math.PI/2;
+          const pocketStep=2*Math.PI/COUNT;
+          const nearestDivider=Math.round(wheelLocalAngle/pocketStep)*pocketStep;
+          const angleGap=Math.atan2(Math.sin(wheelLocalAngle-nearestDivider),Math.cos(wheelLocalAngle-nearestDivider));
+          const dividerRadius=Math.hypot(bx,bz);
+          const dividerTouch=dividerRadius>POCKET_R_INNER*CENTER_WHEEL_SCALE+.06&&dividerRadius<POCKET_R_OUTER*CENTER_WHEEL_SCALE-.04&&Math.abs(angleGap)*dividerRadius<BALL_R+.025;
+          if(dividerTouch&&rawT-lastDividerBounceAt>.16){
+            const tx=-Math.sin(nearestDivider-Math.PI/2),tz=Math.cos(nearestDivider-Math.PI/2);
+            const side=Math.sign(vx*tx+vz*tz)||1;
+            const normalX=tx*side,normalZ=tz*side;
+            const toward=vx*normalX+vz*normalZ;
+            if(toward<0){
+              vx-=1.18*toward*normalX;vz-=1.18*toward*normalZ;
+              vx*=.985;vz*=.985;
+              bounceY=Math.max(bounceY,.045+Math.random()*.025);
+              lastDividerBounceAt=rawT;
+            }
+          }
+          // 銀色の受け皿に乗っている間は、不定期に小さなコロンという跳ねを加える。
+          if(dividerRadius<POCKET_R_OUTER*CENTER_WHEEL_SCALE-.08&&dividerRadius>POCKET_R_INNER*CENTER_WHEEL_SCALE+.08&&rawT>=nextWheelBumpAt){
+            const a=Math.random()*Math.PI*2;
+            const kick=.12+Math.random()*.20;
+            vx+=Math.cos(a)*kick;vz+=Math.sin(a)*kick;
+            bounceY=Math.max(bounceY,.035+Math.random()*.045);
+            nextWheelBumpAt=rawT+.28+Math.random()*.9;
+          }
           // 銀色ホイールの外縁に触れた瞬間だけ、ごく弱く反発させる。
           // 仕切り全体を衝突壁にはせず、ボールが詰まらないよう一度の進入判定に限定。
           const silverEdgeR=POCKET_R_OUTER*CENTER_WHEEL_SCALE+BALL_R*.42;

@@ -2161,6 +2161,28 @@ body .table #actions.table-actions.choosing .turn-timer{display:none!important;v
  .bj-3d-test .table #playerCards .card+.card{margin-left:-15px!important}
 }
 </style>
+<style id="bj3d-layout-physics-correction">
+/* Hard-anchor the physical shoe to the table's upper-right corner. */
+section.table #physicalShoe{
+ position:absolute!important;left:auto!important;right:clamp(12px,4.5%,30px)!important;
+ top:10px!important;transform:perspective(850px) rotateX(-7deg)!important;
+ transform-origin:top right!important;z-index:12!important;
+}
+/* Keep the eight chip choices on a balanced semicircle, never in a grid. */
+section.table #chipPicker .chip-picker-panel{overflow:visible!important}
+section.table #chipPicker .chip-choice{position:absolute!important;transform:translate(-50%,-50%)!important}
+section.table #chipPicker .chip-choice:nth-of-type(2){left:11%!important;top:48%!important}
+section.table #chipPicker .chip-choice:nth-of-type(3){left:17%!important;top:31%!important}
+section.table #chipPicker .chip-choice:nth-of-type(4){left:28%!important;top:19%!important}
+section.table #chipPicker .chip-choice:nth-of-type(5){left:42%!important;top:12%!important}
+section.table #chipPicker .chip-choice:nth-of-type(6){left:58%!important;top:12%!important}
+section.table #chipPicker .chip-choice:nth-of-type(7){left:72%!important;top:19%!important}
+section.table #chipPicker .chip-choice:nth-of-type(8){left:83%!important;top:31%!important}
+section.table #chipPicker .chip-choice:nth-of-type(9){left:89%!important;top:48%!important}
+@media(max-width:600px){
+ section.table #physicalShoe{right:12px!important;top:8px!important}
+}
+</style>
 </head>
 <body class="bj-3d-test"><div class="shell"><header><div class="brand">MBOT WEB</div><div style="display:flex;gap:8px;align-items:center"><button type="button" class="bj-settings-trigger" id="bjSettingsOpen">⚙ BJ設定</button><a class="back" href="/">← ホーム</a></div></header><div class="bj-currency-row"><div class="bj-currency-picker" id="bjCurrencyPicker" aria-label="使用する通貨"><span class="bj-currency-label">CURRENCY</span><button type="button" class="bj-currency-option active" data-currency="$">$ SCORE</button><button type="button" class="bj-currency-option" data-currency="OWO">OWO</button></div></div><main><h1>♠ BLACKJACK 3D</h1><div class="sub">21を目指すカードゲーム · 共有ゲーム内スコアを使用</div>
 
@@ -2527,32 +2549,47 @@ async function animatePayoutToPlayer(amount){
 function animatePayout(amount){const from=$("betZone").getBoundingClientRect(),to=$("playerCards").getBoundingClientRect();const el=document.createElement("div");el.className="payout-fly";el.style.left=(from.left+from.width/2-29)+"px";el.style.top=(from.top+from.height/2-29)+"px";el.style.setProperty("--dx",(to.left+to.width/2-from.left-from.width/2)+"px");el.style.setProperty("--dy",(to.top+to.height/2-from.top-from.height/2)+"px");el.innerHTML=chipSVG()+"<b>"+formatBetChip(Number(amount)||0)+"</b>";document.body.appendChild(el);el.addEventListener("animationend",()=>el.remove(),{once:true});}async function animateLossChips(){const stack=$("betStack"),chips=[...stack.querySelectorAll(".bet-chip-layer")];for(const chip of chips){chip.style.transition="opacity .16s ease,transform .16s ease";chip.style.opacity="0";chip.style.transform="translate(-50%,-50%) scale(.7)";await new Promise(resolve=>setTimeout(resolve,100));}}async function animateBetChips(){const stack=$("betStack"),chips=[...stack.querySelectorAll(".bet-chip-layer")];if(!chips.length)return;for(const chip of chips){chip.style.transition="opacity .1s ease, transform .1s ease";chip.style.opacity="0";chip.style.transform="translate(-50%,-50%) scale(.82)";await new Promise(resolve=>setTimeout(resolve,100));}stack.innerHTML="";}
 async function collectCardsToUsedPile(){const pile=$("discardPile").getBoundingClientRect();const targetX=pile.left+pile.width/2,targetY=pile.top+pile.height/2;const cards=[...$("dealerCards").querySelectorAll(".card"),...$("playerCards").querySelectorAll(".card")];for(const card of cards){const r=card.getBoundingClientRect();const ghost=card.cloneNode(true);ghost.style.position="fixed";ghost.style.left=r.left+"px";ghost.style.top=r.top+"px";ghost.style.width=r.width+"px";ghost.style.height=r.height+"px";ghost.style.margin="0";ghost.style.zIndex="9999";ghost.style.pointerEvents="none";ghost.style.transition="transform .16s cubic-bezier(.2,.7,.25,1),opacity .16s ease";document.body.appendChild(ghost);card.style.visibility="hidden";await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));ghost.style.transform="translate("+(targetX-r.left-r.width/2)+"px,"+(targetY-r.top-r.height/2)+"px) scale(.18)";ghost.style.opacity="0.2";playCardDealSound();await new Promise(resolve=>setTimeout(resolve,170));ghost.remove();} $("dealerCards").innerHTML="";$("playerCards").innerHTML="";}function dealerShownTotal(cards){let total=0,aces=0;for(const card of cards||[]){const rank=card?.rank;let v=rank==="A"?11:["K","Q","J"].includes(rank)?10:Number(rank)||0;total+=v;if(rank==="A")aces++;}while(total>21&&aces>0){total-=10;aces--;}return total}function handDealEnabled(){try{return localStorage.getItem("bj_hand_deal")!=="off"}catch(e){return true}}async function animateHandDeal(targetId,c,back){
  playCardDealSound();if(!handDealEnabled())return;
- const shoe=$("physicalShoe"),target=$(targetId),sr=shoe.getBoundingClientRect(),tr=target.getBoundingClientRect();
- const existing=target.querySelectorAll(".card").length;
- const ghost=document.createElement("div");ghost.innerHTML=cardHTML(null,true);
- const card=ghost.firstElementChild;card.style.position="fixed";card.style.left="0";card.style.top="0";card.style.margin="0";card.style.zIndex="9999";card.style.pointerEvents="none";
- const tableCard=document.querySelector(".bj-3d-test .table .card")||document.querySelector(".table .card");
- const cs=tableCard?getComputedStyle(tableCard):null;
+ const shoe=$("physicalShoe"),target=$(targetId);
+ const sr=shoe.getBoundingClientRect(),tr=target.getBoundingClientRect();
+ const index=target.querySelectorAll(".card").length;
+ const sample=document.querySelector("section.table .card");
+ const cs=sample?getComputedStyle(sample):null;
  const w=cs?parseFloat(cs.width):63,h=cs?parseFloat(cs.height):94.5;
- card.style.width=w+"px";card.style.height=h+"px";
- const startX=sr.left+sr.width*.52-w*.5,startY=sr.top+sr.height*.68-h*.5;
- const step=targetId==="playerCards"?Math.max(22,w*.38):Math.max(38,w*.62);
- const endX=tr.left+tr.width*.5+existing*step-w*.5,endY=tr.top+tr.height*.5-h*.5;
- card.style.left=startX+"px";card.style.top=startY+"px";document.body.appendChild(card);
+ const ghost=document.createElement("div");ghost.innerHTML=cardHTML(null,true);
+ const card=ghost.firstElementChild;
+ Object.assign(card.style,{position:"fixed",left:"0px",top:"0px",width:w+"px",height:h+"px",margin:"0",zIndex:"99999",pointerEvents:"none",willChange:"transform,opacity",transformOrigin:"50% 50%"});
+ const sx=sr.left+sr.width*.10-w*.5,sy=sr.top+sr.height*.68-h*.5;
+ const step=targetId==="playerCards"?Math.max(20,w*.34):Math.max(30,w*.48);
+ const ex=tr.left+tr.width*.5+index*step-w*.5,ey=tr.top+tr.height*.5-h*.5;
+ card.style.left=sx+"px";card.style.top=sy+"px";document.body.appendChild(card);
  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
- const dx=endX-startX,dy=endY-startY;
- const flight=card.animate([
-  {transform:"translate3d(0,0,0) rotate(0deg)",opacity:1},
-  {transform:`translate3d(${dx}px,${dy}px,0) rotate(0deg)`,opacity:1}
- ],{duration:560,easing:"cubic-bezier(.22,.68,.25,1)",fill:"forwards"});
- await flight.finished.catch(()=>{});
+ /* Lightweight rigid-card flight solver: integrate linear velocity, gravity and angular velocity per frame. */
+ const duration=.62,g=1050,dx=ex-sx,dy=ey-sy;
+ const vx=dx/duration,vy=(dy-.5*g*duration*duration)/duration;
+ const start=performance.now(),spin=targetId==="playerCards"?-0.20:0.16;
+ await new Promise(resolve=>{
+  const tick=now=>{
+   const t=Math.min(1,(now-start)/1000/duration),time=t*duration;
+   const x=vx*time,y=vy*time+.5*g*time*time;
+   const z=Math.sin(Math.PI*t)*30;
+   const damp=Math.pow(1-t,1.5);
+   const rx=(back?54:42)*damp,ry=(back?-18:18)*damp;
+   const rz=spin*180/Math.PI*damp;
+   card.style.transform="translate3d("+(x)+"px,"+(y)+"px,"+z+"px) rotateX("+rx+"deg) rotateY("+ry+"deg) rotateZ("+rz+"deg)";
+   card.style.opacity=String(1-.12*t);
+   if(t<1)requestAnimationFrame(tick);else resolve();
+  };
+  requestAnimationFrame(tick);
+ });
  if(!back){
-  card.animate([{transform:`translate3d(${dx}px,${dy}px,0) rotateY(0deg)`},{transform:`translate3d(${dx}px,${dy}px,0) rotateY(90deg)`}],{duration:100,easing:"ease-in",fill:"forwards"});
-  await new Promise(resolve=>setTimeout(resolve,100));
-  const face=document.createElement("div");face.innerHTML=cardHTML(c,false);card.className=face.firstElementChild.className;card.innerHTML=face.firstElementChild.innerHTML;
- }else{card.className="card back";card.innerHTML=""}
- await new Promise(resolve=>setTimeout(resolve,90));card.remove();
-}function appendDealtCard(hand,c,back){
+  card.innerHTML=cardHTML(c,false).replace(/^<div class="card[^"]*">/,"").replace(/<\/div>$/,"");
+  card.className="card "+(["♥","♦"].includes(c.suit)?"red ":"")+(c.rank==="10"?"ten":"");
+ }else card.className="card back";
+ card.style.transform="translate3d("+dx+"px,"+dy+"px,0) rotateX(0deg) rotateY(0deg) rotateZ(0deg)";
+ await new Promise(resolve=>setTimeout(resolve,80));
+ card.remove();
+}
+function appendDealtCard(hand,c,back){
  const target=$(hand==="dealer"?"dealerCards":"playerCards");
  const node=document.createElement("div");node.innerHTML=cardHTML(c,back);
  const card=node.firstElementChild;target.appendChild(card);
@@ -2562,64 +2599,25 @@ async function act(action,chosenButton){
  if(dealing||current?.phase!=="playing")return;
  dealing=true;
  const panel=$("actions"),buttons=[...panel.querySelectorAll(".btn")];
- const buttonRect=chosenButton.getBoundingClientRect();
- const tableRect=panel.closest(".table").getBoundingClientRect();
- const targetX=tableRect.left+tableRect.width/2;
- const targetY=tableRect.top+tableRect.height/2;
- const originalPanelRect=panel.getBoundingClientRect();
- panel.style.setProperty("width",originalPanelRect.width+"px","important");
- panel.style.setProperty("height",originalPanelRect.height+"px","important");
- panel.style.setProperty("min-width",originalPanelRect.width+"px","important");
- panel.style.setProperty("max-width",originalPanelRect.width+"px","important");
- panel.style.setProperty("min-height",originalPanelRect.height+"px","important");
- panel.style.setProperty("max-height",originalPanelRect.height+"px","important");
- panel.style.setProperty("box-sizing","border-box","important");
- panel.style.setProperty("background","transparent","important");
- panel.style.setProperty("background-color","transparent","important");
- panel.style.setProperty("border","0","important");
- panel.style.setProperty("box-shadow","none","important");
- panel.style.setProperty("backdrop-filter","none","important");
- panel.style.setProperty("padding","0","important");
- chosenButton.style.setProperty("width",buttonRect.width+"px","important");
- chosenButton.style.setProperty("height",buttonRect.height+"px","important");
- chosenButton.style.setProperty("min-width",buttonRect.width+"px","important");
- chosenButton.style.setProperty("max-width",buttonRect.width+"px","important");
- chosenButton.style.setProperty("min-height",buttonRect.height+"px","important");
- chosenButton.style.setProperty("max-height",buttonRect.height+"px","important");
- chosenButton.style.setProperty("position","fixed","important");
- chosenButton.style.setProperty("left",buttonRect.left+buttonRect.width/2+"px","important");
- chosenButton.style.setProperty("top",buttonRect.top+buttonRect.height/2+"px","important");
- chosenButton.style.setProperty("right","auto","important");
- chosenButton.style.setProperty("bottom","auto","important");
- chosenButton.style.setProperty("margin","0","important");
- chosenButton.style.setProperty("transform","translate(-50%,-50%)","important");
- chosenButton.style.setProperty("transition","none","important");
- panel.classList.add("choosing");
- buttons.forEach(b=>{
-  b.disabled=true;
-  b.classList.toggle("chosen-action",b===chosenButton);
-  b.classList.toggle("other-action",b!==chosenButton);
- });
- panel.querySelector(".turn-timer")?.setAttribute("hidden","");
- void chosenButton.offsetWidth;
- await new Promise(resolve=>requestAnimationFrame(()=>{
-  chosenButton.style.setProperty("transition","left .42s linear, top .42s linear","important");
-  chosenButton.style.setProperty("left",targetX+"px","important");
-  chosenButton.style.setProperty("top",targetY+"px","important");
-  resolve();
- }));
- await new Promise(resolve=>setTimeout(resolve,440));
+ const r=chosenButton.getBoundingClientRect(),table=panel.closest(".table").getBoundingClientRect();
+ const cx=table.left+table.width/2,cy=table.top+table.height/2;
+ const ghost=chosenButton.cloneNode(true);ghost.removeAttribute("id");
+ Object.assign(ghost.style,{position:"fixed",left:r.left+"px",top:r.top+"px",width:r.width+"px",height:r.height+"px",margin:"0",zIndex:"100000",pointerEvents:"none",transform:"none",transition:"none"});
+ document.body.appendChild(ghost);
+ panel.style.visibility="hidden";
+ buttons.forEach(b=>b.disabled=true);
+ const dx=cx-(r.left+r.width/2),dy=cy-(r.top+r.height/2);
+ const motion=ghost.animate([
+  {transform:"translate3d(0,0,0)",opacity:1},
+  {transform:"translate3d("+dx+"px,"+dy+"px,0)",opacity:1}
+ ],{duration:430,easing:"cubic-bezier(.22,.68,.2,1)",fill:"forwards"});
  try{
+  await motion.finished;
   await api("/api/blackjack/room/action",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":csrfToken},body:JSON.stringify({action,table_id:tableId})});
-  dealing=false;lastSharedSignature="";await refreshRoom();
+  ghost.remove();panel.style.visibility="";dealing=false;lastSharedSignature="";await refreshRoom();
  }catch(e){
-  dealing=false;panel.classList.remove("choosing");
-  ["width","height","min-width","max-width","min-height","max-height","box-sizing","background","background-color","border","box-shadow","backdrop-filter","padding"].forEach(k=>panel.style.removeProperty(k));
-  buttons.forEach(b=>{
-   b.disabled=false;b.classList.remove("chosen-action","other-action");
-   ["width","height","min-width","max-width","min-height","max-height","position","left","top","right","bottom","margin","transform","transition"].forEach(k=>b.style.removeProperty(k));
-  });
-  panel.querySelector(".turn-timer")?.removeAttribute("hidden");
+  ghost.remove();panel.style.visibility="";dealing=false;
+  buttons.forEach(b=>b.disabled=false);
   $("status").textContent=e.message;
  }
 }

@@ -156,7 +156,7 @@ function getSlopeSurfaceY(r){
 }
 
 // 8つの金属製ひし形デフレクター（茶色の枠と赤黒緑のポケットのちょうど中間 r=3.08 に配置＋当たり判定用座標を保持）
-const DEFLECTOR_R=(TRACK_R+POCKET_R_OUTER)/2;
+const DEFLECTOR_R=(TRACK_R+NUMBER_BAND_OUTER)/2; // 赤黒緑の数字リングと外周の縁の間に配置
 const DEFLECTORS=[];
 for(let i=0;i<8;i++){
   const a=i*Math.PI*2/8+.15;

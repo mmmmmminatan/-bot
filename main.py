@@ -1,3 +1,4 @@
+import base64
 import asyncio
 import json
 import math
@@ -8528,6 +8529,13 @@ def web_roulette_page():
     return send_from_directory(str(WEB_DIR), "roulette.html")
 
 
+@app.route("/roulette-chip-sound")
+def web_roulette_chip_sound():
+    audio_b64 = (WEB_DIR / "roulette-chip.mp3.b64").read_text(encoding="ascii")
+    return Response(base64.b64decode(audio_b64), mimetype="audio/mpeg",
+                    headers={"Cache-Control": "public, max-age=31536000"})
+
+
 ROULETTE_WHEEL_ORDER = [
     0, 32, 15, 19, 4, 21, 2, 25, 17, 34, 6, 27, 13, 36, 11, 30, 8,
     23, 10, 5, 24, 16, 33, 1, 20, 14, 31, 9, 22, 18, 29, 7, 28, 12,
@@ -8556,7 +8564,7 @@ def web_roulette_spin():
     if not isinstance(raw_bets, list) or not raw_bets or len(raw_bets) > 100:
         return jsonify({"error": "invalid_bets", "message": "チップを置いてからスピンしてね。"}), 400
 
-    valid_types = {"number", "red", "black", "odd", "even", "low", "high", "dozen1", "dozen2", "dozen3", "column1", "column2", "column3"}
+    valid_types = {"number", "split", "corner", "red", "black", "odd", "even", "low", "high", "dozen1", "dozen2", "dozen3", "column1", "column2", "column3"}
     bets = []
     total_stake = 0
     try:
@@ -8564,13 +8572,42 @@ def web_roulette_spin():
             if not isinstance(item, dict):
                 raise ValueError
             bet_type = str(item.get("type", ""))
-            value = int(item.get("value", 0))
+            raw_value = item.get("value", 0)
             amount = int(item.get("amount", 0))
             if bet_type not in valid_types or amount < 1 or amount > 1000000:
                 raise ValueError
-            if bet_type == "number" and not 0 <= value <= 36:
-                raise ValueError
-            if bet_type != "number":
+            if bet_type == "number":
+                value = int(raw_value)
+                if not 0 <= value <= 36:
+                    raise ValueError
+            elif bet_type in ("split", "corner"):
+                nums = sorted(int(part) for part in str(raw_value).split(","))
+                if len(nums) != (2 if bet_type == "split" else 4) or len(set(nums)) != len(nums):
+                    raise ValueError
+                if any(n < 0 or n > 36 for n in nums):
+                    raise ValueError
+                def roulette_position(n):
+                    return None if n == 0 else ((n - 1) // 3, 2 - ((n - 1) % 3))
+                if bet_type == "split":
+                    if 0 in nums:
+                        valid = next(n for n in nums if n != 0) in (1, 2, 3)
+                    else:
+                        c1, r1 = roulette_position(nums[0])
+                        c2, r2 = roulette_position(nums[1])
+                        valid = (r1 == r2 and abs(c1-c2) == 1) or (c1 == c2 and abs(r1-r2) == 1)
+                    if not valid:
+                        raise ValueError
+                else:
+                    if 0 in nums:
+                        raise ValueError
+                    positions = [roulette_position(n) for n in nums]
+                    cols = sorted({p[0] for p in positions})
+                    rows = sorted({p[1] for p in positions})
+                    valid = len(cols) == 2 and len(rows) == 2 and set(positions) == {(c, r) for c in cols for r in rows}
+                    if not valid:
+                        raise ValueError
+                value = ",".join(str(n) for n in nums)
+            else:
                 value = 0
             total_stake += amount
             bets.append({"type": bet_type, "value": value, "amount": amount})
@@ -8590,6 +8627,10 @@ def web_roulette_spin():
         multiplier = 0
         if kind == "number":
             won, multiplier = landed == value, 36
+        elif kind == "split":
+            won, multiplier = landed in [int(n) for n in value.split(",")], 18
+        elif kind == "corner":
+            won, multiplier = landed in [int(n) for n in value.split(",")], 9
         elif kind == "red":
             won, multiplier = color == "red", 2
         elif kind == "black":

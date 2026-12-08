@@ -278,7 +278,7 @@ body{position:fixed;inset:0;min-height:100svh;touch-action:manipulation}
 .bj-bet-timer[hidden]{display:none!important}
 .bj-bet-timer>b{display:grid;place-items:center;width:25px;height:25px;flex:0 0 25px;border:2px solid #25d65c;border-radius:50%;background:#101510;color:#fff;font-size:12px;font-weight:1000;font-variant-numeric:tabular-nums}
 .bj-bet-timer>span{height:6px;flex:1;border-radius:9px;background:#ffffff38;overflow:hidden}
-.bj-bet-timer>span>i{display:block;width:100%;height:100%;border-radius:9px;background:linear-gradient(90deg,#12cf4b,#8bdf48);transition:width .35s linear}
+.bj-bet-timer>span>i{display:block;width:100%;height:100%;border-radius:9px;background:linear-gradient(90deg,#12cf4b,#8bdf48);transition:none;will-change:width}
 .bj-bet-timer.urgent>b{border-color:#ff4242;color:#ff7777}
 .bj-bet-timer.urgent>span>i{background:linear-gradient(90deg,#ff2525,#ff9b36)}
 
@@ -1968,6 +1968,25 @@ body .table #actions.table-actions.choosing .btn.other-action{display:none!impor
 body .table #actions.table-actions.choosing .btn.chosen-action{position:fixed!important;left:var(--unused-center-x,50vw)!important;top:var(--unused-center-y,50vh)!important;right:auto!important;bottom:auto!important;transform:translate(-50%,-50%)!important;transition:left .42s linear,top .42s linear!important;margin:0!important;animation:none!important;filter:none!important;z-index:999!important}
 body .table #actions.table-actions.choosing .turn-timer{display:none!important;visibility:hidden!important}
 </style>
+<style id="bj-3d-chip-picker-alignment">
+/* Even 3x3 chip layout: all chip centers use the same grid coordinates on mobile and desktop. */
+body .table .chip-picker{left:50%!important;right:auto!important;top:50%!important;bottom:auto!important;transform:translate(-50%,-50%)!important;width:min(292px,88vw)!important;height:232px!important;inset-inline:auto!important;display:none;place-items:center!important;overflow:visible!important}
+body .table .chip-picker.open{display:grid!important}
+body .table .chip-picker-panel{position:relative!important;width:100%!important;height:100%!important;display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;grid-template-rows:repeat(3,minmax(0,1fr))!important;align-items:center!important;justify-items:center!important;gap:0!important;padding:8px!important;box-sizing:border-box!important}
+body .table .chip-picker-panel .chip-close{position:absolute!important;right:0!important;top:0!important;left:auto!important;z-index:10!important}
+body .table .chip-picker-panel .chip-choice{position:static!important;left:auto!important;top:auto!important;grid-area:auto!important;place-self:center!important;width:clamp(48px,15vw,62px)!important;height:clamp(48px,15vw,62px)!important;min-width:0!important;max-width:none!important;transform:none!important;margin:0!important;padding:4px!important}
+body .table .chip-picker-panel .chip-choice:nth-child(2){grid-row:1!important;grid-column:2!important}
+body .table .chip-picker-panel .chip-choice:nth-child(3){grid-row:2!important;grid-column:1!important}
+body .table .chip-picker-panel .chip-choice:nth-child(4){grid-row:2!important;grid-column:2!important}
+body .table .chip-picker-panel .chip-choice:nth-child(5){grid-row:2!important;grid-column:3!important}
+body .table .chip-picker-panel .chip-choice:nth-child(6){grid-row:3!important;grid-column:1!important}
+body .table .chip-picker-panel .chip-choice:nth-child(7){grid-row:3!important;grid-column:2!important}
+body .table .chip-picker-panel .chip-choice:nth-child(8){grid-row:3!important;grid-column:3!important}
+body .table .chip-picker-panel .chip-choice:nth-child(9){grid-row:1!important;grid-column:1!important}
+body .table .chip-picker-panel .chip-choice .chip-icon{width:72%!important;height:72%!important}
+body .table .chip-picker-panel .chip-choice.selected{transform:scale(1.06)!important}
+@media(max-width:600px){body .table .chip-picker{top:50%!important;width:min(280px,88vw)!important;height:210px!important}}
+</style>
 </head>
 <body class="bj-3d-test"><div class="shell"><header><div class="brand">MBOT WEB</div><div style="display:flex;gap:8px;align-items:center"><button type="button" class="bj-settings-trigger" id="bjSettingsOpen">⚙ BJ設定</button><a class="back" href="/">← ホーム</a></div></header><div class="bj-currency-row"><div class="bj-currency-picker" id="bjCurrencyPicker" aria-label="使用する通貨"><span class="bj-currency-label">CURRENCY</span><button type="button" class="bj-currency-option active" data-currency="$">$ SCORE</button><button type="button" class="bj-currency-option" data-currency="OWO">OWO</button></div></div><main><h1>♠ BLACKJACK 3D</h1><div class="sub">21を目指すカードゲーム · 共有ゲーム内スコアを使用</div>
 
@@ -2016,6 +2035,26 @@ async function api(url,options={}){const r=await fetch(url,{credentials:"same-or
 function chipSVG(cls="chip-icon"){return '<svg class="'+cls+'" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="47" fill="currentColor"/><circle cx="50" cy="50" r="32" fill="#fff"/><circle cx="50" cy="50" r="27" fill="currentColor"/><circle cx="50" cy="50" r="23" fill="#fff"/><g fill="#fff"><path d="M42 4H58L55 17H45Z"/><path d="M42 96H58L55 83H45Z"/><path d="M4 42V58L17 55V45Z"/><path d="M96 42V58L83 55V45Z"/><path d="M15 15L27 27L18 36L8 25Z"/><path d="M85 15L73 27L82 36L92 25Z"/><path d="M15 85L27 73L18 64L8 75Z"/><path d="M85 85L73 73L82 64L92 75Z"/></g></svg>'}
 
 let roomPollHandle=null,roomJoined=false,lastSharedSignature="",roomPhase="waiting",lastRoomRoundId=null;
+let smoothBetTimerEnd=0,smoothBetTimerWindow=0,smoothBetTimerPhase="";
+function syncSmoothBetTimer(total,serverSeconds){
+ const now=performance.now(),remaining=smoothBetTimerEnd?Math.max(0,(smoothBetTimerEnd-now)/1000):0;
+ if(!smoothBetTimerEnd||smoothBetTimerPhase!=="betting"||smoothBetTimerWindow!==total||Math.abs(Math.ceil(remaining)-serverSeconds)>1){
+  smoothBetTimerEnd=now+(serverSeconds+0.92)*1000;
+  smoothBetTimerWindow=total;smoothBetTimerPhase="betting";
+ }
+}
+function drawSmoothBetTimer(){
+ const timer=$("bjBetTimer");
+ if(timer&&!timer.hidden&&smoothBetTimerEnd){
+  const remaining=Math.max(0,(smoothBetTimerEnd-performance.now())/1000);
+  const total=Math.max(1,smoothBetTimerWindow);
+  $("bjBetTimerText").textContent=Math.ceil(remaining);
+  $("bjBetTimerFill").style.width=(remaining/total*100)+"%";
+  timer.classList.toggle("urgent",remaining<=5);
+ }
+ requestAnimationFrame(drawSmoothBetTimer);
+}
+requestAnimationFrame(drawSmoothBetTimer);
 function paintRoom(room){
  roomPhase=room.phase||"waiting";
  if(roomPhase!=="playing"){
@@ -2077,10 +2116,9 @@ function paintRoom(room){
  betTimer.hidden=room.phase!=="betting";
  if(room.phase==="betting"){
   $("roomMessage").textContent="BET受付中";
-  $("bjBetTimerText").textContent=betSeconds;
-  $("bjBetTimerFill").style.width=(betSeconds/betWindow*100)+"%";
-  betTimer.classList.toggle("urgent",betSeconds<=5);
+  syncSmoothBetTimer(betWindow,betSeconds);
  }else{
+  smoothBetTimerPhase="";smoothBetTimerEnd=0;
   betTimer.classList.remove("urgent");
  }
  if(room.phase==="playing")$("roomMessage").textContent=(room.current_turn||"PLAYER")+" のターン · "+(room.seconds_left??"--")+"秒";

@@ -545,10 +545,15 @@ window.animatePhysicalRoulette=function(){
         const subSteps=4,sdt=dt/subSteps;
         for(let step=0;step<subSteps;step++){
           const r=Math.max(.001,Math.hypot(bx,bz)),nx=bx/r,nz=bz/r;
-          const slopeGravity=rawT<.45?.45:4.8;
+          // 発射直後から停止まで減速を連続的に変化させ、途中で急に失速しないようにする。
+          // smoothstepで重力と空気抵抗を徐々に強める。
+          const decelT=Math.max(0,Math.min(1,(rawT-.08)/.82));
+          const smoothDecel=decelT*decelT*(3-2*decelT);
+          const slopeGravity=.45+(4.8-.45)*smoothDecel;
           vx-=nx*slopeGravity*sdt;vz-=nz*slopeGravity*sdt;
-          const drag=rawT<.45?.996:.986;
-          vx*=Math.pow(drag,sdt*60);vz*=Math.pow(drag,sdt*60);
+          const dragRate=.18+(.82-.18)*smoothDecel;
+          const dragFactor=Math.exp(-dragRate*sdt);
+          vx*=dragFactor;vz*=dragFactor;
           bx+=vx*sdt;bz+=vz*sdt;
           let newR=Math.hypot(bx,bz);
           const maxR=TRACK_WALL_R-BALL_R*.6;

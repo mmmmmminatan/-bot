@@ -1670,8 +1670,7 @@ def send_web_coin_log_sync(user, game, event, change, before, after, details="",
             win_emoji = "<:emoji_39:1579939165854896288>" if currency == "OWO" else "<:emoji_38:1579605247867752558>"
             if currency == "OWO":
                 win_description = (
-                    f"勝利ユーザー：<@{user_id}> (`{user_id}`)\n"
-                    f"ゲーム：**{game}**\n"
+                    f"**{str(game).upper()}**　`{user_id}`\n"
                     f"{win_emoji} +{change:,}owo"
                 )
             else:

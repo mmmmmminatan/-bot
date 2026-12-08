@@ -234,8 +234,8 @@ for(let i=0;i<COUNT;i++){
   rotor.add(label);
 
   // 各ポケットを個別に区切る放射状の金属仕切り板（円周リングではない）
-  const sep=new THREE.Mesh(new THREE.BoxGeometry(.055,.15,POCKET_R_OUTER-POCKET_R_INNER+.02),chrome);
-  sep.position.set(Math.cos(a1)*POCKET_R_MID,POCKET_FLOOR_Y+.048,Math.sin(a1)*POCKET_R_MID);
+  const sep=new THREE.Mesh(new THREE.BoxGeometry(.055,.115,POCKET_R_OUTER-POCKET_R_INNER+.02),chrome);
+  sep.position.set(Math.cos(a1)*POCKET_R_MID,POCKET_FLOOR_Y+.038,Math.sin(a1)*POCKET_R_MID);
   sep.rotation.y=Math.PI/2-a1;
   sep.castShadow=true;
   rotor.add(sep);

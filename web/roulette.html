@@ -573,7 +573,7 @@ window.animatePhysicalRoulette=function(){
   const rotorSpeed= Math.PI*2*(1.25/3);
   const rotorAccelerationDuration=.45;
   const initAngle=Math.random()*Math.PI*2;
-  const ballDir=rotorDir;
+  const ballDir=-rotorDir;
   let bx=Math.cos(initAngle)*TRACK_R;
   let bz=Math.sin(initAngle)*TRACK_R;
   // 発射パワーは毎回独立した乱数で決定（一定値への固定・結果に応じた調整なし）
@@ -720,6 +720,8 @@ window.animatePhysicalRoulette=function(){
       }
       renderer.render(scene,camera);
       followCamera.position.set(bx,ball.position.y+5.2,bz);
+      // ミニカメラの上方向を回転盤のローカル上方向に同期し、数字の向きを常に正立させる。
+      followCamera.up.set(-Math.sin(currentRotorRot),0,-Math.cos(currentRotorRot));
       followCamera.lookAt(bx,ball.position.y,bz);
       followRenderer.render(scene,followCamera);
       if(rawT<1)requestAnimationFrame(frame);
@@ -730,6 +732,7 @@ window.animatePhysicalRoulette=function(){
         const finalIndex=Math.floor(relative/STEP)%COUNT;
         renderer.render(scene,camera);
         followCamera.position.set(bx,ball.position.y+5.2,bz);
+        followCamera.up.set(-Math.sin(currentRotorRot),0,-Math.cos(currentRotorRot));
         followCamera.lookAt(bx,ball.position.y,bz);
         followRenderer.render(scene,followCamera);
         resolve(nums[finalIndex]);

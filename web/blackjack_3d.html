@@ -2525,20 +2525,39 @@ async function animatePayoutToPlayer(amount){
  animations.forEach(item=>{item.chip.style.transition="none";item.chip.style.opacity="1";});
 }
 function animatePayout(amount){const from=$("betZone").getBoundingClientRect(),to=$("playerCards").getBoundingClientRect();const el=document.createElement("div");el.className="payout-fly";el.style.left=(from.left+from.width/2-29)+"px";el.style.top=(from.top+from.height/2-29)+"px";el.style.setProperty("--dx",(to.left+to.width/2-from.left-from.width/2)+"px");el.style.setProperty("--dy",(to.top+to.height/2-from.top-from.height/2)+"px");el.innerHTML=chipSVG()+"<b>"+formatBetChip(Number(amount)||0)+"</b>";document.body.appendChild(el);el.addEventListener("animationend",()=>el.remove(),{once:true});}async function animateLossChips(){const stack=$("betStack"),chips=[...stack.querySelectorAll(".bet-chip-layer")];for(const chip of chips){chip.style.transition="opacity .16s ease,transform .16s ease";chip.style.opacity="0";chip.style.transform="translate(-50%,-50%) scale(.7)";await new Promise(resolve=>setTimeout(resolve,100));}}async function animateBetChips(){const stack=$("betStack"),chips=[...stack.querySelectorAll(".bet-chip-layer")];if(!chips.length)return;for(const chip of chips){chip.style.transition="opacity .1s ease, transform .1s ease";chip.style.opacity="0";chip.style.transform="translate(-50%,-50%) scale(.82)";await new Promise(resolve=>setTimeout(resolve,100));}stack.innerHTML="";}
-async function collectCardsToUsedPile(){const pile=$("discardPile").getBoundingClientRect();const targetX=pile.left+pile.width/2,targetY=pile.top+pile.height/2;const cards=[...$("dealerCards").querySelectorAll(".card"),...$("playerCards").querySelectorAll(".card")];for(const card of cards){const r=card.getBoundingClientRect();const ghost=card.cloneNode(true);ghost.style.position="fixed";ghost.style.left=r.left+"px";ghost.style.top=r.top+"px";ghost.style.width=r.width+"px";ghost.style.height=r.height+"px";ghost.style.margin="0";ghost.style.zIndex="9999";ghost.style.pointerEvents="none";ghost.style.transition="transform .16s cubic-bezier(.2,.7,.25,1),opacity .16s ease";document.body.appendChild(ghost);card.style.visibility="hidden";await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));ghost.style.transform="translate("+(targetX-r.left-r.width/2)+"px,"+(targetY-r.top-r.height/2)+"px) scale(.18)";ghost.style.opacity="0.2";playCardDealSound();await new Promise(resolve=>setTimeout(resolve,170));ghost.remove();} $("dealerCards").innerHTML="";$("playerCards").innerHTML="";}function dealerShownTotal(cards){let total=0,aces=0;for(const card of cards||[]){const rank=card?.rank;let v=rank==="A"?11:["K","Q","J"].includes(rank)?10:Number(rank)||0;total+=v;if(rank==="A")aces++;}while(total>21&&aces>0){total-=10;aces--;}return total}function handDealEnabled(){try{return localStorage.getItem("bj_hand_deal")!=="off"}catch(e){return true}}async function animateHandDeal(targetId,c,back){playCardDealSound();if(!handDealEnabled())return;const table=document.querySelector(".table"),source=$("drawPile"),target=$(targetId),tr=table.getBoundingClientRect(),sr=source.getBoundingClientRect(),r=target.getBoundingClientRect(),hand=document.createElement("div");hand.className="deal-hand-emoji";hand.innerHTML='<span class="hand-glyph">🫱</span><div class="held-card">'+cardHTML(null,true)+'</div>';hand.style.left=(sr.left+sr.width*.25-tr.left)+"px";hand.style.top=(sr.top+sr.height*.65-tr.top)+"px";table.appendChild(hand);await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));hand.style.left=(r.left+r.width/2-tr.left)+"px";hand.style.top=(r.top+r.height/2-tr.top)+"px";await new Promise(resolve=>setTimeout(resolve,500));const holder=hand.querySelector(".held-card");if(holder){holder.innerHTML=cardHTML(c,back);await new Promise(resolve=>setTimeout(resolve,back?120:420));}hand.style.opacity="0";await new Promise(resolve=>setTimeout(resolve,180));hand.remove()}function appendDealtCard(hand,c,back){
+async function collectCardsToUsedPile(){const pile=$("discardPile").getBoundingClientRect();const targetX=pile.left+pile.width/2,targetY=pile.top+pile.height/2;const cards=[...$("dealerCards").querySelectorAll(".card"),...$("playerCards").querySelectorAll(".card")];for(const card of cards){const r=card.getBoundingClientRect();const ghost=card.cloneNode(true);ghost.style.position="fixed";ghost.style.left=r.left+"px";ghost.style.top=r.top+"px";ghost.style.width=r.width+"px";ghost.style.height=r.height+"px";ghost.style.margin="0";ghost.style.zIndex="9999";ghost.style.pointerEvents="none";ghost.style.transition="transform .16s cubic-bezier(.2,.7,.25,1),opacity .16s ease";document.body.appendChild(ghost);card.style.visibility="hidden";await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));ghost.style.transform="translate("+(targetX-r.left-r.width/2)+"px,"+(targetY-r.top-r.height/2)+"px) scale(.18)";ghost.style.opacity="0.2";playCardDealSound();await new Promise(resolve=>setTimeout(resolve,170));ghost.remove();} $("dealerCards").innerHTML="";$("playerCards").innerHTML="";}function dealerShownTotal(cards){let total=0,aces=0;for(const card of cards||[]){const rank=card?.rank;let v=rank==="A"?11:["K","Q","J"].includes(rank)?10:Number(rank)||0;total+=v;if(rank==="A")aces++;}while(total>21&&aces>0){total-=10;aces--;}return total}function handDealEnabled(){try{return localStorage.getItem("bj_hand_deal")!=="off"}catch(e){return true}}async function animateHandDeal(targetId,c,back){
+ playCardDealSound();if(!handDealEnabled())return;
+ const shoe=$("physicalShoe"),target=$(targetId),sr=shoe.getBoundingClientRect(),tr=target.getBoundingClientRect();
+ const existing=target.querySelectorAll(".card").length;
+ const ghost=document.createElement("div");ghost.innerHTML=cardHTML(null,true);
+ const card=ghost.firstElementChild;card.style.position="fixed";card.style.left="0";card.style.top="0";card.style.margin="0";card.style.zIndex="9999";card.style.pointerEvents="none";
+ const tableCard=document.querySelector(".bj-3d-test .table .card")||document.querySelector(".table .card");
+ const cs=tableCard?getComputedStyle(tableCard):null;
+ const w=cs?parseFloat(cs.width):63,h=cs?parseFloat(cs.height):94.5;
+ card.style.width=w+"px";card.style.height=h+"px";
+ const startX=sr.left+sr.width*.52-w*.5,startY=sr.top+sr.height*.68-h*.5;
+ const step=targetId==="playerCards"?Math.max(22,w*.38):Math.max(38,w*.62);
+ const endX=tr.left+tr.width*.5+existing*step-w*.5,endY=tr.top+tr.height*.5-h*.5;
+ card.style.left=startX+"px";card.style.top=startY+"px";document.body.appendChild(card);
+ await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+ const dx=endX-startX,dy=endY-startY;
+ const flight=card.animate([
+  {transform:"translate3d(0,0,0) rotate(0deg)",opacity:1},
+  {transform:`translate3d(${dx}px,${dy}px,0) rotate(0deg)`,opacity:1}
+ ],{duration:560,easing:"cubic-bezier(.22,.68,.25,1)",fill:"forwards"});
+ await flight.finished.catch(()=>{});
+ if(!back){
+  card.animate([{transform:`translate3d(${dx}px,${dy}px,0) rotateY(0deg)`},{transform:`translate3d(${dx}px,${dy}px,0) rotateY(90deg)`}],{duration:100,easing:"ease-in",fill:"forwards"});
+  await new Promise(resolve=>setTimeout(resolve,100));card.outerHTML=cardHTML(c,false);
+ }else{card.outerHTML=cardHTML(null,true)}
+ await new Promise(resolve=>setTimeout(resolve,90));
+ const landed=document.body.lastElementChild;
+ if(landed&&landed!==card&&landed.classList?.contains("card")&&landed.style.position==="fixed")landed.remove();
+ else card.remove();
+}function appendDealtCard(hand,c,back){
  const target=$(hand==="dealer"?"dealerCards":"playerCards");
  const node=document.createElement("div");node.innerHTML=cardHTML(c,back);
- const card=node.firstElementChild;card.classList.add("shoe-deal-3d");target.appendChild(card);
- const shoe=document.getElementById("physicalShoe");
- if(!shoe||!card.animate)return;
- const source=shoe.getBoundingClientRect(),dest=card.getBoundingClientRect();
- const dx=source.left+source.width*.25-(dest.left+dest.width/2);
- const dy=source.top+source.height*.72-(dest.top+dest.height/2);
- card.animate([
-  {opacity:0,transform:`translate3d(${dx}px,${dy}px,95px) rotateX(48deg) rotateY(68deg) scale(.78)`},
-  {opacity:1,transform:`translate3d(${dx*.12}px,${dy*.12}px,22px) rotateX(-9deg) rotateY(-10deg) scale(1.035)`,offset:.76},
-  {opacity:1,transform:"translate3d(0,0,0) rotateX(0) rotateY(0) scale(1)"}
- ],{duration:690,easing:"cubic-bezier(.18,.72,.22,1)",fill:"both"});
+ const card=node.firstElementChild;target.appendChild(card);
 }
 async function start(){if(dealing||betSubmitted||current?.phase==="playing")return;await unlockBlackjackSounds();if(betAmount<5){$("status").textContent="先にBETを置いてね";return}const bet=betAmount;myBetCurrencyLocked=true;renderCurrencyPicker();$("deal").disabled=true;try{const room=await api("/api/blackjack/room/bet",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":csrfToken},body:JSON.stringify({bet,currency:selectedCurrency,table_id:tableId})});betSubmitted=true;paintRoom(room);$("status").textContent=room.message||"BET受付中";betAmount=0;placedChips=[];updateBetUI();lastSharedSignature="";await refreshRoom()}catch(e){myBetCurrencyLocked=false;renderCurrencyPicker();$("status").textContent=e.message}finally{$("deal").disabled=false}}
 async function act(action,chosenButton){

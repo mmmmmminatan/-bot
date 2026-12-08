@@ -131,6 +131,7 @@ const darkWood=new THREE.MeshStandardMaterial({color:0x32120e,roughness:.28,meta
 const gold=new THREE.MeshStandardMaterial({color:0xc99a43,metalness:.82,roughness:.22});
 const chrome=new THREE.MeshPhysicalMaterial({color:0xf0f4f7,metalness:1,roughness:.105,envMapIntensity:1.85,clearcoat:.38,clearcoatRoughness:.08});
 const chromeDark=new THREE.MeshStandardMaterial({color:0x66727a,metalness:.92,roughness:.20});
+const frostedSilver=new THREE.MeshStandardMaterial({color:0xc7d0d6,metalness:.32,roughness:.72,envMapIntensity:.38});
 
 function cylinder(parent,rt,rb,h,mat,y,segments=128){
   const m=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,segments),mat);
@@ -272,7 +273,7 @@ for(let i=0;i<COUNT;i++){
   const matIdx=POCKETS[i].color==='green'?0:POCKETS[i].color==='red'?1:2;
   // ポケットの側面も明るいクローム銀に統一（茶色く沈まない仕上げ）
   // 側面は環境光が弱くても銀色に見えるサテンシルバー
-  const pocketSideMat=chrome;
+  const pocketSideMat=frostedSilver;
   const pocket=new THREE.Mesh(
     new THREE.ExtrudeGeometry(shape,{depth:.05,bevelEnabled:false}),
     [pocketMats[matIdx],pocketSideMat]

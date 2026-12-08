@@ -321,7 +321,7 @@ window.animatePhysicalRoulette=function(number){
 
   // ボールの初期位置（茶色のトラック内）と初速（x, z平面での速度ベクトル）
   const initAngle=Math.random()*Math.PI*2;
-  const ballDir=-rotorDir;
+  const ballDir=rotorDir; // ローターの回転と逆方向にボールを走らせる
   let bx=Math.cos(initAngle)*TRACK_R;
   let bz=Math.sin(initAngle)*TRACK_R;
   const initSpeed=24+Math.random()*3; // 発射パワーを強化

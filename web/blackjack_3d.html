@@ -2132,6 +2132,35 @@ body .table #actions.table-actions.choosing .turn-timer{display:none!important;v
  }
 }
 </style>
+<style id="bj-3d-card-size-70-final">
+/* 3D test table: reduce the complete card face, including rank and suit, to 70%. */
+.bj-3d-test .table .card{
+ width:63px!important;height:94.5px!important;flex:0 0 63px!important;
+ border-radius:5px!important;
+}
+.bj-3d-test .table .card .face{inset:4px!important}
+.bj-3d-test .table .card .face span:nth-child(1),
+.bj-3d-test .table .card .face span:nth-child(5){font-size:30px!important;line-height:1!important}
+.bj-3d-test .table .card .face span:nth-child(2),
+.bj-3d-test .table .card .face span:nth-child(6){font-size:25px!important;line-height:1!important}
+.bj-3d-test .table .card.ten .face span:nth-child(1),
+.bj-3d-test .table .card.ten .face span:nth-child(5){font-size:22px!important;letter-spacing:-1.5px!important}
+.bj-3d-test .table .card.ten .face span:nth-child(2),
+.bj-3d-test .table .card.ten .face span:nth-child(6){font-size:18px!important}
+.bj-3d-test .table #playerCards .card+.card{margin-left:-15px!important}
+@media(max-width:520px){
+ .bj-3d-test .table .card{width:56px!important;height:84px!important;flex:0 0 56px!important}
+ .bj-3d-test .table .card .face span:nth-child(1),
+ .bj-3d-test .table .card .face span:nth-child(5){font-size:30px!important}
+ .bj-3d-test .table .card .face span:nth-child(2),
+ .bj-3d-test .table .card .face span:nth-child(6){font-size:26px!important}
+ .bj-3d-test .table .card.ten .face span:nth-child(1),
+ .bj-3d-test .table .card.ten .face span:nth-child(5){font-size:22px!important}
+ .bj-3d-test .table .card.ten .face span:nth-child(2),
+ .bj-3d-test .table .card.ten .face span:nth-child(6){font-size:18px!important}
+ .bj-3d-test .table #playerCards .card+.card{margin-left:-15px!important}
+}
+</style>
 </head>
 <body class="bj-3d-test"><div class="shell"><header><div class="brand">MBOT WEB</div><div style="display:flex;gap:8px;align-items:center"><button type="button" class="bj-settings-trigger" id="bjSettingsOpen">⚙ BJ設定</button><a class="back" href="/">← ホーム</a></div></header><div class="bj-currency-row"><div class="bj-currency-picker" id="bjCurrencyPicker" aria-label="使用する通貨"><span class="bj-currency-label">CURRENCY</span><button type="button" class="bj-currency-option active" data-currency="$">$ SCORE</button><button type="button" class="bj-currency-option" data-currency="OWO">OWO</button></div></div><main><h1>♠ BLACKJACK 3D</h1><div class="sub">21を目指すカードゲーム · 共有ゲーム内スコアを使用</div>
 

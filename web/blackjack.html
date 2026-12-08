@@ -1892,37 +1892,19 @@ body .table #actions.table-actions[hidden]{display:none!important;visibility:hid
 @keyframes bj3DFlip{0%{transform:perspective(700px) rotateY(0deg) translateZ(0)}48%{transform:perspective(700px) rotateY(95deg) translateZ(20px)}100%{transform:perspective(700px) rotateY(180deg) translateZ(0)}}
 @media(prefers-reduced-motion:reduce){.bj-3d-test .card.dealing,.bj-3d-test .card.flipping{animation-duration:.01ms}}
 </style>
-<style id="bj-action-center-all-buttons-fix">
-/* Apply the same centered, fixed-size selection animation to HIT, STAND, DOUBLE and SPLIT. */
-body .table #actions.table-actions.choosing{
- position:absolute!important;
-}
+<style id="bj-action-center-all-actions-final">
+/* Every action uses the same FLIP motion; dimensions come from the button's measured pre-click size. */
 body .table #actions.table-actions.choosing .btn.other-action{
- display:none!important;
- visibility:hidden!important;
- opacity:0!important;
- pointer-events:none!important;
+ display:none!important;visibility:hidden!important;opacity:0!important;pointer-events:none!important;
 }
 body .table #actions.table-actions.choosing .btn.chosen-action{
- position:absolute!important;
- left:50%!important;
- top:50%!important;
- right:auto!important;
- bottom:auto!important;
- width:var(--chosen-width,auto)!important;
- height:var(--chosen-height,auto)!important;
- min-width:var(--chosen-width,auto)!important;
- max-width:var(--chosen-width,auto)!important;
- min-height:var(--chosen-height,auto)!important;
- max-height:var(--chosen-height,auto)!important;
- flex:none!important;
- margin:0!important;
- transform:translate(-50%,-50%)!important;
- transition:none!important;
- animation:none!important;
- opacity:1!important;
- z-index:20!important;
+ position:absolute!important;left:50%!important;top:50%!important;right:auto!important;bottom:auto!important;
+ flex:none!important;margin:0!important;box-sizing:border-box!important;
+ transform:translate(-50%,-50%) translate3d(var(--move-x,0px),var(--move-y,0px),0)!important;
+ transition:transform .48s cubic-bezier(.22,.72,.18,1)!important;
+ animation:none!important;opacity:1!important;filter:none!important;z-index:20!important;
 }
+body .table #actions.table-actions.choosing .turn-timer{display:none!important;visibility:hidden!important}
 </style>
 </head>
 <body><div class="shell"><header><div class="brand">MBOT WEB</div><div style="display:flex;gap:8px;align-items:center"><button type="button" class="bj-settings-trigger" id="bjSettingsOpen">⚙ BJ設定</button><a class="back" href="/">← ホーム</a></div></header><div class="bj-currency-row"><div class="bj-currency-picker" id="bjCurrencyPicker" aria-label="使用する通貨"><span class="bj-currency-label">CURRENCY</span><button type="button" class="bj-currency-option active" data-currency="$">$ SCORE</button><button type="button" class="bj-currency-option" data-currency="OWO">OWO</button></div></div><main><h1>♠ BLACKJACK</h1><div class="sub">21を目指すカードゲーム · 共有ゲーム内スコアを使用</div>

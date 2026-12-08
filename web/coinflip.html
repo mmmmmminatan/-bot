@@ -25,20 +25,12 @@ const $=id=>document.getElementById(id);const savedBet=Number(localStorage.getIt
 const mat=(color,metalness=0.75,roughness=0.25)=>new THREE.MeshStandardMaterial({color,metalness,roughness});
 function faceTexture(label,bg,fg){
  const c=document.createElement('canvas');c.width=512;c.height=512;const x=c.getContext('2d');
- x.fillStyle='#080808';x.fillRect(0,0,512,512);
- // Black-and-white casino chip edge, matching the supplied MR coin reference.
- x.save();x.translate(256,256);
- const segments=12;
- for(let i=0;i<segments;i++){x.beginPath();x.arc(0,0,239,i*2*Math.PI/segments+.025,(i+1)*2*Math.PI/segments-.025);x.arc(0,0,190,(i+1)*2*Math.PI/segments-.025,i*2*Math.PI/segments+.025,true);x.closePath();x.fillStyle=i%2?'#111':'#f7f7f7';x.fill()}
- x.beginPath();x.arc(0,0,185,0,Math.PI*2);x.fillStyle='#080808';x.fill();
- x.strokeStyle='#f7f7f7';x.lineWidth=9;x.beginPath();x.arc(0,0,176,0,Math.PI*2);x.stroke();
- x.fillStyle='#fff';x.textAlign='center';x.textBaseline='middle';
- // Crown emblem
- x.beginPath();x.moveTo(-76,-91);x.lineTo(-68,-47);x.lineTo(-31,-67);x.lineTo(0,-28);x.lineTo(31,-67);x.lineTo(68,-47);x.lineTo(76,-91);x.lineTo(35,-73);x.lineTo(0,-112);x.lineTo(-35,-73);x.closePath();x.fill();
- x.fillRect(-61,-40,122,8);
- x.font='italic 900 150px Georgia,serif';x.fillText('MR',0,42);
- x.strokeStyle='#fff';x.lineWidth=8;x.beginPath();x.moveTo(-94,115);x.quadraticCurveTo(0,69,94,115);x.stroke();
- x.restore();return new THREE.CanvasTexture(c)
+ x.clearRect(0,0,512,512);
+ x.fillStyle='#101820';x.beginPath();x.arc(256,256,252,0,Math.PI*2);x.fill();
+ x.textAlign='center';x.textBaseline='middle';
+ x.font='360px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+ x.fillText(label==='HEADS'?'🌝':'🌚',256,270);
+ return new THREE.CanvasTexture(c);
 }
 function setupScene(){const canvas=$('coinScene');renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(canvas.clientWidth,canvas.clientHeight,false);renderer.shadowMap.enabled=true;scene=new THREE.Scene();camera=new THREE.PerspectiveCamera(40,canvas.clientWidth/canvas.clientHeight,.1,100);camera.position.set(0,4.2,10.8);camera.lookAt(0,.15,0);scene.add(new THREE.HemisphereLight(0xffffff,0x26313d,2));const light=new THREE.DirectionalLight(0xffdf9b,3);light.position.set(3,5,4);light.castShadow=true;scene.add(light);const floor=new THREE.Mesh(new THREE.CylinderGeometry(4.8,4.8,.16,96),mat(0x24333d,.35,.65));floor.position.y=-.35;floor.receiveShadow=true;scene.add(floor);const gold=mat(0x111111,.88,.2),edge=mat(0x050505,.9,.24);coin=new THREE.Group();const disk=new THREE.Mesh(new THREE.CylinderGeometry(1.12,1.12,.16,96),[gold,edge,gold]);disk.castShadow=true;coin.add(disk);const top=new THREE.Mesh(new THREE.CircleGeometry(1.02,96),new THREE.MeshStandardMaterial({map:faceTexture('HEADS','#8b1721','#fff1bd'),metalness:.35,roughness:.3}));top.rotation.x=-Math.PI/2;top.position.y=.067;coin.add(top);const bottom=new THREE.Mesh(new THREE.CircleGeometry(1.02,96),new THREE.MeshStandardMaterial({map:faceTexture('TAILS','#172b53','#fff1bd'),metalness:.35,roughness:.3}));bottom.rotation.x=Math.PI/2;bottom.position.y=-.067;coin.add(bottom);coin.position.y=.18;coin.rotation.x=Math.PI/2;scene.add(coin);const resize=()=>{const w=canvas.clientWidth,h=canvas.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()};new ResizeObserver(resize).observe(canvas);renderer.setAnimationLoop(()=>renderer.render(scene,camera))}
 async function setupPhysics(){await RAPIER.init();rapierWorld=new RAPIER.World({x:0,y:-9.81,z:0});const floor=rapierWorld.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0,-.25,0));rapierWorld.createCollider(RAPIER.ColliderDesc.cuboid(4.5,.12,4.5),floor)}

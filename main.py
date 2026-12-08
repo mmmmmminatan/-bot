@@ -8108,7 +8108,7 @@ def bj_room_public(state, uid):
             "seat": i + 1, "user_id": p.get("user_id") if is_me else None,
             "name": p.get("name", "PLAYER"), "status": p.get("status", "seated"),
             "bet": int(p.get("bet") or 0), "has_bet": bool(p.get("bet")), "currency": p.get("currency", "$"),
-            "is_turn": state.get("phase") == "playing" and p.get("status") == "playing",
+            "is_turn": state.get("phase") == "playing" and p.get("status") == "playing" and not p.get("pending_action"),
             "hand_count": len(hands[0]) if hands else 0, "hands": hands,
             "hand_values": [web_bj_value(h) for h in hands],
             "active_hand": p.get("active_hand", 0) if is_me else None,
@@ -8117,9 +8117,9 @@ def bj_room_public(state, uid):
             "payout": p.get("payout") if is_me else None,
             "balance": p.get("balance") if is_me else None,
         })
-    active_deadlines = [float(p.get("action_deadline") or now) for p in seats if p.get("status") == "playing"]
     return {
-        "ok": True, "table_id": state.get("table_id"), "round_id": int(state.get("round_id", 0)), "phase": state.get("phase", "waiting"),
+        "ok": True, "table_id": state.get("table_id"), "round_id": int(state.get("round_id", 0)),
+        "action_round": int(state.get("action_round", 0)), "phase": state.get("phase", "waiting"),
         "seat_count": len(seats), "seat_limit": BJ_ROOM_MAX_PLAYERS,
         "my_seat": next((i + 1 for i,p in enumerate(seats) if p.get("user_id")==uid), None),
         "queue_count": len(state.get("queue", [])),
@@ -8130,11 +8130,12 @@ def bj_room_public(state, uid):
         "dealer_hidden": state.get("phase") == "playing",
         "dealer_total": None if state.get("phase") == "playing" else (web_bj_value(state.get("dealer", [])) if state.get("dealer") else None),
         "current_turn": "全プレイヤー同時選択" if state.get("phase") == "playing" else None,
-        "deadline": me.get("action_deadline") if me else state.get("deadline"),
-        "seconds_left": max(0, int(float(me.get("action_deadline") or now)-now)) if me and me.get("action_deadline") else (max(0, int((state.get("deadline") or now)-now)) if state.get("deadline") else None),
+        "deadline": state.get("deadline"),
+        "seconds_left": max(0, int(float(state.get("deadline") or now)-now)) if state.get("phase") == "playing" and state.get("deadline") else (max(0, int((state.get("deadline") or now)-now)) if state.get("deadline") else None),
         "bet_window_seconds": (BJ_SOLO_BET_WINDOW_SECONDS if len(seats) == 1 else BJ_BET_WINDOW_SECONDS) if state.get("phase") == "betting" else None,
         "message": state.get("message",""), "my_player": me,
-        "my_turn": bool(me and state.get("phase")=="playing" and me.get("status")=="playing"),
+        "my_turn": bool(me and state.get("phase")=="playing" and me.get("status")=="playing" and not me.get("pending_action")),
+        "my_acted": bool(me and me.get("pending_action")),
         "results": state.get("results", []),
     }
 def bj_room_ensure(cursor, table_id):
@@ -8189,6 +8190,7 @@ def bj_room_evict_idle_players(state):
     return bool(removed)
 
 def bj_room_finish_turn(state):
+    """Finish one shared action window, then either open the next one or reveal the dealer."""
     now = datetime.now(timezone.utc).timestamp()
     seats = state["seats"]
     for p in seats:
@@ -8198,14 +8200,18 @@ def bj_room_finish_turn(state):
             p["active_hand"] += 1
         if p["active_hand"] >= len(p["hands"]):
             p["status"] = "done"
-            p["action_deadline"] = None
-        elif not p.get("action_deadline") or float(p["action_deadline"]) <= now:
-            p["action_deadline"] = now + BJ_TURN_SECONDS
+            p.pop("pending_action", None)
+            p.pop("_balance_for_action", None)
     if any(p.get("status") == "playing" for p in seats):
-        deadlines = [float(p.get("action_deadline") or now + BJ_TURN_SECONDS) for p in seats if p.get("status") == "playing"]
-        state["deadline"] = min(deadlines) if deadlines else None
+        state["action_round"] = int(state.get("action_round", 0)) + 1
+        state["deadline"] = now + BJ_TURN_SECONDS
+        for p in seats:
+            if p.get("status") == "playing":
+                p.pop("pending_action", None)
+                p.pop("_balance_for_action", None)
         state["message"] = "全プレイヤー同時に操作受付中"
         return
+    # Reveal and play the dealer only after every player's hand is complete.
     while web_bj_value(state["dealer"]) < 17:
         state["dealer"].append(web_bj_draw(state["deck"]))
     dealer_total = web_bj_value(state["dealer"])
@@ -8224,7 +8230,9 @@ def bj_room_finish_turn(state):
             else: outcome, amount = "win", bet * 2
             payout += amount
             outcomes.append({"outcome": outcome, "bet": bet, "payout": amount, "total": total})
-        p["payout"], p["result"], p["status"], p["action_deadline"] = payout, outcomes, "finished", None
+        p["payout"], p["result"], p["status"] = payout, outcomes, "finished"
+        p.pop("pending_action", None)
+        p.pop("_balance_for_action", None)
         results.append({"name": p["name"], "outcomes": outcomes, "payout": payout})
     state["phase"], state["deadline"], state["results"] = "finished", None, results
     queue = state.setdefault("queue", [])
@@ -8264,7 +8272,6 @@ def bj_room_apply_action(state, p, action, automatic=False):
         p["active_hand"] = 0
     else:
         raise ValueError("操作が無効です。")
-    bj_room_finish_turn(state)
 
 def bj_room_balance_for_player(p):
     return int(p.get("_balance_for_action", 0))
@@ -8275,8 +8282,24 @@ def bj_room_auto_action(state, p):
     hi = int(p.get("active_hand", 0))
     if hi < len(p.get("hand_done", [])):
         p["hand_done"][hi] = True
-    p["action_deadline"] = None
+    p.pop("pending_action", None)
+
+def bj_room_process_action_round(cursor, state, timed_out=False):
+    """Apply each player's submitted choice as one shared round; missing choices become STAND."""
+    for p in state.get("seats", []):
+        if p.get("status") != "playing":
+            continue
+        action = p.pop("pending_action", None)
+        if action is None:
+            if timed_out:
+                hi = int(p.get("active_hand", 0))
+                if hi < len(p.get("hand_done", [])):
+                    p["hand_done"][hi] = True
+        else:
+            bj_room_apply_action(state, p, action)
+        p.pop("_balance_for_action", None)
     bj_room_finish_turn(state)
+
 def bj_room_advance_expired(cursor, state):
     now = datetime.now(timezone.utc).timestamp()
     if state.get("phase") == "betting":
@@ -8310,24 +8333,18 @@ def bj_room_advance_expired(cursor, state):
             p["hand_done"] = [web_bj_value(p["hands"][0]) >= 21]
             p["active_hand"] = 0
             p["status"] = "playing" if not p["hand_done"][0] else "done"
-            p["action_deadline"] = now + BJ_TURN_SECONDS if p["status"] == "playing" else None
+            p.pop("pending_action", None)
             if p["hand_done"][0]:
                 p["active_hand"] = 1
         state["phase"], state["turn_index"], state["message"] = "playing", 0, "全プレイヤー同時に操作受付中"
-        if all(p["status"] == "done" for p in participants):
-            bj_room_finish_turn(state)
-        else:
-            state["deadline"] = min(float(p["action_deadline"]) for p in participants if p.get("action_deadline"))
+        state["action_round"] = 0
+        state["deadline"] = None
+        bj_room_finish_turn(state)
         return
     if state.get("phase") == "playing":
-        expired = [p for p in state.get("seats", []) if p.get("status") == "playing" and p.get("action_deadline") and now >= float(p["action_deadline"])]
-        if expired:
-            for p in expired:
-                hi = int(p.get("active_hand", 0))
-                if hi < len(p.get("hand_done", [])):
-                    p["hand_done"][hi] = True
-                p["action_deadline"] = None
-            bj_room_finish_turn(state)
+        deadline = state.get("deadline")
+        if deadline and now >= float(deadline):
+            bj_room_process_action_round(cursor, state, timed_out=True)
 def bj_room_settle_balances(cursor, state):
     for p in state.get("seats", []):
         uid = p["user_id"]
@@ -8402,14 +8419,21 @@ def web_api_blackjack_room_action():
             with connection.cursor() as cursor:
                 state=bj_room_ensure(cursor,table_id)
                 bj_room_evict_idle_players(state)
-                bj_room_advance_expired(cursor,state)
+                now=datetime.now(timezone.utc).timestamp()
+                if state.get("phase")=="playing" and state.get("deadline") and now >= float(state["deadline"]):
+                    bj_room_advance_expired(cursor,state)
+                    if state.get("phase")=="finished" and not state.get("settled"):
+                        bj_room_settle_balances(cursor,state)
+                        state["settled"]=True
+                    web_bj_room_save(cursor,table_id,state)
+                    return jsonify({"error":"turn_expired","message":"15秒の全員共通の選択時間が終了しました。"}),409
                 if state.get("phase")!="playing":
                     return jsonify({"error":"no_turn","message":"現在操作できるラウンドではありません。"}),409
                 p=next((x for x in state["seats"] if x.get("user_id")==uid),None)
                 if not p or p.get("status")!="playing":
                     return jsonify({"error":"hand_complete","message":"あなたの手札は終了しています。"}),409
-                if not p.get("action_deadline") or datetime.now(timezone.utc).timestamp() >= float(p["action_deadline"]):
-                    return jsonify({"error":"turn_expired","message":"15秒の操作時間が終了しました。"}),409
+                if p.get("pending_action"):
+                    return jsonify({"error":"already_submitted","message":"この選択ラウンドでは送信済みです。"}),409
                 active_hand = p["hands"][p["active_hand"]]
                 if action == "DOUBLE" and len(active_hand) != 2:
                     return jsonify({"error":"action_unavailable","message":"DOUBLEは最初の2枚だけ使えるよ。"}),400
@@ -8423,12 +8447,10 @@ def web_api_blackjack_room_action():
                     bj_room_set_balance(cursor,uid,bal-extra,currency)
                     p["_balance_for_action"]=bal-extra
                     p["balance"]=bal-extra
-                p["action_deadline"] = (datetime.now(timezone.utc) + timedelta(seconds=BJ_TURN_SECONDS)).timestamp()
-                try:
-                    bj_room_apply_action(state,p,action)
-                except ValueError as exc:
-                    return jsonify({"error":"action_unavailable","message":str(exc)}),400
-                p.pop("_balance_for_action",None)
+                p["pending_action"]=action
+                active_players=[x for x in state["seats"] if x.get("status")=="playing"]
+                if active_players and all(x.get("pending_action") for x in active_players):
+                    bj_room_process_action_round(cursor,state)
                 if state.get("phase")=="finished" and not state.get("settled"):
                     bj_room_settle_balances(cursor,state)
                     state["settled"]=True

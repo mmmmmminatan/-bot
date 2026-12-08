@@ -239,7 +239,8 @@ for(let i=0;i<COUNT;i++){
 
   const matIdx=POCKETS[i].color==='green'?0:POCKETS[i].color==='red'?1:2;
   // ポケットの側面も明るいクローム銀に統一（茶色く沈まない仕上げ）
-  const pocketSideMat=chrome;
+  // 側面は環境光が弱くても銀色に見えるサテンシルバー
+  const pocketSideMat=new THREE.MeshStandardMaterial({color:0xd7dfe3,metalness:.28,roughness:.34,emissive:0x343b40,emissiveIntensity:.22});
   const pocket=new THREE.Mesh(
     new THREE.ExtrudeGeometry(shape,{depth:.05,bevelEnabled:false}),
     [pocketMats[matIdx],pocketSideMat]
@@ -257,7 +258,7 @@ for(let i=0;i<COUNT;i++){
   bandShape.absarc(0,0,NUMBER_BAND_INNER,a1,a0,true);
   bandShape.closePath();
   const bandIdx=POCKETS[i].color==='green'?0:POCKETS[i].color==='red'?1:2;
-  const bandSideMat=new THREE.MeshStandardMaterial({color:0xaeb8bd,metalness:.86,roughness:.3});
+  const bandSideMat=new THREE.MeshStandardMaterial({color:0xd7dfe3,metalness:.28,roughness:.34,emissive:0x343b40,emissiveIntensity:.22});
   const numberBand=new THREE.Mesh(
     new THREE.ExtrudeGeometry(bandShape,{depth:.035,bevelEnabled:false}),
     [numberBandMats[bandIdx],bandSideMat]
@@ -424,7 +425,8 @@ window.animatePhysicalRoulette=function(){
           for(let di=0;di<COUNT;di++){
             const a=(di+1)*STEP-Math.PI/2-dividerAngleOffset;
             const ux=Math.cos(a),uz=Math.sin(a);
-            const inner=(POCKET_R_INNER+.015)*CENTER_WHEEL_SCALE,outer=(POCKET_R_OUTER-.015)*CENTER_WHEEL_SCALE;
+            // ポケット仕切りに加え、赤黒緑の数字マスの境界まで衝突範囲を延長
+            const inner=(POCKET_R_INNER+.015)*CENTER_WHEEL_SCALE,outer=(NUMBER_BAND_OUTER-.015)*CENTER_WHEEL_SCALE;
             const along=bx*ux+bz*uz;
             const clamped=Math.max(inner,Math.min(outer,along));
             const px=ux*clamped,pz=uz*clamped;

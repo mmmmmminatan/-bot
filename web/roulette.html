@@ -227,9 +227,10 @@ for(let i=0;i<COUNT;i++){
   shape.closePath();
 
   const matIdx=POCKETS[i].color==='green'?0:POCKETS[i].color==='red'?1:2;
+  const pocketSideMat=new THREE.MeshStandardMaterial({color:0x9da8ae,metalness:.88,roughness:.27});
   const pocket=new THREE.Mesh(
     new THREE.ExtrudeGeometry(shape,{depth:.05,bevelEnabled:false}),
-    pocketMats[matIdx]
+    [pocketSideMat,pocketMats[matIdx]]
   );
   pocket.rotation.x=Math.PI/2; // ポケット形状を数字ラベル・仕切り板と同じXZ角度に揃える
   pocket.position.y=POCKET_FLOOR_Y-.04;
@@ -244,9 +245,10 @@ for(let i=0;i<COUNT;i++){
   bandShape.absarc(0,0,NUMBER_BAND_INNER,a1,a0,true);
   bandShape.closePath();
   const bandIdx=POCKETS[i].color==='green'?0:POCKETS[i].color==='red'?1:2;
+  const bandSideMat=new THREE.MeshStandardMaterial({color:0xaeb8bd,metalness:.86,roughness:.3});
   const numberBand=new THREE.Mesh(
     new THREE.ExtrudeGeometry(bandShape,{depth:.035,bevelEnabled:false}),
-    numberBandMats[bandIdx]
+    [bandSideMat,numberBandMats[bandIdx]]
   );
   numberBand.rotation.x=Math.PI/2;
   numberBand.position.y=getSlopeSurfaceY(2.60)+.12; // 赤い斜面に埋もれない高さへ上げる
@@ -265,6 +267,16 @@ for(let i=0;i<COUNT;i++){
   sep.rotation.y=Math.PI/2-a1;
   sep.castShadow=true;
   rotor.add(sep);
+}
+
+// 赤黒緑リングの内外周に、薄いサテンシルバーの縁取りを追加
+const numberTrimMat=new THREE.MeshStandardMaterial({color:0xb8c2c7,metalness:.78,roughness:.32});
+for(const r of [NUMBER_BAND_INNER,NUMBER_BAND_OUTER]){
+  const trim=new THREE.Mesh(new THREE.TorusGeometry(r,.018,8,192),numberTrimMat);
+  trim.rotation.x=Math.PI/2;
+  trim.position.y=getSlopeSurfaceY(2.60)+.125;
+  trim.receiveShadow=true;
+  rotor.add(trim);
 }
 
 const innerRing=new THREE.Mesh(new THREE.TorusGeometry(POCKET_R_INNER,.032,16,128),chrome);

@@ -25,6 +25,12 @@ svg{display:block;width:100%;height:auto;max-height:calc(100dvh - 360px)}
 .slot.selected{outline:2px solid #fff;filter:brightness(1.25)}
 @media(max-width:480px){.slots{gap:2px}.slot{height:30px;font-size:clamp(6px,1.65vw,9px);border-radius:3px}}
 .controls{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;margin-top:12px;align-items:center}
+.bet-control{display:flex;align-items:stretch;gap:8px;min-width:0;padding:6px;border:2px solid #40565e;border-radius:15px;background:#101d24}
+.bet-control input{flex:1;width:100%;min-width:0;border:0;background:transparent;padding:10px 14px;font-size:clamp(26px,5vw,38px);font-weight:900;outline:none}
+.bet-adjust{display:flex;gap:8px}
+.bet-adjust button{min-width:74px;min-height:66px;padding:0 14px;border-radius:12px;background:#293b45;color:#f3f6f7;font-size:clamp(23px,4vw,32px);font-weight:850}
+.bet-adjust button:active{filter:brightness(1.2)}
+@media(max-width:600px){.controls{grid-template-columns:1fr}.bet-control{min-height:78px}.bet-adjust button{min-width:68px;min-height:62px}}
 input{width:100%;min-width:0;background:#101217;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:13px;font-size:16px}
 button{border:0;border-radius:10px;padding:0 20px;background:var(--accent);color:#171717;font-weight:850;font-size:16px;cursor:pointer;min-height:54px;touch-action:manipulation}
 button:disabled{opacity:.55;cursor:wait}
@@ -49,7 +55,7 @@ button:disabled{opacity:.55;cursor:wait}
 </svg>
 
 </div>
-<div class="controls"><input id="stake" type="number" min="1" max="1000000" step="1" value="100" aria-label="Stake per ball"><button id="drop">1球落とす</button></div>
+<div class="controls"><div class="bet-control"><input id="stake" type="number" min="1" max="1000000" step="1" value="100" aria-label="BET額"><div class="bet-adjust"><button type="button" id="stakeHalf" aria-label="BETを半分にする">½</button><button type="button" id="stakeDouble" aria-label="BETを2倍にする">2×</button></div></div><button id="drop">1球落とす</button></div>
 <div class="queue" id="queue">Starts below the top two rows.</div>
 <div class="result" id="result"><div class="hint">Enter the amount per ball to start.</div></div>
 <div class="history" id="history" aria-label="Recent results"></div>
@@ -60,6 +66,9 @@ button:disabled{opacity:.55;cursor:wait}
 (() => {
  const $=id=>document.getElementById(id);
   const savedStake=Number(localStorage.getItem('mbot-bet-plinko'))||100;$('stake').value=savedStake;$('stake').addEventListener('input',()=>{const n=Number($('stake').value);if(Number.isSafeInteger(n)&&n>=1&&n<=1000000)localStorage.setItem('mbot-bet-plinko',String(n))});
+ function adjustStake(factor){const current=Math.max(1,Math.min(1000000,Math.floor(Number($('stake').value)||1)));const next=Math.max(1,Math.min(1000000,Math.floor(current*factor)));$('stake').value=next;localStorage.setItem('mbot-bet-plinko',String(next))}
+ $('stakeHalf').addEventListener('click',()=>adjustStake(.5));
+ $('stakeDouble').addEventListener('click',()=>adjustStake(2));
  const multipliers=[16,9,2,1.4,1.4,1.2,1.1,1,0.5,1,1.1,1.2,1.4,1.4,2,9,16];
  const center=540,top=41,slotY=726;
  let rows=16,spacing=44,rowGap=43.6;

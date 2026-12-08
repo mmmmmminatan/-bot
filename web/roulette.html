@@ -440,8 +440,9 @@ window.animatePhysicalRoulette=function(){
           for(let di=0;di<COUNT;di++){
             const a=(di+1)*STEP-Math.PI/2-dividerAngleOffset;
             const ux=Math.cos(a),uz=Math.sin(a);
-            // ポケット仕切りに加え、赤黒緑の数字マスの境界まで衝突範囲を延長
-            const inner=(POCKET_R_INNER+.015)*CENTER_WHEEL_SCALE,outer=(NUMBER_BAND_OUTER-.015)*CENTER_WHEEL_SCALE;
+            // 衝突するのはポケット仕切りと赤黒緑の数字マス内部まで。
+            // 数字帯の外周にある銀色の装飾レールは見た目だけで、当たり判定を持たせない。
+            const inner=(POCKET_R_INNER+.015)*CENTER_WHEEL_SCALE,outer=(NUMBER_BAND_OUTER-.065)*CENTER_WHEEL_SCALE;
             const along=bx*ux+bz*uz;
             const clamped=Math.max(inner,Math.min(outer,along));
             const px=ux*clamped,pz=uz*clamped;

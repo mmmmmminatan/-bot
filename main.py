@@ -9087,7 +9087,7 @@ def web_roulette_spin():
         return jsonify({"error": "invalid_bets", "message": "賭け内容を確認してね。"}), 400
 
     if total_stake < 1 or total_stake > 1000000:
-        return jsonify({"error": "stake_range", "message": "合計投入額は$1〜$1,000,000にしてね。"}), 400
+        return jsonify({"error": "stake_range", "message": "合計投入額は1〜1,000,000 MTCにしてね。"}), 400
 
     # 出目は画面上の物理ボールが実際に止まったポケットを受け取る。
     # サーバー側で別の数字を先に抽選してボールを誘導する処理は行わない。

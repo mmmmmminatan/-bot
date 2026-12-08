@@ -313,7 +313,7 @@ window.animatePhysicalRoulette=function(number){
   let last=start;
 
   const startRot=currentRotorRot;
-  const rotorDir=Math.random()<.5?-1:1;
+  const rotorDir=1; // ローターは常に時計回り
   const rotorSpinDelta=rotorDir*(Math.PI*2*(5+Math.random()*2));
   const endRot=startRot+rotorSpinDelta;
 
@@ -322,7 +322,7 @@ window.animatePhysicalRoulette=function(number){
   const ballDir=-rotorDir;
   let bx=Math.cos(initAngle)*TRACK_R;
   let bz=Math.sin(initAngle)*TRACK_R;
-  const initSpeed=16.5+Math.random()*2.5;
+  const initSpeed=24+Math.random()*3; // 発射パワーを強化
   let vx=-Math.sin(initAngle)*initSpeed*ballDir;
   let vz=Math.cos(initAngle)*initSpeed*ballDir;
   let bounceY=0;

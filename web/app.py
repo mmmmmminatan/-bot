@@ -27,6 +27,56 @@ BALANCE_DATA_KEY = os.environ.get("BALANCE_DATA_KEY", "balances.json")
 OWNER_DISCORD_ID = os.environ.get("OWNER_DISCORD_ID", "")
 PRESENCE_ACTIVE_SECONDS = 300
 
+# Treasure Hunt sends a single winner log only after the round is finalized.
+WIN_LOG_SETTING_KEY = "casino_win_log_channel_id"
+DEFAULT_WIN_LOG_CHANNEL_ID = 1561184711571939438
+BIG_WIN_LOG_CHANNEL_ID = 1579623047365791804
+BIG_WIN_PAYOUT_THRESHOLD = 100000
+DISCORD_BOT_TOKEN = os.environ.get("DISCORD_TOKEN", "")
+
+def send_th_final_win_log(user, profit):
+    profit = int(profit)
+    if profit <= 0 or not DISCORD_BOT_TOKEN:
+        return
+    try:
+        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+            with connection.cursor() as cursor:
+                cursor.execute("CREATE TABLE IF NOT EXISTS mbot_app_settings (setting_key TEXT PRIMARY KEY, setting_value TEXT NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())")
+                cursor.execute("SELECT setting_value FROM mbot_app_settings WHERE setting_key=%s", (WIN_LOG_SETTING_KEY,))
+                row = cursor.fetchone()
+                win_channel = int(row[0]) if row and row[0] else DEFAULT_WIN_LOG_CHANNEL_ID
+        channel_ids = [win_channel]
+        if profit >= BIG_WIN_PAYOUT_THRESHOLD:
+            channel_ids.append(BIG_WIN_LOG_CHANNEL_ID)
+        headers = {
+            "Authorization": f"Bot {DISCORD_BOT_TOKEN}",
+            "Content-Type": "application/json",
+            "User-Agent": "MBOT-Web/1.0",
+        }
+        expected_guild_id = "1553043298023637122"
+        for channel_id in dict.fromkeys(channel_ids):
+            check = Request(f"https://discord.com/api/v10/channels/{channel_id}", headers=headers)
+            with urlopen(check, timeout=8) as response:
+                channel = json.loads(response.read().decode("utf-8"))
+            if str(channel.get("guild_id")) != expected_guild_id:
+                app.logger.error("TH win log channel guild mismatch: %s", channel_id)
+                continue
+            payload = {"embeds": [{
+                "description": f"**TREASURE HUNT**　+{profit:,}",
+                "color": 0x2ECC71,
+                "author": {"name": str(user.get("display_name") or user.get("username") or user.get("id"))},
+            }]}
+            send = Request(
+                f"https://discord.com/api/v10/channels/{channel_id}/messages",
+                data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+                headers=headers,
+                method="POST",
+            )
+            with urlopen(send, timeout=8) as response:
+                response.read()
+    except Exception:
+        app.logger.exception("TH final win log failed")
+
 def ensure_presence_table():
     with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
         with connection.cursor() as cursor:
@@ -330,6 +380,7 @@ def api_th_action():
                 if action == "fin":
                     cursor.execute("UPDATE web_th_rounds SET finished=TRUE, finished_at=NOW() WHERE round_id=%s", (round_id,))
                     connection.commit()
+                    send_th_final_win_log(session.get("user") or {}, int(state.get("profit", 0)))
                     return jsonify({"ok": True, "balance": balance, "bet": bet,
                                     **th_public_state(state, finished=True)})
                 lane = int(state["lane"])
@@ -396,6 +447,8 @@ def api_th_action():
                     WHERE round_id=%s
                 """, (json.dumps(state, ensure_ascii=False), finished, finished, round_id))
             connection.commit()
+        if finished:
+            send_th_final_win_log(session.get("user") or {}, int(state.get("profit", 0)))
         return jsonify({"ok": True, "round_id": round_id, "bet": bet, "balance": balance,
                         "results": results, **th_public_state(state, finished=finished)})
     except Exception:

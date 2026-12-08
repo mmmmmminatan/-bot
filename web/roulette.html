@@ -132,17 +132,19 @@ lathe(base,[
 lathe(base,[[4.58,.72],[4.60,.88],[4.53,1.03],[4.35,1.06],[4.20,.96]],woodLight);
 
 // ボールが走る外周の濃い茶色トラック溝＋金の縁取り
+// 茶色の外周溝は表面より下に埋め込み、ボールの走行面へ出っ張らせない
 const trackChannel=new THREE.Mesh(
-  new THREE.TorusGeometry(TRACK_R,.18,24,224),
-  new THREE.MeshStandardMaterial({color:0x2b100c,roughness:.18,metalness:.28})
+  new THREE.TorusGeometry(TRACK_R,.075,16,224),
+  new THREE.MeshStandardMaterial({color:0x2b100c,roughness:.24,metalness:.22})
 );
 trackChannel.rotation.x=Math.PI/2;
-trackChannel.position.y=.69;
+trackChannel.position.y=.585;
 base.add(trackChannel);
 
-const outerGoldLip=new THREE.Mesh(new THREE.TorusGeometry(4.00,.038,12,192),gold);
+// 外端の金色ラインも薄い埋め込み装飾にする
+const outerGoldLip=new THREE.Mesh(new THREE.TorusGeometry(4.00,.018,8,192),gold);
 outerGoldLip.rotation.x=Math.PI/2;
-outerGoldLip.position.y=.75;
+outerGoldLip.position.y=.675;
 base.add(outerGoldLip);
 
 // 斜面の高さを返す関数（茶色の溝 r=3.82 からポケット外周 r=2.36 まで）

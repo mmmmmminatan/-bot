@@ -220,7 +220,7 @@ function getBallSupportY(r){
   const bandOuter=NUMBER_BAND_OUTER*CENTER_WHEEL_SCALE;
   const pocketOuter=POCKET_R_OUTER*CENTER_WHEEL_SCALE;
   const hubEdge=POCKET_R_INNER*CENTER_WHEEL_SCALE;
-  if(r>=bandInner && r<=bandOuter) return .12+ROTOR_DROP; // 赤黒緑の数字帯の上面
+  if(r>=bandInner && r<=bandOuter) return getSlopeSurfaceY(2.60)+.12+ROTOR_DROP; // 赤黒緑の数字帯の上面
   if(r>=hubEdge && r<pocketOuter) return (POCKET_FLOOR_Y-.04)+ROTOR_DROP; // 銀色ポケットの上面
   if(r<hubEdge) return getSilverHubSurfaceY(r/CENTER_WHEEL_SCALE)+ROTOR_DROP;
   return getSlopeSurfaceY(r);
@@ -334,7 +334,7 @@ for(let i=0;i<COUNT;i++){
     [numberBandMats[bandIdx],bandSideMat]
   );
   numberBand.rotation.x=Math.PI/2;
-  numberBand.position.y=.12; // 赤黒緑の数字帯を一定の実面高さに固定
+  numberBand.position.y=getSlopeSurfaceY(2.60)+.12; // 色帯の実際の設置高さを維持
   numberBand.receiveShadow=true;
   rotor.add(numberBand);
 

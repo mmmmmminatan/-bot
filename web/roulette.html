@@ -345,8 +345,9 @@ innerRing.rotation.x=Math.PI/2;
 innerRing.position.y=POCKET_FLOOR_Y+.045;
 rotor.add(innerRing);
 
+// 中央ハブは丸い山にせず、外周を急角度で立ち上げた高めの平らな円盤にする。
 lathe(rotor,[
-  [POCKET_R_INNER,POCKET_FLOOR_Y+.04],[1.56,.60],[1.22,.74],[.88,.86],[.56,.96],[.26,1.02],[.05,1.05]
+  [POCKET_R_INNER,POCKET_FLOOR_Y+.04],[1.53,.62],[1.43,.98],[1.34,1.16],[1.12,1.16],[.72,1.16],[.05,1.16]
 ],chrome);
 
 // 中央の銀色円盤にMRチップ意匠を浅い彫刻風で追加（色調は銀のまま）
@@ -401,7 +402,7 @@ const mrEngraving=new THREE.Mesh(
   })
 );
 mrEngraving.rotation.x=-Math.PI/2;
-mrEngraving.position.y=1.075;
+mrEngraving.position.y=1.175;
 mrEngraving.renderOrder=2;
 rotor.add(mrEngraving);
 
@@ -409,7 +410,7 @@ for(let i=0;i<37;i++){
   const a=i*STEP;
   // 中央側の放射状フィンも暗い灰色を使わず、全て鏡面クロームに統一
   const fin=new THREE.Mesh(new THREE.BoxGeometry(.032,.024,.72),chrome);
-  fin.position.set(Math.cos(a)*1.38,.69,Math.sin(a)*1.38);
+  fin.position.set(Math.cos(a)*1.38,1.18,Math.sin(a)*1.38);
   fin.rotation.y=-a;
   fin.rotation.z=.18;
   rotor.add(fin);
@@ -649,19 +650,19 @@ window.animatePhysicalRoulette=function(){
           const outerFrameR=POCKET_R_OUTER*CENTER_WHEEL_SCALE+BALL_R*.48;
           const innerFrameR=POCKET_R_INNER*CENTER_WHEEL_SCALE-BALL_R*.48;
           const frameCrossedOuter=previousR>outerFrameR && newR<=outerFrameR;
-          const frameCrossedInner=previousR<innerFrameR && newR>=innerFrameR;
+          // 中央ハブの立ち上がり。外側から中央へ侵入する玉をここで確実に押し戻す。
+          const hubBarrierR=1.56;
+          const frameCrossedInner=previousR>hubBarrierR && newR<=hubBarrierR;
           if(frameCrossedOuter || frameCrossedInner){
             const nx=bx/Math.max(.001,newR),nz=bz/Math.max(.001,newR);
-            const hitR=frameCrossedOuter?outerFrameR:innerFrameR;
+            const hitR=frameCrossedOuter?outerFrameR:hubBarrierR;
             bx=nx*hitR;bz=nz*hitR;
             const vn=vx*nx+vz*nz;
-            // 外リムでは inward(vn<0)、内リムでは outward(vn>0) が衝突方向。
-            const approaching=frameCrossedOuter?vn<0:vn>0;
-            if(approaching){
-              const impulse=1.75*vn;
-              vx-=impulse*nx;vz-=impulse*nz;
-              vx*=.94;vz*=.94;
-              bounceY=Math.max(bounceY,.075);
+            // どちらのリムも外側から内側へ進入する速度を反射する。
+            if(vn<0){
+              vx-=1.9*vn*nx;vz-=1.9*vn*nz;
+              vx*=.92;vz*=.92;
+              bounceY=Math.max(bounceY,.09);
             }
           }
         }

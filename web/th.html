@@ -56,11 +56,11 @@ button{border:1px solid #655331;background:linear-gradient(180deg,#d5b66d,#9d793
 </div>
 <script>
 const $=id=>document.getElementById(id);
-let active=false,round=null,betAmount=0;
+let active=false,round=null,betAmount=0,csrfToken='';
 const labels=["①","②","③","④","⑤","⑥","⑦","⑧","⑨"];
 const fmt=n=>Number(n||0).toLocaleString("en-US");
 async function api(url,body){
- const res=await fetch(url,{method:body?"POST":"GET",headers:body?{"Content-Type":"application/json"}:{},body:body?JSON.stringify(body):undefined,credentials:"same-origin"});
+ const res=await fetch(url,{method:body?"POST":"GET",headers:body?{"Content-Type":"application/json","X-CSRF-Token":csrfToken}:{},body:body?JSON.stringify(body):undefined,credentials:"same-origin"});
  const data=await res.json().catch(()=>({error:"invalid_response"}));
  if(!res.ok)throw new Error(data.message||({login_required:"Discordログインが必要です。",insufficient_balance:"残高が足りません。",active_round:"進行中のゲームがあります。"}[data.error]||"通信に失敗しました。"));
  return data;
@@ -114,6 +114,15 @@ $("start").addEventListener("click",start);
 $("dig").addEventListener("click",()=>action("dig"));
 $("all").addEventListener("click",()=>action("all"));
 $("fin").addEventListener("click",()=>action("fin"));
-refresh();
+(async()=>{
+ try{
+  const meRes=await fetch("/api/me",{credentials:"same-origin"});
+  const me=await meRes.json();
+  if(!me.authenticated){$("loginPanel").classList.remove("hidden");return;}
+  if(me.error)throw new Error("残高情報を取得できません。");
+  csrfToken=me.csrf_token||"";
+  await refresh();
+ }catch(e){setStatus(e.message||"読み込みに失敗しました。");}
+})();
 </script>
 </body></html>

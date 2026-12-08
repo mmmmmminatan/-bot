@@ -195,6 +195,12 @@ class OwoDeposit(commands.Cog):
     async def on_message(self, message: discord.Message):
         await self.process_owo_message(message)
 
+    @commands.Cog.listener()
+    async def on_message_edit(self, before: discord.Message, after: discord.Message):
+        # Some OwO confirmations are edited into their final success response.
+        if after.author.id == OWO_BOT_ID:
+            await self.process_owo_message(after)
+
     async def recover_pending(self):
         """Re-check recent OwO Bot confirmations in pending request channels after restart."""
         ensure_tables()

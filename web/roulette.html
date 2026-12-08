@@ -46,7 +46,7 @@ $('undo').addEventListener('click',()=>{if(!busy){bets.pop();renderBets()}});$('
 async function init(){try{const r=await fetch('/api/me',{credentials:'same-origin'}),d=await r.json();if(!d.authenticated){location.href='/login';return}if(d.error)throw Error('balance');balance=Number(d.balance);csrf=d.csrf_token;language=d.language||'en';$('languageSelect').value=language;applyLanguage();$('balance').textContent=currency+' '+balance.toLocaleString(language==='ja'?'ja-JP':'en-US')}catch(e){$('balance').textContent=L[language].error}}init();
 $('languageSelect').addEventListener('change',async()=>{const next=$('languageSelect').value;try{const r=await fetch('/api/preferences/language',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':csrf},body:JSON.stringify({language:next})});if(!r.ok)throw Error();language=next;applyLanguage();renderBets()}catch(e){$('languageSelect').value=language}});
 $('spin').addEventListener('click',async()=>{if(busy)return;if(!bets.length){$('result').textContent=L[language].need;return}const stake=total();if(stake>1000000){$('result').textContent=L[language].limit;return}busy=true;document.querySelectorAll('button').forEach(b=>b.disabled=true);$('result').textContent=L[language].spinning;
-try{const response=await fetch('/api/roulette/spin',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':csrf},body:JSON.stringify({bets,currency})}),d=await response.json();if(!response.ok)throw Error(d.message||(language==='ja'?'スピンできませんでした':'Spin failed'));await window.animatePhysicalRoulette(d.number);balance=Number(d.balance);$('balance').textContent=currency+' '+balance.toLocaleString(language==='ja'?'ja-JP':'en-US');const cc=d.color==='red'?'red-text':d.color==='black'?'black-text':'green-text';$('result').innerHTML='<div class="result-number '+cc+'">'+d.number+' · '+L[language][d.color]+'</div><div>'+L[language].stake+d.total_stake.toLocaleString(language==='ja'?'ja-JP':'en-US')+L[language].payout+d.total_payout.toLocaleString(language==='ja'?'ja-JP':'en-US')+'</div><div class="muted">'+L[language].net+(d.net_change>=0?'+':'')+d.net_change.toLocaleString(language==='ja'?'ja-JP':'en-US')+L[language].balance+balance.toLocaleString(language==='ja'?'ja-JP':'en-US')+'</div>';const chip=document.createElement('span');chip.textContent=d.number;chip.style.background=d.color==='red'?'#a8141a':d.color==='black'?'#17191d':'#147a43';$('history').prepend(chip);while($('history').children.length>12)$('history').lastElementChild.remove();bets=[];renderBets()}catch(e){$('result').textContent=e.message}finally{busy=false;document.querySelectorAll('button').forEach(b=>b.disabled=false)}});
+try{const physicalNumber=await window.animatePhysicalRoulette();const response=await fetch('/api/roulette/spin',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':csrf},body:JSON.stringify({bets,currency,landed_number:physicalNumber})}),d=await response.json();if(!response.ok)throw Error(d.message||(language==='ja'?'スピンできませんでした':'Spin failed'));balance=Number(d.balance);$('balance').textContent=currency+' '+balance.toLocaleString(language==='ja'?'ja-JP':'en-US');const cc=d.color==='red'?'red-text':d.color==='black'?'black-text':'green-text';$('result').innerHTML='<div class="result-number '+cc+'">'+d.number+' · '+L[language][d.color]+'</div><div>'+L[language].stake+d.total_stake.toLocaleString(language==='ja'?'ja-JP':'en-US')+L[language].payout+d.total_payout.toLocaleString(language==='ja'?'ja-JP':'en-US')+'</div><div class="muted">'+L[language].net+(d.net_change>=0?'+':'')+d.net_change.toLocaleString(language==='ja'?'ja-JP':'en-US')+L[language].balance+balance.toLocaleString(language==='ja'?'ja-JP':'en-US')+'</div>';const chip=document.createElement('span');chip.textContent=d.number;chip.style.background=d.color==='red'?'#a8141a':d.color==='black'?'#17191d':'#147a43';$('history').prepend(chip);while($('history').children.length>12)$('history').lastElementChild.remove();bets=[];renderBets()}catch(e){$('result').textContent=e.message}finally{busy=false;document.querySelectorAll('button').forEach(b=>b.disabled=false)}});
 document.querySelectorAll('[data-currency]').forEach(btn=>btn.addEventListener('click',()=>{if(busy||bets.length)return;currency=btn.dataset.currency;document.querySelectorAll('[data-currency]').forEach(x=>x.classList.toggle('active',x===btn));fetch('/api/me',{credentials:'same-origin'}).then(r=>r.json()).then(d=>{balance=Number(currency==='OWO'?d.owo_balance:d.balance)||0;$('balance').textContent=currency+' '+balance.toLocaleString(language==='ja'?'ja-JP':'en-US')}).catch(()=>{});renderBets()}));applyLanguage();renderBets();
   async function sendPresence(){try{await fetch('/api/presence',{method:'POST',credentials:'same-origin'})}catch(e){}}
   sendPresence();setInterval(sendPresence,30000);
@@ -231,9 +231,10 @@ for(let i=0;i<COUNT;i++){
   label.scale.set(.25,.25,1);
   rotor.add(label);
 
-  const sep=new THREE.Mesh(new THREE.BoxGeometry(.038,.13,POCKET_R_OUTER-POCKET_R_INNER+.035),gold);
-  sep.position.set(Math.cos(a1)*POCKET_R_MID,POCKET_FLOOR_Y+.045,Math.sin(a1)*POCKET_R_MID);
-  sep.rotation.y=-a1;
+  // 各ポケットを個別に区切る放射状の金属仕切り板（円周リングではない）
+  const sep=new THREE.Mesh(new THREE.BoxGeometry(.055,.19,POCKET_R_OUTER-POCKET_R_INNER+.06),chrome);
+  sep.position.set(Math.cos(a1)*POCKET_R_MID,POCKET_FLOOR_Y+.065,Math.sin(a1)*POCKET_R_MID);
+  sep.rotation.y=Math.PI/2-a1;
   sep.castShadow=true;
   rotor.add(sep);
 }
@@ -308,135 +309,88 @@ function placeBallInPocket(index,rotorRot){
 placeBallInPocket(0,0);
 
 // 茶色の枠（外壁）＆中間デフレクターの当たり判定付き物理アニメーション
-window.animatePhysicalRoulette=function(number){
-  const idx=Math.max(0,nums.indexOf(Number(number)));
+window.animatePhysicalRoulette=function(){
   const totalMs=7000;
   const start=performance.now();
   let last=start;
-
   const startRot=currentRotorRot;
-  const rotorDir=1; // ローターは常に時計回り
+  const rotorDir=1;
   const rotorSpinDelta=rotorDir*(Math.PI*2*(5+Math.random()*2));
   const endRot=startRot+rotorSpinDelta;
-
-  // ボールの初期位置（茶色のトラック内）と初速（x, z平面での速度ベクトル）
   const initAngle=Math.random()*Math.PI*2;
-  const ballDir=rotorDir; // ローターの回転と逆方向にボールを走らせる
+  const ballDir=rotorDir;
   let bx=Math.cos(initAngle)*TRACK_R;
   let bz=Math.sin(initAngle)*TRACK_R;
-  const initSpeed=24+Math.random()*3; // 発射パワーを強化
+  const initSpeed=24+Math.random()*3;
   let vx=-Math.sin(initAngle)*initSpeed*ballDir;
   let vz=Math.cos(initAngle)*initSpeed*ballDir;
   let bounceY=0;
-
+  let landedIndex=null;
   return new Promise(resolve=>{
     function frame(now){
       const dt=Math.min((now-last)/1000,1/30);
       last=now;
       const rawT=Math.min(1,(now-start)/totalMs);
       const easeOut=1-Math.pow(1-rawT,2.7);
-
       currentRotorRot=startRot+(endRot-startRot)*easeOut;
       rotor.rotation.y=currentRotorRot;
-
       if(rawT<0.80){
-        const subSteps=4;
-        const sdt=dt/subSteps;
+        const subSteps=4,sdt=dt/subSteps;
         for(let s=0;s<subSteps;s++){
-          const r=Math.max(0.001,Math.hypot(bx,bz));
-          const nx=bx/r;
-          const nz=bz/r;
-
-          const slopeGravity=rawT<0.28?1.2:4.8;
-          vx-=nx*slopeGravity*sdt;
-          vz-=nz*slopeGravity*sdt;
-
-          const drag=rawT<0.32?0.996:0.986;
-          vx*=Math.pow(drag,sdt*60);
-          vz*=Math.pow(drag,sdt*60);
-
-          bx+=vx*sdt;
-          bz+=vz*sdt;
-
-          const newR=Math.hypot(bx,bz);
-          const maxR=TRACK_WALL_R-BALL_R*0.6;
+          const r=Math.max(.001,Math.hypot(bx,bz)),nx=bx/r,nz=bz/r;
+          const slopeGravity=rawT<.28?1.2:4.8;
+          vx-=nx*slopeGravity*sdt;vz-=nz*slopeGravity*sdt;
+          const drag=rawT<.32?.996:.986;
+          vx*=Math.pow(drag,sdt*60);vz*=Math.pow(drag,sdt*60);
+          bx+=vx*sdt;bz+=vz*sdt;
+          const newR=Math.hypot(bx,bz),maxR=TRACK_WALL_R-BALL_R*.6;
           if(newR>maxR){
-            const cnx=bx/newR;
-            const cnz=bz/newR;
-            bx=cnx*maxR;
-            bz=cnz*maxR;
+            const cnx=bx/newR,cnz=bz/newR;bx=cnx*maxR;bz=cnz*maxR;
             const vDotN=vx*cnx+vz*cnz;
-            if(vDotN>0){
-              vx-=1.35*vDotN*cnx;
-              vz-=1.35*vDotN*cnz;
-            }
+            if(vDotN>0){vx-=1.35*vDotN*cnx;vz-=1.35*vDotN*cnz}
           }
-
-          for(let i=0;i<DEFLECTORS.length;i++){
-            const def=DEFLECTORS[i];
-            const dx=bx-def.x;
-            const dz=bz-def.z;
-            const dist=Math.hypot(dx,dz);
-            const hitDist=BALL_R+def.radius;
-            if(dist<hitDist&&dist>0.0001){
-              const dnx=dx/dist;
-              const dnz=dz/dist;
-              bx=def.x+dnx*hitDist;
-              bz=def.z+dnz*hitDist;
+          for(const def of DEFLECTORS){
+            const dx=bx-def.x,dz=bz-def.z,dist=Math.hypot(dx,dz),hitDist=BALL_R+def.radius;
+            if(dist<hitDist&&dist>.0001){
+              const dnx=dx/dist,dnz=dz/dist;bx=def.x+dnx*hitDist;bz=def.z+dnz*hitDist;
               const vDotD=vx*dnx+vz*dnz;
-              if(vDotD<0){
-                vx-=1.65*vDotD*dnx;
-                vz-=1.65*vDotD*dnz;
-                bounceY=0.075;
-              }
+              if(vDotD<0){vx-=1.65*vDotD*dnx;vz-=1.65*vDotD*dnz;bounceY=.075}
             }
           }
-
-          const minR=POCKET_R_INNER+BALL_R*0.5;
+          const minR=POCKET_R_INNER+BALL_R*.5;
           if(newR<minR){
-            const inx=bx/newR;
-            const inz=bz/newR;
-            bx=inx*minR;
-            bz=inz*minR;
+            const inx=bx/newR,inz=bz/newR;bx=inx*minR;bz=inz*minR;
             const vDotIn=vx*inx+vz*inz;
-            if(vDotIn<0){
-              vx-=1.3*vDotIn*inx;
-              vz-=1.3*vDotIn*inz;
-            }
+            if(vDotIn<0){vx-=1.3*vDotIn*inx;vz-=1.3*vDotIn*inz}
           }
         }
-
-        bounceY*=0.88;
-        const curR=Math.hypot(bx,bz);
-        const surfY=curR>2.36?getSlopeSurfaceY(curR):POCKET_FLOOR_Y;
+        bounceY*=.88;
+        const curR=Math.hypot(bx,bz),surfY=curR>2.36?getSlopeSurfaceY(curR):POCKET_FLOOR_Y;
         ball.position.set(bx,surfY+ROTOR_DROP+BALL_R+bounceY,bz);
         ballShadow.position.set(bx,surfY+ROTOR_DROP+.005,bz);
       }else{
-        const settleT=(rawT-0.80)/0.20;
-        const se=settleT*settleT*(3-2*settleT);
-        const localMid=-Math.PI/2+(idx+.5)*STEP;
+        // ボールの実際の停止位置と回転盤の相対角度から出目を決める。外部から数字を渡さない。
+        if(landedIndex===null){
+          const localAngle=Math.atan2(bz,bx)+currentRotorRot;
+          const relative=((localAngle+Math.PI/2)%(Math.PI*2)+Math.PI*2)%(Math.PI*2);
+          landedIndex=Math.floor(relative/STEP)%COUNT;
+        }
+        const settleT=(rawT-.80)/.20,se=settleT*settleT*(3-2*settleT);
+        const localMid=-Math.PI/2+(landedIndex+.5)*STEP;
         const targetWorldAngle=localMid-currentRotorRot;
-        const tx=Math.cos(targetWorldAngle)*POCKET_R_MID;
-        const tz=Math.sin(targetWorldAngle)*POCKET_R_MID;
-
-        const curX=bx*(1-se)+tx*se;
-        const curZ=bz*(1-se)+tz*se;
-        const curR=Math.hypot(curX,curZ);
+        const tx=Math.cos(targetWorldAngle)*POCKET_R_MID,tz=Math.sin(targetWorldAngle)*POCKET_R_MID;
+        const curX=bx*(1-se)+tx*se,curZ=bz*(1-se)+tz*se,curR=Math.hypot(curX,curZ);
         const surfY=curR>2.36?getSlopeSurfaceY(curR):POCKET_FLOOR_Y;
-        const smallHop=Math.abs(Math.sin(settleT*Math.PI*2.5))*(1-settleT)*0.05;
-
+        const smallHop=Math.abs(Math.sin(settleT*Math.PI*2.5))*(1-settleT)*.05;
         ball.position.set(curX,surfY+ROTOR_DROP+BALL_R+smallHop,curZ);
         ballShadow.position.set(curX,surfY+ROTOR_DROP+.005,curZ);
       }
-
       renderer.render(scene,camera);
-
-      if(rawT<1){
-        requestAnimationFrame(frame);
-      }else{
-        placeBallInPocket(idx,currentRotorRot);
+      if(rawT<1)requestAnimationFrame(frame);
+      else{
+        placeBallInPocket(landedIndex,currentRotorRot);
         renderer.render(scene,camera);
-        resolve();
+        resolve(nums[landedIndex]);
       }
     }
     requestAnimationFrame(frame);

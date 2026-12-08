@@ -7,6 +7,24 @@
   <title>MBOT WEB</title>
   <style>
     :root{color-scheme:dark;--bg:#09090c;--surface:#151319;--card:#19171e;--text:#f7f5fa;--muted:#96919d;--line:#29252f;--accent:#13ef82;--accent-text:#06150d}
+    :root[data-theme="light"]{color-scheme:light;--bg:#f4f5f7;--surface:#fff;--card:#fff;--text:#17151b;--muted:#6d6874;--line:#ddd9e2;--accent:#087b4a;--accent-text:#fff}
+    :root[data-theme="light"] body{background:var(--bg);color:var(--text)}
+    :root[data-theme="light"] .search-wrap input{background:#fff;color:var(--text)}
+    :root[data-theme="light"] .category-tab{background:#e9e7ed;color:#5c5663}
+    :root[data-theme="light"] .category-tab.active{background:#dedbe4;color:#17151b;border-color:#c8c3ce}
+    :root[data-theme="light"] .mobile-nav{background:rgba(255,255,255,.96);border-color:var(--line)}
+    :root[data-theme="light"] .mobile-nav a{color:#6d6874}
+    :root[data-theme="light"] .mobile-nav a.active{color:var(--accent)}
+    .settings-dialog{width:min(480px,calc(100% - 28px));max-height:82vh;overflow:auto;border:1px solid var(--line);border-radius:20px;background:var(--card);color:var(--text);padding:20px}
+    .settings-dialog::backdrop{background:rgba(0,0,0,.72);backdrop-filter:blur(5px)}
+    .setting-row{display:grid;grid-template-columns:1fr minmax(130px,180px);align-items:center;gap:14px;padding:16px 0;border-bottom:1px solid var(--line)}
+    .setting-row label{font-weight:800;font-size:14px}.setting-row small{display:block;color:var(--muted);font-size:11px;margin-top:4px}
+    .setting-row select{width:100%;padding:11px;border:1px solid var(--line);border-radius:11px;background:var(--surface);color:var(--text);font-weight:700}
+    .settings-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+    .history-list{display:grid;gap:9px;margin-top:14px;max-height:52vh;overflow:auto}
+    .history-item{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+    .history-item strong{display:block;font-size:14px}.history-item small{display:block;color:var(--muted);font-size:11px;margin-top:4px}
+    .history-win{font-weight:900;color:#13b978;white-space:nowrap}
     *{box-sizing:border-box}\n    [hidden]{display:none!important}
     body{margin:0;min-height:100vh;background:var(--bg);color:var(--text);font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding-bottom:86px}
     .shell{width:min(1120px,calc(100% - 40px));margin:0 auto}
@@ -90,6 +108,7 @@
       <div class="brand">MBOT WEB</div>
       <div class="actions">
         <button class="online-count" id="onlineCount" type="button" aria-live="polite" title="Online users">🟢0</button>
+        <button id="settingsButton" type="button" hidden>⚙ Settings</button>
         <select id="languageSelect" aria-label="Language" style="border:1px solid var(--line);border-radius:999px;padding:9px 10px;background:var(--card);color:var(--text)"><option value="en">English</option><option value="ja">日本語</option></select>
         <button id="themeToggle" type="button" aria-label="テーマを切り替える">☾ ダーク</button>
         <a class="button primary" id="loginButton" href="/login">Discordでログイン</a>
@@ -100,6 +119,18 @@
     <dialog class="online-dialog" id="onlineDialog">
       <div class="online-dialog-head"><h2 id="onlineDialogTitle">オンラインのユーザー</h2><button type="button" id="closeOnlineDialog">閉じる</button></div>
       <div class="online-user-list" id="onlineUserList"><div class="muted">読み込み中…</div></div>
+    </dialog>
+    <dialog class="settings-dialog" id="settingsDialog">
+      <div class="online-dialog-head"><h2 id="settingsTitle">Settings</h2><button type="button" id="closeSettings">×</button></div>
+      <div class="setting-row"><div><label for="themeSetting" id="themeLabel">Appearance</label><small id="themeHint">Choose dark or light mode</small></div><select id="themeSetting"><option value="dark">Dark</option><option value="light">Light</option></select></div>
+      <div class="setting-row"><div><label for="languageSetting" id="languageLabel">Language</label><small id="languageHint">Interface language</small></div><select id="languageSetting"><option value="ja">日本語</option><option value="en">English</option></select></div>
+      <div class="setting-row"><div><label for="currencySetting" id="currencyLabel">Default game score</label><small id="currencyHint">Preselect this score when a game opens</small></div><select id="currencySetting"><option value="$">$ SCORE</option><option value="OWO">OWO</option></select></div>
+      <div class="settings-actions"><button class="primary" id="saveSettings" type="button">Save settings</button><button id="showWinHistory" type="button">Win history</button></div>
+      <p class="muted" id="settingsStatus" aria-live="polite"></p>
+    </dialog>
+    <dialog class="settings-dialog" id="historyDialog">
+      <div class="online-dialog-head"><h2 id="historyTitle">Win history</h2><button type="button" id="closeHistory">×</button></div>
+      <div class="history-list" id="winHistoryList"><div class="muted">Loading…</div></div>
     </dialog>
     <dialog class="wallet-dialog" id="walletDialog">
       <div class="online-dialog-head"><h2>Wallet</h2><button type="button" id="closeWallet">閉じる</button></div>
@@ -175,6 +206,8 @@
       const root = document.documentElement;
       const button = document.getElementById('themeToggle');
       let language = 'en', csrfToken = '';
+      let selectedTheme = localStorage.getItem('mbot-theme') || 'dark';
+      let selectedCurrency = localStorage.getItem('mbot-default-currency') || '$';
       const translations = {
         en:{themeDark:'☾ Dark',themeLight:'☀ Light',login:'Login with Discord',logout:'Log out',welcome:'Welcome, ',guest:'Guest',welcomeText:'Log in with your Discord account to view your profile and balance.',logged:'Logged in with Discord',accountError:'Could not load account information.',games:'Games',balance:'Shared balance',loading:'Loading…',unavailable:'Unavailable',linked:'Discord linked · Ready to play',required:'Discord link required',plinko:'Plinko',blackjack:'Blackjack',highlow:'High & Low',poker:'Poker',videoslot:'Video Slot',roulette:'Roulette',playPlinko:'Play Plinko',playBlackjack:'Play Blackjack',playHighlow:'Play High & Low',playPoker:'Play Poker',playVideoslot:'Play Video Slot',playRoulette:'Play Roulette',owner:'Owner control'},
         ja:{themeDark:'☾ ダーク',themeLight:'☀ ライト',login:'Discordでログイン',logout:'ログアウト',welcome:'Welcome, ',guest:'ゲスト',welcomeText:'Discordアカウントでログインすると、あなたのプロフィールと残高を確認できます。',logged:'Discordアカウントでログイン中',accountError:'アカウント情報を読み込めませんでした。',games:'ゲーム一覧',balance:'共有残高',loading:'読み込み中…',unavailable:'取得できません',linked:'Discord連携済み · プレイ可能',required:'Discord連携必須',plinko:'プリンコ',blackjack:'ブラックジャック',highlow:'ハイ＆ロー',poker:'ポーカー',videoslot:'ビデオスロット',roulette:'ルーレット',playPlinko:'プリンコをプレイ',playBlackjack:'ブラックジャックをプレイ',playHighlow:'ハイ＆ローをプレイ',playPoker:'ポーカーをプレイ',playVideoslot:'ビデオスロットをプレイ',playRoulette:'ルーレットをプレイ',owner:'オーナー管理'}
@@ -235,7 +268,10 @@
           document.getElementById('walletButton').hidden = false;
           document.getElementById('logoutButton').hidden = false;
           document.getElementById('discordTag').textContent = 'Discord ID: ' + data.user.id;
-          csrfToken=data.csrf_token||'';language=data.language||'en';document.getElementById('languageSelect').value=language;document.getElementById('accountCard').classList.add('visible');applyLanguage();
+          csrfToken=data.csrf_token||'';language=data.language||'en';selectedTheme=data.theme||selectedTheme;selectedCurrency=data.currency||selectedCurrency;
+          localStorage.setItem('mbot-theme',selectedTheme);localStorage.setItem('mbot-default-currency',selectedCurrency);
+          document.getElementById('languageSelect').value=language;document.getElementById('themeSetting').value=selectedTheme;document.getElementById('languageSetting').value=language;document.getElementById('currencySetting').value=selectedCurrency;
+          document.getElementById('settingsButton').hidden=false;document.getElementById('accountCard').classList.add('visible');applyTheme(selectedTheme);applyLanguage();
           if(data.is_owner){document.getElementById('ownerControl').hidden=false;onlineCountButton.classList.add('owner-clickable');onlineCountButton.title='オンラインユーザーを表示';}
           document.getElementById('balanceValue').textContent = data.error ? translations[language].unavailable : Number(data.balance).toLocaleString('en-US');
           document.getElementById('owoBalanceValue').textContent = data.error ? translations[language].unavailable : Number(data.owo_balance || 0).toLocaleString('en-US');
@@ -244,6 +280,44 @@
           document.getElementById('welcomeText').textContent = translations[language].accountError;
         }
       }
+      const settingsDialog=document.getElementById('settingsDialog');
+      document.getElementById('settingsButton').addEventListener('click',()=>settingsDialog.showModal());
+      document.getElementById('closeSettings').addEventListener('click',()=>settingsDialog.close());
+      document.getElementById('saveSettings').addEventListener('click',async()=>{
+        const nextLanguage=document.getElementById('languageSetting').value;
+        const nextTheme=document.getElementById('themeSetting').value;
+        const nextCurrency=document.getElementById('currencySetting').value;
+        const status=document.getElementById('settingsStatus');
+        status.textContent=language==='ja'?'保存中…':'Saving…';
+        try{
+          const response=await fetch('/api/preferences',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':csrfToken},body:JSON.stringify({language:nextLanguage,theme:nextTheme,currency:nextCurrency})});
+          if(!response.ok)throw Error();
+          language=nextLanguage;selectedTheme=nextTheme;selectedCurrency=nextCurrency;
+          localStorage.setItem('mbot-theme',selectedTheme);localStorage.setItem('mbot-default-currency',selectedCurrency);
+          document.getElementById('languageSelect').value=language;applyTheme(selectedTheme);applyLanguage();
+          status.textContent=language==='ja'?'設定を保存しました。次回以降のゲームにも適用されます。':'Settings saved. Your game defaults are updated.';
+        }catch(error){status.textContent=language==='ja'?'保存できませんでした。再試行してください。':'Could not save. Please try again.';}
+      });
+      const historyDialog=document.getElementById('historyDialog');
+      document.getElementById('showWinHistory').addEventListener('click',async()=>{
+        historyDialog.showModal();
+        const list=document.getElementById('winHistoryList');list.replaceChildren();
+        const loading=document.createElement('div');loading.className='muted';loading.textContent=language==='ja'?'読み込み中…':'Loading…';list.appendChild(loading);
+        try{
+          const response=await fetch('/api/win-history',{credentials:'same-origin',cache:'no-store'});
+          if(!response.ok)throw Error();
+          const data=await response.json();list.replaceChildren();
+          if(!data.wins.length){const empty=document.createElement('div');empty.className='muted';empty.textContent=language==='ja'?'まだ勝利履歴はありません。':'No wins recorded yet.';list.appendChild(empty);return;}
+          data.wins.forEach(win=>{
+            const item=document.createElement('div');item.className='history-item';
+            const left=document.createElement('div');const name=document.createElement('strong');name.textContent=win.game;
+            const date=document.createElement('small');date.textContent=new Date(win.created_at).toLocaleString(language==='ja'?'ja-JP':'en-US');left.append(name,date);
+            const amount=document.createElement('div');amount.className='history-win';amount.textContent='+'+(win.currency==='OWO'?'OWO ':'$ ')+Number(win.net_win).toLocaleString(language==='ja'?'ja-JP':'en-US');
+            item.append(left,amount);list.appendChild(item);
+          });
+        }catch(error){list.textContent=language==='ja'?'履歴を読み込めませんでした。':'Could not load win history.';}
+      });
+      document.getElementById('closeHistory').addEventListener('click',()=>historyDialog.close());
       document.getElementById('languageSelect').addEventListener('change',async()=>{
         const next=document.getElementById('languageSelect').value;
         try{

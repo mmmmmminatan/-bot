@@ -171,7 +171,7 @@ lathe(base,[
   [4.46,-.52],[4.56,-.32],[4.60,.20],[4.60,.78],[4.52,1.02],
   [4.34,1.05],[4.16,.94],[4.02,.80],[TRACK_WALL_R,.74],
   [TRACK_R,.68], // 茶色の溝の底
-  [3.64,.66],[3.10,.58],[2.72,.54],[2.36,.50]
+  [3.64,.692],[3.10,.729],[2.72,.755],[2.36,.78]
 ],wood);
 
 lathe(base,[[4.58,.72],[4.60,.88],[4.53,1.03],[4.35,1.06],[4.20,.96]],woodLight);
@@ -195,10 +195,12 @@ base.add(outerGoldLip);
 // 斜面の高さを返す関数（茶色の溝 r=3.82 からポケット外周 r=2.36 まで）
 function getSlopeSurfaceY(r){
   if(r>=TRACK_R)return 0.69+(r-TRACK_R)*0.32;
-  if(r<=2.36)return 0.50;
+  if(r<=2.36)return 0.78;
   const t=(TRACK_R-r)/(TRACK_R-2.36);
-  return 0.69+(0.50-0.69)*t;
+  return 0.68+0.10*t;
 }
+// 赤黒緑の数字帯は茶色の斜面とは独立した高さを維持する。
+const NUMBER_BAND_TOP_Y=0.651;
 
 // 中央の銀色円盤の実際の断面高さ。ボールの接地位置にも同じ形状を使う。
 const SILVER_HUB_PROFILE=[[1.67,.505],[1.56,.505],[1.22,.512],[.88,.518],[.56,.522],[.26,.524],[0,.524]];
@@ -220,7 +222,7 @@ function getBallSupportY(r){
   const bandOuter=NUMBER_BAND_OUTER*CENTER_WHEEL_SCALE;
   const pocketOuter=POCKET_R_OUTER*CENTER_WHEEL_SCALE;
   const hubEdge=POCKET_R_INNER*CENTER_WHEEL_SCALE;
-  if(r>=bandInner && r<=bandOuter) return getSlopeSurfaceY(2.60)+.12+ROTOR_DROP; // 赤黒緑の数字帯の上面
+  if(r>=bandInner && r<=bandOuter) return NUMBER_BAND_TOP_Y+ROTOR_DROP; // 赤黒緑の数字帯の上面
   if(r>=hubEdge && r<pocketOuter) return (POCKET_FLOOR_Y-.095)+ROTOR_DROP; // 銀色ポケットの上面
   if(r<hubEdge) return getSilverHubSurfaceY(r/CENTER_WHEEL_SCALE)+ROTOR_DROP;
   return getSlopeSurfaceY(r);
@@ -268,7 +270,7 @@ const numberEdgeSilver=new THREE.MeshStandardMaterial({color:0xbfc8cd,metalness:
 for(const radius of [NUMBER_BAND_INNER,NUMBER_BAND_OUTER]){
   const edge=new THREE.Mesh(new THREE.TorusGeometry(radius,.022,8,192),numberEdgeSilver);
   edge.rotation.x=Math.PI/2;
-  edge.position.y=getSlopeSurfaceY(2.60)+.145;
+  edge.position.y=NUMBER_BAND_TOP_Y+.025;
   edge.castShadow=true;
   edge.receiveShadow=true;
   rotor.add(edge);
@@ -334,12 +336,12 @@ for(let i=0;i<COUNT;i++){
     [numberBandMats[bandIdx],bandSideMat]
   );
   numberBand.rotation.x=Math.PI/2;
-  numberBand.position.y=getSlopeSurfaceY(2.60)+.12; // 色帯の実際の設置高さを維持
+  numberBand.position.y=NUMBER_BAND_TOP_Y; // 色帯の高さは茶色の斜面と独立して維持
   numberBand.receiveShadow=true;
   rotor.add(numberBand);
 
   const label=makeNumberBadge(String(nums[i]),nums[i]===0?'#b9ffda':'#ffffff');
-  label.position.set(Math.cos(mid)*2.49,getSlopeSurfaceY(2.60)+.145,Math.sin(mid)*2.49); // 数字を拡張した赤黒緑帯の中央へ移動 // 数字を色帯の表面より上に表示
+  label.position.set(Math.cos(mid)*2.49,NUMBER_BAND_TOP_Y+.025,Math.sin(mid)*2.49); // 数字を拡張した赤黒緑帯の中央へ移動 // 数字を色帯の表面より上に表示
   label.rotation.set(-Math.PI/2,0,-mid-Math.PI/2);
   label.scale.set(.36,.36,1);
   rotor.add(label);

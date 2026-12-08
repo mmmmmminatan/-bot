@@ -622,8 +622,8 @@ window.animatePhysicalRoulette=function(){
           const nearestDivider=Math.round(wheelLocalAngle/pocketStep)*pocketStep;
           const angleGap=Math.atan2(Math.sin(wheelLocalAngle-nearestDivider),Math.cos(wheelLocalAngle-nearestDivider));
           const dividerRadius=Math.hypot(bx,bz);
-          const dividerInner=POCKET_R_INNER*CENTER_WHEEL_SCALE+.075;
-          const dividerOuter=POCKET_R_OUTER*CENTER_WHEEL_SCALE-.065;
+          const dividerInner=POCKET_R_INNER*CENTER_WHEEL_SCALE+.015;
+          const dividerOuter=POCKET_R_OUTER*CENTER_WHEEL_SCALE-.015;
           const dividerHalfWidth=BALL_R+.035;
           const dividerTouch=dividerRadius>dividerInner&&dividerRadius<dividerOuter&&Math.abs(angleGap)*dividerRadius<dividerHalfWidth;
           // 各ポケットの仕切り板を連続した物理壁として扱う。侵入したフレームでも必ず境界外へ押し戻す。

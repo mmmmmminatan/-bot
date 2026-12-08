@@ -336,25 +336,28 @@ window.animatePhysicalRoulette=function(){
       const easeOut=1-Math.pow(1-rawT,2.7);
       currentRotorRot=startRot+(endRot-startRot)*easeOut;
       rotor.rotation.y=currentRotorRot;
-      if(rawT<0.80){
+      {
+        // 最後まで物理演算を継続。特定ポケットへの補間・吸着は行わない。
         const subSteps=4,sdt=dt/subSteps;
-        for(let s=0;s<subSteps;s++){
+        for(let step=0;step<subSteps;step++){
           const r=Math.max(.001,Math.hypot(bx,bz)),nx=bx/r,nz=bz/r;
           const slopeGravity=rawT<.45?.45:4.8;
           vx-=nx*slopeGravity*sdt;vz-=nz*slopeGravity*sdt;
           const drag=rawT<.45?.996:.986;
           vx*=Math.pow(drag,sdt*60);vz*=Math.pow(drag,sdt*60);
           bx+=vx*sdt;bz+=vz*sdt;
-          const newR=Math.hypot(bx,bz),maxR=TRACK_WALL_R-BALL_R*.6;
+          let newR=Math.hypot(bx,bz);
+          const maxR=TRACK_WALL_R-BALL_R*.6;
           if(newR>maxR){
             const cnx=bx/newR,cnz=bz/newR;bx=cnx*maxR;bz=cnz*maxR;
             const vDotN=vx*cnx+vz*cnz;
             if(vDotN>0){vx-=1.35*vDotN*cnx;vz-=1.35*vDotN*cnz}
+            newR=maxR;
           }
-          // 回転盤上の金属仕切り板を線分＋厚みの当たり判定として処理
+          // 金属仕切り板の衝突。実際の回転角に追従する。
           const dividerAngleOffset=rotor.rotation.y;
           for(let di=0;di<COUNT;di++){
-            const a=(di+1)*STEP-Math.PI/2-dividerAngleOffset; // Three.jsのY回転とXZ角度の符号を合わせる
+            const a=(di+1)*STEP-Math.PI/2-dividerAngleOffset;
             const ux=Math.cos(a),uz=Math.sin(a);
             const inner=POCKET_R_INNER+.015,outer=POCKET_R_OUTER-.015;
             const along=bx*ux+bz*uz;
@@ -363,16 +366,16 @@ window.animatePhysicalRoulette=function(){
             const dx=bx-px,dz=bz-pz,dist=Math.hypot(dx,dz);
             const hitDist=BALL_R+.035;
             if(dist<hitDist&&dist>.0001){
-              const nx=dx/dist,nz=dz/dist;
-              bx=px+nx*hitDist;bz=pz+nz*hitDist;
-              const vDot=vx*nx+vz*nz;
+              const cnx=dx/dist,cnz=dz/dist;
+              bx=px+cnx*hitDist;bz=pz+cnz*hitDist;
+              const vDot=vx*cnx+vz*cnz;
               if(vDot<0){
-                vx-=1.82*vDot*nx;vz-=1.82*vDot*nz;
-                vx*=.94;vz*=.94;
-                bounceY=.085;
+                vx-=1.82*vDot*cnx;vz-=1.82*vDot*cnz;
+                vx*=.94;vz*=.94;bounceY=.085;
               }
             }
           }
+          newR=Math.hypot(bx,bz);
           const minR=POCKET_R_INNER+BALL_R*.5;
           if(newR<minR){
             const inx=bx/newR,inz=bz/newR;bx=inx*minR;bz=inz*minR;
@@ -381,32 +384,20 @@ window.animatePhysicalRoulette=function(){
           }
         }
         bounceY*=.88;
-        const curR=Math.hypot(bx,bz),surfY=curR>2.36?getSlopeSurfaceY(curR):POCKET_FLOOR_Y;
+        const curR=Math.hypot(bx,bz);
+        const surfY=curR>2.36?getSlopeSurfaceY(curR):POCKET_FLOOR_Y;
         ball.position.set(bx,surfY+ROTOR_DROP+BALL_R+bounceY,bz);
         ballShadow.position.set(bx,surfY+ROTOR_DROP+.005,bz);
-      }else{
-        // ボールの実際の停止位置と回転盤の相対角度から出目を決める。外部から数字を渡さない。
-        if(landedIndex===null){
-          const localAngle=Math.atan2(bz,bx)+currentRotorRot;
-          const relative=((localAngle+Math.PI/2)%(Math.PI*2)+Math.PI*2)%(Math.PI*2);
-          landedIndex=Math.floor(relative/STEP)%COUNT;
-        }
-        const settleT=(rawT-.80)/.20,se=settleT*settleT*(3-2*settleT);
-        const localMid=-Math.PI/2+(landedIndex+.5)*STEP;
-        const targetWorldAngle=localMid-currentRotorRot;
-        const tx=Math.cos(targetWorldAngle)*POCKET_R_MID,tz=Math.sin(targetWorldAngle)*POCKET_R_MID;
-        const curX=bx*(1-se)+tx*se,curZ=bz*(1-se)+tz*se,curR=Math.hypot(curX,curZ);
-        const surfY=curR>2.36?getSlopeSurfaceY(curR):POCKET_FLOOR_Y;
-        const smallHop=Math.abs(Math.sin(settleT*Math.PI*2.5))*(1-settleT)*.05;
-        ball.position.set(curX,surfY+ROTOR_DROP+BALL_R+smallHop,curZ);
-        ballShadow.position.set(curX,surfY+ROTOR_DROP+.005,curZ);
       }
       renderer.render(scene,camera);
       if(rawT<1)requestAnimationFrame(frame);
       else{
-        placeBallInPocket(landedIndex,currentRotorRot);
+        // 最終フレームの自然な停止角度から結果を読む。結果位置への移動はしない。
+        const localAngle=Math.atan2(bz,bx)+currentRotorRot;
+        const relative=((localAngle+Math.PI/2)%(Math.PI*2)+Math.PI*2)%(Math.PI*2);
+        const finalIndex=Math.floor(relative/STEP)%COUNT;
         renderer.render(scene,camera);
-        resolve(nums[landedIndex]);
+        resolve(nums[finalIndex]);
       }
     }
     requestAnimationFrame(frame);

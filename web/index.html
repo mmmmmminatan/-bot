@@ -70,6 +70,12 @@
       body{padding-bottom:100px}
     }
     @media(min-width:681px){.hero{min-height:300px}.game-icon{height:190px}}
+
+    /* Icon-only game lobby cards: keep the artwork as the entire clickable target. */
+    .game{border:0!important;border-radius:16px!important;background:transparent!important;box-shadow:none!important}
+    .game>div:not(.game-icon){display:none!important}
+    .game .game-icon{width:100%;margin:0;border:1px solid #302b37;border-radius:16px!important;overflow:hidden}
+    .game:hover{transform:translateY(-2px);border-color:transparent}
   </style>
 </head>
 <body>

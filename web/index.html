@@ -214,6 +214,17 @@
       };
       function applyLanguage(){
         const t=translations[language];
+        document.getElementById('settingsButton').textContent=language==='ja'?'⚙ 設定':'⚙ Settings';
+        document.getElementById('settingsTitle').textContent=language==='ja'?'設定':'Settings';
+        document.getElementById('themeLabel').textContent=language==='ja'?'表示テーマ':'Appearance';
+        document.getElementById('themeHint').textContent=language==='ja'?'ダークまたはライトを選択':'Choose dark or light mode';
+        document.getElementById('languageLabel').textContent=language==='ja'?'言語':'Language';
+        document.getElementById('languageHint').textContent=language==='ja'?'画面に表示する言語':'Interface language';
+        document.getElementById('currencyLabel').textContent=language==='ja'?'ゲームで使う通貨':'Default game score';
+        document.getElementById('currencyHint').textContent=language==='ja'?'ゲームを開いたときに最初に選択する通貨':'Preselect this score when a game opens';
+        document.getElementById('saveSettings').textContent=language==='ja'?'設定を保存':'Save settings';
+        document.getElementById('showWinHistory').textContent=language==='ja'?'WIN履歴を見る':'Win history';
+        document.getElementById('historyTitle').textContent=language==='ja'?'WIN履歴':'Win history';
         document.documentElement.lang=language;
         button.textContent=root.dataset.theme==='dark'?t.themeLight:t.themeDark;
         document.getElementById('loginButton').textContent=t.login;

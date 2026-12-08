@@ -124,7 +124,7 @@ lathe(base,[[4.58,.72],[4.60,.86],[4.53,1.00],[4.35,1.03],[4.20,.94]],woodLight)
 // 8つの金属製ひし形デフレクター（外周・内周どちらの端からも十分離して斜面中央 r=3.24 に配置）
 for(let i=0;i<8;i++){
   const a=i*Math.PI*2/8+.15;
-  const rDef=3.24;
+  const rDef=3.05;
   const yDef=0.70+(0.50-0.70)*((3.92-rDef)/(3.92-2.36))+0.012;
   const d=new THREE.Mesh(new THREE.OctahedronGeometry(.10,0),chrome);
   d.position.set(Math.cos(a)*rDef,yDef,Math.sin(a)*rDef);

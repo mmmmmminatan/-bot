@@ -17,6 +17,18 @@ button{border:1px solid #655331;background:linear-gradient(180deg,#d5b66d,#9d793
 .board-wrap{overflow-x:auto;padding-bottom:4px}.board{display:grid;grid-template-columns:repeat(9,minmax(92px,1fr));gap:6px;min-width:876px}.cell{aspect-ratio:1;display:flex;align-items:center;justify-content:center;border-radius:9px;background:#254332;border:1px solid #3c654a;font-size:clamp(24px,4.2vw,30px);line-height:1;position:relative}.cell.brown{background:#44352a;border-color:#68513b}.cell.revealed{background:#17151b;border-color:#49424e}.cell.selected{outline:2px solid var(--gold);outline-offset:1px;z-index:1}.laneheads{display:grid;grid-template-columns:repeat(9,minmax(92px,1fr));gap:6px;min-width:876px;margin-bottom:6px}.lanehead{text-align:center;color:var(--muted);font-size:11px;padding:5px 0}.lanehead.active{color:var(--gold);font-weight:900}
 .status{color:var(--muted);font-size:13px;min-height:22px;margin-top:12px;white-space:pre-wrap}.result{border-top:1px solid var(--line);padding-top:12px;margin-top:12px;font-size:13px;line-height:1.7}.result-item{display:flex;justify-content:space-between;gap:10px}.note{color:var(--muted);font-size:11px;line-height:1.7;margin:12px 2px 0}.hidden{display:none!important}.login{text-align:center;padding:24px}.login a{display:inline-block;background:var(--gold);color:#17120a;padding:12px 18px;border-radius:10px;font-weight:900;margin-top:12px}
 @media(max-width:480px){body{padding:14px 10px 34px}.panel{padding:13px}.btnrow{gap:6px}.btnrow button{padding:11px 6px;font-size:12px}.controls{gap:8px}}
+.win-banner{position:fixed;z-index:1000;left:50%;top:48%;transform:translate(-50%,-50%);width:min(78vw,360px);padding:18px 22px;text-align:center;background:#07110fee;border:1px solid #e5c66b;border-radius:13px;box-shadow:0 10px 38px #000c,0 0 22px #e5c66b55;animation:winPop .35s cubic-bezier(.2,.8,.2,1)}
+.win-banner[hidden]{display:none}.win-banner span{display:block;font-size:17px;font-weight:950;letter-spacing:.14em;color:#fff}.win-banner strong{display:block;color:#ffd34d;font-size:clamp(32px,9vw,48px);line-height:1.18;text-shadow:0 2px 9px #000}.win-banner.big{border:2px solid #f6d56e;box-shadow:0 0 0 4px #e5c66b33,0 12px 42px #000d,0 0 35px #ffd34d88;animation:bigWinPop .55s cubic-bezier(.15,.85,.2,1)}
+.win-banner.big span{color:#ffe18a;font-size:20px}.win-banner button{margin-top:12px;min-height:34px;padding:7px 20px;border:1px solid #e5c66b;border-radius:7px;background:#e5c66b;color:#17120a;font-weight:950}
+@keyframes winPop{0%{opacity:0;transform:translate(-50%,-42%) scale(.82)}100%{opacity:1;transform:translate(-50%,-50%) scale(1)}}
+@keyframes bigWinPop{0%{opacity:0;transform:translate(-50%,-45%) scale(.55);filter:brightness(2)}65%{transform:translate(-50%,-50%) scale(1.08)}100%{opacity:1;transform:translate(-50%,-50%) scale(1);filter:brightness(1)}}
+.cell{overflow:visible}.cell.digging{z-index:5;animation:cellDig .42s ease-in-out}
+.cell .shovel{position:absolute;z-index:8;left:50%;top:50%;font-size:clamp(30px,8vw,46px);line-height:1;pointer-events:none;filter:drop-shadow(0 3px 3px #000);transform-origin:65% 80%;animation:shovelStrike .46s ease-in-out forwards}
+.cell.digging:after{content:"";position:absolute;inset:12%;border-radius:50%;background:#d5a36a88;pointer-events:none;animation:dirtBurst .42s ease-out forwards}
+@keyframes shovelStrike{0%{opacity:0;transform:translate(35px,-28px) rotate(38deg) scale(.65)}35%{opacity:1;transform:translate(0,0) rotate(-24deg) scale(1.08)}65%{transform:translate(-4px,7px) rotate(12deg) scale(.98)}100%{opacity:0;transform:translate(-12px,18px) rotate(-8deg) scale(.82)}}
+@keyframes cellDig{0%,100%{filter:none}35%{filter:brightness(1.8)}65%{filter:brightness(.7)}}
+@keyframes dirtBurst{0%{opacity:0;transform:scale(.2)}35%{opacity:.9;transform:scale(1.2)}100%{opacity:0;transform:scale(1.8)}}
+
 </style>
 </head>
 <body>
@@ -24,6 +36,7 @@ button{border:1px solid #655331;background:linear-gradient(180deg,#d5b66d,#9d793
   <div class="top"><div class="brand">MBOT <span>ROYAL</span></div><a href="/">← HOME</a></div>
   <h1>TREASURE HUNT</h1><div class="sub">DIG THE TREASURE</div>
   <div id="loginPanel" class="panel login hidden">プレイするにはDiscordログインが必要です。<br><a href="/login">DISCORD LOGIN</a></div>
+  <div class="win-banner" id="winBanner" hidden><span id="winTitle">YOU WON</span><strong id="winAmount"></strong><button type="button" id="winClose">CONTINUE</button></div>
   <main id="game" class="hidden">
     <section class="panel">
       <div class="stats">
@@ -74,7 +87,7 @@ function render(data){
  $("laneheads").innerHTML=labels.map((v,i)=>'<div class="lanehead '+(i===data.lane?"active":"")+'">'+v+'</div>').join("");
  $("board").innerHTML=data.board.map((row,y)=>row.map((v,x)=>{
    const revealed=v!=="🟩"&&v!=="🟫";
-   return '<div class="cell '+(y>=3?"brown ":"")+(revealed?"revealed ":"")+(x===data.lane?"selected":"")+'" title="'+labels[x]+' / '+(y+1)+'">'+v+'</div>';
+   return '<div class="cell '+(y>=3?"brown ":"")+(revealed?"revealed ":"")+(x===data.lane?"selected":"")+'" data-lane="'+x+'" data-depth="'+y+'" title="'+labels[x]+' / '+(y+1)+'">'+v+'</div>';
  }).join("")).join("");
  $("dig").disabled=!active;$("all").disabled=!active;$("fin").disabled=!active;
  $("setup").classList.toggle("hidden",!!data.round_id||active);
@@ -100,10 +113,35 @@ async function start(){
  try{const d=await api("/api/th/start",{bet,lane});window.currentBalance=d.balance;betAmount=bet;render(d);$("setup").classList.add("hidden");setStatus("レーン "+labels[lane-1]+" を選択。DIGで掘ってね。");}
  catch(e){setStatus(e.message);}finally{$("start").disabled=false;}
 }
+async function animateShovel(action){
+ if(!round||action==="fin")return;
+ const lane=round.lane,from=Number(round.depths?.[lane]||0),to=action==="all"?9:Math.min(9,from+1);
+ for(let depth=from;depth<to;depth++){
+  const cell=document.querySelector('.cell[data-lane="'+lane+'"][data-depth="'+depth+'"]');
+  if(!cell)continue;
+  cell.classList.add("digging");
+  const shovel=document.createElement("span");shovel.className="shovel";shovel.textContent="🪏";cell.appendChild(shovel);
+  await new Promise(resolve=>setTimeout(resolve,action==="all"?135:430));
+  shovel.remove();cell.classList.remove("digging");
+ }
+}
+function showWin(amount){
+ const banner=$("winBanner"),big=amount>=100000;
+ $("winTitle").textContent=big?"BIG WIN":"YOU WON";
+ $("winAmount").textContent="$ "+fmt(amount);
+ banner.classList.toggle("big",big);banner.hidden=false;
+}
+$("winClose").addEventListener("click",()=>{$("winBanner").hidden=true;});
 async function action(action){
  $("dig").disabled=$("all").disabled=$("fin").disabled=true;
+ const previousFound=round?.found?.length||0;
  try{
-  const d=await api("/api/th/action",{action});window.currentBalance=d.balance;betAmount=d.bet;render(d);
+  if(action!=="fin")await animateShovel(action);
+  const d=await api("/api/th/action",{action});window.currentBalance=d.balance;betAmount=d.bet;
+  const fresh=(d.found||[]).slice(previousFound);
+  const payout=fresh.reduce((sum,item)=>sum+Number(item.payout||0),0);
+  render(d);
+  if(payout>0)showWin(payout);
   if(action==="fin"){setStatus("FIN — ゲーム終了。宝の位置を公開しました。");$("setup").classList.remove("hidden");$("betView").textContent="—";round=null;}
   else if(d.finished){setStatus("レーンを最後まで掘りました。");$("setup").classList.remove("hidden");$("betView").textContent="—";round=null;}
   else if(d.results?.length){setStatus(d.results.map(r=>r.icon+" "+r.name+(r.multiplier?" "+r.multiplier+"x":"")).join("\n"));}

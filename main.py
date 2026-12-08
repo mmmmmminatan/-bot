@@ -6341,6 +6341,10 @@ def web_language_preference():
 def web_highlow_page():
     return send_from_directory(str(WEB_DIR), "highlow.html")
 
+@app.route("/th")
+def web_treasure_hunt_page():
+    return send_from_directory(str(WEB_DIR), "th.html")
+
 
 
 # ==================================================

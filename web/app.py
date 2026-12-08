@@ -281,6 +281,11 @@ def api_th_start():
                     connection.rollback()
                     return jsonify({"error": "active_round", "message": "進行中のTHを先に終了してね。"}), 409
                 balance = th_read_balance_for_update(cursor, user_id)
+                # Recheck after taking the shared-balance row lock to prevent parallel starts.
+                cursor.execute("SELECT round_id FROM web_th_rounds WHERE user_id=%s AND finished=FALSE FOR UPDATE", (user_id,))
+                if cursor.fetchone():
+                    connection.rollback()
+                    return jsonify({"error": "active_round", "message": "進行中のTHを先に終了してね。"}), 409
                 if balance < bet:
                     connection.rollback()
                     return jsonify({"error": "insufficient_balance", "message": "残高が足りないよ。"}), 400

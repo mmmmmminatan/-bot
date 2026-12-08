@@ -15,7 +15,7 @@
 </div>
 <script>
 (()=>{
-const $=id=>document.getElementById(id),order=[0,2,14,35,23,4,16,33,21,6,18,31,19,8,12,29,25,10,27,1,13,36,24,3,15,34,22,5,17,32,20,7,11,30,26,9,28],reds=new Set([1,3,5,7,9,12,14,16,18,19,21,23,25,27,30,32,34,36]);
+const $=id=>document.getElementById(id),order=[0,27,2,14,35,23,4,16,33,21,6,18,31,19,8,12,29,25,10,1,13,36,24,3,15,34,22,5,17,32,20,7,11,30,26,9,28],reds=new Set([1,3,5,7,9,12,14,16,18,19,21,23,25,27,30,32,34,36]);
 let selected=1,bets=[],balance=0,csrf='',busy=false,language='en',currency='$';
 const L={
 en:{title:'🎡 Roulette',sub:'Choose your chips, place your bets, and spin.',betting:'BETTING TABLE · Select a chip and tap where you want to bet',total:'Total bet',count:' chips placed',selected:'Selected chip:',undo:'Undo',clear:'Clear all',spin:'SPIN!',spinning:'Spinning…',need:'Place your chips before spinning.',limit:'The total bet per spin is limited to $1,000,000.',rules:'Payout: Straight 35:1 / Split 17:1 / Corner 8:1 / Red-Black, Odd-Even, Low-High 1:1 / Dozens and columns 2:1. Single zero is green.',error:'Could not load balance',stake:'Stake: ',payout:' · Payout: ',net:' · Net: ',balance:' · Balance: ',red:'RED',black:'BLACK',green:'GREEN'},
@@ -115,9 +115,9 @@ scene.environment=chromeEnv;
 const ROULETTE_RED_NUMBERS=new Set([1,3,5,7,9,12,14,16,18,19,21,23,25,27,30,32,34,36]);
 
 const POCKETS=[
-  ['0','green'],['2','red'],['14','black'],['35','red'],['23','black'],['4','red'],['16','black'],
+  ['0','green'],['27','black'],['2','red'],['14','black'],['35','red'],['23','black'],['4','red'],['16','black'],
   ['33','red'],['21','black'],['6','red'],['18','black'],['31','red'],['19','black'],['8','red'],
-  ['12','black'],['29','red'],['25','black'],['10','red'],['27','black'],['1','red'],['13','black'],
+  ['12','black'],['29','red'],['25','black'],['10','red'],['1','red'],['13','black'],
   ['36','red'],['24','black'],['3','red'],['15','black'],['34','red'],['22','black'],['5','red'],
   ['17','black'],['32','red'],['20','black'],['7','red'],['11','black'],['30','red'],['26','black'],
   ['9','red'],['28','black']

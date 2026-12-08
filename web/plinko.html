@@ -98,7 +98,7 @@ button:disabled{opacity:.55;cursor:wait}
     $('pegs').appendChild(peg);
    }
   }
-  const base=[16,9,2,1.4,1.4,1.2,1.1,1,.5,1,1.1,1.2,1.4,1.4,2,9,16];
+  const base=[16,9,4,2,1.5,1.2,1,.75,.5,.75,1,1.2,1.5,2,4,9,16];
   const count=rows+1,w=Math.min(36,spacing*.82);
   const values=Array.from({length:count},(_,i)=>{
    const p=i*16/(count-1),lo=Math.floor(p),hi=Math.min(16,lo+1),f=p-lo;

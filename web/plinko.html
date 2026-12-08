@@ -133,7 +133,7 @@ button:disabled{opacity:.55;cursor:wait}
    if(!Array.isArray(points)||points.length<2){resolve();return}
    const {move}=visual;
    // Start immediately when the server trajectory arrives; no extra idle pause.
-   const duration=Math.min(1550,Math.max(850,points.length*1.7));
+   const duration=Math.min(4200,Math.max(3600,points.length*4.2));
    const start=performance.now(),last=points.length-1;
    function frame(now){
     const progress=Math.min(1,(now-start)/duration);
@@ -283,7 +283,7 @@ button:disabled{opacity:.55;cursor:wait}
   event.preventDefault();
   if(holdTimer!==null)return;
   launchOne();
-  holdTimer=setInterval(launchOne,320);
+  holdTimer=setInterval(launchOne,180);
  });
  ['pointerup','pointercancel','pointerleave','lostpointercapture'].forEach(name=>$('drop').addEventListener(name,stopHolding));
  $('drop').addEventListener('click',event=>{if(event.detail===0)launchOne()});

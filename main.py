@@ -6524,8 +6524,14 @@ def web_th_action():
                         state["finished"]=True
                 cur.execute("UPDATE web_treasure_hunt_games SET state=%s::jsonb,updated_at=NOW() WHERE user_id=%s",(json.dumps(state,ensure_ascii=False),uid))
         change=int(after-before)
-        if action!="fin":
-            schedule_web_coin_log(user,"TREASURE HUNT",action.upper(),change,before,after,"Lane "+str(lane+1)+" / Digs "+str(state["total_digs"]),payout=max(0,change))
+        details="Lane "+str(lane+1)+" / Digs "+str(state["total_digs"])+" / Action "+action.upper()
+        if state.get("finished"):
+            # Discord版と同じく、Casino Win Logはゲーム終了時の最終純増がプラスの場合だけ。
+            round_profit=int(state.get("profit",0))
+            schedule_web_coin_log(user,"TREASURE HUNT","FIN",round_profit,after-round_profit,after,details,payout=max(0,round_profit))
+        else:
+            # 途中の掘削ログは勝利扱いにしない。
+            schedule_web_coin_log(user,"TREASURE HUNT","BET",change,before,after,details,payout=max(0,change))
         out=web_th_public(state,after)
         out["results"]=state.get("found",[])[-5:]
         out["message"]="FIN — ゲーム終了。" if action=="fin" else ("ALL DIG 完了。" if action=="all" else "1マス掘りました。")

@@ -8743,9 +8743,9 @@ def _simulate_plinko_2d(rows=16):
     row_gap = (slot_y - top) / (rows - 1)
     x = center + rng.choice((-1.0, 1.0)) * rng.uniform(18.0, 21.0)
     y = 12.0
-    vx, vy = rng.uniform(-25.0, 25.0), 0.0
+    vx, vy = rng.uniform(-8.0, 8.0), 0.0
     radius, peg_radius = min(11.5, spacing * 0.27), min(5.5, spacing * 0.125)
-    gravity, restitution = 1650.0, 0.52
+    gravity, restitution = 1850.0, 0.025
     dt, sample_every = 1.0 / 480.0, 2
     pegs = []
     for row in range(rows):
@@ -8788,16 +8788,23 @@ def _simulate_plinko_2d(rows=16):
                     impulse = (1.0 + restitution) * vn
                     vx -= impulse * nx
                     vy -= impulse * ny
-                    tangent = vx * -ny + vy * nx
-                    vx += ny * tangent * 0.008
-                    vy -= nx * tangent * 0.018
+                    # Remove tangential kick: pegs should guide the ball, not launch it sideways.
+                    vx *= 0.985
         if tick % sample_every == 0:
             frames.append([round(x, 2), round(y, 2)])
         if y >= slot_y - 8:
             break
     pocket = max(0, min(rows, int(round((x - center) / spacing)) + rows // 2))
     target_x = center - rows * spacing / 2 + pocket * spacing
-    frames.append([round(target_x, 2), 747.0])
+    # Ease into the selected pocket over several samples instead of teleporting horizontally.
+    start_x, start_y = x, max(y, slot_y - 8)
+    for step in range(1, 13):
+        t = step / 12
+        eased = t * t * (3 - 2 * t)
+        frames.append([
+            round(start_x + (target_x - start_x) * eased, 2),
+            round(start_y + (747.0 - start_y) * t, 2),
+        ])
     return frames, pocket
 
 

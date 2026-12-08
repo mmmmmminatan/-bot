@@ -621,58 +621,6 @@ function placeBallInPocket(index,rotorRot){
 }
 placeBallInPocket(0,0);
 
-// スピン前は赤いボウル部分を円周方向になぞって回転操作できる。
-// 操作がない間はゆっくり自動回転し、指を離すと慣性で自然に減速する。
-let preSpinDragging=false,preSpinLastAngle=0,preSpinVelocity=0,preSpinLastTime=0;
-const preSpinCanvas=document.getElementById('rouletteCanvas');
-const preSpinStage=document.querySelector('.roulette-stage');
-function preSpinPointerAngle(e){
-  const rect=preSpinStage.getBoundingClientRect();
-  const cx=rect.left+rect.width*.5,cy=rect.top+rect.height*.49;
-  const nx=(e.clientX-cx)/(rect.width*.48),ny=(e.clientY-cy)/(rect.height*.43);
-  return {angle:Math.atan2(ny,nx),radius:Math.hypot(nx,ny)};
-}
-function preSpinAngleDelta(a,b){return Math.atan2(Math.sin(a-b),Math.cos(a-b));}
-preSpinCanvas.addEventListener('pointerdown',e=>{
-  if(busy)return;
-  const p=preSpinPointerAngle(e);
-  if(p.radius<.38||p.radius>1.08)return;
-  preSpinDragging=true;preSpinLastAngle=p.angle;preSpinVelocity=0;preSpinLastTime=performance.now();
-  preSpinCanvas.setPointerCapture?.(e.pointerId);
-  e.preventDefault();
-});
-preSpinCanvas.addEventListener('pointermove',e=>{
-  if(!preSpinDragging||busy)return;
-  const p=preSpinPointerAngle(e),now=performance.now(),dt=Math.max(.008,(now-preSpinLastTime)/1000);
-  const delta=preSpinAngleDelta(p.angle,preSpinLastAngle);
-  currentRotorRot+=delta;rotor.rotation.y=currentRotorRot;
-  preSpinVelocity=delta/dt;preSpinLastAngle=p.angle;preSpinLastTime=now;
-  renderer.render(scene,camera);
-  e.preventDefault();
-});
-function endPreSpinDrag(){preSpinDragging=false;}
-preSpinCanvas.addEventListener('pointerup',endPreSpinDrag);
-preSpinCanvas.addEventListener('pointercancel',endPreSpinDrag);
-function preSpinIdleFrame(now){
-  if(!busy){
-    const dt=Math.min(.05,Math.max(.001,(now-(preSpinLastTime||now))/1000));
-    if(!preSpinDragging){
-      if(Math.abs(preSpinVelocity)>.025){
-        currentRotorRot+=preSpinVelocity*dt;
-        preSpinVelocity*=Math.exp(-2.1*dt);
-      }else{
-        preSpinVelocity=0;
-        currentRotorRot+=.22*dt;
-      }
-      rotor.rotation.y=currentRotorRot;
-      renderer.render(scene,camera);
-    }
-    preSpinLastTime=now;
-  }
-  requestAnimationFrame(preSpinIdleFrame);
-}
-requestAnimationFrame(preSpinIdleFrame);
-
 // 茶色の枠（外壁）＆中間デフレクターの当たり判定付き物理アニメーション
 window.animatePhysicalRoulette=function(){
   const totalMs=21000;

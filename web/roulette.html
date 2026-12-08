@@ -232,7 +232,7 @@ for(let i=0;i<8;i++){
 
 // 2. 回転盤（ローター：37個のポケット溝・仕切り板・鮮明な数字リング・放射状フィン・スピンドル）
 const rotor=new THREE.Group();
-const ROTOR_DROP=-0.07; // 円盤を画面上で数px下げる
+const ROTOR_DROP=0.00; // 赤黒緑と銀色の回転盤全体を茶色の面より少し高くする
 const CENTER_WHEEL_SCALE=.95; // 中央ホイール全体を5%縮小
 rotor.scale.set(CENTER_WHEEL_SCALE,1,CENTER_WHEEL_SCALE);
 rotor.position.y=ROTOR_DROP;
@@ -615,6 +615,20 @@ window.animatePhysicalRoulette=function(){
             vx+=Math.cos(a)*kick;vz+=Math.sin(a)*kick;
             bounceY=Math.max(bounceY,.035+Math.random()*.045);
             nextWheelBumpAt=rawT+.28+Math.random()*.9;
+          }
+          // 赤黒緑の数字帯の外周に高さのある当たり判定を追加。茶色の斜面へ食い込まないよう内側への進入を防ぐ。
+          const numberBandOuterR=NUMBER_BAND_OUTER*CENTER_WHEEL_SCALE+BALL_R*.52;
+          if(previousR>numberBandOuterR && newR<=numberBandOuterR){
+            const hitX=bx/Math.max(.001,newR),hitZ=bz/Math.max(.001,newR);
+            const radialSpeed=vx*hitX+vz*hitZ;
+            bx=hitX*numberBandOuterR;bz=hitZ*numberBandOuterR;
+            if(radialSpeed<0){
+              const restitution=.20;
+              vx-=(1+restitution)*radialSpeed*hitX;
+              vz-=(1+restitution)*radialSpeed*hitZ;
+              vx*=.96;vz*=.96;
+              bounceY=Math.max(bounceY,.055);
+            }
           }
           // 銀色ホイールの外縁に触れた瞬間だけ、ごく弱く反発させる。
           // 仕切り全体を衝突壁にはせず、ボールが詰まらないよう一度の進入判定に限定。

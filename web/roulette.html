@@ -242,7 +242,7 @@ const numberEdgeSilver=new THREE.MeshStandardMaterial({color:0xbfc8cd,metalness:
 for(const radius of [NUMBER_BAND_INNER,NUMBER_BAND_OUTER]){
   const edge=new THREE.Mesh(new THREE.TorusGeometry(radius,.012,8,192),numberEdgeSilver);
   edge.rotation.x=Math.PI/2;
-  edge.position.y=POCKET_FLOOR_Y+.112;
+  edge.position.y=POCKET_FLOOR_Y+.012;
   edge.castShadow=true;
   edge.receiveShadow=true;
   rotor.add(edge);
@@ -290,7 +290,7 @@ for(let i=0;i<COUNT;i++){
     [pocketMats[matIdx],pocketSideMat]
   );
   pocket.rotation.x=Math.PI/2; // ポケット形状を数字ラベル・仕切り板と同じXZ角度に揃える
-  pocket.position.y=POCKET_FLOOR_Y-.075; // 銀色ポケット面を一段低くする
+  pocket.position.y=POCKET_FLOOR_Y-.04;
   pocket.receiveShadow=true;
   rotor.add(pocket);
 
@@ -308,19 +308,19 @@ for(let i=0;i<COUNT;i++){
     [numberBandMats[bandIdx],bandSideMat]
   );
   numberBand.rotation.x=Math.PI/2;
-  numberBand.position.y=POCKET_FLOOR_Y+.105; // 赤黒緑の数字帯を銀色部分より一段高くする
+  numberBand.position.y=POCKET_FLOOR_Y+.04; // 赤黒緑の帯は元の高さを維持
   numberBand.receiveShadow=true;
   rotor.add(numberBand);
 
   const label=makeNumberBadge(String(nums[i]),nums[i]===0?'#b9ffda':'#ffffff');
-  label.position.set(Math.cos(mid)*2.60,POCKET_FLOOR_Y+.235,Math.sin(mid)*2.60); // 色帯の上面より十分高くして数字が埋もれないようにする
+  label.position.set(Math.cos(mid)*2.60,POCKET_FLOOR_Y+.17,Math.sin(mid)*2.60); // 色帯の上面より十分高くして数字が埋もれないようにする
   label.rotation.set(-Math.PI/2,0,-mid-Math.PI/2);
   label.scale.set(.36,.36,1);
   rotor.add(label);
 
   // 各ポケットを個別に区切る放射状の金属仕切り板（円周リングではない）
   const sep=new THREE.Mesh(new THREE.BoxGeometry(.055,.115,POCKET_R_OUTER-POCKET_R_INNER+.02),chrome);
-  sep.position.set(Math.cos(a1)*POCKET_R_MID,POCKET_FLOOR_Y-.005,Math.sin(a1)*POCKET_R_MID);
+  sep.position.set(Math.cos(a1)*POCKET_R_MID,POCKET_FLOOR_Y+.038,Math.sin(a1)*POCKET_R_MID);
   sep.rotation.y=Math.PI/2-a1;
   sep.castShadow=true;
   rotor.add(sep);
@@ -342,7 +342,7 @@ rotor.add(innerPocketWall);
 
 const innerRing=new THREE.Mesh(new THREE.TorusGeometry(POCKET_R_INNER,.032,16,128),chrome);
 innerRing.rotation.x=Math.PI/2;
-innerRing.position.y=POCKET_FLOOR_Y-.035;
+innerRing.position.y=POCKET_FLOOR_Y+.045;
 rotor.add(innerRing);
 
 // 中央ハブは丸い山にせず、外周を急角度で立ち上げた高めの平らな円盤にする。

@@ -229,7 +229,8 @@ class OwoDeposit(commands.Cog):
             return
         ensure_tables()
         text = extract_text(message)
-        normalized = re.sub(r"\\s+", " ", text).strip().lower()
+        normalized = re.sub(r"\s+", " ", text).strip().lower()
+        print(f"[OWO MESSAGE] id={message.id} channel={message.channel.id} text={normalized[:500]}")
 
         # OwO first posts a confirmation prompt. That is NOT a completed transfer.
         # Credit only after the bot posts its final successful-transfer response.
@@ -249,12 +250,22 @@ class OwoDeposit(commands.Cog):
         )
         if any(marker in normalized for marker in failure_markers):
             return
-        if not any(marker in normalized for marker in success_markers):
+        # OwO completion message format: "sent 41,000 cowoncy to @recipient".
+        # Do not accept a confirmation prompt or unrelated text containing an amount.
+        sent_match = OWO_SENT_RE.search(text)
+        has_success_phrase = bool(sent_match) or any(
+            marker in normalized for marker in success_markers
+        )
+        if not has_success_phrase:
             return
 
-        match = AMOUNT_RE.search(text)
-        mentions = [int(x) for x in MENTION_RE.findall(text)]
+        match = sent_match or AMOUNT_RE.search(text)
+        mentions = list(dict.fromkeys(
+            [int(x) for x in MENTION_RE.findall(text)]
+            + [int(user.id) for user in getattr(message, "mentions", [])]
+        ))
         if not match or not mentions:
+            print(f"[OWO VERIFY SKIP] no amount/mentions message={message.id}")
             return
         amount = int(match.group(1).replace(",", ""))
         with db() as conn:

@@ -529,17 +529,20 @@ async function setFinalReel(reel,col,finalSymbols){
  strip.className='reel-strip';
  Object.assign(strip.style,{
   position:'absolute',left:'0',right:'0',top:'0',width:'100%',
-  height:(cellHeight*5)+'px',display:'flex',flexDirection:'column',
+  height:(cellHeight*30)+'px',display:'flex',flexDirection:'column',
   overflow:'visible',visibility:'visible',willChange:'transform',
   gap:'0',padding:'0',margin:'0',boxSizing:'border-box'
  });
- const pool=Array.from({length:5},()=>{
+ // 30セルを事前生成しておき、回転中に表示領域の外が空にならないようにする。
+ // 毎フレームはstripのtransformだけを更新し、セルのDOM差し替えは1コマ境界だけ。
+ const pool=Array.from({length:30},()=>{
   const cell=document.createElement('div');
   paint(cell,pickForReel(activeFreeSpin));
   Object.assign(cell.style,{
    flex:'0 0 '+cellHeight+'px',flexShrink:'0',boxSizing:'border-box',
    width:'100%',height:cellHeight+'px',minHeight:'0',
-   margin:'0',padding:'0',overflow:'hidden'
+   margin:'0',padding:'0',overflow:'hidden',
+   contain:'layout paint'
   });
   return cell;
  });
@@ -553,7 +556,7 @@ async function setFinalReel(reel,col,finalSymbols){
   speed:cellHeight/(0.115+col*0.004),resolve:finishSpin,finished};
  const tick=(now)=>{
   if(!state.lastTime)state.lastTime=now;
-  const delta=Math.min(40,now-state.lastTime);
+  const delta=Math.min(50,now-state.lastTime);
   state.lastTime=now;
   state.progress+=delta*state.speed;
   if(state.progress>=cellHeight){

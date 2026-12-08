@@ -244,6 +244,8 @@ class OwoDeposit(commands.Cog):
             "successfully gave", "successfully sent",
             "successfully transferred", "has given",
             "gave you", "gave <@", "sent you",
+            # OwO's standard completion text is: "sent 41,000 cowoncy to @user".
+            "sent ",
         )
         if any(marker in normalized for marker in failure_markers):
             return
@@ -252,10 +254,9 @@ class OwoDeposit(commands.Cog):
 
         match = AMOUNT_RE.search(text)
         mentions = [int(x) for x in MENTION_RE.findall(text)]
-        if not match or len(mentions) < 2:
+        if not match or not mentions:
             return
         amount = int(match.group(1).replace(",", ""))
-        sender, recipient = mentions[0], mentions[1]
         with db() as conn:
             with conn.cursor() as cur:
                 cur.execute("""
@@ -269,8 +270,25 @@ class OwoDeposit(commands.Cog):
                 if not req:
                     return
                 req_id, user_id, kind, requested, status = req
-                expected = (sender == int(user_id) and recipient == OWNER_ID) if kind == "deposit" else (sender == OWNER_ID and recipient == int(user_id))
+                # OwO's final "sent N cowoncy to @recipient" message normally
+                # contains only the recipient mention. In a private request
+                # channel, the pending request determines the other party.
+                if len(mentions) == 1:
+                    recipient = mentions[0]
+                    sender = int(user_id) if kind == "deposit" else OWNER_ID
+                else:
+                    sender, recipient = mentions[0], mentions[1]
+                expected = (
+                    sender == int(user_id) and recipient == OWNER_ID
+                    if kind == "deposit"
+                    else sender == OWNER_ID and recipient == int(user_id)
+                )
                 if not expected or amount != int(requested):
+                    print(
+                        f"[OWO VERIFY MISMATCH] channel={message.channel.id} "
+                        f"kind={kind} amount={amount} requested={requested} "
+                        f"mentions={mentions}"
+                    )
                     return
                 cur.execute("""
                     INSERT INTO web_owo_transactions (external_message_id,user_id,kind,amount)

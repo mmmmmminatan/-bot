@@ -132,9 +132,8 @@ button:disabled{opacity:.55;cursor:wait}
   return new Promise(resolve=>{
    if(!Array.isArray(points)||points.length<2){resolve();return}
    const {move}=visual;
-   // 1点ずつ24ms待つ方式をやめ、軌道全体を一定時間で再生する。
-   // サーバーの高密度な物理軌道を補間し、落下を約2秒に短縮する。
-   const duration=Math.min(2200,Math.max(1100,points.length*2.5));
+   // Start immediately when the server trajectory arrives; no extra idle pause.
+   const duration=Math.min(1550,Math.max(850,points.length*1.7));
    const start=performance.now(),last=points.length-1;
    function frame(now){
     const progress=Math.min(1,(now-start)/duration);

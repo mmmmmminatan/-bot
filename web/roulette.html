@@ -65,8 +65,16 @@ renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 const scene=new THREE.Scene();
 scene.background=new THREE.Color('#142b35');
 const camera=new THREE.PerspectiveCamera(35,1,.1,100);
-camera.position.set(0,9.4,10.2);
-camera.lookAt(0,.35,0);
+const CAMERA_TARGET=new THREE.Vector3(0,.35,0);
+const CAMERA_DISTANCE=13.65;
+let cameraElevation=55; // 水平線からの仰角。下向きの限界は45度
+const MIN_CAMERA_ELEVATION=45,MAX_CAMERA_ELEVATION=85;
+function updateCameraAngle(){
+  const rad=THREE.MathUtils.degToRad(cameraElevation);
+  camera.position.set(0,CAMERA_TARGET.y+Math.sin(rad)*CAMERA_DISTANCE,Math.cos(rad)*CAMERA_DISTANCE);
+  camera.lookAt(CAMERA_TARGET);
+}
+updateCameraAngle();
 
 scene.add(new THREE.HemisphereLight(0xfff0d8,0x2a120e,2.3));
 const key=new THREE.DirectionalLight(0xffe4b5,3.8);
@@ -354,6 +362,26 @@ function resize(){
   camera.updateProjectionMatrix();
   renderer.render(scene,camera);
 }
+window.addEventListener('resize',resize);
+// キャンバスを上下スワイプしてカメラの仰角を調整。上スワイプで上向き、下は45度まで。
+canvas.style.touchAction='none';
+let cameraSwipe=null;
+canvas.addEventListener('pointerdown',e=>{
+  if(e.pointerType==='mouse'&&e.button!==0)return;
+  cameraSwipe={id:e.pointerId,y:e.clientY};
+  try{canvas.setPointerCapture(e.pointerId)}catch(_){}
+});
+canvas.addEventListener('pointermove',e=>{
+  if(!cameraSwipe||cameraSwipe.id!==e.pointerId)return;
+  const dy=e.clientY-cameraSwipe.y;
+  cameraSwipe.y=e.clientY;
+  cameraElevation=THREE.MathUtils.clamp(cameraElevation-dy*.28,MIN_CAMERA_ELEVATION,MAX_CAMERA_ELEVATION);
+  updateCameraAngle();
+  renderer.render(scene,camera);
+});
+const endCameraSwipe=e=>{if(cameraSwipe&&cameraSwipe.id===e.pointerId)cameraSwipe=null};
+canvas.addEventListener('pointerup',endCameraSwipe);
+canvas.addEventListener('pointercancel',endCameraSwipe);
 window.addEventListener('resize',resize);
 resize();
 requestAnimationFrame(()=>{resize();requestAnimationFrame(resize)});

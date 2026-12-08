@@ -675,8 +675,16 @@ window.animatePhysicalRoulette=function(){
   let landedIndex=null;
   let nextWheelBumpAt=.35+Math.random()*.55;
   let lastDividerBounceAt=-1;
-  return new Promise(resolve=>{
+  return new Promise((resolve,reject)=>{
+    let settled=false;
+    const watchdog=setTimeout(()=>{
+      if(settled)return;
+      settled=true;
+      reject(new Error('ルーレットの描画が停止しました。もう一度SPINしてください。'));
+    },26000);
     function frame(now){
+      if(settled)return;
+      try{
       const dt=Math.min((now-last)/1000,1/30);
       last=now;
       const elapsed=Math.max(0,(now-start)/1000);
@@ -826,7 +834,16 @@ window.animatePhysicalRoulette=function(){
       followCamera.up.set(bx,0,bz).normalize();
         followCamera.lookAt(bx,ball.position.y,bz);
         followRenderer.render(scene,followCamera);
+        settled=true;
+        clearTimeout(watchdog);
         resolve(nums[finalIndex]);
+      }
+      }catch(error){
+        if(!settled){
+          settled=true;
+          clearTimeout(watchdog);
+          reject(error);
+        }
       }
     }
     requestAnimationFrame(frame);

@@ -97,7 +97,7 @@ function addWall(world,x,y,angle,length,thickness=.09){const body=world.createRi
 window.animatePhysicalRoulette=async function(number){
  const world=new RAPIER.World({x:0,y:0});world.timestep=1/120;
  // Outer rotating track rails and inner pocket walls are separate from the numbered rotor.
- for(let i=0;i<120;i++){const a=i*Math.PI*2/120;addWall(world,Math.cos(a)*4.34,Math.sin(a)*4.34,a+Math.PI/2,.24,.11);addWall(world,Math.cos(a)*3.72,Math.sin(a)*3.72,a+Math.PI/2,.20,.10)}
+ const trackRails=[];for(let i=0;i<120;i++){const a=i*Math.PI*2/120;for(const radius of [4.34,3.72]){const body=world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(Math.cos(a)*radius,Math.sin(a)*radius).setRotation(a+Math.PI/2));world.createCollider(RAPIER.ColliderDesc.cuboid(radius===4.34?.12:.10,.11).setFriction(.8).setRestitution(.4),body);trackRails.push({body,a,radius})}}
  const dividers=[];
  for(let i=0;i<37;i++){const a=i*Math.PI*2/37;const d=world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(Math.cos(a)*2.76,Math.sin(a)*2.76).setRotation(a));world.createCollider(RAPIER.ColliderDesc.cuboid(.045,.49).setFriction(.8).setRestitution(.62),d);dividers.push({body:d,a})}
  const startAngle=Math.random()*Math.PI*2,dir=Math.random()<.5?-1:1;

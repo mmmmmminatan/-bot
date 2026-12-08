@@ -233,11 +233,11 @@ function makeNumberBadge(text,color){
   const x=c.getContext('2d');
   x.clearRect(0,0,256,256);
   x.fillStyle=color;
-  x.font='900 142px Arial, sans-serif';
+  x.font='900 190px Arial, sans-serif';
   x.textAlign='center';
   x.textBaseline='middle';
-  x.lineWidth=14;
-  x.strokeStyle='rgba(0,0,0,0.7)';
+  x.lineWidth=18;
+  x.strokeStyle='rgba(0,0,0,0.88)';
   x.strokeText(text,128,132);
   x.fillText(text,128,132);
   const tex=new THREE.CanvasTexture(c);
@@ -294,7 +294,7 @@ for(let i=0;i<COUNT;i++){
   const label=makeNumberBadge(String(nums[i]),nums[i]===0?'#b9ffda':'#ffffff');
   label.position.set(Math.cos(mid)*2.60,getSlopeSurfaceY(2.60)+.145,Math.sin(mid)*2.60); // 数字を色帯の表面より上に表示
   label.rotation.set(-Math.PI/2,0,-mid-Math.PI/2);
-  label.scale.set(.28,.28,1);
+  label.scale.set(.36,.36,1);
   rotor.add(label);
 
   // 各ポケットを個別に区切る放射状の金属仕切り板（円周リングではない）

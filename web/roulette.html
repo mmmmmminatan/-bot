@@ -171,6 +171,8 @@ for(let i=0;i<8;i++){
 
 // 2. 回転盤（ローター：37個のポケット溝・仕切り板・鮮明な数字リング・放射状フィン・スピンドル）
 const rotor=new THREE.Group();
+const ROTOR_DROP=-0.07; // 円盤を画面上で数px下げる
+rotor.position.y=ROTOR_DROP;
 scene.add(rotor);
 cylinder(rotor,2.37,2.42,.14,darkWood,.34);
 
@@ -229,8 +231,8 @@ for(let i=0;i<COUNT;i++){
   label.scale.set(.25,.25,1);
   rotor.add(label);
 
-  const sep=new THREE.Mesh(new THREE.BoxGeometry(.022,.085,POCKET_R_OUTER-POCKET_R_INNER),chrome);
-  sep.position.set(Math.cos(a1)*POCKET_R_MID,POCKET_FLOOR_Y+.04,Math.sin(a1)*POCKET_R_MID);
+  const sep=new THREE.Mesh(new THREE.BoxGeometry(.038,.13,POCKET_R_OUTER-POCKET_R_INNER+.035),gold);
+  sep.position.set(Math.cos(a1)*POCKET_R_MID,POCKET_FLOOR_Y+.045,Math.sin(a1)*POCKET_R_MID);
   sep.rotation.y=-a1;
   sep.castShadow=true;
   rotor.add(sep);
@@ -260,7 +262,7 @@ lathe(rotor,[
 
 // 3. ボール
 const BALL_R=0.095;
-const SETTLED_Y=POCKET_FLOOR_Y+BALL_R;
+const SETTLED_Y=POCKET_FLOOR_Y+ROTOR_DROP+BALL_R;
 
 const ball=new THREE.Mesh(
   new THREE.SphereGeometry(BALL_R,32,24),
@@ -301,7 +303,7 @@ function placeBallInPocket(index,rotorRot){
   const x=Math.cos(worldAngle)*POCKET_R_MID;
   const z=Math.sin(worldAngle)*POCKET_R_MID;
   ball.position.set(x,SETTLED_Y,z);
-  ballShadow.position.set(x,POCKET_FLOOR_Y+.005,z);
+  ballShadow.position.set(x,POCKET_FLOOR_Y+ROTOR_DROP+.005,z);
 }
 placeBallInPocket(0,0);
 
@@ -407,8 +409,8 @@ window.animatePhysicalRoulette=function(number){
         bounceY*=0.88;
         const curR=Math.hypot(bx,bz);
         const surfY=curR>2.36?getSlopeSurfaceY(curR):POCKET_FLOOR_Y;
-        ball.position.set(bx,surfY+BALL_R+bounceY,bz);
-        ballShadow.position.set(bx,surfY+.005,bz);
+        ball.position.set(bx,surfY+ROTOR_DROP+BALL_R+bounceY,bz);
+        ballShadow.position.set(bx,surfY+ROTOR_DROP+.005,bz);
       }else{
         const settleT=(rawT-0.80)/0.20;
         const se=settleT*settleT*(3-2*settleT);
@@ -423,8 +425,8 @@ window.animatePhysicalRoulette=function(number){
         const surfY=curR>2.36?getSlopeSurfaceY(curR):POCKET_FLOOR_Y;
         const smallHop=Math.abs(Math.sin(settleT*Math.PI*2.5))*(1-settleT)*0.05;
 
-        ball.position.set(curX,surfY+BALL_R+smallHop,curZ);
-        ballShadow.position.set(curX,surfY+.005,curZ);
+        ball.position.set(curX,surfY+ROTOR_DROP+BALL_R+smallHop,curZ);
+        ballShadow.position.set(curX,surfY+ROTOR_DROP+.005,curZ);
       }
 
       renderer.render(scene,camera);

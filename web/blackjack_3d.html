@@ -2183,6 +2183,70 @@ section.table #chipPicker .chip-choice:nth-of-type(9){left:89%!important;top:48%
  section.table #physicalShoe{right:12px!important;top:8px!important}
 }
 </style>
+
+<style id="bj3d-stable-layout-final">
+/* Final deterministic layout overrides for the isolated 3D test table. */
+html.bj-3d-test section.table{position:relative!important;isolation:isolate!important;overflow:hidden!important}
+html.bj-3d-test section.table #physicalShoe{
+ position:absolute!important;left:auto!important;right:14px!important;top:8px!important;
+ width:clamp(132px,38vw,176px)!important;height:82px!important;
+ transform:perspective(850px) rotateX(-7deg)!important;transform-origin:top right!important;
+ z-index:30!important;pointer-events:none!important
+}
+html.bj-3d-test section.table #physicalShoe .shoe-body{transform:rotateY(-5deg) translateZ(0)!important}
+html.bj-3d-test section.table #chipPicker{
+ position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;
+ z-index:100001!important;display:none!important;background:#0008!important;
+ -webkit-backdrop-filter:blur(3px)!important;backdrop-filter:blur(3px)!important;
+ border-radius:0!important;transform:none!important
+}
+html.bj-3d-test section.table #chipPicker.open{display:block!important}
+html.bj-3d-test section.table #chipPicker .chip-picker-panel{
+ position:absolute!important;left:50%!important;right:auto!important;top:auto!important;
+ bottom:calc(env(safe-area-inset-bottom,0px) + 68px)!important;
+ width:min(calc(100vw - 24px),460px)!important;height:calc(min((100vw - 24px)/2,230px) + 132px)!important;
+ min-height:0!important;max-height:none!important;margin:0!important;padding:0!important;
+ overflow:visible!important;display:block!important;transform:translateX(-50%)!important;
+ border:1.5px solid #8b929d!important;border-bottom:0!important;
+ border-radius:50% 50% 0 0 / min((100vw - 24px)/2,230px) min((100vw - 24px)/2,230px) 0 0!important;
+ background:linear-gradient(180deg,#292d34,#20242a 55%,#15181d)!important;
+ box-shadow:0 -8px 30px #000b,inset 0 2px 0 #ffffff20!important
+}
+html.bj-3d-test section.table #chipPicker .chip-choice{
+ position:absolute!important;display:flex!important;left:50%!important;top:50%!important;
+ width:clamp(46px,13vw,58px)!important;height:clamp(46px,13vw,58px)!important;
+ min-width:0!important;max-width:none!important;min-height:0!important;max-height:none!important;
+ margin:0!important;padding:3px!important;transform:translate(-50%,-50%)!important;
+ border:2px solid var(--chip-color)!important;border-radius:50%!important;
+ background:linear-gradient(145deg,#383d45,#101318)!important;
+ box-shadow:0 3px 10px #000c,inset 0 0 0 3px #ffffff28!important;z-index:5!important
+}
+html.bj-3d-test section.table #chipPicker .chip-choice:nth-of-type(2){left:11%!important;top:48%!important}
+html.bj-3d-test section.table #chipPicker .chip-choice:nth-of-type(3){left:17%!important;top:31%!important}
+html.bj-3d-test section.table #chipPicker .chip-choice:nth-of-type(4){left:28%!important;top:19%!important}
+html.bj-3d-test section.table #chipPicker .chip-choice:nth-of-type(5){left:42%!important;top:12%!important}
+html.bj-3d-test section.table #chipPicker .chip-choice:nth-of-type(6){left:58%!important;top:12%!important}
+html.bj-3d-test section.table #chipPicker .chip-choice:nth-of-type(7){left:72%!important;top:19%!important}
+html.bj-3d-test section.table #chipPicker .chip-choice:nth-of-type(8){left:83%!important;top:31%!important}
+html.bj-3d-test section.table #chipPicker .chip-choice:nth-of-type(9){left:89%!important;top:48%!important}
+html.bj-3d-test section.table #chipPicker .chip-choice .chip-icon{width:82%!important;height:82%!important}
+html.bj-3d-test section.table #chipPicker .chip-choice span{font-size:clamp(9px,2.5vw,12px)!important;line-height:1!important;margin-top:-5px!important;white-space:nowrap!important}
+html.bj-3d-test section.table:has(#chipPicker.open) #selectedChip{
+ position:fixed!important;left:50%!important;right:auto!important;top:auto!important;
+ bottom:calc(env(safe-area-inset-bottom,0px) + 138px)!important;
+ width:112px!important;height:112px!important;min-width:112px!important;min-height:112px!important;
+ max-width:112px!important;max-height:112px!important;transform:translateX(-50%)!important;
+ z-index:100002!important
+}
+html.bj-3d-test section.table:has(#chipPicker.open) #setup.board-controls{
+ position:fixed!important;left:50%!important;right:auto!important;top:auto!important;
+ bottom:calc(env(safe-area-inset-bottom,0px) + 420px)!important;
+ transform:translateX(-50%)!important;z-index:100003!important;width:min(350px,94vw)!important
+}
+html.bj-3d-test section.table #chipPicker .chip-close{position:absolute!important;right:10px!important;top:8px!important;z-index:20!important}
+html.bj-3d-test section.table .table-actions .btn{animation:none!important;transition:none!important}
+html.bj-3d-test section.table .table-actions.choosing .btn:not(.chosen-action){display:none!important}
+</style>
 </head>
 <body class="bj-3d-test"><div class="shell"><header><div class="brand">MBOT WEB</div><div style="display:flex;gap:8px;align-items:center"><button type="button" class="bj-settings-trigger" id="bjSettingsOpen">⚙ BJ設定</button><a class="back" href="/">← ホーム</a></div></header><div class="bj-currency-row"><div class="bj-currency-picker" id="bjCurrencyPicker" aria-label="使用する通貨"><span class="bj-currency-label">CURRENCY</span><button type="button" class="bj-currency-option active" data-currency="$">$ SCORE</button><button type="button" class="bj-currency-option" data-currency="OWO">OWO</button></div></div><main><h1>♠ BLACKJACK 3D</h1><div class="sub">21を目指すカードゲーム · 共有ゲーム内スコアを使用</div>
 
@@ -2379,10 +2443,10 @@ async function leaveRoom(){
 function closeChipPicker(){const picker=$("chipPicker");if(picker.hidden||!picker.classList.contains("open")){picker.hidden=true;picker.classList.remove("open","closing");return;}picker.classList.remove("open");picker.classList.add("closing");window.setTimeout(()=>{picker.classList.remove("closing");picker.hidden=true;},320);}
 function openChipPicker(){const picker=$("chipPicker");picker.hidden=false;picker.classList.remove("closing");picker.classList.add("open");}
 function initChips(){
- const vals=tableId==="3d-test"?[5,10,100,1000,10000,100000,500000,1000000]:[5,10,25,50,100,250,500,1000];
+ const vals=[5,10,25,50,100,250,500,1000];
  const colors=["#e52b35","#f26a21","#a72ce8","#19a94b","#343a40","#287be8","#dc278f","#ed941c"];
  const label=v=>formatBetChip(v);
- $("chipPickerPanel").insertAdjacentHTML("beforeend",vals.map((v,i)=>'<button type="button" class="chip-choice" data-value="'+v+'" style="--chip-color:'+colors[i]+'">'+chipSVG()+'<span>'+label(v)+'</span></button>').join("")+'<div class="picker-selected"><span>選択中</span><strong id="pickerSelectedValue">'+label(vals[Math.min(1,vals.length-1)]||5)+'</strong></div>');
+ $("chipPickerPanel").insertAdjacentHTML("beforeend",vals.map((v,i)=>'<button type="button" class="chip-choice" data-value="'+v+'" style="--chip-color:'+colors[i]+'">'+chipSVG()+'<span>'+label(v)+'</span></button>').join("")+'<div class="picker-selected"><span>選択中</span><strong id="pickerSelectedValue">10</strong></div>');
  document.querySelectorAll(".chip-choice").forEach(b=>b.addEventListener("click",e=>{
   e.preventDefault();e.stopPropagation();selectedChip=Number(b.dataset.value);playChipReturnSound();
   document.querySelectorAll(".chip-choice").forEach(x=>x.classList.toggle("selected",x===b));
@@ -2391,10 +2455,9 @@ function initChips(){
   $("selectedChipGraphic").innerHTML=chipSVG();$("selectedChip").style.setProperty("--chip-color",colors[vals.indexOf(selectedChip)]);
   closeChipPicker();
  }));
- const defaultChip=vals[Math.min(1,vals.length-1)]||5;
- selectedChip=defaultChip;
- document.querySelector('.chip-choice[data-value="'+defaultChip+'"]')?.classList.add("selected");
- $("selectedChipValue").textContent=label(defaultChip);$("selectedChipGraphic").innerHTML=chipSVG();$("selectedChip").style.setProperty("--chip-color",colors[vals.indexOf(defaultChip)]);
+ const defaultChip=10;selectedChip=defaultChip;
+ document.querySelector('.chip-choice[data-value="10"]')?.classList.add("selected");
+ $("selectedChipValue").textContent=label(selectedChip);$("selectedChipGraphic").innerHTML=chipSVG();$("selectedChip").style.setProperty("--chip-color",colors[vals.indexOf(selectedChip)]);
  $("selectedChip").addEventListener("click",()=>{if(roomPhase!=="playing"&&!betSubmitted)openChipPicker()});
  $("chipClose").addEventListener("click",closeChipPicker);
  updateBetUI();
@@ -2550,44 +2613,41 @@ function animatePayout(amount){const from=$("betZone").getBoundingClientRect(),t
 async function collectCardsToUsedPile(){const pile=$("discardPile").getBoundingClientRect();const targetX=pile.left+pile.width/2,targetY=pile.top+pile.height/2;const cards=[...$("dealerCards").querySelectorAll(".card"),...$("playerCards").querySelectorAll(".card")];for(const card of cards){const r=card.getBoundingClientRect();const ghost=card.cloneNode(true);ghost.style.position="fixed";ghost.style.left=r.left+"px";ghost.style.top=r.top+"px";ghost.style.width=r.width+"px";ghost.style.height=r.height+"px";ghost.style.margin="0";ghost.style.zIndex="9999";ghost.style.pointerEvents="none";ghost.style.transition="transform .16s cubic-bezier(.2,.7,.25,1),opacity .16s ease";document.body.appendChild(ghost);card.style.visibility="hidden";await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));ghost.style.transform="translate("+(targetX-r.left-r.width/2)+"px,"+(targetY-r.top-r.height/2)+"px) scale(.18)";ghost.style.opacity="0.2";playCardDealSound();await new Promise(resolve=>setTimeout(resolve,170));ghost.remove();} $("dealerCards").innerHTML="";$("playerCards").innerHTML="";}function dealerShownTotal(cards){let total=0,aces=0;for(const card of cards||[]){const rank=card?.rank;let v=rank==="A"?11:["K","Q","J"].includes(rank)?10:Number(rank)||0;total+=v;if(rank==="A")aces++;}while(total>21&&aces>0){total-=10;aces--;}return total}function handDealEnabled(){try{return localStorage.getItem("bj_hand_deal")!=="off"}catch(e){return true}}async function animateHandDeal(targetId,c,back){
  playCardDealSound();if(!handDealEnabled())return;
  const shoe=$("physicalShoe"),target=$(targetId);
- const sr=shoe.getBoundingClientRect(),tr=target.getBoundingClientRect();
+ const slot=shoe.querySelector(".shoe-slot")||shoe;
+ const sr=slot.getBoundingClientRect(),tr=target.getBoundingClientRect();
  const index=target.querySelectorAll(".card").length;
- const sample=document.querySelector("section.table .card");
- const cs=sample?getComputedStyle(sample):null;
- const w=cs?parseFloat(cs.width):63,h=cs?parseFloat(cs.height):94.5;
+ const probe=document.createElement("div");probe.className="card";probe.style.visibility="hidden";probe.style.position="absolute";target.appendChild(probe);
+ const cs=getComputedStyle(probe),w=parseFloat(cs.width)||56,h=parseFloat(cs.height)||84;probe.remove();
  const ghost=document.createElement("div");ghost.innerHTML=cardHTML(null,true);
  const card=ghost.firstElementChild;
  Object.assign(card.style,{position:"fixed",left:"0px",top:"0px",width:w+"px",height:h+"px",margin:"0",zIndex:"99999",pointerEvents:"none",willChange:"transform,opacity",transformOrigin:"50% 50%"});
- const sx=sr.left+sr.width*.10-w*.5,sy=sr.top+sr.height*.68-h*.5;
+ const sx=sr.left+sr.width*.55-w*.5,sy=sr.top+sr.height*.5-h*.5;
  const step=targetId==="playerCards"?Math.max(20,w*.34):Math.max(30,w*.48);
  const ex=tr.left+tr.width*.5+index*step-w*.5,ey=tr.top+tr.height*.5-h*.5;
  card.style.left=sx+"px";card.style.top=sy+"px";document.body.appendChild(card);
  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
- /* Lightweight rigid-card flight solver: integrate linear velocity, gravity and angular velocity per frame. */
- const duration=.62,g=1050,dx=ex-sx,dy=ey-sy;
+ /* Frame-integrated card flight: gravity, angular momentum, air damping and a soft landing. */
+ const duration=.58,g=1250,dx=ex-sx,dy=ey-sy;
  const vx=dx/duration,vy=(dy-.5*g*duration*duration)/duration;
- const start=performance.now(),spin=targetId==="playerCards"?-0.20:0.16;
+ const start=performance.now(),spin=(targetId==="playerCards"?-1:1)*2.2;
  await new Promise(resolve=>{
   const tick=now=>{
    const t=Math.min(1,(now-start)/1000/duration),time=t*duration;
    const x=vx*time,y=vy*time+.5*g*time*time;
-   const z=Math.sin(Math.PI*t)*30;
-   const damp=Math.pow(1-t,1.5);
-   const rx=(back?54:42)*damp,ry=(back?-18:18)*damp;
-   const rz=spin*180/Math.PI*damp;
-   card.style.transform="translate3d("+(x)+"px,"+(y)+"px,"+z+"px) rotateX("+rx+"deg) rotateY("+ry+"deg) rotateZ("+rz+"deg)";
-   card.style.opacity=String(1-.12*t);
+   const lift=Math.sin(Math.PI*t)*18;
+   const damping=Math.pow(1-t,1.7);
+   const rx=(back?42:30)*damping,ry=(back?-14:14)*damping,rz=spin*57.2958*time*damping;
+   card.style.transform="translate3d("+x+"px,"+(y-lift)+"px,"+(Math.sin(Math.PI*t)*22)+"px) rotateX("+rx+"deg) rotateY("+ry+"deg) rotateZ("+rz+"deg)";
+   card.style.opacity=String(1-.08*t);
    if(t<1)requestAnimationFrame(tick);else resolve();
-  };
-  requestAnimationFrame(tick);
+  };requestAnimationFrame(tick);
  });
  if(!back){
   card.innerHTML=cardHTML(c,false).replace(/^<div class="card[^"]*">/,"").replace(/<\/div>$/,"");
   card.className="card "+(["♥","♦"].includes(c.suit)?"red ":"")+(c.rank==="10"?"ten":"");
  }else card.className="card back";
  card.style.transform="translate3d("+dx+"px,"+dy+"px,0) rotateX(0deg) rotateY(0deg) rotateZ(0deg)";
- await new Promise(resolve=>setTimeout(resolve,80));
- card.remove();
+ await new Promise(resolve=>setTimeout(resolve,65));card.remove();
 }
 function appendDealtCard(hand,c,back){
  const target=$(hand==="dealer"?"dealerCards":"playerCards");

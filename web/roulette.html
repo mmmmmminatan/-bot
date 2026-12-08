@@ -270,7 +270,7 @@ const numberEdgeSilver=new THREE.MeshStandardMaterial({color:0xbfc8cd,metalness:
 for(const radius of [NUMBER_BAND_INNER,NUMBER_BAND_OUTER]){
   const edge=new THREE.Mesh(new THREE.TorusGeometry(radius,.022,8,192),numberEdgeSilver);
   edge.rotation.x=Math.PI/2;
-  edge.position.y=NUMBER_BAND_TOP_Y+.025;
+  edge.position.y=NUMBER_BAND_TOP_Y-.022; // 銀色レールの最上面を数字帯の表面と同じ高さにしてボールの引っ掛かりを防ぐ
   edge.castShadow=true;
   edge.receiveShadow=true;
   rotor.add(edge);

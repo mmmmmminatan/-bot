@@ -538,7 +538,7 @@ window.animatePhysicalRoulette=function(){
   // 発射パワーは毎回独立した乱数で決定（一定値への固定・結果に応じた調整なし）
   const powerSeed=new Uint32Array(1);
   crypto.getRandomValues(powerSeed);
-  const initSpeed=(18+(powerSeed[0]/4294967296)*16)/3;
+  const initSpeed=18+(powerSeed[0]/4294967296)*16;
   let vx=-Math.sin(initAngle)*initSpeed*ballDir;
   let vz=Math.cos(initAngle)*initSpeed*ballDir;
   let bounceY=0;
@@ -566,11 +566,11 @@ window.animatePhysicalRoulette=function(){
           // smoothstepで重力と空気抵抗を徐々に強める。
           const decelT=Math.max(0,Math.min(1,(rawT-.08)/.82));
           const smoothDecel=decelT*decelT*(3-2*decelT);
-          const slopeGravity=(.45+(4.8-.45)*smoothDecel)/9;
+          const slopeGravity=.45+(4.8-.45)*smoothDecel;
           vx-=nx*slopeGravity*sdt;vz-=nz*slopeGravity*sdt;
           const endEase=Math.max(0,Math.min(1,(rawT-.76)/.24));
           const endSmooth=endEase*endEase*(3-2*endEase);
-          const dragRate=(.18+(.82-.18)*smoothDecel)/3+endSmooth*2.4;
+          const dragRate=(.18+(.82-.18)*smoothDecel)+endSmooth*2.4;
           const dragFactor=Math.exp(-dragRate*sdt);
           vx*=dragFactor;vz*=dragFactor;
           bx+=vx*sdt;bz+=vz*sdt;
@@ -597,7 +597,7 @@ window.animatePhysicalRoulette=function(){
           // 銀色の受け皿に乗っている間は、不定期に小さなコロンという跳ねを加える。
           if(dividerRadius<POCKET_R_OUTER*CENTER_WHEEL_SCALE-.08&&dividerRadius>POCKET_R_INNER*CENTER_WHEEL_SCALE+.08&&rawT>=nextWheelBumpAt){
             const a=Math.random()*Math.PI*2;
-            const kick=(.12+Math.random()*.20)/3;
+            const kick=.12+Math.random()*.20;
             vx+=Math.cos(a)*kick;vz+=Math.sin(a)*kick;
             bounceY=Math.max(bounceY,.035+Math.random()*.045);
             nextWheelBumpAt=rawT+.28+Math.random()*.9;

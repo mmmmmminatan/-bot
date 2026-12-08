@@ -68,10 +68,13 @@ const camera=new THREE.PerspectiveCamera(35,1,.1,100);
 const CAMERA_TARGET=new THREE.Vector3(0,.35,0);
 const CAMERA_DISTANCE=13.65;
 let cameraElevation=55; // 水平線からの仰角。下向きの限界は45度
+let cameraAzimuth=0; // 左右スワイプで視点を回す角度
 const MIN_CAMERA_ELEVATION=45,MAX_CAMERA_ELEVATION=85;
 function updateCameraAngle(){
   const rad=THREE.MathUtils.degToRad(cameraElevation);
-  camera.position.set(0,CAMERA_TARGET.y+Math.sin(rad)*CAMERA_DISTANCE,Math.cos(rad)*CAMERA_DISTANCE);
+  const az=THREE.MathUtils.degToRad(cameraAzimuth);
+  const horizontal=Math.cos(rad)*CAMERA_DISTANCE;
+  camera.position.set(Math.sin(az)*horizontal,CAMERA_TARGET.y+Math.sin(rad)*CAMERA_DISTANCE,Math.cos(az)*horizontal);
   camera.lookAt(CAMERA_TARGET);
 }
 updateCameraAngle();
@@ -368,13 +371,15 @@ canvas.style.touchAction='none';
 let cameraSwipe=null;
 canvas.addEventListener('pointerdown',e=>{
   if(e.pointerType==='mouse'&&e.button!==0)return;
-  cameraSwipe={id:e.pointerId,y:e.clientY};
+  cameraSwipe={id:e.pointerId,x:e.clientX,y:e.clientY};
   try{canvas.setPointerCapture(e.pointerId)}catch(_){}
 });
 canvas.addEventListener('pointermove',e=>{
   if(!cameraSwipe||cameraSwipe.id!==e.pointerId)return;
-  const dy=e.clientY-cameraSwipe.y;
-  cameraSwipe.y=e.clientY;
+  const dx=e.clientX-cameraSwipe.x,dy=e.clientY-cameraSwipe.y;
+  cameraSwipe.x=e.clientX;cameraSwipe.y=e.clientY;
+  // 右スワイプで右、左スワイプで左へ視点を回す。上下操作は従来どおり。
+  cameraAzimuth=THREE.MathUtils.euclideanModulo(cameraAzimuth+dx*.28+180,360)-180;
   cameraElevation=THREE.MathUtils.clamp(cameraElevation-dy*.28,MIN_CAMERA_ELEVATION,MAX_CAMERA_ELEVATION);
   updateCameraAngle();
   renderer.render(scene,camera);

@@ -46,8 +46,7 @@ document.querySelectorAll('.chip').forEach(btn=>btn.addEventListener('click',()=
 $('undo').addEventListener('click',()=>{if(!busy){bets.pop();renderBets()}});$('clear').addEventListener('click',()=>{if(!busy){bets=[];renderBets()}});
 async function init(){try{const r=await fetch('/api/me',{credentials:'same-origin'}),d=await r.json();if(!d.authenticated){location.href='/login';return}if(d.error)throw Error('balance');balance=Number(d.balance);csrf=d.csrf_token;language=d.language||'en';$('languageSelect').value=language;applyLanguage();$('balance').textContent=currency+' '+balance.toLocaleString(language==='ja'?'ja-JP':'en-US')}catch(e){$('balance').textContent=L[language].error}}init();
 $('languageSelect').addEventListener('change',async()=>{const next=$('languageSelect').value;try{const r=await fetch('/api/preferences/language',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':csrf},body:JSON.stringify({language:next})});if(!r.ok)throw Error();language=next;applyLanguage();renderBets()}catch(e){$('languageSelect').value=language}});
-$('spin').addEventListener('pointerup',async(event)=>{
- event.preventDefault();
+$('spin').addEventListener('click',async()=>{
  if(busy)return;
  if(!bets.length){$('result').textContent=L[language].need;return}
  const spinBets=bets.map(b=>({...b}));

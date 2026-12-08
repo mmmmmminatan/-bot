@@ -335,20 +335,20 @@ def number_emoji(value):
 def money(amount):
     amount = int(amount)
     if amount < 0:
-        return f"-${abs(amount):,}"
-    return f"${amount:,}"
+        return f"-MTC {abs(amount):,}"
+    return f"MTC {amount:,}"
 
 def money_change(amount):
     amount = int(amount)
     if amount > 0:
-        return f"+${amount:,}"
+        return f"+MTC {amount:,}"
     if amount < 0:
-        return f"-${abs(amount):,}"
-    return "±$0"
+        return f"-MTC {abs(amount):,}"
+    return "±MTC 0"
 
 def parse_money_text(value):
     value = str(value).strip()
-    value = value.replace("$", "").replace(",", "").replace(" ", "")
+    value = value.replace("MTC", "").replace("$", "").replace(",", "").replace(" ", "")
     if value.startswith("＋"):
         value = "+" + value[1:]
     return int(value)
@@ -3382,7 +3382,7 @@ async def execute_slot(ctx, base_bet, line_choice, interaction=None):
 
     # 1ラインあたりの賭け金上限は$30（ライン数に応じた合計額は許可）
     if base_bet > 30:
-        msg = "スロットの最高賭け金は1ラインあたり **$30** だよ。"
+        msg = "スロットの最高賭け金は1ラインあたり **30 MTC** だよ。"
         if interaction:
             await interaction.response.send_message(msg, ephemeral=True)
         else:
@@ -9350,15 +9350,15 @@ active_blackjack_users = set()
 # ==========================================
 
 def bj_money(amount):
-    return f"${amount:,}"
+    return f"MTC {amount:,}"
 
 
 def bj_money_change(amount):
     if amount > 0:
-        return f"+${amount:,}"
+        return f"+MTC {amount:,}"
     elif amount < 0:
-        return f"-${abs(amount):,}"
-    return "±$0"
+        return f"-MTC {abs(amount):,}"
+    return "±MTC 0"
 
 
 # ==========================================
@@ -11628,9 +11628,9 @@ class HighLowView(discord.ui.LayoutView):
 
     if self.finished:
       title_text = f"### {self.end_status}"
-      won_value = f"+{self.final_profit:,}$" if self.final_profit > 0 else "0$"
+      won_value = f"+MTC {self.final_profit:,}" if self.final_profit > 0 else "0 MTC"
       desc_text = (
-          f"**Bet** : **{self.bet:,}$**\n"
+          f"**Bet** : **{self.bet:,} MTC**\n"
           f"**Won** : **{won_value}**"
       )
       if self.end_status != "Cash out":
@@ -11644,8 +11644,8 @@ class HighLowView(discord.ui.LayoutView):
       title_text = "### HIGH&LOW"
       desc_text = (
           f"**Combo** : **{self.streak}**\n"
-          f"**Bet** : **{self.bet:,}$**\n"
-          f"**Won** : **{int(self.current_prize):,}$**\n\n"
+          f"**Bet** : **{self.bet:,} MTC**\n"
+          f"**Won** : **{int(self.current_prize):,} MTC**\n\n"
           f"**Odds**\n"
           f"HIGH : **{high_odds}x**\n"
           f"LOW : **{low_odds}x**\n"

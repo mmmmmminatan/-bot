@@ -8574,7 +8574,7 @@ def _simulate_plinko_2d(rows=16):
 
 def _plinko_multipliers(rows=16):
     """Interpolate the existing symmetric multiplier curve for rows + 1 pockets."""
-    base = [16, 9, 2, 1.4, 1.4, 1.2, 1.1, 1, 0.5, 1, 1.1, 1.2, 1.4, 1.4, 2, 9, 16]
+    base = [16, 9, 4, 2, 1.5, 1.2, 1, 0.75, 0.5, 0.75, 1, 1.2, 1.5, 2, 4, 9, 16]
     count = max(8, min(24, int(rows))) + 1
     values = []
     for index in range(count):

@@ -1668,11 +1668,12 @@ def send_web_coin_log_sync(user, game, event, change, before, after, details="",
 
         if is_win:
             win_emoji = "<:owo:416043450337853441>" if currency == "OWO" else "<:emoji_38:1579605247867752558>"
-            win_description = (
-                f"{change:,} OwO"
-                if currency == "OWO"
-                else f"**{game}**　+{change:,}{win_emoji}"
-            )
+            if currency == "OWO" and str(game).strip().upper() == "BLACKJACK":
+                win_description = f"**BLACKJACK**　{win_emoji} +{change:,}owo"
+            elif currency == "OWO":
+                win_description = f"{win_emoji} +{change:,}owo"
+            else:
+                win_description = f"**{game}**　+{change:,}{win_emoji}"
             payload_data = {
                 "embeds": [{
                     "description": win_description,

@@ -643,21 +643,26 @@ window.animatePhysicalRoulette=function(){
               }
             }
           }
-          // 銀色ポケット枠の内外リムにも物理的な当たり判定を付ける。
-          // めり込みを戻して法線方向の速度を反射させ、枠をすり抜けないようにする。
+          // 銀色ポケット枠の内外リムは「枠を横切った瞬間」を検出して衝突させる。
+          // 外リムは外側から内側へ、内リムは内側から外側へ抜けようとした時に反射。
           newR=Math.hypot(bx,bz);
           const outerFrameR=POCKET_R_OUTER*CENTER_WHEEL_SCALE+BALL_R*.48;
           const innerFrameR=POCKET_R_INNER*CENTER_WHEEL_SCALE-BALL_R*.48;
-          if(newR>outerFrameR){
+          const frameCrossedOuter=previousR>outerFrameR && newR<=outerFrameR;
+          const frameCrossedInner=previousR<innerFrameR && newR>=innerFrameR;
+          if(frameCrossedOuter || frameCrossedInner){
             const nx=bx/Math.max(.001,newR),nz=bz/Math.max(.001,newR);
-            bx=nx*outerFrameR;bz=nz*outerFrameR;
+            const hitR=frameCrossedOuter?outerFrameR:innerFrameR;
+            bx=nx*hitR;bz=nz*hitR;
             const vn=vx*nx+vz*nz;
-            if(vn>0){vx-=1.65*vn*nx;vz-=1.65*vn*nz;vx*=.985;vz*=.985}
-          }else if(newR<innerFrameR){
-            const nx=bx/Math.max(.001,newR),nz=bz/Math.max(.001,newR);
-            bx=nx*innerFrameR;bz=nz*innerFrameR;
-            const vn=vx*nx+vz*nz;
-            if(vn<0){vx-=1.65*vn*nx;vz-=1.65*vn*nz;vx*=.985;vz*=.985}
+            // 外リムでは inward(vn<0)、内リムでは outward(vn>0) が衝突方向。
+            const approaching=frameCrossedOuter?vn<0:vn>0;
+            if(approaching){
+              const impulse=1.75*vn;
+              vx-=impulse*nx;vz-=impulse*nz;
+              vx*=.94;vz*=.94;
+              bounceY=Math.max(bounceY,.075);
+            }
           }
         }
         bounceY*=.88;

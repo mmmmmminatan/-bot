@@ -6636,8 +6636,8 @@ def web_treasure_hunt_page():
 HL_WEB_SUITS = ["♠", "♣", "♦", "♥"]
 
 def web_hl_deck():
+    # Web HIGH & LOW uses a standard 52-card deck without jokers.
     cards=[{"suit":s,"value":v} for s in HL_WEB_SUITS for v in range(1,14)]
-    cards.extend([{"suit":"JOKER","value":0},{"suit":"JOKER","value":0}])
     random.shuffle(cards)
     return cards
 

@@ -85,9 +85,11 @@ def ensure_presence_table():
                     visitor_id TEXT PRIMARY KEY, user_id TEXT, username TEXT,
                     display_name TEXT NOT NULL, avatar TEXT,
                     authenticated BOOLEAN NOT NULL DEFAULT FALSE,
-                    last_seen TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                    last_seen TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                    game_name TEXT NOT NULL DEFAULT 'ホーム'
                 )
             """)
+            cursor.execute("ALTER TABLE web_presence ADD COLUMN IF NOT EXISTS game_name TEXT NOT NULL DEFAULT 'ホーム'")
         connection.commit()
 
 def is_owner():
@@ -578,15 +580,16 @@ def api_presence():
                           user.get("avatar")))
                     cursor.execute("""
                         INSERT INTO web_presence
-                            (visitor_id, user_id, username, display_name, avatar, authenticated, last_seen)
-                        VALUES (%s, %s, %s, %s, %s, TRUE, NOW())
+                            (visitor_id, user_id, username, display_name, avatar, authenticated, last_seen, game_name)
+                        VALUES (%s, %s, %s, %s, %s, TRUE, NOW(), %s)
                         ON CONFLICT (visitor_id) DO UPDATE SET
                             user_id = EXCLUDED.user_id, username = EXCLUDED.username,
                             display_name = EXCLUDED.display_name, avatar = EXCLUDED.avatar,
-                            authenticated = TRUE, last_seen = NOW()
+                            authenticated = TRUE, last_seen = NOW(),
+                            game_name = EXCLUDED.game_name
                     """, (visitor_id, user["id"], user.get("username"),
                           user.get("display_name") or user.get("username") or "Discord User",
-                          user.get("avatar")))
+                          user.get("avatar"), str(request.json.get("game") or "ホーム")[:40]))
                 cursor.execute("""
                     SELECT COUNT(*) FROM web_presence
                     WHERE authenticated = TRUE
@@ -610,14 +613,14 @@ def api_presence_users():
         with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
             with connection.cursor() as cursor:
                 cursor.execute("""
-                    SELECT display_name, username, avatar, authenticated
+                    SELECT display_name, username, avatar, authenticated, game_name
                     FROM web_presence
                     WHERE authenticated = TRUE
                       AND last_seen >= NOW() - (%s * INTERVAL '1 second')
                     ORDER BY last_seen DESC
                 """, (PRESENCE_ACTIVE_SECONDS,))
                 rows = cursor.fetchall()
-        users = [{"display_name": r[0], "username": r[1], "avatar": r[2], "authenticated": bool(r[3])} for r in rows]
+        users = [{"display_name": r[0], "username": r[1], "avatar": r[2], "authenticated": bool(r[3]), "game": r[4] or "ホーム"} for r in rows]
         return jsonify({"online": len(users), "users": users})
     except Exception:
         app.logger.exception("Could not read online users")

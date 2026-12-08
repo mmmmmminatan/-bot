@@ -222,6 +222,18 @@ function getBallSupportY(r){
   const bandOuter=NUMBER_BAND_OUTER*CENTER_WHEEL_SCALE;
   const pocketOuter=POCKET_R_OUTER*CENTER_WHEEL_SCALE;
   const hubEdge=POCKET_R_INNER*CENTER_WHEEL_SCALE;
+  // 数字帯の内外周は銀色の縁へ滑らかにつなぎ、段差でボールが引っ掛からないようにする。
+  const edgeBlend=.085;
+  if(r>=bandInner-edgeBlend && r<bandInner+edgeBlend){
+    const t=Math.max(0,Math.min(1,(r-(bandInner-edgeBlend))/(edgeBlend*2)));
+    const smooth=t*t*(3-2*t);
+    return getSilverHubSurfaceY(Math.min(1.67,r/CENTER_WHEEL_SCALE))*(1-smooth)+(NUMBER_BAND_TOP_Y+ROTOR_DROP)*smooth;
+  }
+  if(r>bandOuter-edgeBlend && r<=bandOuter+edgeBlend){
+    const t=Math.max(0,Math.min(1,(r-(bandOuter-edgeBlend))/(edgeBlend*2)));
+    const smooth=t*t*(3-2*t);
+    return (NUMBER_BAND_TOP_Y+ROTOR_DROP)*(1-smooth)+getSlopeSurfaceY(r)*smooth;
+  }
   if(r>=bandInner && r<=bandOuter) return NUMBER_BAND_TOP_Y+ROTOR_DROP; // 赤黒緑の数字帯の上面
   if(r>=hubEdge && r<pocketOuter) return (POCKET_FLOOR_Y-.095)+ROTOR_DROP; // 銀色ポケットの上面
   if(r<hubEdge) return getSilverHubSurfaceY(r/CENTER_WHEEL_SCALE)+ROTOR_DROP;
@@ -270,7 +282,7 @@ const numberEdgeSilver=new THREE.MeshStandardMaterial({color:0xbfc8cd,metalness:
 for(const radius of [NUMBER_BAND_INNER,NUMBER_BAND_OUTER]){
   const edge=new THREE.Mesh(new THREE.TorusGeometry(radius,.022,8,192),numberEdgeSilver);
   edge.rotation.x=Math.PI/2;
-  edge.position.y=NUMBER_BAND_TOP_Y-.022; // 銀色レールの最上面を数字帯の表面と同じ高さにしてボールの引っ掛かりを防ぐ
+  edge.position.y=NUMBER_BAND_TOP_Y-.040; // 銀色レールを数字面より低く埋め込み、下側の角にボールが掛からないようにする
   edge.castShadow=true;
   edge.receiveShadow=true;
   rotor.add(edge);
@@ -610,18 +622,28 @@ window.animatePhysicalRoulette=function(){
           const nearestDivider=Math.round(wheelLocalAngle/pocketStep)*pocketStep;
           const angleGap=Math.atan2(Math.sin(wheelLocalAngle-nearestDivider),Math.cos(wheelLocalAngle-nearestDivider));
           const dividerRadius=Math.hypot(bx,bz);
-          const dividerTouch=dividerRadius>POCKET_R_INNER*CENTER_WHEEL_SCALE+.06&&dividerRadius<POCKET_R_OUTER*CENTER_WHEEL_SCALE-.04&&Math.abs(angleGap)*dividerRadius<BALL_R+.025;
-          if(dividerTouch&&rawT-lastDividerBounceAt>.16){
-            const tx=-Math.sin(nearestDivider-Math.PI/2),tz=Math.cos(nearestDivider-Math.PI/2);
-            const side=Math.sign(vx*tx+vz*tz)||1;
-            const normalX=tx*side,normalZ=tz*side;
-            const toward=vx*normalX+vz*normalZ;
+          const dividerInner=POCKET_R_INNER*CENTER_WHEEL_SCALE+.045;
+          const dividerOuter=POCKET_R_OUTER*CENTER_WHEEL_SCALE-.035;
+          const dividerHalfWidth=BALL_R+.035;
+          const dividerTouch=dividerRadius>dividerInner&&dividerRadius<dividerOuter&&Math.abs(angleGap)*dividerRadius<dividerHalfWidth;
+          // 各ポケットの仕切り板を連続した物理壁として扱う。侵入したフレームでも必ず境界外へ押し戻す。
+          if(dividerTouch){
+            const side=Math.sign(angleGap)||Math.sign(vx*Math.cos(nearestDivider)-vz*Math.sin(nearestDivider))||1;
+            const safeGap=Math.asin(Math.min(.95,dividerHalfWidth/Math.max(.01,dividerRadius)));
+            const correctedLocal=nearestDivider+side*safeGap;
+            const correctedWorld=correctedLocal-currentRotorRot-Math.PI/2;
+            const correctedR=dividerRadius;
+            bx=Math.cos(correctedWorld)*correctedR;
+            bz=Math.sin(correctedWorld)*correctedR;
+            const tangentX=-Math.sin(nearestDivider-Math.PI/2)*side;
+            const tangentZ=Math.cos(nearestDivider-Math.PI/2)*side;
+            const toward=vx*tangentX+vz*tangentZ;
             if(toward<0){
-              vx-=1.18*toward*normalX;vz-=1.18*toward*normalZ;
-              vx*=.985;vz*=.985;
-              bounceY=Math.max(bounceY,.045+Math.random()*.025);
-              lastDividerBounceAt=rawT;
+              vx-=1.35*toward*tangentX;vz-=1.35*toward*tangentZ;
+              vx*=.97;vz*=.97;
+              bounceY=Math.max(bounceY,.035);
             }
+            if(rawT-lastDividerBounceAt>.08)lastDividerBounceAt=rawT;
           }
           // 銀色の受け皿に乗っている間は、不定期に小さなコロンという跳ねを加える。
           if(dividerRadius<POCKET_R_OUTER*CENTER_WHEEL_SCALE-.08&&dividerRadius>POCKET_R_INNER*CENTER_WHEEL_SCALE+.08&&rawT>=nextWheelBumpAt){

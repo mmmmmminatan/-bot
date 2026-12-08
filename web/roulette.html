@@ -77,7 +77,7 @@ function draw(angle,ballX,ballY,number,showResult){
  const bg=ctx.createRadialGradient(bx-6,by-7,2,bx,by,18);bg.addColorStop(0,'#fff');bg.addColorStop(.5,'#f4f4ed');bg.addColorStop(1,'#92969a');ctx.beginPath();ctx.arc(bx,by,17,0,Math.PI*2);ctx.fillStyle=bg;ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.stroke();ctx.restore();
  if(showResult){ctx.fillStyle='#fff';ctx.font='bold 30px Arial';ctx.textAlign='center';ctx.fillText('RESULT  '+number,W/2,H*.94);}
 }
-function addWall(world,body,x,y,angle,length,thickness=.09){const desc=RAPIER.ColliderDesc.cuboid(length/2,thickness).setFriction(.8).setRestitution(.38);world.createCollider(desc,body);body.setTranslation({x,y},true);body.setRotation(angle,true);}
+function addWall(world,x,y,angle,length,thickness=.09){const body=world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(x,y).setRotation(angle));world.createCollider(RAPIER.ColliderDesc.cuboid(length/2,thickness).setFriction(.8).setRestitution(.38),body);}
 window.animatePhysicalRoulette=async function(number){
  if(raf)cancelAnimationFrame(raf);size();
  const target=nums.indexOf(number),slotAngle=-Math.PI/2+target*Math.PI*2/37;
@@ -85,7 +85,7 @@ window.animatePhysicalRoulette=async function(number){
  const outer=world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
  const inner=world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
  // Segmented circular rails; the ball is free to collide and rebound between them.
- for(let i=0;i<96;i++){const a=i*Math.PI*2/96;addWall(world,outer,Math.cos(a)*3.18,Math.sin(a)*3.18,a+Math.PI/2,.23,.10);addWall(world,inner,Math.cos(a)*2.28,Math.sin(a)*2.28,a+Math.PI/2,.18,.10);}
+ for(let i=0;i<96;i++){const a=i*Math.PI*2/96;addWall(world,Math.cos(a)*3.18,Math.sin(a)*3.18,a+Math.PI/2,.23,.10);addWall(world,Math.cos(a)*2.28,Math.sin(a)*2.28,a+Math.PI/2,.18,.10);}
  // Rotating pocket deflectors are kinematic rigid bodies and collide with the ball.
  const wheel=world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased());
  const dividers=[];

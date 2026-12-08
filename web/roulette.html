@@ -119,8 +119,9 @@ const POCKETS=[
   ['36','red'],['24','black'],['3','red'],['15','black'],['34','red'],['22','black'],['5','red'],
   ['17','black'],['32','red'],['20','black'],['7','red'],['11','black'],['30','red'],['26','black'],
   ['9','red'],['28','black']
-].map(([num,color])=>({num:Number(num),color}));
+].map(([num])=>{const n=Number(num);return {num:n,color:n===0?'green':ROULETTE_RED_NUMBERS.has(n)?'red':'black'};});
 
+const ROULETTE_RED_NUMBERS=new Set([1,3,5,7,9,12,14,16,18,19,21,23,25,27,30,32,34,36]);
 const COUNT=37;
 const STEP=Math.PI*2/COUNT;
 const nums=POCKETS.map(p=>p.num);

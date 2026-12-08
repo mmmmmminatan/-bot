@@ -383,7 +383,7 @@ metalStroke(swoosh,18);
 const mrTexture=new THREE.CanvasTexture(mrCanvas);
 mrTexture.colorSpace=THREE.SRGBColorSpace;
 const mrEngraving=new THREE.Mesh(
-  new THREE.CircleGeometry(.91,128),
+  new THREE.CircleGeometry(1.32,128),
   new THREE.MeshPhysicalMaterial({
     color:0xc5cdd2,map:mrTexture,transparent:true,metalness:.72,roughness:.48,
     clearcoat:.12,clearcoatRoughness:.7,depthWrite:false
@@ -408,20 +408,20 @@ for(let i=0;i<37;i++){
 const spindle=new THREE.Group();
 rotor.add(spindle);
 // 中央の縦軸
-const spindleShaft=cylinder(spindle,.135,.19,.92,chrome,1.48,64);
-spindleShaft.position.y=1.49;
+const spindleShaft=cylinder(spindle,.135,.19,1.12,chrome,1.58,64);
+spindleShaft.position.y=1.58;
 // 十字の横棒（円柱）。X方向とZ方向に交差させて四方向へ伸ばす
-const crossBarX=cylinder(spindle,.075,.075,1.42,chrome,1.76,48);
+const crossBarX=cylinder(spindle,.075,.075,1.9,chrome,1.76,48);
 crossBarX.rotation.z=Math.PI/2;
 const crossBarZ=cylinder(spindle,.075,.075,1.42,chrome,1.76,48);
 crossBarZ.rotation.x=Math.PI/2;
 // 棒の先端を丸くして金属パーツらしく仕上げる
 for(const axis of [-1,1]){
   const capX=new THREE.Mesh(new THREE.SphereGeometry(.076,24,16),chrome);
-  capX.position.set(axis*.71,1.76,0);
+  capX.position.set(axis*.95,1.76,0);
   capX.castShadow=true;spindle.add(capX);
   const capZ=new THREE.Mesh(new THREE.SphereGeometry(.076,24,16),chrome);
-  capZ.position.set(0,1.76,axis*.71);
+  capZ.position.set(0,1.76,axis*.95);
   capZ.castShadow=true;spindle.add(capZ);
 }
 // 縦軸の先端キャップ

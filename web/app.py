@@ -167,6 +167,16 @@ def read_balance(discord_user_id):
         return 0
 
 
+@app.get("/global-header.js")
+def global_header_js():
+    return send_from_directory(BASE_DIR, "global-header.js", mimetype="application/javascript")
+
+
+@app.get("/global-header.css")
+def global_header_css():
+    return send_from_directory(BASE_DIR, "global-header.css", mimetype="text/css")
+
+
 @app.get("/")
 def home():
     return send_from_directory(BASE_DIR, "index.html")

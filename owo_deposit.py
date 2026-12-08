@@ -193,6 +193,38 @@ class OwoDeposit(commands.Cog):
 
     @commands.Cog.listener()
     async def on_message(self, message: discord.Message):
+        await self.process_owo_message(message)
+
+    async def recover_pending(self):
+        """Re-check recent OwO Bot confirmations in pending request channels after restart."""
+        ensure_tables()
+        with db() as conn:
+            with conn.cursor() as cur:
+                cur.execute("""
+                    SELECT guild_id, channel_id
+                    FROM web_owo_requests
+                    WHERE status='pending'
+                    ORDER BY id ASC
+                """)
+                pending = cur.fetchall()
+        for guild_id, channel_id in pending:
+            guild = self.bot.get_guild(int(guild_id))
+            if guild is None:
+                continue
+            channel = guild.get_channel(int(channel_id))
+            if channel is None:
+                try:
+                    channel = await self.bot.fetch_channel(int(channel_id))
+                except (discord.NotFound, discord.Forbidden, discord.HTTPException):
+                    continue
+            try:
+                async for old_message in channel.history(limit=100, oldest_first=True):
+                    if old_message.author.id == OWO_BOT_ID:
+                        await self.process_owo_message(old_message)
+            except (discord.Forbidden, discord.HTTPException, AttributeError):
+                continue
+
+    async def process_owo_message(self, message: discord.Message):
         if message.author.id != OWO_BOT_ID or not message.guild:
             return
         ensure_tables()
@@ -312,6 +344,8 @@ class OwoDeposit(commands.Cog):
 
 async def setup(bot):
     ensure_tables()
-    await bot.add_cog(OwoDeposit(bot))
+    cog = OwoDeposit(bot)
+    await bot.add_cog(cog)
+    await cog.recover_pending()
     bot.add_view(OwoPanel())
     bot.add_view(BankerDeleteView())

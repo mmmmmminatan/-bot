@@ -1968,25 +1968,7 @@ body .table #actions.table-actions.choosing .btn.other-action{display:none!impor
 body .table #actions.table-actions.choosing .btn.chosen-action{position:fixed!important;left:var(--unused-center-x,50vw)!important;top:var(--unused-center-y,50vh)!important;right:auto!important;bottom:auto!important;transform:translate(-50%,-50%)!important;transition:left .42s linear,top .42s linear!important;margin:0!important;animation:none!important;filter:none!important;z-index:999!important}
 body .table #actions.table-actions.choosing .turn-timer{display:none!important;visibility:hidden!important}
 </style>
-<style id="bj-3d-chip-picker-alignment">
-/* Even 3x3 chip layout: all chip centers use the same grid coordinates on mobile and desktop. */
-body .table .chip-picker{left:50%!important;right:auto!important;top:50%!important;bottom:auto!important;transform:translate(-50%,-50%)!important;width:min(292px,88vw)!important;height:232px!important;inset-inline:auto!important;display:none;place-items:center!important;overflow:visible!important}
-body .table .chip-picker.open{display:grid!important}
-body .table .chip-picker-panel{position:relative!important;width:100%!important;height:100%!important;display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;grid-template-rows:repeat(3,minmax(0,1fr))!important;align-items:center!important;justify-items:center!important;gap:0!important;padding:8px!important;box-sizing:border-box!important}
-body .table .chip-picker-panel .chip-close{position:absolute!important;right:0!important;top:0!important;left:auto!important;z-index:10!important}
-body .table .chip-picker-panel .chip-choice{position:static!important;left:auto!important;top:auto!important;grid-area:auto!important;place-self:center!important;width:clamp(48px,15vw,62px)!important;height:clamp(48px,15vw,62px)!important;min-width:0!important;max-width:none!important;transform:none!important;margin:0!important;padding:4px!important}
-body .table .chip-picker-panel .chip-choice:nth-child(2){grid-row:1!important;grid-column:2!important}
-body .table .chip-picker-panel .chip-choice:nth-child(3){grid-row:2!important;grid-column:1!important}
-body .table .chip-picker-panel .chip-choice:nth-child(4){grid-row:2!important;grid-column:2!important}
-body .table .chip-picker-panel .chip-choice:nth-child(5){grid-row:2!important;grid-column:3!important}
-body .table .chip-picker-panel .chip-choice:nth-child(6){grid-row:3!important;grid-column:1!important}
-body .table .chip-picker-panel .chip-choice:nth-child(7){grid-row:3!important;grid-column:2!important}
-body .table .chip-picker-panel .chip-choice:nth-child(8){grid-row:3!important;grid-column:3!important}
-body .table .chip-picker-panel .chip-choice:nth-child(9){grid-row:1!important;grid-column:1!important}
-body .table .chip-picker-panel .chip-choice .chip-icon{width:72%!important;height:72%!important}
-body .table .chip-picker-panel .chip-choice.selected{transform:scale(1.06)!important}
-@media(max-width:600px){body .table .chip-picker{top:50%!important;width:min(280px,88vw)!important;height:210px!important}}
-</style>
+
 
 <style id="bj-3d-table-zones-final">
 /* Restore the original upper card stage and lower betting stage. One shared outline keeps every gold edge aligned. */
@@ -2053,19 +2035,16 @@ body .table .chip-picker-panel .chip-choice.selected{transform:scale(1.06)!impor
  .bj-3d-test .table #again{top:auto!important;bottom:8%!important}
 }
 </style>
-<style id="bj-3d-chip-denominations-final">
-.bj-3d-test #chipPicker .chip-picker-panel{position:relative!important;display:block!important;width:min(330px,86vw)!important;height:350px!important;min-height:350px!important;padding:0!important;border-radius:24px!important;overflow:visible!important}
-.bj-3d-test #chipPicker .chip-picker-panel .chip-choice{position:absolute!important;display:flex!important;width:58px!important;height:58px!important;min-width:58px!important;max-width:58px!important;min-height:58px!important;max-height:58px!important;margin:0!important;transform:translate(-50%,-50%)!important}
-.bj-3d-test #chipPicker .chip-picker-panel .chip-choice:nth-of-type(2){left:50%!important;top:12%!important}
-.bj-3d-test #chipPicker .chip-picker-panel .chip-choice:nth-of-type(3){left:77%!important;top:23%!important}
-.bj-3d-test #chipPicker .chip-picker-panel .chip-choice:nth-of-type(4){left:87%!important;top:48%!important}
-.bj-3d-test #chipPicker .chip-picker-panel .chip-choice:nth-of-type(5){left:77%!important;top:73%!important}
-.bj-3d-test #chipPicker .chip-picker-panel .chip-choice:nth-of-type(6){left:50%!important;top:84%!important}
-.bj-3d-test #chipPicker .chip-picker-panel .chip-choice:nth-of-type(7){left:23%!important;top:73%!important}
-.bj-3d-test #chipPicker .chip-picker-panel .chip-choice:nth-of-type(8){left:13%!important;top:48%!important}
-.bj-3d-test #chipPicker .chip-picker-panel .chip-choice:nth-of-type(9){left:23%!important;top:23%!important}
-.bj-3d-test #chipPicker .chip-picker-panel .chip-choice.selected{transform:translate(-50%,-50%) scale(1.08)!important}
-@media(max-width:600px){.bj-3d-test #chipPicker .chip-picker-panel{width:min(310px,86vw)!important;height:330px!important;min-height:330px!important}.bj-3d-test #chipPicker .chip-picker-panel .chip-choice{width:54px!important;height:54px!important;min-width:54px!important;max-width:54px!important;min-height:54px!important;max-height:54px!important}}
+
+<style id="bj-3d-use-original-chip-picker-and-right-shoe">
+/* Reuse the exact shared Blackjack chip picker geometry and styling; no 3D-only picker overrides. */
+.bj-3d-test .physical-shoe{
+ left:auto!important;right:5%!important;top:10px!important;
+ transform:perspective(850px) rotateX(-7deg)!important;
+}
+@media(max-width:600px){
+ .bj-3d-test .physical-shoe{left:auto!important;right:5%!important;top:8px!important}
+}
 </style>
 </head>
 <body class="bj-3d-test"><div class="shell"><header><div class="brand">MBOT WEB</div><div style="display:flex;gap:8px;align-items:center"><button type="button" class="bj-settings-trigger" id="bjSettingsOpen">⚙ BJ設定</button><a class="back" href="/">← ホーム</a></div></header><div class="bj-currency-row"><div class="bj-currency-picker" id="bjCurrencyPicker" aria-label="使用する通貨"><span class="bj-currency-label">CURRENCY</span><button type="button" class="bj-currency-option active" data-currency="$">$ SCORE</button><button type="button" class="bj-currency-option" data-currency="OWO">OWO</button></div></div><main><h1>♠ BLACKJACK 3D</h1><div class="sub">21を目指すカードゲーム · 共有ゲーム内スコアを使用</div>

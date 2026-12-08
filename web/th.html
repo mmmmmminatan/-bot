@@ -132,10 +132,12 @@ async function animateShovel(action){
 }
 function showWin(amount){
  amount=Number(amount||0);
- const banner=$("winBanner"),big=amount>=100000;
- $("winTitle").textContent=big?"BIG WIN":"YOU WON";
- $("winAmount").textContent=(amount<0?"-$ ":"$ ")+fmt(Math.abs(amount));
- banner.classList.toggle("big",big);banner.hidden=false;
+ const banner=$("winBanner"),lose=amount<0,big=amount>=100000;
+ $("winTitle").textContent=lose?"YOU LOSE":big?"BIG WIN":"YOU WON";
+ $("winAmount").textContent=(lose?"-$ ":"$ ")+fmt(Math.abs(amount));
+ banner.classList.toggle("big",big&&!lose);
+ banner.classList.toggle("lose",lose);
+ banner.hidden=false;
 }
 $("winClose").addEventListener("click",()=>{$("winBanner").hidden=true;});
 async function action(action){

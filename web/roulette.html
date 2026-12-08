@@ -165,7 +165,7 @@ const TRACK_WALL_R=3.98; // 茶色の溝の外壁（当たり判定の境界）
 const POCKET_R_OUTER=2.19; // ポケット全体をさらに中心側へ移動
 const POCKET_R_INNER=1.67;
 const POCKET_R_MID=(POCKET_R_OUTER+POCKET_R_INNER)/2; // 2.08
-const POCKET_FLOOR_Y=0.47;
+const POCKET_FLOOR_Y=0.43; // 銀色のポケット面を全体的に少し下げる
 
 lathe(base,[
   [4.46,-.52],[4.56,-.32],[4.60,.20],[4.60,.78],[4.52,1.02],
@@ -224,7 +224,7 @@ rotor.scale.set(CENTER_WHEEL_SCALE,1,CENTER_WHEEL_SCALE);
 rotor.position.y=ROTOR_DROP;
 scene.add(rotor);
 // 中央ハブから赤黒緑の数字帯まで続く下地を鏡面シルバーに統一
-cylinder(rotor,2.37,2.42,.14,chrome,.34);
+cylinder(rotor,2.37,2.42,.14,chrome,.30);
 
 // 数字の内側は全ポケット共通の銀色金属。数字カラーは外側の帯に分離する。
 const pocketMats=[
@@ -308,12 +308,12 @@ for(let i=0;i<COUNT;i++){
     [numberBandMats[bandIdx],bandSideMat]
   );
   numberBand.rotation.x=Math.PI/2;
-  numberBand.position.y=POCKET_FLOOR_Y; // ポケット面と高さを揃えて段差・隙間をなくす
+  numberBand.position.y=POCKET_FLOOR_Y+.04; // 赤黒緑の帯は元の高さを維持
   numberBand.receiveShadow=true;
   rotor.add(numberBand);
 
   const label=makeNumberBadge(String(nums[i]),nums[i]===0?'#b9ffda':'#ffffff');
-  label.position.set(Math.cos(mid)*2.60,POCKET_FLOOR_Y+.13,Math.sin(mid)*2.60); // 色帯の上面より十分高くして数字が埋もれないようにする
+  label.position.set(Math.cos(mid)*2.60,POCKET_FLOOR_Y+.17,Math.sin(mid)*2.60); // 色帯の上面より十分高くして数字が埋もれないようにする
   label.rotation.set(-Math.PI/2,0,-mid-Math.PI/2);
   label.scale.set(.36,.36,1);
   rotor.add(label);
@@ -347,7 +347,7 @@ rotor.add(innerRing);
 
 // 中央ハブは丸い山にせず、外周を急角度で立ち上げた高めの平らな円盤にする。
 lathe(rotor,[
-  [POCKET_R_INNER,POCKET_FLOOR_Y+.04],[1.58,.58],[1.49,.78],[1.36,.84],[1.12,.84],[.72,.84],[.05,.84]
+  [POCKET_R_INNER,POCKET_FLOOR_Y],[1.58,.54],[1.49,.74],[1.36,.80],[1.12,.80],[.72,.80],[.05,.80]
 ],chrome);
 
 // 中央の銀色円盤にMRチップ意匠を浅い彫刻風で追加（色調は銀のまま）
@@ -402,7 +402,7 @@ const mrEngraving=new THREE.Mesh(
   })
 );
 mrEngraving.rotation.x=-Math.PI/2;
-mrEngraving.position.y=.855;
+mrEngraving.position.y=.815;
 mrEngraving.renderOrder=2;
 rotor.add(mrEngraving);
 
@@ -410,7 +410,7 @@ for(let i=0;i<37;i++){
   const a=i*STEP;
   // 中央側の放射状フィンも暗い灰色を使わず、全て鏡面クロームに統一
   const fin=new THREE.Mesh(new THREE.BoxGeometry(.032,.024,.72),chrome);
-  fin.position.set(Math.cos(a)*1.38,.86,Math.sin(a)*1.38);
+  fin.position.set(Math.cos(a)*1.38,.82,Math.sin(a)*1.38);
   fin.rotation.y=-a;
   fin.rotation.z=.18;
   rotor.add(fin);
@@ -418,6 +418,7 @@ for(let i=0;i<37;i++){
 
 // 中央スピンドル：鏡面クロームの円柱軸に、四方向へ伸びる十字ハンドルを追加
 const spindle=new THREE.Group();
+spindle.position.y=-.04;
 rotor.add(spindle);
 // 中央の縦軸
 const spindleShaft=cylinder(spindle,.135,.19,1.12,chrome,1.58,64);

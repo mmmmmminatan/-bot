@@ -6680,8 +6680,17 @@ def web_api_highlow_state():
                 cursor.execute("SELECT state FROM web_highlow_games WHERE user_id=%s",(str(user["id"]),))
                 row=cursor.fetchone()
                 game_state=row[0] if row else None
-                currency=(game_state or {}).get("currency") or request.args.get("currency","$")
-                if currency not in ("$","OWO"): currency="$"
+                requested_currency=str(request.args.get("currency","$")).upper()
+                if requested_currency not in ("$","OWO"):
+                    requested_currency="$"
+                # Keep the currency of an active round, but allow switching currency
+                # after a finished round instead of inheriting stale state.
+                if game_state and not game_state.get("finished"):
+                    currency=str(game_state.get("currency") or requested_currency).upper()
+                else:
+                    currency=requested_currency
+                if currency not in ("$","OWO"):
+                    currency=requested_currency
                 balance=web_hl_balance(cursor,str(user["id"]),currency)
         return jsonify(web_hl_public(game_state,balance))
     except Exception:

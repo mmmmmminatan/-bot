@@ -74,6 +74,7 @@ button{border:1px solid #655331;background:linear-gradient(180deg,#d5b66d,#9d793
 </div>
 <script>
 const $=id=>document.getElementById(id);
+const savedBet=Number(localStorage.getItem("mbot-bet-treasure"))||100;$("bet").value=savedBet;$("bet").addEventListener("input",()=>{const n=Number($("bet").value);if(Number.isSafeInteger(n)&&n>=1&&n<=1000000)localStorage.setItem("mbot-bet-treasure",String(n));});
 let active=false,round=null,betAmount=0,csrfToken="";
 const labels=["①","②","③","④","⑤","⑥","⑦","⑧","⑨"];
 const fmt=n=>Number(n||0).toLocaleString("en-US");

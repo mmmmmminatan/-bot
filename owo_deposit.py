@@ -12,6 +12,7 @@ BANKER_ROLE_NAME = "BANKER・バンカー"
 WITHDRAW_LOG_CHANNEL_ID = 1559398879257038858
 MENTION_RE = re.compile(r"<@!?(\d+)>")
 AMOUNT_RE = re.compile(r"(\d[\d,]*)\s*cowoncy", re.IGNORECASE)
+OWO_SENT_RE = re.compile(r"\bsent\s+([\d,]+)\s+cowoncy\s+to\b", re.IGNORECASE)
 
 def db():
     from os import environ
@@ -286,7 +287,7 @@ class OwoDeposit(commands.Cog):
                 member = message.guild.get_member(int(user_id))
                 user_mention = member.mention if member else "<@" + str(user_id) + ">"
                 embed = discord.Embed(
-                    title="換金実績",
+                    title="OWO出金実績",
                     description=user_mention + " のOWO出金を確認しました。",
                     color=discord.Color.gold(),
                 )

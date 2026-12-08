@@ -7537,7 +7537,7 @@ def web_api_blackjack_start():
     table_limits = {
         "beginner-1": 100, "beginner-2": 250, "beginner-3": 500,
         "standard-1": 1000, "standard-2": 5000, "standard-3": 10000,
-        "high-1": 50000, "high-2": 250000, "high-3": 1000000,
+        "high-1": 50000, "high-2": 250000, "high-3": 1000000, "3d-test": 1000000,
     }
     table_max = table_limits.get(table_id)
     if table_max is None:
@@ -7918,7 +7918,7 @@ BJ_TABLE_LIMITS = {
     "beginner-1": 100, "beginner-2": 250, "beginner-3": 500,
     "standard-1": 1000, "standard-2": 5000, "standard-3": 10000,
     "high-1": 50000, "high-2": 250000, "high-3": 1000000,
-    "3d-test": 1000,
+    "3d-test": 1000000,
 }
 BJ_ROOM_MAX_PLAYERS = 5
 BJ_BET_WINDOW_SECONDS = 15

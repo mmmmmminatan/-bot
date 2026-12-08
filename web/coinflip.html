@@ -23,7 +23,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.m
 import RAPIER from 'https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.14.0/rapier.es.js';
 const $=id=>document.getElementById(id);const savedBet=Number(localStorage.getItem('mbot-bet-coinflip'))||100;$('bet').value=savedBet;$('bet').addEventListener('input',()=>{const n=Number($('bet').value);if(Number.isSafeInteger(n)&&n>=1&&n<=1000000)localStorage.setItem('mbot-bet-coinflip',String(n))});function adjustBet(factor){const current=Math.max(1,Math.min(1000000,Math.floor(Number($('bet').value)||1)));const next=Math.max(1,Math.min(1000000,Math.floor(current*factor)));$('bet').value=next;localStorage.setItem('mbot-bet-coinflip',String(next))}
 $('betHalf').addEventListener('click',()=>adjustBet(.5));$('betDouble').addEventListener('click',()=>adjustBet(2));
-let currency=localStorage.getItem('mbot-default-currency')==='OWO'?'OWO':',balance=0,previousBet=null,previousWon=null,busy=false,rapierWorld=null,body=null,renderer,scene,camera,coin;
+let currency=localStorage.getItem('mbot-default-currency')==='OWO'?'OWO':',previousBet=null,previousWon=null,busy=false,rapierWorld=null,body=null,renderer,scene,camera,coin;
 const mat=(color,metalness=0.75,roughness=0.25)=>new THREE.MeshStandardMaterial({color,metalness,roughness});
 function faceTexture(label,bg,fg){
  const c=document.createElement('canvas');c.width=512;c.height=512;const x=c.getContext('2d');

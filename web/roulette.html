@@ -222,7 +222,7 @@ for(let i=0;i<COUNT;i++){
     new THREE.ExtrudeGeometry(shape,{depth:.05,bevelEnabled:false}),
     pocketMats[matIdx]
   );
-  pocket.rotation.x=-Math.PI/2;
+  pocket.rotation.x=Math.PI/2; // ポケット形状を数字ラベル・仕切り板と同じXZ角度に揃える
   pocket.position.y=POCKET_FLOOR_Y-.04;
   pocket.receiveShadow=true;
   rotor.add(pocket);

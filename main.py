@@ -6723,7 +6723,7 @@ def web_api_highlow_start():
                 cursor.execute("UPDATE web_highlow_games SET state=%s::jsonb,updated_at=NOW() WHERE user_id=%s",
                                (json.dumps(state,ensure_ascii=False),uid))
                 after=before-bet
-        schedule_web_coin_log(user,"ハイ＆ロー","START",-bet,before,after,"BET "+format(bet,",")+" score")
+        schedule_web_coin_log({**user, "currency": currency},"ハイ＆ロー","START",-bet,before,after,"BET "+format(bet,",")+" score")
         return jsonify(web_hl_public(state,after))
     except Exception:
         app.logger.exception("HIGHLOW start failed")
@@ -6842,7 +6842,7 @@ def web_api_highlow_action():
                                (json.dumps(state,ensure_ascii=False),uid))
         # 開始時にBETを差し引いているため、終了時はBETを引いた純利益で勝利判定する。
         change=(after-before-bet) if state.get("finished") else 0
-        schedule_web_coin_log(user,"ハイ＆ロー",event,change,before,after,
+        schedule_web_coin_log({**user, "currency": currency},"ハイ＆ロー",event,change,before,after,
                               "BET "+format(bet,",")+" · Combo "+str(state.get("streak",0))+" · "+state.get("last_result",""), payout=int(state.get("payout", 0) or 0))
         return jsonify(web_hl_public(state,after))
     except Exception:
@@ -9078,7 +9078,7 @@ def web_roulette_spin():
         "source": "web",
     })
     schedule_web_coin_log(
-        user, "ルーレット", "プレイ精算", after - before, before, after,
+        {**user, "currency": currency}, "ルーレット", "プレイ精算", after - before, before, after,
         f"出目: {landed} ({color}) / 投入: {total_stake:,} score / 払い戻し: {payout:,} score / 純増減: {after - before:+,} score / 賭け数: {len(bets)}",
         payout=int(payout)
     )

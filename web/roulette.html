@@ -174,6 +174,8 @@ for(let i=0;i<8;i++){
 // 2. 回転盤（ローター：37個のポケット溝・仕切り板・鮮明な数字リング・放射状フィン・スピンドル）
 const rotor=new THREE.Group();
 const ROTOR_DROP=-0.07; // 円盤を画面上で数px下げる
+const CENTER_WHEEL_SCALE=.95; // 中央ホイール全体を5%縮小
+rotor.scale.set(CENTER_WHEEL_SCALE,1,CENTER_WHEEL_SCALE);
 rotor.position.y=ROTOR_DROP;
 scene.add(rotor);
 cylinder(rotor,2.37,2.42,.14,darkWood,.34);
@@ -327,8 +329,8 @@ let currentRotorRot=0;
 function placeBallInPocket(index,rotorRot){
   const localMid=-Math.PI/2+(index+.5)*STEP;
   const worldAngle=localMid-rotorRot;
-  const x=Math.cos(worldAngle)*POCKET_R_MID;
-  const z=Math.sin(worldAngle)*POCKET_R_MID;
+  const x=Math.cos(worldAngle)*POCKET_R_MID*CENTER_WHEEL_SCALE;
+  const z=Math.sin(worldAngle)*POCKET_R_MID*CENTER_WHEEL_SCALE;
   ball.position.set(x,SETTLED_Y,z);
   ballShadow.position.set(x,POCKET_FLOOR_Y+ROTOR_DROP+.005,z);
 }
@@ -386,7 +388,7 @@ window.animatePhysicalRoulette=function(){
           for(let di=0;di<COUNT;di++){
             const a=(di+1)*STEP-Math.PI/2-dividerAngleOffset;
             const ux=Math.cos(a),uz=Math.sin(a);
-            const inner=POCKET_R_INNER+.015,outer=POCKET_R_OUTER-.015;
+            const inner=(POCKET_R_INNER+.015)*CENTER_WHEEL_SCALE,outer=(POCKET_R_OUTER-.015)*CENTER_WHEEL_SCALE;
             const along=bx*ux+bz*uz;
             const clamped=Math.max(inner,Math.min(outer,along));
             const px=ux*clamped,pz=uz*clamped;
@@ -403,7 +405,7 @@ window.animatePhysicalRoulette=function(){
             }
           }
           newR=Math.hypot(bx,bz);
-          const minR=POCKET_R_INNER+BALL_R*.5;
+          const minR=POCKET_R_INNER*CENTER_WHEEL_SCALE+BALL_R*.5;
           if(newR<minR){
             const inx=bx/newR,inz=bz/newR;bx=inx*minR;bz=inz*minR;
             const vDotIn=vx*inx+vz*inz;

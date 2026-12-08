@@ -8355,6 +8355,11 @@ def web_blackjack_page():
     return send_from_directory(str(WEB_DIR), "blackjack.html")
 
 
+@app.route("/blackjack/3d")
+def web_blackjack_3d_page():
+    return send_from_directory(str(WEB_DIR), "blackjack_3d.html")
+
+
 @app.route("/poker")
 @app.route("/poker.html")
 def web_poker_page():

@@ -117,8 +117,8 @@ cylinder(base,4.42,4.55,.46,darkWood,-.04);
 // 外枠〜茶色トラック(r=3.82)〜緩やかな赤木スロープ〜ポケット外周(r=2.36)
 const TRACK_R=3.82;
 const TRACK_WALL_R=3.98; // 茶色の溝の外壁（当たり判定の境界）
-const POCKET_R_OUTER=2.34;
-const POCKET_R_INNER=1.82;
+const POCKET_R_OUTER=2.27; // ポケット全体を中心側へ少し移動
+const POCKET_R_INNER=1.75;
 const POCKET_R_MID=(POCKET_R_OUTER+POCKET_R_INNER)/2; // 2.08
 const POCKET_FLOOR_Y=0.47;
 
@@ -189,7 +189,7 @@ const numberBandMats=[
   new THREE.MeshStandardMaterial({color:0xb51d27,metalness:.28,roughness:.32}),
   new THREE.MeshStandardMaterial({color:0x171b20,metalness:.35,roughness:.3})
 ];
-const NUMBER_BAND_INNER=2.40,NUMBER_BAND_OUTER=2.82;
+const NUMBER_BAND_INNER=2.34,NUMBER_BAND_OUTER=2.82;
 
 function makeNumberBadge(text,color){
   const c=document.createElement('canvas');

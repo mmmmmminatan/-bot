@@ -46,8 +46,53 @@ document.querySelectorAll('.chip').forEach(btn=>btn.addEventListener('click',()=
 $('undo').addEventListener('click',()=>{if(!busy){bets.pop();renderBets()}});$('clear').addEventListener('click',()=>{if(!busy){bets=[];renderBets()}});
 async function init(){try{const r=await fetch('/api/me',{credentials:'same-origin'}),d=await r.json();if(!d.authenticated){location.href='/login';return}if(d.error)throw Error('balance');balance=Number(d.balance);csrf=d.csrf_token;language=d.language||'en';$('languageSelect').value=language;applyLanguage();$('balance').textContent=currency+' '+balance.toLocaleString(language==='ja'?'ja-JP':'en-US')}catch(e){$('balance').textContent=L[language].error}}init();
 $('languageSelect').addEventListener('change',async()=>{const next=$('languageSelect').value;try{const r=await fetch('/api/preferences/language',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':csrf},body:JSON.stringify({language:next})});if(!r.ok)throw Error();language=next;applyLanguage();renderBets()}catch(e){$('languageSelect').value=language}});
-$('spin').addEventListener('click',async()=>{if(busy)return;if(!bets.length){$('result').textContent=L[language].need;return}const stake=total();if(stake>1000000){$('result').textContent=L[language].limit;return}busy=true;highlightWinningPocket(null);document.querySelectorAll('button').forEach(b=>b.disabled=true);$('result').textContent=L[language].spinning;$('rouletteWinBanner').hidden=true;
-try{const physicalNumber=await window.animatePhysicalRoulette();const response=await fetch('/api/roulette/spin',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':csrf},body:JSON.stringify({bets,currency,landed_number:physicalNumber})}),d=await response.json();if(!response.ok)throw Error(d.message||(language==='ja'?'スピンできませんでした':'Spin failed'));balance=Number(d.balance);$('balance').textContent=currency+' '+balance.toLocaleString(language==='ja'?'ja-JP':'en-US');highlightWinningPocket(d.number);const cc=d.color==='red'?'red-text':d.color==='black'?'black-text':'green-text';if(Number(d.total_payout)>0){const wb=$('rouletteWinBanner');$('rouletteWinAmount').textContent='+'+Number(d.total_payout).toLocaleString(language==='ja'?'ja-JP':'en-US');wb.hidden=false;wb.classList.remove('hide','show');requestAnimationFrame(()=>requestAnimationFrame(()=>wb.classList.add('show')));setTimeout(()=>{wb.classList.remove('show');wb.classList.add('hide');setTimeout(()=>{wb.hidden=true;wb.classList.remove('hide');},560);},2600);}$('result').innerHTML='<div class="result-number '+cc+'">'+d.number+' · '+L[language][d.color]+'</div><div>'+L[language].stake+d.total_stake.toLocaleString(language==='ja'?'ja-JP':'en-US')+L[language].payout+d.total_payout.toLocaleString(language==='ja'?'ja-JP':'en-US')+'</div><div class="muted">'+L[language].net+(d.net_change>=0?'+':'')+d.net_change.toLocaleString(language==='ja'?'ja-JP':'en-US')+L[language].balance+balance.toLocaleString(language==='ja'?'ja-JP':'en-US')+'</div>';const chip=document.createElement('span');chip.textContent=d.number;chip.style.background=d.color==='red'?'#a8141a':d.color==='black'?'#17191d':'#147a43';$('history').prepend(chip);while($('history').children.length>12)$('history').lastElementChild.remove();bets=[];renderBets()}catch(e){$('result').textContent=e.message}finally{busy=false;document.querySelectorAll('button').forEach(b=>b.disabled=false)}});
+$('spin').addEventListener('click',async()=>{
+ if(busy)return;
+ if(!bets.length){$('result').textContent=L[language].need;return}
+ const spinBets=bets.map(b=>({...b}));
+ const stake=spinBets.reduce((sum,b)=>sum+Number(b.amount||0),0);
+ if(stake>1000000){$('result').textContent=L[language].limit;return}
+ busy=true;
+ highlightWinningPocket(null);
+ document.querySelectorAll('button').forEach(b=>b.disabled=true);
+ $('spin').textContent=L[language].spinning;
+ $('result').textContent=language==='ja'?'回転を開始しました…':'Wheel started…';
+ $('rouletteWinBanner').hidden=true;
+ try{
+   if(typeof window.animatePhysicalRoulette!=='function')throw Error('ルーレットの物理エンジンを読み込めません。ページを再読み込みしてね。');
+   // 先に物理アニメーションを開始。終了した実際のポケット番号だけを精算APIへ送る。
+   const physicalNumber=await window.animatePhysicalRoulette();
+   if(!Number.isInteger(Number(physicalNumber))||Number(physicalNumber)<0||Number(physicalNumber)>36)throw Error('ボールの停止位置を取得できませんでした。もう一度試してね。');
+   const response=await fetch('/api/roulette/spin',{
+     method:'POST',credentials:'same-origin',
+     headers:{'Content-Type':'application/json','X-CSRF-Token':csrf},
+     body:JSON.stringify({bets:spinBets,currency,landed_number:Number(physicalNumber)})
+   });
+   const d=await response.json().catch(()=>({message:'サーバーから正しい応答がありません。'}));
+   if(!response.ok)throw Error(d.message||(language==='ja'?'スピンできませんでした':'Spin failed'));
+   balance=Number(d.balance);
+   $('balance').textContent=currency+' '+balance.toLocaleString(language==='ja'?'ja-JP':'en-US');
+   highlightWinningPocket(d.number);
+   const cc=d.color==='red'?'red-text':d.color==='black'?'black-text':'green-text';
+   if(Number(d.total_payout)>0){
+     const wb=$('rouletteWinBanner');
+     $('rouletteWinAmount').textContent='+'+Number(d.total_payout).toLocaleString(language==='ja'?'ja-JP':'en-US');
+     wb.hidden=false;wb.classList.remove('hide','show');
+     requestAnimationFrame(()=>requestAnimationFrame(()=>wb.classList.add('show')));
+     setTimeout(()=>{wb.classList.remove('show');wb.classList.add('hide');setTimeout(()=>{wb.hidden=true;wb.classList.remove('hide');},560)},2600);
+   }
+   $('result').innerHTML='<div class="result-number '+cc+'">'+d.number+' · '+L[language][d.color]+'</div><div>'+L[language].stake+Number(d.total_stake).toLocaleString(language==='ja'?'ja-JP':'en-US')+L[language].payout+Number(d.total_payout).toLocaleString(language==='ja'?'ja-JP':'en-US')+'</div><div class="muted">'+L[language].net+(d.net_change>=0?'+':'')+Number(d.net_change).toLocaleString(language==='ja'?'ja-JP':'en-US')+L[language].balance+balance.toLocaleString(language==='ja'?'ja-JP':'en-US')+'</div>';
+   const chip=document.createElement('span');chip.textContent=d.number;chip.style.background=d.color==='red'?'#a8141a':d.color==='black'?'#17191d':'#147a43';
+   $('history').prepend(chip);while($('history').children.length>12)$('history').lastElementChild.remove();
+   bets=[];renderBets();
+ }catch(e){
+   $('result').textContent=(e&&e.message)?e.message:'スピン中にエラーが発生しました。';
+ }finally{
+   busy=false;
+   document.querySelectorAll('button').forEach(b=>b.disabled=false);
+   $('spin').textContent=L[language].spin;
+ }
+});
 document.querySelectorAll('[data-currency]').forEach(btn=>btn.addEventListener('click',()=>{if(busy||bets.length)return;currency=btn.dataset.currency;document.querySelectorAll('[data-currency]').forEach(x=>x.classList.toggle('active',x===btn));fetch('/api/me',{credentials:'same-origin'}).then(r=>r.json()).then(d=>{balance=Number(currency==='OWO'?d.owo_balance:d.balance)||0;$('balance').textContent=currency+' '+balance.toLocaleString(language==='ja'?'ja-JP':'en-US')}).catch(()=>{});renderBets()}));applyLanguage();renderBets();
   async function sendPresence(){try{await fetch('/api/presence',{method:'POST',credentials:'same-origin'})}catch(e){}}
   sendPresence();setInterval(sendPresence,30000);

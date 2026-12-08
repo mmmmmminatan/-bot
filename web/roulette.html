@@ -71,6 +71,9 @@ const gold=new THREE.MeshStandardMaterial({color:0xc99a43,metalness:.82,roughnes
 const darkGold=new THREE.MeshStandardMaterial({color:0x5a351b,metalness:.68,roughness:.3});
 const wood=new THREE.MeshStandardMaterial({color:0x24150f,metalness:.18,roughness:.42});
 const trackGroup=new THREE.Group();scene.add(trackGroup);const wheel=new THREE.Group();scene.add(wheel);
+cylinder(trackGroup,4.02,4.18,.28,wood,.18);cylinder(trackGroup,3.78,4.02,.16,gold,.36);cylinder(trackGroup,3.66,3.78,.10,darkGold,.45);
+const trackBowl=new THREE.Mesh(new THREE.TorusGeometry(3.91,.16,18,128),new THREE.MeshStandardMaterial({color:0x6b1f1e,metalness:.28,roughness:.38}));trackBowl.rotation.x=Math.PI/2;trackBowl.position.y=.47;trackGroup.add(trackBowl);
+const trackInner=new THREE.Mesh(new THREE.TorusGeometry(3.68,.07,12,128),gold);trackInner.rotation.x=Math.PI/2;trackInner.position.y=.52;trackGroup.add(trackInner);
 function cylinder(parent,r1,r2,h,mat,y){const m=new THREE.Mesh(new THREE.CylinderGeometry(r1,r2,h,128),mat);m.position.y=y;m.castShadow=true;m.receiveShadow=true;parent.add(m);return m}
 cylinder(wheel,3.65,3.78,.34,wood,0);
 cylinder(wheel,3.55,3.65,.18,gold,.22);
@@ -90,7 +93,9 @@ for(let i=0;i<37;i++){const a=i*Math.PI*2/37;const pin=new THREE.Mesh(new THREE.
 const ballMat=new THREE.MeshPhysicalMaterial({color:0xf7f7f2,metalness:.12,roughness:.16,clearcoat:1,clearcoatRoughness:.08});
 const ball=new THREE.Mesh(new THREE.SphereGeometry(.115,32,24),ballMat);ball.castShadow=true;scene.add(ball);
 const ballShadow=new THREE.Mesh(new THREE.CircleGeometry(.16,32),new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:.35}));ballShadow.rotation.x=-Math.PI/2;scene.add(ballShadow);
-const floor=new THREE.Mesh(new THREE.CylinderGeometry(4.25,4.35,.22,128),new THREE.MeshStandardMaterial({color:0x17252b,metalness:.25,roughness:.7}));floor.position.y=-.24;floor.receiveShadow=true;floor.castShadow=true;scene.add(floor);\ncylinder(scene,4.28,4.38,.22,gold,-.12);\nconst outerLip=cylinder(wheel,3.92,4.02,.22,gold,.12);
+const floor=new THREE.Mesh(new THREE.CylinderGeometry(4.25,4.35,.22,128),new THREE.MeshStandardMaterial({color:0x17252b,metalness:.25,roughness:.7}));floor.position.y=-.24;floor.receiveShadow=true;floor.castShadow=true;scene.add(floor);
+cylinder(scene,4.28,4.38,.22,gold,-.12);
+const outerLip=cylinder(wheel,3.92,4.02,.22,gold,.12);
 function resize(){const w=canvas.clientWidth,h=canvas.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();renderer.render(scene,camera)}
 window.addEventListener('resize',resize);resize();
 function addWall(world,x,y,angle,length,thickness=.09){const body=world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(x,y).setRotation(angle));world.createCollider(RAPIER.ColliderDesc.cuboid(length/2,thickness).setFriction(.8).setRestitution(.38),body)}

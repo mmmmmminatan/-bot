@@ -451,26 +451,34 @@ function paint(cell,s){
  const isTrio=isTrioSymbol(s);
  cell.className='cell'+(isTrio?' chigyu trio-rare':'')+(s===cheeseSymbol?' cheese-symbol':'');
  cell.dataset.symbol=isTrio?rareSymbol:s;
- if(isTrio)s=rareSymbol;
- if(s===cheeseSymbol){const img=document.createElement('span');img.className='cheese-reel-icon';img.textContent='🧀';img.setAttribute('role','img');img.setAttribute('aria-label','チーズ');cell.replaceChildren(img);return;}
- const src=SYMBOL_ASSETS[s]||SYMBOL_ASSETS.S1;
- const cached=symbolImageCache.get(src);
- const image=document.createElement('img');
- image.className='symbol-image';
- image.alt=s===rareSymbol?'レアチー牛トリオ':'スロットシンボル '+s;
- image.decoding='sync';
- if(cached){
-  image.src=src;
-  cell.replaceChildren(image);
- }else{
-  const placeholder=document.createElement('span');
-  placeholder.className='symbol-fallback';
-  placeholder.setAttribute('aria-label','シンボル画像を準備中');
-  cell.replaceChildren(placeholder);
-  const expectedSymbol=cell.dataset.symbol;
-  image.src=src;
-  image.onload=()=>{if(cell.isConnected&&cell.dataset.symbol===expectedSymbol)cell.replaceChildren(image);};
+ // 初回だけ全シンボルの画像ノードを用意し、以後はhidden切替だけで表示する。
+ // 回転中にimg要素をreplaceChildren()で差し替えないため、白フレームを防ぐ。
+ if(!cell._symbolNodes){
+  cell._symbolNodes=new Map();
+  for(const [symbol,src] of Object.entries(SYMBOL_ASSETS)){
+   if(cell._symbolNodes.has(symbol))continue;
+   const cached=symbolImageCache.get(src);
+   if(!cached)continue;
+   const image=cached.cloneNode(false);
+   image.className='symbol-image';
+   image.alt=symbol===rareSymbol?'レアチー牛トリオ':'スロットシンボル '+symbol;
+   image.decoding='sync';
+   image.loading='eager';
+   image.hidden=true;
+   cell._symbolNodes.set(symbol,image);
+   cell.appendChild(image);
+  }
+  const cheese=document.createElement('span');
+  cheese.className='cheese-reel-icon';
+  cheese.textContent='🧀';
+  cheese.setAttribute('role','img');
+  cheese.setAttribute('aria-label','チーズ');
+  cheese.hidden=true;
+  cell._cheeseNode=cheese;
+  cell.appendChild(cheese);
  }
+ for(const [symbol,node] of cell._symbolNodes)node.hidden=symbol!==s;
+ if(cell._cheeseNode)cell._cheeseNode.hidden=s!==cheeseSymbol;
 }
 function draw(reel){reel.querySelectorAll('.cell').forEach(cell=>paint(cell,pick()))}
 function makeResult(){

@@ -7776,7 +7776,7 @@ def web_api_blackjack_room():
     user, error = web_bj_room_auth()
     if error: return error
     table_id = str(request.args.get("table_id", "standard-1"))
-    allowed = {"beginner-1","beginner-2","beginner-3","standard-1","standard-2","standard-3","high-1","high-2","high-3"}
+    allowed = {"beginner-1","beginner-2","beginner-3","standard-1","standard-2","standard-3","high-1","high-2","high-3","3d-test"}
     if table_id not in allowed: return jsonify({"error":"invalid_table"}), 400
     try:
         with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
@@ -7796,7 +7796,7 @@ def web_api_blackjack_join():
     if error: return error
     data = request.get_json(silent=True) or {}
     table_id = str(data.get("table_id", "standard-1"))
-    allowed = {"beginner-1","beginner-2","beginner-3","standard-1","standard-2","standard-3","high-1","high-2","high-3"}
+    allowed = {"beginner-1","beginner-2","beginner-3","standard-1","standard-2","standard-3","high-1","high-2","high-3","3d-test"}
     if table_id not in allowed: return jsonify({"error":"invalid_table"}), 400
     if table_id.startswith("high-"):
         try:
@@ -7918,6 +7918,7 @@ BJ_TABLE_LIMITS = {
     "beginner-1": 100, "beginner-2": 250, "beginner-3": 500,
     "standard-1": 1000, "standard-2": 5000, "standard-3": 10000,
     "high-1": 50000, "high-2": 250000, "high-3": 1000000,
+    "3d-test": 1000,
 }
 BJ_ROOM_MAX_PLAYERS = 5
 BJ_BET_WINDOW_SECONDS = 15

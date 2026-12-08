@@ -6811,11 +6811,18 @@ def web_api_highlow_action():
                                 remaining=state.get("deck",[])
                                 eligible=sum(1 for c in remaining+[nxt] if c["suit"]!="JOKER" and ((int(c["value"])>oldv) if action=="high" else (int(c["value"])<oldv)))
                                 total=len(remaining)+1
-                                odds=max(1.05,round(total/max(eligible,1)*0.95,2))
                                 combo_bonus=min(2.00,(int(state.get("streak",0))//3)*0.25)
-                                effective_odds=round(odds+combo_bonus,2)
                                 if is_no_same:
-                                    effective_odds=max(1.05,round(effective_odds*0.8,2))
+                                    # SAMEなしは同値を引き直すため、同値カードを除いた確率で
+                                    # 基礎還元率92%になるように倍率を計算する。
+                                    same_count=sum(1 for c in remaining+[nxt]
+                                                   if c["suit"]!="JOKER" and int(c["value"])==oldv)
+                                    available=total-same_count
+                                    odds=max(1.05,round(available/max(eligible,1)*0.92,2))
+                                else:
+                                    odds=max(1.05,round(total/max(eligible,1)*0.95,2))
+                                # 連勝ボーナスは従来どおり倍率に加算し、SAMEなし補正では減額しない。
+                                effective_odds=round(odds+combo_bonus,2)
                                 bonus=max(1,int(bet*(effective_odds-1))) if correct else 0
                                 state["last_result"]=("正解！ +"+format(bonus,",")+" score（"+str(effective_odds)+"x / COMBO +"+format(combo_bonus,".2f")+"x）") if correct else "不正解！ゲーム終了。"
                             if correct:

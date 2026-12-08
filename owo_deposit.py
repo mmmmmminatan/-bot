@@ -269,14 +269,11 @@ class OwoDeposit(commands.Cog):
                     remaining_balance = int(balance_row[0])
                 cur.execute("UPDATE web_owo_requests SET status='completed' WHERE id=%s", (req_id,))
         if kind == "deposit":
-            await message.channel.send(f"✅ OWO送金を確認。Web OWOスコア **{amount:,}** を加算したよ。申請は完了。")
-            await asyncio.sleep(5)
-            try:
-                await message.channel.delete(reason="OWO入金とWebスコア加算が正常に完了したため")
-            except discord.Forbidden:
-                await message.channel.send("⚠️ 入金は完了したけど、チャンネル削除権限がないため手動削除が必要です。")
-            except discord.HTTPException:
-                pass
+            await message.channel.send(
+                f"✅ OWO送金を確認。Web OWOスコア **{amount:,}** を加算しました。\n"
+                "Webへの移行が完了しました。申請チャンネルを削除する場合はBANKER・バンカーが下のボタンを押してください。",
+                view=BankerDeleteView(),
+            )
         else:
             log_channel = message.guild.get_channel(WITHDRAW_LOG_CHANNEL_ID)
             if log_channel is None:

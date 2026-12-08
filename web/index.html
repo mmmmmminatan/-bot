@@ -343,7 +343,7 @@
       });
       async function updateOnlineCount(){
         try{
-          const response=await fetch('/api/presence',{method:'POST',credentials:'same-origin'});
+          const response=await fetch('/api/presence',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({game:'ホーム'})});
           if(!response.ok)throw Error();
           const data=await response.json();
           document.getElementById('onlineCount').textContent='🟢'+Number(data.online||0);
@@ -372,7 +372,7 @@
             }
             const details=document.createElement('div');
             const name=document.createElement('div');name.className='online-user-name';name.textContent=user.display_name;
-            const sub=document.createElement('div');sub.className='online-user-sub';sub.textContent=user.authenticated?(user.username?'@'+user.username:'Discord連携済み'):'ゲスト';
+            const sub=document.createElement('div');sub.className='online-user-sub';sub.textContent=(user.authenticated?(user.username?'@'+user.username:'Discord連携済み'):'ゲスト')+' · 🎮 '+(user.game||'ホーム');
             details.append(name,sub);row.appendChild(details);onlineUserList.appendChild(row);
           });
           document.getElementById('onlineDialogTitle').textContent='オンラインのユーザー ('+data.online+')';

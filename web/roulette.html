@@ -323,7 +323,10 @@ window.animatePhysicalRoulette=function(){
   const ballDir=rotorDir;
   let bx=Math.cos(initAngle)*TRACK_R;
   let bz=Math.sin(initAngle)*TRACK_R;
-  const initSpeed=24+Math.random()*3;
+  // 発射パワーは毎回独立した乱数で決定（一定値への固定・結果に応じた調整なし）
+  const powerSeed=new Uint32Array(1);
+  crypto.getRandomValues(powerSeed);
+  const initSpeed=18+(powerSeed[0]/4294967296)*16;
   let vx=-Math.sin(initAngle)*initSpeed*ballDir;
   let vz=Math.cos(initAngle)*initSpeed*ballDir;
   let bounceY=0;

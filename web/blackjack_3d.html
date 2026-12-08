@@ -2260,7 +2260,7 @@ let csrfToken="",current=null,dealing=false,selectedChip=10,betAmount=0,placedCh
 const $=id=>document.getElementById(id);
 const tableId=new URLSearchParams(location.search).get("table")||"3d-test";
 if(tableId==="3d-test")document.documentElement.classList.add("bj-3d-test");
-let selectedCurrency="$",scoreBalance=0,owoBalance=0,myBetCurrencyLocked=false;
+let selectedCurrency=localStorage.getItem("mbot-default-currency")==="OWO"?"OWO":"$",scoreBalance=0,owoBalance=0,myBetCurrencyLocked=false;
 function currencyLabel(){return selectedCurrency==="OWO"?"OWO":"$"}
 function renderCurrencyBalance(){
  const value=selectedCurrency==="OWO"?owoBalance:scoreBalance;

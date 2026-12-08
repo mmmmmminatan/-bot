@@ -2403,7 +2403,7 @@ async function refreshRoom(){
   paintRoom(room);
   if(idleLeavePending && room.phase!=="playing") autoLeaveBlackjackSeat();
   const view=sharedView(room);
-  const sig=JSON.stringify({phase:room.phase,turn:room.current_turn,players:room.players,dealer:room.dealer,my:view});
+  const sig=JSON.stringify({phase:room.phase,turn:room.current_turn,action_round:room.action_round,my_turn:room.my_turn,my_acted:room.my_acted,players:room.players,dealer:room.dealer,my:view});
   if(!view&&(room.phase==="waiting"||room.phase==="betting")){
    if(current){resetBlackjackView(current.balance||0);lastSharedSignature="";}
    $("status").textContent=room.message||"チップを選んでBETしてね";

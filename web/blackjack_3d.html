@@ -2046,6 +2046,36 @@ body .table #actions.table-actions.choosing .turn-timer{display:none!important;v
  .bj-3d-test .physical-shoe{left:auto!important;right:5%!important;top:8px!important}
 }
 </style>
+<style id="bj-3d-chip-picker-match-standard-final">
+/* Match the regular Blackjack modal and chip sizes; center the complete picker inside the table. */
+.bj-3d-test .table #chipPicker{
+ position:absolute!important;inset:0!important;left:0!important;right:0!important;top:0!important;bottom:0!important;
+ width:100%!important;height:100%!important;transform:none!important;z-index:80!important;
+ display:none!important;place-items:center!important;padding:12px!important;box-sizing:border-box!important;
+ background:#0009!important;border-radius:24px!important;backdrop-filter:blur(3px)!important;
+}
+.bj-3d-test .table #chipPicker.open{display:grid!important}
+.bj-3d-test .table #chipPicker .chip-picker-panel{
+ position:relative!important;width:min(320px,90vw)!important;height:300px!important;
+ border:1px solid #ffffff30!important;border-radius:26px!important;
+ background:radial-gradient(ellipse,#3b292a,#100d0e 72%)!important;
+ box-shadow:0 18px 50px #000b!important;display:grid!important;
+ grid-template-columns:repeat(3,1fr)!important;grid-template-rows:repeat(3,1fr)!important;
+ place-items:center!important;padding:14px!important;box-sizing:border-box!important;
+}
+.bj-3d-test .table #chipPicker .chip-choice{
+ position:relative!important;left:auto!important;top:auto!important;
+ width:66px!important;height:66px!important;min-width:66px!important;min-height:66px!important;
+ transform:none!important;margin:0!important;display:flex!important;
+ flex-direction:column!important;align-items:center!important;justify-content:center!important;
+ border:2px solid var(--chip-color)!important;border-radius:50%!important;padding:5px!important;
+}
+.bj-3d-test .table #chipPicker .chip-choice.selected{transform:scale(1.14)!important;border-width:4px!important}
+.bj-3d-test .table #chipPicker .chip-choice .chip-icon{width:46px!important;height:46px!important}
+.bj-3d-test .table #chipPicker .chip-choice span{font-size:11px!important;margin-top:-4px!important}
+.bj-3d-test .table #chipPicker .chip-close{position:absolute!important;right:10px!important;top:8px!important;z-index:5!important}
+.bj-3d-test .table #chipPicker .picker-selected{grid-column:2!important;grid-row:2!important;align-self:center!important;justify-self:center!important;pointer-events:none!important}
+</style>
 </head>
 <body class="bj-3d-test"><div class="shell"><header><div class="brand">MBOT WEB</div><div style="display:flex;gap:8px;align-items:center"><button type="button" class="bj-settings-trigger" id="bjSettingsOpen">⚙ BJ設定</button><a class="back" href="/">← ホーム</a></div></header><div class="bj-currency-row"><div class="bj-currency-picker" id="bjCurrencyPicker" aria-label="使用する通貨"><span class="bj-currency-label">CURRENCY</span><button type="button" class="bj-currency-option active" data-currency="$">$ SCORE</button><button type="button" class="bj-currency-option" data-currency="OWO">OWO</button></div></div><main><h1>♠ BLACKJACK 3D</h1><div class="sub">21を目指すカードゲーム · 共有ゲーム内スコアを使用</div>
 
@@ -2089,7 +2119,7 @@ document.querySelectorAll(".bj-currency-option").forEach(button=>{
   }catch(e){}
  });
 });
-const tableMax={ "beginner-1":100,"beginner-2":250,"beginner-3":500,"standard-1":1000,"standard-2":5000,"standard-3":10000,"high-1":50000,"high-2":250000,"high-3":1000000 }[tableId]||1000;
+const tableMax={ "beginner-1":100,"beginner-2":250,"beginner-3":500,"standard-1":1000,"standard-2":5000,"standard-3":10000,"high-1":50000,"high-2":250000,"high-3":1000000,"3d-test":1000000 }[tableId]||1000;
 async function api(url,options={}){const r=await fetch(url,{credentials:"same-origin",...options});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.message||d.error||"通信エラー");return d}
 function chipSVG(cls="chip-icon"){return '<svg class="'+cls+'" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="47" fill="currentColor"/><circle cx="50" cy="50" r="32" fill="#fff"/><circle cx="50" cy="50" r="27" fill="currentColor"/><circle cx="50" cy="50" r="23" fill="#fff"/><g fill="#fff"><path d="M42 4H58L55 17H45Z"/><path d="M42 96H58L55 83H45Z"/><path d="M4 42V58L17 55V45Z"/><path d="M96 42V58L83 55V45Z"/><path d="M15 15L27 27L18 36L8 25Z"/><path d="M85 15L73 27L82 36L92 25Z"/><path d="M15 85L27 73L18 64L8 75Z"/><path d="M85 85L73 73L82 64L92 75Z"/></g></svg>'}
 
@@ -2242,7 +2272,7 @@ async function leaveRoom(){
 function closeChipPicker(){const picker=$("chipPicker");if(picker.hidden||!picker.classList.contains("open")){picker.hidden=true;picker.classList.remove("open","closing");return;}picker.classList.remove("open");picker.classList.add("closing");window.setTimeout(()=>{picker.classList.remove("closing");picker.hidden=true;},320);}
 function openChipPicker(){const picker=$("chipPicker");picker.hidden=false;picker.classList.remove("closing");picker.classList.add("open");}
 function initChips(){
- const vals=[5,10,25,50,100,250,500,1000,2500,5000,10000,25000,50000,100000,250000,500000,1000000].filter(v=>v<=tableMax).slice(-8);
+ const vals=tableId==="3d-test"?[5,10,100,1000,10000,100000,500000,1000000]:[5,10,25,50,100,250,500,1000];
  const colors=["#e52b35","#f26a21","#a72ce8","#19a94b","#343a40","#287be8","#dc278f","#ed941c"];
  const label=v=>formatBetChip(v);
  $("chipPickerPanel").insertAdjacentHTML("beforeend",vals.map((v,i)=>'<button type="button" class="chip-choice" data-value="'+v+'" style="--chip-color:'+colors[i]+'">'+chipSVG()+'<span>'+label(v)+'</span></button>').join("")+'<div class="picker-selected"><span>選択中</span><strong id="pickerSelectedValue">'+label(vals[Math.min(1,vals.length-1)]||5)+'</strong></div>');

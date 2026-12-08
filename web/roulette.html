@@ -338,6 +338,62 @@ lathe(rotor,[
   [POCKET_R_INNER,POCKET_FLOOR_Y+.04],[1.56,.60],[1.22,.74],[.88,.86],[.56,.96],[.26,1.02],[.05,1.05]
 ],chrome);
 
+// 中央の銀色円盤にMRチップ意匠を浅い彫刻風で追加（色調は銀のまま）
+const mrCanvas=document.createElement('canvas');
+mrCanvas.width=mrCanvas.height=1024;
+const mrCtx=mrCanvas.getContext('2d');
+mrCtx.clearRect(0,0,1024,1024);
+const cx=512,cy=512;
+function metalStroke(path,width){
+  mrCtx.lineCap='round';mrCtx.lineJoin='round';
+  mrCtx.strokeStyle='rgba(65,78,87,.72)';mrCtx.lineWidth=width+5;mrCtx.stroke(path);
+  mrCtx.strokeStyle='rgba(242,248,252,.92)';mrCtx.lineWidth=width;mrCtx.stroke(path);
+}
+// チップ外周の分割スリット
+for(let j=0;j<16;j++){
+  const a=j*Math.PI*2/16;
+  mrCtx.save();mrCtx.translate(cx,cy);mrCtx.rotate(a);
+  mrCtx.beginPath();mrCtx.moveTo(0,-445);mrCtx.lineTo(0,-365);
+  mrCtx.strokeStyle='rgba(80,91,99,.8)';mrCtx.lineWidth=13;mrCtx.stroke();
+  mrCtx.restore();
+}
+mrCtx.beginPath();mrCtx.arc(cx,cy,355,0,Math.PI*2);
+mrCtx.strokeStyle='rgba(70,82,90,.85)';mrCtx.lineWidth=18;mrCtx.stroke();
+mrCtx.beginPath();mrCtx.arc(cx,cy,337,0,Math.PI*2);
+mrCtx.strokeStyle='rgba(240,246,250,.9)';mrCtx.lineWidth=12;mrCtx.stroke();
+// 王冠の輪郭
+const crown=new Path2D();
+crown.moveTo(365,345);crown.lineTo(315,235);crown.lineTo(425,285);
+crown.lineTo(512,165);crown.lineTo(599,285);crown.lineTo(709,235);
+crown.lineTo(659,345);crown.closePath();
+metalStroke(crown,20);
+// 王冠の下辺
+const crownBase=new Path2D();crownBase.moveTo(380,370);crownBase.quadraticCurveTo(512,405,644,370);
+metalStroke(crownBase,18);
+// MRのセリフ文字を銀の浮き彫り風に重ねる
+mrCtx.textAlign='center';mrCtx.textBaseline='middle';
+mrCtx.font='italic 700 250px Georgia,serif';
+mrCtx.lineWidth=9;mrCtx.strokeStyle='rgba(55,68,77,.8)';
+mrCtx.strokeText('MR',512,535);
+mrCtx.fillStyle='rgba(225,234,239,.96)';
+mrCtx.fillText('MR',512,528);
+// 下のスウッシュ
+const swoosh=new Path2D();swoosh.moveTo(330,700);swoosh.quadraticCurveTo(510,605,700,675);
+metalStroke(swoosh,18);
+const mrTexture=new THREE.CanvasTexture(mrCanvas);
+mrTexture.colorSpace=THREE.SRGBColorSpace;
+const mrEngraving=new THREE.Mesh(
+  new THREE.CircleGeometry(.91,128),
+  new THREE.MeshPhysicalMaterial({
+    color:0xc5cdd2,map:mrTexture,transparent:true,metalness:.72,roughness:.48,
+    clearcoat:.12,clearcoatRoughness:.7,depthWrite:false
+  })
+);
+mrEngraving.rotation.x=-Math.PI/2;
+mrEngraving.position.y=1.075;
+mrEngraving.renderOrder=2;
+rotor.add(mrEngraving);
+
 for(let i=0;i<37;i++){
   const a=i*STEP;
   // 中央側の放射状フィンも暗い灰色を使わず、全て鏡面クロームに統一

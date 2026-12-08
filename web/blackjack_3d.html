@@ -2116,6 +2116,22 @@ body .table #actions.table-actions.choosing .turn-timer{display:none!important;v
  transform:translateX(-50%)!important;z-index:100003!important;width:min(350px,94vw)!important;
 }
 </style>
+<style id="bj-3d-physical-shoe-right-edge-final">
+/* The physical card shoe belongs at the table's upper-right edge, never centered. */
+.bj-3d-test .table #physicalShoe{
+ left:auto!important;
+ right:clamp(12px,5%,32px)!important;
+ top:8px!important;
+ transform:perspective(850px) rotateX(-7deg)!important;
+ transform-origin:top right!important;
+}
+@media(max-width:600px){
+ .bj-3d-test .table #physicalShoe{
+  left:auto!important;right:clamp(10px,5%,24px)!important;top:8px!important;
+  transform:perspective(850px) rotateX(-7deg)!important;
+ }
+}
+</style>
 </head>
 <body class="bj-3d-test"><div class="shell"><header><div class="brand">MBOT WEB</div><div style="display:flex;gap:8px;align-items:center"><button type="button" class="bj-settings-trigger" id="bjSettingsOpen">⚙ BJ設定</button><a class="back" href="/">← ホーム</a></div></header><div class="bj-currency-row"><div class="bj-currency-picker" id="bjCurrencyPicker" aria-label="使用する通貨"><span class="bj-currency-label">CURRENCY</span><button type="button" class="bj-currency-option active" data-currency="$">$ SCORE</button><button type="button" class="bj-currency-option" data-currency="OWO">OWO</button></div></div><main><h1>♠ BLACKJACK 3D</h1><div class="sub">21を目指すカードゲーム · 共有ゲーム内スコアを使用</div>
 

@@ -249,14 +249,14 @@ for(let i=0;i<COUNT;i++){
     numberBandMats[bandIdx]
   );
   numberBand.rotation.x=Math.PI/2;
-  numberBand.position.y=getSlopeSurfaceY(2.60)-.035;
+  numberBand.position.y=getSlopeSurfaceY(2.60)+.12; // 赤い斜面に埋もれない高さへ上げる
   numberBand.receiveShadow=true;
   rotor.add(numberBand);
 
   const label=makeNumberBadge(String(nums[i]),nums[i]===0?'#b9ffda':'#ffffff');
-  label.position.set(Math.cos(mid)*2.60,getSlopeSurfaceY(2.60)+.018,Math.sin(mid)*2.60);
+  label.position.set(Math.cos(mid)*2.60,getSlopeSurfaceY(2.60)+.145,Math.sin(mid)*2.60); // 数字を色帯の表面より上に表示
   label.rotation.set(-Math.PI/2,0,-mid-Math.PI/2);
-  label.scale.set(.22,.22,1);
+  label.scale.set(.28,.28,1);
   rotor.add(label);
 
   // 各ポケットを個別に区切る放射状の金属仕切り板（円周リングではない）

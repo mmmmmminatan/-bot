@@ -86,8 +86,8 @@ lathe(base,[[3.68,.34],[3.58,.29],[3.49,.22],[3.43,.18]],woodLight);
 for(const y of [-.17,-.08]){const band=new THREE.Mesh(new THREE.TorusGeometry(4.27,.025,8,160),gold);band.rotation.x=Math.PI/2;band.position.y=y;base.add(band)}
 // Fixed outer ball track: recessed dark polished channel with metal lips and deflector pins.
 const track=new THREE.Group();base.add(track);
-const channel=new THREE.Mesh(new THREE.TorusGeometry(3.08,.27,32,224),new THREE.MeshStandardMaterial({color:0x28100e,roughness:.18,metalness:.32}));channel.rotation.x=Math.PI/2;channel.position.y=.43;track.add(channel);
-for(const r of [2.78,3.38]){const lip=new THREE.Mesh(new THREE.TorusGeometry(r,.055,12,192),gold);lip.rotation.x=Math.PI/2;lip.position.y=.48;track.add(lip)}
+const channel=new THREE.Mesh(new THREE.TorusGeometry(4.04,.18,32,224),new THREE.MeshStandardMaterial({color:0x28100e,roughness:.18,metalness:.32}));channel.rotation.x=Math.PI/2;channel.position.y=.94;track.add(channel);
+for(const r of [3.82,4.25]){const lip=new THREE.Mesh(new THREE.TorusGeometry(r,.055,12,192),gold);lip.rotation.x=Math.PI/2;lip.position.y=.96;track.add(lip)}
 // Eight polished diamond-shaped deflectors on the sloped mahogany bowl.
 const deflectorMat=new THREE.MeshStandardMaterial({color:0xd5dcdf,metalness:.98,roughness:.12});
 for(let i=0;i<8;i++){const a=i*Math.PI*2/8+.12;const d=new THREE.Mesh(new THREE.OctahedronGeometry(.16,0),deflectorMat);d.position.set(Math.cos(a)*3.53,.62,Math.sin(a)*3.53);d.scale.set(.72,.55,1.65);d.rotation.y=-a;d.rotation.z=.22;d.castShadow=true;track.add(d)}
@@ -121,9 +121,9 @@ window.addEventListener('resize',resize);resize();requestAnimationFrame(()=>{res
 window.animatePhysicalRoulette=async function(number){
  if(!RAPIER){const mod=await import('https://cdn.jsdelivr.net/npm/@dimforge/rapier2d-compat@0.17.3/+esm');RAPIER=mod.default;await RAPIER.init()}
  const world=new RAPIER.World({x:0,y:0});world.timestep=1/120;
- const rails=[];for(let i=0;i<144;i++){const a=i*Math.PI*2/144;for(const r of [3.32,2.83]){const body=world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(Math.cos(a)*r,Math.sin(a)*r).setRotation(a+Math.PI/2));world.createCollider(RAPIER.ColliderDesc.cuboid(.10,.09).setFriction(.7).setRestitution(.38),body);rails.push(body)}}
+ const rails=[];for(let i=0;i<144;i++){const a=i*Math.PI*2/144;for(const r of [4.25,3.82]){const body=world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(Math.cos(a)*r,Math.sin(a)*r).setRotation(a+Math.PI/2));world.createCollider(RAPIER.ColliderDesc.cuboid(.10,.09).setFriction(.7).setRestitution(.38),body);rails.push(body)}}
  const startA=Math.random()*Math.PI*2,dir=Math.random()<.5?-1:1,speed=28+Math.random()*8;
- const b=world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(Math.cos(startA)*3.08,Math.sin(startA)*3.08).setLinearDamping(.035+Math.random()*.035).lockRotations());
+ const b=world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(Math.cos(startA)*4.04,Math.sin(startA)*4.04).setLinearDamping(.035+Math.random()*.035).lockRotations());
  world.createCollider(RAPIER.ColliderDesc.ball(.105).setDensity(1.4).setFriction(.5).setRestitution(.62),b);
  b.setLinvel({x:-Math.sin(startA)*speed*dir,y:Math.cos(startA)*speed*dir},true);
  let start=performance.now(),last=start,rot=0,rafId;const rotorDir=Math.random()<.5?-1:1,rotSpeed=(1.1+Math.random()*.8)*rotorDir,duration=9.5+Math.random()*2.5;
@@ -131,10 +131,10 @@ window.animatePhysicalRoulette=async function(number){
  return new Promise(resolve=>{function frame(now){
  const dt=Math.min((now-last)/1000,1/30);last=now;const t=(now-start)/1000,progress=Math.min(1,t/duration);rot+=rotSpeed*Math.pow(1-progress,1.5)*dt;rotor.rotation.y=rot;
  const p=b.translation(),r=Math.max(.01,Math.hypot(p.x,p.y));const inward=Math.min(4.4,Math.max(0,t-4.8)*.48);b.applyImpulse({x:-p.x/r*inward*dt,y:-p.y/r*inward*dt},true);
- world.step();const q=b.translation();ball.position.set(q.x,.78,q.y);ballShadow.position.set(q.x,.54,q.y);renderer.render(scene,camera);
+ world.step();const q=b.translation();ball.position.set(q.x,1.045,q.y);ballShadow.position.set(q.x,.94,q.y);renderer.render(scene,camera);
  if(t<duration){rafId=requestAnimationFrame(frame);return}
  const settleAt=performance.now(),from={x:q.x,y:q.y};
- function settle(now){const k=Math.min(1,(now-settleAt)/1500),e=k*k*(3-2*k),a=targetA+rot,rad=3.78*(1-e)+2.92*e;const x=from.x*(1-e)+Math.cos(a)*rad*e,y=from.y*(1-e)+Math.sin(a)*rad*e;ball.position.set(x,.78-.15*e,y);ballShadow.position.set(x,.54-.15*e,y);renderer.render(scene,camera);if(k<1){rafId=requestAnimationFrame(settle);return}world.free();resolve()}
+ function settle(now){const k=Math.min(1,(now-settleAt)/1500),e=k*k*(3-2*k),a=targetA+rot,rad=4.04*(1-e)+2.04*e;const x=from.x*(1-e)+Math.cos(a)*rad*e,y=from.y*(1-e)+Math.sin(a)*rad*e;ball.position.set(x,1.045-.415*e,y);ballShadow.position.set(x,.94-.41*e,y);renderer.render(scene,camera);if(k<1){rafId=requestAnimationFrame(settle);return}world.free();resolve()}
  rafId=requestAnimationFrame(settle)
  }rafId=requestAnimationFrame(frame)})
 };

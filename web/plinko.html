@@ -59,6 +59,7 @@ button:disabled{opacity:.55;cursor:wait}
 <script>
 (() => {
  const $=id=>document.getElementById(id);
+  const savedStake=Number(localStorage.getItem('mbot-bet-plinko'))||100;$('stake').value=savedStake;$('stake').addEventListener('input',()=>{const n=Number($('stake').value);if(Number.isSafeInteger(n)&&n>=1&&n<=1000000)localStorage.setItem('mbot-bet-plinko',String(n))});
  const multipliers=[16,9,2,1.4,1.4,1.2,1.1,1,0.5,1,1.1,1.2,1.4,1.4,2,9,16];
  const center=540,top=41,slotY=726;
  let rows=16,spacing=44,rowGap=43.6;

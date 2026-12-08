@@ -177,9 +177,9 @@ TH_BROWN_DEPTH = 6
 TH_TOTAL_DEPTH = TH_GREEN_DEPTH + TH_BROWN_DEPTH
 TH_DEFAULTS = {
     "rock_chance": 50, "diamond_chance": 70, "chest_chance": 25,
-    "green_min": 9, "green_max": 15,
-    "diamond_payouts": {"small": 5, "medium": 15, "big": 75},
-    "chest_payout": 150,
+    "green_min": 7, "green_max": 13,
+    "diamond_payouts": {"small": 4, "medium": 12, "big": 60},
+    "chest_payout": 120,
 }
 
 def th_ensure_tables(cursor):

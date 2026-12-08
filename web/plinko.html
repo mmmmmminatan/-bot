@@ -60,7 +60,8 @@ button:disabled{opacity:.55;cursor:wait}
 (() => {
  const $=id=>document.getElementById(id);
  const multipliers=[16,9,2,1.4,1.4,1.2,1.1,1,0.5,1,1.1,1.2,1.4,1.4,2,9,16];
- const center=540,top=41,slotY=726;\n let rows=16,spacing=44,rowGap=43.6;
+ const center=540,top=41,slotY=726;
+ let rows=16,spacing=44,rowGap=43.6;
  let csrfToken='',pending=0,completed=0,displayedBalance=null,language='en';
  const L={
  en:{title:'Plinko',sub:'Drop a ball and win the multiplier of the pocket it lands in.',back:'← MBOT WEB',start:'Starts below the top two rows.',ready:'Enter the amount per ball to start.',drop:'Drop 1 ball',dropping:'Dropping…',board:'Balls on board: ',settling:' · Settling: ',note:'Multipliers: 0.5x in the center and 16x at both ends. Landing pockets are determined server-side.',loading:'Loading balance…',insufficient:'Not enough balance.',invalid:'Enter a value from 1 to 1,000,000.',falling:'Ball in motion…',stake:'Stake $',payout:' · Payout $',completed:'Completed ',net:' balls · Net ',saved:'Could not confirm save. Checking balance…'},

@@ -238,7 +238,8 @@ for(let i=0;i<COUNT;i++){
   shape.closePath();
 
   const matIdx=POCKETS[i].color==='green'?0:POCKETS[i].color==='red'?1:2;
-  const pocketSideMat=new THREE.MeshStandardMaterial({color:0x9da8ae,metalness:.88,roughness:.27});
+  // ポケットの側面も明るいクローム銀に統一（茶色く沈まない仕上げ）
+  const pocketSideMat=chrome;
   const pocket=new THREE.Mesh(
     new THREE.ExtrudeGeometry(shape,{depth:.05,bevelEnabled:false}),
     [pocketMats[matIdx],pocketSideMat]

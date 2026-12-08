@@ -208,10 +208,10 @@ function getSilverHubSurfaceY(r){
     const [r0,y0]=SILVER_HUB_PROFILE[i], [r1,y1]=SILVER_HUB_PROFILE[i+1];
     if(radius<=r0 && radius>=r1){
       const t=(r0-radius)/Math.max(.0001,r0-r1);
-      return y0+(y1-y0)*t;
+      return y0+(y1-y0)*t-.055;
     }
   }
-  return .524;
+  return .469;
 }
 
 // 実際に見えている各面の上面高さ。ボールと影は必ずこの面に接地させる。
@@ -221,7 +221,7 @@ function getBallSupportY(r){
   const pocketOuter=POCKET_R_OUTER*CENTER_WHEEL_SCALE;
   const hubEdge=POCKET_R_INNER*CENTER_WHEEL_SCALE;
   if(r>=bandInner && r<=bandOuter) return getSlopeSurfaceY(2.60)+.12+ROTOR_DROP; // 赤黒緑の数字帯の上面
-  if(r>=hubEdge && r<pocketOuter) return (POCKET_FLOOR_Y-.04)+ROTOR_DROP; // 銀色ポケットの上面
+  if(r>=hubEdge && r<pocketOuter) return (POCKET_FLOOR_Y-.095)+ROTOR_DROP; // 銀色ポケットの上面
   if(r<hubEdge) return getSilverHubSurfaceY(r/CENTER_WHEEL_SCALE)+ROTOR_DROP;
   return getSlopeSurfaceY(r);
 }
@@ -316,7 +316,7 @@ for(let i=0;i<COUNT;i++){
     [pocketMats[matIdx],pocketSideMat]
   );
   pocket.rotation.x=Math.PI/2; // ポケット形状を数字ラベル・仕切り板と同じXZ角度に揃える
-  pocket.position.y=POCKET_FLOOR_Y-.04;
+  pocket.position.y=POCKET_FLOOR_Y-.095;
   pocket.receiveShadow=true;
   rotor.add(pocket);
 
@@ -346,7 +346,7 @@ for(let i=0;i<COUNT;i++){
 
   // 各ポケットを個別に区切る放射状の金属仕切り板（円周リングではない）
   const sep=new THREE.Mesh(new THREE.BoxGeometry(.055,.115,POCKET_R_OUTER-POCKET_R_INNER+.02),chrome);
-  sep.position.set(Math.cos(a1)*POCKET_R_MID,POCKET_FLOOR_Y+.038,Math.sin(a1)*POCKET_R_MID);
+  sep.position.set(Math.cos(a1)*POCKET_R_MID,POCKET_FLOOR_Y-.017,Math.sin(a1)*POCKET_R_MID);
   sep.rotation.y=Math.PI/2-a1;
   sep.castShadow=true;
   rotor.add(sep);
@@ -358,7 +358,7 @@ const innerPocketWall=new THREE.Mesh(
   new THREE.CylinderGeometry(2.355,2.355,.19,192,1,true),
   chrome
 );
-innerPocketWall.position.y=.535;
+innerPocketWall.position.y=.480;
 innerPocketWall.scale.set(CENTER_WHEEL_SCALE,1,CENTER_WHEEL_SCALE);
 innerPocketWall.castShadow=true;
 innerPocketWall.receiveShadow=true;
@@ -368,11 +368,11 @@ rotor.add(innerPocketWall);
 
 const innerRing=new THREE.Mesh(new THREE.TorusGeometry(POCKET_R_INNER,.032,16,128),chrome);
 innerRing.rotation.x=Math.PI/2;
-innerRing.position.y=POCKET_FLOOR_Y+.045;
+innerRing.position.y=POCKET_FLOOR_Y-.010;
 rotor.add(innerRing);
 
 lathe(rotor,[
-  [POCKET_R_INNER,.505],[1.56,.505],[1.22,.512],[.88,.518],[.56,.522],[.26,.524],[.05,.524]
+  [POCKET_R_INNER,.450],[1.56,.450],[1.22,.457],[.88,.463],[.56,.467],[.26,.469],[.05,.469]
 ],chrome);
 
 // 中央の銀色円盤にMRチップ意匠を浅い彫刻風で追加（色調は銀のまま）
@@ -427,7 +427,7 @@ const mrEngraving=new THREE.Mesh(
   })
 );
 mrEngraving.rotation.x=-Math.PI/2;
-mrEngraving.position.y=.536; // 中央銀色円盤の表面に密着させる
+mrEngraving.position.y=.481; // 中央銀色円盤の表面に密着させる
 mrEngraving.renderOrder=2;
 rotor.add(mrEngraving);
 
@@ -435,7 +435,7 @@ for(let i=0;i<37;i++){
   const a=i*STEP;
   // 中央側の放射状フィンも暗い灰色を使わず、全て鏡面クロームに統一
   const fin=new THREE.Mesh(new THREE.BoxGeometry(.032,.024,.72),chrome);
-  fin.position.set(Math.cos(a)*1.38,.665,Math.sin(a)*1.38);
+  fin.position.set(Math.cos(a)*1.38,.610,Math.sin(a)*1.38);
   fin.rotation.y=-a;
   fin.rotation.z=.18;
   rotor.add(fin);
@@ -443,6 +443,7 @@ for(let i=0;i<37;i++){
 
 // 中央スピンドル：鏡面クロームの円柱軸に、四方向へ伸びる十字ハンドルを追加
 const spindle=new THREE.Group();
+spindle.position.y=-.055;
 rotor.add(spindle);
 // 中央の縦軸
 const spindleShaft=cylinder(spindle,.135,.19,1.12,chrome,1.58,64);

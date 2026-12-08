@@ -9,14 +9,14 @@
 :root{color-scheme:dark;--bg:#102330;--panel:#102330;--line:#203744;--text:#f4f5f7;--muted:#a8b7c1;--accent:#f4c542;--green:#55d69e}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
-.wrap{width:min(760px,calc(100% - 28px));margin:auto;padding:22px 0 48px}
+.wrap{width:min(1180px,100%);margin:auto;padding:12px;min-height:100dvh;display:flex;flex-direction:column}
 header{display:flex;justify-content:space-between;align-items:center;margin-bottom:24px}
 a{color:inherit;text-decoration:none}.back{color:var(--muted);font-size:13px}
 h1{font-size:25px;margin:0}.sub{color:var(--muted);font-size:13px;margin-top:7px}
-.panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px;margin-top:18px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:12px;margin-top:12px;flex:1;display:flex;flex-direction:column}
 .top{display:flex;justify-content:space-between;gap:12px;align-items:center}.balance{font-size:20px;font-weight:800}.label{font-size:11px;color:var(--muted);letter-spacing:.12em}
-.board{margin-top:14px;background:#0d202d;border:0;border-radius:12px;padding:12px 8px 12px;overflow:hidden}
-svg{display:block;width:100%;height:auto}
+ .board{margin-top:12px;background:#0d202d;border-radius:12px;padding:8px 4px;overflow:hidden;flex:1;display:flex;align-items:center;min-height:340px}
+svg{display:block;width:100%;height:auto;max-height:calc(100dvh - 360px)}
 .pegs circle{fill:#f4f6f7;stroke:#f4f6f7;stroke-width:.7}
 .slots{display:grid;grid-template-columns:repeat(17,minmax(0,1fr));gap:3px;margin-top:8px}
 .slot{height:34px;display:flex;align-items:center;justify-content:center;background:linear-gradient(180deg,#ffb32e,#f05a25);border:0;border-radius:5px;text-align:center;padding:0 1px;font-size:clamp(7px,1.75vw,12px);font-weight:950;color:#17212a;box-shadow:0 3px 0 #a92f20;white-space:nowrap;letter-spacing:-.04em}
@@ -24,7 +24,7 @@ svg{display:block;width:100%;height:auto}
 .slot.mid{background:linear-gradient(180deg,#ffd34c,#ffae28)}
 .slot.selected{outline:2px solid #fff;filter:brightness(1.25)}
 @media(max-width:480px){.slots{gap:2px}.slot{height:30px;font-size:clamp(6px,1.65vw,9px);border-radius:3px}}
-.controls{display:grid;grid-template-columns:1fr;gap:10px;margin-top:16px}
+.controls{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;margin-top:12px;align-items:center}
 input{width:100%;min-width:0;background:#101217;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:13px;font-size:16px}
 button{border:0;border-radius:10px;padding:0 20px;background:var(--accent);color:#171717;font-weight:850;font-size:16px;cursor:pointer;min-height:54px;touch-action:manipulation}
 button:disabled{opacity:.55;cursor:wait}
@@ -34,7 +34,7 @@ button:disabled{opacity:.55;cursor:wait}
 .history{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
 .history span{font-size:11px;padding:5px 8px;border-radius:7px;background:#292d37;color:#d7dbe4}
 .note{font-size:11px;color:var(--muted);line-height:1.7;margin-top:12px}
-@media(max-width:480px){.panel{padding:13px}.board{padding:10px 5px}.slots{gap:2px}.slot{font-size:clamp(7px,1.8vw,10px);padding:7px 0}.top .balance{font-size:19px}}
+@media(max-width:600px){.wrap{padding:7px}.panel{padding:8px}.board{padding:4px 1px;min-height:300px}svg{max-height:calc(100dvh - 335px);min-height:270px}.controls{grid-template-columns:1fr}.top .balance{font-size:18px}}
 </style>
 </head>
 <body>
@@ -42,7 +42,7 @@ button:disabled{opacity:.55;cursor:wait}
 <header><a class="back" href="/" id="backLink">← MBOT WEB</a><div style="display:flex;align-items:center;gap:10px"><select id="languageSelect" aria-label="Language"><option value="en">English</option><option value="ja">日本語</option></select><div class="label">ARCADE GAME</div></div></header>
 <h1 id="pageTitle">Plinko</h1><div class="sub" id="pageSub">Drop a ball and win the multiplier of the pocket it lands in.</div>
 <section class="panel">
-<div class="top"><div><div class="label" id="balanceLabel">YOUR BALANCE</div><div class="balance" id="balance">読み込み中…</div></div><div class="label">2D PHYSICS · 17 POCKETS</div></div>
+<div class="top"><div><div class="label" id="balanceLabel">YOUR BALANCE</div><div class="balance" id="balance">読み込み中…</div></div><div style="text-align:right"><div class="label">2D PHYSICS</div><label class="label" for="rowsSelect">ROWS</label><select id="rowsSelect" style="display:block;margin:4px 0 0 auto;background:#101217;color:white;border:1px solid var(--line);border-radius:8px;padding:6px"><option>8</option><option>10</option><option>12</option><option>14</option><option selected>16</option><option>18</option><option>20</option><option>22</option><option>24</option></select><div class="label" id="pocketCount">17 POCKETS</div></div></div>
 <div class="board">
 <svg id="board" viewBox="0 0 1080 788" role="img" aria-label="2D physics board with pegs and 17 multiplier pockets">
 <g class="pegs" id="pegs"></g><g id="slots"></g>
@@ -60,7 +60,7 @@ button:disabled{opacity:.55;cursor:wait}
 (() => {
  const $=id=>document.getElementById(id);
  const multipliers=[16,9,2,1.4,1.4,1.2,1.1,1,0.5,1,1.1,1.2,1.4,1.4,2,9,16];
- const center=540,spacing=44,top=41,rowGap=43.6,rows=16;
+ const center=540,top=41,slotY=726;\n let rows=16,spacing=44,rowGap=43.6;
  let csrfToken='',pending=0,completed=0,displayedBalance=null,language='en';
  const L={
  en:{title:'Plinko',sub:'Drop a ball and win the multiplier of the pocket it lands in.',back:'← MBOT WEB',start:'Starts below the top two rows.',ready:'Enter the amount per ball to start.',drop:'Drop 1 ball',dropping:'Dropping…',board:'Balls on board: ',settling:' · Settling: ',note:'Multipliers: 0.5x in the center and 16x at both ends. Landing pockets are determined server-side.',loading:'Loading balance…',insufficient:'Not enough balance.',invalid:'Enter a value from 1 to 1,000,000.',falling:'Ball in motion…',stake:'Stake $',payout:' · Payout $',completed:'Completed ',net:' balls · Net ',saved:'Could not confirm save. Checking balance…'},
@@ -83,26 +83,39 @@ button:disabled{opacity:.55;cursor:wait}
    csrfToken=d.csrf_token;
    return csrfToken;
  });
- for(let row=0;row<rows;row++){
-   const visibleRow=row+2;
-   for(let j=0;j<=visibleRow;j++){
-     const peg=document.createElementNS('http://www.w3.org/2000/svg','circle');
-     peg.setAttribute('cx',center-(visibleRow*spacing)/2+j*spacing);
-     peg.setAttribute('cy',top+row*rowGap);
-     peg.setAttribute('r','4.5');
-     $('pegs').appendChild(peg);
-   }
- }
  const svgNS='http://www.w3.org/2000/svg';
- multipliers.forEach((m,i)=>{
-   const g=document.createElementNS(svgNS,'g');g.setAttribute('class','slot'+((i===0||i===1||i===15||i===16)?' hot':(i>=6&&i<=10?' mid':'')));
-   const x=169+i*44, y=726;
-   const rect=document.createElementNS(svgNS,'rect');rect.setAttribute('x',x);rect.setAttribute('y',y);rect.setAttribute('width','36');rect.setAttribute('height','43');rect.setAttribute('rx','7');
-   rect.setAttribute('fill',(i===0||i===1||i===15||i===16)?'#f00046':(i>=6&&i<=10?'#ffbd22':'#ff6427'));
-   g.appendChild(rect);
-   const label=document.createElementNS(svgNS,'text');label.setAttribute('x',x+18);label.setAttribute('y',y+27);label.setAttribute('text-anchor','middle');label.setAttribute('font-size','17');label.setAttribute('font-weight','900');label.setAttribute('fill','#101f2a');label.textContent=m+'x';g.appendChild(label);
+ function renderBoard(){
+  rows=Number($('rowsSelect').value)||16;
+  spacing=Math.min(44,760/(rows+1));rowGap=(slotY-top)/(rows-1);
+  $('pegs').replaceChildren();$('slots').replaceChildren();
+  for(let row=0;row<rows;row++){
+   const visible=row+2;
+   for(let j=0;j<=visible;j++){
+    const peg=document.createElementNS(svgNS,'circle');
+    peg.setAttribute('cx',center-visible*spacing/2+j*spacing);
+    peg.setAttribute('cy',top+row*rowGap);
+    peg.setAttribute('r',Math.min(4.5,spacing*.102));
+    $('pegs').appendChild(peg);
+   }
+  }
+  const base=[16,9,2,1.4,1.4,1.2,1.1,1,.5,1,1.1,1.2,1.4,1.4,2,9,16];
+  const count=rows+1,w=Math.min(36,spacing*.82);
+  const values=Array.from({length:count},(_,i)=>{
+   const p=i*16/(count-1),lo=Math.floor(p),hi=Math.min(16,lo+1),f=p-lo;
+   return Math.round((base[lo]*(1-f)+base[hi]*f)*100)/100;
+  });
+  values.forEach((m,i)=>{
+   const g=document.createElementNS(svgNS,'g');g.setAttribute('class','slot');
+   const x=center-rows*spacing/2+i*spacing-w/2,y=slotY;
+   const rect=document.createElementNS(svgNS,'rect');rect.setAttribute('x',x);rect.setAttribute('y',y);rect.setAttribute('width',w);rect.setAttribute('height',43);rect.setAttribute('rx',5);
+   rect.setAttribute('fill',(i===0||i===count-1)?'#f00046':(Math.abs(i-(count-1)/2)<=2?'#ffbd22':'#ff6427'));g.appendChild(rect);
+   const label=document.createElementNS(svgNS,'text');label.setAttribute('x',x+w/2);label.setAttribute('y',y+27);label.setAttribute('text-anchor','middle');label.setAttribute('font-size',Math.max(9,Math.min(17,w*.43)));label.setAttribute('font-weight','900');label.setAttribute('fill','#101f2a');label.textContent=m+'x';g.appendChild(label);
    $('slots').appendChild(g);
- });
+  });
+  $('pocketCount').textContent=count+' POCKETS';
+ }
+ renderBoard();
+ $('rowsSelect').addEventListener('change',()=>{renderBoard();$('result').innerHTML='<div class="hint">'+(language==='ja'?'段数を変更したよ。':'Board rows updated.')+'</div>';});
  function spawnBall(){
   const ball=document.createElementNS('http://www.w3.org/2000/svg','circle');
   ball.setAttribute('r','10.5');ball.setAttribute('fill','#f0443e');ball.setAttribute('stroke','#ffd6d2');ball.setAttribute('stroke-width','1.4');
@@ -183,7 +196,7 @@ button:disabled{opacity:.55;cursor:wait}
 
   const startRequest=(async()=>{
    const csrf=await csrfTokenPromise;
-   const response=await fetch('/api/plinko/batch',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':csrf},body:JSON.stringify({stake})});
+   const response=await fetch('/api/plinko/batch',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':csrf},body:JSON.stringify({stake,rows})});
    const started=await response.json();
    if(!response.ok)throw new Error(started.message||'プレイできませんでした');
    return {csrf,started};

@@ -39,7 +39,10 @@
     .horizontal-games{display:flex;gap:14px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;padding:2px 2px 12px}
     .horizontal-games::-webkit-scrollbar{display:none}.horizontal-games .game{flex:0 0 220px;width:220px;scroll-snap-align:start}
     .horizontal-games .game-icon{height:280px}
-    .game-icon{position:relative;isolation:isolate}.horizontal-games .game-icon{height:280px;overflow:hidden;background:#100d16!important}.game-icon img{display:block;width:100%;height:100%;object-fit:cover;object-position:center}.horizontal-games .game>div:nth-child(2){padding:12px 14px 16px}
+    .game-icon{position:relative;isolation:isolate}.horizontal-games .game-icon{height:280px;overflow:hidden;background:#100d16!important}.game-icon img{display:block;width:100%;height:100%;object-fit:cover;object-position:center}
+    /* NEW GAMES artwork: crop built-in top padding without changing card dimensions */
+    .game-category[aria-labelledby="newGamesTitle"] .game-icon{overflow:hidden}
+    .game-category[aria-labelledby="newGamesTitle"] .game-icon img{transform:scale(1.28);transform-origin:center center}.horizontal-games .game>div:nth-child(2){padding:12px 14px 16px}
     .icon-blackjack{background:radial-gradient(circle at 50% 35%,#633b8e,#17121f 72%)!important}
     .icon-highlow{background:radial-gradient(circle at 50% 35%,#164d40,#101a18 72%)!important}
     .icon-poker{background:radial-gradient(circle at 50% 35%,#5b2735,#1c1117 72%)!important}

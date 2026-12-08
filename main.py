@@ -7158,14 +7158,28 @@ def web_api_me():
     if not DATABASE_URL:
         response["error"] = "database_unavailable"
         return jsonify(response), 200
+    # Core score balance must not be blocked by optional OWO / preference ledgers.
     try:
         response["balance"] = web_read_balance(user["id"])
-        response["owo_balance"] = web_read_owo_balance(user["id"])
-        response["slot_free_games"] = web_slot_get_free_games(user["id"])
-        response["language"] = web_get_language(user["id"])
     except Exception:
         app.logger.exception("Could not read shared balance")
         response["error"] = "balance_unavailable"
+        return jsonify(response), 200
+    try:
+        response["owo_balance"] = web_read_owo_balance(user["id"])
+    except Exception:
+        app.logger.exception("Could not read optional OWO balance")
+        response["owo_balance"] = 0
+    try:
+        response["slot_free_games"] = web_slot_get_free_games(user["id"])
+    except Exception:
+        app.logger.exception("Could not read slot free games")
+        response["slot_free_games"] = 0
+    try:
+        response["language"] = web_get_language(user["id"])
+    except Exception:
+        app.logger.exception("Could not read web language preference")
+        response["language"] = "en"
     return jsonify(response), 200
 
 

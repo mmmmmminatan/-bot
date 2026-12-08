@@ -17,7 +17,7 @@
 </main></div>
 <script>
 (()=>{
- const $=id=>document.getElementById(id);let csrf="",state=null,balance=0,busy=false,selectedCurrency="$";
+ const $=id=>document.getElementById(id);let csrf="",state=null,balance=0,busy=false,selectedCurrency=localStorage.getItem("mbot-default-currency")==="OWO"?"OWO":"$";
  const suitNames={"♠":"spade","♣":"club","♦":"diamond","♥":"heart"};
  function valueName(v){return ({1:"A",11:"J",12:"Q",13:"K"})[v]||String(v)}
  function cardHtml(c,back=false){if(back)return '<div class="card back"></div>';const suit=c.suit==="JOKER"?"★":c.suit;const rank=c.suit==="JOKER"?"JOKER":valueName(c.value);const red=suit==="♦"||suit==="♥";return '<div class="card '+(red?"red":"")+'"><span class="corner">'+rank+'<br>'+suit+'</span><span class="rank">'+rank+'</span><span class="suit">'+suit+'</span><span class="corner bottom">'+rank+'<br>'+suit+'</span></div>'}

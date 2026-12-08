@@ -1669,7 +1669,7 @@ def send_web_coin_log_sync(user, game, event, change, before, after, details="",
         if is_win:
             win_emoji = "<:owo:416043450337853441>" if currency == "OWO" else "<:emoji_38:1579605247867752558>"
             win_description = (
-                f"{win_emoji} +{change:,}owo"
+                f"{change:,} OwO"
                 if currency == "OWO"
                 else f"**{game}**　+{change:,}{win_emoji}"
             )
@@ -8353,12 +8353,32 @@ def bj_room_advance_expired(cursor, state):
             bj_room_process_action_round(cursor, state, timed_out=True)
 def bj_room_settle_balances(cursor, state):
     for p in state.get("seats", []):
-        uid = p["user_id"]
+        uid = str(p["user_id"])
         currency = p.get("currency", "$")
         balance = bj_room_balance(cursor, uid, currency)
         payout = int(p.get("payout", 0))
-        bj_room_set_balance(cursor, uid, balance + payout, currency)
-        p["balance"] = balance + payout
+        after = balance + payout
+        bj_room_set_balance(cursor, uid, after, currency)
+        p["balance"] = after
+
+        # Round-end win log: record only positive net results, once per settled round.
+        total_bet = sum(int(x) for x in p.get("hand_bets", []) or [p.get("bet", 0)])
+        net_win = payout - total_bet
+        if net_win > 0:
+            schedule_web_coin_log(
+                {
+                    "id": uid,
+                    "username": p.get("name") or uid,
+                    "currency": currency,
+                },
+                "BLACKJACK",
+                "WIN",
+                net_win,
+                balance,
+                after,
+                details=f"BET: {total_bet:,} / PAYOUT: {payout:,}",
+                payout=payout,
+            )
 
 @app.route("/api/blackjack/room/bet", methods=["POST"])
 def web_api_blackjack_room_bet():

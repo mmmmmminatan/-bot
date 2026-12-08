@@ -214,6 +214,18 @@ function getSilverHubSurfaceY(r){
   return .524;
 }
 
+// 実際に見えている各面の上面高さ。ボールと影は必ずこの面に接地させる。
+function getBallSupportY(r){
+  const bandInner=NUMBER_BAND_INNER*CENTER_WHEEL_SCALE;
+  const bandOuter=NUMBER_BAND_OUTER*CENTER_WHEEL_SCALE;
+  const pocketOuter=POCKET_R_OUTER*CENTER_WHEEL_SCALE;
+  const hubEdge=POCKET_R_INNER*CENTER_WHEEL_SCALE;
+  if(r>=bandInner && r<=bandOuter) return .12+ROTOR_DROP; // 赤黒緑の数字帯の上面
+  if(r>=hubEdge && r<pocketOuter) return (POCKET_FLOOR_Y-.04)+ROTOR_DROP; // 銀色ポケットの上面
+  if(r<hubEdge) return getSilverHubSurfaceY(r/CENTER_WHEEL_SCALE)+ROTOR_DROP;
+  return getSlopeSurfaceY(r);
+}
+
 // 8つの金属製ひし形デフレクター（茶色の枠と赤黒緑のポケットのちょうど中間 r=3.08 に配置＋当たり判定用座標を保持）
 const DEFLECTOR_R=(TRACK_R+2.82)/2; // 赤黒緑の数字リングと外周の縁の間に配置
 const DEFLECTORS=[];
@@ -322,7 +334,7 @@ for(let i=0;i<COUNT;i++){
     [numberBandMats[bandIdx],bandSideMat]
   );
   numberBand.rotation.x=Math.PI/2;
-  numberBand.position.y=getSlopeSurfaceY(2.60)+.12; // 赤い斜面に埋もれない高さへ上げる
+  numberBand.position.y=.12; // 赤黒緑の数字帯を一定の実面高さに固定
   numberBand.receiveShadow=true;
   rotor.add(numberBand);
 
@@ -415,7 +427,7 @@ const mrEngraving=new THREE.Mesh(
   })
 );
 mrEngraving.rotation.x=-Math.PI/2;
-mrEngraving.position.y=.675;
+mrEngraving.position.y=.536; // 中央銀色円盤の表面に密着させる
 mrEngraving.renderOrder=2;
 rotor.add(mrEngraving);
 
@@ -616,18 +628,18 @@ window.animatePhysicalRoulette=function(){
             bounceY=Math.max(bounceY,.035+Math.random()*.045);
             nextWheelBumpAt=rawT+.28+Math.random()*.9;
           }
-          // 赤黒緑の数字帯の外周に高さのある当たり判定を追加。茶色の斜面へ食い込まないよう内側への進入を防ぐ。
-          const numberBandOuterR=NUMBER_BAND_OUTER*CENTER_WHEEL_SCALE+BALL_R*.52;
-          if(previousR>numberBandOuterR && newR<=numberBandOuterR){
+          // 中央銀色円盤の縁は連続した物理壁。1回だけでなく、侵入中は毎ステップ押し戻す。
+          const hubBarrierR=POCKET_R_INNER*CENTER_WHEEL_SCALE+BALL_R*.52;
+          newR=Math.hypot(bx,bz);
+          if(newR<hubBarrierR){
             const hitX=bx/Math.max(.001,newR),hitZ=bz/Math.max(.001,newR);
+            bx=hitX*hubBarrierR;bz=hitZ*hubBarrierR;
             const radialSpeed=vx*hitX+vz*hitZ;
-            bx=hitX*numberBandOuterR;bz=hitZ*numberBandOuterR;
             if(radialSpeed<0){
-              const restitution=.20;
-              vx-=(1+restitution)*radialSpeed*hitX;
-              vz-=(1+restitution)*radialSpeed*hitZ;
-              vx*=.96;vz*=.96;
-              bounceY=Math.max(bounceY,.055);
+              vx-=1.55*radialSpeed*hitX;
+              vz-=1.55*radialSpeed*hitZ;
+              vx*=.94;vz*=.94;
+              bounceY=Math.max(bounceY,.07);
             }
           }
           // 銀色ホイールの外縁に触れた瞬間だけ、ごく弱く反発させる。
@@ -695,7 +707,7 @@ window.animatePhysicalRoulette=function(){
         }
         bounceY*=.88;
         const curR=Math.hypot(bx,bz);
-        const surfY=curR>2.36?getSlopeSurfaceY(curR):(curR>1.67?POCKET_FLOOR_Y:getSilverHubSurfaceY(curR));
+        const surfY=getBallSupportY(curR);
         ball.position.set(bx,surfY+ROTOR_DROP+BALL_R+bounceY,bz);
         ballShadow.position.set(bx,surfY+ROTOR_DROP+.005,bz);
       }

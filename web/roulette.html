@@ -46,6 +46,19 @@ document.querySelectorAll('.chip').forEach(btn=>btn.addEventListener('click',()=
 $('undo').addEventListener('click',()=>{if(!busy){bets.pop();renderBets()}});$('clear').addEventListener('click',()=>{if(!busy){bets=[];renderBets()}});
 async function init(){try{const r=await fetch('/api/me',{credentials:'same-origin'}),d=await r.json();if(!d.authenticated){location.href='/login';return}if(d.error)throw Error('balance');balance=Number(d.balance);csrf=d.csrf_token;language=d.language||'en';$('languageSelect').value=language;applyLanguage();$('balance').textContent=currency+' '+balance.toLocaleString(language==='ja'?'ja-JP':'en-US')}catch(e){$('balance').textContent=L[language].error}}init();
 $('languageSelect').addEventListener('change',async()=>{const next=$('languageSelect').value;try{const r=await fetch('/api/preferences/language',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':csrf},body:JSON.stringify({language:next})});if(!r.ok)throw Error();language=next;applyLanguage();renderBets()}catch(e){$('languageSelect').value=language}});
+// モバイル環境で click が取りこぼされた場合に備え、押下終了イベントからも同じ処理を起動する。
+let spinPointerTriggeredAt=0;
+$('spin').addEventListener('pointerup',event=>{
+ if(event.pointerType==='mouse'||busy)return;
+ spinPointerTriggeredAt=Date.now();
+ event.preventDefault();
+ $('spin').click();
+},{passive:false});
+$('spin').addEventListener('touchend',event=>{
+ if(busy||Date.now()-spinPointerTriggeredAt<700)return;
+ event.preventDefault();
+ $('spin').click();
+},{passive:false});
 $('spin').addEventListener('click',async()=>{
  if(busy)return;
  if(!bets.length){$('result').textContent=L[language].need;return}

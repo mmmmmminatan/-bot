@@ -8853,7 +8853,14 @@ def web_roulette_spin():
     if total_stake < 1 or total_stake > 1000000:
         return jsonify({"error": "stake_range", "message": "合計投入額は$1〜$1,000,000にしてね。"}), 400
 
-    landed = secrets.choice(ROULETTE_WHEEL_ORDER)
+    # 出目は画面上の物理ボールが実際に止まったポケットを受け取る。
+    # サーバー側で別の数字を先に抽選してボールを誘導する処理は行わない。
+    try:
+        landed = int(payload.get("landed_number"))
+    except (TypeError, ValueError, OverflowError):
+        return jsonify({"error": "invalid_result", "message": "抽選結果を確認できません。"}), 400
+    if landed not in ROULETTE_WHEEL_ORDER:
+        return jsonify({"error": "invalid_result", "message": "抽選結果が不正です。"}), 400
     color = "green" if landed == 0 else ("red" if landed in ROULETTE_WEB_RED else "black")
     payout = 0
     winning = []

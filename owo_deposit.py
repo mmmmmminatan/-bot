@@ -8,6 +8,8 @@ from discord.ext import commands
 OWNER_ID = 1325449934236942392
 OWO_BOT_ID = 408785106942164992
 GUILD_ID = 1553043298023637122
+BANKER_ROLE_NAME = "BANKER・バンカー"
+WITHDRAW_LOG_CHANNEL_ID = 1559398879257038858
 MENTION_RE = re.compile(r"<@!?(\d+)>")
 AMOUNT_RE = re.compile(r"(\d[\d,]*)\s*cowoncy", re.IGNORECASE)
 
@@ -64,6 +66,25 @@ def extract_text(message):
             parts.extend([field.name or "", field.value or ""])
     return " ".join(parts)
 
+class BankerDeleteView(discord.ui.View):
+    def __init__(self):
+        super().__init__(timeout=None)
+
+    @discord.ui.button(label="申請チャンネルを削除", style=discord.ButtonStyle.danger, custom_id="webowo:banker_delete_request")
+    async def delete_request(self, interaction: discord.Interaction, button: discord.ui.Button):
+        role = discord.utils.get(interaction.guild.roles, name=BANKER_ROLE_NAME) if interaction.guild else None
+        if role is None or role not in getattr(interaction.user, "roles", []):
+            await interaction.response.send_message("この操作はBANKER・バンカーロール限定です。", ephemeral=True)
+            return
+        await interaction.response.send_message("バンカーによって申請チャンネルを削除します。", ephemeral=True)
+        try:
+            await interaction.channel.delete(reason=f"申請チャンネル削除（BANKER: {interaction.user.id}）")
+        except discord.Forbidden:
+            await interaction.followup.send("チャンネル削除権限がありません。", ephemeral=True)
+        except discord.HTTPException:
+            pass
+
+
 class AmountModal(discord.ui.Modal):
     def __init__(self, kind):
         super().__init__(title="OWO 入金申請" if kind == "deposit" else "OWO 出金申請")
@@ -97,6 +118,9 @@ class AmountModal(discord.ui.Modal):
         owner = guild.get_member(OWNER_ID)
         if owner:
             overwrites[owner] = discord.PermissionOverwrite(view_channel=True, send_messages=True, read_message_history=True)
+        banker_role = discord.utils.get(guild.roles, name=BANKER_ROLE_NAME)
+        if banker_role:
+            overwrites[banker_role] = discord.PermissionOverwrite(view_channel=True, send_messages=True, read_message_history=True)
         if guild.me:
             overwrites[guild.me] = discord.PermissionOverwrite(view_channel=True, send_messages=True, read_message_history=True)
         channel = await guild.create_text_channel(
@@ -124,6 +148,11 @@ class AmountModal(discord.ui.Modal):
                 f"現在のWeb OWO残高を確認し、オーナーがこのチャンネルで\n"
                 f"`OWO GIVE {interaction.user.mention} {amount}`\n"
                 "を実行。OWO Botの完了メッセージが確認できた場合のみ、Web残高から同数を差し引くよ。"
+            )
+        if self.kind == "withdraw" and banker_role:
+            await channel.send(
+                f"{banker_role.mention} 出金申請が届きました。",
+                allowed_mentions=discord.AllowedMentions(roles=[banker_role], users=False, everyone=False),
             )
         await channel.send(instructions)
         await interaction.response.send_message(f"申請チャンネルを作成したよ：{channel.mention}", ephemeral=True)
@@ -225,19 +254,22 @@ class OwoDeposit(commands.Cog):
                           balance=web_owo_balances.balance + EXCLUDED.balance,
                           updated_at=NOW()
                     """, (user_id, amount))
+                    cur.execute("SELECT balance FROM web_owo_balances WHERE user_id=%s", (user_id,))
+                    remaining_balance = int(cur.fetchone()[0])
                 else:
                     cur.execute("""
                         UPDATE web_owo_balances SET balance=balance-%s, updated_at=NOW()
                         WHERE user_id=%s AND balance >= %s
                         RETURNING balance
                     """, (amount, user_id, amount))
-                    if cur.fetchone() is None:
+                    balance_row = cur.fetchone()
+                    if balance_row is None:
                         cur.execute("DELETE FROM web_owo_transactions WHERE external_message_id=%s", (str(message.id),))
                         return
+                    remaining_balance = int(balance_row[0])
                 cur.execute("UPDATE web_owo_requests SET status='completed' WHERE id=%s", (req_id,))
-        await message.channel.send(f"✅ OWO送金を確認。Web OWOスコア **{amount:,}** を{ '加算' if kind == 'deposit' else '減算' }したよ。申請は完了。")
         if kind == "deposit":
-            # Keep the completion notice visible briefly, then remove the private request channel.
+            await message.channel.send(f"✅ OWO送金を確認。Web OWOスコア **{amount:,}** を加算したよ。申請は完了。")
             await asyncio.sleep(5)
             try:
                 await message.channel.delete(reason="OWO入金とWebスコア加算が正常に完了したため")
@@ -245,8 +277,34 @@ class OwoDeposit(commands.Cog):
                 await message.channel.send("⚠️ 入金は完了したけど、チャンネル削除権限がないため手動削除が必要です。")
             except discord.HTTPException:
                 pass
+        else:
+            log_channel = message.guild.get_channel(WITHDRAW_LOG_CHANNEL_ID)
+            if log_channel is None:
+                try:
+                    log_channel = await message.guild.fetch_channel(WITHDRAW_LOG_CHANNEL_ID)
+                except (discord.NotFound, discord.Forbidden, discord.HTTPException):
+                    log_channel = None
+            if log_channel is not None:
+                member = message.guild.get_member(int(user_id))
+                user_mention = member.mention if member else "<@" + str(user_id) + ">"
+                embed = discord.Embed(
+                    title="換金実績",
+                    description=user_mention + " のOWO出金を確認しました。",
+                    color=discord.Color.gold(),
+                )
+                embed.add_field(name="出金したOWO数", value=f"**{amount:,} OWO**", inline=True)
+                embed.add_field(name="WebのOWO残高", value=f"**{remaining_balance:,} OWO**", inline=True)
+                await log_channel.send(embed=embed)
+            else:
+                await message.channel.send("⚠️ 換金実績チャンネルに送信できませんでした。チャンネルIDとBot権限を確認してください。")
+            await message.channel.send(
+                "✅ OWO送金を確認。Web OWOスコアを減算しました。\n"
+                "換金実績を記録しました。削除する場合はBANKER・バンカーが下のボタンを押してください。",
+                view=BankerDeleteView(),
+            )
 
 async def setup(bot):
     ensure_tables()
     await bot.add_cog(OwoDeposit(bot))
     bot.add_view(OwoPanel())
+    bot.add_view(BankerDeleteView())

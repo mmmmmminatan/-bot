@@ -309,6 +309,18 @@ for(let i=0;i<COUNT;i++){
   rotor.add(sep);
 }
 
+// 数字リングと銀色ポケットの間に見えている茶色の縦壁を、銀色の連続した側面にする。
+// 外側の赤いボウルや赤黒緑の数字面は変更せず、中央ホイールの内周壁だけを覆う。
+const innerPocketWall=new THREE.Mesh(
+  new THREE.CylinderGeometry(2.355,2.355,.19,192,1,true),
+  chrome
+);
+innerPocketWall.position.y=.535;
+innerPocketWall.scale.set(CENTER_WHEEL_SCALE,1,CENTER_WHEEL_SCALE);
+innerPocketWall.castShadow=true;
+innerPocketWall.receiveShadow=true;
+rotor.add(innerPocketWall);
+
 // 数字リングは赤・黒・緑の色面をそのまま見せ、追加の円形トリムは置かない。
 
 const innerRing=new THREE.Mesh(new THREE.TorusGeometry(POCKET_R_INNER,.032,16,128),chrome);

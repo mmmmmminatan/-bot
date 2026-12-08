@@ -8744,6 +8744,8 @@ def web_plinko_settle():
         app.logger.exception("Could not settle Plinko ball")
         return jsonify({"error": "database_error", "message": "払い戻しの保存に失敗したよ。もう一度更新して確認してね。"}), 503
 
+    # psycopg2 returns the JSONB path as a Python list; keep a safe fallback for alternate adapters.
+    trajectory = path if isinstance(path, list) else (json.loads(path) if isinstance(path, str) else [])
     net_change = int(payout) - int(stake)
     record_coin({"type": "web_plinko_settle", "user_id": user_id, "stake": int(stake),
                  "multiplier": float(multiplier), "payout": int(payout), "before": balance - int(payout),

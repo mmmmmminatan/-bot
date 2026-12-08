@@ -6044,13 +6044,13 @@ def web_set_maintenance_state(enabled, message):
 
 
 def web_get_game_maintenance(game):
-    if game not in ("plinko", "roulette", "poker", "videoslot", "blackjack", "highlow", "th"):
+    if game not in ("plinko", "roulette", "poker", "videoslot", "blackjack", "highlow"):
         raise ValueError("Unknown game")
     return web_get_setting(f"maintenance_{game}", f"{game.title()} is temporarily under maintenance.")
 
 
 def web_set_game_maintenance(game, enabled, message):
-    if game not in ("plinko", "roulette", "poker", "videoslot", "blackjack", "highlow", "th"):
+    if game not in ("plinko", "roulette", "poker", "videoslot", "blackjack", "highlow"):
         raise ValueError("Unknown game")
     web_set_setting(f"maintenance_{game}", enabled, message)
 
@@ -6060,8 +6060,8 @@ def web_set_game_maintenance(game, enabled, message):
 @app.before_request
 def require_discord_link_for_web_games():
     path = request.path.rstrip('/') or '/'
-    is_game_page = path in {'/plinko', '/roulette', '/poker', '/poker.html', '/videoslot', '/videoslot.html', '/blackjack', '/highlow', '/th'} or path.startswith('/games/')
-    is_game_api = path.startswith('/api/plinko/') or path.startswith('/api/roulette/') or path.startswith('/api/poker/') or path.startswith('/api/videoslot/') or path.startswith('/api/blackjack/') or path.startswith('/api/highlow/') or path.startswith('/api/th/') or path.startswith('/api/games/')
+    is_game_page = path in {'/plinko', '/roulette', '/poker', '/poker.html', '/videoslot', '/videoslot.html', '/blackjack', '/highlow'} or path.startswith('/games/')
+    is_game_api = path.startswith('/api/plinko/') or path.startswith('/api/roulette/') or path.startswith('/api/poker/') or path.startswith('/api/videoslot/') or path.startswith('/api/blackjack/') or path.startswith('/api/highlow/') or path.startswith('/api/games/')
     if not (is_game_page or is_game_api):
         return None
     user = session.get('user')
@@ -6083,7 +6083,7 @@ def require_discord_link_for_web_games():
                 "poker" if path.startswith("/poker") or path.startswith("/api/poker/") else (
                     "videoslot" if path.startswith("/videoslot") or path.startswith("/api/videoslot/") else (
                         "blackjack" if path.startswith("/blackjack") or path.startswith("/api/blackjack/") else (
-                            "highlow" if path.startswith("/highlow") or path.startswith("/api/highlow/") else ("th" if path == "/th" or path.startswith("/api/th/") else None)
+                            "highlow" if path.startswith("/highlow") or path.startswith("/api/highlow/") else None
                         )
                     )
                 )
@@ -6107,7 +6107,7 @@ def require_discord_link_for_web_games():
 def web_public_maintenance_status():
     game = request.args.get("game", "")
     try:
-        state = web_get_game_maintenance(game) if game in ("plinko", "roulette", "poker", "videoslot", "blackjack", "highlow", "th") else web_get_maintenance_state()
+        state = web_get_game_maintenance(game) if game in ("plinko", "roulette", "poker", "videoslot", "blackjack", "highlow") else web_get_maintenance_state()
         return jsonify(state)
     except Exception:
         app.logger.exception("Could not read public maintenance status")
@@ -6118,7 +6118,7 @@ def web_public_maintenance_status():
 def web_maintenance_page():
     game = request.args.get("game", "")
     try:
-        state = web_get_game_maintenance(game) if game in ("plinko", "roulette", "poker", "videoslot", "blackjack", "highlow", "th") else web_get_maintenance_state()
+        state = web_get_game_maintenance(game) if game in ("plinko", "roulette", "poker", "videoslot", "highlow") else web_get_maintenance_state()
     except Exception:
         state = {"enabled": True, "message": "The games are temporarily unavailable. Please try again later."}
     if not state["enabled"]:
@@ -6150,7 +6150,6 @@ def web_owner_maintenance_api():
                     "videoslot": web_get_game_maintenance("videoslot"),
                     "blackjack": web_get_game_maintenance("blackjack"),
                     "highlow": web_get_game_maintenance("highlow"),
-                    "th": web_get_game_maintenance("th"),
                 },
             })
         except Exception:
@@ -6167,7 +6166,7 @@ def web_owner_maintenance_api():
     game = payload.get("game")
     if not isinstance(enabled, bool) or not isinstance(message, str) or len(message) > 240:
         return jsonify({"error": "invalid_request"}), 400
-    if game is not None and game not in ("plinko", "roulette", "poker", "videoslot", "blackjack", "highlow", "th"):
+    if game is not None and game not in ("plinko", "roulette", "poker", "videoslot", "blackjack", "highlow"):
         return jsonify({"error": "invalid_game"}), 400
     try:
         clean_message = message.strip() or "The games are temporarily unavailable for maintenance."
@@ -6335,210 +6334,6 @@ def web_language_preference():
     except Exception:
         app.logger.exception("Could not save web language preference")
         return jsonify({"error": "database_error"}), 503
-
-
-
-
-@app.route("/th")
-def web_treasure_hunt_page():
-    return send_from_directory(str(WEB_DIR), "th.html")
-
-
-def web_th_public(state, balance):
-    board = []
-    for depth in range(9):
-        row = []
-        for lane in range(9):
-            cell = state["revealed"][lane][depth]
-            if state.get("finished") and cell is None:
-                if depth < 3:
-                    cell = "💰" if state["money_cell"] == [lane, depth] else "🟩"
-                else:
-                    bd = depth - 3
-                    cell = ("💎" if state["diamonds"].get(str(lane)) == bd else
-                            "🪎" if state.get("chest") == [lane, bd] else
-                            "🪨" if [lane, bd] in state["rocks"] else "🟫")
-            elif cell is None:
-                cell = "🟩" if depth < 3 else "🟫"
-            row.append(cell)
-        board.append(row)
-    return {"round_id":state.get("round_id"),"bet":int(state["bet"]),"lane":int(state["lane"]),
-            "depths":state["depths"],"total_digs":int(state["total_digs"]),
-            "profit":int(state["profit"]),"finished":bool(state["finished"]),
-            "board":board,"found":state.get("found",[]),"balance":int(balance)}
-
-
-def web_th_new_state(bet, lane, settings):
-    diamonds = {str(i):(random.randrange(6) if random.random()*100 < settings.get("th_diamond_chance",70) else None) for i in range(9)}
-    chest = None
-    if random.random()*100 < settings.get("th_chest_chance",25):
-        below = [[i,d] for i in range(9) for d in range(6) if diamonds[str(i)] is not None and d > diamonds[str(i)]]
-        possible = [[i,d] for i in range(9) for d in range(6) if diamonds[str(i)] != d]
-        if below and random.random() < 0.80:
-            chest = random.choice(below)
-        else:
-            chest = random.choice(possible)
-    rocks = []
-    for i in range(9):
-        if random.random()*100 < settings.get("th_rock_chance",50):
-            possible = [d for d in range(6) if diamonds[str(i)] != d and chest != [i,d]]
-            if possible:
-                rocks.append([i,random.choice(possible)])
-    return {"round_id":secrets.token_hex(12),"bet":int(bet),"lane":int(lane)-1,
-            "money_cell":[random.randrange(9),random.randrange(3)],"diamonds":diamonds,"chest":chest,
-            "rocks":rocks,"depths":[0]*9,"revealed":[[None]*9 for _ in range(9)],
-            "total_digs":0,"profit":0,"found":[],"finished":False}
-
-
-def web_th_csrf_valid():
-    csrf = session.get("web_csrf_token")
-    supplied = request.headers.get("X-CSRF-Token","")
-    return bool(csrf and supplied and secrets.compare_digest(csrf,supplied))
-
-
-@app.route("/api/th/state")
-def web_th_state():
-    user=session.get("user")
-    if not isinstance(user,dict) or not user.get("id"):
-        return jsonify({"error":"login_required"}),401
-    try:
-        with psycopg2.connect(DATABASE_URL,connect_timeout=8) as con:
-            with con.cursor() as cur:
-                cur.execute("CREATE TABLE IF NOT EXISTS web_treasure_hunt_games(user_id TEXT PRIMARY KEY,state JSONB NOT NULL,updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())")
-                cur.execute("SELECT state FROM web_treasure_hunt_games WHERE user_id=%s",(str(user["id"]),))
-                row=cur.fetchone()
-                state=row[0] if row else None
-                balance=web_hl_balance(cur,str(user["id"]),"$")
-        active=state if isinstance(state,dict) and state.get("round_id") and not state.get("finished") else None
-        return jsonify({"active":web_th_public(active,balance) if active else None,"balance":balance})
-    except Exception:
-        app.logger.exception("TH state failed")
-        return jsonify({"error":"treasure_hunt_unavailable"}),503
-
-
-@app.route("/api/th/start",methods=["POST"])
-def web_th_start():
-    user=session.get("user")
-    if not isinstance(user,dict) or not user.get("id"):
-        return jsonify({"error":"login_required"}),401
-    if not web_th_csrf_valid():
-        return jsonify({"error":"csrf_failed"}),403
-    data=request.get_json(silent=True) or {}
-    bet=data.get("bet"); lane=data.get("lane")
-    if isinstance(bet,bool) or not isinstance(bet,int) or bet<=0 or bet>1000000000:
-        return jsonify({"error":"invalid_bet","message":"BETは1以上で指定してね。"}),400
-    if isinstance(lane,bool) or not isinstance(lane,int) or not 1<=lane<=9:
-        return jsonify({"error":"invalid_lane","message":"レーンは1〜9から選んでね。"}),400
-    uid=str(user["id"])
-    try:
-        settings=get_server_settings(None)
-        with psycopg2.connect(DATABASE_URL,connect_timeout=8) as con:
-            with con.cursor() as cur:
-                cur.execute("CREATE TABLE IF NOT EXISTS web_treasure_hunt_games(user_id TEXT PRIMARY KEY,state JSONB NOT NULL,updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())")
-                cur.execute("INSERT INTO web_treasure_hunt_games(user_id,state) VALUES(%s,'{}'::jsonb) ON CONFLICT(user_id) DO NOTHING",(uid,))
-                cur.execute("SELECT state FROM web_treasure_hunt_games WHERE user_id=%s FOR UPDATE",(uid,))
-                old=cur.fetchone()[0]
-                if old and old.get("round_id") and not old.get("finished"):
-                    return jsonify({"error":"active_round","message":"進行中のゲームがあります。"}),409
-                balance=web_hl_balance(cur,uid,"$")
-                # Discord THと同じく、BETは開始時ではなくDIG時に消費。
-                state=web_th_new_state(bet,lane,settings)
-                cur.execute("UPDATE web_treasure_hunt_games SET state=%s::jsonb,updated_at=NOW() WHERE user_id=%s",(json.dumps(state,ensure_ascii=False),uid))
-        return jsonify(web_th_public(state,balance))
-    except Exception:
-        app.logger.exception("TH start failed")
-        return jsonify({"error":"treasure_hunt_start_failed"}),503
-
-
-@app.route("/api/th/action",methods=["POST"])
-def web_th_action():
-    user=session.get("user")
-    if not isinstance(user,dict) or not user.get("id"):
-        return jsonify({"error":"login_required"}),401
-    if not web_th_csrf_valid():
-        return jsonify({"error":"csrf_failed"}),403
-    action=str((request.get_json(silent=True) or {}).get("action","")).lower()
-    if action not in ("dig","all","fin"):
-        return jsonify({"error":"invalid_action"}),400
-    uid=str(user["id"])
-    try:
-        settings=get_server_settings(None)
-        with psycopg2.connect(DATABASE_URL,connect_timeout=8) as con:
-            with con.cursor() as cur:
-                cur.execute("SELECT state FROM web_treasure_hunt_games WHERE user_id=%s FOR UPDATE",(uid,))
-                row=cur.fetchone()
-                if not row or not row[0] or not row[0].get("round_id") or row[0].get("finished"):
-                    return jsonify({"error":"no_active_round","message":"進行中のゲームがありません。"}),404
-                state=row[0]
-                before=web_hl_balance(cur,uid,"$")
-                lane=int(state["lane"]); start=int(state["depths"][lane])
-                if action=="fin":
-                    state["finished"]=True
-                    after=before
-                else:
-                    if start>=9:
-                        return jsonify({"error":"lane_finished","message":"このレーンは掘り終わっています。"}),409
-                    end=min(9,start+1) if action=="dig" else 9
-                    bet=int(state["bet"])
-                    total_cost=sum(bet*(2 if d>=3 and [lane,d-3] in state["rocks"] else 1) for d in range(start,end))
-                    if before<total_cost:
-                        return jsonify({"error":"insufficient_balance","message":"必要スコア："+format(total_cost,",")+" / 残高："+format(before,",")}),400
-                    after=before
-                    for depth in range(start,end):
-                        brown=depth-3
-                        rock=depth>=3 and [lane,brown] in state["rocks"]
-                        cost=bet*(2 if rock else 1)
-                        after-=cost; state["profit"]-=cost; state["total_digs"]+=1
-                        result=None
-                        if depth<3:
-                            if state["money_cell"]==[lane,depth]:
-                                mult=random.randint(int(settings.get("th_green_min_multiplier",9)),int(settings.get("th_green_max_multiplier",15)))
-                                payout=bet*mult
-                                after+=payout; state["profit"]+=payout; state["revealed"][lane][depth]="💰"
-                                result={"icon":"💰","name":"Green Money","multiplier":mult,"payout":payout}
-                            else:
-                                state["revealed"][lane][depth]="⬛"
-                        elif rock:
-                            state["revealed"][lane][depth]="🪨"
-                            result={"icon":"🪨","name":"ROCK","cost":cost}
-                        elif state["diamonds"].get(str(lane))==brown:
-                            name=random.choices(["Small Dia","Medium Dia","BIG Dia"],weights=[75,24,1],k=1)[0]
-                            key={"Small Dia":"small","Medium Dia":"medium","BIG Dia":"big"}[name]
-                            payouts=settings.get("th_diamond_payouts",{"small":5,"medium":15,"big":75})
-                            mult=int(payouts.get(key,{"small":5,"medium":15,"big":75}[key]))
-                            payout=bet*mult
-                            after+=payout; state["profit"]+=payout; state["revealed"][lane][depth]="💎"
-                            result={"icon":"💎","name":name,"multiplier":mult,"payout":payout}
-                        elif state.get("chest")==[lane,brown]:
-                            mult=int(settings.get("th_chest_payout",150))
-                            payout=bet*mult
-                            after+=payout; state["profit"]+=payout; state["revealed"][lane][depth]="🪎"
-                            result={"icon":"🪎","name":"TREASURE CHEST","multiplier":mult,"payout":payout}
-                        else:
-                            state["revealed"][lane][depth]="⬛"
-                        state["depths"][lane]=depth+1
-                        if result:
-                            state.setdefault("found",[]).append(result)
-                    web_hl_set_balance(cur,uid,after,"$")
-                    if state["depths"][lane]>=9:
-                        state["finished"]=True
-                cur.execute("UPDATE web_treasure_hunt_games SET state=%s::jsonb,updated_at=NOW() WHERE user_id=%s",(json.dumps(state,ensure_ascii=False),uid))
-        change=int(after-before)
-        details="Lane "+str(lane+1)+" / Digs "+str(state["total_digs"])+" / Action "+action.upper()
-        if state.get("finished"):
-            # Discord版と同じく、Casino Win Logはゲーム終了時の最終純増がプラスの場合だけ。
-            round_profit=int(state.get("profit",0))
-            schedule_web_coin_log(user,"TREASURE HUNT","FIN",round_profit,after-round_profit,after,details,payout=max(0,round_profit))
-        else:
-            # 途中の掘削ログは勝利扱いにしない。
-            schedule_web_coin_log(user,"TREASURE HUNT","BET",change,before,after,details,payout=max(0,change))
-        out=web_th_public(state,after)
-        out["results"]=state.get("found",[])[-5:]
-        out["message"]="FIN — ゲーム終了。" if action=="fin" else ("ALL DIG 完了。" if action=="all" else "1マス掘りました。")
-        return jsonify(out)
-    except Exception:
-        app.logger.exception("TH action failed")
-        return jsonify({"error":"treasure_hunt_action_failed"}),503
 
 
 

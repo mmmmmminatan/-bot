@@ -8520,7 +8520,7 @@ def _simulate_plinko_2d():
     x, y = 540.0 + rng.choice((-1.0, 1.0)) * rng.uniform(18.0, 21.0), 12.0
     vx, vy = rng.uniform(-25.0, 25.0), 0.0
     radius, peg_radius = 13.0, 4.5
-    gravity, restitution = 2800.0, 0.52
+    gravity, restitution = 2800.0, 0.28
     dt, sample_every = 1.0 / 240.0, 4
     pegs = []
     for row in range(16):
@@ -8553,7 +8553,7 @@ def _simulate_plinko_2d():
                     vx -= impulse * nx
                     vy -= impulse * ny
                     tangent = vx * -ny + vy * nx
-                    vx += ny * tangent * 0.018
+                    vx += ny * tangent * 0.008
                     vy -= nx * tangent * 0.018
         if tick % sample_every == 0:
             frames.append([round(x, 2), round(y, 2)])

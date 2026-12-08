@@ -55,8 +55,7 @@ document.querySelectorAll('[data-currency]').forEach(btn=>btn.addEventListener('
 </script>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
-import RAPIER from 'https://cdn.jsdelivr.net/npm/@dimforge/rapier2d-compat@0.17.3/+esm';
-await RAPIER.init();
+let RAPIER=null; // Load physics separately so a physics CDN failure cannot blank the 3D wheel.
 const canvas=document.getElementById('rouletteCanvas');
 const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});
 renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));renderer.setSize(canvas.clientWidth,canvas.clientHeight,false);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;
@@ -100,6 +99,7 @@ function resize(){const w=canvas.clientWidth,h=canvas.clientHeight;renderer.setS
 window.addEventListener('resize',resize);resize();
 function addWall(world,x,y,angle,length,thickness=.09){const body=world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(x,y).setRotation(angle));world.createCollider(RAPIER.ColliderDesc.cuboid(length/2,thickness).setFriction(.8).setRestitution(.38),body)}
 window.animatePhysicalRoulette=async function(number){
+ if(!RAPIER){const mod=await import('https://cdn.jsdelivr.net/npm/@dimforge/rapier2d-compat@0.17.3/+esm');RAPIER=mod.default;await RAPIER.init();}
  const world=new RAPIER.World({x:0,y:0});world.timestep=1/120;
  // Outer rotating track rails and inner pocket walls are separate from the numbered rotor.
  const trackRails=[];for(let i=0;i<120;i++){const a=i*Math.PI*2/120;for(const radius of [4.34,3.72]){const body=world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(Math.cos(a)*radius,Math.sin(a)*radius).setRotation(a+Math.PI/2));world.createCollider(RAPIER.ColliderDesc.cuboid(radius===4.34?.12:.10,.11).setFriction(.8).setRestitution(.4),body);trackRails.push({body,a,radius})}}
@@ -140,5 +140,7 @@ window.animatePhysicalRoulette=async function(number){
  });
 };
 renderer.render(scene,camera);
+// Keep the canvas correctly sized on mobile Safari after layout settles.
+requestAnimationFrame(()=>{resize();requestAnimationFrame(resize)});
 </script>
 </body></html>

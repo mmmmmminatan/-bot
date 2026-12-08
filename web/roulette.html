@@ -234,8 +234,8 @@ for(let i=0;i<COUNT;i++){
   rotor.add(label);
 
   // 各ポケットを個別に区切る放射状の金属仕切り板（円周リングではない）
-  const sep=new THREE.Mesh(new THREE.BoxGeometry(.055,.19,POCKET_R_OUTER-POCKET_R_INNER+.06),chrome);
-  sep.position.set(Math.cos(a1)*POCKET_R_MID,POCKET_FLOOR_Y+.065,Math.sin(a1)*POCKET_R_MID);
+  const sep=new THREE.Mesh(new THREE.BoxGeometry(.055,.15,POCKET_R_OUTER-POCKET_R_INNER+.02),chrome);
+  sep.position.set(Math.cos(a1)*POCKET_R_MID,POCKET_FLOOR_Y+.048,Math.sin(a1)*POCKET_R_MID);
   sep.rotation.y=Math.PI/2-a1;
   sep.castShadow=true;
   rotor.add(sep);
@@ -351,12 +351,26 @@ window.animatePhysicalRoulette=function(){
             const vDotN=vx*cnx+vz*cnz;
             if(vDotN>0){vx-=1.35*vDotN*cnx;vz-=1.35*vDotN*cnz}
           }
-          for(const def of DEFLECTORS){
-            const dx=bx-def.x,dz=bz-def.z,dist=Math.hypot(dx,dz),hitDist=BALL_R+def.radius;
+          // 回転盤上の金属仕切り板を線分＋厚みの当たり判定として処理
+          const dividerAngleOffset=rotor.rotation.y;
+          for(let di=0;di<COUNT;di++){
+            const a=(di+1)*STEP-Math.PI/2+dividerAngleOffset;
+            const ux=Math.cos(a),uz=Math.sin(a);
+            const inner=POCKET_R_INNER+.015,outer=POCKET_R_OUTER-.015;
+            const along=bx*ux+bz*uz;
+            const clamped=Math.max(inner,Math.min(outer,along));
+            const px=ux*clamped,pz=uz*clamped;
+            const dx=bx-px,dz=bz-pz,dist=Math.hypot(dx,dz);
+            const hitDist=BALL_R+.035;
             if(dist<hitDist&&dist>.0001){
-              const dnx=dx/dist,dnz=dz/dist;bx=def.x+dnx*hitDist;bz=def.z+dnz*hitDist;
-              const vDotD=vx*dnx+vz*dnz;
-              if(vDotD<0){vx-=1.65*vDotD*dnx;vz-=1.65*vDotD*dnz;bounceY=.075}
+              const nx=dx/dist,nz=dz/dist;
+              bx=px+nx*hitDist;bz=pz+nz*hitDist;
+              const vDot=vx*nx+vz*nz;
+              if(vDot<0){
+                vx-=1.82*vDot*nx;vz-=1.82*vDot*nz;
+                vx*=.94;vz*=.94;
+                bounceY=.085;
+              }
             }
           }
           const minR=POCKET_R_INNER+BALL_R*.5;

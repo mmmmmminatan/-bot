@@ -8524,9 +8524,9 @@ def _simulate_plinko_2d(rows=16):
     x = center + rng.choice((-1.0, 1.0)) * rng.uniform(18.0, 21.0)
     y = 12.0
     vx, vy = rng.uniform(-25.0, 25.0), 0.0
-    radius, peg_radius = min(13.0, spacing * 0.29), min(4.5, spacing * 0.102)
-    gravity, restitution = 2800.0, 0.28
-    dt, sample_every = 1.0 / 240.0, 4
+    radius, peg_radius = min(11.5, spacing * 0.27), min(5.5, spacing * 0.125)
+    gravity, restitution = 1650.0, 0.52
+    dt, sample_every = 1.0 / 480.0, 2
     pegs = []
     for row in range(rows):
         visible = row + 2

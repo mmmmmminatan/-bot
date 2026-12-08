@@ -284,6 +284,7 @@ class OwoDeposit(commands.Cog):
                     log_channel = await message.guild.fetch_channel(WITHDRAW_LOG_CHANNEL_ID)
                 except (discord.NotFound, discord.Forbidden, discord.HTTPException):
                     log_channel = None
+            log_sent = False
             if log_channel is not None:
                 member = message.guild.get_member(int(user_id))
                 user_mention = member.mention if member else "<@" + str(user_id) + ">"
@@ -294,14 +295,22 @@ class OwoDeposit(commands.Cog):
                 )
                 embed.add_field(name="出金したOWO数", value=f"**{amount:,} OWO**", inline=True)
                 embed.add_field(name="WebのOWO残高", value=f"**{remaining_balance:,} OWO**", inline=True)
-                await log_channel.send(embed=embed)
+                try:
+                    await log_channel.send(embed=embed)
+                    log_sent = True
+                except (discord.Forbidden, discord.HTTPException):
+                    log_sent = False
+            if log_sent:
+                await message.channel.send(
+                    "✅ OWO送金を確認。Web OWOスコアを減算しました。\n"
+                    "換金実績を記録しました。削除する場合はBANKER・バンカーが下のボタンを押してください。",
+                    view=BankerDeleteView(),
+                )
             else:
-                await message.channel.send("⚠️ 換金実績チャンネルに送信できませんでした。チャンネルIDとBot権限を確認してください。")
-            await message.channel.send(
-                "✅ OWO送金を確認。Web OWOスコアを減算しました。\n"
-                "換金実績を記録しました。削除する場合はBANKER・バンカーが下のボタンを押してください。",
-                view=BankerDeleteView(),
-            )
+                await message.channel.send(
+                    "⚠️ OWO送金は確認しましたが、換金実績チャンネルへの投稿に失敗しました。"
+                    "投稿先チャンネルとBot権限を確認してください。削除ボタンはまだ表示していません。"
+                )
 
 async def setup(bot):
     ensure_tables()

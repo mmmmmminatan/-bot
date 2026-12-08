@@ -1944,6 +1944,24 @@ body .table #actions.table-actions.choosing .btn.chosen-action{
 }
 body .table #actions.table-actions.choosing .turn-timer{display:none!important;visibility:hidden!important}
 </style>
+
+<style id="bj-3d-action-center-final">
+/* Selected action: retain its measured size and move it to the exact center of the frozen action tray. */
+body .table #actions.table-actions.choosing{position:absolute!important;overflow:visible!important}
+body .table #actions.table-actions.choosing .btn.other-action{visibility:hidden!important;opacity:0!important;pointer-events:none!important;animation:none!important;transition:none!important}
+body .table #actions.table-actions.choosing .btn.chosen-action{
+ position:absolute!important;left:50%!important;top:50%!important;right:auto!important;bottom:auto!important;
+ width:var(--chosen-width)!important;height:var(--chosen-height)!important;
+ min-width:var(--chosen-width)!important;max-width:var(--chosen-width)!important;
+ min-height:var(--chosen-height)!important;max-height:var(--chosen-height)!important;
+ margin:0!important;flex:none!important;animation:none!important;
+ transform:translate(-50%,-50%) translate3d(var(--move-x,0px),var(--move-y,0px),0)!important;
+ transition:transform .38s cubic-bezier(.2,.7,.2,1)!important;
+ filter:none!important;opacity:1!important;z-index:20!important
+}
+body .table #actions.table-actions.choosing .turn-timer{display:none!important}
+</style>
+
 </head>
 <body class="bj-3d-test"><div class="shell"><header><div class="brand">MBOT WEB</div><div style="display:flex;gap:8px;align-items:center"><button type="button" class="bj-settings-trigger" id="bjSettingsOpen">⚙ BJ設定</button><a class="back" href="/">← ホーム</a></div></header><div class="bj-currency-row"><div class="bj-currency-picker" id="bjCurrencyPicker" aria-label="使用する通貨"><span class="bj-currency-label">CURRENCY</span><button type="button" class="bj-currency-option active" data-currency="$">$ SCORE</button><button type="button" class="bj-currency-option" data-currency="OWO">OWO</button></div></div><main><h1>♠ BLACKJACK 3D</h1><div class="sub">21を目指すカードゲーム · 共有ゲーム内スコアを使用</div>
 
@@ -2324,12 +2342,14 @@ async function act(action,chosenButton){
  ["padding","background","background-color","border","border-radius","box-shadow","backdrop-filter","gap","display","flex-direction","align-items","justify-content"].forEach(k=>panel.style.setProperty(k,panelStyle.getPropertyValue(k),"important"));
  chosenButton.style.setProperty("width",originalButtonRect.width+"px","important");
  chosenButton.style.setProperty("height",originalButtonRect.height+"px","important");
+  chosenButton.style.setProperty("--chosen-width",originalButtonRect.width+"px");
+  chosenButton.style.setProperty("--chosen-height",originalButtonRect.height+"px");
  chosenButton.style.setProperty("min-width",originalButtonRect.width+"px","important");
  chosenButton.style.setProperty("max-width",originalButtonRect.width+"px","important");
  chosenButton.style.setProperty("min-height",originalButtonRect.height+"px","important");
  chosenButton.style.setProperty("max-height",originalButtonRect.height+"px","important");
- chosenButton.style.setProperty("--move-x","0px");
- chosenButton.style.setProperty("--move-y","0px");
+ chosenButton.style.setProperty("--move-x",dx+"px");
+ chosenButton.style.setProperty("--move-y",dy+"px");
  panel.classList.add("choosing");
  buttons.forEach(b=>{
   b.disabled=true;
@@ -2338,8 +2358,8 @@ async function act(action,chosenButton){
  });
  panel.querySelector(".turn-timer")?.setAttribute("hidden","");
  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
- chosenButton.style.setProperty("--move-x",(-dx)+"px");
- chosenButton.style.setProperty("--move-y",(-dy)+"px");
+ chosenButton.style.setProperty("--move-x","0px");
+ chosenButton.style.setProperty("--move-y","0px");
  try{
   await api("/api/blackjack/room/action",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":csrfToken},body:JSON.stringify({action,table_id:tableId})});
   dealing=false;lastSharedSignature="";await refreshRoom();

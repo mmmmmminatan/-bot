@@ -1987,10 +1987,76 @@ body .table .chip-picker-panel .chip-choice .chip-icon{width:72%!important;heigh
 body .table .chip-picker-panel .chip-choice.selected{transform:scale(1.06)!important}
 @media(max-width:600px){body .table .chip-picker{top:50%!important;width:min(280px,88vw)!important;height:210px!important}}
 </style>
+
+<style id="bj-3d-table-zones-final">
+/* Restore the original upper card stage and lower betting stage. One shared outline keeps every gold edge aligned. */
+.bj-3d-test .table{
+ position:relative!important;
+ transform:perspective(1500px) rotateX(3deg)!important;
+ transform-origin:50% 50%!important;
+ border:9px solid #b98748!important;
+ border-radius:46% 46% 38% 38% / 13% 13% 9% 9%!important;
+ background:radial-gradient(ellipse at 50% 38%,#126a46 0%,#075034 56%,#032c1d 100%)!important;
+ box-shadow:0 0 0 3px #4a2e18,0 22px 0 #382516,0 34px 22px #000b,inset 0 0 0 3px #e1bf79,inset 0 0 0 7px #634322,inset 0 0 36px #00180f!important;
+ overflow:hidden!important;
+ padding-top:clamp(105px,15vw,132px)!important;
+}
+.bj-3d-test .table::before{content:none!important;display:none!important}
+.bj-3d-test .table::after{
+ content:""!important;position:absolute!important;inset:5px!important;z-index:1!important;
+ border:2px solid #d7b57988!important;border-radius:inherit!important;
+ background:none!important;box-shadow:inset 0 0 22px #001c13!important;
+ pointer-events:none!important;transform:none!important;
+}
+.bj-3d-test .table>*{translate:0 0 0!important}
+.bj-3d-test .physical-shoe{z-index:8!important;top:10px!important}
+.bj-3d-test .shoe-piles{top:104px!important;z-index:6!important}
+.bj-3d-test .bj-zone-divider{
+ position:absolute!important;left:3%!important;right:3%!important;top:34%!important;height:0!important;
+ border-bottom:2px solid #d7b579a8!important;border-radius:0 0 50% 50%!important;
+ box-shadow:0 4px 8px #0004!important;z-index:2!important;pointer-events:none!important;
+}
+.bj-3d-test .table #dealerHand{position:absolute!important;left:50%!important;top:7%!important;transform:translateX(-50%)!important;width:min(76%,340px)!important;height:13%!important;z-index:5!important}
+.bj-3d-test .table #playerHand{position:absolute!important;left:50%!important;top:20%!important;transform:translateX(-50%)!important;width:min(88%,390px)!important;height:13%!important;z-index:5!important}
+.bj-3d-test .table #dealerCards,.bj-3d-test .table #playerCards{justify-content:center!important;align-items:flex-start!important}
+.bj-3d-test .bj-seat{z-index:4!important}
+.bj-3d-test .bj-seat-1{left:3%!important;right:auto!important;top:23%!important}
+.bj-3d-test .bj-seat-2{right:3%!important;left:auto!important;top:23%!important}
+.bj-3d-test .bj-seat-3{right:20%!important;left:auto!important;top:28%!important}
+.bj-3d-test .bj-seat-4{left:20%!important;right:auto!important;top:28%!important}
+.bj-3d-test .bj-seat-5{left:50%!important;top:29%!important;transform:translateX(-50%)!important}
+.bj-3d-test .table .bj-room-bar{position:absolute!important;left:8px!important;right:8px!important;top:38%!important;bottom:auto!important;margin:0!important;z-index:8!important}
+.bj-3d-test .table #status{position:absolute!important;left:8px!important;right:8px!important;top:46%!important;z-index:8!important}
+.bj-3d-test .table #betZone{position:absolute!important;left:50%!important;top:67%!important;transform:translate(-50%,-50%)!important;width:min(240px,calc(100% - 60px))!important;height:112px!important;min-height:112px!important;z-index:7!important}
+.bj-3d-test .table #selectedChip{position:absolute!important;left:50%!important;top:84%!important;bottom:auto!important;transform:translateX(-50%)!important;width:78px!important;height:78px!important;z-index:8!important}
+.bj-3d-test .table .selected-chip-readout{position:absolute!important;left:0!important;right:0!important;top:calc(84% + 42px)!important;z-index:8!important}
+.bj-3d-test .table .board-controls{position:absolute!important;left:50%!important;right:auto!important;top:78%!important;bottom:auto!important;transform:translateX(-50%)!important;z-index:9!important}
+.bj-3d-test .table #again{top:auto!important;bottom:8%!important}
+.bj-3d-test .table .chip-picker{z-index:30!important}
+@media(max-width:600px){
+ .bj-3d-test .table{border-width:7px!important;border-radius:43% 43% 34% 34% / 10% 10% 7% 7%!important;padding-top:100px!important}
+ .bj-3d-test .table::after{inset:4px!important}
+ .bj-3d-test .physical-shoe{top:8px!important;width:clamp(150px,44vw,190px)!important;height:88px!important}
+ .bj-3d-test .shoe-piles{top:94px!important}
+ .bj-3d-test .bj-zone-divider{top:34%!important;left:3%!important;right:3%!important}
+ .bj-3d-test .table #dealerHand{top:6%!important;height:13%!important;width:min(76%,300px)!important}
+ .bj-3d-test .table #playerHand{top:20%!important;height:13%!important;width:min(88%,360px)!important}
+ .bj-3d-test .bj-seat-1,.bj-3d-test .bj-seat-2{top:24%!important}
+ .bj-3d-test .bj-seat-3,.bj-3d-test .bj-seat-4{top:29%!important}
+ .bj-3d-test .bj-seat-5{top:30%!important}
+ .bj-3d-test .table .bj-room-bar{top:38%!important}
+ .bj-3d-test .table #status{top:47%!important}
+ .bj-3d-test .table #betZone{top:67%!important;width:min(230px,calc(100% - 56px))!important;height:104px!important;min-height:104px!important}
+ .bj-3d-test .table #selectedChip{top:84%!important;width:72px!important;height:72px!important}
+ .bj-3d-test .table .board-controls{top:77%!important;gap:7px!important}
+ .bj-3d-test .table .board-controls .btn{height:42px!important;min-height:42px!important;padding:0 10px!important}
+ .bj-3d-test .table #again{top:auto!important;bottom:8%!important}
+}
+</style>
 </head>
 <body class="bj-3d-test"><div class="shell"><header><div class="brand">MBOT WEB</div><div style="display:flex;gap:8px;align-items:center"><button type="button" class="bj-settings-trigger" id="bjSettingsOpen">⚙ BJ設定</button><a class="back" href="/">← ホーム</a></div></header><div class="bj-currency-row"><div class="bj-currency-picker" id="bjCurrencyPicker" aria-label="使用する通貨"><span class="bj-currency-label">CURRENCY</span><button type="button" class="bj-currency-option active" data-currency="$">$ SCORE</button><button type="button" class="bj-currency-option" data-currency="OWO">OWO</button></div></div><main><h1>♠ BLACKJACK 3D</h1><div class="sub">21を目指すカードゲーム · 共有ゲーム内スコアを使用</div>
 
-<section class="table"><div class="physical-shoe" id="physicalShoe" aria-label="カードシュー"><div class="shoe-body"><div class="shoe-top"></div><div class="shoe-side"></div><div class="shoe-front"><div class="shoe-slot"></div><div class="shoe-card-edge"></div></div><div class="shoe-rail"></div></div></div><div class="shoe-piles"><div class="shoe-pile" id="discardPile"><span>USED</span><div class="pile-cards"></div></div><div class="shoe-pile" id="drawPile"><span>DECK</span><div class="pile-cards"></div></div></div><div class="hand" id="dealerHand" hidden><div class="label">BANKER <span id="dealerTotal"></span></div><div class="cards" id="dealerCards"></div></div><div class="bj-seat bj-seat-1" data-seat="1"><span>SEAT 1</span><div class="bj-seat-cards"></div><div class="bj-seat-bet"></div></div><div class="bj-seat bj-seat-2" data-seat="2"><span>SEAT 2</span><div class="bj-seat-cards"></div><div class="bj-seat-bet"></div></div><div class="bj-seat bj-seat-3" data-seat="3"><span>SEAT 3</span><div class="bj-seat-cards"></div><div class="bj-seat-bet"></div></div><div class="bj-seat bj-seat-4" data-seat="4"><span>SEAT 4</span><div class="bj-seat-cards"></div><div class="bj-seat-bet"></div></div><div class="bj-seat bj-seat-5" data-seat="5"><span>SEAT 5</span><div class="bj-seat-cards"></div><div class="bj-seat-bet"></div></div><div class="bj-room-bar"><button type="button" id="roomJoin" class="btn primary">PLAY / 席を確保</button><button type="button" id="roomLeave" class="btn">ゲームをやめる</button><span id="roomCount">0 / 5</span><span id="roomMessage">参加待ち</span><div class="bj-bet-timer" id="bjBetTimer" hidden><b id="bjBetTimerText">15</b><span><i id="bjBetTimerFill"></i></span></div></div><div class="status" id="status">チップを選んでね</div><div class="hand opponent-center-hand" id="opponentCenterHand" hidden><div class="label" id="opponentCenterLabel">PLAYER</div><div class="cards" id="opponentCenterCards"></div></div><div class="hand" id="playerHand" hidden><div class="label">PLAYER <span id="playerTotal"></span></div><div class="cards" id="playerCards"></div></div><div class="actions table-actions" id="actions" hidden><button class="btn action-double" id="double">DOUBLE</button><button class="btn action-hit" id="hit">HIT</button><button class="btn action-stand" id="stand">STAND</button><button class="btn action-split" id="split">SPLIT</button><div class="turn-timer" aria-hidden="true"><span class="turn-timer-fill"></span><b>14</b></div></div><div class="win-banner" id="winBanner" hidden><span>YOU WON</span><strong id="winAmount"></strong></div><div class="bet-zone" id="betZone"><strong>BET SPACE</strong><div class="bet-stack" id="betStack"></div><div class="bet-total" id="betTotal" hidden>0</div></div><button type="button" class="selected-chip" id="selectedChip" aria-label="チップを選択"><span id="selectedChipGraphic"></span><b id="selectedChipValue">10</b></button><div class="chip-picker" id="chipPicker"><div class="chip-picker-panel" id="chipPickerPanel"><button type="button" class="chip-close" id="chipClose">×</button></div></div><div class="setup board-controls" id="setup"><button class="btn" id="undoBet">UNDO</button><button class="btn primary" id="deal" disabled>DEAL</button><button class="btn" id="clearBet">CLEAR</button></div><div class="selected-chip-readout" id="selectedChipReadout">選択中: $10</div><div class="setup board-controls" id="again" hidden><button class="btn primary" id="newGame">遊ぶ</button></div></section>
+<section class="table"><div class="physical-shoe" id="physicalShoe" aria-label="カードシュー"><div class="shoe-body"><div class="shoe-top"></div><div class="shoe-side"></div><div class="shoe-front"><div class="shoe-slot"></div><div class="shoe-card-edge"></div></div><div class="shoe-rail"></div></div></div><div class="shoe-piles"><div class="shoe-pile" id="discardPile"><span>USED</span><div class="pile-cards"></div></div><div class="shoe-pile" id="drawPile"><span>DECK</span><div class="pile-cards"></div></div></div><div class="bj-zone-divider" aria-hidden="true"></div><div class="hand" id="dealerHand" hidden><div class="label">BANKER <span id="dealerTotal"></span></div><div class="cards" id="dealerCards"></div></div><div class="bj-seat bj-seat-1" data-seat="1"><span>SEAT 1</span><div class="bj-seat-cards"></div><div class="bj-seat-bet"></div></div><div class="bj-seat bj-seat-2" data-seat="2"><span>SEAT 2</span><div class="bj-seat-cards"></div><div class="bj-seat-bet"></div></div><div class="bj-seat bj-seat-3" data-seat="3"><span>SEAT 3</span><div class="bj-seat-cards"></div><div class="bj-seat-bet"></div></div><div class="bj-seat bj-seat-4" data-seat="4"><span>SEAT 4</span><div class="bj-seat-cards"></div><div class="bj-seat-bet"></div></div><div class="bj-seat bj-seat-5" data-seat="5"><span>SEAT 5</span><div class="bj-seat-cards"></div><div class="bj-seat-bet"></div></div><div class="bj-room-bar"><button type="button" id="roomJoin" class="btn primary">PLAY / 席を確保</button><button type="button" id="roomLeave" class="btn">ゲームをやめる</button><span id="roomCount">0 / 5</span><span id="roomMessage">参加待ち</span><div class="bj-bet-timer" id="bjBetTimer" hidden><b id="bjBetTimerText">15</b><span><i id="bjBetTimerFill"></i></span></div></div><div class="status" id="status">チップを選んでね</div><div class="hand opponent-center-hand" id="opponentCenterHand" hidden><div class="label" id="opponentCenterLabel">PLAYER</div><div class="cards" id="opponentCenterCards"></div></div><div class="hand" id="playerHand" hidden><div class="label">PLAYER <span id="playerTotal"></span></div><div class="cards" id="playerCards"></div></div><div class="actions table-actions" id="actions" hidden><button class="btn action-double" id="double">DOUBLE</button><button class="btn action-hit" id="hit">HIT</button><button class="btn action-stand" id="stand">STAND</button><button class="btn action-split" id="split">SPLIT</button><div class="turn-timer" aria-hidden="true"><span class="turn-timer-fill"></span><b>14</b></div></div><div class="win-banner" id="winBanner" hidden><span>YOU WON</span><strong id="winAmount"></strong></div><div class="bet-zone" id="betZone"><strong>BET SPACE</strong><div class="bet-stack" id="betStack"></div><div class="bet-total" id="betTotal" hidden>0</div></div><button type="button" class="selected-chip" id="selectedChip" aria-label="チップを選択"><span id="selectedChipGraphic"></span><b id="selectedChipValue">10</b></button><div class="chip-picker" id="chipPicker"><div class="chip-picker-panel" id="chipPickerPanel"><button type="button" class="chip-close" id="chipClose">×</button></div></div><div class="setup board-controls" id="setup"><button class="btn" id="undoBet">UNDO</button><button class="btn primary" id="deal" disabled>DEAL</button><button class="btn" id="clearBet">CLEAR</button></div><div class="selected-chip-readout" id="selectedChipReadout">選択中: $10</div><div class="setup board-controls" id="again" hidden><button class="btn primary" id="newGame">遊ぶ</button></div></section>
 <input id="bet" type="hidden" value="0">
 <div class="hint">HIT：1枚引く / STAND：勝負 / DOUBLE：追加で同額を賭け、1枚だけ引いて勝負<br>通常勝利は2倍返却、BJは2.5倍返却、引き分けは賭けチップ返却。敗北は賭けチップ消費。</div>
 <div class="wallet"><span>残高 <b id="balance">---</b></span><span>今回のBET <b id="betDisplay">---</b></span></div>
@@ -2183,11 +2249,10 @@ async function leaveRoom(){
 function closeChipPicker(){const picker=$("chipPicker");if(picker.hidden||!picker.classList.contains("open")){picker.hidden=true;picker.classList.remove("open","closing");return;}picker.classList.remove("open");picker.classList.add("closing");window.setTimeout(()=>{picker.classList.remove("closing");picker.hidden=true;},320);}
 function openChipPicker(){const picker=$("chipPicker");picker.hidden=false;picker.classList.remove("closing");picker.classList.add("open");}
 function initChips(){
- const vipTable=tableId.startsWith("high-");
- const vals=[5,10,25,50,100,250,500,1000];
+ const vals=[5,10,25,50,100,250,500,1000,2500,5000,10000,25000,50000,100000,250000,500000,1000000].filter(v=>v<=tableMax).slice(-8);
  const colors=["#e52b35","#f26a21","#a72ce8","#19a94b","#343a40","#287be8","#dc278f","#ed941c"];
- const label=v=>v===1000?"1k":v===10000?"10k":String(v);
- $("chipPickerPanel").insertAdjacentHTML("beforeend",vals.map((v,i)=>'<button type="button" class="chip-choice" data-value="'+v+'" style="--chip-color:'+colors[i]+'">'+chipSVG()+'<span>'+label(v)+'</span></button>').join("")+'<div class="picker-selected"><span>選択中</span><strong id="pickerSelectedValue">10</strong></div>');
+ const label=v=>formatBetChip(v);
+ $("chipPickerPanel").insertAdjacentHTML("beforeend",vals.map((v,i)=>'<button type="button" class="chip-choice" data-value="'+v+'" style="--chip-color:'+colors[i]+'">'+chipSVG()+'<span>'+label(v)+'</span></button>').join("")+'<div class="picker-selected"><span>選択中</span><strong id="pickerSelectedValue">'+label(vals[Math.min(1,vals.length-1)]||5)+'</strong></div>');
  document.querySelectorAll(".chip-choice").forEach(b=>b.addEventListener("click",e=>{
   e.preventDefault();e.stopPropagation();selectedChip=Number(b.dataset.value);playChipReturnSound();
   document.querySelectorAll(".chip-choice").forEach(x=>x.classList.toggle("selected",x===b));
@@ -2196,8 +2261,10 @@ function initChips(){
   $("selectedChipGraphic").innerHTML=chipSVG();$("selectedChip").style.setProperty("--chip-color",colors[vals.indexOf(selectedChip)]);
   closeChipPicker();
  }));
- document.querySelector('.chip-choice[data-value="10"]')?.classList.add("selected");
- $("selectedChipGraphic").innerHTML=chipSVG();$("selectedChip").style.setProperty("--chip-color",colors[1]);
+ const defaultChip=vals[Math.min(1,vals.length-1)]||5;
+ selectedChip=defaultChip;
+ document.querySelector('.chip-choice[data-value="'+defaultChip+'"]')?.classList.add("selected");
+ $("selectedChipValue").textContent=label(defaultChip);$("selectedChipGraphic").innerHTML=chipSVG();$("selectedChip").style.setProperty("--chip-color",colors[vals.indexOf(defaultChip)]);
  $("selectedChip").addEventListener("click",()=>{if(roomPhase!=="playing"&&!betSubmitted)openChipPicker()});
  $("chipClose").addEventListener("click",closeChipPicker);
  updateBetUI();

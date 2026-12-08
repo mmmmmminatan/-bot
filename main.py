@@ -6118,7 +6118,7 @@ def web_public_maintenance_status():
 def web_maintenance_page():
     game = request.args.get("game", "")
     try:
-        state = web_get_game_maintenance(game) if game in ("plinko", "roulette", "poker", "videoslot", "highlow") else web_get_maintenance_state()
+        state = web_get_game_maintenance(game) if game in ("plinko", "roulette", "poker", "videoslot", "blackjack", "highlow", "th") else web_get_maintenance_state()
     except Exception:
         state = {"enabled": True, "message": "The games are temporarily unavailable. Please try again later."}
     if not state["enabled"]:

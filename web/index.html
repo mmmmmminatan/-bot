@@ -74,8 +74,14 @@
     /* Icon-only game lobby cards: keep the artwork as the entire clickable target. */
     .game{border:0!important;border-radius:16px!important;background:transparent!important;box-shadow:none!important}
     .game>div:not(.game-icon){display:none!important}
-    .game .game-icon{width:100%;margin:0;border:1px solid #302b37;border-radius:16px!important;overflow:hidden}
+    /* Keep each complete poster visible; fixed-height cover was cropping the artwork. */
+    .game{height:auto;align-self:start}
+    .game .game-icon{display:block;width:100%;height:auto!important;aspect-ratio:auto!important;margin:0;border:1px solid #302b37;border-radius:16px!important;overflow:hidden;background:#100d16!important}
+    .game .game-icon img{display:block;width:100%;height:auto!important;max-width:100%;object-fit:contain!important;object-position:center!important}
     .game:hover{transform:translateY(-2px);border-color:transparent}
+    .horizontal-games .game{flex:0 0 220px;width:220px}
+    .game-category[aria-labelledby="newGamesTitle"] .games{grid-template-columns:repeat(2,minmax(0,220px));gap:14px}
+    @media(max-width:680px){.horizontal-games .game{flex-basis: min(42vw,220px);width:min(42vw,220px)}.game-category[aria-labelledby="newGamesTitle"] .games{grid-template-columns:repeat(2,minmax(0,1fr))}}
   </style>
 </head>
 <body>
@@ -126,7 +132,7 @@
       <section class="game-category" aria-labelledby="cardGamesTitle">
         <div class="section-head"><h2 id="cardGamesTitle">♠　カードゲーム</h2><span class="section-more">横にスワイプ　›</span></div>
         <div class="games horizontal-games">
-          <a class="game" data-category="table" href="/blackjack/tables" aria-label="ブラックジャックをプレイ"><div class="game-icon icon-blackjack"><img data-game-icon="blackjack" alt="BLACKJACK" loading="lazy"></div><div><div class="game-name">BLACKJACK</div><div class="game-meta">BLACKJACK · 21</div><span class="status">SCORE GAME</span></div></a>
+          <a class="game" data-category="table" href="/blackjack/tables" aria-label="ブラックジャックをプレイ"><div class="game-icon icon-blackjack"><img data-game-icon="blackjack" alt="BLACKJACK" loading="eager"></div><div><div class="game-name">BLACKJACK</div><div class="game-meta">BLACKJACK · 21</div><span class="status">SCORE GAME</span></div></a>
           <a class="game" data-category="table" href="/highlow" aria-label="ハイ＆ローをプレイ"><div class="game-icon icon-highlow"><img data-game-icon="highlow" alt="HIGHLOW" loading="lazy"></div><div><div class="game-name">HIGHLOW</div><div class="game-meta">HIGH & LOW</div><span class="status">SCORE GAME</span></div></a>
           <a class="game" data-category="table" href="/poker.html" aria-label="ポーカーをプレイ"><div class="game-icon icon-poker"><img data-game-icon="poker" alt="POKER" loading="lazy"></div><div><div class="game-name">POKER</div><div class="game-meta">TEXAS HOLD'EM</div><span class="status">ONLINE · NPC</span></div></a>
         </div>

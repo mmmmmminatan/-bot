@@ -6360,7 +6360,7 @@ def web_th_public(state, balance, results=None):
                     cell = "💰" if state["money_cell"] == [lane, depth] else "🟩"
                 else:
                     brown = depth - TH_WEB_GREEN_DEPTH
-                    if state["diamonds"][lane] == brown:
+                    if state["diamonds"].get(str(lane)) == brown:
                         cell = "💎"
                     elif state.get("chest") == [lane, brown]:
                         cell = "🪎"

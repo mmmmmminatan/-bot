@@ -8733,8 +8733,17 @@ def _simulate_plinko_2d(rows=16):
             min_dist = radius + peg_radius
             d2 = dx * dx + dy * dy
             if d2 < min_dist * min_dist:
-                dist = math.sqrt(max(d2, 0.0001))
-                nx, ny = dx / dist, dy / dist
+                dist = math.sqrt(d2)
+                if dist < 1e-6:
+                    # 玉の中心が釘の中心と完全に重なった場合、法線がゼロになり
+                    # 反発 impulse が発生しない不具合を防ぐ。
+                    speed = math.hypot(vx, vy)
+                    if speed > 1e-6:
+                        nx, ny = -vx / speed, -vy / speed
+                    else:
+                        nx, ny = 0.0, -1.0
+                else:
+                    nx, ny = dx / dist, dy / dist
                 overlap = min_dist - dist
                 x += nx * overlap
                 y += ny * overlap

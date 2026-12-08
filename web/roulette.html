@@ -667,20 +667,8 @@ window.animatePhysicalRoulette=function(){
               bounceY=Math.max(bounceY,.07);
             }
           }
-          // 銀色ホイールの外縁に触れた瞬間だけ、ごく弱く反発させる。
-          // 仕切り全体を衝突壁にはせず、ボールが詰まらないよう一度の進入判定に限定。
-          const silverEdgeR=POCKET_R_OUTER*CENTER_WHEEL_SCALE+BALL_R*.42;
-          if(previousR>silverEdgeR&&newR<=silverEdgeR){
-            const hitX=bx/Math.max(.001,newR),hitZ=bz/Math.max(.001,newR);
-            const radialSpeed=vx*hitX+vz*hitZ;
-            if(radialSpeed<0){
-              const restitution=.24;
-              vx-=(1+restitution)*radialSpeed*hitX;
-              vz-=(1+restitution)*radialSpeed*hitZ;
-              vx*=.97;vz*=.97;
-              bounceY=Math.max(bounceY,.065);
-            }
-          }
+          // 外側の銀色縁は段差ではなく滑走面として扱う。ここで反射させると縁に捕まり、
+          // ボールがポケット帯へ降りられないため、外縁の半径方向バリアは設けない。
           const maxR=TRACK_WALL_R-BALL_R*.6;
           if(newR>maxR){
             const cnx=bx/newR,cnz=bz/newR;bx=cnx*maxR;bz=cnz*maxR;
@@ -708,25 +696,19 @@ window.animatePhysicalRoulette=function(){
               }
             }
           }
-          // 銀色ポケット枠の内外リムは「枠を横切った瞬間」を検出して衝突させる。
-          // 外リムは外側から内側へ、内リムは内側から外側へ抜けようとした時に反射。
+          // 内側の銀色リムだけ中央円盤への進入を止める。外側リムは衝突対象から外し、
+          // 数字帯から銀色ポケットへ連続して転がり込めるようにする。
           newR=Math.hypot(bx,bz);
-          const outerFrameR=POCKET_R_OUTER*CENTER_WHEEL_SCALE+BALL_R*.48;
           const innerFrameR=POCKET_R_INNER*CENTER_WHEEL_SCALE+BALL_R*.58;
-          const frameCrossedOuter=previousR>outerFrameR && newR<=outerFrameR;
           const frameCrossedInner=previousR>innerFrameR && newR<=innerFrameR;
-          if(frameCrossedOuter || frameCrossedInner){
+          if(frameCrossedInner){
             const nx=bx/Math.max(.001,newR),nz=bz/Math.max(.001,newR);
-            const hitR=frameCrossedOuter?outerFrameR:innerFrameR;
-            bx=nx*hitR;bz=nz*hitR;
+            bx=nx*innerFrameR;bz=nz*innerFrameR;
             const vn=vx*nx+vz*nz;
-            // 外リムでは inward(vn<0)、内リムでは outward(vn>0) が衝突方向。
-            const approaching=frameCrossedOuter?vn<0:vn<0;
-            if(approaching){
-              const impulse=1.75*vn;
-              vx-=impulse*nx;vz-=impulse*nz;
+            if(vn<0){
+              vx-=1.75*vn*nx;vz-=1.75*vn*nz;
               vx*=.94;vz*=.94;
-              bounceY=Math.max(bounceY,.075);
+              bounceY=Math.max(bounceY,.055);
             }
           }
         }

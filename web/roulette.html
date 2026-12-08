@@ -206,7 +206,8 @@ const CENTER_WHEEL_SCALE=.95; // 中央ホイール全体を5%縮小
 rotor.scale.set(CENTER_WHEEL_SCALE,1,CENTER_WHEEL_SCALE);
 rotor.position.y=ROTOR_DROP;
 scene.add(rotor);
-cylinder(rotor,2.37,2.42,.14,darkWood,.34);
+// 中央ハブから赤黒緑の数字帯まで続く下地を鏡面シルバーに統一
+cylinder(rotor,2.37,2.42,.14,chrome,.34);
 
 // 数字の内側は全ポケット共通の銀色金属。数字カラーは外側の帯に分離する。
 const pocketMats=[

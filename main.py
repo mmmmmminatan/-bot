@@ -6050,7 +6050,7 @@ def web_get_game_maintenance(game):
 
 
 def web_set_game_maintenance(game, enabled, message):
-    if game not in ("plinko", "roulette", "poker", "videoslot", "blackjack", "highlow"):
+    if game not in ("plinko", "roulette", "poker", "videoslot", "blackjack", "highlow", "th"):
         raise ValueError("Unknown game")
     web_set_setting(f"maintenance_{game}", enabled, message)
 
@@ -6169,7 +6169,7 @@ def web_owner_maintenance_api():
     game = payload.get("game")
     if not isinstance(enabled, bool) or not isinstance(message, str) or len(message) > 240:
         return jsonify({"error": "invalid_request"}), 400
-    if game is not None and game not in ("plinko", "roulette", "poker", "videoslot", "blackjack", "highlow"):
+    if game is not None and game not in ("plinko", "roulette", "poker", "videoslot", "blackjack", "highlow", "th"):
         return jsonify({"error": "invalid_game"}), 400
     try:
         clean_message = message.strip() or "The games are temporarily unavailable for maintenance."

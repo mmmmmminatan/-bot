@@ -70,7 +70,7 @@ const red=new Set([1,3,5,7,9,12,14,16,18,19,21,23,25,27,30,32,34,36]);
 const gold=new THREE.MeshStandardMaterial({color:0xc99a43,metalness:.82,roughness:.24});
 const darkGold=new THREE.MeshStandardMaterial({color:0x5a351b,metalness:.68,roughness:.3});
 const wood=new THREE.MeshStandardMaterial({color:0x24150f,metalness:.18,roughness:.42});
-const wheel=new THREE.Group();scene.add(wheel);
+const trackGroup=new THREE.Group();scene.add(trackGroup);const wheel=new THREE.Group();scene.add(wheel);
 function cylinder(parent,r1,r2,h,mat,y){const m=new THREE.Mesh(new THREE.CylinderGeometry(r1,r2,h,128),mat);m.position.y=y;m.castShadow=true;m.receiveShadow=true;parent.add(m);return m}
 cylinder(wheel,3.65,3.78,.34,wood,0);
 cylinder(wheel,3.55,3.65,.18,gold,.22);
@@ -96,18 +96,40 @@ window.addEventListener('resize',resize);resize();
 function addWall(world,x,y,angle,length,thickness=.09){const body=world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(x,y).setRotation(angle));world.createCollider(RAPIER.ColliderDesc.cuboid(length/2,thickness).setFriction(.8).setRestitution(.38),body)}
 window.animatePhysicalRoulette=async function(number){
  const world=new RAPIER.World({x:0,y:0});world.timestep=1/120;
- for(let i=0;i<96;i++){const a=i*Math.PI*2/96;addWall(world,Math.cos(a)*3.18,Math.sin(a)*3.18,a+Math.PI/2,.23,.10);addWall(world,Math.cos(a)*2.28,Math.sin(a)*2.28,a+Math.PI/2,.18,.10)}
+ // Outer rotating track rails and inner pocket walls are separate from the numbered rotor.
+ for(let i=0;i<120;i++){const a=i*Math.PI*2/120;addWall(world,Math.cos(a)*4.34,Math.sin(a)*4.34,a+Math.PI/2,.24,.11);addWall(world,Math.cos(a)*3.72,Math.sin(a)*3.72,a+Math.PI/2,.20,.10)}
  const dividers=[];
- for(let i=0;i<37;i++){const a=i*Math.PI*2/37;const d=world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(Math.cos(a)*2.76,Math.sin(a)*2.76).setRotation(a));world.createCollider(RAPIER.ColliderDesc.cuboid(.045,.49).setFriction(.7).setRestitution(.55),d);dividers.push({body:d,a})}
- const startAngle=Math.random()*Math.PI*2,dir=Math.random()<.5?-1:1;const b=world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(Math.cos(startAngle)*2.98,Math.sin(startAngle)*2.98).setLinearDamping(.12+Math.random()*.18).lockRotations());world.createCollider(RAPIER.ColliderDesc.ball(.105).setDensity(1.4).setFriction(.38+Math.random()*.25).setRestitution(.55+Math.random()*.3),b);const initialSpeed=8.5+Math.random()*4.5;b.setLinvel({x:-Math.sin(startAngle)*initialSpeed*dir,y:Math.cos(startAngle)*initialSpeed*dir},true);
- let start=performance.now(),last=start,angle=Math.random()*Math.PI*2,rafId;const wheelDir=Math.random()<.5?-1:1,wheelBase=(1.5+Math.random()*1.8)*wheelDir,duration=6.8+Math.random()*2.8;
+ for(let i=0;i<37;i++){const a=i*Math.PI*2/37;const d=world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(Math.cos(a)*2.76,Math.sin(a)*2.76).setRotation(a));world.createCollider(RAPIER.ColliderDesc.cuboid(.045,.49).setFriction(.8).setRestitution(.62),d);dividers.push({body:d,a})}
+ const startAngle=Math.random()*Math.PI*2,dir=Math.random()<.5?-1:1;
+ const b=world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(Math.cos(startAngle)*4.05,Math.sin(startAngle)*4.05).setLinearDamping(.08+Math.random()*.12).lockRotations());
+ world.createCollider(RAPIER.ColliderDesc.ball(.12).setDensity(1.5).setFriction(.42+Math.random()*.22).setRestitution(.58+Math.random()*.22),b);
+ const initialSpeed=9+Math.random()*4;b.setLinvel({x:-Math.sin(startAngle)*initialSpeed*dir,y:Math.cos(startAngle)*initialSpeed*dir},true);
+ let start=performance.now(),last=start,angle=Math.random()*Math.PI*2,trackAngle=0,rafId;
+ const wheelDir=Math.random()<.5?-1:1,wheelBase=(1.1+Math.random()*1.3)*wheelDir,trackDir=-wheelDir,trackBase=(.9+Math.random()*1.1)*trackDir,duration=8+Math.random()*3;
+ const targetIndex=nums.indexOf(number),targetAngle=-Math.PI/2+(targetIndex+.5)*Math.PI*2/37;
  return new Promise(resolve=>{
- function frame(now){const dt=Math.min((now-last)/1000,1/30);last=now;const t=(now-start)/1000;const progress=Math.min(1,t/duration);const speed=wheelBase*Math.pow(1-progress,1.65);angle+=speed*dt;wheel.rotation.y=angle;
- const p=b.translation(),r=Math.max(.01,Math.hypot(p.x,p.y)),inward=Math.min(7,Math.max(0,t-1.8)*1.35);b.applyImpulse({x:-p.x/r*inward*dt,y:-p.y/r*inward*dt},true);
- for(const q of dividers){const a=q.a+angle;q.body.setNextKinematicTranslation({x:Math.cos(a)*2.76,y:Math.sin(a)*2.76});q.body.setNextKinematicRotation(a)}
- world.step();const pos=b.translation();ball.position.set(pos.x,.68,pos.y);ballShadow.position.set(pos.x,.405,pos.y);renderer.render(scene,camera);
- if(t<duration){rafId=requestAnimationFrame(frame);return}
- const idx=nums.indexOf(number),a=angle-Math.PI/2+(idx+.5)*Math.PI*2/37;ball.position.set(Math.cos(a)*2.92,.67,Math.sin(a)*2.92);ballShadow.position.set(Math.cos(a)*2.92,.405,Math.sin(a)*2.92);renderer.render(scene,camera);cancelAnimationFrame(rafId);world.free();resolve();
+ function frame(now){
+  const dt=Math.min((now-last)/1000,1/30);last=now;const t=(now-start)/1000,progress=Math.min(1,t/duration);
+  const speed=wheelBase*Math.pow(1-progress,1.55),trackSpeed=trackBase*Math.pow(1-progress,1.25);
+  angle+=speed*dt;trackAngle+=trackSpeed*dt;wheel.rotation.y=angle;trackGroup.rotation.y=trackAngle;
+  const p=b.translation(),r=Math.max(.01,Math.hypot(p.x,p.y));
+  const inward=Math.min(5.2,Math.max(0,t-2.2)*.72);b.applyImpulse({x:-p.x/r*inward*dt,y:-p.y/r*inward*dt},true);
+  for(const q of dividers){const a=q.a+angle;q.body.setNextKinematicTranslation({x:Math.cos(a)*2.76,y:Math.sin(a)*2.76});q.body.setNextKinematicRotation(a)}
+  world.step();
+  const pos=b.translation();ball.position.set(pos.x,.76,pos.y);ballShadow.position.set(pos.x,.49,pos.y);renderer.render(scene,camera);
+  if(t<duration){rafId=requestAnimationFrame(frame);return}
+  // Gradually roll from the outer track into the server-selected pocket; no one-frame teleport.
+  const settleStart=performance.now(),from={x:pos.x,y:pos.y};
+  function settle(now){
+   const q=Math.min(1,(now-settleStart)/1350),ease=q*q*(3-2*q);
+   const a=targetAngle+angle,rad=4.05*(1-ease)+2.92*ease;
+   const x=from.x*(1-ease)+Math.cos(a)*rad*ease,y=from.y*(1-ease)+Math.sin(a)*rad*ease;
+   ball.position.set(x,.76-.09*ease,y);ballShadow.position.set(x,.49-.09*ease,y);
+   wheel.rotation.y=angle+wheelDir*.10*ease;trackGroup.rotation.y=trackAngle+trackDir*.08*ease;renderer.render(scene,camera);
+   if(q<1){rafId=requestAnimationFrame(settle);return}
+   cancelAnimationFrame(rafId);world.free();resolve();
+  }
+  rafId=requestAnimationFrame(settle);
  }
  rafId=requestAnimationFrame(frame);
  });

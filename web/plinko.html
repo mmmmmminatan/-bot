@@ -66,7 +66,6 @@ button:disabled{opacity:.55;cursor:wait}
  en:{title:'Plinko',sub:'Drop a ball and win the multiplier of the pocket it lands in.',back:'← MBOT WEB',start:'Starts below the top two rows.',ready:'Enter the amount per ball to start.',drop:'Drop 1 ball',dropping:'Dropping…',board:'Balls on board: ',settling:' · Settling: ',note:'Multipliers: 0.5x in the center and 16x at both ends. Landing pockets are determined server-side.',loading:'Loading balance…',insufficient:'Not enough balance.',invalid:'Enter a value from 1 to 1,000,000.',falling:'Ball in motion…',stake:'Stake $',payout:' · Payout $',completed:'Completed ',net:' balls · Net ',saved:'Could not confirm save. Checking balance…'},
  ja:{title:'プリンコ',sub:'玉を1つずつ落として、入ったポケットの倍率を獲得しよう。',back:'← MBOT WEB',start:'上の2段を省略。3つの釘が並ぶ段からスタート。',ready:'1球に使う金額を入力してスタート',drop:'1球落とす',dropping:'落下中…',board:'盤面上の玉：',settling:' · 精算中：',note:'倍率：中央が0.5倍、両端が16倍。玉の落下先と倍率はサーバー側で決定するよ。',loading:'残高を読み込み中…',insufficient:'残高が足りないよ。',invalid:'1〜1,000,000で入力してね。',falling:'玉が落下中…',stake:'投入 $',payout:' · 払い戻し $',completed:'完了 ',net:'球 · 収支 ',saved:'保存を確認できないため、残高を再確認中…'}
  };
- function renderSelectors(){const t=L[language];$('tableSelectLabel').textContent=t.selectTable;$('difficultyLabel').textContent=t.selectDifficulty;$('tableGrid').innerHTML='';TABLES.forEach(name=>{const b=document.createElement('button');b.className='table-choice'+(selectedTable===name?' selected':'');b.textContent=name;b.addEventListener('click',()=>{selectedTable=name;selectedDifficulty='';$('difficultyArea').hidden=false});$('tableGrid').appendChild(b)});$('difficultyGrid').innerHTML='';DIFFICULTIES.forEach((name,i)=>{const b=document.createElement('button');b.className='difficulty-choice'+(selectedDifficulty===name?' selected':'');b.textContent=[t.easy,t.normal,t.hard][i];b.addEventListener('click',()=>{if(!selectedTable)return;selectedDifficulty=name;renderSelectors();$('tableSelectPanel').hidden=true;$('gamePanel').hidden=false;$('pageSub').textContent=(language==='ja'?'選択中：':'Selected: ')+selectedTable+' · '+b.textContent});$('difficultyGrid').appendChild(b)});}
  function applyLanguage(){const t=L[language];document.documentElement.lang=language;renderSelectors();$('backLink').textContent=t.back;$('pageTitle').textContent=t.title;$('pageSub').textContent=t.sub;$('balanceLabel').textContent='YOUR BALANCE';$('note').textContent=t.note;if(pending===0){$('drop').textContent=t.drop;if(completed===0){$('queue').textContent=t.start;$('result').innerHTML='<div class="hint">'+t.ready+'</div>'}}else $('drop').textContent=t.dropping;updateQueue();}
 
  const activeBalls=new Set();
@@ -176,11 +175,7 @@ button:disabled{opacity:.55;cursor:wait}
   displayedBalance-=stake;
   $('balance').textContent=String.fromCharCode(36)+displayedBalance.toLocaleString(language==='ja'?'ja-JP':'en-US');
   const visual=spawnBall();
-  const path=Array.from({length:16},()=>Math.random()<.5?0:1);
-  const pocket=path.reduce((sum,step)=>sum+step,0);
-  const multiplier=multipliers[pocket];
-  const payout=Math.floor(stake*multiplier);
-  const netChange=payout-stake;
+  
   activeBalls.add(visual);
   updateQueue();
   $('drop').textContent=L[language].dropping;
@@ -260,7 +255,7 @@ button:disabled{opacity:.55;cursor:wait}
   }
  }
 
- $('languageSelect').addEventListener('change',async()=>{const next=$('languageSelect').value;try{const r=await fetch('/api/preferences/language',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':csrfToken},body:JSON.stringify({language:next})});if(!r.ok)throw Error();language=next;applyLanguage();if(selectedTable&&selectedDifficulty&&!$('gamePanel').hidden){$('pageSub').textContent=(language==='ja'?'選択中：':'Selected: ')+selectedTable+' · '+(language==='ja'?({EASY:'イージー',NORMAL:'ノーマル',HARD:'ハード'}[selectedDifficulty]):selectedDifficulty)}}catch(e){$('languageSelect').value=language}});
+ $('languageSelect').addEventListener('change',async()=>{const next=$('languageSelect').value;try{const r=await fetch('/api/preferences/language',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':csrfToken},body:JSON.stringify({language:next})});if(!r.ok)throw Error();language=next;applyLanguage();}catch(e){$('languageSelect').value=language}});
  applyLanguage();
  let holdTimer=null;
  function stopHolding(){if(holdTimer!==null){clearInterval(holdTimer);holdTimer=null}}

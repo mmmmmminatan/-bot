@@ -200,6 +200,20 @@ function getSlopeSurfaceY(r){
   return 0.69+(0.50-0.69)*t;
 }
 
+// 中央の銀色円盤の実際の断面高さ。ボールの接地位置にも同じ形状を使う。
+const SILVER_HUB_PROFILE=[[1.67,.505],[1.56,.505],[1.22,.512],[.88,.518],[.56,.522],[.26,.524],[0,.524]];
+function getSilverHubSurfaceY(r){
+  const radius=Math.max(0,Math.min(1.67,r));
+  for(let i=0;i<SILVER_HUB_PROFILE.length-1;i++){
+    const [r0,y0]=SILVER_HUB_PROFILE[i], [r1,y1]=SILVER_HUB_PROFILE[i+1];
+    if(radius<=r0 && radius>=r1){
+      const t=(r0-radius)/Math.max(.0001,r0-r1);
+      return y0+(y1-y0)*t;
+    }
+  }
+  return .524;
+}
+
 // 8つの金属製ひし形デフレクター（茶色の枠と赤黒緑のポケットのちょうど中間 r=3.08 に配置＋当たり判定用座標を保持）
 const DEFLECTOR_R=(TRACK_R+2.82)/2; // 赤黒緑の数字リングと外周の縁の間に配置
 const DEFLECTORS=[];
@@ -346,7 +360,7 @@ innerRing.position.y=POCKET_FLOOR_Y+.045;
 rotor.add(innerRing);
 
 lathe(rotor,[
-  [POCKET_R_INNER,POCKET_FLOOR_Y+.04],[1.56,.54],[1.22,.59],[.88,.62],[.56,.64],[.26,.65],[.05,.65]
+  [POCKET_R_INNER,.505],[1.56,.505],[1.22,.512],[.88,.518],[.56,.522],[.26,.524],[.05,.524]
 ],chrome);
 
 // 中央の銀色円盤にMRチップ意匠を浅い彫刻風で追加（色調は銀のまま）
@@ -667,7 +681,7 @@ window.animatePhysicalRoulette=function(){
         }
         bounceY*=.88;
         const curR=Math.hypot(bx,bz);
-        const surfY=curR>2.36?getSlopeSurfaceY(curR):POCKET_FLOOR_Y;
+        const surfY=curR>2.36?getSlopeSurfaceY(curR):(curR>1.67?POCKET_FLOOR_Y:getSilverHubSurfaceY(curR));
         ball.position.set(bx,surfY+ROTOR_DROP+BALL_R+bounceY,bz);
         ballShadow.position.set(bx,surfY+ROTOR_DROP+.005,bz);
       }

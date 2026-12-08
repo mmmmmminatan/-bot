@@ -135,7 +135,7 @@ function showWin(amount){
  amount=Number(amount||0);
  const banner=$("winBanner"),lose=amount<0,big=amount>=100000;
  $("winTitle").textContent=lose?"YOU LOSE":big?"BIG WIN":"YOU WON";
- $("winAmount").textContent=(lose?"-$ ":"$ ")+fmt(Math.abs(amount));
+ $("winAmount").textContent=(lose?"-MTC ":"MTC ")+fmt(Math.abs(amount));
  banner.classList.toggle("big",big&&!lose);
  banner.classList.toggle("lose",lose);
  banner.hidden=false;

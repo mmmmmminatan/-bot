@@ -122,15 +122,20 @@ window.animatePhysicalRoulette=async function(number){
  if(!RAPIER){const mod=await import('https://cdn.jsdelivr.net/npm/@dimforge/rapier2d-compat@0.17.3/+esm');RAPIER=mod.default;await RAPIER.init()}
  const world=new RAPIER.World({x:0,y:0});world.timestep=1/120;
  const rails=[];for(let i=0;i<144;i++){const a=i*Math.PI*2/144;for(const r of [4.25,3.82]){const body=world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(Math.cos(a)*r,Math.sin(a)*r).setRotation(a+Math.PI/2));world.createCollider(RAPIER.ColliderDesc.cuboid(.10,.09).setFriction(.7).setRestitution(.38),body);rails.push(body)}}
- const startA=Math.random()*Math.PI*2,dir=Math.random()<.5?-1:1,speed=28+Math.random()*8;
- const b=world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(Math.cos(startA)*4.04,Math.sin(startA)*4.04).setLinearDamping(.035+Math.random()*.035).lockRotations());
- world.createCollider(RAPIER.ColliderDesc.ball(.105).setDensity(1.4).setFriction(.5).setRestitution(.62),b);
+ // Launch from the outermost recessed groove with a strong tangential impulse.
+ // Keep the ball circulating there for many full laps before allowing it to descend.
+ const startA=Math.random()*Math.PI*2,dir=Math.random()<.5?-1:1,speed=48+Math.random()*10;
+ const b=world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(Math.cos(startA)*4.04,Math.sin(startA)*4.04).setLinearDamping(.018+Math.random()*.012).lockRotations());
+ world.createCollider(RAPIER.ColliderDesc.ball(.105).setDensity(1.4).setFriction(.32).setRestitution(.72),b);
  b.setLinvel({x:-Math.sin(startA)*speed*dir,y:Math.cos(startA)*speed*dir},true);
- let start=performance.now(),last=start,rot=0,rafId;const rotorDir=Math.random()<.5?-1:1,rotSpeed=(1.1+Math.random()*.8)*rotorDir,duration=9.5+Math.random()*2.5;
+ let start=performance.now(),last=start,rot=0,rafId;const rotorDir=Math.random()<.5?-1:1,rotSpeed=(1.1+Math.random()*.8)*rotorDir,duration=15+Math.random()*2;
  const idx=nums.indexOf(number),targetA=-Math.PI/2+(idx+.5)*Math.PI*2/37;
  return new Promise(resolve=>{function frame(now){
  const dt=Math.min((now-last)/1000,1/30);last=now;const t=(now-start)/1000,progress=Math.min(1,t/duration);rot+=rotSpeed*Math.pow(1-progress,1.5)*dt;rotor.rotation.y=rot;
- const p=b.translation(),r=Math.max(.01,Math.hypot(p.x,p.y));const inward=Math.min(4.4,Math.max(0,t-4.8)*.48);b.applyImpulse({x:-p.x/r*inward*dt,y:-p.y/r*inward*dt},true);
+ const p=b.translation(),r=Math.max(.01,Math.hypot(p.x,p.y));
+ // Hold the ball in the outer groove for ~8 seconds (roughly a dozen laps),
+ // then apply a gradually increasing inward force to carry it down the long slope.
+ const inward=Math.min(3.8,Math.max(0,t-8.0)*.34);b.applyImpulse({x:-p.x/r*inward*dt,y:-p.y/r*inward*dt},true);
  world.step();const q=b.translation();ball.position.set(q.x,1.045,q.y);ballShadow.position.set(q.x,.94,q.y);renderer.render(scene,camera);
  if(t<duration){rafId=requestAnimationFrame(frame);return}
  const settleAt=performance.now(),from={x:q.x,y:q.y};

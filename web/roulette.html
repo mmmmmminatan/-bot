@@ -178,11 +178,18 @@ rotor.position.y=ROTOR_DROP;
 scene.add(rotor);
 cylinder(rotor,2.37,2.42,.14,darkWood,.34);
 
+// 数字の内側は全ポケット共通の銀色金属。数字カラーは外側の帯に分離する。
 const pocketMats=[
-  new THREE.MeshStandardMaterial({color:0x16a34a,metalness:.22,roughness:.28}),
-  new THREE.MeshStandardMaterial({color:0xdc2626,metalness:.22,roughness:.28}),
-  new THREE.MeshStandardMaterial({color:0x14181f,metalness:.25,roughness:.28})
+  new THREE.MeshStandardMaterial({color:0xbfc6ca,metalness:.82,roughness:.24}),
+  new THREE.MeshStandardMaterial({color:0xbfc6ca,metalness:.82,roughness:.24}),
+  new THREE.MeshStandardMaterial({color:0xbfc6ca,metalness:.82,roughness:.24})
 ];
+const numberBandMats=[
+  new THREE.MeshStandardMaterial({color:0x17834a,metalness:.32,roughness:.3}),
+  new THREE.MeshStandardMaterial({color:0xb51d27,metalness:.28,roughness:.32}),
+  new THREE.MeshStandardMaterial({color:0x171b20,metalness:.35,roughness:.3})
+];
+const NUMBER_BAND_INNER=2.40,NUMBER_BAND_OUTER=2.82;
 
 function makeNumberBadge(text,color){
   const c=document.createElement('canvas');
@@ -227,10 +234,27 @@ for(let i=0;i<COUNT;i++){
   pocket.receiveShadow=true;
   rotor.add(pocket);
 
+  // 銀色ポケットの外側に、赤・黒・緑の数字帯を配置
+  const bandShape=new THREE.Shape();
+  bandShape.moveTo(Math.cos(a0)*NUMBER_BAND_OUTER,Math.sin(a0)*NUMBER_BAND_OUTER);
+  bandShape.absarc(0,0,NUMBER_BAND_OUTER,a0,a1,false);
+  bandShape.lineTo(Math.cos(a1)*NUMBER_BAND_INNER,Math.sin(a1)*NUMBER_BAND_INNER);
+  bandShape.absarc(0,0,NUMBER_BAND_INNER,a1,a0,true);
+  bandShape.closePath();
+  const bandIdx=POCKETS[i].color==='green'?0:POCKETS[i].color==='red'?1:2;
+  const numberBand=new THREE.Mesh(
+    new THREE.ExtrudeGeometry(bandShape,{depth:.035,bevelEnabled:false}),
+    numberBandMats[bandIdx]
+  );
+  numberBand.rotation.x=Math.PI/2;
+  numberBand.position.y=getSlopeSurfaceY(2.60)-.035;
+  numberBand.receiveShadow=true;
+  rotor.add(numberBand);
+
   const label=makeNumberBadge(String(nums[i]),nums[i]===0?'#b9ffda':'#ffffff');
-  label.position.set(Math.cos(mid)*2.18,POCKET_FLOOR_Y+.035,Math.sin(mid)*2.18);
+  label.position.set(Math.cos(mid)*2.60,getSlopeSurfaceY(2.60)+.018,Math.sin(mid)*2.60);
   label.rotation.set(-Math.PI/2,0,-mid-Math.PI/2);
-  label.scale.set(.25,.25,1);
+  label.scale.set(.22,.22,1);
   rotor.add(label);
 
   // 各ポケットを個別に区切る放射状の金属仕切り板（円周リングではない）

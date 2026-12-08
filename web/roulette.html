@@ -521,8 +521,9 @@ window.animatePhysicalRoulette=function(){
   let last=start;
   const startRot=currentRotorRot;
   const rotorDir=1;
-  const rotorSpinDelta=rotorDir*(Math.PI*2*(5+Math.random()*2));
-  const endRot=startRot+rotorSpinDelta;
+  // 最初の0.45秒だけ滑らかに加速し、その後は一定の高速回転を維持する。
+  const rotorSpeed= Math.PI*2*1.25;
+  const rotorAccelerationDuration=.45;
   const initAngle=Math.random()*Math.PI*2;
   const ballDir=rotorDir;
   let bx=Math.cos(initAngle)*TRACK_R;
@@ -541,9 +542,12 @@ window.animatePhysicalRoulette=function(){
     function frame(now){
       const dt=Math.min((now-last)/1000,1/30);
       last=now;
-      const rawT=Math.min(1,(now-start)/totalMs);
-      const easeOut=1-Math.pow(1-rawT,2.7);
-      currentRotorRot=startRot+(endRot-startRot)*easeOut;
+      const elapsed=Math.max(0,(now-start)/1000);
+      const rawT=Math.min(1,elapsed/(totalMs/1000));
+      const rampT=Math.min(1,elapsed/rotorAccelerationDuration);
+      const rampDistance=rotorSpeed*rotorAccelerationDuration*(rampT-.5*rampT*rampT);
+      const constantDistance=rotorSpeed*Math.max(0,elapsed-rotorAccelerationDuration);
+      currentRotorRot=startRot+rotorDir*(rampDistance+constantDistance);
       rotor.rotation.y=currentRotorRot;
       {
         // 最後まで物理演算を継続。特定ポケットへの補間・吸着は行わない。

@@ -347,9 +347,30 @@ for(let i=0;i<37;i++){
   rotor.add(fin);
 }
 
-lathe(rotor,[
-  [.00,.98],[.34,1.02],[.28,1.16],[.18,1.26],[.24,1.38],[.15,1.50],[.22,1.64],[.14,1.76],[.20,1.88],[.00,1.96]
-],chrome);
+// 中央スピンドル：鏡面クロームの円柱軸に、四方向へ伸びる十字ハンドルを追加
+const spindle=new THREE.Group();
+rotor.add(spindle);
+// 中央の縦軸
+const spindleShaft=cylinder(spindle,.135,.19,.92,chrome,1.48,64);
+spindleShaft.position.y=1.49;
+// 十字の横棒（円柱）。X方向とZ方向に交差させて四方向へ伸ばす
+const crossBarX=cylinder(spindle,.075,.075,1.42,chrome,1.76,48);
+crossBarX.rotation.z=Math.PI/2;
+const crossBarZ=cylinder(spindle,.075,.075,1.42,chrome,1.76,48);
+crossBarZ.rotation.x=Math.PI/2;
+// 棒の先端を丸くして金属パーツらしく仕上げる
+for(const axis of [-1,1]){
+  const capX=new THREE.Mesh(new THREE.SphereGeometry(.076,24,16),chrome);
+  capX.position.set(axis*.71,1.76,0);
+  capX.castShadow=true;spindle.add(capX);
+  const capZ=new THREE.Mesh(new THREE.SphereGeometry(.076,24,16),chrome);
+  capZ.position.set(0,1.76,axis*.71);
+  capZ.castShadow=true;spindle.add(capZ);
+}
+// 縦軸の先端キャップ
+const spindleTop=new THREE.Mesh(new THREE.SphereGeometry(.14,32,20),chrome);
+spindleTop.position.set(0,1.96,0);
+spindleTop.castShadow=true;spindle.add(spindleTop);
 
 // 3. ボール
 const BALL_R=0.095;

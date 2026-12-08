@@ -8715,20 +8715,25 @@ def web_coinflip_state():
     if currency not in ("$", "OWO"):
         return jsonify({"error": "invalid_currency"}), 400
     try:
-        balance = web_read_owo_balance(user["id"]) if currency == "OWO" else web_read_balance(user["id"])
+        if currency == "$":
+            balance = web_read_balance(user["id"])
+        else:
+            balance = web_read_owo_balance(user["id"])
         with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
             with connection.cursor() as cursor:
                 cursor.execute("""
-                    CREATE TABLE IF NOT EXISTS web_coinflip_stakes (
+                    CREATE TABLE IF NOT EXISTS web_coinflip_limits (
                         user_id TEXT NOT NULL, currency TEXT NOT NULL,
-                        fixed_bet BIGINT NOT NULL, locked_until TIMESTAMPTZ NOT NULL,
+                        last_bet BIGINT NOT NULL, last_won BOOLEAN NOT NULL DEFAULT TRUE,
+                        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
                         PRIMARY KEY (user_id, currency))
                 """)
-                cursor.execute("SELECT fixed_bet, locked_until > NOW() FROM web_coinflip_stakes WHERE user_id=%s AND currency=%s",
+                cursor.execute("SELECT last_bet,last_won FROM web_coinflip_limits WHERE user_id=%s AND currency=%s",
                                (str(user["id"]), currency))
                 row = cursor.fetchone()
-        return jsonify({"balance": balance, "fixed_bet": int(row[0]) if row and row[1] else None,
-                        "locked": bool(row and row[1]), "payout_multiplier": 1.95, "max_bet": 1000000})
+        return jsonify({"balance": balance, "previous_bet": int(row[0]) if row else None,
+                        "previous_won": bool(row[1]) if row else None, "payout_multiplier": 1.95,
+                        "max_bet": 1000000})
     except Exception:
         app.logger.exception("Coinflip state failed")
         return jsonify({"error": "database_unavailable"}), 503
@@ -8760,9 +8765,10 @@ def web_coinflip_play():
         with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
             with connection.cursor() as cursor:
                 cursor.execute("""
-                    CREATE TABLE IF NOT EXISTS web_coinflip_stakes (
+                    CREATE TABLE IF NOT EXISTS web_coinflip_limits (
                         user_id TEXT NOT NULL, currency TEXT NOT NULL,
-                        fixed_bet BIGINT NOT NULL, locked_until TIMESTAMPTZ NOT NULL,
+                        last_bet BIGINT NOT NULL, last_won BOOLEAN NOT NULL DEFAULT TRUE,
+                        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
                         PRIMARY KEY (user_id, currency))
                 """)
                 cursor.execute("""
@@ -8772,12 +8778,13 @@ def web_coinflip_play():
                         choice TEXT NOT NULL, outcome TEXT NOT NULL,
                         payout BIGINT NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())
                 """)
-                cursor.execute("SELECT fixed_bet, locked_until > NOW() FROM web_coinflip_stakes WHERE user_id=%s AND currency=%s FOR UPDATE",
+                cursor.execute("SELECT last_bet,last_won FROM web_coinflip_limits WHERE user_id=%s AND currency=%s FOR UPDATE",
                                (user_id, currency))
-                lock_row = cursor.fetchone()
-                if lock_row and lock_row[1] and int(lock_row[0]) != bet:
+                limit_row = cursor.fetchone()
+                if limit_row and not bool(limit_row[1]) and bet > int(limit_row[0]):
                     connection.rollback()
-                    return jsonify({"error": "stake_locked", "message": f"マーチンゲール対策でBETは24時間固定中。固定BET: {int(lock_row[0]):,}"}), 409
+                    return jsonify({"error": "martingale_blocked",
+                                    "message": f"前回負けているため、次のBETは前回以下にしてね（上限 {int(limit_row[0]):,}）。"}), 409
 
                 if currency == "$":
                     cursor.execute("INSERT INTO bot_json_data (data_key,payload) VALUES (%s,'{}'::jsonb) ON CONFLICT (data_key) DO NOTHING",
@@ -8794,13 +8801,7 @@ def web_coinflip_play():
                 if current < bet:
                     connection.rollback()
                     return jsonify({"error": "insufficient_balance", "message": "残高が足りないよ。"}), 400
-                if not lock_row or not lock_row[1]:
-                    cursor.execute("""
-                        INSERT INTO web_coinflip_stakes (user_id,currency,fixed_bet,locked_until)
-                        VALUES (%s,%s,%s,NOW()+INTERVAL '24 hours')
-                        ON CONFLICT (user_id,currency) DO UPDATE
-                        SET fixed_bet=EXCLUDED.fixed_bet, locked_until=EXCLUDED.locked_until
-                    """, (user_id, currency, bet))
+
                 new_balance = current - bet + payout
                 if currency == "$":
                     cursor.execute("""
@@ -8809,13 +8810,27 @@ def web_coinflip_play():
                     """, (user_id, new_balance, BALANCE_DATA_KEY))
                 else:
                     cursor.execute("UPDATE web_owo_balances SET balance=%s WHERE user_id=%s", (new_balance, user_id))
+
+                cursor.execute("""
+                    INSERT INTO web_coinflip_limits (user_id,currency,last_bet,last_won,updated_at)
+                    VALUES (%s,%s,%s,%s,NOW())
+                    ON CONFLICT (user_id,currency) DO UPDATE
+                    SET last_bet=EXCLUDED.last_bet,last_won=EXCLUDED.last_won,updated_at=NOW()
+                """, (user_id, currency, bet, won))
                 cursor.execute("""
                     INSERT INTO web_coinflip_rounds (user_id,currency,bet,choice,outcome,payout)
                     VALUES (%s,%s,%s,%s,%s,%s)
                 """, (user_id, currency, bet, choice, outcome, payout))
             connection.commit()
+
+        net = payout - bet
+        log_user = {"id": user_id, "username": str(user.get("username") or user_id), "currency": currency}
+        detail = (f"BET：{bet:,} {currency}\n予想：{'表' if choice == 'heads' else '裏'}\n"
+                  f"結果：{'表' if outcome == 'heads' else '裏'}\n配当：{payout:,} {currency}")
+        schedule_web_coin_log(log_user, "COIN FLIP", "WIN" if won else "LOSS",
+                              net, current, new_balance, detail, payout=payout)
         return jsonify({"ok": True, "outcome": outcome, "won": won, "bet": bet,
-                        "payout": payout, "net": payout-bet, "balance": new_balance, "multiplier": 1.95})
+                        "payout": payout, "net": net, "balance": new_balance, "multiplier": 1.95})
     except Exception:
         app.logger.exception("Coinflip play failed")
         return jsonify({"error": "play_failed", "message": "プレイ処理に失敗したよ。残高を確認してね。"}), 503

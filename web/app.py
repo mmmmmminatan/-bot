@@ -129,6 +129,7 @@ def inject_global_game_header(response):
             and not request.path.startswith(("/api/", "/login", "/callback", "/logout"))
             and response.status_code == 200):
         try:
+            response.direct_passthrough = False
             html = response.get_data(as_text=True)
             if "</head>" in html and "global-header.js" not in html:
                 assets = '<link rel="stylesheet" href="/global-header.css?v=1"><script defer src="/global-header.js?v=1"></script>'

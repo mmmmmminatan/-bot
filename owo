@@ -1,0 +1,237 @@
+import asyncio
+import hashlib
+import hmac
+import json
+import os
+import re
+import sqlite3
+import time
+import aiohttp
+import discord
+from fastapi import FastAPI, Header, HTTPException, Request
+import uvicorn
+
+# --- 設定（環境変数または直接書き換え） ---
+DISCORD_TOKEN = os.environ.get("DISCORD_TOKEN", "YOUR_DISCORD_ACCOUNT_TOKEN")
+TARGET_CHANNEL_ID = int(os.environ.get("CHANNEL_ID", "123456789012345678"))
+OWO_BOT_ID = 408785106942164992  # OwO bot 公式ID
+WEBHOOK_SECRET = os.environ.get("BOT_WEBHOOK_SECRET", "change_this_to_a_strong_secret_key").encode()
+WEB_CALLBACK_URL = os.environ.get("WEB_CALLBACK_URL", "http://127.0.0.1:3000/api/bot-callback")
+BOT_HTTP_PORT = int(os.environ.get("BOT_HTTP_PORT", "8080"))
+SEND_INTERVAL_SEC = 15  # 連続送信による制限回避のための待機秒数
+
+# --- SQLite 初期化（永続キュー＆二重送金防止） ---
+conn = sqlite3.connect("owo_transfers.db", check_same_thread=False)
+conn.row_factory = sqlite3.Row
+conn.execute("PRAGMA journal_mode=WAL;")
+conn.execute("""
+    CREATE TABLE IF NOT EXISTS bot_transfers (
+        transfer_id TEXT PRIMARY KEY,
+        target_discord_id TEXT NOT NULL,
+        amount INTEGER NOT NULL,
+        status TEXT NOT NULL, -- QUEUED, PROCESSING, COMPLETED, FAILED
+        owo_reply TEXT,
+        created_at INTEGER NOT NULL
+    )
+""")
+conn.commit()
+
+app = FastAPI()
+wakeup_event = asyncio.Event()
+
+
+def sign_payload(raw_body: bytes) -> str:
+    return hmac.new(WEBHOOK_SECRET, raw_body, hashlib.sha256).hexdigest()
+
+
+def verify_signature(raw_body: bytes, signature: str | None) -> bool:
+    if not signature:
+        return False
+    expected = sign_payload(raw_body)
+    return hmac.compare_digest(expected, signature)
+
+
+# 1. Webゲーム側から送金依頼を受けるWebhook
+@app.post("/webhook/give-owo")
+async def receive_give_request(
+    request: Request,
+    x_signature: str | None = Header(default=None),
+):
+    raw_body = await request.body()
+    if not verify_signature(raw_body, x_signature):
+        raise HTTPException(status_code=401, detail="Invalid signature")
+
+    try:
+        data = json.loads(raw_body.decode("utf-8"))
+    except json.JSONDecodeError:
+        raise HTTPException(status_code=400, detail="Invalid JSON")
+
+    transfer_id = str(data.get("transferId", ""))
+    recipient_id = str(data.get("targetDiscordId", ""))
+    amount = int(data.get("amount", 0))
+
+    if not transfer_id or not re.fullmatch(r"\d{17,20}", recipient_id) or amount <= 0:
+        raise HTTPException(status_code=400, detail="Invalid payload parameters")
+
+    cur = conn.cursor()
+    existing = cur.execute(
+        "SELECT status FROM bot_transfers WHERE transfer_id = ?", (transfer_id,)
+    ).fetchone()
+
+    if existing:
+        return {"ok": True, "status": existing["status"], "duplicate": True}
+
+    cur.execute(
+        """
+        INSERT INTO bot_transfers (transfer_id, target_discord_id, amount, status, created_at)
+        VALUES (?, ?, ?, 'QUEUED', ?)
+        """,
+        (transfer_id, recipient_id, amount, int(time.time())),
+    )
+    conn.commit()
+
+    # 待機中のワーカーを起こす
+    wakeup_event.set()
+    return {"ok": True, "status": "QUEUED", "transferId": transfer_id}
+
+
+# 2. Discordクライアント（DBキューから1件ずつ取り出してOwOコマンド実行）
+class OwoDispenserClient(discord.Client):
+    async def setup_hook(self):
+        # 前回途中で止まった PROCESSING レコードを QUEUED に戻す
+        conn.execute("UPDATE bot_transfers SET status = 'QUEUED' WHERE status = 'PROCESSING'")
+        conn.commit()
+        self.worker_task = self.loop.create_task(self.transfer_worker())
+
+    async def on_ready(self):
+        print(f"[BOT] Logged in as {self.user} (ID: {self.user.id})")
+        wakeup_event.set()
+
+    async def notify_web_game(self, transfer_id: str, success: bool, reason: str = ""):
+        payload = json.dumps({
+            "transferId": transfer_id,
+            "success": success,
+            "reason": reason,
+        }).encode("utf-8")
+
+        headers = {
+            "Content-Type": "application/json",
+            "X-Signature": sign_payload(payload),
+        }
+
+        for attempt in range(3):
+            try:
+                async with aiohttp.ClientSession() as session:
+                    async with session.post(WEB_CALLBACK_URL, data=payload, headers=headers, timeout=10) as resp:
+                        if resp.status == 200:
+                            print(f"[{transfer_id}] Webゲーム側へコールバック完了 (success={success})")
+                            return
+                        print(f"[{transfer_id}] コールバックHTTPエラー: {resp.status}")
+            except Exception as e:
+                print(f"[{transfer_id}] コールバック通信失敗 (試行 {attempt + 1}/3): {e}")
+            await asyncio.sleep(3)
+
+    def classify_owo_reply(self, content: str, amount: int) -> tuple[bool, str]:
+        text = content.lower()
+        # CAPTCHAや認証要求の検知
+        if "captcha" in text or "verify" in text or "human" in text or "beep boop" in text:
+            return False, "OWO_CAPTCHA_REQUIRED"
+        # 残高不足・上限エラーの検知
+        if "don't have enough" in text or "not enough" in text or "insufficient" in text:
+            return False, "BOT_INSUFFICIENT_OWO"
+        if "limit" in text or "cannot give" in text or "too much" in text or "wait" in text:
+            return False, "OWO_DAILY_OR_RATE_LIMIT"
+        # 送金成功メッセージの判定（OwOの返信文言: "... sent X cowoncy to ..." 等）
+        if "sent" in text and ("cowoncy" in text or str(amount) in text):
+            return True, "OK"
+        # 想定外の返信は安全のため失敗扱いにして手動確認・返金にする
+        return False, f"UNEXPECTED_REPLY: {content[:120]}"
+
+    async def transfer_worker(self):
+        await self.wait_until_ready()
+
+        while not self.is_closed():
+            row = conn.execute(
+                "SELECT * FROM bot_transfers WHERE status = 'QUEUED' ORDER BY created_at ASC LIMIT 1"
+            ).fetchone()
+
+            if not row:
+                wakeup_event.clear()
+                await wakeup_event.wait()
+                continue
+
+            transfer_id = row["transfer_id"]
+            recipient_id = row["target_discord_id"]
+            amount = row["amount"]
+
+            conn.execute(
+                "UPDATE bot_transfers SET status = 'PROCESSING' WHERE transfer_id = ?",
+                (transfer_id,),
+            )
+            conn.commit()
+
+            try:
+                channel = self.get_channel(TARGET_CHANNEL_ID) or await self.fetch_channel(TARGET_CHANNEL_ID)
+
+                # OwO bot へ送金コマンドを送信
+                await channel.send(f"owo give <@{recipient_id}> {amount}")
+                print(f"[{transfer_id}] コマンド送信: owo give <@{recipient_id}> {amount}")
+
+                # OwO bot からの返信を最大12秒待機
+                def check(m: discord.Message):
+                    return m.channel.id == channel.id and m.author.id == OWO_BOT_ID
+
+                reply = await self.wait_for("message", timeout=12.0, check=check)
+                reply_text = reply.content or (reply.embeds[0].description if reply.embeds else "")
+                print(f"[{transfer_id}] OwO返信: {reply_text}")
+
+                success, reason = self.classify_owo_reply(reply_text, amount)
+                final_status = "COMPLETED" if success else "FAILED"
+
+                conn.execute(
+                    "UPDATE bot_transfers SET status = ?, owo_reply = ? WHERE transfer_id = ?",
+                    (final_status, reply_text, transfer_id),
+                )
+                conn.commit()
+
+                await self.notify_web_game(transfer_id, success, reason)
+
+                # CAPTCHAが来た場合は追加の送金を一旦停止する
+                if reason == "OWO_CAPTCHA_REQUIRED":
+                    print("[ALERT] OwO CAPTCHAが検知されたため、ワーカーを60秒停止します")
+                    await asyncio.sleep(60)
+
+            except asyncio.TimeoutError:
+                print(f"[{transfer_id}] OwO botからの応答タイムアウト")
+                conn.execute(
+                    "UPDATE bot_transfers SET status = 'FAILED', owo_reply = 'TIMEOUT' WHERE transfer_id = ?",
+                    (transfer_id,),
+                )
+                conn.commit()
+                await self.notify_web_game(transfer_id, False, "OWO_REPLY_TIMEOUT")
+
+            except Exception as e:
+                print(f"[{transfer_id}] 実行エラー: {e}")
+                conn.execute(
+                    "UPDATE bot_transfers SET status = 'FAILED', owo_reply = ? WHERE transfer_id = ?",
+                    (str(e), transfer_id),
+                )
+                conn.commit()
+                await self.notify_web_game(transfer_id, False, f"BOT_EXCEPTION: {e}")
+
+            await asyncio.sleep(SEND_INTERVAL_SEC)
+
+
+async def main():
+    client = OwoDispenserClient()
+    config = uvicorn.Config(app, host="0.0.0.0", port=BOT_HTTP_PORT, log_level="info")
+    server = uvicorn.Server(config)
+
+    await asyncio.gather(
+        server.serve(),
+        client.start(DISCORD_TOKEN),
+    )
+
+
+if __name__ == "__main__":
+    asyncio.run(main())

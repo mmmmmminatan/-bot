@@ -124,7 +124,7 @@
       <div class="online-dialog-head"><h2 id="settingsTitle">Settings</h2><button type="button" id="closeSettings">×</button></div>
       <div class="setting-row"><div><label for="themeSetting" id="themeLabel">Appearance</label><small id="themeHint">Choose dark or light mode</small></div><select id="themeSetting"><option value="dark">Dark</option><option value="light">Light</option></select></div>
       <div class="setting-row"><div><label for="languageSetting" id="languageLabel">Language</label><small id="languageHint">Interface language</small></div><select id="languageSetting"><option value="ja">日本語</option><option value="en">English</option></select></div>
-      <div class="setting-row"><div><label for="currencySetting" id="currencyLabel">Default game score</label><small id="currencyHint">Preselect this score when a game opens</small></div><select id="currencySetting"><option value="$">$ SCORE</option><option value="OWO">OWO</option></select></div>
+      <div class="setting-row"><div><label for="currencySetting" id="currencyLabel">Default game score</label><small id="currencyHint">Preselect this score when a game opens</small></div><select id="currencySetting"><option value="$">MTC SCORE</option><option value="OWO">OWO</option></select></div>
       <div class="settings-actions"><button class="primary" id="saveSettings" type="button">Save settings</button><button id="showWinHistory" type="button">Win history</button></div>
       <p class="muted" id="settingsStatus" aria-live="polite"></p>
     </dialog>
@@ -323,7 +323,7 @@
             const item=document.createElement('div');item.className='history-item';
             const left=document.createElement('div');const name=document.createElement('strong');name.textContent=win.game;
             const date=document.createElement('small');date.textContent=new Date(win.created_at).toLocaleString(language==='ja'?'ja-JP':'en-US');left.append(name,date);
-            const amount=document.createElement('div');amount.className='history-win';amount.textContent='+'+(win.currency==='OWO'?'OWO ':'$ ')+Number(win.net_win).toLocaleString(language==='ja'?'ja-JP':'en-US');
+            const amount=document.createElement('div');amount.className='history-win';amount.textContent='+'+(win.currency==='OWO'?'OWO ':'MTC ')+Number(win.net_win).toLocaleString(language==='ja'?'ja-JP':'en-US');
             item.append(left,amount);list.appendChild(item);
           });
         }catch(error){list.textContent=language==='ja'?'履歴を読み込めませんでした。':'Could not load win history.';}

@@ -98,7 +98,7 @@ const pocketGroup=new THREE.Group();pocketGroup.position.y=.505;rotor.add(pocket
 const pocketMats=[new THREE.MeshStandardMaterial({color:0x087b43,metalness:.3,roughness:.28}),new THREE.MeshStandardMaterial({color:0xb31825,metalness:.25,roughness:.3}),new THREE.MeshStandardMaterial({color:0x171a1e,metalness:.3,roughness:.28})];
 for(let i=0;i<37;i++){
  const a0=i*Math.PI*2/37-Math.PI/2,a1=(i+1)*Math.PI*2/37-Math.PI/2;
- const shape=new THREE.Shape();shape.moveTo(Math.cos(a0)*2.28,Math.sin(a0)*2.28);shape.absarc(0,0,3.27,a0,a1,false);shape.lineTo(Math.cos(a1)*1.78,Math.sin(a1)*1.78);shape.absarc(0,0,2.56,a1,a0,true);shape.closePath();
+ const shape=new THREE.Shape();shape.moveTo(Math.cos(a0)*2.28,Math.sin(a0)*2.28);shape.absarc(0,0,2.28,a0,a1,false);shape.lineTo(Math.cos(a1)*1.78,Math.sin(a1)*1.78);shape.absarc(0,0,1.78,a1,a0,true);shape.closePath();
  const pocket=new THREE.Mesh(new THREE.ShapeGeometry(shape,3),pocketMats[nums[i]===0?0:red.has(nums[i])?1:2]);pocket.rotation.x=-Math.PI/2;pocket.position.y=.02;pocketGroup.add(pocket);
  const mid=(a0+a1)/2;const label=makeLabel(String(nums[i]),nums[i]===0?'#a5ffd0':'#ffffff');label.position.set(Math.cos(mid)*2.03,.56,Math.sin(mid)*2.03);label.rotation.set(-Math.PI/2,0,-mid+Math.PI/2);label.scale.set(.22,.18,1);rotor.add(label);
  // Raised silver separator between pockets.

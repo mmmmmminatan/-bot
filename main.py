@@ -8497,6 +8497,60 @@ def web_plinko_play():
     })
 
 
+def _simulate_plinko_2d():
+    """Server-authoritative 2D circle/peg simulation; returns sampled SVG coordinates and pocket."""
+    import math
+    import random
+
+    rng = random.SystemRandom()
+    x, y = 540.0 + rng.uniform(-7.0, 7.0), 12.0
+    vx, vy = rng.uniform(-38.0, 38.0), 0.0
+    radius, peg_radius = 7.0, 8.0
+    gravity, restitution = 1800.0, 0.72
+    dt, sample_every = 1.0 / 240.0, 4
+    pegs = []
+    for row in range(16):
+        visible = row + 2
+        py = 41.0 + row * 43.6
+        for j in range(visible + 1):
+            pegs.append((540.0 - visible * 22.0 + j * 44.0, py))
+    frames = []
+    for tick in range(240 * 5):
+        vy += gravity * dt
+        x += vx * dt
+        y += vy * dt
+        if x < 120.0 + radius:
+            x, vx = 120.0 + radius, abs(vx) * restitution
+        elif x > 960.0 - radius:
+            x, vx = 960.0 - radius, -abs(vx) * restitution
+        for px, py in pegs:
+            dx, dy = x - px, y - py
+            min_dist = radius + peg_radius
+            d2 = dx * dx + dy * dy
+            if d2 < min_dist * min_dist:
+                dist = math.sqrt(max(d2, 0.0001))
+                nx, ny = dx / dist, dy / dist
+                overlap = min_dist - dist
+                x += nx * overlap
+                y += ny * overlap
+                vn = vx * nx + vy * ny
+                if vn < 0:
+                    impulse = (1.0 + restitution) * vn
+                    vx -= impulse * nx
+                    vy -= impulse * ny
+                    tangent = vx * -ny + vy * nx
+                    vx += ny * tangent * 0.018
+                    vy -= nx * tangent * 0.018
+        if tick % sample_every == 0:
+            frames.append([round(x, 2), round(y, 2)])
+        if y >= 718.0:
+            break
+    pocket = max(0, min(16, int(round((x - 540.0) / 44.0)) + 8))
+    target_x = 187.0 + pocket * 44.0
+    frames.append([target_x, 747.0])
+    return frames, pocket
+
+
 @app.route("/api/plinko/batch", methods=["POST"])
 def web_plinko_batch():
     """Reserve one ball's stake immediately; payout is credited only at landing."""
@@ -8510,16 +8564,11 @@ def web_plinko_batch():
     payload = request.get_json(silent=True) or {}
     try:
         stake = int(payload.get("stake", 0))
-        path = payload.get("path")
     except (TypeError, ValueError, OverflowError):
         return jsonify({"error": "invalid_input"}), 400
     if stake < 1 or stake > 1000000:
         return jsonify({"error": "stake_range", "message": "1〜1,000,000で指定してね。"}), 400
-    if not isinstance(path, list) or len(path) != 16 or any(bit not in (0, 1) or isinstance(bit, bool) for bit in path):
-        return jsonify({"error": "invalid_path", "message": "玉の経路が不正です。"}), 400
-
-    path = [int(bit) for bit in path]
-    pocket = sum(path)
+    trajectory, pocket = _simulate_plinko_2d()
     multipliers = [16, 9, 2, 1.4, 1.4, 1.2, 1.1, 1, 0.5, 1, 1.1, 1.2, 1.4, 1.4, 2, 9, 16]
     multiplier = multipliers[pocket]
     payout = int(stake * multiplier)
@@ -8578,7 +8627,7 @@ def web_plinko_batch():
                         (token_id, user_id, stake, payout, multiplier, pocket, path)
                         VALUES (%s, %s, %s, %s, %s, %s, %s::jsonb)
                         """,
-                        (token_id, user_id, stake, payout, multiplier, pocket, json.dumps(path)),
+                        (token_id, user_id, stake, payout, multiplier, pocket, json.dumps(trajectory)),
                     )
         balances[user_id] = after
     except Exception:
@@ -8591,7 +8640,7 @@ def web_plinko_batch():
         user, "プリンコ", "投入", -stake, before, after,
         f"玉の投入額: {stake:,} score（落下・精算待ち）"
     )
-    return jsonify({"ok": True, "token": token_id, "path": path, "pocket": pocket,
+    return jsonify({"ok": True, "token": token_id, "trajectory": trajectory, "pocket": pocket,
                     "multiplier": multiplier, "stake": stake, "payout": payout,
                     "balance": after})
 
@@ -8659,7 +8708,7 @@ def web_plinko_settle():
     record_coin({"type": "web_plinko_settle", "user_id": user_id, "stake": int(stake),
                  "multiplier": float(multiplier), "payout": int(payout), "before": balance - int(payout),
                  "after": balance, "net_change": net_change, "pocket": int(pocket),
-                 "path": path, "source": "web"})
+                 "trajectory": trajectory, "source": "web"})
     schedule_web_coin_log(
         user, "プリンコ", "払い戻し", net_change, balance - int(payout), balance,
         f"払い戻し: {int(payout):,} score / 投入: {int(stake):,} score / 倍率: x{float(multiplier):g} / 純増減: {net_change:+,} score / ポケット: {int(pocket)}",

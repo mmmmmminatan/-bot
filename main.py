@@ -8517,9 +8517,9 @@ def _simulate_plinko_2d():
     import random
 
     rng = random.SystemRandom()
-    x, y = 540.0 + rng.uniform(-7.0, 7.0), 12.0
+    x, y = 540.0 + rng.choice((-1.0, 1.0)) * rng.uniform(18.0, 21.0), 12.0
     vx, vy = rng.uniform(-25.0, 25.0), 0.0
-    radius, peg_radius = 16.0, 4.5
+    radius, peg_radius = 13.0, 4.5
     gravity, restitution = 2800.0, 0.52
     dt, sample_every = 1.0 / 240.0, 4
     pegs = []

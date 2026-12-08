@@ -340,9 +340,9 @@ window.animatePhysicalRoulette=function(){
         const subSteps=4,sdt=dt/subSteps;
         for(let s=0;s<subSteps;s++){
           const r=Math.max(.001,Math.hypot(bx,bz)),nx=bx/r,nz=bz/r;
-          const slopeGravity=rawT<.28?1.2:4.8;
+          const slopeGravity=rawT<.45?.45:4.8;
           vx-=nx*slopeGravity*sdt;vz-=nz*slopeGravity*sdt;
-          const drag=rawT<.32?.996:.986;
+          const drag=rawT<.45?.996:.986;
           vx*=Math.pow(drag,sdt*60);vz*=Math.pow(drag,sdt*60);
           bx+=vx*sdt;bz+=vz*sdt;
           const newR=Math.hypot(bx,bz),maxR=TRACK_WALL_R-BALL_R*.6;

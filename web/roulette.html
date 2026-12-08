@@ -643,14 +643,21 @@ window.animatePhysicalRoulette=function(){
               }
             }
           }
-          // 銀色のポケット仕切り・枠は見た目だけにし、ボールの物理衝突から除外。
-          // 仕切りに引っかかってボールが停止するのを防ぐ。
+          // 銀色ポケット枠の内外リムにも物理的な当たり判定を付ける。
+          // めり込みを戻して法線方向の速度を反射させ、枠をすり抜けないようにする。
           newR=Math.hypot(bx,bz);
-          const minR=POCKET_R_INNER*CENTER_WHEEL_SCALE+BALL_R*.5;
-          if(newR<minR){
-            const inx=bx/newR,inz=bz/newR;bx=inx*minR;bz=inz*minR;
-            const vDotIn=vx*inx+vz*inz;
-            if(vDotIn<0){vx-=1.3*vDotIn*inx;vz-=1.3*vDotIn*inz}
+          const outerFrameR=POCKET_R_OUTER*CENTER_WHEEL_SCALE+BALL_R*.48;
+          const innerFrameR=POCKET_R_INNER*CENTER_WHEEL_SCALE-BALL_R*.48;
+          if(newR>outerFrameR){
+            const nx=bx/Math.max(.001,newR),nz=bz/Math.max(.001,newR);
+            bx=nx*outerFrameR;bz=nz*outerFrameR;
+            const vn=vx*nx+vz*nz;
+            if(vn>0){vx-=1.65*vn*nx;vz-=1.65*vn*nz;vx*=.985;vz*=.985}
+          }else if(newR<innerFrameR){
+            const nx=bx/Math.max(.001,newR),nz=bz/Math.max(.001,newR);
+            bx=nx*innerFrameR;bz=nz*innerFrameR;
+            const vn=vx*nx+vz*nz;
+            if(vn<0){vx-=1.65*vn*nx;vz-=1.65*vn*nz;vx*=.985;vz*=.985}
           }
         }
         bounceY*=.88;

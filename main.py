@@ -5795,8 +5795,38 @@ DISCORD_CLIENT_ID = os.environ.get("DISCORD_CLIENT_ID", "")
 DISCORD_CLIENT_SECRET = os.environ.get("DISCORD_CLIENT_SECRET", "")
 DISCORD_REDIRECT_URI = os.environ.get("DISCORD_REDIRECT_URI", "")
 BALANCE_DATA_KEY = os.environ.get("BALANCE_DATA_KEY", "balances.json")
+
 WEB_DIR = Path(__file__).resolve().parent / "web"
 WEB_OWNER_DISCORD_ID = str(OWNER_USER_ID)
+
+
+@app.after_request
+def web_inject_shared_header(response):
+    # This is the actual Flask app launched by Railway (main.py).
+    if (response.mimetype == "text/html"
+            and request.path not in ("/", "/login", "/callback")
+            and not request.path.startswith(("/api/", "/logout"))
+            and response.status_code == 200):
+        try:
+            response.direct_passthrough = False
+            html = response.get_data(as_text=True)
+            if "</head>" in html and "global-header.js" not in html:
+                assets = '<link rel="stylesheet" href="/global-header.css?v=3"><script defer src="/global-header.js?v=3"></script>'
+                html = html.replace("</head>", assets + "</head>", 1)
+                response.set_data(html)
+        except Exception:
+            app.logger.exception("Shared MBOT header injection failed")
+    return response
+
+
+@app.route("/global-header.js")
+def web_global_header_js():
+    return send_from_directory(str(WEB_DIR), "global-header.js", mimetype="application/javascript")
+
+
+@app.route("/global-header.css")
+def web_global_header_css():
+    return send_from_directory(str(WEB_DIR), "global-header.css", mimetype="text/css")
 
 # WebはDiscordログイン済みユーザーが利用可能。管理者専用操作は各API/コマンド側で個別に認可する。
 @app.before_request

@@ -310,7 +310,8 @@ lathe(rotor,[
 
 for(let i=0;i<37;i++){
   const a=i*STEP;
-  const fin=new THREE.Mesh(new THREE.BoxGeometry(.032,.024,.72),i%2?chrome:chromeDark);
+  // 中央側の放射状フィンも暗い灰色を使わず、全て鏡面クロームに統一
+  const fin=new THREE.Mesh(new THREE.BoxGeometry(.032,.024,.72),chrome);
   fin.position.set(Math.cos(a)*1.38,.69,Math.sin(a)*1.38);
   fin.rotation.y=-a;
   fin.rotation.z=.18;

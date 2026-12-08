@@ -8296,7 +8296,8 @@ def bj_room_process_action_round(cursor, state, timed_out=False):
                 if hi < len(p.get("hand_done", [])):
                     p["hand_done"][hi] = True
         else:
-            bj_room_apply_action(state, p, action)
+            # DOUBLE/SPLIT extra score was already debited when the choice was submitted.
+            bj_room_apply_action(state, p, action, automatic=True)
         p.pop("_balance_for_action", None)
     bj_room_finish_turn(state)
 

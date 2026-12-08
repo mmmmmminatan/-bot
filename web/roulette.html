@@ -354,7 +354,7 @@ window.animatePhysicalRoulette=function(){
           // 回転盤上の金属仕切り板を線分＋厚みの当たり判定として処理
           const dividerAngleOffset=rotor.rotation.y;
           for(let di=0;di<COUNT;di++){
-            const a=(di+1)*STEP-Math.PI/2+dividerAngleOffset;
+            const a=(di+1)*STEP-Math.PI/2-dividerAngleOffset; // Three.jsのY回転とXZ角度の符号を合わせる
             const ux=Math.cos(a),uz=Math.sin(a);
             const inner=POCKET_R_INNER+.015,outer=POCKET_R_OUTER-.015;
             const along=bx*ux+bz*uz;

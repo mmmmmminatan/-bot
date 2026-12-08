@@ -359,7 +359,7 @@ for(let i=0;i<COUNT;i++){
   rotor.add(label);
 
   // 各ポケットを個別に区切る放射状の金属仕切り板（円周リングではない）
-  const sep=new THREE.Mesh(new THREE.BoxGeometry(.055,.115,POCKET_R_OUTER-POCKET_R_INNER+.02),chrome);
+  const sep=new THREE.Mesh(new THREE.BoxGeometry(.055,.115,POCKET_R_OUTER-POCKET_R_INNER-.06),chrome);
   sep.position.set(Math.cos(a1)*POCKET_R_MID,POCKET_FLOOR_Y-.017,Math.sin(a1)*POCKET_R_MID);
   sep.rotation.y=Math.PI/2-a1;
   sep.castShadow=true;
@@ -622,8 +622,8 @@ window.animatePhysicalRoulette=function(){
           const nearestDivider=Math.round(wheelLocalAngle/pocketStep)*pocketStep;
           const angleGap=Math.atan2(Math.sin(wheelLocalAngle-nearestDivider),Math.cos(wheelLocalAngle-nearestDivider));
           const dividerRadius=Math.hypot(bx,bz);
-          const dividerInner=POCKET_R_INNER*CENTER_WHEEL_SCALE+.045;
-          const dividerOuter=POCKET_R_OUTER*CENTER_WHEEL_SCALE-.035;
+          const dividerInner=POCKET_R_INNER*CENTER_WHEEL_SCALE+.075;
+          const dividerOuter=POCKET_R_OUTER*CENTER_WHEEL_SCALE-.065;
           const dividerHalfWidth=BALL_R+.035;
           const dividerTouch=dividerRadius>dividerInner&&dividerRadius<dividerOuter&&Math.abs(angleGap)*dividerRadius<dividerHalfWidth;
           // 各ポケットの仕切り板を連続した物理壁として扱う。侵入したフレームでも必ず境界外へ押し戻す。

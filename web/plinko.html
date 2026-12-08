@@ -24,13 +24,6 @@ svg{display:block;width:100%;height:auto}
 .slot.mid{background:linear-gradient(180deg,#ffd34c,#ffae28)}
 .slot.selected{outline:2px solid #fff;filter:brightness(1.25)}
 @media(max-width:480px){.slots{gap:2px}.slot{height:30px;font-size:clamp(6px,1.65vw,9px);border-radius:3px}}
-.table-grid,.difficulty-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:13px}
-.table-choice,.difficulty-choice{min-height:54px;padding:12px 8px;border:1px solid var(--line);border-radius:11px;background:#142c39;color:var(--text);font-size:14px;font-weight:850}
-.table-choice.selected,.difficulty-choice.selected{border:2px solid var(--accent);background:#263746}
-.difficulty-label{display:block;margin-top:22px}
-.difficulty-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
-.difficulty-choice{font-size:12px;padding:10px 4px}
-@media(max-width:420px){.table-choice{font-size:12px}.difficulty-choice{font-size:10px}}
 .controls{display:grid;grid-template-columns:1fr;gap:10px;margin-top:16px}
 input{width:100%;min-width:0;background:#101217;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:13px;font-size:16px}
 button{border:0;border-radius:10px;padding:0 20px;background:var(--accent);color:#171717;font-weight:850;font-size:16px;cursor:pointer;min-height:54px;touch-action:manipulation}
@@ -48,18 +41,10 @@ button:disabled{opacity:.55;cursor:wait}
 <div class="wrap">
 <header><a class="back" href="/" id="backLink">← MBOT WEB</a><div style="display:flex;align-items:center;gap:10px"><select id="languageSelect" aria-label="Language"><option value="en">English</option><option value="ja">日本語</option></select><div class="label">ARCADE GAME</div></div></header>
 <h1 id="pageTitle">Plinko</h1><div class="sub" id="pageSub">Drop a ball and win the multiplier of the pocket it lands in.</div>
-<section class="panel" id="tableSelectPanel">
- <div class="label" id="tableSelectLabel">SELECT TABLE</div>
- <div class="table-grid" id="tableGrid"></div>
- <div id="difficultyArea" hidden>
-  <div class="label difficulty-label" id="difficultyLabel">SELECT DIFFICULTY</div>
-  <div class="difficulty-grid" id="difficultyGrid"></div>
- </div>
-</section>
-<section class="panel" id="gamePanel" hidden>
-<div class="top"><div><div class="label" id="balanceLabel">YOUR BALANCE</div><div class="balance" id="balance">読み込み中…</div></div><div class="label">16 ROWS · 17 POCKETS</div></div>
+<section class="panel">
+<div class="top"><div><div class="label" id="balanceLabel">YOUR BALANCE</div><div class="balance" id="balance">読み込み中…</div></div><div class="label">2D PHYSICS · 17 POCKETS</div></div>
 <div class="board">
-<svg id="board" viewBox="0 0 1080 788" role="img" aria-label="16 rows of pegs and 17 multiplier pockets">
+<svg id="board" viewBox="0 0 1080 788" role="img" aria-label="2D physics board with pegs and 17 multiplier pockets">
 <g class="pegs" id="pegs"></g><g id="slots"></g>
 </svg>
 
@@ -76,14 +61,12 @@ button:disabled{opacity:.55;cursor:wait}
  const $=id=>document.getElementById(id);
  const multipliers=[16,9,2,1.4,1.4,1.2,1.1,1,0.5,1,1.1,1.2,1.4,1.4,2,9,16];
  const center=540,spacing=44,top=41,rowGap=43.6,rows=16;
- let csrfToken='',pending=0,completed=0,displayedBalance=null,language='en',selectedTable='',selectedDifficulty='';
- const TABLES=['BEGINNER','BRONZE','SILVER','GOLD','DIAMOND','VIP'];
- const DIFFICULTIES=['EASY','NORMAL','HARD'];
+ let csrfToken='',pending=0,completed=0,displayedBalance=null,language='en';
  const L={
- en:{selectTable:'SELECT TABLE',selectDifficulty:'SELECT DIFFICULTY',easy:'EASY',normal:'NORMAL',hard:'HARD',title:'Plinko',sub:'Drop a ball and win the multiplier of the pocket it lands in.',back:'← MBOT WEB',start:'Starts below the top two rows.',ready:'Enter the amount per ball to start.',drop:'Drop 1 ball',dropping:'Dropping…',board:'Balls on board: ',settling:' · Settling: ',note:'Multipliers: 0.5x in the center and 16x at both ends. Landing pockets are determined server-side.',loading:'Loading balance…',insufficient:'Not enough balance.',invalid:'Enter a value from 1 to 1,000,000.',falling:'Ball in motion…',stake:'Stake $',payout:' · Payout $',completed:'Completed ',net:' balls · Net ',saved:'Could not confirm save. Checking balance…'},
- ja:{selectTable:'レートを選択',selectDifficulty:'難易度を選択',easy:'イージー',normal:'ノーマル',hard:'ハード',title:'プリンコ',sub:'玉を1つずつ落として、入ったポケットの倍率を獲得しよう。',back:'← MBOT WEB',start:'上の2段を省略。3つの釘が並ぶ段からスタート。',ready:'1球に使う金額を入力してスタート',drop:'1球落とす',dropping:'落下中…',board:'盤面上の玉：',settling:' · 精算中：',note:'倍率：中央が0.5倍、両端が16倍。玉の落下先と倍率はサーバー側で決定するよ。',loading:'残高を読み込み中…',insufficient:'残高が足りないよ。',invalid:'1〜1,000,000で入力してね。',falling:'玉が落下中…',stake:'投入 $',payout:' · 払い戻し $',completed:'完了 ',net:'球 · 収支 ',saved:'保存を確認できないため、残高を再確認中…'}
+ en:{title:'Plinko',sub:'Drop a ball and win the multiplier of the pocket it lands in.',back:'← MBOT WEB',start:'Starts below the top two rows.',ready:'Enter the amount per ball to start.',drop:'Drop 1 ball',dropping:'Dropping…',board:'Balls on board: ',settling:' · Settling: ',note:'Multipliers: 0.5x in the center and 16x at both ends. Landing pockets are determined server-side.',loading:'Loading balance…',insufficient:'Not enough balance.',invalid:'Enter a value from 1 to 1,000,000.',falling:'Ball in motion…',stake:'Stake $',payout:' · Payout $',completed:'Completed ',net:' balls · Net ',saved:'Could not confirm save. Checking balance…'},
+ ja:{title:'プリンコ',sub:'玉を1つずつ落として、入ったポケットの倍率を獲得しよう。',back:'← MBOT WEB',start:'上の2段を省略。3つの釘が並ぶ段からスタート。',ready:'1球に使う金額を入力してスタート',drop:'1球落とす',dropping:'落下中…',board:'盤面上の玉：',settling:' · 精算中：',note:'倍率：中央が0.5倍、両端が16倍。玉の落下先と倍率はサーバー側で決定するよ。',loading:'残高を読み込み中…',insufficient:'残高が足りないよ。',invalid:'1〜1,000,000で入力してね。',falling:'玉が落下中…',stake:'投入 $',payout:' · 払い戻し $',completed:'完了 ',net:'球 · 収支 ',saved:'保存を確認できないため、残高を再確認中…'}
  };
- function renderSelectors(){const t=L[language];$('tableSelectLabel').textContent=t.selectTable;$('difficultyLabel').textContent=t.selectDifficulty;$('tableGrid').innerHTML='';TABLES.forEach(name=>{const b=document.createElement('button');b.className='table-choice'+(selectedTable===name?' selected':'');b.textContent=name;b.addEventListener('click',()=>{selectedTable=name;selectedDifficulty='';renderSelectors();$('difficultyArea').hidden=false});$('tableGrid').appendChild(b)});$('difficultyGrid').innerHTML='';DIFFICULTIES.forEach((name,i)=>{const b=document.createElement('button');b.className='difficulty-choice'+(selectedDifficulty===name?' selected':'');b.textContent=[t.easy,t.normal,t.hard][i];b.addEventListener('click',()=>{if(!selectedTable)return;selectedDifficulty=name;renderSelectors();$('tableSelectPanel').hidden=true;$('gamePanel').hidden=false;$('pageSub').textContent=(language==='ja'?'選択中：':'Selected: ')+selectedTable+' · '+b.textContent});$('difficultyGrid').appendChild(b)});}
+ function renderSelectors(){const t=L[language];$('tableSelectLabel').textContent=t.selectTable;$('difficultyLabel').textContent=t.selectDifficulty;$('tableGrid').innerHTML='';TABLES.forEach(name=>{const b=document.createElement('button');b.className='table-choice'+(selectedTable===name?' selected':'');b.textContent=name;b.addEventListener('click',()=>{selectedTable=name;selectedDifficulty='';$('difficultyArea').hidden=false});$('tableGrid').appendChild(b)});$('difficultyGrid').innerHTML='';DIFFICULTIES.forEach((name,i)=>{const b=document.createElement('button');b.className='difficulty-choice'+(selectedDifficulty===name?' selected':'');b.textContent=[t.easy,t.normal,t.hard][i];b.addEventListener('click',()=>{if(!selectedTable)return;selectedDifficulty=name;renderSelectors();$('tableSelectPanel').hidden=true;$('gamePanel').hidden=false;$('pageSub').textContent=(language==='ja'?'選択中：':'Selected: ')+selectedTable+' · '+b.textContent});$('difficultyGrid').appendChild(b)});}
  function applyLanguage(){const t=L[language];document.documentElement.lang=language;renderSelectors();$('backLink').textContent=t.back;$('pageTitle').textContent=t.title;$('pageSub').textContent=t.sub;$('balanceLabel').textContent='YOUR BALANCE';$('note').textContent=t.note;if(pending===0){$('drop').textContent=t.drop;if(completed===0){$('queue').textContent=t.start;$('result').innerHTML='<div class="hint">'+t.ready+'</div>'}}else $('drop').textContent=t.dropping;updateQueue();}
 
  const activeBalls=new Set();
@@ -131,6 +114,21 @@ button:disabled{opacity:.55;cursor:wait}
   function move(x,y){ball.setAttribute('cx',x);ball.setAttribute('cy',y);shine.setAttribute('cx',x-2.2);shine.setAttribute('cy',y-2.4)}
   move(center,top-24);
   return {ball,shine,move};
+ }
+ function animatePhysics(points,visual){
+  return new Promise(resolve=>{
+   if(!Array.isArray(points)||points.length<2){resolve();return}
+   const {move}=visual;let index=0;
+   const step=()=>{
+    if(index>=points.length-1){resolve();return}
+    const from=points[index],to=points[index+1],duration=24,start=performance.now();
+    const frame=now=>{
+     const t=Math.min(1,(now-start)/duration),eased=t*t*(3-2*t);
+     move(from[0]+(to[0]-from[0])*eased,from[1]+(to[1]-from[1])*eased);
+     if(t<1)requestAnimationFrame(frame);else{index++;step()}
+    };requestAnimationFrame(frame);
+   };step();
+  });
  }
  function animate(path,pocket,visual){
   return new Promise(resolve=>{
@@ -190,13 +188,17 @@ button:disabled{opacity:.55;cursor:wait}
 
   const startRequest=(async()=>{
    const csrf=await csrfTokenPromise;
-   const response=await fetch('/api/plinko/batch',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':csrf},body:JSON.stringify({stake,path})});
+   const response=await fetch('/api/plinko/batch',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':csrf},body:JSON.stringify({stake})});
    const started=await response.json();
    if(!response.ok)throw new Error(started.message||'プレイできませんでした');
    return {csrf,started};
   })();
 
-  const animationDone=animate(path,pocket,visual).then(()=>{
+  const animationDone=(async()=>{
+   const accepted=await startRequest;
+   const {trajectory,pocket,multiplier,payout}=accepted.started;
+   const netChange=payout-stake;
+   await animatePhysics(trajectory,visual);
    // ポケットに入った瞬間に盤面から消し、払い戻しを画面へ反映。
    visual.ball.remove();visual.shine.remove();
    activeBalls.delete(visual);
@@ -219,9 +221,9 @@ button:disabled{opacity:.55;cursor:wait}
    $('history').prepend(chip);
    while($('history').children.length>12)$('history').lastElementChild.remove();
    $('result').innerHTML='<div class="mult">'+multiplier+'x</div><div>'+L[language].stake+stake.toLocaleString(language==='ja'?'ja-JP':'en-US')+L[language].payout+payout.toLocaleString(language==='ja'?'ja-JP':'en-US')+'</div><div class="hint">'+L[language].completed+completed+L[language].net+sign+Number(netChange).toLocaleString(language==='ja'?'ja-JP':'en-US')+'</div>';
-  });
+  })();
   try{
-   // 着地イベントに精算を直結。受付通信が先に終わっていれば、着地直後に精算APIを呼ぶ。
+   // サーバー側の2D物理軌道を再生してから一度だけ精算する。
    await animationDone.then(async()=>{
     const accepted=await startRequest;
     let settled=false,lastError=null;

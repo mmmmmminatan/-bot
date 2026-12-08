@@ -131,9 +131,10 @@ async function animateShovel(action){
  }
 }
 function showWin(amount){
+ amount=Number(amount||0);
  const banner=$("winBanner"),big=amount>=100000;
  $("winTitle").textContent=big?"BIG WIN":"YOU WON";
- $("winAmount").textContent="$ "+fmt(amount);
+ $("winAmount").textContent=(amount<0?"-$ ":"$ ")+fmt(Math.abs(amount));
  banner.classList.toggle("big",big);banner.hidden=false;
 }
 $("winClose").addEventListener("click",()=>{$("winBanner").hidden=true;});
@@ -144,9 +145,9 @@ async function action(action){
   if(action!=="fin")await animateShovel(action);
   const d=await api("/api/th/action",{action});window.currentBalance=d.balance;betAmount=d.bet;
   const fresh=(d.found||[]).slice(previousFound);
-  const payout=fresh.reduce((sum,item)=>sum+Number(item.payout||0),0);
   render(d);
-  if(payout>0)showWin(payout);
+  // Update the center payout panel after every successful DIG using the round's cumulative NET WIN.
+  if(action!=="fin")showWin(d.profit);
   if(action==="fin"){setStatus("FIN — ゲーム終了。宝の位置を公開しました。");$("setup").classList.remove("hidden");$("betView").textContent="—";round=null;}
   else if(d.finished){setStatus("レーンを最後まで掘りました。");$("setup").classList.remove("hidden");$("betView").textContent="—";round=null;}
   else if(d.results?.length){setStatus(d.results.map(r=>r.icon+" "+r.name+(r.multiplier?" "+r.multiplier+"x":"")).join("\n"));}

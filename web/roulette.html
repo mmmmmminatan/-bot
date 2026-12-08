@@ -547,6 +547,7 @@ window.animatePhysicalRoulette=function(){
         const subSteps=4,sdt=dt/subSteps;
         for(let step=0;step<subSteps;step++){
           const r=Math.max(.001,Math.hypot(bx,bz)),nx=bx/r,nz=bz/r;
+          const previousR=r;
           // 発射直後から停止まで減速を連続的に変化させ、途中で急に失速しないようにする。
           // smoothstepで重力と空気抵抗を徐々に強める。
           const decelT=Math.max(0,Math.min(1,(rawT-.08)/.82));
@@ -558,6 +559,20 @@ window.animatePhysicalRoulette=function(){
           vx*=dragFactor;vz*=dragFactor;
           bx+=vx*sdt;bz+=vz*sdt;
           let newR=Math.hypot(bx,bz);
+          // 銀色ホイールの外縁に触れた瞬間だけ、ごく弱く反発させる。
+          // 仕切り全体を衝突壁にはせず、ボールが詰まらないよう一度の進入判定に限定。
+          const silverEdgeR=POCKET_R_OUTER*CENTER_WHEEL_SCALE+BALL_R*.42;
+          if(previousR>silverEdgeR&&newR<=silverEdgeR){
+            const hitX=bx/Math.max(.001,newR),hitZ=bz/Math.max(.001,newR);
+            const radialSpeed=vx*hitX+vz*hitZ;
+            if(radialSpeed<0){
+              const restitution=.24;
+              vx-=(1+restitution)*radialSpeed*hitX;
+              vz-=(1+restitution)*radialSpeed*hitZ;
+              vx*=.97;vz*=.97;
+              bounceY=Math.max(bounceY,.065);
+            }
+          }
           const maxR=TRACK_WALL_R-BALL_R*.6;
           if(newR>maxR){
             const cnx=bx/newR,cnz=bz/newR;bx=cnx*maxR;bz=cnz*maxR;

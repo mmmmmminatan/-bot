@@ -1,0 +1,2377 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="theme-color" content="#080808"><title>BLACKJACK 3D | MBOT WEB</title>
+<style>
+:root{color-scheme:dark;--bg:#080808;--panel:#151515;--line:#303030;--text:#f4f4f4;--muted:#999;--gold:#e5c66b}*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}[hidden]{display:none!important}html{touch-action:manipulation;overscroll-behavior:none}body{touch-action:manipulation;overscroll-behavior:none;margin:0;background:var(--bg);color:var(--text);font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}.shell{width:100%;max-width:none;margin:0 auto;padding:0 12px}header{height:66px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line)}a{color:inherit;text-decoration:none}.brand{font-weight:900;letter-spacing:.13em}.back{border:1px solid var(--line);border-radius:999px;padding:9px 13px;color:var(--muted);font-size:13px}h1{font-size:clamp(25px,5vw,36px);margin:25px 0 5px}.sub{color:var(--muted);font-size:13px;line-height:1.7}.wallet{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:18px;padding:13px 16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;font-size:13px}.wallet b{color:var(--gold);font-size:17px}.wallet{position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);z-index:100;margin:0;box-shadow:0 8px 24px #000b}main{padding-bottom:92px}.table{position:relative;width:100%;margin:12px 0;background:radial-gradient(ellipse at center,#8e211c,#3d090b 78%);border:7px solid #513b29;border-radius:30px;padding:18px 12px 14px;min-height:calc(100svh - 250px);display:flex;flex-direction:column;justify-content:flex-start;gap:10px}.table #dealerHand{order:1;flex:0 0 auto}.table #status{order:2;flex:0 0 auto}.table #playerHand{order:3;flex:0 0 auto;margin-top:clamp(18px,5vh,52px)}.table #betZone{order:4;position:absolute;left:50%;top:54%;transform:translate(-50%,-50%);flex:0 0 118px;margin:0;z-index:4}.table #selectedChip{position:absolute;left:50%;top:calc(54% + 72px);transform:translateX(-50%);margin:0;z-index:5;flex:0 0 auto}.table #chipPicker{order:6}.hand{text-align:center;min-height:clamp(100px,16svh,150px)}.label{font-size:11px;letter-spacing:.16em;color:#d6e6db;margin-bottom:12px}.cards{display:flex;justify-content:center;gap:9px;flex-wrap:wrap;min-height:108px}#playerCards{gap:0;flex-wrap:nowrap;align-items:center;overflow:visible}#playerCards .card+.card{margin-left:-22px}#playerCards .card{position:relative;flex:0 0 auto;transform-origin:50% 88%;transition:transform .18s ease}#playerCards .card:first-child{transform:rotate(-8deg) translateY(2px)}#playerCards .card:last-child{transform:rotate(8deg) translateY(2px)}#playerCards .card:nth-child(2):not(:last-child){transform:rotate(-3deg)}#playerCards .card:nth-last-child(2):not(:first-child){transform:rotate(3deg)}#playerCards .card:nth-child(3):not(:first-child):not(:last-child){transform:translateY(-2px)}#playerCards .card:nth-child(2){z-index:2}#playerCards .card:nth-child(3){z-index:3}#playerCards .card:nth-child(4){z-index:4}#playerCards .card:nth-child(5){z-index:5}#playerCards .card:nth-child(6){z-index:6}.card.dealing{animation:dealCard .28s ease-out both}@keyframes dealCard{from{opacity:0;transform:translate(55px,-35px) scale(.88)}to{opacity:1;transform:translate(0,0) scale(1)}}.card.flipping{animation:revealDealer .24s ease-out both;transform-origin:center}@keyframes revealDealer{0%{opacity:.25;transform:scale(.96)}100%{opacity:1;transform:scale(1)}}.card{width:90px;height:135px;background:#fff;border:1px solid #bbb;border-radius:7px;position:relative;color:#111;display:flex;align-items:center;justify-content:center;box-shadow:0 5px 12px #0008}.card.red{color:#d32235}.card .face{position:absolute;inset:6px;display:block;font-weight:900;line-height:1;overflow:hidden}.card .face span{position:absolute;display:block}.card .face span:nth-child(1){top:0;left:0;font-size:43px}.card .face span:nth-child(2){top:2px;right:0;font-size:36px}.card .face span:nth-child(3),.card .face span:nth-child(4){display:none}.card .face span:nth-child(5){right:0;bottom:0;font-size:43px;transform:rotate(180deg)}.card .face span:nth-child(6){left:0;bottom:2px;font-size:36px;transform:rotate(180deg)}.card.ten .face span:nth-child(2),.card.ten .face span:nth-child(6){font-size:28px}.card.back{background:repeating-linear-gradient(45deg,#202020,#202020 5px,#555 6px,#555 7px);border:3px solid #ddd}.bet-zone{position:relative;margin:auto auto 8px;padding:10px 8px;width:min(240px,calc(100vw - 40px));height:118px;min-width:min(240px,calc(100vw - 40px));min-height:118px;box-sizing:border-box;display:flex;flex-direction:row;justify-content:center;align-items:center;overflow:visible;border-radius:14px;border:1px dashed #d8c27a88;text-align:center;background:#061b14aa;cursor:pointer}.bet-zone>strong{position:absolute;top:12px;left:0;right:0;margin:0;text-align:center;pointer-events:none}.bet-zone>.bet-stack{position:absolute;left:50%;top:58%;transform:translate(-50%,-50%);}.bet-zone strong{display:block;color:#f5e4b2;font-size:9px;line-height:1.2;margin-bottom:4px}.bet-stack{display:flex;justify-content:center;align-items:center;min-height:42px;gap:0;flex-wrap:nowrap}.bet-stack{position:relative;width:72px;height:76px;min-height:76px;flex:0 0 76px}.bet-chip-layer{position:absolute;left:50%;top:50%;width:56px;height:56px;transform:translate(-50%,-50%);color:var(--chip-color);filter:drop-shadow(0 3px 2px #0009)}.bet-chip-layer svg{width:100%;height:100%}.bet-chip-layer b{position:absolute;inset:0;display:grid;place-items:center;color:#ffdf45;font-size:clamp(13px,4.1vw,17px);font-weight:1000;letter-spacing:-.7px;text-shadow:0 1px 2px #321900,0 0 3px #321900;white-space:nowrap;transform:scaleX(.94)}.bet-total{display:none!important}.bet-total{font-size:11px;color:#fff;margin-top:0;font-weight:900}.chip-picker{display:none;position:absolute;inset:0;z-index:20;place-items:center;background:#0009;border-radius:24px;backdrop-filter:blur(3px)}.chip-picker.open{display:grid}.chip-picker-panel{position:relative;width:min(320px,90vw);height:300px;border:1px solid #ffffff30;border-radius:26px;background:radial-gradient(ellipse,#3b292a,#100d0e 72%);box-shadow:0 18px 50px #000b;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);place-items:center;padding:14px}.chip-choice{touch-action:manipulation;user-select:none;-webkit-user-select:none;width:66px;height:66px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;background:#111b;border:2px solid var(--chip-color);border-radius:50%;padding:5px;color:#fff;font-weight:900;cursor:pointer;box-shadow:0 3px 10px #0009,inset 0 0 0 3px #ffffff22}.chip-choice .chip-icon{width:46px;height:46px}.chip-choice span{font-size:11px;margin-top:-4px;text-shadow:0 1px 3px #000}.chip-choice:nth-child(1){grid-area:1/2}.chip-choice:nth-child(2){grid-area:2/1}.chip-choice:nth-child(3){grid-area:2/3}.chip-choice:nth-child(4){grid-area:3/1}.chip-choice:nth-child(5){grid-area:3/3}.chip-choice:nth-child(6){grid-area:1/3}.chip-choice.selected{transform:scale(1.14);border-width:4px;background:color-mix(in srgb,var(--chip-color) 25%,#111);box-shadow:0 0 0 2px #fff8,0 0 20px color-mix(in srgb,var(--chip-color) 85%,transparent)}.chip-choice[data-value="5"] .chip-icon{filter:drop-shadow(0 0 1px #fff)}.chip-choice[data-value="10"] .chip-icon{filter:drop-shadow(0 0 3px #ff304f)}.chip-choice[data-value="50"] .chip-icon{filter:drop-shadow(0 0 5px #168bff)}.chip-choice[data-value="100"] .chip-icon{filter:drop-shadow(0 0 7px #ffd21f)}.chip-choice[data-value="500"] .chip-icon{filter:drop-shadow(0 0 9px #d52bff)}.chip-choice[data-value="1000"] .chip-icon{filter:drop-shadow(0 0 11px #00ff9d)}.chip-icon{width:42px;height:42px;color:var(--chip-color);display:block}.selected-chip{position:relative;left:auto;bottom:auto;margin:0 auto 4px;transform:none;z-index:3;width:92px;height:92px;border-radius:50%;border:3px solid var(--chip-color,#ff304f);background:#161112;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:0 0 22px color-mix(in srgb,var(--chip-color,#ff304f) 65%,transparent);cursor:pointer}.selected-chip .chip-icon{width:62px;height:62px}.selected-chip b{font-size:13px;margin-top:-7px}.chip-close{position:absolute;right:10px;top:8px;border:0;background:transparent;color:#fff;font-size:28px;z-index:2}.chip-token{width:34px;height:34px;color:var(--chip-color);display:inline-block;flex:0 0 auto}.bet-zone.locked{opacity:1;cursor:default;pointer-events:none}.bet-zone.locked .bet-stack,.bet-zone.locked .bet-chip-layer{opacity:1!important;visibility:visible!important}.selected-chip-readout{text-align:center;color:#f4d77c;font-size:12px;font-weight:800;margin-top:-8px}.status{min-height:26px;text-align:center;color:#f5e4b2;font-weight:750;font-size:14px}.setup,.actions{display:flex;justify-content:center;align-items:center;gap:9px;flex-wrap:wrap;margin:16px 0}.setup label{font-size:13px;color:#ddd}.setup input{width:130px;background:#191919;color:white;border:1px solid #555;border-radius:9px;padding:12px;font-size:16px}.btn{border:0;border-radius:10px;padding:13px 22px;font-weight:850;background:#e8e8e8;color:#111;cursor:pointer}.btn.primary{background:var(--gold);color:#251e0b}.btn:disabled{opacity:.35;cursor:not-allowed}.hint{text-align:center;color:var(--muted);font-size:11px;margin-bottom:25px}@media(max-width:520px){.chip-picker{width:min(270px,88vw);height:clamp(175px,25svh,215px)}.table{padding:14px 8px 10px;min-height:calc(100svh - 245px);border-width:5px}.card{width:80px;height:120px}.card .face .rank{font-size:44px}.card .face .suit{font-size:38px}.cards{gap:6px}}
+.shoe-piles{position:absolute;top:12px;left:10px;right:10px;display:flex;justify-content:space-between;pointer-events:none;z-index:1}.shoe-pile{width:54px;height:72px;position:relative;display:flex;align-items:flex-end;justify-content:center}.shoe-pile>span{position:absolute;top:-2px;font-size:8px;letter-spacing:1px;color:#f3d98c;font-weight:900}.pile-cards{position:absolute;bottom:0;width:42px;height:56px}.pile-card{position:absolute;inset:0;border:2px solid #ddd;border-radius:5px;background:repeating-linear-gradient(45deg,#252525 0 3px,#555 3px 5px);box-shadow:0 2px 4px #0008}.pile-card:nth-child(2){transform:translate(-3px,-2px) rotate(-5deg)}.pile-card:nth-child(3){transform:translate(3px,-4px) rotate(5deg)}.pile-count{position:absolute;bottom:-13px;width:100%;text-align:center;color:#f5d66f;font-size:9px;font-weight:900}.shoe-piles~.hand{position:relative;z-index:2}.board-controls{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);z-index:13;margin:0;gap:8px;width:max-content;max-width:96%;flex-wrap:nowrap}.board-controls .btn{padding:11px 17px;min-width:72px}.selected-chip-readout{position:absolute;left:0;right:0;top:calc(54% + 166px);z-index:5;margin:0;text-align:center}.table .table-actions{position:absolute;left:50%;bottom:clamp(18px,4vh,42px);transform:translateX(-50%);z-index:12;display:flex;flex-direction:row;align-items:center;gap:12px;justify-content:center;width:max-content;max-width:96%;padding:0;background:transparent;flex-wrap:nowrap}.table .table-actions .action-double{order:1}.table .table-actions .action-hit{order:2}.table .table-actions .action-stand{order:3}.table .table-actions .action-split{order:4}.table .table-actions .btn{min-height:54px;font-size:13px;font-weight:900;border-radius:10px;box-shadow:0 3px 0 #0006}.table .table-actions .action-hit,.table .table-actions .action-stand{width:70px;min-width:70px;max-width:70px;height:70px;min-height:70px;flex:0 0 70px;font-size:11px;padding:0;white-space:nowrap}.table .table-actions .action-double{width:58px;min-width:58px;max-width:58px;height:58px;min-height:58px;flex:0 0 58px;font-size:9px;padding:0;white-space:nowrap}.win-banner{position:absolute;z-index:15;left:50%;top:39%;transform:translate(-50%,-50%);min-width:min(78%,320px);padding:14px 22px;text-align:center;background:#07110fdd;border:1px solid #e5c66b;border-radius:12px;box-shadow:0 8px 30px #0009;animation:winPop .35s ease-out}.win-banner span{display:block;font-size:17px;letter-spacing:.12em}.win-banner strong{display:block;color:#ffd34d;font-size:clamp(30px,8vw,48px);line-height:1.15;text-shadow:0 2px 8px #000}.bet-zone .player-payout-stack{position:absolute;right:2px;left:auto;top:50%;bottom:auto;z-index:8;pointer-events:none;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:2px;width:56px;max-width:56px;max-height:94px;overflow-y:auto;overflow-x:hidden;padding:0;box-sizing:border-box;background:transparent;border:0;border-radius:0;transform:translateY(-50%);min-width:56px;min-height:0}.bet-zone .player-payout-stack .bet-chip-layer{position:relative;left:auto;top:auto;width:56px;height:56px;min-width:56px;min-height:56px;max-width:56px;max-height:56px;transform:none!important;display:block;flex:0 0 56px}.bet-zone .player-payout-stack .bet-chip-layer svg{display:block;width:56px;height:56px}.bet-zone .player-payout-stack .bet-chip-layer b{font-size:12px;letter-spacing:-.4px;transform:none}.bet-zone .player-payout-stack .bet-chip-layer{position:relative;left:auto;top:auto;width:56px;height:56px;min-width:56px;min-height:56px;max-width:56px;max-height:56px;transform:none!important;display:block;flex:none}.bet-zone .player-payout-stack .bet-chip-layer svg{display:block;width:56px;height:56px}.bet-zone .player-payout-stack .bet-chip-layer b{font-size:12px;letter-spacing:-.4px;transform:none}.payout-fly{position:fixed;z-index:1000;width:58px;height:58px;pointer-events:none;display:grid;place-items:center;color:#ffd34d;filter:drop-shadow(0 4px 8px #000b);animation:payoutFly .85s cubic-bezier(.2,.7,.25,1) forwards}.payout-fly svg{width:100%;height:100%}.payout-fly b{position:absolute;font-size:12px;font-weight:1000;color:#ffdf54;text-shadow:0 1px 3px #000;white-space:nowrap}@keyframes payoutFly{0%{opacity:1;transform:translate(0,0) scale(.8)}18%{opacity:1;transform:translate(0,-8px) scale(1.08)}100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(.55)}}@keyframes winPop{from{opacity:0;transform:translate(-50%,-50%) scale(.8)}to{opacity:1;transform:translate(-50%,-50%) scale(1)}}.table .table-actions .action-double{background:linear-gradient(180deg,#ff9b57,#d9572d);color:#fff;border:2px solid #ffb17d;text-shadow:0 1px 2px #783016}.table .table-actions .action-hit{background:linear-gradient(180deg,#19d68b,#07975e);color:#fff;border:2px solid #59efb0;text-shadow:0 1px 2px #075b3a}.table .table-actions .action-stand{background:linear-gradient(180deg,#ff5c64,#c92335);color:#fff;border:2px solid #ff9297;text-shadow:0 1px 2px #70101b}.table .table-actions .btn:disabled{filter:grayscale(.55);opacity:.45}.table .table-actions .action-split{width:58px;min-width:58px;max-width:58px;height:58px;min-height:58px;flex:0 0 58px;font-size:9px;padding:0;white-space:nowrap;background:linear-gradient(180deg,#4f83e8,#2854b8);color:#fff;border:2px solid #8eb5ff;text-shadow:0 1px 2px #17336d}.split-hands{display:flex;gap:14px;justify-content:center;align-items:flex-start;flex-wrap:wrap;width:100%}.split-hand{display:flex;flex-direction:column;align-items:center;gap:5px}.split-hand.active{outline:2px solid #e9ca69;outline-offset:5px;border-radius:6px}.split-hand .cards{justify-content:center}/* Larger action buttons that fill the table width */
+.table .table-actions{left:8px;right:8px;bottom:clamp(18px,4vh,42px);transform:none;width:auto;max-width:none;gap:6px;justify-content:stretch;padding:0 2px}
+.table .table-actions .btn,
+.table .table-actions .action-hit,
+.table .table-actions .action-stand,
+.table .table-actions .action-double,
+.table .table-actions .action-split{flex:1 1 0;width:0;min-width:0;max-width:none;height:78px;min-height:78px;max-height:78px;padding:0;font-size:clamp(10px,3.1vw,14px);white-space:nowrap;border-radius:12px}
+.table .table-actions .action-double,
+.table .table-actions .action-split{font-size:clamp(9px,2.8vw,12px)}
+/* Reference-style action controls */
+.table .table-actions{left:10px;right:10px;bottom:clamp(18px,4vh,42px);transform:none;width:auto;max-width:none;gap:10px;align-items:center;justify-content:space-between;padding:0}
+.table .table-actions .btn{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;flex:1 1 0;width:auto;min-width:0;max-width:none;height:82px;min-height:82px;max-height:82px;padding:6px 3px;border-radius:9px;font-size:clamp(10px,2.9vw,14px);font-weight:900;letter-spacing:.02em;white-space:nowrap;border:2px solid #ffffff55;box-shadow:inset 0 1px 0 #ffffff35,0 3px 0 #0005}
+.table .table-actions .action-hit,.table .table-actions .action-stand{height:112px;min-height:112px;max-height:112px;flex:1.2 1 0;font-size:clamp(12px,3.2vw,15px)}
+.table .table-actions .action-hit:before,.table .table-actions .action-stand:before{display:block;font-size:40px;line-height:1;font-weight:700}
+.table .table-actions .action-hit:before{content:"+"}
+.table .table-actions .action-stand:before{content:"−"}
+.table .table-actions .action-double,.table .table-actions .action-split{flex:.95 1 0;height:76px;min-height:76px;max-height:76px;font-size:clamp(9px,2.7vw,12px)}
+.table .table-actions .action-double{background:linear-gradient(180deg,#ff9360,#c84b32);color:#fff;border-color:#ffb18a}
+.table .table-actions .action-hit{background:linear-gradient(180deg,#14cf80,#078b56);color:#fff;border-color:#68edb1}
+.table .table-actions .action-stand{background:linear-gradient(180deg,#ff5a62,#bd1f31);color:#fff;border-color:#ff9da2}
+.table .table-actions .action-split{background:linear-gradient(180deg,#527fe0,#294a9d);color:#fff;border-color:#91b2ff}
+.table .table-actions .action-split:disabled{background:linear-gradient(180deg,#555,#333);border-color:#777;color:#999;filter:none;opacity:.72}
+.table .table-actions .btn:disabled{filter:none}
+/* Floating roulette-style score chip selector */
+.chip-picker{display:none;position:absolute;left:50%;top:auto;right:auto;bottom:104px;transform:translateX(-50%);z-index:60;width:280px;height:250px;place-items:center;background:transparent;border-radius:0;backdrop-filter:none;pointer-events:auto;touch-action:manipulation}
+.chip-picker.open{display:grid}
+.chip-picker-panel{position:relative;width:280px;height:250px;border:0;border-radius:0;background:transparent;box-shadow:none;display:block;padding:0;pointer-events:auto;touch-action:manipulation}
+.chip-picker-panel .chip-close{position:absolute;right:2px;top:0;z-index:8;width:24px;height:24px;border:0;background:transparent;color:#fff;font-size:22px;pointer-events:auto}
+.chip-picker-panel .chip-choice{position:absolute;left:50%;top:50%;width:68px;height:68px;transform:translate(-50%,-50%);display:flex;touch-action:manipulation;-webkit-tap-highlight-color:transparent;flex-direction:column;align-items:center;justify-content:center;gap:0;background:#111b;border:2px solid var(--chip-color);border-radius:50%;padding:5px;color:#fff;font-weight:900;cursor:pointer;pointer-events:auto;box-shadow:0 3px 10px #0009,inset 0 0 0 3px #ffffff22}
+.chip-picker-panel .chip-choice:nth-of-type(2){left:15%;top:25%}
+.chip-picker-panel .chip-choice:nth-of-type(3){left:50%;top:12%}
+.chip-picker-panel .chip-choice:nth-of-type(4){left:85%;top:25%}
+.chip-picker-panel .chip-choice:nth-of-type(5){left:15%;top:75%}
+.chip-picker-panel .chip-choice:nth-of-type(6){left:85%;top:75%}
+.chip-picker-panel .chip-choice:nth-of-type(7){left:50%;top:88%}
+.chip-picker-panel .chip-choice .chip-icon{width:48px;height:48px}
+.chip-picker-panel .chip-choice span{font-size:11px;margin-top:-4px;text-shadow:0 1px 3px #000}
+.chip-picker-panel .chip-choice.selected{transform:translate(-50%,-50%) scale(1.12);border-width:3px;background:color-mix(in srgb,var(--chip-color) 25%,#111);box-shadow:0 0 0 2px #fff8,0 0 20px color-mix(in srgb,var(--chip-color) 85%,transparent)}
+/* Keep the game viewport fixed on mobile; no page scrolling is needed */
+html,body{width:100%;height:100%;min-height:100%;overflow:hidden;overscroll-behavior:none}
+body{position:fixed;inset:0;min-height:100svh;touch-action:manipulation}
+.shell{height:100%;overflow:hidden}
+/* Dealer hand emoji dealing animation */
+.deal-hand-emoji{position:absolute;z-index:40;left:0;top:0;width:58px;height:58px;pointer-events:none;filter:drop-shadow(0 4px 5px #0009);transform:translate(-50%,-50%) rotate(90deg);transition:left .32s cubic-bezier(.2,.7,.25,1),top .32s cubic-bezier(.2,.7,.25,1),opacity .18s ease}.deal-hand-emoji .hand-glyph{display:block;font-size:48px;line-height:58px}.deal-hand-emoji .held-card{position:absolute;left:20px;top:-14px;width:34px;height:51px;transform:rotate(-10deg);filter:drop-shadow(0 2px 4px #0009)}.deal-hand-emoji .held-card .card{width:34px;height:51px;border-radius:4px;box-shadow:0 2px 5px #0009}.deal-hand-emoji .held-card .face{inset:3px}.deal-hand-emoji .held-card .face span:nth-child(1),.deal-hand-emoji .held-card .face span:nth-child(5){font-size:15px}.deal-hand-emoji .held-card .face span:nth-child(2),.deal-hand-emoji .held-card .face span:nth-child(6){font-size:13px}
+.bj-settings-trigger{border:1px solid var(--line);border-radius:999px;background:#151515;color:#eee;padding:8px 11px;font-size:12px;font-weight:800}
+.bj-settings-panel{position:fixed;inset:0;z-index:80;display:none;place-items:center;background:#000a;padding:20px}
+.bj-settings-panel.open{display:grid}
+.bj-settings-card{width:min(340px,92vw);padding:20px;border:1px solid #ffffff25;border-radius:18px;background:#191515;box-shadow:0 18px 55px #000b}
+.bj-settings-card h2{font-size:18px;margin:0 0 18px}
+.bj-setting-row{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:14px}
+.bj-setting-row input{width:22px;height:22px;accent-color:#e5c66b}
+.bj-settings-close{margin-top:18px;width:100%;padding:11px;border:0;border-radius:10px;background:#e5c66b;color:#17110a;font-weight:900}
+.deal-hand-emoji{position:absolute;z-index:40;left:0;top:0;width:88px;height:126px;pointer-events:none;filter:drop-shadow(0 4px 5px #0009);transform:translate(-50%,-50%);transition:left .48s cubic-bezier(.2,.7,.25,1),top .48s cubic-bezier(.2,.7,.25,1),opacity .18s ease}
+.deal-hand-emoji .hand-glyph{position:absolute;left:-9px;top:42px;display:block;font-size:56px;line-height:1;transform:rotate(180deg)}
+.deal-hand-emoji .held-card{position:absolute;left:27px;top:0;width:80px;height:120px;perspective:700px;z-index:2}
+.deal-hand-emoji .held-card .card{width:80px;height:120px;border-radius:7px;transition:transform .42s ease;transform-style:preserve-3d}
+.deal-hand-emoji .held-card .card.back{background:repeating-linear-gradient(45deg,#252525 0 5px,#666 5px 7px);border:3px solid #eee}
+.deal-hand-emoji .held-card .card .face{inset:6px}
+.deal-hand-emoji .held-card .card .face span:nth-child(1),.deal-hand-emoji .held-card .card .face span:nth-child(5){font-size:43px}
+.deal-hand-emoji .held-card .card .face span:nth-child(2),.deal-hand-emoji .held-card .card .face span:nth-child(6){font-size:36px}
+
+/* Responsive blackjack layout: mobile cards in upper third, controls below */
+@media (max-width: 600px){
+  html,body{height:100%;height:100dvh}
+  .shell{height:100dvh;padding:0 8px;display:flex;flex-direction:column}
+  header{height:52px;min-height:52px;flex:0 0 52px}
+  .shell main{height:calc(100dvh - 52px);min-height:0;display:flex;flex-direction:column;overflow:hidden}
+  .shell main>h1,.shell main>.sub,.shell main>.wallet,.shell main>.hint{display:none}
+  .table{flex:1 1 auto;height:auto;min-height:0;margin:6px 0 0;padding:8px 6px;border-width:4px;border-radius:22px;overflow:hidden}
+  .shoe-piles{top:8px;left:8px;right:8px}
+  .shoe-pile{transform:scale(.78);transform-origin:top left}
+  .shoe-pile:last-child{transform-origin:top right}
+  /* Mobile card stage: banker centered at the top, player hand directly around/below it */
+  .table #dealerHand{position:absolute;left:50%;right:auto;top:4%;width:min(76%,340px);height:15%;min-height:0;margin:0;transform:translateX(-50%);z-index:3;display:flex;flex-direction:column;align-items:center;justify-content:flex-start}
+  .table #dealerHand .label{width:100%;text-align:center}
+  .table #dealerCards{width:100%;justify-content:center;align-items:flex-start}
+  .table #playerHand{position:absolute;left:50%;right:auto;top:19%;width:min(94%,460px);height:15%;min-height:0;margin:0;transform:translateX(-50%);z-index:3;display:flex;flex-direction:column;align-items:center;justify-content:flex-start}
+  .table #playerHand .label{width:100%;text-align:center}
+  .table #playerCards{width:100%;justify-content:center;align-items:flex-start}
+  .table #playerCards .card{transform-origin:bottom center}
+  .table #playerCards .card:nth-child(1){transform:rotate(-5deg) translateY(3px)}
+  .table #playerCards .card:nth-child(2){transform:rotate(5deg) translateY(3px)}
+  .hand .label{font-size:10px;margin-bottom:5px}
+  .cards{min-height:0;gap:5px}
+  .card{width:clamp(48px,12vw,66px);height:clamp(72px,18vw,99px);border-radius:5px}
+  .card .face span:nth-child(1),.card .face span:nth-child(5){font-size:clamp(25px,7vw,34px)}
+  .card .face span:nth-child(2),.card .face span:nth-child(6){font-size:clamp(21px,6vw,29px)}
+  #playerCards .card+.card{margin-left:-10px}
+  .table #status{position:absolute;top:36%;left:8px;right:8px;min-height:24px;font-size:12px;z-index:4}
+  .table #betZone{top:52%;left:50%;width:108px;min-width:108px;height:88px;min-height:88px;flex-basis:88px}
+  .bet-zone>strong{top:8px;font-size:8px}
+  .bet-zone>.bet-stack{top:60%}
+  .bet-zone .bet-chip-layer{width:42px;height:42px}
+  .bet-zone .bet-chip-layer b{font-size:12px}
+  .table #selectedChip{top:65%;left:50%;bottom:auto;width:64px;height:64px;transform:translateX(-50%);margin:0}
+  .selected-chip .chip-icon{width:43px;height:43px}
+  .selected-chip b{font-size:11px;margin-top:-5px}
+  .selected-chip-readout{top:calc(65% + 66px);font-size:10px}
+  .chip-picker{left:50%;right:auto;top:auto;bottom:5%;width:min(270px,88vw);height:clamp(165px,22vh,205px);transform:translateX(-50%)}
+  .chip-picker-panel{width:100%;height:100%}
+  .chip-picker-panel .chip-choice{width:clamp(48px,13vw,60px);height:clamp(48px,13vw,60px)}
+  .chip-picker-panel .chip-choice .chip-icon{width:36px;height:36px}
+  .table .board-controls{left:8px;right:8px;bottom:5%;width:auto;max-width:none;gap:6px;justify-content:center}
+  .table .board-controls .btn{height:42px;min-height:42px;max-height:42px;padding:0 10px;font-size:11px}
+  .table .table-actions{left:8px;right:8px;top:43%;bottom:auto;transform:none;width:auto;gap:7px;justify-content:space-between}
+  .table .table-actions .btn,.table .table-actions .action-hit,.table .table-actions .action-stand,.table .table-actions .action-double,.table .table-actions .action-split{height:clamp(58px,9vh,76px);min-height:clamp(58px,9vh,76px);max-height:clamp(58px,9vh,76px);padding:3px 2px;font-size:clamp(9px,2.7vw,12px)}
+  .table .table-actions .action-hit:before,.table .table-actions .action-stand:before{font-size:30px}
+  .win-banner{top:36%;min-width:75%;padding:10px 14px}
+}
+@media (min-width: 601px){
+  .shell main{min-height:calc(100vh - 66px);display:flex;flex-direction:column}
+  .shell main>h1{margin:12px 0 2px;font-size:clamp(24px,3vw,32px)}
+  .shell main>.sub{font-size:12px}
+  .shell main>.wallet{margin-top:8px;padding:9px 14px}
+  .table{flex:1 1 auto;min-height:0;height:calc(100vh - 190px);margin:8px 0 0;padding:12px;overflow:hidden}
+  .table #dealerHand{position:absolute;left:8px;right:8px;top:5%;height:18%;min-height:0;margin:0}
+  .table #playerHand{position:absolute;left:8px;right:8px;top:23%;height:18%;min-height:0;margin:0}
+  .table #status{position:absolute;left:10px;right:10px;top:42%;z-index:4}
+  .table .table-actions{left:50%;right:auto;top:33%;bottom:auto;transform:translateX(-50%);width:min(620px,78%);gap:12px}
+  .table .table-actions .btn,.table .table-actions .action-hit,.table .table-actions .action-stand,.table .table-actions .action-double,.table .table-actions .action-split{height:76px;min-height:76px;max-height:76px}
+  .table #betZone{top:62%;left:50%}
+  .table #selectedChip{top:79%;left:50%;bottom:auto;transform:translateX(-50%)}
+  .selected-chip-readout{top:calc(79% + 94px)}
+  .chip-picker{top:52%;bottom:auto;left:50%;transform:translateX(-50%);width:280px;height:240px}
+  .table .board-controls{left:50%;right:auto;top:33%;bottom:auto;transform:translateX(-50%);width:min(440px,58%);justify-content:center}
+  .table .board-controls .btn{min-width:110px}
+}
+
+
+/* Reference-matched blackjack action panel and turn bar */
+.table .table-actions{box-sizing:border-box;display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:8px;padding:9px 10px 19px;border:1px solid #ffffff30;border-radius:14px;background:linear-gradient(180deg,#303236ed,#17191ded);box-shadow:0 8px 24px #0008;backdrop-filter:blur(8px)}
+.table .table-actions .btn{position:relative;z-index:2;flex:1 1 0;width:0;min-width:0;height:58px;min-height:58px;max-height:58px;border-radius:9px;font-size:clamp(10px,2.7vw,13px);font-weight:900;box-shadow:inset 0 1px 0 #ffffff55,0 2px 4px #0008;transition:transform .12s ease,filter .12s ease,opacity .12s ease}
+.table .table-actions .action-double,.table .table-actions .action-split{height:58px;min-height:58px;max-height:58px;flex:.82 1 0}
+.table .table-actions .action-hit,.table .table-actions .action-stand{height:58px;min-height:58px;max-height:58px;flex:1.15 1 0}
+.table .table-actions .action-hit:before,.table .table-actions .action-stand:before{font-size:30px;line-height:1}
+.table .table-actions .action-double{order:1;background:linear-gradient(180deg,#ff9b62,#b94b2c);border:1px solid #ffb58c;color:#fff}
+.table .table-actions .action-hit{order:2;background:linear-gradient(180deg,#09b844,#007c2a);border:1px solid #31e36b;color:#fff}
+.table .table-actions .action-stand{order:3;background:linear-gradient(180deg,#e50918,#a9000b);border:1px solid #ff5963;color:#fff}
+.table .table-actions .action-split{order:4;background:linear-gradient(180deg,#28536b,#173244);border:1px solid #547c91;color:#fff}
+.table .table-actions .btn:active:not(:disabled){transform:translateY(2px) scale(.97);filter:brightness(1.2)}
+.table .table-actions .btn:disabled{opacity:.32;filter:grayscale(.7)}
+.turn-timer{position:absolute;left:12px;right:12px;bottom:5px;height:5px;border-radius:9px;background:#555;overflow:visible;pointer-events:none}
+.turn-timer-fill{display:block;width:100%;height:100%;border-radius:9px;background:linear-gradient(90deg,#0bbf43,#20e65c);transform-origin:left center}
+.turn-timer b{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:#111;border:3px solid #19d34d;color:#fff;font-size:13px;box-shadow:0 0 0 2px #ffffff28,0 2px 6px #000a}
+.turn-active .turn-timer-fill{animation:turnTimerDrain 14s linear forwards}
+@keyframes turnTimerDrain{from{transform:scaleX(1)}to{transform:scaleX(0)}}
+@media(max-width:600px){
+ .table .table-actions{left:12px;right:12px;top:43%;bottom:auto;width:auto;transform:none;gap:6px;padding:8px 8px 19px}
+ .table .table-actions .btn{height:clamp(48px,7.5vh,60px);min-height:clamp(48px,7.5vh,60px);max-height:clamp(48px,7.5vh,60px)}
+ .table .table-actions .action-double,.table .table-actions .action-split,.table .table-actions .action-hit,.table .table-actions .action-stand{height:clamp(48px,7.5vh,60px);min-height:clamp(48px,7.5vh,60px);max-height:clamp(48px,7.5vh,60px)}
+}
+@media(min-width:601px){
+ .table .table-actions{left:50%;right:auto;top:33%;bottom:auto;transform:translateX(-50%);width:min(620px,78%)}
+}
+
+
+/* Action panel entrance and single-choice focus transition */
+.table .table-actions{transform-origin:center;animation:actionPanelEnter .38s cubic-bezier(.18,.8,.25,1) both}
+.table .table-actions .btn{animation:actionButtonEnter .42s cubic-bezier(.18,.8,.25,1) both}
+.table .table-actions .btn:nth-child(1){animation-delay:.02s}
+.table .table-actions .btn:nth-child(2){animation-delay:.07s}
+.table .table-actions .btn:nth-child(3){animation-delay:.12s}
+.table .table-actions .btn:nth-child(4){animation-delay:.17s}
+@keyframes actionPanelEnter{from{opacity:0;transform:translate(-50%,12px) scale(.94)}to{opacity:1;transform:translate(-50%,0) scale(1)}}
+@keyframes actionButtonEnter{from{opacity:0;transform:translateY(10px) scale(.88);filter:blur(2px)}to{opacity:1;transform:translateY(0) scale(1);filter:blur(0)}}
+.table .table-actions.choosing{animation:none}
+.table .table-actions.choosing .btn{animation:none;transition:opacity .2s ease,transform .28s cubic-bezier(.2,.8,.2,1),filter .2s ease}
+.table .table-actions.choosing .btn.other-action{opacity:0;transform:scale(.72);filter:blur(3px);pointer-events:none}
+.table .table-actions.choosing .btn.chosen-action{position:absolute;left:50%;top:50%;width:min(46%,220px);height:68px;min-height:68px;max-height:68px;transform:translate(-50%,-50%) scale(1.08);z-index:5;opacity:1;filter:drop-shadow(0 8px 18px #0009);font-size:clamp(15px,3.5vw,20px);border-radius:13px;transition:all .3s cubic-bezier(.2,.8,.2,1)}
+.table .table-actions.choosing .turn-timer{opacity:.25;transition:opacity .15s ease}
+@media(max-width:600px){
+ .table .table-actions{animation-name:actionPanelEnterMobile}
+ @keyframes actionPanelEnterMobile{from{opacity:0;transform:translateY(12px) scale(.96)}to{opacity:1;transform:translateY(0) scale(1)}}
+ .table .table-actions.choosing .btn.chosen-action{width:min(58%,230px);height:64px;min-height:64px;max-height:64px}
+}
+
+
+/* Mobile: keep action controls clear of the player's cards */
+@media(max-width:600px){
+  .table .table-actions{top:57%!important;bottom:auto!important;left:10px!important;right:10px!important;transform:none!important;gap:6px!important;padding:9px 8px 20px!important}
+  .table .table-actions .btn{height:76px!important;min-height:76px!important;max-height:76px!important}
+  .table .table-actions .action-hit,.table .table-actions .action-stand{height:100px!important;min-height:100px!important;max-height:100px!important;flex:1.2 1 0!important}
+  .table .table-actions .action-double,.table .table-actions .action-split{height:76px!important;min-height:76px!important;max-height:76px!important}
+  .table .table-actions .action-hit:before,.table .table-actions .action-stand:before{font-size:36px!important}
+}
+
+
+/* Mobile layout refinement: controls below cards; finished state has one restart control */
+@media(max-width:600px){
+  .table .table-actions{top:61%!important;left:10px!important;right:10px!important;bottom:auto!important;transform:none!important;padding:9px 8px 20px!important;gap:6px!important}
+  .table .table-actions .btn{height:78px!important;min-height:78px!important;max-height:78px!important}
+  .table .table-actions .action-hit,.table .table-actions .action-stand{height:108px!important;min-height:108px!important;max-height:108px!important;flex:1.25 1 0!important}
+  .table .table-actions .action-double,.table .table-actions .action-split{height:78px!important;min-height:78px!important;max-height:78px!important}
+  .table #again{left:10px!important;right:10px!important;top:auto!important;bottom:8%!important;transform:none!important;width:auto!important;justify-content:center}
+  .table #again .btn{width:min(260px,80vw);height:54px;min-height:54px}
+  .table #setup{top:auto!important;bottom:8%!important}
+  .table #betZone{top:58%!important}
+  .table #selectedChip{top:79%!important}
+  .table .chip-picker{left:50%!important;right:auto!important;top:auto!important;bottom:7%!important;transform:translateX(-50%)!important;width:min(300px,88vw)!important;height:220px!important}
+  .table .chip-picker-panel{width:100%!important;height:100%!important;border-radius:50%!important;background:radial-gradient(circle,#173d31 0 42%,#071b15 70%)!important;border:2px solid #d6c06c!important;box-shadow:0 0 0 7px #d6c06c22,0 12px 35px #000b!important}
+  .table .chip-picker-panel .chip-choice{width:clamp(48px,13vw,60px)!important;height:clamp(48px,13vw,60px)!important}
+}
+
+
+/* Portrait phone/tablet viewport: force action controls below both hands */
+@media (orientation:portrait) and (max-width:900px){
+  .table .table-actions{
+    position:absolute!important;
+    top:64%!important;
+    bottom:auto!important;
+    left:10px!important;
+    right:10px!important;
+    width:auto!important;
+    transform:none!important;
+    z-index:20!important;
+    padding:10px 8px 22px!important;
+    gap:7px!important;
+  }
+  .table .table-actions .btn{
+    height:82px!important;
+    min-height:82px!important;
+    max-height:82px!important;
+  }
+  .table .table-actions .action-hit,
+  .table .table-actions .action-stand{
+    height:112px!important;
+    min-height:112px!important;
+    max-height:112px!important;
+    flex:1.25 1 0!important;
+  }
+  .table .table-actions .action-double,
+  .table .table-actions .action-split{
+    height:82px!important;
+    min-height:82px!important;
+    max-height:82px!important;
+  }
+}
+
+.table[data-table-theme="red"]{background:radial-gradient(ellipse at center,#8e211c,#3d090b 78%);border-color:#513b29}.table[data-table-theme="green"]{background:radial-gradient(ellipse at center,#176044,#06291d 78%);border-color:#80653a}.table[data-table-theme="black-gold"]{background:radial-gradient(ellipse at center,#292929,#050505 78%);border-color:#c6a44b;box-shadow:inset 0 0 0 2px #f0d88a,0 0 18px #c6a44b55}.table[data-table-theme="white-gold"]{background:radial-gradient(ellipse at center,#f4f0e4,#bcb5a4 78%);border-color:#c6a44b;box-shadow:inset 0 0 0 2px #fff1bd,0 0 18px #c6a44b66;color:#171717}.table[data-table-theme="white-gold"] .label,.table[data-table-theme="white-gold"] .status{color:#382d15}.table[data-table-theme="white-gold"] .bet-zone{background:#243b2dcc;border-color:#d6b85c}.table[data-table-theme="white-gold"] .bet-zone strong{color:#fff0bc}
+.bj-room-bar{display:flex;align-items:center;justify-content:center;gap:9px;position:relative;z-index:8;margin:8px auto;padding:6px;font-size:11px;color:#fff;flex-wrap:wrap}.bj-room-bar .btn{padding:8px 14px;font-size:11px}.bj-seat.is-occupied{display:block}.bj-seat.is-occupied:before{content:attr(data-player);display:block;font-size:9px;color:#fff;margin-bottom:2px}.bj-seat.is-occupied .bj-seat-cards:empty:after{content:"WAITING";font-size:7px;color:#e8d8ad}/* Five fixed seats arranged around the banker on the table */
+.bj-seat{display:none;position:absolute;z-index:2;width:clamp(150px,38vw,190px);min-height:44px;text-align:center;color:#f3e5bd;font-size:8px;font-weight:900;letter-spacing:.08em;text-shadow:0 1px 3px #000}
+.bj-seat-cards{display:flex;justify-content:center;align-items:center;gap:0;margin-top:3px;min-height:78px;flex-wrap:nowrap;overflow:visible}.bj-seat-cards .card{flex:0 0 52px;width:67.5px;height:101.25px;margin-left:-20px;transform-origin:50% 88%;overflow:visible;transform:scale(.77)}.bj-seat-cards .card:first-child{margin-left:0;transform:scale(.77) rotate(-9deg) translateY(3px)}.bj-seat-cards .card:last-child{transform:scale(.77) rotate(9deg) translateY(3px)}.bj-seat-cards .card:nth-child(2):not(:last-child){transform:scale(.77) rotate(-4deg)}.bj-seat-cards .card:nth-last-child(2):not(:first-child){transform:scale(.77) rotate(4deg)}.bj-seat-cards .card:nth-child(3):not(:last-child):not(:first-child){transform:scale(.77) translateY(-2px)}
+.bj-seat-1{left:4%;top:5%}.bj-seat-2{right:4%;top:5%}.bj-seat-3{right:2%;top:22%}.bj-seat-4{left:2%;top:22%}.bj-seat-5{left:50%;top:33%;transform:translateX(-50%)}
+.bj-seat.is-active{color:#ffe17b;text-shadow:0 0 8px #ffe17b}
+.bj-seat.is-active:after{content:"YOUR TURN";display:block;color:#ffe17b;font-size:7px;margin-top:2px}
+@media(max-width:600px){.bj-seat{display:none}.bj-seat.is-occupied{display:block}.table #dealerHand{top:4%;width:min(54%,250px);height:13%}.table #playerHand{top:24%;left:50%;width:min(62%,280px);height:15%;transform:translateX(-50%);z-index:4}.table #status{top:41%}.bj-seat-1{left:2%;top:4%}.bj-seat-2{right:2%;top:4%}.bj-seat-3{right:1%;top:20%}.bj-seat-4{left:1%;top:20%}.bj-seat-5{top:35%}}
+@media(min-width:601px){.bj-seat{display:none}.bj-seat.is-occupied{display:block}.bj-seat-1{left:5%;top:5%}.bj-seat-2{right:5%;top:5%}.bj-seat-3{right:3%;top:22%}.bj-seat-4{left:3%;top:22%}.bj-seat-5{top:39%}}
+
+/* Opponent cards: 30% of normal card size, including rank and suit.
+   Rotate each hand toward the player seated at that edge of the table. */
+.bj-seat-cards{width:333.333%;margin-left:-116.666%;min-height:34px;transform:scale(.3);transform-origin:50% 50%;overflow:visible}
+.bj-seat-cards .card{flex:0 0 67.5px;width:67.5px;height:101.25px;margin-left:-34px;transform-origin:50% 50%;overflow:visible}
+.bj-seat-cards .card:first-child{margin-left:0;transform:translateY(17px) rotate(-8deg)!important}
+.bj-seat-cards .card:nth-child(2){transform:translateY(-17px) rotate(8deg)!important}
+.bj-seat-cards .card:nth-child(3){transform:translateY(-24px) rotate(12deg)!important}
+.bj-seat-cards .card:nth-child(4){transform:translateY(-31px) rotate(16deg)!important}
+.bj-seat-1 .bj-seat-cards{transform:scale(.3) rotate(45deg)}
+.bj-seat-2 .bj-seat-cards{transform:scale(.3) rotate(-45deg)}
+.bj-seat-3 .bj-seat-cards{transform:scale(.3) rotate(-90deg)}
+.bj-seat-4 .bj-seat-cards{transform:scale(.3) rotate(90deg)}
+.bj-seat-5 .bj-seat-cards{transform:scale(.3) rotate(180deg)}
+/* Compact card sizing and public multiplayer bet chips */
+.card{width:67.5px;height:101.25px}
+.bj-seat-bet{display:flex;align-items:center;justify-content:center;gap:3px;margin:3px auto 0;min-height:20px;color:#ffe7a3}
+.bj-seat-bet[hidden]{display:none!important}
+.bj-seat-chip{position:relative;display:inline-grid;place-items:center;width:22px;height:22px;flex:0 0 22px;color:#ffd21f;filter:drop-shadow(0 1px 2px #000)}
+.bj-seat-chip-svg{width:22px;height:22px;display:block}
+.bj-seat-chip b{position:absolute;inset:0;display:grid;place-items:center;color:#251900;font-size:7px;font-weight:1000;text-shadow:none}
+.bj-seat-bet small{font-size:7px;letter-spacing:.08em;color:#ffe7a3}
+.bj-seat.is-occupied .bj-seat-cards{min-height:0}
+@media(max-width:520px){.card{width:60px;height:90px}.bj-seat{width:min(46vw,180px)}.bj-seat-cards{min-height:72px}.bj-seat-cards .card{flex-basis:52px;width:67.5px;height:101.25px}.bj-seat-cards .card:first-child{margin-left:0;transform:rotate(-9deg) translateY(3px)}.bj-seat-cards .card:nth-child(2){transform:rotate(-5deg)}.bj-seat-cards .card:nth-child(3){transform:rotate(0deg) translateY(-2px)}.bj-seat-cards .card:nth-child(4){transform:rotate(5deg)}.bj-seat-cards .card:nth-child(5){transform:rotate(9deg) translateY(3px)}.bj-seat-cards .card:nth-child(n+6){transform:rotate(0deg)}.bj-seat-bet{margin-top:2px;min-height:18px}.bj-seat-chip,.bj-seat-chip-svg{width:19px;height:19px}.bj-seat-chip{flex-basis:19px}.bj-seat-chip b{font-size:6px}}
+
+.bj-bet-timer{display:flex;align-items:center;gap:7px;flex:1 1 100%;max-width:260px;margin:2px auto 0}
+.bj-bet-timer[hidden]{display:none!important}
+.bj-bet-timer>b{display:grid;place-items:center;width:25px;height:25px;flex:0 0 25px;border:2px solid #25d65c;border-radius:50%;background:#101510;color:#fff;font-size:12px;font-weight:1000;font-variant-numeric:tabular-nums}
+.bj-bet-timer>span{height:6px;flex:1;border-radius:9px;background:#ffffff38;overflow:hidden}
+.bj-bet-timer>span>i{display:block;width:100%;height:100%;border-radius:9px;background:linear-gradient(90deg,#12cf4b,#8bdf48);transition:width .35s linear}
+.bj-bet-timer.urgent>b{border-color:#ff4242;color:#ff7777}
+.bj-bet-timer.urgent>span>i{background:linear-gradient(90deg,#ff2525,#ff9b36)}
+
+/* Currency selector below the settings/home controls */
+.bj-currency-row{display:flex;justify-content:flex-end;align-items:center;padding:8px 0 0}
+.bj-currency-picker{display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap}
+.bj-currency-label{font-size:9px;letter-spacing:.14em;color:#999;font-weight:900;margin-right:3px}
+.bj-currency-option{border:1px solid #383838;border-radius:999px;background:#151515;color:#aaa;padding:7px 11px;font-size:11px;font-weight:850;cursor:pointer;touch-action:manipulation}
+.bj-currency-option.active{background:#e5c66b;color:#211b0b;border-color:#e5c66b}
+.bj-currency-option[data-currency="OWO"]{min-width:58px}
+@media(max-width:520px){.bj-currency-row{padding-top:7px}.bj-currency-option{padding:7px 10px}}
+
+/* Dedicated 3D table: isolated from the classic Blackjack page */
+.bj-3d-test body{perspective:1500px;background:radial-gradient(ellipse at 50% 45%,#14251f 0%,#080a09 68%)}
+.bj-3d-test .shell{perspective:1500px}
+.bj-3d-test .table{transform:perspective(1500px) rotateX(8deg);transform-style:preserve-3d;transform-origin:50% 48%;background:radial-gradient(ellipse at 50% 42%,#16734b 0%,#075034 48%,#043321 78%,#032719 100%);border:10px solid #8a6034;border-radius:46% / 25%;box-shadow:0 28px 0 #382516,0 38px 18px #000c,inset 0 0 0 4px #d6ad68,inset 0 0 0 10px #57391f,inset 0 0 55px #001b12;overflow:visible}
+.bj-3d-test .table::before{content:"";position:absolute;inset:-13px;border-radius:46% / 25%;background:linear-gradient(145deg,#d9b477 0%,#76502c 22%,#3d291b 52%,#a97940 78%,#e2bd7c 100%);transform:translateZ(-24px) translateY(13px);z-index:-2;box-shadow:0 18px 24px #000b}
+.bj-3d-test .table::after{content:"";position:absolute;inset:8px;border:2px solid #d7b57988;border-radius:46% / 25%;pointer-events:none;transform:translateZ(5px);box-shadow:inset 0 0 22px #001c13}
+.bj-3d-test .table>*{transform:translateZ(12px)}
+.bj-3d-test .hand,.bj-3d-test .bj-seat{transform-style:preserve-3d}
+.bj-3d-test .card{border:1px solid #eee;border-radius:8px;box-shadow:0 13px 16px #00170f99,0 4px 0 #bcbcbc,0 7px 0 #777;transform-style:preserve-3d}
+.bj-3d-test .card.dealing{animation:bj3DDeal .62s cubic-bezier(.16,.72,.22,1)}
+@keyframes bj3DDeal{0%{opacity:0;transform:translate3d(75px,-95px,170px) rotateX(38deg) rotateY(65deg) scale(.72)}70%{opacity:1;transform:translate3d(-5px,4px,18px) rotateX(-8deg) rotateY(-8deg) scale(1.04)}100%{opacity:1;transform:translate3d(0,0,0) rotateX(0) rotateY(0) scale(1)}}
+.bj-3d-test .card.flipping{animation:bj3DFlip .58s cubic-bezier(.2,.75,.25,1)}
+@keyframes bj3DFlip{0%{transform:perspective(700px) rotateY(180deg) translateZ(12px)}100%{transform:perspective(700px) rotateY(0) translateZ(0)}}
+.bj-3d-test .bet-zone{border:2px dashed #e7d39a;background:radial-gradient(ellipse,#15583d,#082c20);box-shadow:0 10px 0 #031c14,0 16px 15px #00170f99,inset 0 2px 8px #ffffff22}
+.bj-3d-test .selected-chip{border-width:5px;box-shadow:0 8px 0 color-mix(in srgb,var(--chip-color) 55%,#111),0 13px 18px #000b,inset 0 3px 5px #ffffff55}
+.bj-3d-test .bet-chip-layer{filter:drop-shadow(0 6px 2px #00150d) drop-shadow(0 10px 5px #0009)}
+.bj-3d-test .chip-choice{box-shadow:0 8px 0 #050505,0 12px 15px #000b,inset 0 3px 5px #ffffff44}
+.bj-3d-test .table .table-actions .btn{transform:translateZ(15px);box-shadow:0 7px 0 #07150f,0 11px 14px #0009,inset 0 2px 3px #ffffff44}
+.bj-3d-test .bj-seat{filter:drop-shadow(0 8px 6px #00180f99)}
+@media(max-width:520px){.bj-3d-test .table{transform:perspective(1100px) rotateX(6deg);border-width:7px;border-radius:42% / 20%}.bj-3d-test .table::before{inset:-10px}}
+@media(prefers-reduced-motion:reduce){.bj-3d-test .card.dealing,.bj-3d-test .card.flipping{animation-duration:.01ms}}
+
+</style><style>/* bj-card-symbol-scale-75 */.card .face .suit{font-size:27px!important}@media(max-width:520px){.card .face .suit{font-size:28.5px!important}}</style><style id="bj-zoned-table-layout">
+/* Banker stays above the curved divider; all player seats stay below it. */
+.table{position:relative;isolation:isolate}
+.table:before{content:"";position:absolute;z-index:1;pointer-events:none;left:-12%;top:-20%;width:124%;height:48%;border-bottom:3px solid rgba(39,224,151,.9);border-radius:0 0 50% 50%;box-shadow:0 5px 10px rgba(0,220,145,.12)}
+.table #dealerHand{top:4%;z-index:4}
+.table #playerHand{top:43%;z-index:4}
+.table #status{top:58%;z-index:5}
+.bj-seat{z-index:3;width:clamp(110px,25vw,160px)}
+.bj-seat-1{left:2%;right:auto;top:25%;transform:none}
+.bj-seat-2{right:2%;left:auto;top:25%;transform:none}
+.bj-seat-3{right:21%;left:auto;top:31%;transform:none}
+.bj-seat-4{left:21%;right:auto;top:31%;transform:none}
+.bj-seat-5{left:50%;top:37%;transform:translateX(-50%)}
+.bj-seat-cards{width:333.333%;margin-left:-116.666%;min-height:34px;transform:scale(.3);transform-origin:50% 50%;overflow:visible}
+.bj-seat-cards .card{flex:0 0 67.5px;width:67.5px;height:101.25px;margin-left:-34px;transform-origin:50% 50%;overflow:visible}
+.bj-seat-cards .card:first-child{margin-left:0;transform:rotate(-12deg)!important;z-index:1}
+.bj-seat-cards .card:nth-child(2){transform:translate(18px,-25px) rotate(-12deg)!important;z-index:2}
+.bj-seat-cards .card:nth-child(n+3){transform:translate(30px,-34px) rotate(-8deg)!important}
+.bj-seat-1 .bj-seat-cards{transform:scale(.3) rotate(42deg)}
+.bj-seat-2 .bj-seat-cards{transform:scale(.3) rotate(-42deg)}
+.bj-seat-3 .bj-seat-cards{transform:scale(.3) rotate(-22deg)}
+.bj-seat-4 .bj-seat-cards{transform:scale(.3) rotate(22deg)}
+.bj-seat-5 .bj-seat-cards{transform:scale(.3) rotate(0deg)}
+@media(max-width:600px){
+ .table:before{top:-18%;height:45%;border-bottom-width:3px}
+ .table #dealerHand{top:3%;height:15%;width:min(66%,280px)}
+ .table #playerHand{top:44%;left:50%;width:min(62%,280px);transform:translateX(-50%);height:14%}
+ .table #status{top:59%}
+ .bj-seat{width:clamp(88px,24vw,125px)}
+ .bj-seat-1{left:1%;top:25%}.bj-seat-2{right:1%;top:25%}
+ .bj-seat-3{right:19%;top:32%}.bj-seat-4{left:19%;top:32%}
+ .bj-seat-5{left:50%;top:37%;transform:translateX(-50%)}
+}
+</style>
+<style id="bj-requested-ui-adjustments">
+/* Make the finished-round PLAY button prominent and lower on the felt. */
+.table #again{
+ position:absolute!important;left:50%!important;right:auto!important;
+ top:auto!important;bottom:11%!important;transform:translateX(-50%)!important;
+ z-index:30!important;margin:0!important;width:auto!important;
+}
+.table #again .btn{
+ width:clamp(150px,42vw,210px)!important;min-width:clamp(150px,42vw,210px)!important;
+ min-height:64px!important;padding:16px 28px!important;font-size:19px!important;
+ font-weight:950!important;border-radius:14px!important;
+ box-shadow:0 5px 0 #9b741c,0 8px 22px #0005!important;
+}
+/* Curve color follows the felt theme for clear contrast. */
+.table:before{border-bottom-color:#777!important;box-shadow:0 5px 10px #7772!important}
+.table[data-table-theme="white-gold"]:before{border-bottom-color:#858585!important;box-shadow:0 5px 10px #85858522!important}
+.table[data-table-theme="black-gold"]:before{border-bottom-color:#fff!important;box-shadow:0 5px 10px #fff2!important}
+.table[data-table-theme="red"]:before{border-bottom-color:#64100d!important;box-shadow:0 5px 10px #64100d33!important}
+.table[data-table-theme="green"]:before{border-bottom-color:#063d2b!important;box-shadow:0 5px 10px #063d2b33!important}
+/* Keep one readable bet chip beside each player's hand while the round is active. */
+.bj-seat{position:absolute}
+.bj-seat-bet{
+ position:absolute!important;left:calc(100% - 9px)!important;top:42%!important;
+ margin:0!important;min-height:0!important;z-index:9!important;
+ display:flex!important;align-items:center!important;gap:2px!important;
+}
+.bj-seat-bet[hidden]{display:none!important}
+.bj-seat-chip,.bj-seat-chip-svg{
+ width:34px!important;height:34px!important;flex:0 0 34px!important;
+}
+.bj-seat-chip b{font-size:9px!important;color:#fff!important;text-shadow:0 1px 2px #000!important}
+.bj-seat-bet small{font-size:8px!important;color:inherit!important;text-shadow:0 1px 2px #000!important}
+@media(max-width:520px){
+ .table #again{bottom:10%!important}
+ .table #again .btn{min-height:62px!important;font-size:18px!important}
+ .bj-seat-bet{left:calc(100% - 8px)!important;top:42%!important}
+ .bj-seat-chip,.bj-seat-chip-svg{width:30px!important;height:30px!important;flex-basis:30px!important}
+ .bj-seat-chip b{font-size:8px!important}
+}
+</style>
+<style id="bj-action-single-choice-clean">
+.table .table-actions.choosing{background:rgba(35,39,40,.82)!important;border:1px solid rgba(190,190,190,.48)!important;box-shadow:0 8px 24px #0006!important;padding:9px 8px 20px!important;min-height:0!important;backdrop-filter:blur(8px)!important;border-radius:14px!important}
+.table .table-actions.choosing .btn.other-action{display:none!important}
+.table .table-actions.choosing .btn.chosen-action{display:flex!important;left:50%!important;top:50%!important;transform:translate(-50%,-50%) scale(1)!important;margin:0!important;opacity:1!important;filter:none!important}
+.table .table-actions.choosing .turn-timer{display:none!important}
+</style><style id="bj-card-and-bet-layout-reference">
+/* Reference layout: dealer cards high, player's cards below the arc, betting area beneath the hand. */
+@media(max-width:600px){
+ .table #dealerHand{top:3%!important;height:14%!important}
+ .table #dealerCards{justify-content:center!important;align-items:flex-start!important}
+ .table #playerHand{
+  top:38%!important;left:50%!important;right:auto!important;
+  width:min(88%,390px)!important;height:17%!important;
+  transform:translateX(-50%)!important;z-index:5!important;
+ }
+ .table #playerCards{justify-content:center!important;align-items:flex-start!important;gap:0!important}
+ .table #playerCards .card{transform-origin:50% 100%!important}
+ .table #status{top:57%!important;z-index:6!important}
+ .table #betZone{
+  top:72%!important;left:50%!important;
+  width:112px!important;min-width:112px!important;
+  height:88px!important;min-height:88px!important;
+  transform:translate(-50%,-50%)!important;z-index:7!important;
+ }
+ .table #selectedChip{top:86%!important;left:50%!important;transform:translateX(-50%)!important;z-index:8!important}
+ .table .selected-chip-readout{top:calc(86% + 60px)!important}
+ .table .chip-picker{bottom:4%!important;top:auto!important}
+}
+@media(min-width:601px){
+ .table #dealerHand{top:3%!important}
+ .table #playerHand{top:39%!important}
+ .table #status{top:57%!important}
+ .table #betZone{top:72%!important}
+ .table #selectedChip{top:86%!important}
+ .table .selected-chip-readout{top:calc(86% + 70px)!important}
+}
+</style><style id="bj-vip-seven-chip-picker">
+.chip-picker-panel{position:relative!important;display:grid!important;grid-template-columns:repeat(3,1fr)!important;grid-template-rows:repeat(3,1fr)!important;place-items:center!important;gap:0!important;padding:18px 18px 82px!important;width:min(340px,90vw)!important;height:min(340px,90vw)!important;min-height:300px!important}
+.chip-picker-panel .chip-choice{position:relative!important;grid-area:auto!important;width:clamp(54px,15vw,68px)!important;height:clamp(54px,15vw,68px)!important}
+.chip-picker-panel .chip-choice:nth-of-type(2){grid-column:2;grid-row:1}
+.chip-picker-panel .chip-choice:nth-of-type(3){grid-column:3;grid-row:1}
+.chip-picker-panel .chip-choice:nth-of-type(4){grid-column:3;grid-row:3}
+.chip-picker-panel .chip-choice:nth-of-type(5){grid-column:3;grid-row:3}
+.chip-picker-panel .chip-choice:nth-of-type(6){grid-column:2;grid-row:3}
+.chip-picker-panel .chip-choice:nth-of-type(7){grid-column:1;grid-row:3}
+.chip-picker-panel .chip-choice:nth-of-type(8){grid-column:2;grid-row:2}
+.chip-picker-panel:has(.chip-choice[data-value="10000"]) .chip-choice:nth-of-type(8){grid-column:1;grid-row:2}
+.chip-picker-panel .chip-close{position:absolute!important;right:12px!important;top:10px!important;z-index:5}
+.picker-selected{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);display:flex;align-items:center;justify-content:center;gap:8px;min-width:110px;padding:8px 16px;border-radius:30px;background:#101a16;border:1px solid #d6c06c;color:#fff;z-index:4}
+.picker-selected span{font-size:10px;color:#d6c06c}.picker-selected strong{font-size:16px}
+@media(max-width:600px){.chip-picker-panel{width:min(320px,88vw)!important;height:min(320px,88vw)!important;min-height:290px!important;padding-bottom:76px!important}.chip-picker-panel .chip-choice{width:56px!important;height:56px!important}.chip-picker-panel .chip-choice .chip-icon{width:38px!important;height:38px!important}}
+</style><style id="bj-action-panel-proper-height">
+.table .table-actions.choosing{box-sizing:border-box!important;height:104px!important;min-height:104px!important;max-height:104px!important;padding:10px!important;display:flex!important;align-items:center!important;justify-content:center!important;background:rgba(48,51,54,.88)!important;border:1px solid rgba(210,210,210,.55)!important;border-radius:15px!important;box-shadow:0 8px 24px #0007!important;backdrop-filter:blur(8px)!important}
+.table .table-actions.choosing .btn.chosen-action{position:absolute!important;left:50%!important;top:50%!important;width:min(58%,230px)!important;height:76px!important;min-height:76px!important;max-height:76px!important;transform:translate(-50%,-50%)!important;margin:0!important;z-index:5!important}
+@media(max-width:600px){.table .table-actions.choosing{height:104px!important;min-height:104px!important;max-height:104px!important;left:8px!important;right:8px!important;width:auto!important;padding:10px!important}.table .table-actions.choosing .btn.chosen-action{width:min(58%,230px)!important;height:76px!important;min-height:76px!important;max-height:76px!important}}
+</style><style id="bj-chip-picker-ring-layout">
+/* A true seven-position ring; selected denomination stays in its own bottom dock. */
+.table .chip-picker{position:absolute!important;inset:0!important;width:auto!important;height:auto!important;z-index:20!important;display:none!important;place-items:center!important;background:#0009!important;border-radius:24px!important;backdrop-filter:blur(3px)!important}
+.table .chip-picker.open{display:grid!important}
+.table .chip-picker-panel{
+ position:relative!important;display:block!important;
+ width:min(330px,88vw)!important;height:350px!important;min-height:350px!important;
+ padding:0!important;border:1px solid #ffffff40!important;border-radius:24px!important;
+ background:radial-gradient(ellipse,#3b292a,#100d0e 75%)!important;
+ box-shadow:0 18px 50px #000b!important;
+}
+.table .chip-picker-panel .chip-choice{
+ position:absolute!important;left:50%!important;top:46%!important;
+ width:58px!important;height:58px!important;margin:0!important;
+ transform:translate(-50%,-50%)!important;
+ display:flex!important;align-items:center!important;justify-content:center!important;
+}
+.table .chip-picker-panel .chip-choice .chip-icon{width:40px!important;height:40px!important}
+.table .chip-picker-panel .chip-choice[data-value="10"]{left:50%!important;top:14%!important}
+.table .chip-picker-panel .chip-choice[data-value="50"]{left:78%!important;top:28%!important}
+.table .chip-picker-panel .chip-choice[data-value="100"]{left:78%!important;top:64%!important}
+.table .chip-picker-panel .chip-choice[data-value="500"]{left:50%!important;top:78%!important}
+.table .chip-picker-panel .chip-choice[data-value="1000"]{left:22%!important;top:64%!important}
+.table .chip-picker-panel .chip-choice[data-value="5"]{left:22%!important;top:28%!important}
+.table .chip-picker-panel .chip-choice[data-value="10000"]{left:50%!important;top:46%!important}
+.table .chip-picker-panel .chip-choice[data-value="10000"]{transform:translate(-50%,-50%) rotate(0)!important}
+.table .chip-picker-panel .chip-close{position:absolute!important;right:10px!important;top:7px!important;z-index:8!important}
+.table .chip-picker-panel .picker-selected{
+ position:absolute!important;left:50%!important;bottom:10px!important;top:auto!important;
+ transform:translateX(-50%)!important;display:flex!important;align-items:center!important;
+ justify-content:center!important;gap:8px!important;min-width:118px!important;
+ padding:8px 16px!important;border-radius:30px!important;
+ background:#101a16!important;border:1px solid #d6c06c!important;color:#fff!important;z-index:9!important;
+}
+.table .chip-picker-panel .picker-selected span{font-size:10px!important;color:#d6c06c!important}
+.table .chip-picker-panel .picker-selected strong{font-size:16px!important}
+.table .chip-picker-panel .chip-choice.selected{z-index:7!important;transform:translate(-50%,-50%) scale(1.12)!important}
+@media(max-width:600px){
+ .table .chip-picker-panel{width:min(310px,86vw)!important;height:340px!important;min-height:340px!important}
+ .table .chip-picker-panel .chip-choice{width:54px!important;height:54px!important}
+ .table .chip-picker-panel .chip-choice .chip-icon{width:37px!important;height:37px!important}
+}
+</style><style id="bj-chip-picker-final-viewport-fix">
+.table .chip-picker,.table .chip-picker.open{
+ position:fixed!important;inset:0!important;left:0!important;right:0!important;top:0!important;bottom:0!important;
+ width:100vw!important;height:100vh!important;height:100dvh!important;transform:none!important;margin:0!important;z-index:9999!important;
+ align-items:center!important;justify-content:center!important;background:rgba(0,0,0,.68)!important;backdrop-filter:blur(5px)!important;
+}
+.table .chip-picker{display:none!important}.table .chip-picker.open{display:flex!important}
+.table .chip-picker-panel{
+ position:relative!important;flex:0 0 auto!important;width:min(330px,86vw)!important;height:360px!important;min-height:360px!important;max-height:360px!important;
+ margin:0 auto!important;padding:0!important;overflow:visible!important;border-radius:50%!important;
+ background:radial-gradient(circle at 50% 44%,#24483a 0%,#10271f 68%,#08140f 100%)!important;
+ border:2px solid #d6c06a!important;box-shadow:0 0 0 8px #d6c06a22,0 18px 48px #000b!important;
+}
+.table .chip-picker-panel .chip-choice{position:absolute!important;display:flex!important;width:56px!important;height:56px!important;margin:0!important;left:50%!important;top:50%!important;transform:translate(-50%,-50%)!important;align-items:center!important;justify-content:center!important;z-index:4!important}
+.table .chip-picker-panel .chip-choice .chip-icon{width:39px!important;height:39px!important}
+.table .chip-picker-panel .chip-choice[data-value="5"]{left:18%!important;top:34%!important}
+.table .chip-picker-panel .chip-choice[data-value="10"]{left:38%!important;top:15%!important}
+.table .chip-picker-panel .chip-choice[data-value="50"]{left:68%!important;top:15%!important}
+.table .chip-picker-panel .chip-choice[data-value="100"]{left:84%!important;top:42%!important}
+.table .chip-picker-panel .chip-choice[data-value="500"]{left:68%!important;top:67%!important}
+.table .chip-picker-panel .chip-choice[data-value="1000"]{left:38%!important;top:67%!important}
+.table .chip-picker-panel .chip-choice[data-value="10000"]{left:16%!important;top:56%!important}
+.table .chip-picker-panel .chip-choice.selected{z-index:6!important;transform:translate(-50%,-50%) scale(1.12)!important}
+.table .chip-picker-panel .chip-close{position:absolute!important;right:12%!important;top:8%!important;z-index:10!important}
+.table .chip-picker-panel .picker-selected{position:absolute!important;left:50%!important;bottom:-26px!important;top:auto!important;transform:translateX(-50%)!important;z-index:12!important;display:flex!important;align-items:center!important;justify-content:center!important;min-width:126px!important;padding:8px 18px!important;border-radius:24px!important;background:#101a16!important;border:1px solid #d6c06a!important;color:#fff!important}
+@media(max-width:600px){.table .chip-picker-panel{width:min(320px,84vw)!important;height:350px!important;min-height:350px!important;max-height:350px!important}.table .chip-picker-panel .chip-choice{width:52px!important;height:52px!important}.table .chip-picker-panel .chip-choice .chip-icon{width:36px!important;height:36px!important}}
+</style><style id="bj-chip-selector-rainbet-inspired">
+/* Bottom-anchored semicircular chip selector: denomination chips on the arc, active chip in the center. */
+.table .chip-picker,.table .chip-picker.open{
+ position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;height:100dvh!important;
+ display:none!important;align-items:flex-end!important;justify-content:center!important;
+ background:rgba(0,0,0,.68)!important;backdrop-filter:blur(6px)!important;
+ z-index:9999!important;overflow:hidden!important;padding:0!important;
+}
+.table .chip-picker.open{display:flex!important}
+.table .chip-picker-panel{
+ position:relative!important;flex:0 0 auto!important;
+ width:min(100vw,520px)!important;height:440px!important;min-height:440px!important;max-height:440px!important;
+ margin:0!important;padding:0!important;overflow:visible!important;
+ border:1px solid rgba(255,255,255,.36)!important;border-bottom:0!important;
+ border-radius:52% 52% 0 0 / 32% 32% 0 0!important;
+ background:linear-gradient(180deg,rgba(35,39,48,.94),rgba(17,20,27,.99) 52%)!important;
+ box-shadow:0 -10px 45px #0009,inset 0 1px 0 #ffffff44!important;
+}
+/* Position all chip choices along the semicircle. */
+.table .chip-picker-panel .chip-choice{
+ position:absolute!important;left:50%!important;top:50%!important;
+ width:66px!important;height:66px!important;margin:0!important;
+ transform:translate(-50%,-50%)!important;
+ display:flex!important;align-items:center!important;justify-content:center!important;
+ border-width:3px!important;z-index:4!important;
+}
+.table .chip-picker-panel .chip-choice .chip-icon{width:48px!important;height:48px!important}
+.table .chip-picker-panel .chip-choice[data-value="5"]{left:14%!important;top:56%!important}
+.table .chip-picker-panel .chip-choice[data-value="10"]{left:28%!important;top:34%!important}
+.table .chip-picker-panel .chip-choice[data-value="50"]{left:43%!important;top:23%!important}
+.table .chip-picker-panel .chip-choice[data-value="100"]{left:57%!important;top:23%!important}
+.table .chip-picker-panel .chip-choice[data-value="500"]{left:72%!important;top:34%!important}
+.table .chip-picker-panel .chip-choice[data-value="1000"]{left:86%!important;top:56%!important}
+.table .chip-picker-panel .chip-choice[data-value="10000"]{left:8%!important;top:75%!important}
+.table .chip-picker-panel .chip-choice.selected{z-index:6!important;transform:translate(-50%,-50%) scale(1.08)!important}
+/* The currently selected denomination is the large central chip. */
+.table #selectedChip{
+ position:fixed!important;left:50%!important;bottom:82px!important;top:auto!important;
+ transform:translateX(-50%)!important;width:126px!important;height:126px!important;
+ z-index:10002!important;border:5px solid var(--chip-color,#ff304f)!important;
+ background:radial-gradient(circle,#34383d,#11151a 70%)!important;
+ box-shadow:0 0 0 8px #ffffff12,0 0 28px color-mix(in srgb,var(--chip-color,#ff304f) 45%,transparent)!important;
+}
+.table #selectedChip .chip-icon{width:84px!important;height:84px!important}
+.table #selectedChip b{font-size:25px!important;margin-top:-10px!important}
+.table .chip-picker-panel .chip-close{position:absolute!important;right:22px!important;top:22px!important;z-index:12!important;font-size:28px!important}
+.table .chip-picker-panel .picker-selected{display:none!important}
+.table #selectedChipReadout{display:none!important}
+@media(max-width:600px){
+ .table .chip-picker-panel{width:100vw!important;height:410px!important;min-height:410px!important;max-height:410px!important;border-radius:54% 54% 0 0 / 26% 26% 0 0!important}
+ .table .chip-picker-panel .chip-choice{width:58px!important;height:58px!important}
+ .table .chip-picker-panel .chip-choice .chip-icon{width:42px!important;height:42px!important}
+ .table .chip-picker-panel .chip-choice[data-value="5"]{left:13%!important;top:52%!important}
+ .table .chip-picker-panel .chip-choice[data-value="10"]{left:27%!important;top:31%!important}
+ .table .chip-picker-panel .chip-choice[data-value="50"]{left:43%!important;top:20%!important}
+ .table .chip-picker-panel .chip-choice[data-value="100"]{left:57%!important;top:20%!important}
+ .table .chip-picker-panel .chip-choice[data-value="500"]{left:73%!important;top:31%!important}
+ .table .chip-picker-panel .chip-choice[data-value="1000"]{left:87%!important;top:52%!important}
+ .table .chip-picker-panel .chip-choice[data-value="10000"]{left:8%!important;top:73%!important}
+ .table #selectedChip{width:112px!important;height:112px!important;bottom:72px!important}
+ .table #selectedChip .chip-icon{width:74px!important;height:74px!important}
+}
+</style><style id="bj-chip-selector-ascending-order">
+/* Match the reference: chip values rise continuously from left to right across the arc. */
+.table .chip-picker-panel .chip-choice[data-value="5"]{left:12%!important;top:61%!important}
+.table .chip-picker-panel .chip-choice[data-value="10"]{left:25%!important;top:40%!important}
+.table .chip-picker-panel .chip-choice[data-value="50"]{left:39%!important;top:25%!important}
+.table .chip-picker-panel .chip-choice[data-value="100"]{left:53%!important;top:20%!important}
+.table .chip-picker-panel .chip-choice[data-value="500"]{left:67%!important;top:25%!important}
+.table .chip-picker-panel .chip-choice[data-value="1000"]{left:81%!important;top:40%!important}
+.table .chip-picker-panel .chip-choice[data-value="10000"]{left:91%!important;top:61%!important}
+@media(max-width:600px){
+ .table .chip-picker-panel .chip-choice[data-value="5"]{left:12%!important;top:58%!important}
+ .table .chip-picker-panel .chip-choice[data-value="10"]{left:25%!important;top:39%!important}
+ .table .chip-picker-panel .chip-choice[data-value="50"]{left:39%!important;top:25%!important}
+ .table .chip-picker-panel .chip-choice[data-value="100"]{left:53%!important;top:21%!important}
+ .table .chip-picker-panel .chip-choice[data-value="500"]{left:67%!important;top:25%!important}
+ .table .chip-picker-panel .chip-choice[data-value="1000"]{left:81%!important;top:39%!important}
+ .table .chip-picker-panel .chip-choice[data-value="10000"]{left:91%!important;top:58%!important}
+}
+</style><style id="bj-chip-selector-symmetry-black-glass">
+.table .chip-picker-panel{width:min(88vw,390px)!important;height:min(88vw,390px)!important;min-height:min(88vw,390px)!important;max-height:min(88vw,390px)!important;aspect-ratio:1/1!important;border-radius:50%!important;background:rgba(0,0,0,.68)!important;border:1px solid rgba(255,255,255,.28)!important;box-shadow:0 0 0 1px #ffffff12,inset 0 1px 18px #ffffff0a,0 18px 48px #000b!important;backdrop-filter:blur(12px)!important;-webkit-backdrop-filter:blur(12px)!important}
+.table .chip-picker-panel .chip-choice{margin:0!important}
+.table .chip-picker-panel .chip-choice[data-value="5"]{left:12%!important;top:58%!important}
+.table .chip-picker-panel .chip-choice[data-value="10"]{left:25%!important;top:35%!important}
+.table .chip-picker-panel .chip-choice[data-value="50"]{left:41%!important;top:20%!important}
+.table .chip-picker-panel .chip-choice[data-value="100"]{left:59%!important;top:20%!important}
+.table .chip-picker-panel .chip-choice[data-value="500"]{left:75%!important;top:35%!important}
+.table .chip-picker-panel .chip-choice[data-value="1000"]{left:88%!important;top:58%!important}
+.table .chip-picker-panel .chip-choice[data-value="10000"]{left:50%!important;top:77%!important}
+@media(max-width:600px){.table .chip-picker-panel{width:min(88vw,360px)!important;height:min(88vw,360px)!important;min-height:min(88vw,360px)!important;max-height:min(88vw,360px)!important}.table .chip-picker-panel .chip-choice[data-value="5"]{left:12%!important;top:58%!important}.table .chip-picker-panel .chip-choice[data-value="10"]{left:25%!important;top:35%!important}.table .chip-picker-panel .chip-choice[data-value="50"]{left:41%!important;top:20%!important}.table .chip-picker-panel .chip-choice[data-value="100"]{left:59%!important;top:20%!important}.table .chip-picker-panel .chip-choice[data-value="500"]{left:75%!important;top:35%!important}.table .chip-picker-panel .chip-choice[data-value="1000"]{left:88%!important;top:58%!important}.table .chip-picker-panel .chip-choice[data-value="10000"]{left:50%!important;top:77%!important}}
+</style><style id="bj-chip-selector-final-true-circle">
+/* True circular selector; seven denominations follow one symmetric upper arc. */
+.table .chip-picker-panel{
+ position:relative!important;
+ width:min(88vw,370px)!important;height:min(88vw,370px)!important;
+ min-height:min(88vw,370px)!important;max-height:min(88vw,370px)!important;
+ aspect-ratio:1/1!important;border-radius:50%!important;
+ display:block!important;overflow:visible!important;
+ background:rgba(0,0,0,.76)!important;
+ border:1px solid rgba(255,255,255,.30)!important;
+ box-shadow:0 12px 42px #000b,inset 0 0 24px #ffffff08!important;
+ backdrop-filter:blur(10px)!important;-webkit-backdrop-filter:blur(10px)!important;
+}
+.table .chip-picker-panel .chip-choice{
+ position:absolute!important;left:50%!important;top:50%!important;
+ margin:0!important;transform:translate(-50%,-50%)!important;
+ width:62px!important;height:62px!important;z-index:4!important;
+ display:flex!important;align-items:center!important;justify-content:center!important;
+}
+.table .chip-picker-panel .chip-choice[data-value="5"]{left:14%!important;top:58%!important}
+.table .chip-picker-panel .chip-choice[data-value="10"]{left:25%!important;top:38%!important}
+.table .chip-picker-panel .chip-choice[data-value="50"]{left:39%!important;top:23%!important}
+.table .chip-picker-panel .chip-choice[data-value="100"]{left:50%!important;top:16%!important}
+.table .chip-picker-panel .chip-choice[data-value="500"]{left:61%!important;top:23%!important}
+.table .chip-picker-panel .chip-choice[data-value="1000"]{left:75%!important;top:38%!important}
+.table .chip-picker-panel .chip-choice[data-value="10000"]{left:86%!important;top:58%!important}
+.table .chip-picker-panel .chip-choice .chip-icon{width:44px!important;height:44px!important}
+.table .chip-picker-panel .chip-choice.selected{transform:translate(-50%,-50%) scale(1.1)!important}
+.table .chip-picker-panel .chip-close{position:absolute!important;right:22px!important;top:18px!important;z-index:12!important}
+@media(max-width:600px){
+ .table .chip-picker-panel{width:min(88vw,350px)!important;height:min(88vw,350px)!important;min-height:min(88vw,350px)!important;max-height:min(88vw,350px)!important}
+ .table .chip-picker-panel .chip-choice{width:58px!important;height:58px!important}
+ .table .chip-picker-panel .chip-choice .chip-icon{width:42px!important;height:42px!important}
+ .table .chip-picker-panel .chip-choice[data-value="5"]{left:14%!important;top:58%!important}
+ .table .chip-picker-panel .chip-choice[data-value="10"]{left:25%!important;top:38%!important}
+ .table .chip-picker-panel .chip-choice[data-value="50"]{left:39%!important;top:23%!important}
+ .table .chip-picker-panel .chip-choice[data-value="100"]{left:50%!important;top:16%!important}
+ .table .chip-picker-panel .chip-choice[data-value="500"]{left:61%!important;top:23%!important}
+ .table .chip-picker-panel .chip-choice[data-value="1000"]{left:75%!important;top:38%!important}
+ .table .chip-picker-panel .chip-choice[data-value="10000"]{left:86%!important;top:58%!important}
+}
+</style><style id="bj-chip-selector-reference-layout">
+/* Rainbet-inspired bottom semicircle selector */
+.table .chip-picker,.table .chip-picker.open{
+ position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;height:100dvh!important;
+ display:none!important;align-items:flex-end!important;justify-content:center!important;
+ padding:0!important;margin:0!important;overflow:hidden!important;
+ background:rgba(0,0,0,.60)!important;backdrop-filter:blur(7px)!important;-webkit-backdrop-filter:blur(7px)!important;
+ z-index:99999!important;
+}
+.table .chip-picker.open{display:flex!important}
+.table .chip-picker-panel{
+ position:relative!important;flex:0 0 auto!important;width:min(100vw,700px)!important;
+ height:min(570px,72vh)!important;min-height:430px!important;max-height:570px!important;
+ margin:0!important;padding:0!important;overflow:visible!important;aspect-ratio:auto!important;
+ border-radius:50% 50% 0 0 / 34% 34% 0 0!important;
+ background:rgba(9,12,17,.90)!important;border:1px solid rgba(220,225,235,.38)!important;border-bottom:0!important;
+ box-shadow:0 -8px 40px #0009,inset 0 1px 0 #ffffff24!important;
+ backdrop-filter:blur(12px)!important;-webkit-backdrop-filter:blur(12px)!important;
+}
+.table .chip-picker-panel .chip-choice{
+ position:absolute!important;left:50%!important;top:50%!important;
+ width:clamp(54px,12vw,76px)!important;height:clamp(54px,12vw,76px)!important;
+ margin:0!important;transform:translate(-50%,-50%)!important;
+ display:flex!important;align-items:center!important;justify-content:center!important;z-index:4!important;
+}
+.table .chip-picker-panel .chip-choice .chip-icon{width:82%!important;height:82%!important}
+.table .chip-picker-panel .chip-choice[data-value="5"]{left:14%!important;top:62%!important}
+.table .chip-picker-panel .chip-choice[data-value="10"]{left:20%!important;top:43%!important}
+.table .chip-picker-panel .chip-choice[data-value="25"]{left:34%!important;top:27%!important}
+.table .chip-picker-panel .chip-choice[data-value="50"]{left:46%!important;top:18%!important}
+.table .chip-picker-panel .chip-choice[data-value="100"]{left:58%!important;top:18%!important}
+.table .chip-picker-panel .chip-choice[data-value="250"]{left:72%!important;top:27%!important}
+.table .chip-picker-panel .chip-choice[data-value="500"]{left:84%!important;top:43%!important}
+.table .chip-picker-panel .chip-choice[data-value="1000"]{left:90%!important;top:62%!important}
+.table .chip-picker-panel .chip-choice[data-value="10000"]{left:50%!important;top:76%!important}
+.table .chip-picker-panel .chip-choice.selected{z-index:7!important;transform:translate(-50%,-50%) scale(1.08)!important}
+.table .chip-picker-panel .chip-close{position:absolute!important;right:8%!important;top:8%!important;z-index:15!important;font-size:28px!important}
+.table .chip-picker-panel .picker-selected{display:none!important}
+.table #selectedChipReadout{display:none!important}
+.table:has(.chip-picker.open) #selectedChip{
+ position:fixed!important;left:50%!important;bottom:calc(env(safe-area-inset-bottom,0px) + 145px)!important;top:auto!important;
+ transform:translateX(-50%)!important;width:clamp(112px,24vw,154px)!important;height:clamp(112px,24vw,154px)!important;
+ border:5px solid var(--chip-color,#343a40)!important;border-radius:50%!important;
+ background:radial-gradient(circle,#30343b,#080a0d 72%)!important;
+ box-shadow:0 0 0 8px #ffffff12,0 0 28px color-mix(in srgb,var(--chip-color,#343a40) 48%,transparent)!important;
+}
+.table:has(.chip-picker.open) #selectedChip .chip-icon{width:78%!important;height:78%!important}
+.table:has(.chip-picker.open) #selectedChip b{font-size:clamp(23px,6vw,34px)!important}
+@media(max-width:600px){
+ .table .chip-picker-panel{width:100vw!important;height:min(560px,66vh)!important;min-height:420px!important;border-radius:50% 50% 0 0 / 28% 28% 0 0!important}
+ .table .chip-picker-panel .chip-choice{width:clamp(52px,14vw,66px)!important;height:clamp(52px,14vw,66px)!important}
+ .table .chip-picker-panel .chip-choice[data-value="5"]{left:14%!important;top:61%!important}
+ .table .chip-picker-panel .chip-choice[data-value="10"]{left:20%!important;top:43%!important}
+ .table .chip-picker-panel .chip-choice[data-value="25"]{left:34%!important;top:27%!important}
+ .table .chip-picker-panel .chip-choice[data-value="50"]{left:46%!important;top:18%!important}
+ .table .chip-picker-panel .chip-choice[data-value="100"]{left:58%!important;top:18%!important}
+ .table .chip-picker-panel .chip-choice[data-value="250"]{left:72%!important;top:27%!important}
+ .table .chip-picker-panel .chip-choice[data-value="500"]{left:84%!important;top:43%!important}
+ .table .chip-picker-panel .chip-choice[data-value="1000"]{left:90%!important;top:61%!important}
+ .table .chip-picker-panel .chip-choice[data-value="10000"]{left:50%!important;top:75%!important}
+ .table:has(.chip-picker.open) #selectedChip{bottom:calc(env(safe-area-inset-bottom,0px) + 132px)!important}
+}
+</style><style id="bj-chip-selector-circular-symmetric-final">
+/* Full circular selector. 100 is the top-center anchor; denominations mirror around it. */
+.table .chip-picker,.table .chip-picker.open{
+ position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;height:100dvh!important;
+ display:none!important;align-items:center!important;justify-content:center!important;
+ padding:0!important;margin:0!important;overflow:hidden!important;
+ background:rgba(0,0,0,.62)!important;backdrop-filter:blur(8px)!important;-webkit-backdrop-filter:blur(8px)!important;
+ z-index:99999!important;
+}
+.table .chip-picker.open{display:flex!important}
+.table .chip-picker-panel{
+ position:relative!important;flex:0 0 auto!important;
+ width:min(90vw,420px)!important;height:min(90vw,420px)!important;
+ min-height:min(90vw,420px)!important;max-height:min(90vw,420px)!important;
+ aspect-ratio:1/1!important;margin:0!important;padding:0!important;overflow:visible!important;
+ border-radius:50%!important;
+ background:rgba(0,0,0,.78)!important;
+ border:1px solid rgba(230,235,245,.38)!important;
+ box-shadow:0 12px 48px #000c,inset 0 0 30px #ffffff0a!important;
+ backdrop-filter:blur(12px)!important;-webkit-backdrop-filter:blur(12px)!important;
+}
+.table .chip-picker-panel .chip-choice{
+ position:absolute!important;left:50%!important;top:50%!important;
+ width:clamp(52px,13vw,68px)!important;height:clamp(52px,13vw,68px)!important;
+ margin:0!important;transform:translate(-50%,-50%)!important;
+ display:flex!important;align-items:center!important;justify-content:center!important;z-index:4!important;
+}
+.table .chip-picker-panel .chip-choice .chip-icon{width:82%!important;height:82%!important}
+.table .chip-picker-panel .chip-choice[data-value="5"]{left:28%!important;top:80%!important}
+.table .chip-picker-panel .chip-choice[data-value="10"]{left:15%!important;top:62%!important}
+.table .chip-picker-panel .chip-choice[data-value="25"]{left:15%!important;top:38%!important}
+.table .chip-picker-panel .chip-choice[data-value="50"]{left:28%!important;top:20%!important}
+.table .chip-picker-panel .chip-choice[data-value="100"]{left:50%!important;top:12%!important}
+.table .chip-picker-panel .chip-choice[data-value="250"]{left:72%!important;top:20%!important}
+.table .chip-picker-panel .chip-choice[data-value="500"]{left:85%!important;top:38%!important}
+.table .chip-picker-panel .chip-choice[data-value="1000"]{left:85%!important;top:62%!important}
+.table .chip-picker-panel .chip-choice[data-value="10000"]{left:72%!important;top:80%!important}
+.table .chip-picker-panel .chip-choice.selected{z-index:8!important;transform:translate(-50%,-50%) scale(1.12)!important}
+.table .chip-picker-panel .chip-close{position:absolute!important;right:10%!important;top:9%!important;z-index:15!important}
+.table .chip-picker-panel .picker-selected{display:none!important}
+.table #selectedChipReadout{display:none!important}
+@media(max-width:600px){
+ .table .chip-picker-panel{width:min(90vw,390px)!important;height:min(90vw,390px)!important;min-height:min(90vw,390px)!important;max-height:min(90vw,390px)!important}
+ .table .chip-picker-panel .chip-choice{width:clamp(50px,13vw,62px)!important;height:clamp(50px,13vw,62px)!important}
+ .table .chip-picker-panel .chip-choice[data-value="5"]{left:28%!important;top:80%!important}
+ .table .chip-picker-panel .chip-choice[data-value="10"]{left:15%!important;top:62%!important}
+ .table .chip-picker-panel .chip-choice[data-value="25"]{left:15%!important;top:38%!important}
+ .table .chip-picker-panel .chip-choice[data-value="50"]{left:28%!important;top:20%!important}
+ .table .chip-picker-panel .chip-choice[data-value="100"]{left:50%!important;top:12%!important}
+ .table .chip-picker-panel .chip-choice[data-value="250"]{left:72%!important;top:20%!important}
+ .table .chip-picker-panel .chip-choice[data-value="500"]{left:85%!important;top:38%!important}
+ .table .chip-picker-panel .chip-choice[data-value="1000"]{left:85%!important;top:62%!important}
+ .table .chip-picker-panel .chip-choice[data-value="10000"]{left:72%!important;top:80%!important}
+}
+</style><style id="bj-chip-selector-reference-exact-v2">
+/* Reference geometry: a full circle, bottom-cropped by the viewport like the supplied screenshot. */
+.table .chip-picker,.table .chip-picker.open{
+ position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;height:100dvh!important;
+ display:none!important;align-items:flex-end!important;justify-content:center!important;
+ padding:0!important;margin:0!important;overflow:hidden!important;
+ background:rgba(0,0,0,.62)!important;backdrop-filter:blur(7px)!important;-webkit-backdrop-filter:blur(7px)!important;
+ z-index:99999!important;
+}
+.table .chip-picker.open{display:flex!important}
+.table .chip-picker-panel{
+ position:relative!important;flex:0 0 auto!important;
+ width:min(100vw,720px)!important;height:min(100vw,720px)!important;
+ min-height:min(100vw,720px)!important;max-height:min(100vw,720px)!important;
+ aspect-ratio:1/1!important;box-sizing:border-box!important;
+ margin:0!important;padding:0!important;overflow:visible!important;
+ border-radius:50%!important;transform:translateY(41.5%)!important;
+ background:rgba(9,11,15,.94)!important;
+ border:1px solid rgba(225,230,240,.56)!important;
+ box-shadow:0 -5px 34px #0009,inset 0 1px 0 #ffffff18!important;
+ backdrop-filter:blur(10px)!important;-webkit-backdrop-filter:blur(10px)!important;
+ display:block!important;
+}
+.table .chip-picker-panel .chip-choice{
+ position:absolute!important;left:50%!important;top:50%!important;
+ width:clamp(56px,11vw,76px)!important;height:clamp(56px,11vw,76px)!important;
+ margin:0!important;padding:4px!important;box-sizing:border-box!important;
+ transform:translate(-50%,-50%)!important;display:flex!important;
+ flex-direction:column!important;align-items:center!important;justify-content:center!important;
+ z-index:4!important;
+}
+.table .chip-picker-panel .chip-choice .chip-icon{width:82%!important;height:82%!important}
+.table .chip-picker-panel .chip-choice[data-value="5"]{left:14%!important;top:41%!important}
+.table .chip-picker-panel .chip-choice[data-value="10"]{left:19%!important;top:28%!important}
+.table .chip-picker-panel .chip-choice[data-value="25"]{left:29%!important;top:16%!important}
+.table .chip-picker-panel .chip-choice[data-value="50"]{left:42%!important;top:10%!important}
+.table .chip-picker-panel .chip-choice[data-value="100"]{left:58%!important;top:10%!important}
+.table .chip-picker-panel .chip-choice[data-value="250"]{left:71%!important;top:16%!important}
+.table .chip-picker-panel .chip-choice[data-value="500"]{left:81%!important;top:28%!important}
+.table .chip-picker-panel .chip-choice[data-value="1000"]{left:86%!important;top:41%!important}
+.table .chip-picker-panel .chip-choice[data-value="10000"]{left:50%!important;top:55%!important}
+.table:has(.chip-picker.open) #selectedChip{
+ display:flex!important;position:fixed!important;left:50%!important;top:auto!important;
+ bottom:calc(env(safe-area-inset-bottom,0px) + 5vh)!important;
+ transform:translateX(-50%)!important;width:clamp(126px,22vw,156px)!important;height:clamp(126px,22vw,156px)!important;
+ z-index:100001!important;border-radius:50%!important;
+}
+.table:has(.chip-picker.open) #selectedChipGraphic .chip-icon{width:82%!important;height:82%!important}
+.table:has(.chip-picker.open) #selectedChipValue{font-size:clamp(23px,5vw,32px)!important}
+.table .chip-picker-panel .chip-choice.selected{z-index:8!important;transform:translate(-50%,-50%) scale(1.12)!important}
+.table .chip-picker-panel .chip-close{position:absolute!important;left:84%!important;right:auto!important;top:10%!important;z-index:15!important;font-size:28px!important}
+.table .chip-picker-panel .picker-selected{display:none!important}
+.table #selectedChipReadout{display:block!important}
+.table #selectedChip{display:flex!important}
+.table .chip-picker.open~#selectedChip{display:none!important}
+@media(max-width:600px){
+ .table .chip-picker-panel{width:100vw!important;height:100vw!important;min-height:100vw!important;max-height:100vw!important;transform:translateY(41.5%)!important}
+ .table .chip-picker-panel .chip-choice{width:clamp(54px,11vw,68px)!important;height:clamp(54px,11vw,68px)!important}
+}
+</style>
+<style id="bj-ten-card-corner-fix">
+/* Keep the two-character 10 rank clear of the suit in narrow cards. */
+.card.ten .face span:nth-child(1),
+.card.ten .face span:nth-child(5){font-size:32px!important;letter-spacing:-2px;line-height:1;white-space:nowrap}
+.card.ten .face span:nth-child(2),
+.card.ten .face span:nth-child(6){font-size:25px!important;line-height:1}
+@media(max-width:520px){
+ .card.ten .face span:nth-child(1),
+ .card.ten .face span:nth-child(5){font-size:31px!important;letter-spacing:-2.5px}
+ .card.ten .face span:nth-child(2),
+ .card.ten .face span:nth-child(6){font-size:24px!important}
+}
+</style>
+
+<style id="bj-chip-picker-motion-centering">
+/* Stable 8-chip radial layout; close button is excluded from chip positioning */
+#chipPicker{display:none;position:absolute;inset:0;z-index:30;place-items:center;background:#0009;border-radius:24px;backdrop-filter:blur(3px);overflow:hidden}
+#chipPicker.open,#chipPicker.closing{display:grid!important}
+#chipPicker .chip-picker-panel{position:relative!important;width:min(320px,90vw)!important;height:300px!important;display:block!important;padding:0!important;left:auto!important;top:auto!important;transform:none;animation:bjPickerEnter .32s cubic-bezier(.2,.8,.2,1) both!important;transform-origin:50% 100%!important}
+#chipPicker .chip-choice{position:absolute!important;left:var(--chip-x)!important;top:var(--chip-y)!important;right:auto!important;bottom:auto!important;margin:0!important;transform:translate(-50%,-50%)!important;width:66px!important;height:66px!important}
+#chipPicker .chip-choice.selected{transform:translate(-50%,-50%) scale(1.1)!important}
+#chipPicker .chip-choice[data-value="5"]{--chip-x:15%;--chip-y:68%}
+#chipPicker .chip-choice[data-value="10"]{--chip-x:24%;--chip-y:43%}
+#chipPicker .chip-choice[data-value="25"]{--chip-x:39%;--chip-y:27%}
+#chipPicker .chip-choice[data-value="50"]{--chip-x:61%;--chip-y:27%}
+#chipPicker .chip-choice[data-value="100"]{--chip-x:76%;--chip-y:43%}
+#chipPicker .chip-choice[data-value="250"]{--chip-x:85%;--chip-y:68%}
+#chipPicker .chip-choice[data-value="500"]{--chip-x:68%;--chip-y:84%}
+#chipPicker .chip-choice[data-value="1000"]{--chip-x:32%;--chip-y:84%}
+#chipPicker .picker-selected{position:absolute;left:50%;top:56%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:5px;pointer-events:none;color:#fff}
+#chipPicker .chip-close{position:absolute;right:10px;top:8px;z-index:5}
+#chipPicker.closing .chip-picker-panel{animation:bjPickerExit .28s cubic-bezier(.4,0,.8,.3) both!important}
+@keyframes bjPickerEnter{from{opacity:0;transform:translateY(75px) scale(.94)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes bjPickerExit{from{opacity:1;transform:translateY(0) scale(1)!important}to{opacity:0;transform:translateY(110%) scale(.94)}}
+@media(prefers-reduced-motion:reduce){#chipPicker .chip-picker-panel{animation:none!important}}
+</style>
+
+<style id="mbot-rainbet-inspired-chip-picker">
+/* Compact half-dome chip selector inspired by the supplied reference */
+#chipPicker{
+ position:fixed!important;inset:0!important;z-index:100000!important;
+ display:none!important;align-items:flex-end!important;justify-content:center!important;
+ width:100vw!important;height:100dvh!important;max-height:100dvh!important;
+ padding:0!important;margin:0!important;transform:none!important;
+ background:rgba(0,0,0,.48)!important;backdrop-filter:blur(2px)!important;
+ border-radius:0!important;overflow:hidden!important;
+}
+#chipPicker.open{display:flex!important}
+#chipPicker .chip-picker-panel{
+ position:absolute!important;left:50%!important;right:auto!important;top:auto!important;
+ bottom:0!important;transform:translateX(-50%)!important;
+ width:min(100vw,680px)!important;height:min(58vh,470px)!important;
+ min-height:330px!important;max-height:470px!important;flex:none!important;
+ margin:0!important;padding:0!important;overflow:visible!important;
+ display:block!important;border:1px solid #777!important;
+ border-bottom:0!important;border-radius:52% 52% 0 0 / 34% 34% 0 0!important;
+ background:linear-gradient(180deg,#242629 0%,#17191c 58%,#101113 100%)!important;
+ box-shadow:0 -8px 32px #0009,inset 0 2px 0 #ffffff22!important;
+}
+#chipPicker .chip-picker-panel .chip-choice{
+ position:absolute!important;display:flex!important;left:50%!important;top:50%!important;
+ width:clamp(54px,14vw,72px)!important;height:clamp(54px,14vw,72px)!important;
+ min-width:0!important;max-width:none!important;margin:0!important;padding:4px!important;
+ transform:translate(-50%,-50%)!important;border:2px solid var(--chip-color)!important;
+ border-radius:50%!important;background:linear-gradient(145deg,#33383d,#111315)!important;
+ box-shadow:0 3px 10px #000b,inset 0 0 0 3px #ffffff22!important;
+ z-index:5!important;touch-action:manipulation!important;
+}
+#chipPicker .chip-picker-panel .chip-choice .chip-icon{width:84%!important;height:84%!important}
+#chipPicker .chip-picker-panel .chip-choice span{font-size:clamp(10px,2.8vw,14px)!important;margin-top:-5px!important}
+#chipPicker .chip-picker-panel .chip-choice.selected{
+ transform:translate(-50%,-50%) scale(1.12)!important;
+ box-shadow:0 0 0 2px #fff9,0 0 18px color-mix(in srgb,var(--chip-color) 80%,transparent)!important;
+}
+#chipPicker .chip-choice[data-value="5"]{left:15%!important;top:69%!important}
+#chipPicker .chip-choice[data-value="10"]{left:27%!important;top:48%!important}
+#chipPicker .chip-choice[data-value="25"]{left:40%!important;top:32%!important}
+#chipPicker .chip-choice[data-value="50"]{left:50%!important;top:25%!important}
+#chipPicker .chip-choice[data-value="100"]{left:60%!important;top:32%!important}
+#chipPicker .chip-choice[data-value="250"]{left:73%!important;top:48%!important}
+#chipPicker .chip-choice[data-value="500"]{left:85%!important;top:69%!important}
+#chipPicker .chip-choice[data-value="1000"]{left:50%!important;top:83%!important}
+#chipPicker .chip-choice[data-value="10000"]{left:50%!important;top:12%!important}
+#chipPicker .picker-selected{display:none!important}
+#chipPicker .chip-close{
+ position:absolute!important;right:8%!important;top:18%!important;z-index:20!important;
+ width:34px!important;height:34px!important;border-radius:50%!important;
+ background:#34383d!important;border:1px solid #ffffff55!important;
+ color:#fff!important;font-size:23px!important;line-height:1!important;
+}
+#selectedChip{
+ position:fixed!important;left:50%!important;right:auto!important;
+ top:auto!important;bottom:calc(env(safe-area-inset-bottom,0px) + 12px)!important;
+ transform:translateX(-50%)!important;
+ width:clamp(112px,24vw,142px)!important;height:clamp(112px,24vw,142px)!important;
+ z-index:100002!important;background:radial-gradient(circle,#292d31,#111315 72%)!important;
+ border:5px solid #51565b!important;box-shadow:0 0 0 7px #ffffff12,0 8px 24px #000b!important;
+}
+#selectedChip .chip-icon{width:78%!important;height:78%!important}
+#selectedChip b{font-size:clamp(22px,5vw,30px)!important;margin-top:-12px!important}
+#setup.board-controls{
+ position:fixed!important;left:50%!important;right:auto!important;
+ top:auto!important;bottom:calc(min(58vh,470px) + 12px)!important;
+ transform:translateX(-50%)!important;z-index:100001!important;
+ width:min(290px,88vw)!important;max-width:88vw!important;
+ display:flex!important;align-items:center!important;justify-content:center!important;
+ gap:8px!important;margin:0!important;padding:0!important;
+}
+#setup.board-controls .btn{height:48px!important;min-height:48px!important;max-height:48px!important;
+ border-radius:999px!important;padding:0 15px!important;font-size:12px!important}
+#setup #deal{flex:1 1 auto!important;min-width:130px!important;
+ background:linear-gradient(180deg,#f2f2f2,#bfc1c4)!important;color:#17191c!important;
+ border:2px solid #fff!important;box-shadow:0 0 0 3px #777!important;
+ font-size:15px!important;font-weight:950!important}
+#setup #undoBet,#setup #clearBet{flex:0 0 auto!important;min-width:54px!important;
+ background:#25282c!important;color:#eee!important;border:1px solid #ffffff55!important}
+#selectedChipReadout{display:none!important}
+@media(max-height:650px){
+ #chipPicker .chip-picker-panel{height:54vh!important;min-height:280px!important}
+ #setup.board-controls{bottom:calc(54vh + 8px)!important}
+ #selectedChip{width:100px!important;height:100px!important}
+}
+</style>
+
+<style id="mbot-chip-picker-layout-fix-v2">
+/* Final override: compact bottom dome with a single evenly spaced chip arc. */
+body #chipPicker{
+ position:fixed!important;inset:0!important;z-index:100000!important;
+ display:none!important;align-items:flex-end!important;justify-content:center!important;
+ width:100vw!important;height:100vh!important;height:100dvh!important;
+ margin:0!important;padding:0!important;transform:none!important;
+ overflow:hidden!important;border-radius:0!important;
+ background:rgba(0,0,0,.64)!important;
+ -webkit-backdrop-filter:blur(5px)!important;backdrop-filter:blur(5px)!important;
+}
+body #chipPicker.open{display:flex!important}
+body #chipPicker .chip-picker-panel{
+ position:absolute!important;left:50%!important;right:auto!important;
+ top:auto!important;bottom:0!important;transform:translateX(-50%)!important;
+ width:min(100vw,620px)!important;height:clamp(270px,36vh,330px)!important;
+ min-height:270px!important;max-height:330px!important;
+ display:block!important;overflow:visible!important;
+ margin:0!important;padding:0!important;
+ border:1px solid #73777d!important;border-bottom:0!important;
+ border-radius:50% 50% 0 0 / 36% 36% 0 0!important;
+ background:linear-gradient(180deg,#22262b 0%,#171a1e 65%,#101215 100%)!important;
+ box-shadow:0 -7px 30px #000b,inset 0 2px 0 #ffffff20!important;
+}
+body #chipPicker .chip-picker-panel .chip-choice{
+ position:absolute!important;display:flex!important;
+ left:50%!important;top:50%!important;right:auto!important;bottom:auto!important;
+ width:clamp(42px,11.2vw,58px)!important;height:clamp(42px,11.2vw,58px)!important;
+ min-width:0!important;max-width:none!important;min-height:0!important;max-height:none!important;
+ margin:0!important;padding:3px!important;box-sizing:border-box!important;
+ transform:translate(-50%,-50%)!important;
+ border:2px solid var(--chip-color)!important;border-radius:50%!important;
+ background:linear-gradient(145deg,#343a40,#111417)!important;
+ box-shadow:0 3px 9px #000c,inset 0 0 0 2px #ffffff20!important;
+ z-index:5!important;touch-action:manipulation!important;
+}
+body #chipPicker .chip-picker-panel .chip-choice .chip-icon{
+ width:82%!important;height:82%!important;flex:none!important
+}
+body #chipPicker .chip-picker-panel .chip-choice span{
+ font-size:clamp(9px,2.5vw,12px)!important;line-height:1!important;
+ margin-top:-5px!important;white-space:nowrap!important
+}
+body #chipPicker .chip-picker-panel .chip-choice.selected{
+ transform:translate(-50%,-50%) scale(1.08)!important;
+ z-index:8!important;box-shadow:0 0 0 2px #fff9,0 0 15px var(--chip-color)!important
+}
+/* Left-to-right denominations, all kept inside the dome. */
+body #chipPicker .chip-choice[data-value="5"]{left:9%!important;top:57%!important}
+body #chipPicker .chip-choice[data-value="10"]{left:19%!important;top:39%!important}
+body #chipPicker .chip-choice[data-value="25"]{left:29%!important;top:25%!important}
+body #chipPicker .chip-choice[data-value="50"]{left:40%!important;top:17%!important}
+body #chipPicker .chip-choice[data-value="100"]{left:50%!important;top:14%!important}
+body #chipPicker .chip-choice[data-value="250"]{left:60%!important;top:17%!important}
+body #chipPicker .chip-choice[data-value="500"]{left:71%!important;top:25%!important}
+body #chipPicker .chip-choice[data-value="1000"]{left:81%!important;top:39%!important}
+body #chipPicker .chip-choice[data-value="10000"]{left:91%!important;top:57%!important}
+body #chipPicker .picker-selected{display:none!important}
+body #chipPicker .chip-close{
+ position:absolute!important;right:7%!important;top:34%!important;
+ width:30px!important;height:30px!important;z-index:20!important;
+ border:1px solid #ffffff55!important;border-radius:50%!important;
+ background:#34383d!important;color:#fff!important;font-size:21px!important;
+}
+body .table:has(#chipPicker.open) #selectedChip{
+ display:flex!important;position:fixed!important;
+ left:50%!important;right:auto!important;top:auto!important;
+ bottom:calc(env(safe-area-inset-bottom,0px) + 14px)!important;
+ transform:translateX(-50%)!important;
+ width:clamp(104px,27vw,124px)!important;height:clamp(104px,27vw,124px)!important;
+ z-index:100002!important;border:5px solid #f07824!important;
+ border-radius:50%!important;
+ background:radial-gradient(circle,#272b2f 0%,#101215 72%)!important;
+ box-shadow:0 0 0 5px #f0782422,0 0 22px #f0782477!important;
+}
+body .table:has(#chipPicker.open) #selectedChip .chip-icon{
+ width:76%!important;height:76%!important
+}
+body .table:has(#chipPicker.open) #selectedChip b{
+ font-size:clamp(20px,5vw,27px)!important;margin-top:-10px!important
+}
+body .table #setup.board-controls{
+ position:fixed!important;left:50%!important;right:auto!important;
+ top:auto!important;bottom:calc(clamp(270px,36vh,330px) + 10px)!important;
+ transform:translateX(-50%)!important;z-index:100001!important;
+ width:min(290px,88vw)!important;max-width:88vw!important;
+ display:flex!important;justify-content:center!important;align-items:center!important;
+ gap:8px!important;margin:0!important;padding:0!important
+}
+body .table #setup.board-controls .btn{
+ height:46px!important;min-height:46px!important;max-height:46px!important;
+ border-radius:999px!important;padding:0 14px!important;font-size:12px!important
+}
+body .table #setup #deal{
+ flex:1 1 auto!important;min-width:132px!important;
+ color:#151719!important;background:linear-gradient(180deg,#f4f4f4,#bfc2c6)!important;
+ border:2px solid #fff!important;box-shadow:0 0 0 3px #74787d!important;
+ font-size:15px!important;font-weight:950!important
+}
+body .table #setup #undoBet,body .table #setup #clearBet{
+ flex:0 0 auto!important;min-width:52px!important;
+ color:#eee!important;background:#24282d!important;border:1px solid #ffffff55!important
+}
+body #selectedChipReadout{display:none!important}
+@media(max-height:650px){
+ body #chipPicker .chip-picker-panel{height:270px!important;min-height:270px!important}
+ body .table #setup.board-controls{bottom:280px!important}
+ body .table:has(#chipPicker.open) #selectedChip{width:92px!important;height:92px!important}
+}
+</style>
+
+<style id="mbot-blackjack-rainbet-chip-arc">
+/* Full-screen dim layer; keep the dealer table and deal controls visible behind it. */
+body #chipPicker{
+ position:fixed!important;inset:0!important;z-index:100000!important;
+ display:none!important;align-items:flex-end!important;justify-content:center!important;
+ width:100vw!important;height:100vh!important;height:100dvh!important;
+ margin:0!important;padding:0!important;overflow:hidden!important;
+ border-radius:0!important;background:rgba(0,0,0,.58)!important;
+ -webkit-backdrop-filter:blur(3px)!important;backdrop-filter:blur(3px)!important;
+}
+body #chipPicker.open{display:flex!important}
+body #chipPicker .chip-picker-panel{
+ position:absolute!important;left:50%!important;right:auto!important;top:auto!important;
+ bottom:0!important;transform:translateX(-50%)!important;
+ width:min(100vw,700px)!important;height:clamp(285px,39vh,360px)!important;
+ min-height:285px!important;max-height:360px!important;
+ display:block!important;overflow:visible!important;margin:0!important;padding:0!important;
+ border:1px solid rgba(190,196,207,.72)!important;border-bottom:0!important;
+ border-radius:50% 50% 0 0 / 30% 30% 0 0!important;
+ background:linear-gradient(180deg,#22252b 0%,#191c21 58%,#111317 100%)!important;
+ box-shadow:0 -8px 34px #000b,inset 0 2px 0 #ffffff20!important;
+}
+body #chipPicker .chip-picker-panel .chip-choice{
+ position:absolute!important;display:flex!important;left:50%!important;top:50%!important;
+ right:auto!important;bottom:auto!important;width:clamp(48px,12vw,66px)!important;
+ height:clamp(48px,12vw,66px)!important;min-width:0!important;max-width:none!important;
+ min-height:0!important;max-height:none!important;margin:0!important;padding:3px!important;
+ box-sizing:border-box!important;transform:translate(-50%,-50%)!important;
+ border:2px solid var(--chip-color)!important;border-radius:50%!important;
+ background:linear-gradient(145deg,#3a3e45,#111419)!important;
+ box-shadow:0 3px 10px #000c,inset 0 0 0 3px #ffffff28!important;
+ z-index:5!important;touch-action:manipulation!important;
+}
+body #chipPicker .chip-picker-panel .chip-choice .chip-icon{width:84%!important;height:84%!important}
+body #chipPicker .chip-picker-panel .chip-choice span{
+ font-size:clamp(10px,2.7vw,14px)!important;line-height:1!important;
+ margin-top:-5px!important;white-space:nowrap!important
+}
+body #chipPicker .chip-picker-panel .chip-choice.selected{
+ transform:translate(-50%,-50%) scale(1.08)!important;z-index:8!important;
+ box-shadow:0 0 0 2px #fff9,0 0 18px var(--chip-color)!important
+}
+/* Eight chips follow a wide upward-curving arc, ordered left to right. */
+body #chipPicker .chip-choice[data-value="5"]{left:9%!important;top:66%!important}
+body #chipPicker .chip-choice[data-value="10"]{left:20%!important;top:45%!important}
+body #chipPicker .chip-choice[data-value="25"]{left:32%!important;top:28%!important}
+body #chipPicker .chip-choice[data-value="50"]{left:42%!important;top:19%!important}
+body #chipPicker .chip-choice[data-value="100"]{left:58%!important;top:19%!important}
+body #chipPicker .chip-choice[data-value="250"]{left:68%!important;top:28%!important}
+body #chipPicker .chip-choice[data-value="500"]{left:80%!important;top:45%!important}
+body #chipPicker .chip-choice[data-value="1000"]{left:91%!important;top:66%!important}
+body #chipPicker .picker-selected{display:none!important}
+body #chipPicker .chip-close{
+ position:absolute!important;right:7%!important;top:10%!important;z-index:20!important;
+ width:30px!important;height:30px!important;border-radius:50%!important;
+ border:1px solid #ffffff55!important;background:#34383d!important;color:#fff!important;
+ font-size:21px!important;line-height:1!important
+}
+/* Selected chip is the large center anchor beneath the arc. */
+body .table:has(#chipPicker.open) #selectedChip{
+ display:flex!important;position:fixed!important;left:50%!important;right:auto!important;
+ top:auto!important;bottom:calc(env(safe-area-inset-bottom,0px) + 17px)!important;
+ transform:translateX(-50%)!important;width:clamp(112px,27vw,142px)!important;
+ height:clamp(112px,27vw,142px)!important;z-index:100002!important;
+ border:5px solid #59616d!important;border-radius:50%!important;
+ background:radial-gradient(circle,#30343b 0%,#111419 72%)!important;
+ box-shadow:0 0 0 6px #ffffff12,0 8px 28px #000c!important
+}
+body .table:has(#chipPicker.open) #selectedChip .chip-icon{width:78%!important;height:78%!important}
+body .table:has(#chipPicker.open) #selectedChip b{
+ font-size:clamp(23px,5.6vw,32px)!important;margin-top:-12px!important
+}
+/* DEAL stays directly above the arc; UNDO and CLEAR remain available at its sides. */
+body .table #setup.board-controls{
+ position:fixed!important;left:50%!important;right:auto!important;top:auto!important;
+ bottom:calc(clamp(285px,39vh,360px) + 12px)!important;
+ transform:translateX(-50%)!important;z-index:100001!important;
+ width:min(360px,94vw)!important;max-width:94vw!important;
+ display:flex!important;align-items:center!important;justify-content:center!important;
+ gap:8px!important;margin:0!important;padding:0!important
+}
+body .table #setup.board-controls .btn{
+ height:46px!important;min-height:46px!important;max-height:46px!important;
+ border-radius:999px!important;padding:0 12px!important;font-size:11px!important
+}
+body .table #setup #deal{
+ flex:1 1 auto!important;min-width:140px!important;
+ color:#f8f8fa!important;background:linear-gradient(180deg,#4b4f58,#1b1e24)!important;
+ border:2px solid #e4e6eb!important;box-shadow:0 0 0 3px #747984!important;
+ font-size:15px!important;font-weight:950!important
+}
+body .table #setup #undoBet,body .table #setup #clearBet{
+ flex:0 0 auto!important;min-width:58px!important;
+ color:#eee!important;background:#282c32!important;border:1px solid #ffffff55!important
+}
+body #selectedChipReadout{display:none!important}
+@media(max-height:680px){
+ body #chipPicker .chip-picker-panel{height:300px!important;min-height:270px!important}
+ body .table #setup.board-controls{bottom:312px!important}
+ body .table:has(#chipPicker.open) #selectedChip{width:100px!important;height:100px!important}
+}
+</style>
+
+<style id="mbot-blackjack-chip-picker-final-geometry">
+/* Centered bottom selector: true upper semicircle + a rectangular lower extension. */
+body #chipPicker{
+ position:fixed!important;inset:0!important;z-index:100000!important;
+ display:none!important;align-items:flex-end!important;justify-content:center!important;
+ width:100vw!important;height:100vh!important;height:100dvh!important;
+ margin:0!important;padding:0!important;overflow:hidden!important;
+ border:0!important;border-radius:0!important;transform:none!important;
+ background:rgba(0,0,0,.58)!important;
+ -webkit-backdrop-filter:blur(3px)!important;backdrop-filter:blur(3px)!important;
+}
+body #chipPicker.open{display:flex!important}
+body #chipPicker .chip-picker-panel{
+ position:absolute!important;left:50%!important;right:auto!important;
+ top:auto!important;bottom:0!important;
+ width:min(100vw,460px)!important;
+ height:calc(min(50vw,230px) + 112px)!important;
+ min-height:0!important;max-height:none!important;
+ margin:0!important;padding:0!important;overflow:visible!important;
+ display:block!important;flex:none!important;
+ transform:translateX(-50%)!important;
+ animation:none!important;transition:none!important;
+ border:1.5px solid #8b929d!important;border-bottom:0!important;
+ /* Upper arc radius is exactly half the panel diameter; lower 112px is rectangular. */
+ border-radius:50% 50% 0 0 / min(50vw,230px) min(50vw,230px) 0 0!important;
+ background:linear-gradient(180deg,#292d34 0%,#20242a 55%,#15181d 100%)!important;
+ box-shadow:0 -8px 30px #000b,inset 0 2px 0 #ffffff20!important;
+}
+body #chipPicker .chip-picker-panel .chip-choice{
+ position:absolute!important;display:flex!important;
+ left:50%!important;top:50%!important;right:auto!important;bottom:auto!important;
+ width:clamp(44px,11.5vw,60px)!important;height:clamp(44px,11.5vw,60px)!important;
+ min-width:0!important;max-width:none!important;min-height:0!important;max-height:none!important;
+ margin:0!important;padding:3px!important;box-sizing:border-box!important;
+ transform:translate(-50%,-50%)!important;
+ border:2px solid var(--chip-color)!important;border-radius:50%!important;
+ background:linear-gradient(145deg,#383d45,#101318)!important;
+ box-shadow:0 3px 10px #000c,inset 0 0 0 3px #ffffff28!important;
+ z-index:5!important;touch-action:manipulation!important;
+}
+body #chipPicker .chip-picker-panel .chip-choice .chip-icon{width:82%!important;height:82%!important}
+body #chipPicker .chip-picker-panel .chip-choice span{
+ font-size:clamp(9px,2.5vw,12px)!important;line-height:1!important;
+ margin-top:-5px!important;white-space:nowrap!important
+}
+body #chipPicker .chip-picker-panel .chip-choice.selected{
+ transform:translate(-50%,-50%) scale(1.08)!important;z-index:8!important;
+ box-shadow:0 0 0 2px #fff9,0 0 16px var(--chip-color)!important
+}
+/* Arc order: 5, 10, 25, 50, 100, 250, 500, 1K. */
+body #chipPicker .chip-choice[data-value="5"]{left:9%!important;top:65%!important}
+body #chipPicker .chip-choice[data-value="10"]{left:20%!important;top:44%!important}
+body #chipPicker .chip-choice[data-value="25"]{left:32%!important;top:27%!important}
+body #chipPicker .chip-choice[data-value="50"]{left:42%!important;top:18%!important}
+body #chipPicker .chip-choice[data-value="100"]{left:58%!important;top:18%!important}
+body #chipPicker .chip-choice[data-value="250"]{left:68%!important;top:27%!important}
+body #chipPicker .chip-choice[data-value="500"]{left:80%!important;top:44%!important}
+body #chipPicker .chip-choice[data-value="1000"]{left:91%!important;top:65%!important}
+body #chipPicker .picker-selected{display:none!important}
+body #chipPicker .chip-close{
+ position:absolute!important;right:7%!important;top:calc(min(50vw,230px) + 5px)!important;
+ z-index:20!important;width:28px!important;height:28px!important;
+ border:1px solid #ffffff55!important;border-radius:50%!important;
+ background:#34383d!important;color:#fff!important;font-size:20px!important;line-height:1!important
+}
+/* Active denomination sits in the rectangular extension, centered below the arc. */
+body .table:has(#chipPicker.open) #selectedChip{
+ display:flex!important;position:fixed!important;left:50%!important;right:auto!important;
+ top:auto!important;bottom:calc(env(safe-area-inset-bottom,0px) + 10px)!important;
+ transform:translateX(-50%)!important;width:clamp(88px,22vw,108px)!important;
+ height:clamp(88px,22vw,108px)!important;z-index:100002!important;
+ border:4px solid #68717d!important;border-radius:50%!important;
+ background:radial-gradient(circle,#30343b 0%,#111419 72%)!important;
+ box-shadow:0 0 0 5px #ffffff12,0 8px 24px #000c!important
+}
+body .table:has(#chipPicker.open) #selectedChip .chip-icon{width:76%!important;height:76%!important}
+body .table:has(#chipPicker.open) #selectedChip b{
+ font-size:clamp(20px,5vw,26px)!important;margin-top:-9px!important
+}
+/* No sideways entrance: selector is already anchored at bottom center. */
+body #chipPicker,body #chipPicker .chip-picker-panel{animation:none!important;transition:none!important}
+body .table #setup.board-controls{
+ position:fixed!important;left:50%!important;right:auto!important;top:auto!important;
+ bottom:calc(min(50vw,230px) + 124px)!important;
+ transform:translateX(-50%)!important;z-index:100001!important;
+ width:min(350px,94vw)!important;max-width:94vw!important;
+ display:flex!important;align-items:center!important;justify-content:center!important;
+ gap:8px!important;margin:0!important;padding:0!important
+}
+body .table #setup.board-controls .btn{
+ height:44px!important;min-height:44px!important;max-height:44px!important;
+ border-radius:999px!important;padding:0 11px!important;font-size:11px!important
+}
+body .table #setup #deal{
+ flex:1 1 auto!important;min-width:130px!important;
+ color:#f8f8fa!important;background:linear-gradient(180deg,#4b4f58,#1b1e24)!important;
+ border:2px solid #e4e6eb!important;box-shadow:0 0 0 3px #747984!important;
+ font-size:15px!important;font-weight:950!important
+}
+body .table #setup #undoBet,body .table #setup #clearBet{
+ flex:0 0 auto!important;min-width:55px!important;
+ color:#eee!important;background:#282c32!important;border:1px solid #ffffff55!important
+}
+body #selectedChipReadout{display:none!important}
+</style>
+
+<style id="mbot-blackjack-chip-arc-spacing-symmetry">
+/* Final geometry: inset chips follow the circular rim with equal left/right spacing. */
+body #chipPicker{
+ position:fixed!important;inset:0!important;z-index:100000!important;
+ display:none!important;align-items:flex-end!important;justify-content:center!important;
+ width:100vw!important;height:100vh!important;height:100dvh!important;
+ margin:0!important;padding:0!important;overflow:hidden!important;
+ border:0!important;border-radius:0!important;transform:none!important;
+ background:rgba(0,0,0,.58)!important;
+ -webkit-backdrop-filter:blur(3px)!important;backdrop-filter:blur(3px)!important;
+}
+body #chipPicker.open{display:flex!important}
+body #chipPicker .chip-picker-panel{
+ --picker-diameter:min(calc(100vw - 24px),460px);
+ --picker-radius:min(calc((100vw - 24px)/2),230px);
+ position:absolute!important;left:50%!important;right:auto!important;
+ top:auto!important;bottom:calc(env(safe-area-inset-bottom,0px) + 68px)!important;
+ width:var(--picker-diameter)!important;
+ height:calc(var(--picker-radius) + 132px)!important;
+ min-height:0!important;max-height:none!important;
+ margin:0!important;padding:0!important;overflow:visible!important;
+ display:block!important;flex:none!important;
+ transform:translateX(-50%)!important;
+ animation:none!important;transition:none!important;
+ border:1.5px solid #8b929d!important;border-bottom:0!important;
+ border-radius:50% 50% 0 0 / var(--picker-radius) var(--picker-radius) 0 0!important;
+ background:linear-gradient(180deg,#292d34 0%,#20242a 55%,#15181d 100%)!important;
+ box-shadow:0 -8px 30px #000b,inset 0 2px 0 #ffffff20!important;
+}
+body #chipPicker .chip-picker-panel .chip-choice{
+ position:absolute!important;display:flex!important;
+ left:50%!important;top:50%!important;right:auto!important;bottom:auto!important;
+ width:clamp(46px,13vw,54px)!important;height:clamp(46px,13vw,54px)!important;
+ min-width:0!important;max-width:none!important;min-height:0!important;max-height:none!important;
+ margin:0!important;padding:3px!important;box-sizing:border-box!important;
+ transform:translate(-50%,-50%)!important;
+ border:2px solid var(--chip-color)!important;border-radius:50%!important;
+ background:linear-gradient(145deg,#383d45,#101318)!important;
+ box-shadow:0 3px 10px #000c,inset 0 0 0 3px #ffffff28!important;
+ z-index:5!important;touch-action:manipulation!important;
+}
+body #chipPicker .chip-picker-panel .chip-choice .chip-icon{width:82%!important;height:82%!important}
+body #chipPicker .chip-picker-panel .chip-choice span{
+ font-size:clamp(9px,2.5vw,12px)!important;line-height:1!important;
+ margin-top:-5px!important;white-space:nowrap!important
+}
+body #chipPicker .chip-picker-panel .chip-choice.selected{
+ transform:translate(-50%,-50%) scale(1.06)!important;z-index:8!important;
+ box-shadow:0 0 0 2px #fff9,0 0 16px var(--chip-color)!important
+}
+/* Eight points on one inset semicircular radius, mirrored around x=50%. */
+body #chipPicker .chip-choice[data-value="5"]{left:11%!important;top:48%!important}
+body #chipPicker .chip-choice[data-value="10"]{left:17%!important;top:31%!important}
+body #chipPicker .chip-choice[data-value="25"]{left:28%!important;top:19%!important}
+body #chipPicker .chip-choice[data-value="50"]{left:42%!important;top:12%!important}
+body #chipPicker .chip-choice[data-value="100"]{left:58%!important;top:12%!important}
+body #chipPicker .chip-choice[data-value="250"]{left:72%!important;top:19%!important}
+body #chipPicker .chip-choice[data-value="500"]{left:83%!important;top:31%!important}
+body #chipPicker .chip-choice[data-value="1000"]{left:89%!important;top:48%!important}
+body #chipPicker .picker-selected{display:none!important}
+body #chipPicker .chip-close{
+ position:absolute!important;right:10px!important;top:calc(var(--picker-radius) + 5px)!important;
+ z-index:20!important;width:28px!important;height:28px!important;
+ border:1px solid #ffffff55!important;border-radius:50%!important;
+ background:#34383d!important;color:#fff!important;font-size:20px!important;line-height:1!important
+}
+/* The active chip sits at the center of the rectangular extension below the arc. */
+body .table:has(#chipPicker.open) #selectedChip{
+ display:flex!important;position:fixed!important;left:50%!important;right:auto!important;
+ top:auto!important;bottom:calc(env(safe-area-inset-bottom,0px) + 68px + 66px)!important;
+ transform:translateX(-50%)!important;width:clamp(94px,25vw,112px)!important;
+ height:clamp(94px,25vw,112px)!important;z-index:100002!important;
+ border:4px solid #68717d!important;border-radius:50%!important;
+ background:radial-gradient(circle,#30343b 0%,#111419 72%)!important;
+ box-shadow:0 0 0 5px #ffffff12,0 8px 24px #000c!important
+}
+body .table:has(#chipPicker.open) #selectedChip .chip-icon{width:76%!important;height:76%!important}
+body .table:has(#chipPicker.open) #selectedChip b{
+ font-size:clamp(22px,5.5vw,29px)!important;margin-top:-10px!important
+}
+/* Deal controls stay above the semicircle; no sideways entrance animation. */
+body .table #setup.board-controls{
+ position:fixed!important;left:50%!important;right:auto!important;top:auto!important;
+ bottom:calc(env(safe-area-inset-bottom,0px) + min(calc((100vw - 24px)/2),230px) + 212px)!important;
+ transform:translateX(-50%)!important;z-index:100001!important;
+ width:min(350px,94vw)!important;max-width:94vw!important;
+ display:flex!important;align-items:center!important;justify-content:center!important;
+ gap:8px!important;margin:0!important;padding:0!important
+}
+body .table #setup.board-controls .btn{
+ height:44px!important;min-height:44px!important;max-height:44px!important;
+ border-radius:999px!important;padding:0 11px!important;font-size:11px!important
+}
+body .table #setup #deal{
+ flex:1 1 auto!important;min-width:130px!important;
+ color:#f8f8fa!important;background:linear-gradient(180deg,#4b4f58,#1b1e24)!important;
+ border:2px solid #e4e6eb!important;box-shadow:0 0 0 3px #747984!important;
+ font-size:15px!important;font-weight:950!important
+}
+body .table #setup #undoBet,body .table #setup #clearBet{
+ flex:0 0 auto!important;min-width:55px!important;
+ color:#eee!important;background:#282c32!important;border:1px solid #ffffff55!important
+}
+body #selectedChipReadout{display:none!important}
+body #chipPicker,body #chipPicker .chip-picker-panel{animation:none!important;transition:none!important}
+</style>
+
+<style id="mbot-blackjack-fix-hidden-controls-fixed-height">
+/* Never let forced flex layouts override the HTML hidden state. */
+body .table #setup[hidden],
+body .table #again[hidden],
+body .table #actions[hidden],
+body .table #chipPicker[hidden],
+body .table .win-banner[hidden],
+body .table .hand[hidden]{display:none!important}
+
+/* Keep setup controls and in-round action controls in separate layout layers. */
+body .table #setup.board-controls{
+ position:fixed!important;left:50%!important;right:auto!important;
+ top:auto!important;bottom:calc(env(safe-area-inset-bottom,0px) + 360px)!important;
+ transform:translateX(-50%)!important;z-index:100001!important;
+ width:min(350px,94vw)!important;max-width:94vw!important;
+ display:flex!important;align-items:center!important;justify-content:center!important;
+ gap:8px!important;margin:0!important;padding:0!important
+}
+body .table #actions.table-actions{
+ position:absolute!important;left:10px!important;right:10px!important;
+ top:auto!important;bottom:clamp(104px,15vh,140px)!important;
+ transform:none!important;z-index:20!important;
+ width:auto!important;max-width:none!important;
+ display:flex!important;box-sizing:border-box!important;
+ flex-direction:row!important;align-items:stretch!important;
+ justify-content:space-between!important;gap:7px!important;
+}
+body .table #actions.table-actions[hidden]{display:none!important}
+
+/* The selected denomination is a fixed-size anchor; changing chip value never changes its size or table height. */
+body .table #selectedChip{
+ width:92px!important;height:92px!important;min-width:92px!important;min-height:92px!important;
+ max-width:92px!important;max-height:92px!important;flex:0 0 92px!important;
+ box-sizing:border-box!important;
+}
+body .table #selectedChip .chip-icon{width:62px!important;height:62px!important}
+body .table #selectedChip b{font-size:13px!important;line-height:1!important}
+body .table #selectedChip[hidden]{display:none!important}
+
+/* The picker is an overlay only; it must not contribute to table flow or alter table dimensions. */
+body .table #chipPicker{position:fixed!important;inset:0!important}
+body .table #chipPicker .chip-picker-panel{position:absolute!important}
+body .table{box-sizing:border-box!important}
+@media(max-width:600px){
+ body .table #actions.table-actions{
+  left:8px!important;right:8px!important;bottom:clamp(104px,15vh,140px)!important;
+  top:auto!important;width:auto!important;gap:6px!important
+ }
+ body .table #setup.board-controls{
+  bottom:calc(env(safe-area-inset-bottom,0px) + 350px)!important;
+  width:min(350px,94vw)!important
+ }
+}
+</style>
+
+<style id="mbot-blackjack-selected-chip-centered-larger-v2">
+/* Raise the setup row clear of the chip arc. */
+body .table:has(#chipPicker.open) #setup.board-controls{
+ bottom:calc(env(safe-area-inset-bottom,0px) + 420px)!important;
+ z-index:100003!important;
+}
+@media(max-width:600px){
+ body .table:has(#chipPicker.open) #setup.board-controls{
+  bottom:calc(env(safe-area-inset-bottom,0px) + 420px)!important;
+ }
+}
+/* Center the selected chip on the semicircle's vertical centerline and enlarge it. */
+body .table:has(#chipPicker.open) #selectedChip{
+ position:fixed!important;left:50%!important;right:auto!important;
+ top:auto!important;
+ bottom:calc(env(safe-area-inset-bottom,0px) + 138px)!important;
+ width:124px!important;height:124px!important;
+ min-width:124px!important;min-height:124px!important;
+ max-width:124px!important;max-height:124px!important;
+ flex:0 0 124px!important;
+ transform:translateX(-50%)!important;
+ display:flex!important;align-items:center!important;justify-content:center!important;
+ z-index:100002!important;box-sizing:border-box!important;
+}
+body .table:has(#chipPicker.open) #selectedChip .chip-icon{
+ width:84px!important;height:84px!important;max-width:84px!important;max-height:84px!important;
+}
+body .table:has(#chipPicker.open) #selectedChip b{
+ font-size:29px!important;line-height:1!important;margin-top:-12px!important;
+}
+</style>
+
+<style id="mbot-action-panel-constant-height-centered-single-button-v3">
+/* Keep the action background exactly the same height in full and single-action states. */
+body .table #actions.table-actions.choosing{
+ box-sizing:border-box!important;
+ height:74px!important;min-height:74px!important;max-height:74px!important;
+ padding:8px 10px!important;
+ display:flex!important;align-items:center!important;justify-content:center!important;
+ overflow:visible!important;
+}
+/* The selected action is centered within the fixed panel, not aligned to the side buttons. */
+body .table #actions.table-actions.choosing .btn.chosen-action{
+ position:absolute!important;
+ left:50%!important;top:50%!important;right:auto!important;bottom:auto!important;
+ width:min(58%,230px)!important;
+ height:56px!important;min-height:56px!important;max-height:56px!important;
+ margin:0!important;padding:0 10px!important;
+ transform:translate(-50%,-50%)!important;
+ display:flex!important;align-items:center!important;justify-content:center!important;
+ z-index:5!important;
+}
+/* Hidden alternatives must not reserve layout space or affect the panel dimensions. */
+body .table #actions.table-actions.choosing .btn.other-action{
+ display:none!important;visibility:hidden!important;pointer-events:none!important;
+}
+body .table #actions.table-actions.choosing .turn-timer{display:none!important}
+</style>
+
+<style id="mbot-bj-selected-chip-move-above-bet-zone">
+/* Normal table state: move the active-chip control above BET SPACE, never over its yellow base. */
+body .table:not(:has(#chipPicker.open)) #selectedChip{
+ position:absolute!important;
+ left:50%!important;right:auto!important;
+ top:76%!important;bottom:auto!important;
+ transform:translate(-50%,-50%)!important;
+ width:92px!important;height:92px!important;
+ min-width:92px!important;min-height:92px!important;
+ max-width:92px!important;max-height:92px!important;
+ border-radius:50%!important;
+ background:radial-gradient(circle,#30343b 0%,#111419 72%)!important;
+ z-index:9!important;
+ margin:0!important;box-sizing:border-box!important;
+}
+body .table:not(:has(#chipPicker.open)) #selectedChip .chip-icon{
+ width:62px!important;height:62px!important
+}
+body .table:not(:has(#chipPicker.open)) #selectedChip b{
+ font-size:13px!important;line-height:1!important
+}
+</style>
+
+<style id="mbot-bj-bet-space-and-action-alignment-correction">
+/* Move the yellow BET SPACE target upward; keep the selected chip in its own lower position. */
+body .table #betZone{
+ top:62%!important;
+}
+/* Preserve the existing four-action panel and button dimensions exactly. */
+body .table #actions.table-actions:not(.choosing){
+ box-sizing:border-box!important;
+}
+/* Side actions sit on the lower edge of the panel rather than sticking to its top. */
+body .table #actions.table-actions:not(.choosing) .action-double,
+body .table #actions.table-actions:not(.choosing) .action-split{
+ align-self:flex-end!important;
+ margin-top:auto!important;
+}
+/* Do not move or resize the selected denomination control. */
+body .table:not(:has(#chipPicker.open)) #selectedChip{
+ position:absolute!important;
+ left:50%!important;right:auto!important;
+ top:86%!important;bottom:auto!important;
+ transform:translate(-50%,-50%)!important;
+ width:92px!important;height:92px!important;
+ min-width:92px!important;min-height:92px!important;
+ max-width:92px!important;max-height:92px!important;
+ margin:0!important;box-sizing:border-box!important;
+}
+</style>
+
+<style id="mbot-bj-picker-controls-clearance-v2">
+/* Keep UNDO / DEAL / CLEAR completely above the chip arc. */
+body .table:has(#chipPicker.open) #setup.board-controls{
+ position:fixed!important;
+ left:50%!important;right:auto!important;top:auto!important;
+ bottom:calc(env(safe-area-inset-bottom,0px) + 500px)!important;
+ transform:translateX(-50%)!important;
+ z-index:100003!important;
+ margin:0!important;
+}
+@media(max-height:680px){
+ body .table:has(#chipPicker.open) #setup.board-controls{
+  bottom:calc(env(safe-area-inset-bottom,0px) + 470px)!important;
+ }
+}
+</style>
+
+<style id="mbot-chip-picker-vertical-motion-centering-fix">
+/* Keep the overlay centered and animate only the panel vertically. */
+body #chipPicker.open,
+body #chipPicker.closing{
+ display:flex!important;
+ align-items:flex-end!important;
+ justify-content:center!important;
+}
+body #chipPicker .chip-picker-panel{
+ left:50%!important;
+ right:auto!important;
+ transform:translateX(-50%)!important;
+ transform-origin:50% 100%!important;
+ animation:mbotChipPickerRise .34s cubic-bezier(.18,.82,.22,1) both!important;
+ will-change:transform,opacity;
+}
+body #chipPicker.closing .chip-picker-panel{
+ animation:mbotChipPickerFall .26s cubic-bezier(.4,0,.8,.3) both!important;
+}
+@keyframes mbotChipPickerRise{
+ from{opacity:0;transform:translate(-50%,64px) scale(.97)}
+ to{opacity:1;transform:translate(-50%,0) scale(1)}
+}
+@keyframes mbotChipPickerFall{
+ from{opacity:1;transform:translate(-50%,0) scale(1)}
+ to{opacity:0;transform:translate(-50%,54px) scale(.98)}
+}
+@media(prefers-reduced-motion:reduce){
+ body #chipPicker .chip-picker-panel,
+ body #chipPicker.closing .chip-picker-panel{animation:none!important}
+}
+</style>
+
+<style id="mbot-bj-single-action-reuse-four-button-ui-v4">
+/* Reuse the four-action panel geometry; never shrink the background in one-action mode. */
+body .table #actions.table-actions.choosing{
+ box-sizing:border-box!important;
+ height:104px!important;min-height:104px!important;max-height:104px!important;
+ padding:10px!important;
+ display:flex!important;align-items:center!important;justify-content:center!important;
+ overflow:visible!important;
+}
+/* Keep the original HIT button dimensions from the four-action layout. */
+body .table #actions.table-actions.choosing .btn.chosen-action{
+ position:absolute!important;
+ left:50%!important;right:auto!important;top:50%!important;bottom:auto!important;
+ width:min(58%,230px)!important;
+ height:108px!important;min-height:108px!important;max-height:108px!important;
+ flex:none!important;box-sizing:border-box!important;
+ margin:0!important;padding:0 10px!important;
+ transform:translate(-50%,-50%)!important;
+ display:flex!important;align-items:center!important;justify-content:center!important;
+ border-radius:13px!important;
+ z-index:5!important;
+}
+/* The other controls disappear without changing the fixed panel geometry. */
+body .table #actions.table-actions.choosing .btn.other-action,
+body .table #actions.table-actions.choosing .turn-timer{
+ display:none!important;visibility:hidden!important;pointer-events:none!important;
+}
+@media(max-width:600px){
+ body .table #actions.table-actions.choosing{
+  height:104px!important;min-height:104px!important;max-height:104px!important;
+  left:8px!important;right:8px!important;width:auto!important;
+ }
+ body .table #actions.table-actions.choosing .btn.chosen-action{
+  width:min(58%,230px)!important;
+  height:108px!important;min-height:108px!important;max-height:108px!important;
+ }
+}
+</style>
+
+<style id="mbot-bj-win-banner-solid-high-contrast">
+body .table .win-banner{
+ background:#101820!important;background-image:none!important;opacity:1!important;
+ -webkit-backdrop-filter:none!important;backdrop-filter:none!important;isolation:isolate!important;
+ border:2px solid #e5c66b!important;
+ box-shadow:0 10px 32px #0009,inset 0 1px 0 #ffffff18!important;
+}
+body .table .win-banner span{
+ display:block!important;color:#fff!important;opacity:1!important;
+ font-size:clamp(17px,4.2vw,22px)!important;font-weight:1000!important;
+ letter-spacing:.16em!important;line-height:1.25!important;text-shadow:0 2px 5px #000!important;
+}
+body .table .win-banner strong{
+ display:block!important;color:#ffd34d!important;opacity:1!important;
+ font-weight:1000!important;line-height:1.12!important;text-shadow:0 2px 8px #000!important;
+}
+</style>
+
+<style id="mbot-bj-win-and-action-motion-final">
+/* Keep the action tray's existing geometry; animate its contents rather than collapsing the layout. */
+body .table #actions.table-actions.choosing .btn.other-action{
+ display:flex!important;visibility:visible!important;opacity:0!important;
+ transform:scale(.82)!important;filter:blur(2px)!important;
+ transition:opacity .42s ease,transform .68s cubic-bezier(.16,1,.3,1),filter .42s ease!important;
+ pointer-events:none!important;
+}
+body .table #actions.table-actions.choosing .btn.chosen-action{
+ transition:width .68s cubic-bezier(.16,1,.3,1),height .68s cubic-bezier(.16,1,.3,1),
+ min-height .68s cubic-bezier(.16,1,.3,1),max-height .68s cubic-bezier(.16,1,.3,1),
+ border-radius .45s ease,filter .45s ease!important;
+ will-change:transform,left,top,width,height;
+}
+/* Solid card and explicit text fill: nothing behind the win message can show through. */
+body .table #winBanner.win-banner{
+ background:#101820!important;background-color:#101820!important;background-image:none!important;
+ opacity:1!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+ isolation:isolate!important;border:2px solid #e5c66b!important;
+ box-shadow:0 10px 32px #0009!important;
+}
+body .table #winBanner.win-banner::before,
+body .table #winBanner.win-banner::after{content:none!important;display:none!important}
+body .table #winBanner.win-banner span{
+ color:#fff!important;-webkit-text-fill-color:#fff!important;opacity:1!important;
+ font-size:clamp(18px,4.5vw,23px)!important;font-weight:1000!important;
+ letter-spacing:.16em!important;text-shadow:0 2px 5px #000!important;
+}
+body .table #winBanner.win-banner strong{
+ color:#ffd34d!important;-webkit-text-fill-color:#ffd34d!important;opacity:1!important;
+ font-weight:1000!important;text-shadow:0 2px 8px #000!important;
+}
+</style>
+
+<style id="mbot-bj-wallet-remove-all-gaps">
+/* Flush the balance strip to the game viewport edges. */
+body .shell .wallet{
+ position:fixed!important;
+ left:0!important;right:0!important;bottom:0!important;
+ width:100%!important;max-width:none!important;
+ margin:0!important;
+ border-radius:0!important;
+ border-left:0!important;border-right:0!important;border-bottom:0!important;
+ box-sizing:border-box!important;
+}
+@media(max-width:600px){
+ body .shell .wallet{
+  left:0!important;right:0!important;bottom:0!important;
+  padding-left:18px!important;padding-right:18px!important;
+ }
+}
+</style>
+<style id="mbot-bj-action-center-spread-collapse-v2">
+body .table #actions.table-actions.revealing{overflow:visible!important}
+body .table #actions.table-actions.revealing .btn{transform-origin:50% 50%!important}
+body .table #actions.table-actions.choosing .btn.other-action{
+ display:flex!important;visibility:visible!important;opacity:1!important;
+ transform:none!important;filter:none!important;pointer-events:none!important;
+}
+body .table #actions.table-actions.choosing .btn.chosen-action{z-index:6!important}
+</style><style id="mbot-bj-action-center-motion-clean-v3">
+/* Animate the existing four-button layout in place: no scaling, resizing, or layout reflow. */
+body .table #actions.table-actions.revealing .btn,
+body .table #actions.table-actions.collapsing .btn{
+ animation:none!important;
+ transition:transform .46s cubic-bezier(.22,.72,.18,1),opacity .34s ease!important;
+ transform:translateX(var(--action-center-dx,0px))!important;
+ opacity:0!important;
+ filter:none!important;
+}
+body .table #actions.table-actions.spread .btn{
+ animation:none!important;
+ transition:transform .46s cubic-bezier(.22,.72,.18,1),opacity .34s ease!important;
+ transform:translateX(0)!important;
+ opacity:1!important;
+ filter:none!important;
+}
+body .table #actions.table-actions.spread,
+body .table #actions.table-actions.revealing,
+body .table #actions.table-actions.collapsing{
+ overflow:visible!important;
+}
+body .table #actions.table-actions.choosing .btn{
+ transition:none!important;
+}
+</style>
+<style id="mbot-bj-opponent-cards-and-large-selected-chip">
+/* Put another seated player's cards in the marked upper-middle card bay. */
+@media(max-width:600px){
+ .table #opponentCenterHand{
+  display:flex!important;position:absolute!important;
+  left:50%!important;right:auto!important;top:30%!important;
+  width:min(78%,340px)!important;height:12%!important;
+  min-height:0!important;margin:0!important;
+  transform:translateX(-50%)!important;
+  flex-direction:column!important;align-items:center!important;justify-content:flex-start!important;
+  z-index:5!important;overflow:visible!important;
+ }
+ .table #opponentCenterHand[hidden]{display:none!important}
+ .table #opponentCenterHand .label{
+  width:100%!important;text-align:center!important;
+  font-size:10px!important;margin:0 0 4px!important;color:#332b1d!important;
+  letter-spacing:.08em!important
+ }
+ .table #opponentCenterCards{
+  width:100%!important;min-height:0!important;
+  display:flex!important;justify-content:center!important;align-items:flex-start!important;
+  gap:5px!important;overflow:visible!important
+ }
+ .table #opponentCenterCards .card{
+  width:clamp(48px,12vw,66px)!important;height:clamp(72px,18vw,99px)!important;
+  flex:0 0 auto!important
+ }
+ .table #playerHand{
+  top:44%!important;left:50%!important;right:auto!important;
+  width:min(88%,390px)!important;height:15%!important;
+  transform:translateX(-50%)!important;z-index:6!important
+ }
+ .table #status{top:59%!important;z-index:7!important}
+}
+/* One large selected betting chip; denomination is printed in its center. */
+body .table #selectedChip{
+ width:142px!important;height:142px!important;
+ min-width:142px!important;min-height:142px!important;
+ max-width:142px!important;max-height:142px!important;
+ border-radius:50%!important;position:absolute!important;
+ display:flex!important;align-items:center!important;justify-content:center!important;
+ box-sizing:border-box!important;overflow:visible!important;
+}
+body .table #selectedChipGraphic{
+ position:absolute!important;inset:8px!important;
+ display:flex!important;align-items:center!important;justify-content:center!important;
+}
+body .table #selectedChipGraphic .chip-icon{
+ width:100%!important;height:100%!important;display:block!important
+}
+body .table #selectedChipValue{
+ position:absolute!important;left:50%!important;top:50%!important;
+ transform:translate(-50%,-50%)!important;
+ margin:0!important;padding:0!important;
+ color:#17191d!important;font-size:24px!important;font-weight:1000!important;
+ line-height:1!important;text-shadow:0 1px 0 #fff!important;
+ z-index:2!important;pointer-events:none!important
+}
+@media(max-width:600px){
+ body .table #selectedChip{
+  width:128px!important;height:128px!important;
+  min-width:128px!important;min-height:128px!important;
+  max-width:128px!important;max-height:128px!important;
+  top:82%!important;left:50%!important;bottom:auto!important;
+  transform:translateX(-50%)!important;z-index:12!important
+ }
+ body .table #selectedChipGraphic{inset:7px!important}
+ body .table #selectedChipValue{font-size:22px!important}
+}
+</style>
+
+<style id="mbot-bj-action-buttons-simple-motion">
+/* No entrance effects, blur, shrinking, or button resizing. */
+body .table #actions.table-actions{
+ animation:none!important;
+}
+body .table #actions.table-actions .btn{
+ animation:none!important;
+ filter:none!important;
+}
+body .table #actions.table-actions.choosing{
+ height:104px!important;min-height:104px!important;max-height:104px!important;
+ box-sizing:border-box!important;
+ display:flex!important;align-items:center!important;justify-content:center!important;
+ overflow:visible!important;
+}
+body .table #actions.table-actions.choosing .btn.other-action{
+ display:none!important;visibility:hidden!important;opacity:0!important;
+ pointer-events:none!important;animation:none!important;
+}
+body .table #actions.table-actions.choosing .btn.chosen-action{
+ position:absolute!important;left:50%!important;right:auto!important;
+ top:50%!important;bottom:auto!important;
+ width:var(--chosen-width)!important;
+ height:var(--chosen-height)!important;min-height:var(--chosen-height)!important;max-height:var(--chosen-height)!important;
+ flex:none!important;margin:0!important;
+ transform:translate(-50%,-50%)!important;
+ transition:none!important;animation:none!important;
+ filter:none!important;opacity:1!important;
+}
+body .table #actions.table-actions.choosing .turn-timer{
+ display:none!important;visibility:hidden!important;
+}
+</style>
+
+<style id="mbot-bj-bet-controls-no-overlap-v1">
+/* Separate the instruction, action row and betting target into distinct vertical lanes. */
+@media(max-width:600px){
+ body .table #status{
+  position:absolute!important;
+  left:8px!important;right:8px!important;
+  top:48%!important;bottom:auto!important;
+  transform:none!important;
+  z-index:8!important;
+  margin:0!important;
+  line-height:1.35!important;
+  text-align:center!important;
+ }
+ body .table #setup.board-controls{
+  position:absolute!important;
+  left:50%!important;right:auto!important;
+  top:57%!important;bottom:auto!important;
+  transform:translateX(-50%)!important;
+  width:min(290px,88%)!important;max-width:88%!important;
+  display:flex!important;align-items:center!important;justify-content:center!important;
+  gap:8px!important;margin:0!important;padding:0!important;
+  z-index:13!important;
+ }
+ body .table #setup.board-controls .btn{
+  height:48px!important;min-height:48px!important;max-height:48px!important;
+ }
+ body .table #betZone{
+  position:absolute!important;
+  left:50%!important;right:auto!important;
+  top:77%!important;bottom:auto!important;
+  transform:translate(-50%,-50%)!important;
+  width:min(240px,calc(100% - 40px))!important;
+  height:118px!important;min-height:118px!important;max-height:118px!important;
+  margin:0!important;z-index:4!important;
+ }
+}
+</style>
+
+<style id="bj-action-selection-exact-size-final">
+/* Hide unselected actions; JS freezes the panel and chosen button at their original measured sizes. */
+.table .table-actions.choosing .btn.other-action{
+ display:none!important;visibility:hidden!important;pointer-events:none!important;
+}
+.table .table-actions.choosing .btn.chosen-action{
+ position:absolute!important;left:50%!important;top:50%!important;
+ flex:none!important;margin:0!important;
+ box-sizing:border-box!important;
+ transform:none!important;filter:none!important;opacity:1!important;
+ transition:translate .32s cubic-bezier(.22,.7,.2,1)!important;
+ z-index:10!important;
+}
+.table .table-actions.choosing .turn-timer{display:none!important}
+</style>
+<style id="mbot-action-center-slide-fix">
+body .table #actions.table-actions.choosing .btn.chosen-action{position:relative!important;left:auto!important;top:auto!important;width:var(--chosen-width,auto)!important;height:var(--chosen-height,auto)!important;min-width:0!important;max-width:none!important;min-height:0!important;max-height:none!important;flex:initial!important;transform:translate3d(var(--move-x,0px),var(--move-y,0px),0)!important;transition:transform .48s cubic-bezier(.22,.72,.18,1)!important;filter:none!important;opacity:1!important;z-index:5!important}
+body .table #actions.table-actions.choosing .btn.other-action{visibility:hidden!important;opacity:0!important;pointer-events:none!important;transform:none!important;filter:none!important}
+body .table #actions.table-actions.choosing .turn-timer{visibility:hidden!important}
+</style>
+<style id="mbot-chip-picker-motion-fix">
+@keyframes mbotChipPickerEnter{from{opacity:0}to{opacity:1}}
+@keyframes mbotChipPickerPanelEnter{from{opacity:0;transform:translateY(18px) scale(.9)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes mbotChipPickerExit{from{opacity:1}to{opacity:0}}
+@keyframes mbotChipPickerPanelExit{from{opacity:1;transform:translateY(0) scale(1)}to{opacity:0;transform:translateY(12px) scale(.94)}}
+body .table #chipPicker.open{display:grid!important;animation:mbotChipPickerEnter .18s ease-out both}
+body .table #chipPicker.open .chip-picker-panel{animation:mbotChipPickerPanelEnter .24s cubic-bezier(.2,.8,.2,1) both}
+body .table #chipPicker.closing{display:grid!important;animation:mbotChipPickerExit .28s ease-in both}
+body .table #chipPicker.closing .chip-picker-panel{animation:mbotChipPickerPanelExit .28s ease-in both}
+body .table #actions[hidden]{display:none!important}
+</style>
+<style id="mbot-force-hide-actions-outside-playing">
+body .table #actions.table-actions[hidden]{display:none!important;visibility:hidden!important;pointer-events:none!important}
+</style>
+<style>
+.bj-3d-test body{perspective:1400px}
+.bj-3d-test .table{perspective:1400px;transform-style:preserve-3d}
+.bj-3d-test h1::after{content:"  ·  3D TEST";display:inline-block;margin-left:8px;padding:5px 8px;border:1px solid #75caff;border-radius:7px;color:#8bd4ff;font-size:11px;letter-spacing:.12em;vertical-align:middle}
+.bj-3d-test .card{transform-style:preserve-3d;backface-visibility:hidden;box-shadow:0 12px 20px #0009,0 3px 0 #c8c8c8}
+.bj-3d-test .card.dealing{animation:bj3DDeal .72s cubic-bezier(.16,.72,.22,1) both;transform-origin:50% 50%}
+.bj-3d-test .card.flipping{animation:bj3DFlip .58s cubic-bezier(.2,.75,.25,1) both;transform-style:preserve-3d}
+@keyframes bj3DDeal{0%{opacity:0;transform:translate3d(-130px,-180px,240px) rotateX(58deg) rotateY(540deg) rotateZ(-24deg) scale(.72)}65%{opacity:1;transform:translate3d(8px,8px,35px) rotateX(-8deg) rotateY(35deg) rotateZ(5deg) scale(1.04)}100%{opacity:1;transform:translate3d(0,0,0) rotateX(0) rotateY(0) rotateZ(0) scale(1)}}
+@keyframes bj3DFlip{0%{transform:perspective(700px) rotateY(0deg) translateZ(0)}48%{transform:perspective(700px) rotateY(95deg) translateZ(20px)}100%{transform:perspective(700px) rotateY(180deg) translateZ(0)}}
+@media(prefers-reduced-motion:reduce){.bj-3d-test .card.dealing,.bj-3d-test .card.flipping{animation-duration:.01ms}}
+</style>
+<style id="bj-action-center-all-actions-final">
+/* Every action uses the same FLIP motion; dimensions come from the button's measured pre-click size. */
+body .table #actions.table-actions.choosing .btn.other-action{
+ display:none!important;visibility:hidden!important;opacity:0!important;pointer-events:none!important;
+}
+body .table #actions.table-actions.choosing .btn.chosen-action{
+ position:absolute!important;left:50%!important;top:50%!important;right:auto!important;bottom:auto!important;
+ flex:none!important;margin:0!important;box-sizing:border-box!important;
+ transform:translate(-50%,-50%) translate3d(var(--move-x,0px),var(--move-y,0px),0)!important;
+ transition:transform .48s cubic-bezier(.22,.72,.18,1)!important;
+ animation:none!important;opacity:1!important;filter:none!important;z-index:20!important;
+}
+body .table #actions.table-actions.choosing .turn-timer{display:none!important;visibility:hidden!important}
+</style>
+</head>
+<body><div class="shell"><header><div class="brand">MBOT WEB</div><div style="display:flex;gap:8px;align-items:center"><button type="button" class="bj-settings-trigger" id="bjSettingsOpen">⚙ BJ設定</button><a class="back" href="/">← ホーム</a></div></header><div class="bj-currency-row"><div class="bj-currency-picker" id="bjCurrencyPicker" aria-label="使用する通貨"><span class="bj-currency-label">CURRENCY</span><button type="button" class="bj-currency-option active" data-currency="$">$ SCORE</button><button type="button" class="bj-currency-option" data-currency="OWO">OWO</button></div></div><main><h1>♠ BLACKJACK 3D</h1><div class="sub">21を目指すカードゲーム · 共有ゲーム内スコアを使用</div>
+
+<section class="table"><div class="shoe-piles"><div class="shoe-pile" id="discardPile"><span>USED</span><div class="pile-cards"></div></div><div class="shoe-pile" id="drawPile"><span>DECK</span><div class="pile-cards"></div></div></div><div class="hand" id="dealerHand" hidden><div class="label">BANKER <span id="dealerTotal"></span></div><div class="cards" id="dealerCards"></div></div><div class="bj-seat bj-seat-1" data-seat="1"><span>SEAT 1</span><div class="bj-seat-cards"></div><div class="bj-seat-bet"></div></div><div class="bj-seat bj-seat-2" data-seat="2"><span>SEAT 2</span><div class="bj-seat-cards"></div><div class="bj-seat-bet"></div></div><div class="bj-seat bj-seat-3" data-seat="3"><span>SEAT 3</span><div class="bj-seat-cards"></div><div class="bj-seat-bet"></div></div><div class="bj-seat bj-seat-4" data-seat="4"><span>SEAT 4</span><div class="bj-seat-cards"></div><div class="bj-seat-bet"></div></div><div class="bj-seat bj-seat-5" data-seat="5"><span>SEAT 5</span><div class="bj-seat-cards"></div><div class="bj-seat-bet"></div></div><div class="bj-room-bar"><button type="button" id="roomJoin" class="btn primary">PLAY / 席を確保</button><button type="button" id="roomLeave" class="btn">ゲームをやめる</button><span id="roomCount">0 / 5</span><span id="roomMessage">参加待ち</span><div class="bj-bet-timer" id="bjBetTimer" hidden><b id="bjBetTimerText">15</b><span><i id="bjBetTimerFill"></i></span></div></div><div class="status" id="status">チップを選んでね</div><div class="hand opponent-center-hand" id="opponentCenterHand" hidden><div class="label" id="opponentCenterLabel">PLAYER</div><div class="cards" id="opponentCenterCards"></div></div><div class="hand" id="playerHand" hidden><div class="label">PLAYER <span id="playerTotal"></span></div><div class="cards" id="playerCards"></div></div><div class="actions table-actions" id="actions" hidden><button class="btn action-double" id="double">DOUBLE</button><button class="btn action-hit" id="hit">HIT</button><button class="btn action-stand" id="stand">STAND</button><button class="btn action-split" id="split">SPLIT</button><div class="turn-timer" aria-hidden="true"><span class="turn-timer-fill"></span><b>14</b></div></div><div class="win-banner" id="winBanner" hidden><span>YOU WON</span><strong id="winAmount"></strong></div><div class="bet-zone" id="betZone"><strong>BET SPACE</strong><div class="bet-stack" id="betStack"></div><div class="bet-total" id="betTotal" hidden>0</div></div><button type="button" class="selected-chip" id="selectedChip" aria-label="チップを選択"><span id="selectedChipGraphic"></span><b id="selectedChipValue">10</b></button><div class="chip-picker" id="chipPicker"><div class="chip-picker-panel" id="chipPickerPanel"><button type="button" class="chip-close" id="chipClose">×</button></div></div><div class="setup board-controls" id="setup"><button class="btn" id="undoBet">UNDO</button><button class="btn primary" id="deal" disabled>DEAL</button><button class="btn" id="clearBet">CLEAR</button></div><div class="selected-chip-readout" id="selectedChipReadout">選択中: $10</div><div class="setup board-controls" id="again" hidden><button class="btn primary" id="newGame">遊ぶ</button></div></section>
+<input id="bet" type="hidden" value="0">
+<div class="hint">HIT：1枚引く / STAND：勝負 / DOUBLE：追加で同額を賭け、1枚だけ引いて勝負<br>通常勝利は2倍返却、BJは2.5倍返却、引き分けは賭けチップ返却。敗北は賭けチップ消費。</div>
+<div class="wallet"><span>残高 <b id="balance">---</b></span><span>今回のBET <b id="betDisplay">---</b></span></div>
+</main></div><div class="bj-settings-panel" id="bjSettingsPanel"><div class="bj-settings-card"><h2>ブラックジャック設定</h2><label class="bj-setting-row"><span>✋ 手でカードを配る演出</span><input type="checkbox" id="handDealToggle"></label><button type="button" class="bj-settings-close" id="bjSettingsClose">閉じる</button></div></div>
+<script>
+let csrfToken="",current=null,dealing=false,selectedChip=10,betAmount=0,placedChips=[],betSubmitted=false;
+const $=id=>document.getElementById(id);
+const tableId=new URLSearchParams(location.search).get("table")||"3d-test";
+if(tableId==="3d-test")document.documentElement.classList.add("bj-3d-test");
+let selectedCurrency="$",scoreBalance=0,owoBalance=0,myBetCurrencyLocked=false;
+function currencyLabel(){return selectedCurrency==="OWO"?"OWO":"$"}
+function renderCurrencyBalance(){
+ const value=selectedCurrency==="OWO"?owoBalance:scoreBalance;
+ $("balance").textContent=currencyLabel()+" "+Number(value||0).toLocaleString("ja-JP");
+}
+function renderCurrencyPicker(){
+ document.querySelectorAll(".bj-currency-option").forEach(option=>{
+  option.classList.toggle("active",option.dataset.currency===selectedCurrency);
+  option.disabled=myBetCurrencyLocked;
+ });
+}
+document.querySelectorAll(".bj-currency-option").forEach(button=>{
+ button.addEventListener("click",async()=>{
+  if(myBetCurrencyLocked||roomPhase==="playing"||betSubmitted){
+   $("status").textContent="BET確定後は、このラウンド中に通貨を変更できません。";
+   return;
+  }
+  selectedCurrency=button.dataset.currency;
+  renderCurrencyPicker();
+  renderCurrencyBalance();
+  updateBetUI();
+  try{
+   const me=await api("/api/me");
+   scoreBalance=Number(me.balance||0);
+   owoBalance=Number(me.owo_balance||0);
+   renderCurrencyBalance();
+  }catch(e){}
+ });
+});
+const tableMax={ "beginner-1":100,"beginner-2":250,"beginner-3":500,"standard-1":1000,"standard-2":5000,"standard-3":10000,"high-1":50000,"high-2":250000,"high-3":1000000 }[tableId]||1000;
+async function api(url,options={}){const r=await fetch(url,{credentials:"same-origin",...options});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.message||d.error||"通信エラー");return d}
+function chipSVG(cls="chip-icon"){return '<svg class="'+cls+'" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="47" fill="currentColor"/><circle cx="50" cy="50" r="32" fill="#fff"/><circle cx="50" cy="50" r="27" fill="currentColor"/><circle cx="50" cy="50" r="23" fill="#fff"/><g fill="#fff"><path d="M42 4H58L55 17H45Z"/><path d="M42 96H58L55 83H45Z"/><path d="M4 42V58L17 55V45Z"/><path d="M96 42V58L83 55V45Z"/><path d="M15 15L27 27L18 36L8 25Z"/><path d="M85 15L73 27L82 36L92 25Z"/><path d="M15 85L27 73L18 64L8 75Z"/><path d="M85 85L73 73L82 64L92 75Z"/></g></svg>'}
+
+let roomPollHandle=null,roomJoined=false,lastSharedSignature="",roomPhase="waiting",lastRoomRoundId=null;
+function paintRoom(room){
+ roomPhase=room.phase||"waiting";
+ if(roomPhase!=="playing"){
+  const actionPanel=$("actions");
+  clearTimeout(actionPanel._actionMotionTimer);
+  actionPanel.hidden=true;
+  actionPanel.classList.remove("choosing","collapsing","spread","revealing","turn-active");
+  actionPanel.querySelectorAll("button").forEach(b=>b.classList.remove("chosen-action","other-action"));
+ }
+
+ const incomingRoundId=Number(room.round_id||0);
+ if(lastRoomRoundId!==null&&incomingRoundId!==lastRoomRoundId)betSubmitted=false;
+ lastRoomRoundId=incomingRoundId;
+ if(roomPhase==="waiting"||roomPhase==="finished")betSubmitted=false;
+ $("roomCount").textContent=(room.seat_count||0)+" / 5";
+ $("roomMessage").textContent=room.my_seat?"SEAT "+room.my_seat+" 確保済み":(room.queue_count?"次ラウンド待機":"参加待ち");
+ $("roomJoin").textContent=room.my_seat?"席を確保済み":"PLAY / 席を確保";
+ const mine=room.my_player;
+ myBetCurrencyLocked=!!(mine&&Number(mine.bet||0)>=5&&(room.phase==="betting"||room.phase==="playing"));
+ if(myBetCurrencyLocked){
+  selectedCurrency=mine.currency||"$";
+  if(mine.balance!==undefined&&mine.balance!==null){
+   if(selectedCurrency==="OWO")owoBalance=Number(mine.balance||0);
+   else scoreBalance=Number(mine.balance||0);
+  }
+ }
+ renderCurrencyPicker();
+ renderCurrencyBalance();
+ updateBetUI();
+ const players=room.players||room.seats||[];
+ const centerOpponent=players.find(x=>Number(x.seat)!==Number(room.my_seat)&&x.hands&&x.hands[0]&&x.hands[0].length);
+ const centerHand=$("opponentCenterHand");
+ if(centerHand){
+  centerHand.hidden=!centerOpponent;
+  if(centerOpponent){
+   $("opponentCenterLabel").textContent=(centerOpponent.name||"PLAYER")+" · "+(centerOpponent.hands[0].reduce((t,c)=>t+(c.rank==="A"?11:["K","Q","J"].includes(c.rank)?10:Number(c.rank)),0));
+   $("opponentCenterCards").innerHTML=centerOpponent.hands[0].map(c=>cardHTML(c,false)).join("");
+  }else $("opponentCenterCards").innerHTML="";
+ }
+ for(let i=0;i<5;i++){
+  const el=document.querySelector('.bj-seat[data-seat="'+(i+1)+'"]');
+  if(!el)continue;
+  const p=players.find(x=>Number(x.seat)===i+1&&!x.user_id)||null;
+  el.classList.toggle("is-occupied",!!p);
+  el.classList.toggle("is-active",!!p&&!!p.is_turn);
+  el.dataset.player=p?(p.name||"PLAYER"):"";
+  el.querySelector("span").textContent=p?(p.name||"PLAYER"):"SEAT "+(i+1);
+  const cards=el.querySelector(".bj-seat-cards");
+  if(cards)cards.innerHTML=p&&p.hands&&p.hands[0]?p.hands[0].map(c=>cardHTML(c,false)).join(""):"";
+  const betEl=el.querySelector(".bj-seat-bet");
+  const betValue=Number(p&&p.bet||0);
+  if(betEl){
+   betEl.hidden=!(p&&p.has_bet&&betValue>0);
+   betEl.innerHTML=p&&p.has_bet&&betValue>0?'<span class="bj-seat-chip">'+chipSVG("bj-seat-chip-svg")+'<b>'+formatBetChip(betValue)+'</b></span><small>'+((p.currency||"$")==="OWO"?"OWO":"$")+' BET</small>':"";
+  }
+  if(p&&p.has_bet)el.dataset.player=(p.name||"PLAYER")+" · BET "+Number(p.bet).toLocaleString("ja-JP");
+ }
+ const betTimer=$("bjBetTimer"),betWindow=Math.max(1,Number(room.bet_window_seconds??15)),betSeconds=Math.max(0,Math.min(betWindow,Number(room.seconds_left??betWindow)));
+ betTimer.hidden=room.phase!=="betting";
+ if(room.phase==="betting"){
+  $("roomMessage").textContent="BET受付中";
+  $("bjBetTimerText").textContent=betSeconds;
+  $("bjBetTimerFill").style.width=(betSeconds/betWindow*100)+"%";
+  betTimer.classList.toggle("urgent",betSeconds<=5);
+ }else{
+  betTimer.classList.remove("urgent");
+ }
+ if(room.phase==="playing")$("roomMessage").textContent=(room.current_turn||"PLAYER")+" のターン · "+(room.seconds_left??"--")+"秒";
+ if(room.phase==="finished")$("roomMessage").textContent="ラウンド終了 · 次のPLAYで参加";
+}
+function sharedView(room){
+ const p=room.my_player;
+ if(!p||!p.hands||!p.hands.length)return null;
+ const hand=p.hands[p.active_hand||0]||p.hands[0];
+ const outcomes=p.result||[];
+ const outcome=outcomes.some(x=>x.outcome==="win")?"win":(outcomes.length&&outcomes.every(x=>x.outcome==="push")?"push":"lose");
+ return {phase:room.phase==="playing"?"playing":(room.phase==="finished"?"finished":"waiting"),
+  bet:(p.hand_bets||[p.bet]).reduce((sum,x)=>sum+Number(x||0),0),player:hand,dealer:room.dealer||[],dealer_hidden:!!room.dealer_hidden,
+  player_total:hand.reduce((t,c)=>t+(c.rank==="A"?11:["K","Q","J"].includes(c.rank)?10:Number(c.rank)),0),
+  dealer_total:room.dealer_total,message:room.message,result:room.phase==="finished"?{outcome,payout:Number(p.payout||0),net:Number(p.payout||0)-(p.hand_bets||[p.bet]).reduce((sum,x)=>sum+Number(x||0),0)}:null,
+  balance:p.balance,deck_remaining:room.deck_remaining||0,discard_count:0,player_hands:p.hands,
+  hand_bets:p.hand_bets||[p.bet],active_hand:p.active_hand||0,hand_done:p.hand_done||[]};
+}
+async function refreshRoom(){
+ try{
+  const room=await api("/api/blackjack/room/state?table_id="+encodeURIComponent(tableId));
+  paintRoom(room);
+  if(idleLeavePending && room.phase!=="playing") autoLeaveBlackjackSeat();
+  const view=sharedView(room);
+  const sig=JSON.stringify({phase:room.phase,turn:room.current_turn,players:room.players,dealer:room.dealer,my:view});
+  if(!view&&(room.phase==="waiting"||room.phase==="betting")){
+   if(current){resetBlackjackView(current.balance||0);lastSharedSignature="";}
+   $("status").textContent=room.message||"チップを選んでBETしてね";
+  }
+  if(view&&sig!==lastSharedSignature&&!dealing){
+   lastSharedSignature=sig;
+   await render(view);
+   if(room.phase==="playing"&&!room.my_turn){
+    animateActionVisibility(false);
+    $("status").textContent="このラウンドの操作は終了しました";
+   }
+   if(room.phase==="playing"&&room.my_turn){
+    animateActionVisibility(true);
+    $("status").textContent="あなたの操作時間 · "+(room.seconds_left??15)+"秒（全員同時進行）";
+   }
+  }
+ }catch(e){$("roomMessage").textContent="同期エラー";}
+}
+async function joinRoom(){
+ try{
+  const room=await api("/api/blackjack/join",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":csrfToken},body:JSON.stringify({table_id:tableId})});
+  paintRoom(room);roomJoined=true;await refreshRoom();
+ }catch(e){$("roomMessage").textContent=e.message;}
+}
+
+async function leaveRoom(){
+ const b=$("roomLeave");b.disabled=true;
+ try{
+  await api("/api/blackjack/leave",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":csrfToken},body:JSON.stringify({table_id:tableId})});
+  roomJoined=false;betAmount=0;placedChips=[];updateBetUI();lastSharedSignature="";
+  $("actions").hidden=true;$("playerHand").hidden=true;$("dealerHand").hidden=true;$("status").textContent="ゲームから退出しました";
+  await refreshRoom();
+ }catch(e){$("roomMessage").textContent=e.message;}
+ finally{b.disabled=false;}
+}
+
+function closeChipPicker(){const picker=$("chipPicker");if(picker.hidden||!picker.classList.contains("open")){picker.hidden=true;picker.classList.remove("open","closing");return;}picker.classList.remove("open");picker.classList.add("closing");window.setTimeout(()=>{picker.classList.remove("closing");picker.hidden=true;},320);}
+function openChipPicker(){const picker=$("chipPicker");picker.hidden=false;picker.classList.remove("closing");picker.classList.add("open");}
+function initChips(){
+ const vipTable=tableId.startsWith("high-");
+ const vals=[5,10,25,50,100,250,500,1000];
+ const colors=["#e52b35","#f26a21","#a72ce8","#19a94b","#343a40","#287be8","#dc278f","#ed941c"];
+ const label=v=>v===1000?"1k":v===10000?"10k":String(v);
+ $("chipPickerPanel").insertAdjacentHTML("beforeend",vals.map((v,i)=>'<button type="button" class="chip-choice" data-value="'+v+'" style="--chip-color:'+colors[i]+'">'+chipSVG()+'<span>'+label(v)+'</span></button>').join("")+'<div class="picker-selected"><span>選択中</span><strong id="pickerSelectedValue">10</strong></div>');
+ document.querySelectorAll(".chip-choice").forEach(b=>b.addEventListener("click",e=>{
+  e.preventDefault();e.stopPropagation();selectedChip=Number(b.dataset.value);playChipReturnSound();
+  document.querySelectorAll(".chip-choice").forEach(x=>x.classList.toggle("selected",x===b));
+  $("selectedChipReadout").textContent="選択中: "+label(selectedChip)+" "+currencyLabel();
+  $("selectedChipValue").textContent=label(selectedChip);$("pickerSelectedValue").textContent=label(selectedChip);
+  $("selectedChipGraphic").innerHTML=chipSVG();$("selectedChip").style.setProperty("--chip-color",colors[vals.indexOf(selectedChip)]);
+  closeChipPicker();
+ }));
+ document.querySelector('.chip-choice[data-value="10"]')?.classList.add("selected");
+ $("selectedChipGraphic").innerHTML=chipSVG();$("selectedChip").style.setProperty("--chip-color",colors[1]);
+ $("selectedChip").addEventListener("click",()=>{if(roomPhase!=="playing"&&!betSubmitted)openChipPicker()});
+ $("chipClose").addEventListener("click",closeChipPicker);
+ updateBetUI();
+}
+function formatBetChip(n){return n>=1000?(Number.isInteger(n/1000)?(n/1000)+"k":(n/1000).toFixed(1).replace(/\.0$/,"")+"k"):String(n)}
+function updateBetUI(){ $("bet").value=betAmount;$("betTotal").textContent="BET "+betAmount.toLocaleString("ja-JP")+" "+currencyLabel();$("betDisplay").textContent=betAmount?currencyLabel()+" "+betAmount.toLocaleString("ja-JP"):"---";$("selectedChipReadout").textContent="選択中: "+formatBetChip(selectedChip)+" "+currencyLabel();$("deal").disabled=betSubmitted||betAmount<5||betAmount>tableMax;const stack=$("betStack");stack.innerHTML="";if(betAmount>0){const colors={5:"#e52b35",10:"#f26a21",25:"#a72ce8",50:"#19a94b",100:"#343a40",250:"#287be8",500:"#dc278f",1000:"#ed941c",10000:"#ff8a24"};const count=Math.max(1,placedChips.length);for(let index=0;index<count;index++){const depth=count-1-index;const chip=document.createElement("span");chip.className="bet-chip-layer";chip.style.color=colors[placedChips[index]||selectedChip];chip.style.zIndex=String(20+index);const y=-index*6;chip.style.transform="translate(-50%,calc(-50% + "+y+"px))";chip.innerHTML=chipSVG()+(index===count-1?"<b>"+formatBetChip(betAmount)+"</b>":"");stack.appendChild(chip)}}}function renderShoe(g){const used=$("discardPile").querySelector(".pile-cards"),deck=$("drawPile").querySelector(".pile-cards");used.innerHTML="";deck.innerHTML="";const usedCount=Number(g.discard_count||0),deckCount=Number(g.deck_remaining??52);for(let i=0;i<Math.min(3,usedCount);i++){const el=document.createElement("i");el.className="pile-card";used.appendChild(el)}for(let i=0;i<Math.min(3,deckCount);i++){const el=document.createElement("i");el.className="pile-card";deck.appendChild(el)}const uc=document.createElement("b");uc.className="pile-count";uc.textContent=usedCount;used.appendChild(uc);const dc=document.createElement("b");dc.className="pile-count";dc.textContent=deckCount;deck.appendChild(dc)}function cardHTML(c,back=false){if(back)return '<div class="card back"></div>';const red=["♥","♦"].includes(c.suit);return '<div class="card '+(red?'red ':'')+(c.rank==="10"?'ten':'')+'"><div class="face"><span class="rank">'+c.rank+'</span><span class="suit">'+c.suit+'</span><span></span><span></span><span class="rank">'+c.rank+'</span><span class="suit">'+c.suit+'</span></div></div>'}
+function animateActionVisibility(show){
+ const panel=$("actions"),buttons=[...panel.querySelectorAll("button")];
+ clearTimeout(panel._actionMotionTimer);
+ if(show){
+  if(!panel.hidden&&panel.classList.contains("spread"))return;
+  panel.hidden=false;
+  panel.classList.remove("choosing","collapsing","spread","revealing");
+  buttons.forEach(b=>b.classList.remove("chosen-action","other-action"));
+  const center=panel.getBoundingClientRect().left+panel.getBoundingClientRect().width/2;
+  buttons.forEach(b=>{
+   const r=b.getBoundingClientRect();
+   b.style.setProperty("--action-center-dx",(center-(r.left+r.width/2))+"px");
+  });
+  panel.classList.add("revealing");
+  void panel.offsetWidth;
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{
+   panel.classList.remove("revealing");
+   panel.classList.add("spread");
+  }));
+  return;
+ }
+ if(panel.hidden||panel.classList.contains("collapsing"))return;
+ const center=panel.getBoundingClientRect().left+panel.getBoundingClientRect().width/2;
+ buttons.forEach(b=>{
+  const r=b.getBoundingClientRect();
+  b.style.setProperty("--action-center-dx",(center-(r.left+r.width/2))+"px");
+ });
+ panel.classList.remove("spread","revealing");
+ panel.classList.add("collapsing");
+ panel._actionMotionTimer=setTimeout(()=>{
+  panel.hidden=true;
+  panel.classList.remove("collapsing");
+  buttons.forEach(b=>b.style.removeProperty("--action-center-dx"));
+ },460);
+}
+
+async function render(g,animateDeal=false){$("actions").classList.remove("choosing","turn-active");$("actions").querySelectorAll("button").forEach(b=>b.classList.remove("chosen-action","other-action"));const previousPhase=current?.phase;if(animateDeal||(g.phase==="playing"&&previousPhase!=="playing"))playShuffleSound(); if(animateDeal){$("playerCards").innerHTML="";$("dealerCards").innerHTML="";$("playerTotal").textContent="";$("dealerTotal").textContent="";}const oldPlayerCount=$("playerCards").children.length,oldDealerCount=$("dealerCards").children.length;current=g;betAmount=Number(g.bet)||0;updateBetUI();renderShoe(g);if(g.player_hands&&g.player_hands.length>1){$("playerCards").innerHTML="<div class=\"split-hands\">"+g.player_hands.map((hand,i)=>"<div class=\"split-hand "+(i===(g.active_hand||0)&&g.phase==="playing"?"active":"")+"\"><small>HAND "+(i+1)+" · "+currencyLabel()+" "+Number(g.hand_bets?.[i]||0).toLocaleString("ja-JP")+"</small><div class=\"cards\">"+hand.map(c=>cardHTML(c,false)).join("")+"</div></div>").join("")+"</div>";$("playerTotal").textContent="· "+g.player_hands.map((h,i)=>"H"+(i+1)+":"+h.reduce((t,c)=>t+(c.rank==="A"?11:["K","Q","J"].includes(c.rank)?10:Number(c.rank)),0)).join(" / ");}else $("playerTotal").textContent="· "+(animateDeal?dealerShownTotal(g.player.slice(0,oldPlayerCount)):g.player_total);$("dealerTotal").textContent=(g.dealer_hidden||((animateDeal||previousPhase==="playing")&&oldDealerCount>=2))?"· "+dealerShownTotal(g.dealer.slice(0,1)):"· "+(g.phase==="playing"?dealerShownTotal(g.dealer.slice(0,1)):g.dealer_total);if(selectedCurrency==="OWO")owoBalance=Number(g.balance||0);else scoreBalance=Number(g.balance||0);renderCurrencyBalance();$("betDisplay").textContent=currencyLabel()+" "+Number(g.bet||0).toLocaleString("ja-JP");const finalStatus=g.message+(g.result?" · "+({win:"WIN",blackjack:"BLACKJACK",push:"PUSH",lose:"LOSE"}[g.result.outcome]||"")+" / 払戻 "+currencyLabel()+" "+Number(g.result.payout).toLocaleString("ja-JP"):"");$("status").textContent=(g.phase!=="playing"&&animateDeal)?"ディーラーのカードを確認中…":finalStatus;$("winBanner").hidden=true;const playing=g.phase==="playing";const finished=!!g.result;const gameComplete=!playing&&finished;$("selectedChip").hidden=playing||finished;$("dealerHand").hidden=false;$("playerHand").hidden=false;$("betZone").hidden=playing||finished;$("selectedChipReadout").hidden=playing||finished;$("chipPicker").hidden=playing||finished;$("setup").hidden=playing||finished;$("again").hidden=true;$("betZone").classList.toggle("locked",playing);$("actions").hidden=true;$("actions").classList.remove("turn-active");$("double").disabled=!playing||g.player.length!==2;$("split").disabled=!playing||!g.player_hands||g.player_hands.length!==1||g.player.length!==2||g.player[0].rank!==g.player[1].rank;if(animateDeal){dealing=true;$("deal").disabled=true;const sequence=[["player",0],["dealer",0],["player",1],["dealer",1]];for(const [hand,index] of sequence){const c=hand==="dealer"?g.dealer[index]:g.player[index];if(!c)continue;await animateHandDeal(hand==="dealer"?"dealerCards":"playerCards",c,hand==="dealer"&&index===1);appendDealtCard(hand,c,hand==="dealer"&&index===1);if(hand==="player")$("playerTotal").textContent="· "+dealerShownTotal(g.player.slice(0,index+1));else if(index===0)$("dealerTotal").textContent="· "+dealerShownTotal(g.dealer.slice(0,1));await new Promise(resolve=>setTimeout(resolve,380));}if(!g.dealer_hidden){const hiddenCard=$("dealerCards").children[1];if(hiddenCard){hiddenCard.outerHTML=cardHTML(g.dealer[1],false);const revealed=$("dealerCards").children[1];revealed.classList.add("flipping");playCardFlipSound();await new Promise(resolve=>setTimeout(resolve,520));$("dealerTotal").textContent="· "+dealerShownTotal(g.dealer.slice(0,2));}}dealing=false;$("deal").disabled=false;$("status").textContent=finalStatus;}else{dealing=true;if(!g.player_hands||g.player_hands.length===1){for(let i=oldPlayerCount;i<g.player.length;i++){await animateHandDeal("playerCards",g.player[i],false);appendDealtCard("player",g.player[i],false);$("playerTotal").textContent="· "+dealerShownTotal(g.player.slice(0,i+1));await new Promise(resolve=>setTimeout(resolve,360));}}if(!g.dealer_hidden&&oldDealerCount>=2){const hiddenCard=$("dealerCards").children[1];if(hiddenCard&&hiddenCard.classList.contains("back")){await new Promise(resolve=>setTimeout(resolve,250));hiddenCard.classList.remove("back");hiddenCard.outerHTML=cardHTML(g.dealer[1],false);const revealed=$("dealerCards").children[1];revealed.classList.add("flipping");playCardFlipSound();await new Promise(resolve=>setTimeout(resolve,500));$("dealerTotal").textContent="· "+dealerShownTotal(g.dealer.slice(0,2));}}for(let i=oldDealerCount;i<g.dealer.length;i++){const keepBack=!!g.dealer_hidden&&i===1;await animateHandDeal("dealerCards",g.dealer[i],keepBack);appendDealtCard("dealer",g.dealer[i],keepBack);if(!keepBack)$("dealerTotal").textContent="· "+dealerShownTotal(g.dealer.slice(0,i+1));await new Promise(resolve=>setTimeout(resolve,520));}dealing=false;}if(g.player_hands&&g.player_hands.length>1){$("playerCards").innerHTML="<div class=\"split-hands\">"+g.player_hands.map((hand,i)=>"<div class=\"split-hand "+(i===(g.active_hand||0)&&g.phase==="playing"?"active":"")+"\"><small>HAND "+(i+1)+" · "+currencyLabel()+" "+Number(g.hand_bets?.[i]||0).toLocaleString("ja-JP")+"</small><div class=\"cards\">"+hand.map(c=>cardHTML(c,false)).join("")+"</div></div>").join("")+"</div>";}if(!playing&&g.result&&($("dealerCards").querySelectorAll(".card").length+$("playerCards").querySelectorAll(".card").length)>0){await collectCardsToUsedPile();renderShoe(g);if(["win","blackjack","push"].includes(g.result.outcome)){await animatePayoutToPlayer(g.result.payout);}else{await animateLossChips();$("betStack").innerHTML="";}}if(playing){animateActionVisibility(true);$("actions").classList.remove("turn-active");void $("actions").offsetWidth;$("actions").classList.add("turn-active");}else{const actionPanel=$("actions");animateActionVisibility(false);actionPanel.hidden=true;actionPanel.classList.remove("choosing","turn-active","spread","revealing","collapsing");actionPanel.querySelectorAll("button").forEach(b=>{b.disabled=true;b.classList.remove("chosen-action","other-action");["--move-x","--move-y"].forEach(k=>b.style.removeProperty(k));});}if(!playing&&g.result?.outcome==="win"||!playing&&g.result?.outcome==="blackjack"){$("winAmount").textContent=currencyLabel()+" "+Number(g.result.payout).toLocaleString("ja-JP");$("winBanner").hidden=false;}$("again").hidden=!gameComplete;document.querySelectorAll("#actions button").forEach(b=>b.disabled=!playing);$("double").disabled=!playing||g.player.length!==2;}const bjSoundFiles=["/card-deal-1.mp3","/card-deal-2.mp3","/chip-place.mp3"];
+let bjAudioContext=null,bjSoundBuffers=[],bjSoundLoadPromise=null,bjCardSoundIndex=0;
+const bjAudioPlayers=bjSoundFiles.map(url=>{const audio=new Audio(url);audio.preload="auto";audio.playsInline=true;return audio;});
+async function unlockBlackjackSounds(){
+ try{
+  const Ctx=window.AudioContext||window.webkitAudioContext;
+  if(Ctx){
+   if(!bjAudioContext)bjAudioContext=new Ctx();
+   if(bjAudioContext.state!=="running")await bjAudioContext.resume();
+   if(!bjSoundLoadPromise){
+    bjSoundLoadPromise=Promise.all(bjSoundFiles.map(async url=>{
+     try{const response=await fetch(url,{cache:"force-cache"});if(!response.ok)throw new Error("HTTP "+response.status);return await bjAudioContext.decodeAudioData(await response.arrayBuffer());}
+     catch(error){console.warn("BJ sound load failed:",url,error);return null;}
+    })).then(buffers=>{bjSoundBuffers=buffers;return buffers;});
+   }
+   await bjSoundLoadPromise;
+  }
+ }catch(error){console.warn("BJ audio unlock failed:",error);}
+}
+function primeBlackjackAudio(){
+ unlockBlackjackSounds();
+ bjAudioPlayers.forEach(audio=>{
+  try{audio.muted=true;const p=audio.play();if(p&&p.then)p.then(()=>{audio.pause();audio.currentTime=0;audio.muted=false;}).catch(error=>console.warn("BJ HTML audio unlock failed:",error));}
+  catch(error){console.warn("BJ HTML audio prime failed:",error);}
+ });
+}
+document.addEventListener("pointerdown",primeBlackjackAudio,{passive:true});
+function bjSoundNoise(duration,frequencyStart,frequencyEnd,volume=0.16){
+ if(!bjAudioContext||bjAudioContext.state!=="running")return;
+ const ctx=bjAudioContext,now=ctx.currentTime,length=Math.max(1,Math.floor(ctx.sampleRate*duration));
+ const buffer=ctx.createBuffer(1,length,ctx.sampleRate),data=buffer.getChannelData(0);
+ for(let i=0;i<length;i++)data[i]=(Math.random()*2-1)*(1-i/length);
+ const source=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),gain=ctx.createGain();
+ source.buffer=buffer;filter.type="bandpass";filter.Q.value=0.8;
+ filter.frequency.setValueAtTime(frequencyStart,now);
+ filter.frequency.exponentialRampToValueAtTime(Math.max(80,frequencyEnd),now+duration);
+ gain.gain.setValueAtTime(volume,now);gain.gain.exponentialRampToValueAtTime(0.001,now+duration);
+ source.connect(filter);filter.connect(gain);gain.connect(ctx.destination);source.start(now);source.stop(now+duration);
+}
+function bjSoundTone(frequency,endFrequency,duration,type="sine",volume=0.08,delay=0){
+ if(!bjAudioContext||bjAudioContext.state!=="running")return;
+ const ctx=bjAudioContext,now=ctx.currentTime+delay,osc=ctx.createOscillator(),gain=ctx.createGain();
+ osc.type=type;osc.frequency.setValueAtTime(frequency,now);
+ osc.frequency.exponentialRampToValueAtTime(Math.max(30,endFrequency),now+duration);
+ gain.gain.setValueAtTime(0.001,now);gain.gain.linearRampToValueAtTime(volume,now+0.008);
+ gain.gain.exponentialRampToValueAtTime(0.001,now+duration);
+ osc.connect(gain);gain.connect(ctx.destination);osc.start(now);osc.stop(now+duration+0.02);
+}
+function playBlackjackSound(index,volume=1){
+ try{
+  if(!bjAudioContext||bjAudioContext.state!=="running")return;
+  if(index===0){
+   bjSoundNoise(.095,2100,650,.22*volume);
+   bjSoundTone(760,410,.075,"triangle",.045*volume);
+  }else if(index===1){
+   bjSoundNoise(.055,3200,1250,.13*volume);
+   bjSoundTone(1250,620,.11,"sine",.055*volume);
+  }else{
+   [1850,2450,3150].forEach((hz,i)=>bjSoundTone(hz,hz*.72,.19,"sine",(.055-i*.009)*volume,i*.018));
+   bjSoundNoise(.045,5200,2400,.08*volume);
+  }
+ }catch(error){console.warn("BJ synthesized sound failed:",error);}
+}
+function playCardDealSound(){playBlackjackSound(0);}
+function playCardFlipSound(){playBlackjackSound(1,.9);}
+function playChipReturnSound(){playBlackjackSound(2,.82);}
+function playShuffleSound(){
+ if(!bjAudioContext||bjAudioContext.state!=="running")return;
+ bjSoundNoise(.42,420,2600,.17);
+ bjSoundTone(190,95,.34,"sine",.025);
+}
+async function animatePayoutToPlayer(amount){
+ const stack=$("betStack");
+ if(!stack)return;
+ const payout=Math.max(0,Number(amount)||0);
+ const originalBet=Math.max(0,Number(current?.bet||betAmount)||0);
+ const profit=Math.max(0,payout-originalBet);
+ if(!profit)return;
+ const returned=[];
+ let rest=profit;
+ while(rest>=1000){returned.push(1000);rest-=1000;}
+ for(const denomination of [500,100,50,10,5])while(rest>=denomination){returned.push(denomination);rest-=denomination;}
+ if(!placedChips.length)placedChips=[originalBet];
+ const oldCount=placedChips.length;
+ placedChips.push(...returned);
+ betAmount=payout;
+ updateBetUI();
+ $("betDisplay").textContent="$"+payout.toLocaleString("ja-JP");
+ $("betTotal").textContent="BET "+payout.toLocaleString("ja-JP")+" $";
+ const newChips=[...stack.querySelectorAll(".bet-chip-layer")].slice(oldCount);
+ const animations=newChips.map((chip,index)=>{
+  const finalTransform=chip.style.transform;
+  chip.style.opacity="0";
+  chip.style.transition="none";
+  chip.style.transform=finalTransform.replace(/calc\(-50% \+ ([^)]+)\)/,"calc(-50% + $1 + 10px)");
+  return {chip,finalTransform,index};
+ });
+ await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+ for(const item of animations){
+  const chip=item.chip;
+  chip.style.transition="opacity .12s ease, transform .16s cubic-bezier(.2,.7,.2,1)";
+  chip.style.opacity="1";
+  chip.style.transform=item.finalTransform;
+  playChipReturnSound();
+  await new Promise(resolve=>setTimeout(resolve,38));
+ }
+ await new Promise(resolve=>setTimeout(resolve,180));
+ animations.forEach(item=>{item.chip.style.transition="none";item.chip.style.opacity="1";});
+}
+function animatePayout(amount){const from=$("betZone").getBoundingClientRect(),to=$("playerCards").getBoundingClientRect();const el=document.createElement("div");el.className="payout-fly";el.style.left=(from.left+from.width/2-29)+"px";el.style.top=(from.top+from.height/2-29)+"px";el.style.setProperty("--dx",(to.left+to.width/2-from.left-from.width/2)+"px");el.style.setProperty("--dy",(to.top+to.height/2-from.top-from.height/2)+"px");el.innerHTML=chipSVG()+"<b>"+formatBetChip(Number(amount)||0)+"</b>";document.body.appendChild(el);el.addEventListener("animationend",()=>el.remove(),{once:true});}async function animateLossChips(){const stack=$("betStack"),chips=[...stack.querySelectorAll(".bet-chip-layer")];for(const chip of chips){chip.style.transition="opacity .16s ease,transform .16s ease";chip.style.opacity="0";chip.style.transform="translate(-50%,-50%) scale(.7)";await new Promise(resolve=>setTimeout(resolve,100));}}async function animateBetChips(){const stack=$("betStack"),chips=[...stack.querySelectorAll(".bet-chip-layer")];if(!chips.length)return;for(const chip of chips){chip.style.transition="opacity .1s ease, transform .1s ease";chip.style.opacity="0";chip.style.transform="translate(-50%,-50%) scale(.82)";await new Promise(resolve=>setTimeout(resolve,100));}stack.innerHTML="";}
+async function collectCardsToUsedPile(){const pile=$("discardPile").getBoundingClientRect();const targetX=pile.left+pile.width/2,targetY=pile.top+pile.height/2;const cards=[...$("dealerCards").querySelectorAll(".card"),...$("playerCards").querySelectorAll(".card")];for(const card of cards){const r=card.getBoundingClientRect();const ghost=card.cloneNode(true);ghost.style.position="fixed";ghost.style.left=r.left+"px";ghost.style.top=r.top+"px";ghost.style.width=r.width+"px";ghost.style.height=r.height+"px";ghost.style.margin="0";ghost.style.zIndex="9999";ghost.style.pointerEvents="none";ghost.style.transition="transform .16s cubic-bezier(.2,.7,.25,1),opacity .16s ease";document.body.appendChild(ghost);card.style.visibility="hidden";await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));ghost.style.transform="translate("+(targetX-r.left-r.width/2)+"px,"+(targetY-r.top-r.height/2)+"px) scale(.18)";ghost.style.opacity="0.2";playCardDealSound();await new Promise(resolve=>setTimeout(resolve,170));ghost.remove();} $("dealerCards").innerHTML="";$("playerCards").innerHTML="";}function dealerShownTotal(cards){let total=0,aces=0;for(const card of cards||[]){const rank=card?.rank;let v=rank==="A"?11:["K","Q","J"].includes(rank)?10:Number(rank)||0;total+=v;if(rank==="A")aces++;}while(total>21&&aces>0){total-=10;aces--;}return total}function handDealEnabled(){try{return localStorage.getItem("bj_hand_deal")!=="off"}catch(e){return true}}async function animateHandDeal(targetId,c,back){playCardDealSound();if(!handDealEnabled())return;const table=document.querySelector(".table"),source=$("drawPile"),target=$(targetId),tr=table.getBoundingClientRect(),sr=source.getBoundingClientRect(),r=target.getBoundingClientRect(),hand=document.createElement("div");hand.className="deal-hand-emoji";hand.innerHTML='<span class="hand-glyph">🫱</span><div class="held-card">'+cardHTML(null,true)+'</div>';hand.style.left=(sr.left+sr.width*.25-tr.left)+"px";hand.style.top=(sr.top+sr.height*.65-tr.top)+"px";table.appendChild(hand);await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));hand.style.left=(r.left+r.width/2-tr.left)+"px";hand.style.top=(r.top+r.height/2-tr.top)+"px";await new Promise(resolve=>setTimeout(resolve,500));const holder=hand.querySelector(".held-card");if(holder){holder.innerHTML=cardHTML(c,back);await new Promise(resolve=>setTimeout(resolve,back?120:420));}hand.style.opacity="0";await new Promise(resolve=>setTimeout(resolve,180));hand.remove()}function appendDealtCard(hand,c,back){const node=document.createElement("div");node.innerHTML=cardHTML(c,back);const card=node.firstElementChild;card.classList.add("dealing");$(hand==="dealer"?"dealerCards":"playerCards").appendChild(card);}
+async function start(){if(dealing||betSubmitted||current?.phase==="playing")return;await unlockBlackjackSounds();if(betAmount<5){$("status").textContent="先にBETを置いてね";return}const bet=betAmount;myBetCurrencyLocked=true;renderCurrencyPicker();$("deal").disabled=true;try{const room=await api("/api/blackjack/room/bet",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":csrfToken},body:JSON.stringify({bet,currency:selectedCurrency,table_id:tableId})});betSubmitted=true;paintRoom(room);$("status").textContent=room.message||"BET受付中";betAmount=0;placedChips=[];updateBetUI();lastSharedSignature="";await refreshRoom()}catch(e){myBetCurrencyLocked=false;renderCurrencyPicker();$("status").textContent=e.message}finally{$("deal").disabled=false}}
+async function act(action,chosenButton){
+ if(dealing||current?.phase!=="playing")return;
+ dealing=true;
+ const panel=$("actions"),buttons=[...panel.querySelectorAll(".btn")];
+ const originalButtonRect=chosenButton.getBoundingClientRect();
+ const originalPanelRect=panel.getBoundingClientRect();
+ const panelStyle=getComputedStyle(panel);
+ const dx=originalButtonRect.left+originalButtonRect.width/2-(originalPanelRect.left+originalPanelRect.width/2);
+ const dy=originalButtonRect.top+originalButtonRect.height/2-(originalPanelRect.top+originalPanelRect.height/2);
+ /* Freeze the whole grey action tray: exact measured outer dimensions, padding and frame. */
+ panel.style.setProperty("width",originalPanelRect.width+"px","important");
+ panel.style.setProperty("height",originalPanelRect.height+"px","important");
+ panel.style.setProperty("min-width",originalPanelRect.width+"px","important");
+ panel.style.setProperty("max-width",originalPanelRect.width+"px","important");
+ panel.style.setProperty("min-height",originalPanelRect.height+"px","important");
+ panel.style.setProperty("max-height",originalPanelRect.height+"px","important");
+ panel.style.setProperty("box-sizing","border-box","important");
+ ["padding","background","background-color","border","border-radius","box-shadow","backdrop-filter","gap","display","flex-direction","align-items","justify-content"].forEach(k=>panel.style.setProperty(k,panelStyle.getPropertyValue(k),"important"));
+ chosenButton.style.setProperty("width",originalButtonRect.width+"px","important");
+ chosenButton.style.setProperty("height",originalButtonRect.height+"px","important");
+ chosenButton.style.setProperty("min-width",originalButtonRect.width+"px","important");
+ chosenButton.style.setProperty("max-width",originalButtonRect.width+"px","important");
+ chosenButton.style.setProperty("min-height",originalButtonRect.height+"px","important");
+ chosenButton.style.setProperty("max-height",originalButtonRect.height+"px","important");
+ chosenButton.style.setProperty("--move-x","0px");
+ chosenButton.style.setProperty("--move-y","0px");
+ panel.classList.add("choosing");
+ buttons.forEach(b=>{
+  b.disabled=true;
+  b.classList.toggle("chosen-action",b===chosenButton);
+  b.classList.toggle("other-action",b!==chosenButton);
+ });
+ panel.querySelector(".turn-timer")?.setAttribute("hidden","");
+ await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+ chosenButton.style.setProperty("--move-x",(-dx)+"px");
+ chosenButton.style.setProperty("--move-y",(-dy)+"px");
+ try{
+  await api("/api/blackjack/room/action",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":csrfToken},body:JSON.stringify({action,table_id:tableId})});
+  dealing=false;lastSharedSignature="";await refreshRoom();
+ }catch(e){
+  dealing=false;panel.classList.remove("choosing");
+  ["width","height","min-width","max-width","min-height","max-height","box-sizing","padding","background","background-color","border","border-radius","box-shadow","backdrop-filter","gap","display","flex-direction","align-items","justify-content"].forEach(k=>panel.style.removeProperty(k));
+  buttons.forEach(b=>{
+   b.disabled=false;b.classList.remove("chosen-action","other-action");
+   ["width","height","min-width","max-width","min-height","max-height","translate","transition"].forEach(k=>b.style.removeProperty(k));
+  });
+  panel.querySelector(".turn-timer")?.removeAttribute("hidden");
+  $("status").textContent=e.message;
+ }
+}
+
+function resetBlackjackView(balance){
+ current=null;dealing=false;betAmount=0;placedChips=[];betSubmitted=false;
+ if(selectedCurrency==="OWO")owoBalance=Number(balance||0);else scoreBalance=Number(balance||0);
+ renderCurrencyBalance();
+ $("bet").value=0;$("betDisplay").textContent="---";$("betTotal").textContent="BET 0 "+currencyLabel();
+ $("dealerCards").innerHTML="";$("playerCards").innerHTML="";
+ $("dealerTotal").textContent="";$("playerTotal").textContent="";
+ $("betStack").innerHTML="";$("playerPayoutStack")?.remove();
+ $("winBanner").hidden=true;$("winAmount").textContent="";
+ $("dealerHand").hidden=true;$("playerHand").hidden=true;
+ $("actions").hidden=true;$("again").hidden=true;
+ $("betZone").hidden=false;$("betZone").classList.remove("locked");
+ $("selectedChip").hidden=false;$("chipPicker").hidden=true;
+ $("setup").hidden=false;$("deal").disabled=true;
+ $("status").textContent="チップを選んでから、BET SPACEをタップしてね";
+ updateBetUI();
+}
+async function init(){try{
+ const me=await api("/api/me");
+ if(!me.authenticated){location.href="/login";return}
+ csrfToken=me.csrf_token||"";
+ scoreBalance=Number(me.balance||0);owoBalance=Number(me.owo_balance||0);
+ renderCurrencyBalance();
+ resetBlackjackView(selectedCurrency==="OWO"?owoBalance:scoreBalance);
+ await refreshRoom();
+}catch(e){resetBlackjackView(0);$("status").textContent=e.message;}}
+let idleLeavePending=false,idleLeaveRunning=false,lastUserActivity=Date.now();
+function markBlackjackActivity(){lastUserActivity=Date.now();if(idleLeavePending&&!idleLeaveRunning){idleLeavePending=false;}}
+async function autoLeaveBlackjackSeat(){
+ if(idleLeaveRunning||!idleLeavePending)return;
+ idleLeaveRunning=true;
+ try{
+  const result=await api("/api/blackjack/leave",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":csrfToken},body:JSON.stringify({table_id:tableId})});
+  idleLeavePending=false;roomJoined=false;betAmount=0;placedChips=[];updateBetUI();lastSharedSignature="";
+  $("actions").hidden=true;$("playerHand").hidden=true;$("dealerHand").hidden=true;
+  $("status").textContent="3分間操作がなかったため、席の予約を自動キャンセルしました";
+  paintRoom(result);
+ }catch(e){
+  if(e.message!=="ラウンド中は席を離れられません。")$("roomMessage").textContent=e.message;
+ }finally{idleLeaveRunning=false;}
+}
+["pointerdown","keydown","touchstart","click","input"].forEach(type=>document.addEventListener(type,markBlackjackActivity,{passive:true}));
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)markBlackjackActivity();});
+setInterval(()=>{
+ if(!idleLeavePending&&Date.now()-lastUserActivity>=180000){idleLeavePending=true;}
+ if(idleLeavePending&&!idleLeaveRunning)autoLeaveBlackjackSeat();
+},5000);
+$("roomJoin").addEventListener("click",joinRoom);$("roomLeave").addEventListener("click",leaveRoom);refreshRoom();roomPollHandle=setInterval(refreshRoom,1000);$("bjSettingsOpen").addEventListener("click",()=> $("bjSettingsPanel").classList.add("open"));$("bjSettingsClose").addEventListener("click",()=> $("bjSettingsPanel").classList.remove("open"));$("bjSettingsPanel").addEventListener("click",e=>{if(e.target.id==="bjSettingsPanel")e.currentTarget.classList.remove("open")});$("handDealToggle").checked=handDealEnabled();$("handDealToggle").addEventListener("change",e=>{try{localStorage.setItem("bj_hand_deal",e.target.checked?"on":"off")}catch(err){}});$("deal").addEventListener("click",start);$("betZone").addEventListener("click",()=>{if(betSubmitted||current?.phase==="playing")return;if(betAmount+selectedChip>tableMax){$("status").textContent="このテーブルのBET上限は$"+tableMax.toLocaleString("ja-JP")+"だよ";return}betAmount+=selectedChip;placedChips.push(selectedChip);updateBetUI();playBlackjackSound(2,.82)});$("clearBet").addEventListener("click",()=>{if(betSubmitted||current?.phase==="playing")return;betAmount=0;placedChips=[];updateBetUI();playChipReturnSound()});$("undoBet").addEventListener("click",()=>{if(betSubmitted||current?.phase==="playing")return;const lastChip=placedChips.pop();if(lastChip===undefined)return;betAmount=Math.max(0,betAmount-lastChip);updateBetUI();playChipReturnSound()});$("hit").addEventListener("click",e=>act("HIT",e.currentTarget));$("stand").addEventListener("click",e=>act("STAND",e.currentTarget));$("double").addEventListener("click",e=>act("DOUBLE",e.currentTarget));$("split").addEventListener("click",e=>act("SPLIT",e.currentTarget));$("newGame").addEventListener("click",()=>{$("winBanner").hidden=true;current=null;betAmount=0;placedChips=[];updateBetUI();$("dealerHand").hidden=true;$("playerHand").hidden=true;$("betZone").hidden=false;$("selectedChip").hidden=false;$("playerCards").innerHTML="";$("dealerCards").innerHTML="";$("playerTotal").textContent="";$("dealerTotal").textContent="";$("betDisplay").textContent="---";$("status").textContent="チップを選んでから、BET SPACEをタップしてね";$("setup").hidden=false;$("again").hidden=true;joinRoom()});const tableEl=document.querySelector(".table");const tableThemes={"beginner-1":"red","beginner-2":"green","beginner-3":"red","standard-1":"green","standard-2":"red","standard-3":"green","high-1":"black-gold","high-2":"white-gold","high-3":"black-gold"};const tableTheme=tableThemes[tableId]||"red";tableEl.dataset.tableTheme=tableTheme;tableEl.dataset.felt=tableTheme;initChips();$("chipPicker").hidden=false;$("actions").hidden=true;$("again").hidden=true;init();
+</script></body></html>

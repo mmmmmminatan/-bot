@@ -8431,9 +8431,16 @@ def web_videoslot_asset_from_neon(asset_key):
 @app.route("/IMG_2274.jpeg")
 @app.route("/IMG_2275.jpeg")
 @app.route("/IMG_2278.jpeg")
+@app.route("/6DC122D4-AE48-42E8-87FB-F4EDCFF936F4.png")
+@app.route("/6D02533F-BA10-4FE1-BBA5-26CC4D0ACE51.png")
 def web_videoslot_asset():
     from flask import request
     return send_from_directory(str(WEB_DIR), request.path.lstrip("/"))
+
+
+@app.route("/game_icons.js")
+def web_game_icons_script():
+    return send_from_directory(str(WEB_DIR), "game_icons.js", mimetype="application/javascript")
 
 
 @app.route("/plinko")

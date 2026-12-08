@@ -235,14 +235,14 @@ const numberBandMats=[
   new THREE.MeshStandardMaterial({color:0xb51d27,metalness:.28,roughness:.32}),
   new THREE.MeshStandardMaterial({color:0x171b20,metalness:.35,roughness:.3})
 ];
-const NUMBER_BAND_INNER=2.34,NUMBER_BAND_OUTER=2.82;
+const NUMBER_BAND_INNER=POCKET_R_OUTER,NUMBER_BAND_OUTER=2.82; // 色帯をポケット外周まで延長して隙間をなくす
 
 // 赤黒緑の数字帯の内外周だけを細い銀色レールで縁取る
 const numberEdgeSilver=new THREE.MeshStandardMaterial({color:0xbfc8cd,metalness:.86,roughness:.26});
 for(const radius of [NUMBER_BAND_INNER,NUMBER_BAND_OUTER]){
-  const edge=new THREE.Mesh(new THREE.TorusGeometry(radius,.022,8,192),numberEdgeSilver);
+  const edge=new THREE.Mesh(new THREE.TorusGeometry(radius,.012,8,192),numberEdgeSilver);
   edge.rotation.x=Math.PI/2;
-  edge.position.y=getSlopeSurfaceY(2.60)+.145;
+  edge.position.y=POCKET_FLOOR_Y+.012;
   edge.castShadow=true;
   edge.receiveShadow=true;
   rotor.add(edge);
@@ -308,12 +308,12 @@ for(let i=0;i<COUNT;i++){
     [numberBandMats[bandIdx],bandSideMat]
   );
   numberBand.rotation.x=Math.PI/2;
-  numberBand.position.y=getSlopeSurfaceY(2.60)+.12; // 赤い斜面に埋もれない高さへ上げる
+  numberBand.position.y=POCKET_FLOOR_Y; // ポケット面と高さを揃えて段差・隙間をなくす
   numberBand.receiveShadow=true;
   rotor.add(numberBand);
 
   const label=makeNumberBadge(String(nums[i]),nums[i]===0?'#b9ffda':'#ffffff');
-  label.position.set(Math.cos(mid)*2.60,getSlopeSurfaceY(2.60)+.145,Math.sin(mid)*2.60); // 数字を色帯の表面より上に表示
+  label.position.set(Math.cos(mid)*2.60,POCKET_FLOOR_Y+.025,Math.sin(mid)*2.60); // 数字を色帯の表面より上に表示
   label.rotation.set(-Math.PI/2,0,-mid-Math.PI/2);
   label.scale.set(.36,.36,1);
   rotor.add(label);
@@ -329,10 +329,10 @@ for(let i=0;i<COUNT;i++){
 // 数字リングと銀色ポケットの間に見えている茶色の縦壁を、銀色の連続した側面にする。
 // 外側の赤いボウルや赤黒緑の数字面は変更せず、中央ホイールの内周壁だけを覆う。
 const innerPocketWall=new THREE.Mesh(
-  new THREE.CylinderGeometry(2.355,2.355,.19,192,1,true),
+  new THREE.CylinderGeometry(2.19,2.19,.10,192,1,true),
   chrome
 );
-innerPocketWall.position.y=.535;
+innerPocketWall.position.y=POCKET_FLOOR_Y+.02;
 innerPocketWall.scale.set(CENTER_WHEEL_SCALE,1,CENTER_WHEEL_SCALE);
 innerPocketWall.castShadow=true;
 innerPocketWall.receiveShadow=true;

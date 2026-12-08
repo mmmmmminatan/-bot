@@ -2548,12 +2548,10 @@ async function collectCardsToUsedPile(){const pile=$("discardPile").getBoundingC
  await flight.finished.catch(()=>{});
  if(!back){
   card.animate([{transform:`translate3d(${dx}px,${dy}px,0) rotateY(0deg)`},{transform:`translate3d(${dx}px,${dy}px,0) rotateY(90deg)`}],{duration:100,easing:"ease-in",fill:"forwards"});
-  await new Promise(resolve=>setTimeout(resolve,100));card.outerHTML=cardHTML(c,false);
- }else{card.outerHTML=cardHTML(null,true)}
- await new Promise(resolve=>setTimeout(resolve,90));
- const landed=document.body.lastElementChild;
- if(landed&&landed!==card&&landed.classList?.contains("card")&&landed.style.position==="fixed")landed.remove();
- else card.remove();
+  await new Promise(resolve=>setTimeout(resolve,100));
+  const face=document.createElement("div");face.innerHTML=cardHTML(c,false);card.className=face.firstElementChild.className;card.innerHTML=face.firstElementChild.innerHTML;
+ }else{card.className="card back";card.innerHTML=""}
+ await new Promise(resolve=>setTimeout(resolve,90));card.remove();
 }function appendDealtCard(hand,c,back){
  const target=$(hand==="dealer"?"dealerCards":"playerCards");
  const node=document.createElement("div");node.innerHTML=cardHTML(c,back);

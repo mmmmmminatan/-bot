@@ -429,15 +429,15 @@ function pickForReel(isFreeSpin){
 }
 // 8枚の個別画像を直接読み込む。旧スプライトシート方式は使用しない。
 const SYMBOL_ASSETS={
- S1:'/symbol_7_red_topping.png',
- S2:'/symbol_8_eggs.png',
- S3:'/symbol_2_cheese.png',
- S4:'/symbol_1_cow.png',
- S5:'/symbol_4_glasses_woman.png',
- S6:'/symbol_5_glasses_man.png',
- S7:'/symbol_3_cheese_bowl.png',
- S8:'/cheese_god.png',
- [rareSymbol]:'/cheese_god.png'
+ S1:'/assets/videoslot/symbol_7_red_topping.png',
+ S2:'/assets/videoslot/symbol_8_eggs.png',
+ S3:'/assets/videoslot/symbol_2_cheese.png',
+ S4:'/assets/videoslot/symbol_1_cow.png',
+ S5:'/assets/videoslot/symbol_4_glasses_woman.png',
+ S6:'/assets/videoslot/symbol_5_glasses_man.png',
+ S7:'/assets/videoslot/symbol_3_cheese_bowl.png',
+ S8:'/assets/videoslot/cheese_god.png',
+ [rareSymbol]:'/assets/videoslot/cheese_god.png'
 };
 const symbolImageCache=new Map();
 const symbolAssetsReady=Promise.all([...new Set(Object.values(SYMBOL_ASSETS))].map(src=>new Promise(resolve=>{
@@ -512,7 +512,7 @@ function symbolFromCell(cell){
  return cell.dataset.symbol||'S1';
 }
 // 回転専用の縦長20コマ画像。上下の同じチー牛をつなぎ目にして5レーンで共用する。
-const REEL_STRIP_ASSET='/image.jpeg?v=20261207';
+const REEL_STRIP_ASSET='/assets/videoslot/image.jpeg?v=20261207';
 const reelStripAssetsReady=new Promise(resolve=>{
  const image=new Image();
  image.onload=()=>{if(typeof image.decode==='function')image.decode().then(()=>resolve(true)).catch(()=>resolve(true));else resolve(true);};

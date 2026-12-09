@@ -460,7 +460,7 @@ async function animateMining(attacks){
    }
    return [...board.querySelectorAll(".block")].find(el=>el.dataset.id===String(item));
   }):[];
-  if(!targets.length&&Number.isInteger(col)){
+  if(!targets.length&&!attack.chest&&Number.isInteger(col)){
    targets.push(board.querySelector('.block[data-x="'+col+'"].rock:not(.destroyed)'));
   }
   if(attack.chest && !targets.length){
@@ -497,7 +497,6 @@ async function animateMining(attacks){
     {transform:"scale(1.04)",filter:"brightness(1.4)"}
    ],{duration:190,easing:"ease-out"});
    await wait(90);
-   animateChestOpening(Number.isInteger(col)?col:0);
    target.classList.remove("rock","cracking","damaged");
    target.classList.add("destroyed");
    target.replaceChildren();

@@ -16,6 +16,8 @@ h1{text-align:center;font-size:clamp(26px,6vw,40px);letter-spacing:.13em;margin:
 .reel-cell.hit{outline:2px solid #ffe08a;box-shadow:inset 0 0 15px #ffdc6a,0 0 10px #ffcf59}
 .reel-cell.spinning{filter:blur(.7px);will-change:transform;box-shadow:inset 0 0 18px #d5a44c,0 0 8px #d5a44c66}
 .reel-cell.landed{animation:reelLand .24s cubic-bezier(.18,.78,.25,1)}
+.reel-cell.pickaxe-drop{z-index:3;animation:pickaxeDrop .62s cubic-bezier(.48,0,.8,.35) forwards}
+@keyframes pickaxeDrop{0%{transform:translateY(0) scale(1);opacity:1}55%{transform:translateY(95px) scale(.88);opacity:1}100%{transform:translateY(175px) scale(.35);opacity:0}}
 @keyframes reelLand{0%{transform:translateY(-18px) scale(.96);filter:brightness(1.9)}65%{transform:translateY(3px) scale(1.02)}100%{transform:translateY(0) scale(1);filter:brightness(1)}}
 .controls{display:grid;grid-template-columns:1fr 1fr 1.2fr;gap:8px;margin-top:10px}.field{background:#100f0c;border:1px solid #393225;border-radius:10px;padding:8px 10px;min-width:0}.field label{display:block;color:var(--muted);font-size:9px;margin-bottom:5px}.field select,.field input{width:100%;border:0;background:transparent;color:var(--text);font-weight:800;font-size:15px;outline:none;min-width:0}
 button{font:inherit;cursor:pointer;border:1px solid #72572d;border-radius:11px;padding:12px 14px;font-weight:950;color:#21180b;background:linear-gradient(180deg,#f0d18a,#b7833e);box-shadow:0 4px 0 #69451f}button:disabled{opacity:.45;cursor:not-allowed}
@@ -76,7 +78,7 @@ function renderReels(grid,matched=[]){
  $("reels").innerHTML=grid.flatMap((row,y)=>row.map((s,x)=>'<div class="reel-cell '+(matched.includes(y+":"+x)?"hit":"")+'" data-row="'+y+'" data-col="'+x+'">'+s+'</div>')).join("");
 }
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
-async function animateReels(finalGrid,matched=[]){
+async function animateReels(finalGrid,matched=[],attacks=[]){
  const timers=Array(7).fill(null);
  // 前回の当選ハイライトを次のスピン開始時に必ず消す。
  $("reels").querySelectorAll(".reel-cell").forEach(el=>{
@@ -107,6 +109,16 @@ async function animateReels(finalGrid,matched=[]){
  for(let col=0;col<7;col++){startLane(col);if(col<6)await wait(200);}
  // Stop from the left in the same 0.2-second cadence.
  for(let col=0;col<7;col++){stopLane(col);if(col<6)await wait(200);}
+}
+async function animatePickaxeDrop(matches){
+ if(!matches.length)return;
+ const falling=[];
+ for(const m of matches){
+  const el=$("reels").querySelector('[data-row="'+m.row+'"][data-col="'+m.col+'"]');
+  if(el){el.classList.remove("hit");el.classList.add("pickaxe-drop");falling.push(el);}
+ }
+ await wait(650);
+ falling.forEach(el=>{el.textContent="";el.style.visibility="hidden";});
 }
 function renderBoard(){
  const board=$("board");board.innerHTML="";
@@ -147,6 +159,11 @@ $("spin").addEventListener("click",async()=>{
   const d=await api("/api/excavation/spin",{currency,bet});
   const matched=d.matches.map(m=>m.row+":"+m.col);
   await animateReels(d.reels,matched);
+  // ツルハシが3個以上揃った時だけ、揃ったツルハシが下へ落ちて1ゲージ削る。
+  if(d.attacks&&d.attacks.length){
+   await animatePickaxeDrop(d.matches);
+   $("status").textContent="⛏️ ツルハシが落下！発掘ブロックのゲージを1つ削った。";
+  }
   balance=d.balance;state=d.state;update();
   if(!d.matches.length)$("status").textContent="NO MATCH。今回は発掘できなかった。";
   else {const earned=d.attacks.reduce((n,a)=>n+(a.reward||0),0);$("status").textContent=d.matches.length+"個の絵柄が揃った。"+d.attacks.length+"列に攻撃。"+(earned?" ブロック破壊報酬 +"+amount(earned):"");}

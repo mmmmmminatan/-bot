@@ -1668,23 +1668,16 @@ def send_web_coin_log_sync(user, game, event, change, before, after, details="",
 
         if is_win:
             win_emoji = "<:emoji_39:1579939165854896288>" if currency == "OWO" else "<:emoji_38:1579605247867752558>"
-            if currency == "OWO":
-                # All OWO game win logs use exactly two lines: game + username, then net win.
-                win_description = (
-                    f"**{str(game).upper()}**　{str(user.get('username') or 'Unknown')}"
-                    f"\n{win_emoji} +{change:,}owo"
-                )
-                win_embed = {
-                    "description": win_description,
-                    "color": 0x2ECC71,
-                }
-            else:
-                win_description = f"**{game}**　+{change:,}{win_emoji}"
-                win_embed = {
-                    "description": win_description,
-                    "color": 0x2ECC71,
-                    "author": {"name": str(user.get("username") or user_id)},
-                }
+            currency_suffix = "owo" if currency == "OWO" else "MTC"
+            # MTC and OWO victory logs share the same compact two-line layout.
+            win_description = (
+                f"**{str(game).upper()}**　{str(user.get('username') or 'Unknown')}"
+                f"\n{win_emoji} +{change:,}{currency_suffix}"
+            )
+            win_embed = {
+                "description": win_description,
+                "color": 0x2ECC71,
+            }
             payload_data = {"embeds": [win_embed]}
         else:
             payload_data = {

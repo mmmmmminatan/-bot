@@ -26,7 +26,7 @@ button{font:inherit;cursor:pointer;border:1px solid #72572d;border-radius:11px;p
 .board-wrap{overflow-x:auto}.board{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-template-rows:repeat(7,clamp(37px,8.6vw,70px));gap:3px;min-width:270px;background:#0d0c0a;border:1px solid #54452f;border-radius:12px;padding:6px}
 .block{display:flex;align-items:center;justify-content:center;flex-direction:column;min-width:0;min-height:0;border-radius:6px;border:1px solid #8a7b62;background:linear-gradient(145deg,#827665,#51493d 70%,#39342c);box-shadow:inset 0 2px 4px #fff2,inset 0 -5px 8px #0006;overflow:hidden;position:relative}
 .block.rock{background:linear-gradient(145deg,#827665,#51493d 70%,#39342c)}.block.red{background:linear-gradient(145deg,#d65d4a,#792c25 72%,#481a19);border:2px solid #f0a18a}.block.yellow{background:linear-gradient(145deg,#f2d17c,#a8792d 70%,#65451b);border:2px solid #ffe4a0}.block.blue{background:linear-gradient(145deg,#72b8dc,#315e8a 70%,#1c3451);border:2px solid #a9dcf6}
-.block.destroyed{opacity:.16;filter:grayscale(1);border-style:dashed;box-shadow:none}.ico{font-size:clamp(17px,4vw,29px);filter:drop-shadow(0 2px 2px #0008)}.hp{font-size:9px;font-weight:900;color:#fff;background:#17130dc9;border-radius:8px;padding:2px 6px;margin-top:1px}
+.block.destroyed{opacity:.12;filter:grayscale(1);border-style:dashed;box-shadow:none}.block.damaged{background-image:linear-gradient(135deg,transparent 42%,#17110dcc 43%,transparent 46%),linear-gradient(35deg,transparent 60%,#120e0acc 61%,transparent 64%),linear-gradient(145deg,#827665,#51493d 70%,#39342c)}.block.red.damaged{background-image:linear-gradient(135deg,transparent 42%,#32100dcc 43%,transparent 46%),linear-gradient(35deg,transparent 60%,#32100dcc 61%,transparent 64%),linear-gradient(145deg,#d65d4a,#792c25 72%,#481a19)}.block.yellow.damaged{background-image:linear-gradient(135deg,transparent 42%,#4b310dcc 43%,transparent 46%),linear-gradient(35deg,transparent 60%,#4b310dcc 61%,transparent 64%),linear-gradient(145deg,#f2d17c,#a8792d 70%,#65451b)}.block.blue.damaged{background-image:linear-gradient(135deg,transparent 42%,#10253dcc 43%,transparent 46%),linear-gradient(35deg,transparent 60%,#10253dcc 61%,transparent 64%),linear-gradient(145deg,#72b8dc,#315e8a 70%,#1c3451)}.ico{font-size:clamp(17px,4vw,29px);filter:drop-shadow(0 2px 2px #0008)}
 .legend{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}.tag{font-size:9px;color:#e5d7bd;border:1px solid #51452f;border-radius:8px;padding:5px 8px;background:#17140f}
 .status{min-height:38px;padding:10px 12px;border-radius:10px;background:#100f0c;border:1px solid #393225;color:#d8c9ac;font-size:11px;line-height:1.5;margin-top:10px}
 .modal{position:fixed;inset:0;z-index:5;display:none;place-items:center;padding:20px;background:#050403dc;backdrop-filter:blur(7px)}.modal.show{display:grid}.dialog{width:min(420px,100%);text-align:center;padding:26px 20px;border:1px solid #d6b56e;border-radius:18px;background:radial-gradient(circle at 50% 0,#5d3b1d,#211910 70%)}.dialog h2{font-size:30px;letter-spacing:.12em;color:#ffdf91;margin:0 0 8px}.dialog p{font-size:12px;color:#e3d4b8;line-height:1.7}.dialog button{margin-top:10px;min-width:140px}
@@ -134,11 +134,12 @@ async function animatePickaxeDrop(matches){
 function renderBoard(){
  const board=$("board");board.innerHTML="";
  for(const b of state.blocks){
-  const el=document.createElement("div");el.className="block "+b.type+(b.alive?"":" destroyed");
+  const el=document.createElement("div");const damaged=b.alive&&b.hp<b.max_hp;el.className="block "+b.type+(b.alive?(damaged?" damaged":""):" destroyed");
   el.style.gridColumn=(b.x+1)+" / span "+b.w;el.style.gridRow=(b.y+1)+" / span "+b.h;
+  if(damaged){const ratio=Math.max(0,Math.min(1,b.hp/b.max_hp));el.style.setProperty("--damage",String(1-ratio));el.style.filter="brightness("+(0.94-ratio*.22)+")";}
   const icon=document.createElement("div");icon.className="ico";icon.textContent=b.alive?b.icon:"✧";
-  const hp=document.createElement("div");hp.className="hp";hp.textContent=b.alive?(b.hp+"/"+b.max_hp):"OPEN";
-  el.append(icon,hp);board.append(el);
+  if(damaged)icon.style.opacity=String(Math.max(.35,b.hp/b.max_hp));
+  el.append(icon);board.append(el);
  }
 }
 function update(){

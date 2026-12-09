@@ -2262,49 +2262,65 @@ async function act(action,chosenButton){
  if(dealing||current?.phase!=="playing")return;
  dealing=true;
  const panel=$("actions"),buttons=[...panel.querySelectorAll(".btn")];
- const originalButtonRect=chosenButton.getBoundingClientRect();
- const originalPanelRect=panel.getBoundingClientRect();
- const panelStyle=getComputedStyle(panel);
- const dx=originalButtonRect.left+originalButtonRect.width/2-(originalPanelRect.left+originalPanelRect.width/2);
- const dy=originalButtonRect.top+originalButtonRect.height/2-(originalPanelRect.top+originalPanelRect.height/2);
- /* Freeze the whole grey action tray: exact measured outer dimensions, padding and frame. */
- panel.style.setProperty("width",originalPanelRect.width+"px","important");
- panel.style.setProperty("height",originalPanelRect.height+"px","important");
- panel.style.setProperty("min-width",originalPanelRect.width+"px","important");
- panel.style.setProperty("max-width",originalPanelRect.width+"px","important");
- panel.style.setProperty("min-height",originalPanelRect.height+"px","important");
- panel.style.setProperty("max-height",originalPanelRect.height+"px","important");
- panel.style.setProperty("box-sizing","border-box","important");
- ["padding","background","background-color","border","border-radius","box-shadow","backdrop-filter","gap","display","flex-direction","align-items","justify-content"].forEach(k=>panel.style.setProperty(k,panelStyle.getPropertyValue(k),"important"));
- chosenButton.style.setProperty("width",originalButtonRect.width+"px","important");
- chosenButton.style.setProperty("height",originalButtonRect.height+"px","important");
- chosenButton.style.setProperty("min-width",originalButtonRect.width+"px","important");
- chosenButton.style.setProperty("max-width",originalButtonRect.width+"px","important");
- chosenButton.style.setProperty("min-height",originalButtonRect.height+"px","important");
- chosenButton.style.setProperty("max-height",originalButtonRect.height+"px","important");
- chosenButton.style.setProperty("--move-x","0px");
- chosenButton.style.setProperty("--move-y","0px");
- panel.classList.add("choosing");
- buttons.forEach(b=>{
-  b.disabled=true;
-  b.classList.toggle("chosen-action",b===chosenButton);
-  b.classList.toggle("other-action",b!==chosenButton);
+ const panelRect=panel.getBoundingClientRect();
+ const centerX=panelRect.left+panelRect.width/2;
+ const centerY=panelRect.top+panelRect.height/2;
+ const originals=buttons.map(button=>({button,rect:button.getBoundingClientRect()}));
+ buttons.forEach(button=>button.disabled=true);
+ panel.hidden=true;
+ const ghosts=originals.map(({button,rect})=>{
+  const style=getComputedStyle(button),ghost=button.cloneNode(true);
+  ghost.removeAttribute("id");
+  ghost.disabled=true;
+  Object.assign(ghost.style,{
+   position:"fixed",left:rect.left+"px",top:rect.top+"px",
+   width:rect.width+"px",height:rect.height+"px",
+   minWidth:rect.width+"px",maxWidth:rect.width+"px",
+   minHeight:rect.height+"px",maxHeight:rect.height+"px",
+   margin:"0",boxSizing:"border-box",zIndex:"10050",
+   pointerEvents:"none",transform:"none",transition:"none",
+   opacity:"1",display:"flex",alignItems:"center",justifyContent:"center",
+   padding:style.padding,background:style.background,color:style.color,
+   border:style.border,borderRadius:style.borderRadius,
+   boxShadow:style.boxShadow,fontFamily:style.fontFamily,
+   fontSize:style.fontSize,fontWeight:style.fontWeight,
+   letterSpacing:style.letterSpacing,lineHeight:style.lineHeight
+  });
+  document.body.appendChild(ghost);
+  return {button,ghost,rect};
  });
- panel.querySelector(".turn-timer")?.setAttribute("hidden","");
- await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
- chosenButton.style.setProperty("--move-x","0px");
- chosenButton.style.setProperty("--move-y","0px");
+ const animateToCenter=(item,fade=false,duration=340)=>{
+  const dx=centerX-(item.rect.left+item.rect.width/2);
+  const dy=centerY-(item.rect.top+item.rect.height/2);
+  return new Promise(resolve=>{
+   const animation=item.ghost.animate([
+    {transform:"translate3d(0,0,0)",opacity:1},
+    {transform:"translate3d("+dx+"px,"+dy+"px,0)",opacity:fade?0:1}
+   ],{duration,easing:"cubic-bezier(.22,.72,.18,1)",fill:"forwards"});
+   animation.onfinish=resolve;
+   animation.oncancel=resolve;
+  });
+ };
+ const chosen=ghosts.find(item=>item.button===chosenButton);
+ const others=ghosts.filter(item=>item.button!==chosenButton).sort((a,b)=>a.rect.left-b.rect.left);
  try{
+  if(chosen)await animateToCenter(chosen,false,420);
+  // The selected action arrives first. Remaining actions then converge
+  // from the left and right toward the center and fade out in pairs.
+  for(let i=0;i<Math.ceil(others.length/2);i++){
+   const left=others[i],right=others[others.length-1-i];
+   const pair=left===right?[left]:[left,right];
+   await Promise.all(pair.map(item=>animateToCenter(item,true,320)));
+   await new Promise(resolve=>setTimeout(resolve,65));
+  }
+  ghosts.forEach(item=>item.ghost.remove());
   await api("/api/blackjack/room/action",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":csrfToken},body:JSON.stringify({action,table_id:tableId})});
   dealing=false;lastSharedSignature="";await refreshRoom();
  }catch(e){
-  dealing=false;panel.classList.remove("choosing");
-  ["width","height","min-width","max-width","min-height","max-height","box-sizing","padding","background","background-color","border","border-radius","box-shadow","backdrop-filter","gap","display","flex-direction","align-items","justify-content"].forEach(k=>panel.style.removeProperty(k));
-  buttons.forEach(b=>{
-   b.disabled=false;b.classList.remove("chosen-action","other-action");
-   ["width","height","min-width","max-width","min-height","max-height","translate","transition"].forEach(k=>b.style.removeProperty(k));
-  });
-  panel.querySelector(".turn-timer")?.removeAttribute("hidden");
+  ghosts.forEach(item=>item.ghost.remove());
+  panel.hidden=false;
+  buttons.forEach(button=>button.disabled=false);
+  dealing=false;
   $("status").textContent=e.message;
  }
 }

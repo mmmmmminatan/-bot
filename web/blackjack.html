@@ -1910,6 +1910,27 @@ body .table #actions.table-actions.choosing .btn.chosen-action{
 }
 body .table #actions.table-actions.choosing .turn-timer{display:none!important;visibility:hidden!important}
 </style>
+
+<style id="mbot-bj-single-selected-action-horizontal-final">
+/* Keep the blackjack table, cards, logo, felt and bet area visible. */
+body .table #actions.table-actions.choosing{
+ display:block!important;visibility:visible!important;opacity:1!important;
+}
+body .table #actions.table-actions.choosing .btn.other-action{
+ display:none!important;visibility:hidden!important;opacity:0!important;pointer-events:none!important;
+}
+body .table #actions.table-actions.choosing .btn.chosen-action{
+ display:flex!important;position:absolute!important;left:50%!important;top:50%!important;
+ right:auto!important;bottom:auto!important;
+ width:var(--chosen-width)!important;min-width:var(--chosen-width)!important;max-width:var(--chosen-width)!important;
+ height:var(--chosen-height)!important;min-height:var(--chosen-height)!important;max-height:var(--chosen-height)!important;
+ margin:0!important;flex:none!important;
+ transform:translate3d(calc(-50% + var(--move-x,0px)),-50%,0)!important;
+ transition:transform .42s cubic-bezier(.22,.72,.18,1)!important;
+ opacity:1!important;filter:none!important;z-index:20!important;
+}
+body .table #actions.table-actions.choosing .turn-timer{display:none!important}
+</style>
 <link rel="stylesheet" href="/global-header.css?v=2"><script defer src="/global-header.js?v=2"></script></head>
 <body><div class="shell"><header><div class="brand">MBOT WEB</div><div style="display:flex;gap:8px;align-items:center"><button type="button" class="bj-settings-trigger" id="bjSettingsOpen">⚙ BJ設定</button><a class="back" href="/">← ホーム</a></div></header><div class="bj-currency-row"><div class="bj-currency-picker" id="bjCurrencyPicker" aria-label="使用する通貨"><span class="bj-currency-label">CURRENCY</span><button type="button" class="bj-currency-option active" data-currency="$">MTC SCORE</button><button type="button" class="bj-currency-option" data-currency="OWO">OWO</button></div></div><main><h1>♠ BLACKJACK</h1><div class="sub">21を目指すカードゲーム · 共有ゲーム内スコアを使用</div>
 
@@ -2263,68 +2284,42 @@ async function act(action,chosenButton){
  dealing=true;
  const panel=$("actions"),buttons=[...panel.querySelectorAll(".btn")];
  const panelRect=panel.getBoundingClientRect();
- const centerX=panelRect.left+panelRect.width/2;
- const centerY=panelRect.top+panelRect.height/2;
- const originals=buttons.map(button=>({button,rect:button.getBoundingClientRect()}));
- buttons.forEach(button=>button.disabled=true);
- panel.hidden=true;
- const ghosts=originals.map(({button,rect})=>{
-  const style=getComputedStyle(button),ghost=button.cloneNode(true);
-  ghost.removeAttribute("id");
-  ghost.disabled=true;
-  Object.assign(ghost.style,{
-   position:"fixed",left:rect.left+"px",top:rect.top+"px",
-   width:rect.width+"px",height:rect.height+"px",
-   minWidth:rect.width+"px",maxWidth:rect.width+"px",
-   minHeight:rect.height+"px",maxHeight:rect.height+"px",
-   margin:"0",boxSizing:"border-box",zIndex:"10050",
-   pointerEvents:"none",transform:"none",transition:"none",
-   opacity:"1",display:"flex",alignItems:"center",justifyContent:"center",
-   padding:style.padding,background:style.background,color:style.color,
-   border:style.border,borderRadius:style.borderRadius,
-   boxShadow:style.boxShadow,fontFamily:style.fontFamily,
-   fontSize:style.fontSize,fontWeight:style.fontWeight,
-   letterSpacing:style.letterSpacing,lineHeight:style.lineHeight
-  });
-  document.body.appendChild(ghost);
-  return {button,ghost,rect};
+ const chosenRect=chosenButton.getBoundingClientRect();
+ const dx=(panelRect.left+panelRect.width/2)-(chosenRect.left+chosenRect.width/2);
+
+ // Keep the table and all surrounding UI untouched. Only the three
+ // unselected action buttons disappear; the selected button slides
+ // horizontally to the center of the existing action area.
+ buttons.forEach(button=>{
+  button.disabled=true;
+  button.classList.toggle("chosen-action",button===chosenButton);
+  button.classList.toggle("other-action",button!==chosenButton);
  });
- const animateToCenter=(item,fade=false,duration=340)=>{
-  const dx=centerX-(item.rect.left+item.rect.width/2);
-  const dy=centerY-(item.rect.top+item.rect.height/2);
-  return new Promise(resolve=>{
-   const animation=item.ghost.animate([
-    {transform:"translate3d(0,0,0)",opacity:1},
-    {transform:"translate3d("+dx+"px,"+dy+"px,0)",opacity:fade?0:1}
-   ],{duration,easing:"cubic-bezier(.22,.72,.18,1)",fill:"forwards"});
-   animation.onfinish=resolve;
-   animation.oncancel=resolve;
-  });
- };
- const chosen=ghosts.find(item=>item.button===chosenButton);
- const others=ghosts.filter(item=>item.button!==chosenButton).sort((a,b)=>a.rect.left-b.rect.left);
+ panel.classList.add("choosing");
+ panel.classList.remove("spread","revealing","collapsing","turn-active");
+ panel.hidden=false;
+ chosenButton.style.setProperty("--move-x",dx+"px");
+ chosenButton.style.setProperty("--chosen-width",chosenRect.width+"px");
+ chosenButton.style.setProperty("--chosen-height",chosenRect.height+"px");
+ void chosenButton.offsetWidth;
+ await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+ chosenButton.style.setProperty("--move-x","0px");
+
  try{
-  if(chosen)await animateToCenter(chosen,false,420);
-  // The selected action arrives first. Remaining actions then converge
-  // from the left and right toward the center and fade out in pairs.
-  for(let i=0;i<Math.ceil(others.length/2);i++){
-   const left=others[i],right=others[others.length-1-i];
-   const pair=left===right?[left]:[left,right];
-   await Promise.all(pair.map(item=>animateToCenter(item,true,320)));
-   await new Promise(resolve=>setTimeout(resolve,65));
-  }
-  ghosts.forEach(item=>item.ghost.remove());
+  await new Promise(resolve=>setTimeout(resolve,440));
   await api("/api/blackjack/room/action",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":csrfToken},body:JSON.stringify({action,table_id:tableId})});
   dealing=false;lastSharedSignature="";await refreshRoom();
  }catch(e){
-  ghosts.forEach(item=>item.ghost.remove());
-  panel.hidden=false;
-  buttons.forEach(button=>button.disabled=false);
+  panel.classList.remove("choosing");
+  buttons.forEach(button=>{
+   button.disabled=false;
+   button.classList.remove("chosen-action","other-action");
+   ["--move-x","--chosen-width","--chosen-height"].forEach(key=>button.style.removeProperty(key));
+  });
   dealing=false;
   $("status").textContent=e.message;
  }
 }
-
 function resetBlackjackView(balance){
  current=null;dealing=false;betAmount=0;placedChips=[];betSubmitted=false;
  if(selectedCurrency==="OWO")owoBalance=Number(balance||0);else scoreBalance=Number(balance||0);

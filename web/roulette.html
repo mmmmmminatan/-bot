@@ -351,7 +351,7 @@ cylinder(rotor,2.37,2.42,.14,chrome,.34);
 
 // 数字の内側は全ポケット共通の銀色金属。数字カラーは外側の帯に分離する。
 const pocketMats=[
-  chrome,chrome,chrome
+  new THREE.MeshBasicMaterial({color:0x008b3a}),chrome,chrome
 ];
 const numberBandMats=[
   new THREE.MeshBasicMaterial({color:0x008b3a}),
@@ -704,27 +704,24 @@ window.animatePhysicalRoulette=function(){
         for(let step=0;step<subSteps;step++){
           const r=Math.max(.001,Math.hypot(bx,bz)),nx=bx/r,nz=bz/r;
           const previousR=r;
-          // 発射直後から停止まで減速を連続的に変化させ、途中で急に失速しないようにする。
-          // smoothstepで重力と空気抵抗を徐々に強める。
-          const decelT=Math.max(0,Math.min(1,(rawT-.08)/.82));
-          const smoothDecel=decelT*decelT*(3-2*decelT);
-          // 内向きの斜面加速を全スピン時間に分散し、急に内側へ落ち込まないようにする。
-          const slopeGravity=.28+(.95-.28)*smoothDecel;
-          vx-=nx*slopeGravity*sdt;vz-=nz*slopeGravity*sdt;
-          const endEase=Math.max(0,Math.min(1,(rawT-.76)/.24));
-          const endSmooth=endEase*endEase*(3-2*endEase);
-          const dragRate=(.12+(.58-.12)*smoothDecel)+endSmooth*1.35;
-          const dragFactor=Math.exp(-dragRate*sdt);
-          vx*=dragFactor;vz*=dragFactor;
-          // 半径方向の内向き速度に上限を設け、時間をかけて少しずつ数字帯へ移動させる。
-          const inwardEase=Math.max(0,Math.min(1,rawT/.72));
-          const inwardSmooth=inwardEase*inwardEase*(3-2*inwardEase);
-          const maxInwardSpeed=.10+(.34-.10)*inwardSmooth;
+          // 外周から数字帯へ向かう、連続した螺旋軌道を作る。
+          // 目標半径を時間とともに少しずつ縮め、ボールの接線速度は保ちながら半径方向だけを誘導する。
+          const spiralProgress=Math.max(0,Math.min(1,(elapsed+step*sdt)/(totalMs/1000*.88)));
+          const spiralEase=spiralProgress*spiralProgress*(3-2*spiralProgress);
+          const spiralStartR=TRACK_R;
+          const spiralEndR=NUMBER_BAND_OUTER*CENTER_WHEEL_SCALE+BALL_R*.9;
+          const targetRadius=spiralStartR-(spiralStartR-spiralEndR)*spiralEase;
           const radialVelocity=vx*nx+vz*nz;
-          if(radialVelocity < -maxInwardSpeed){
-            const correction=radialVelocity+maxInwardSpeed;
-            vx-=correction*nx;vz-=correction*nz;
-          }
+          const tangentVelocity=-vx*nz+vz*nx;
+          const radialError=targetRadius-r;
+          const desiredRadialVelocity=Math.max(-.42,Math.min(.14,radialError*1.65));
+          const radialBlend=1-Math.exp(-3.8*sdt);
+          const nextRadialVelocity=radialVelocity+(desiredRadialVelocity-radialVelocity)*radialBlend;
+          // 接線方向は高速を維持しつつ、21秒かけて自然に減速させる。
+          const tangentDrag=Math.exp(-.115*sdt);
+          const nextTangentVelocity=tangentVelocity*tangentDrag;
+          vx=nextRadialVelocity*nx-nextTangentVelocity*nz;
+          vz=nextRadialVelocity*nz+nextTangentVelocity*nx;
           bx+=vx*sdt;bz+=vz*sdt;
           let newR=Math.hypot(bx,bz);
           // 仕切り板に触れたときは小さく弾く。回転中のホイール角度に合わせて判定する。

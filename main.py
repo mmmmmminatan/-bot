@@ -6750,54 +6750,59 @@ def web_treasure_hunt_page():
 
 
 def web_excavation_new_state(currency):
-    # 35 backend columns × 7 rows. Each visible reel lane owns one 5×7 sector.
+    # 245 stored coordinates; the bottom eight visible rows are reserved for chests.
     blocks = []
     for y in range(7):
         for x in range(35):
+            visible_row = (x % 5) * 7 + y
             blocks.append({
                 "id": "rock-%s-%s" % (x, y),
                 "type": "rock", "icon": "", "x": x, "y": y,
                 "w": 1, "h": 1, "hp": 1, "max_hp": 1,
-                "alive": True, "reward": 0
+                "alive": visible_row < 27, "reward": 0
             })
     return {
-        "board_version": 3, "board_width": 35, "board_height": 7,
-        "sector_width": 5, "currency": currency, "spins": 0,
+        "board_version": 4, "board_width": 35, "board_height": 7,
+        "sector_width": 5, "visible_rows": 27, "chest_rows": 8,
+        "currency": currency, "spins": 0,
         "opened": [], "jpc": False, "blocks": blocks
     }
 
 
 def web_excavation_normalize_state(state, currency):
-    # Preserve each lane's destroyed-rock count while repairing old scattered
-    # damage into a continuous top-to-bottom excavation column.
+    # Keep the remaining-rock count per lane, compress damage into the visible
+    # 27-row rock section, and reserve the bottom eight rows for three chests.
     if not isinstance(state, dict) or len(state.get("blocks", [])) != 245:
         fresh = web_excavation_new_state(currency)
         if isinstance(state, dict):
             fresh["spins"] = int(state.get("spins", 0) or 0)
         return fresh
 
-    if state.get("board_version") == 2:
-        blocks = state["blocks"]
-        for lane in range(7):
-            sector = [
-                block for block in blocks
-                if lane * 5 <= int(block.get("x", -1)) < lane * 5 + 5
-            ]
-            destroyed_count = sum(1 for block in sector if not block.get("alive", True))
-            sector.sort(key=lambda block: (int(block["x"]) % 5, int(block["y"])))
-            for index, block in enumerate(sector):
-                block["alive"] = index >= destroyed_count
-        state["board_version"] = 3
-        state["board_width"] = 35
-        state["board_height"] = 7
-        state["sector_width"] = 5
-        state["currency"] = currency
-        return state
-
-    if state.get("board_version") != 3:
+    if state.get("board_version") not in (2, 3, 4):
         fresh = web_excavation_new_state(currency)
         fresh["spins"] = int(state.get("spins", 0) or 0)
         return fresh
+
+    blocks = state["blocks"]
+    for lane in range(7):
+        sector = [
+            block for block in blocks
+            if lane * 5 <= int(block.get("x", -1)) < lane * 5 + 5
+        ]
+        sector.sort(key=lambda block: (int(block["x"]) % 5, int(block["y"])))
+        alive_count = min(27, sum(1 for block in sector if block.get("alive", True)))
+        first_alive = 27 - alive_count
+        for index, block in enumerate(sector):
+            block["alive"] = first_alive <= index < 27
+            block["hp"] = 1 if block["alive"] else 0
+
+    state["board_version"] = 4
+    state["board_width"] = 35
+    state["board_height"] = 7
+    state["sector_width"] = 5
+    state["visible_rows"] = 27
+    state["chest_rows"] = 8
+    state["currency"] = currency
     return state
 
 def web_excavation_ensure_tables(cursor, uid, currency):
@@ -6967,6 +6972,7 @@ def web_excavation_spin_api():
                         block for block in state["blocks"]
                         if block.get("alive")
                         and sector_start <= int(block["x"]) < sector_end
+                        and ((int(block["x"]) % 5) * 7 + int(block["y"])) < 27
                     ]
                     # Match the UI's vertical lane order: five x-slices, each with seven y-cells.
                     targets.sort(key=lambda block: (int(block["x"]), int(block["y"])))
@@ -6980,8 +6986,13 @@ def web_excavation_spin_api():
                         1 for block in state["blocks"]
                         if block.get("alive")
                         and sector_start <= int(block["x"]) < sector_end
+                        and ((int(block["x"]) % 5) * 7 + int(block["y"])) < 27
                     )
-                    remaining_total = sum(1 for block in state["blocks"] if block.get("alive"))
+                    remaining_total = sum(
+                        1 for block in state["blocks"]
+                        if block.get("alive")
+                        and ((int(block["x"]) % 5) * 7 + int(block["y"])) < 27
+                    )
                     attack_results.append({
                         "row": int(attack["row"]), "col": reel_col,
                         "sector": reel_col, "target": "sector-%s" % reel_col,

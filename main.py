@@ -4078,6 +4078,71 @@ async def give_command(ctx: commands.Context, member: discord.Member, amount_tex
 
 
 # ==================================================
+# /add_owo Web版OWOスコア追加（オーナー専用）
+# ==================================================
+
+@bot.tree.command(
+    name="add_owo",
+    description="Web版のOWOスコアを指定したメンバーに追加する（オーナー専用）",
+)
+@app_commands.describe(
+    member="追加先のメンバー",
+    amount="追加するOWOスコア",
+)
+async def add_owo_command(
+    interaction: discord.Interaction,
+    member: discord.Member,
+    amount: app_commands.Range[int, 1, 2_000_000_000],
+):
+    if not await require_owner(interaction):
+        return
+    if member.bot:
+        await interaction.response.send_message("Botアカウントには追加できないよ。", ephemeral=True)
+        return
+    if not DATABASE_URL:
+        await interaction.response.send_message("Neonデータベースに接続できないよ。", ephemeral=True)
+        return
+
+    try:
+        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+            with connection.cursor() as cursor:
+                cursor.execute("""
+                    CREATE TABLE IF NOT EXISTS web_owo_balances (
+                        user_id TEXT PRIMARY KEY,
+                        balance BIGINT NOT NULL DEFAULT 0,
+                        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                    )
+                """)
+                cursor.execute("""
+                    INSERT INTO web_owo_balances (user_id, balance, updated_at)
+                    VALUES (%s, %s, NOW())
+                    ON CONFLICT (user_id) DO UPDATE
+                    SET balance = web_owo_balances.balance + EXCLUDED.balance,
+                        updated_at = NOW()
+                    RETURNING balance
+                """, (str(member.id), int(amount)))
+                after = int(cursor.fetchone()[0])
+        before = after - int(amount)
+    except Exception:
+        print("[ADD OWO COMMAND ERROR]")
+        traceback.print_exc()
+        await interaction.response.send_message("OWOスコアの追加に失敗したよ。", ephemeral=True)
+        return
+
+    embed = discord.Embed(
+        title="🟣 Web OWO Score Added",
+        description=(
+            f"対象：{member.mention}\n"
+            f"追加：**+{int(amount):,} OWO**\n"
+            f"変更前：**{before:,} OWO**\n"
+            f"変更後：**{after:,} OWO**"
+        ),
+        color=discord.Color.from_rgb(160, 92, 220),
+    )
+    await interaction.response.send_message(embed=embed, ephemeral=True)
+
+
+# ==================================================
 # /payment 残高の増減（スラッシュコマンド版）
 # ==================================================
 

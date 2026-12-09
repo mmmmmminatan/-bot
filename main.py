@@ -9169,23 +9169,19 @@ def _simulate_plinko_2d(rows=16):
             frames.append([round(x, 2), round(y, 2)])
         if y >= slot_y - 8:
             break
-    pocket = max(0, min(rows, int(round((x - center) / spacing)) + rows // 2))
-    target_x = center - rows * spacing / 2 + pocket * spacing
-    # Ease into the selected pocket over several samples instead of teleporting horizontally.
-    start_x, start_y = x, max(y, slot_y - 8)
-    for step in range(1, 13):
-        t = step / 12
-        eased = t * t * (3 - 2 * t)
-        frames.append([
-            round(start_x + (target_x - start_x) * eased, 2),
-            round(start_y + (747.0 - start_y) * t, 2),
-        ])
+    # Determine the payout only from the ball's real x-position at the pocket entrance.
+    # Never steer the ball toward a separately selected pocket after the physics simulation.
+    left_edge = center - (rows + 1) * spacing / 2
+    pocket = max(0, min(rows, int(math.floor((x - left_edge) / spacing))))
+    # Continue straight down from the actual landing x-coordinate.
+    frames.append([round(x, 2), 747.0])
     return frames, pocket
 
 
 def _plinko_multipliers(rows=16):
     """Interpolate the existing symmetric multiplier curve for rows + 1 pockets."""
-    base = [16, 9, 4, 2, 1.5, 1.2, 1, 0.75, 0.5, 0.75, 1, 1.2, 1.5, 2, 4, 9, 16]
+    # Keep server payouts identical to the multiplier labels rendered in plinko.html.
+    base = [16, 9, 2, 1.4, 1.4, 1.2, 1.1, 1, 0.5, 1, 1.1, 1.2, 1.4, 1.4, 2, 9, 16]
     count = max(8, min(24, int(rows))) + 1
     values = []
     for index in range(count):

@@ -70,7 +70,8 @@ button:disabled{opacity:.55;cursor:wait}
  $('stakeHalf').addEventListener('click',()=>adjustStake(.5));
  $('stakeDouble').addEventListener('click',()=>adjustStake(2));
  const multipliers=[16,9,2,1.4,1.4,1.2,1.1,1,0.5,1,1.1,1.2,1.4,1.4,2,9,16];
- const center=540,top=41,slotY=726;
+ const center=540,slotY=726;
+ let top=41;
  let rows=16,spacing=44,rowGap=43.6;
  let csrfToken='',pending=0,completed=0,displayedBalance=null,language='en';
  const L={

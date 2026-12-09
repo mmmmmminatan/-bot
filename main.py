@@ -6731,7 +6731,7 @@ def web_excavation_ensure_tables(cursor, uid, currency):
             INSERT INTO bot_json_data (data_key, payload, updated_at)
             VALUES (%s, jsonb_build_object(%s, 0), NOW())
             ON CONFLICT (data_key) DO NOTHING
-        """, (str(BALANCES_FILE), uid))
+        """, (BALANCE_DATA_KEY, uid))
 
 
 def web_excavation_get_balance(cursor, uid, currency):
@@ -6740,7 +6740,7 @@ def web_excavation_get_balance(cursor, uid, currency):
     else:
         cursor.execute(
             "SELECT payload ->> %s FROM bot_json_data WHERE data_key=%s FOR UPDATE",
-            (uid, str(BALANCES_FILE))
+            (uid, BALANCE_DATA_KEY)
         )
     row = cursor.fetchone()
     return int(row[0]) if row and row[0] is not None else 0
@@ -6758,7 +6758,7 @@ def web_excavation_set_balance(cursor, uid, value, currency):
             SET payload=jsonb_set(COALESCE(payload, '{}'::jsonb), ARRAY[%s]::text[], to_jsonb(%s::bigint), true),
                 updated_at=NOW()
             WHERE data_key=%s
-        """, (uid, int(value), str(BALANCES_FILE)))
+        """, (uid, int(value), BALANCE_DATA_KEY))
 
 
 def web_excavation_find_matches(reels):

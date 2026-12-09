@@ -83,7 +83,7 @@ $('spin').addEventListener('click',async()=>{
  const stake=spinBets.reduce((sum,b)=>sum+Number(b.amount||0),0);
  if(stake>1000000){$('result').textContent=L[language].limit;return}
  busy=true;
- highlightWinningPocket(null);
+ window.highlightWinningPocket?.(null);
  document.querySelectorAll('button').forEach(b=>b.disabled=true);
  $('spin').textContent=L[language].spinning;
  $('result').textContent=language==='ja'?'回転を開始しました…':'Wheel started…';
@@ -102,7 +102,7 @@ $('spin').addEventListener('click',async()=>{
    if(!response.ok)throw Error(d.message||(language==='ja'?'スピンできませんでした':'Spin failed'));
    balance=Number(d.balance);
    $('balance').textContent=(currency==='OWO'?'OWO ':'MTC ')+balance.toLocaleString(language==='ja'?'ja-JP':'en-US');
-   highlightWinningPocket(d.number);
+   window.highlightWinningPocket?.(d.number);
    const cc=d.color==='red'?'red-text':d.color==='black'?'black-text':'green-text';
    if(Number(d.total_payout)>0){
      const wb=$('rouletteWinBanner');
@@ -215,6 +215,7 @@ function highlightWinningPocket(number){
   const index=POCKETS.findIndex(p=>p.num===Number(number));
   winningSegments.forEach((mesh,i)=>{mesh.material.opacity=i===index?0.62:0;});
 }
+window.highlightWinningPocket=highlightWinningPocket;
 
 const wood=new THREE.MeshStandardMaterial({color:0x82221a,roughness:.24,metalness:.10});
 const woodLight=new THREE.MeshStandardMaterial({color:0xa83226,roughness:.22,metalness:.10});

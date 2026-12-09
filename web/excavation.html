@@ -166,14 +166,21 @@ async function animateReels(finalGrid,matched=[],attacks=[]){
 async function animateMining(attacks){
  const board=$("board");
  for(const attack of (Array.isArray(attacks)?attacks:[])){
-  const col=Number(attack.column);
-  const ids=Array.isArray(attack.removed)&&attack.removed.length?attack.removed.map(String):[String(attack.target||"")];
-  const sourceRow=Number.isInteger(Number(attack.source_row))?Number(attack.source_row):1;
+  const col=Number(attack.column ?? attack.col);
+  const removed=Array.isArray(attack.removed)?attack.removed:[];
+  const sourceRow=Number.isInteger(Number(attack.source_row ?? attack.row))?Number(attack.source_row ?? attack.row):1;
   const source=$("reels").querySelector('[data-row="'+sourceRow+'"][data-col="'+(Number.isInteger(col)?col:0)+'"]');
   let lastRect=source?.getBoundingClientRect();
-  for(const id of ids){
-   const target=[...board.querySelectorAll(".block")].find(el=>el.dataset.id===id)
-    ||(Number.isInteger(col)?board.querySelector('.block[data-x="'+col+'"].rock:not(.destroyed)'):null);
+  const targets=removed.length?removed.map(item=>{
+   if(item&&typeof item==="object"){
+    return board.querySelector('.block[data-world-x="'+Number(item.x)+'"][data-world-y="'+Number(item.y)+'"]');
+   }
+   return [...board.querySelectorAll(".block")].find(el=>el.dataset.id===String(item));
+  }):[];
+  if(!targets.length&&Number.isInteger(col)){
+   targets.push(board.querySelector('.block[data-x="'+col+'"].rock:not(.destroyed)'));
+  }
+  for(const target of targets){
    if(!target)continue;
    const to=target.getBoundingClientRect(),from=lastRect||source?.getBoundingClientRect()||to;
    // ツルハシは出現した列の真下へ垂直に落とす。横方向には移動させない。
@@ -222,19 +229,21 @@ function renderBoard(){
  board.style.minHeight="385px";
  const byCoord=new Map();
  for(const b of (Array.isArray(state?.blocks)?state.blocks:[])){
-  const x=Number(b.x),y=Number(b.y);
-  if(Number.isInteger(x)&&x>=0&&x<7&&Number.isInteger(y)&&y>=0&&y<35){
-   byCoord.set(x+":"+y,b);
+  const worldX=Number(b.x),worldY=Number(b.y);
+  // Backend: 35 horizontal positions × 7 lanes. UI: 7 columns × 35 rows.
+  if(Number.isInteger(worldX)&&worldX>=0&&worldX<35&&Number.isInteger(worldY)&&worldY>=0&&worldY<7){
+   byCoord.set(worldY+":"+worldX,b);
   }
  }
- // Always render all 245 coordinates, even if a stored state entry is malformed.
+ // Render backend coordinates rotated into the requested 7-column × 35-row field.
  for(let y=0;y<35;y++){
   for(let x=0;x<7;x++){
-   const b=byCoord.get(x+":"+y)||{id:"rock-"+y+"-"+x,x,y,alive:true};
+   const b=byCoord.get(x+":"+y)||{id:"rock-"+y+"-"+x,x:y,y:x,alive:true};
    const el=document.createElement("div");
    const alive=b.alive!==false;
    el.className="block"+(alive?" rock":" destroyed");
    el.dataset.x=String(x);el.dataset.y=String(y);el.dataset.id=String(b.id);
+   el.dataset.worldX=String(b.x);el.dataset.worldY=String(b.y);
    el.style.setProperty("--rock-col",String(x+1));
    el.style.setProperty("--rock-row",String(y+1));
    if(alive){

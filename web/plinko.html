@@ -48,7 +48,7 @@ button:disabled{opacity:.55;cursor:wait}
 <header><a class="back" href="/" id="backLink">← MBOT WEB</a><div style="display:flex;align-items:center;gap:10px"><select id="languageSelect" aria-label="Language"><option value="en">English</option><option value="ja">日本語</option></select><div class="label">ARCADE GAME</div></div></header>
 <h1 id="pageTitle">Plinko</h1><div class="sub" id="pageSub">Drop a ball and win the multiplier of the pocket it lands in.</div>
 <section class="panel">
-<div class="top"><div><div class="label" id="balanceLabel">YOUR BALANCE</div><div class="balance" id="balance">読み込み中…</div></div><div style="text-align:right"><div class="label">2D PHYSICS</div><div class="label" style="margin-top:8px">16 ROWS</div><div class="label" id="pocketCount">17 POCKETS</div></div></div>
+<div class="top"><div><div class="label" id="balanceLabel">YOUR BALANCE</div><div class="balance" id="balance">読み込み中…</div></div><div style="text-align:right"><div class="label">STEP PATH</div><div class="label" style="margin-top:8px">16 ROWS</div><div class="label" id="pocketCount">17 POCKETS</div></div></div>
 <div class="board">
 <svg id="board" viewBox="0 -145 1080 933" role="img" aria-label="2D physics board with pegs and 17 multiplier pockets">
 <g class="pegs" id="pegs"></g><g id="slots"></g>
@@ -75,8 +75,8 @@ button:disabled{opacity:.55;cursor:wait}
  let rows=16,spacing=44,rowGap=43.6;
  let csrfToken='',pending=0,completed=0,displayedBalance=null,language='en';
  const L={
- en:{title:'Plinko',sub:'Drop a ball and win the multiplier of the pocket it lands in.',back:'← MBOT WEB',start:'Starts below the top two rows.',ready:'Enter the amount per ball to start.',drop:'Drop 1 ball',dropping:'Dropping…',board:'Balls on board: ',settling:' · Settling: ',note:'Each row independently chooses left or right with a 50% chance. Gravity and peg collisions determine the bouncing path and final pocket.',loading:'Loading balance…',insufficient:'Not enough balance.',invalid:'Enter a value from 1 to 1,000,000.',falling:'Ball in motion…',stake:'Stake MTC ',payout:' · Payout MTC ',completed:'Completed ',net:' balls · Net ',saved:'Could not confirm save. Checking balance…'},
- ja:{title:'プリンコ',sub:'玉を1つずつ落として、入ったポケットの倍率を獲得しよう。',back:'← MBOT WEB',start:'上の2段を省略。3つの釘が並ぶ段からスタート。',ready:'1球に使う金額を入力してスタート',drop:'1球落とす',dropping:'落下中…',board:'盤面上の玉：',settling:' · 精算中：',note:'各段で左右を50%で抽選。重力と釘との衝突による反発で、実際に跳ねながら落下するよ。',loading:'残高を読み込み中…',insufficient:'残高が足りないよ。',invalid:'1〜1,000,000で入力してね。',falling:'玉が落下中…',stake:'投入 MTC ',payout:' · 払い戻し MTC ',completed:'完了 ',net:'球 · 収支 ',saved:'保存を確認できないため、残高を再確認中…'}
+ en:{title:'Plinko',sub:'Drop a ball and win the multiplier of the pocket it lands in.',back:'← MBOT WEB',start:'Starts below the top two rows.',ready:'Enter the amount per ball to start.',drop:'Drop 1 ball',dropping:'Dropping…',board:'Balls on board: ',settling:' · Settling: ',note:'Each step independently chooses left or right with a 50% chance. The ball hops peg-to-peg with a tiny rebound.',loading:'Loading balance…',insufficient:'Not enough balance.',invalid:'Enter a value from 1 to 1,000,000.',falling:'Ball in motion…',stake:'Stake MTC ',payout:' · Payout MTC ',completed:'Completed ',net:' balls · Net ',saved:'Could not confirm save. Checking balance…'},
+ ja:{title:'プリンコ',sub:'玉を1つずつ落として、入ったポケットの倍率を獲得しよう。',back:'← MBOT WEB',start:'上の2段を省略。3つの釘が並ぶ段からスタート。',ready:'1球に使う金額を入力してスタート',drop:'1球落とす',dropping:'落下中…',board:'盤面上の玉：',settling:' · 精算中：',note:'各段で左右を50%で抽選。釘から釘へ少しだけ弾みながら進むよ。',loading:'残高を読み込み中…',insufficient:'残高が足りないよ。',invalid:'1〜1,000,000で入力してね。',falling:'玉が落下中…',stake:'投入 MTC ',payout:' · 払い戻し MTC ',completed:'完了 ',net:'球 · 収支 ',saved:'保存を確認できないため、残高を再確認中…'}
  };
  function applyLanguage(){const t=L[language];document.documentElement.lang=language;$('backLink').textContent=t.back;$('pageTitle').textContent=t.title;$('pageSub').textContent=t.sub;$('balanceLabel').textContent='YOUR BALANCE';$('note').textContent=t.note;if(pending===0){$('drop').textContent=t.drop;if(completed===0){$('queue').textContent=t.start;$('result').innerHTML='<div class="hint">'+t.ready+'</div>'}}else $('drop').textContent=t.dropping;updateQueue();}
 
@@ -145,60 +145,40 @@ button:disabled{opacity:.55;cursor:wait}
  function animatePhysics(visual){
   return new Promise(resolve=>{
    const move=visual.move;
-   const pegs=[...$('pegs').querySelectorAll('circle')].map(p=>[+p.getAttribute('cx'),+p.getAttribute('cy')]);
-   const radius=12.5, pegRadius=Math.min(5.5,spacing*.125), minDist=radius+pegRadius;
-   const leftBound=center-(rows+1)*spacing/2-24, rightBound=center+(rows+1)*spacing/2+24;
-   let x=visual.startX,y=visual.startY,vx=0,vy=0;
-   // 中央から出現し、最初の釘に当たる前に左右を50:50で選ぶ。
-   // 以降も各段で独立抽選し、横方向の速度として反映する。
-   const decisions=Array.from({length:rows},()=>Math.random()<.5?-1:1);
-   vx=decisions[0]*90;
-   let nextDecision=1;
-   const gravity=1300,restitution=.015,airDrag=.999,wallRestitution=.01;
-   const dt=1/240,maxTime=18;
-   let last=performance.now(),acc=0,elapsed=0;
-   function frame(now){
-    const delta=Math.min(.05,Math.max(0,(now-last)/1000));last=now;elapsed+=delta;acc+=delta;
-    while(acc>=dt&&elapsed<=maxTime){
-     vy+=gravity*dt;
-     x+=vx*dt;y+=vy*dt;
-     // 左右の壁との反発
-     if(x<leftBound+radius){x=leftBound+radius;vx=Math.abs(vx)*wallRestitution}
-     else if(x>rightBound-radius){x=rightBound-radius;vx=-Math.abs(vx)*wallRestitution}
-     // 釘との円同士の衝突。反発係数を使って実際に跳ね返す。
-     for(const [px,py] of pegs){
-      const dx=x-px,dy=y-py,d2=dx*dx+dy*dy;
-      if(d2<minDist*minDist){
-       const dist=Math.sqrt(d2)||.000001,nx=dx/dist,ny=dy/dist;
-       const overlap=minDist-dist;
-       x+=nx*(overlap+.02);y+=ny*(overlap+.02);
-       const vn=vx*nx+vy*ny;
-       if(vn<0){
-        const impulse=(1+restitution)*vn;
-        vx-=impulse*nx;vy-=impulse*ny;
-        vx*=.985;vy*=.985;
-       }
-      }
+   const decisions=Array.from({length:rows},()=>Math.random()<.5?1:-1);
+   let x=center,y=visual.startY,rightCount=0,step=0;
+   const hopDuration=190,bounceDuration=85,bounceHeight=4;
+   function animateSegment(x0,y0,x1,y1,duration,done,bounce=false){
+    const began=performance.now();
+    function frame(now){
+     const t=Math.min(1,(now-began)/duration);
+     const eased=t*t*(3-2*t);
+     let yy=y0+(y1-y0)*eased;
+     if(bounce&&t>.72){
+      const bt=(t-.72)/.28;
+      yy-=Math.sin(bt*Math.PI)*bounceHeight;
      }
-     // 段の高さを通過した瞬間に左右を50:50で抽選し、横方向の速度に反映。
-     while(nextDecision<rows&&y>=top+nextDecision*rowGap){
-      vx+=decisions[nextDecision]*105;
-      vx=Math.max(-260,Math.min(260,vx));
-      nextDecision++;
-     }
-     vx*=airDrag;
-     acc-=dt;
-     if(y>=slotY-8)break;
-    }
-    move(x,y);
-    if(y>=slotY-8||elapsed>=maxTime){
-     const leftEdge=center-(rows+1)*spacing/2;
-     const pocket=Math.max(0,Math.min(rows,Math.floor((x-leftEdge)/spacing)));
-     move(x,747);resolve(pocket);return;
+     move(x0+(x1-x0)*eased,yy);
+     if(t<1)requestAnimationFrame(frame);else done();
     }
     requestAnimationFrame(frame);
    }
-   requestAnimationFrame(frame);
+   function nextHop(){
+    const dir=decisions[step];
+    if(dir>0)rightCount++;
+    x+=dir*spacing/2;
+    step++;
+    const isLast=step===rows;
+    const targetY=isLast?747:top+step*rowGap-12;
+    animateSegment(x-dir*spacing/2,y,x,targetY,hopDuration,()=>{
+     if(isLast){move(x,747);resolve(rightCount);return;}
+     y=targetY;
+     animateSegment(x,y,x,y-bounceHeight,bounceDuration,()=>{
+      animateSegment(x,y-bounceHeight,x,y,bounceDuration,nextHop);
+     });
+    },true);
+   }
+   nextHop();
   });
  }
  async function refreshBalance(){

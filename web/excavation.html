@@ -14,6 +14,7 @@ h1{text-align:center;font-size:clamp(26px,6vw,40px);letter-spacing:.13em;margin:
 .reels{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;background:#0d0c0a;border:1px solid #59482b;border-radius:12px;padding:6px}
 .reel-cell{aspect-ratio:1;display:grid;place-items:center;min-width:0;border-radius:6px;background:linear-gradient(145deg,#443a2c,#27231d);border:1px solid #65563c;font-size:clamp(20px,5.4vw,38px)}
 .reel-cell.hit{outline:2px solid #ffe08a;box-shadow:inset 0 0 15px #ffdc6a,0 0 10px #ffcf59}
+.reel-cell.pickaxe-gold{outline:3px solid #ffd54a;background:linear-gradient(145deg,#80632a,#332713);box-shadow:inset 0 0 20px #ffd43b,0 0 18px #ffbd24,0 0 32px #ffb300;filter:brightness(1.45)}
 .reel-cell.spinning{filter:blur(.7px);will-change:transform;box-shadow:inset 0 0 18px #d5a44c,0 0 8px #d5a44c66}
 .reel-cell.landed{animation:reelLand .24s cubic-bezier(.18,.78,.25,1)}
 .reel-cell.pickaxe-drop{z-index:3;animation:pickaxeDrop .62s cubic-bezier(.48,0,.8,.35) forwards}
@@ -85,7 +86,7 @@ async function animateReels(finalGrid,matched=[],attacks=[]){
  const timers=Array(7).fill(null);
  // 前回の当選ハイライトを次のスピン開始時に必ず消す。
  $("reels").querySelectorAll(".reel-cell").forEach(el=>{
-  el.classList.remove("hit","landed","spinning","pickaxe-drop");
+  el.classList.remove("hit","landed","spinning","pickaxe-drop","pickaxe-gold");
   el.style.filter="";
   el.style.visibility="";
  });
@@ -119,10 +120,15 @@ async function animatePickaxeDrop(matches){
  const falling=[];
  for(const m of matches){
   const el=$("reels").querySelector('[data-row="'+m.row+'"][data-col="'+m.col+'"]');
-  if(el){el.classList.remove("hit");el.classList.add("pickaxe-drop");falling.push(el);}
+  if(el){el.classList.remove("hit");el.classList.add("pickaxe-gold");}
+ }
+ await wait(420);
+ for(const m of matches){
+  const el=$("reels").querySelector('[data-row="'+m.row+'"][data-col="'+m.col+'"]');
+  if(el){el.classList.remove("pickaxe-gold");el.classList.add("pickaxe-drop");falling.push(el);}
  }
  await wait(650);
- // 落下演出後は空欄にする。次回スピン開始時に全リールを再表示して再抽選する。
+ // 落下演出後は空欄。次回スピン開始時に新しい絵柄で補充する。
  falling.forEach(el=>{el.textContent="";el.style.visibility="hidden";});
 }
 function renderBoard(){
@@ -164,14 +170,13 @@ $("spin").addEventListener("click",async()=>{
   const d=await api("/api/excavation/spin",{currency,bet});
   const matched=d.matches.map(m=>m.row+":"+m.col);
   await animateReels(d.reels,matched);
-  // ツルハシが3個以上揃った時だけ、揃ったツルハシが下へ落ちて1ゲージ削る。
+  // ツルハシ1個から金色に光って落下。連続数に応じたパワーで掘削する。
   if(d.attacks&&d.attacks.length){
    await animatePickaxeDrop(d.matches);
-   $("status").textContent="⛏️ ツルハシが落下！発掘ブロックのゲージを1つ削った。";
   }
   balance=d.balance;state=d.state;update();
   if(!d.matches.length)$("status").textContent="NO MATCH。今回は発掘できなかった。";
-  else {const earned=d.attacks.reduce((n,a)=>n+(a.reward||0),0);$("status").textContent=d.matches.length+"個の絵柄が揃った。"+d.attacks.length+"列に攻撃。"+(earned?" ブロック破壊報酬 +"+amount(earned):"");}
+  else {const earned=d.attacks.reduce((n,a)=>n+(a.reward||0),0);const power=d.attacks.reduce((n,a)=>n+(a.power||1),0);$("status").textContent="⛏️ ツルハシ "+d.matches.length+"個！ 合計パワー "+power+"。"+(earned?" ブロック破壊報酬 +"+amount(earned):"");}
   if(d.state.jpc){$("jpc").classList.add("show");$("status").textContent="3つの大型宝箱をすべて開放！ JPC START。";}
  }catch(e){$("status").textContent=e.message;await load();}
  finally{busy=false;$("spin").disabled=!!(state&&state.jpc);}

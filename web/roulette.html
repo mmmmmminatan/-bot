@@ -849,13 +849,20 @@ window.animatePhysicalRoulette=function(){
       if(inPocketAndSettled){
         const localAngle=Math.atan2(bz,bx)+currentRotorRot;
         const relative=((localAngle+Math.PI/2)%(Math.PI*2)+Math.PI*2)%(Math.PI*2);
-        stablePocketIndex=Math.floor(relative/STEP)%COUNT;
-        stablePocketTime+=dt;
+        const candidatePocketIndex=Math.floor(relative/STEP)%COUNT;
+        // 同じポケット内で低速状態が3秒続いた場合のみ確定。移動したらカウントをリセット。
+        if(candidatePocketIndex===stablePocketIndex){
+          stablePocketTime+=dt;
+        }else{
+          stablePocketIndex=candidatePocketIndex;
+          stablePocketTime=0;
+        }
       }else{
         stablePocketTime=0;
         stablePocketIndex=null;
       }
-      if(rawT<1||stablePocketTime<.55||stablePocketIndex===null)requestAnimationFrame(frame);
+      // 21秒の演出時間を待たず、実際の停止位置が3秒安定した時点で精算へ進む。
+      if(stablePocketTime<3||stablePocketIndex===null)requestAnimationFrame(frame);
       else{
         // ボールが実際にポケット帯へ入り、仕切りの間で低速になった自然停止位置だけを採用。
         const finalIndex=stablePocketIndex;

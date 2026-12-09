@@ -85,8 +85,9 @@ async function animateReels(finalGrid,matched=[],attacks=[]){
  const timers=Array(7).fill(null);
  // 前回の当選ハイライトを次のスピン開始時に必ず消す。
  $("reels").querySelectorAll(".reel-cell").forEach(el=>{
-  el.classList.remove("hit","landed","spinning");
+  el.classList.remove("hit","landed","spinning","pickaxe-drop");
   el.style.filter="";
+  el.style.visibility="";
  });
  const cells=col=>[...$("reels").querySelectorAll('[data-col="'+col+'"]')];
  function rollCell(el){
@@ -121,6 +122,7 @@ async function animatePickaxeDrop(matches){
   if(el){el.classList.remove("hit");el.classList.add("pickaxe-drop");falling.push(el);}
  }
  await wait(650);
+ // 落下演出後は空欄にする。次回スピン開始時に全リールを再表示して再抽選する。
  falling.forEach(el=>{el.textContent="";el.style.visibility="hidden";});
 }
 function renderBoard(){

@@ -6555,7 +6555,7 @@ def web_th_public(state,balance):
             elif cell is None: cell="🟩" if depth<TH_GREEN_DEPTH else "🟫"
             row.append(cell)
         board.append(row)
-    return {"round_id":state.get("round_id"),"bet":int(state["bet"]),"lane":int(state["lane"]),"depths":state["depths"],"total_digs":int(state["total_digs"]),"profit":int(state["profit"]),"finished":bool(state["finished"]),"board":board,"found":state.get("found",[]),"balance":int(balance)}
+    return {"round_id":state.get("round_id"),"bet":int(state["bet"]),"lane":int(state["lane"]),"depths":state["depths"],"total_digs":int(state["total_digs"]),"profit":int(state["profit"]),"finished":bool(state["finished"]),"board":board,"found":state.get("found",[]),"balance":int(balance),"currency":state.get("currency","$")}
 
 def web_th_ensure_table(cursor):
     cursor.execute("CREATE TABLE IF NOT EXISTS web_treasure_hunt_games (user_id TEXT PRIMARY KEY,state JSONB NOT NULL,updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())")
@@ -6570,9 +6570,13 @@ def web_th_state_api():
                 web_th_ensure_table(cur)
                 cur.execute("SELECT state FROM web_treasure_hunt_games WHERE user_id=%s",(str(user["id"]),))
                 row=cur.fetchone(); state=row[0] if row else None
-                balance=web_hl_balance(cur,str(user["id"]),"$")
-        active=state if isinstance(state,dict) and state.get("round_id") and not state.get("finished") else None
-        return jsonify({"active":web_th_public(active,balance) if active else None,"balance":balance})
+                requested_currency=str(request.args.get("currency","$")).upper()
+                if requested_currency not in ("$","OWO"): requested_currency="$"
+                active=state if isinstance(state,dict) and state.get("round_id") and not state.get("finished") else None
+                currency=str(active.get("currency") or requested_currency).upper() if active else requested_currency
+                if currency not in ("$","OWO"): currency=requested_currency
+                balance=web_hl_balance(cur,str(user["id"]),currency)
+        return jsonify({"active":web_th_public(active,balance) if active else None,"balance":balance,"currency":currency})
     except Exception:
         app.logger.exception("Web TH state error")
         return jsonify({"error":"treasure_hunt_unavailable","message":"ゲーム情報を読み込めませんでした。"}),503
@@ -6583,6 +6587,8 @@ def web_th_start_api():
     if not isinstance(user,dict) or not user.get("id"): return jsonify({"error":"login_required"}),401
     if not web_th_csrf_ok(): return jsonify({"error":"csrf_failed","message":"ページを再読み込みしてください。"}),403
     data=request.get_json(silent=True) or {}; bet=data.get("bet"); lane=data.get("lane")
+    currency=str(data.get("currency","$")).upper()
+    if currency not in ("$","OWO"): return jsonify({"error":"invalid_currency","message":"通貨を選択してね。"}),400
     if isinstance(bet,bool) or not isinstance(bet,int) or not 1<=bet<=1000000: return jsonify({"error":"invalid_bet","message":"BETは1〜1,000,000で指定してね。"}),400
     if isinstance(lane,bool) or not isinstance(lane,int) or not 1<=lane<=TH_LANES: return jsonify({"error":"invalid_lane"}),400
     uid=str(user["id"])
@@ -6595,7 +6601,8 @@ def web_th_start_api():
                 cur.execute("SELECT state FROM web_treasure_hunt_games WHERE user_id=%s FOR UPDATE",(uid,))
                 old=cur.fetchone()[0]
                 if old and old.get("round_id") and not old.get("finished"): return jsonify({"error":"active_round","message":"進行中のゲームがあります。"}),409
-                balance=web_hl_balance(cur,uid,"$"); state=web_th_create_state(bet,lane,settings)
+                balance=web_hl_balance(cur,uid,currency); state=web_th_create_state(bet,lane,settings)
+                state["currency"]=currency
                 cur.execute("UPDATE web_treasure_hunt_games SET state=%s::jsonb,updated_at=NOW() WHERE user_id=%s",(json.dumps(state,ensure_ascii=False),uid))
         return jsonify(web_th_public(state,balance))
     except Exception:
@@ -6618,7 +6625,9 @@ def web_th_action_api():
                 cur.execute("SELECT state FROM web_treasure_hunt_games WHERE user_id=%s FOR UPDATE",(uid,))
                 row=cur.fetchone()
                 if not row or not row[0] or not row[0].get("round_id") or row[0].get("finished"): return jsonify({"error":"no_active_round","message":"進行中のゲームがありません。"}),404
-                state=row[0]; before=web_hl_balance(cur,uid,"$"); lane=int(state["lane"]); start=int(state["depths"][lane])
+                state=row[0]; currency=str(state.get("currency","$")).upper()
+                if currency not in ("$","OWO"): currency="$"
+                before=web_hl_balance(cur,uid,currency); lane=int(state["lane"]); start=int(state["depths"][lane])
                 if action=="fin": state["finished"]=True; after=before
                 else:
                     if start>=9: return jsonify({"error":"lane_finished"}),409
@@ -6648,7 +6657,7 @@ def web_th_action_api():
                         else: state["revealed"][lane][depth]="⬛"
                         state["depths"][lane]=depth+1
                         if result: state.setdefault("found",[]).append(result)
-                    web_hl_set_balance(cur,uid,after,"$")
+                    web_hl_set_balance(cur,uid,after,currency)
                     if state["depths"][lane]>=9: state["finished"]=True
                 cur.execute("UPDATE web_treasure_hunt_games SET state=%s::jsonb,updated_at=NOW() WHERE user_id=%s",(json.dumps(state,ensure_ascii=False),uid))
         change=int(after-before)

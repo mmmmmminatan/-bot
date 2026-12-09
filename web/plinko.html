@@ -208,13 +208,6 @@ button:disabled{opacity:.55;cursor:wait}
   $('drop').textContent=L[language].dropping;
   $('result').innerHTML='<div class="hint">'+L[language].falling+'</div>';
 
-  const startRequest=(async()=>{
-   const csrf=await csrfTokenPromise;
-   const response=await fetch('/api/plinko/batch',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':csrf},body:JSON.stringify({stake,rows})});
-   const started=await response.json();
-   if(!response.ok)throw new Error(started.message||'プレイできませんでした');
-   return {csrf,started};
-  })();
   const animationDone=(async()=>{
    const pocket=await animatePhysics(visual);
    // ポケットに到達した瞬間に払い出しを先行表示。サーバー確定値で直後に同期する。
@@ -225,8 +218,8 @@ button:disabled{opacity:.55;cursor:wait}
     displayedBalance+=previewPayout;
     $('balance').textContent='MTC '+displayedBalance.toLocaleString(language==='ja'?'ja-JP':'en-US');
    }
-   const accepted=await startRequest;
-   const response=await fetch('/api/plinko/settle',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':accepted.csrf},body:JSON.stringify({token:accepted.started.token,pocket})});
+   const csrf=await csrfTokenPromise;
+   const response=await fetch('/api/plinko/play',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':csrf},body:JSON.stringify({stake,pocket})});
    const settled=await response.json(); if(!response.ok)throw new Error(settled.message||'払い戻しの保存に失敗したよ。');
    const {multiplier,payout}=settled, netChange=payout-stake;
    visual.ball.remove();visual.shine.remove();activeBalls.delete(visual);completed++;

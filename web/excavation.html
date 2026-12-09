@@ -157,7 +157,9 @@ function renderReels(grid,matched=[]){
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 async function animateReels(finalGrid,matched=[],attacks=[]){
  const timers=Array(7).fill(null);
- // 前回の当選ハイライトを次のスピン開始時に必ず消す。
+ const stepMs=82;
+ const rollMs=112;
+ // Clear only transient reel states; keep the current board and game state intact.
  $("reels").querySelectorAll(".reel-cell").forEach(el=>{
   el.classList.remove("hit","landed","spinning","pickaxe-drop","pickaxe-gold");
   el.style.filter="";
@@ -166,26 +168,48 @@ async function animateReels(finalGrid,matched=[],attacks=[]){
  const cells=col=>[...$("reels").querySelectorAll('[data-col="'+col+'"]')];
  function rollCell(el){
   el.innerHTML=symbolHTML(icons[Math.floor(Math.random()*icons.length)]);
-  el.animate(
-   [{transform:"translateY(-115%) scaleY(.92)",filter:"blur(2px)"},{transform:"translateY(0) scaleY(1)",filter:"blur(.4px)"}],
-   {duration:125,easing:"cubic-bezier(.18,.68,.25,1)",fill:"none"}
-  );
+  const symbol=el.firstElementChild;
+  if(symbol){
+   symbol.animate(
+    [
+     {transform:"translate3d(0,-105%,0) scale(.98)",filter:"blur(1.4px)",opacity:.72},
+     {transform:"translate3d(0,0,0) scale(1)",filter:"blur(0)",opacity:1}
+    ],
+    {duration:rollMs,easing:"cubic-bezier(.22,.61,.36,1)",fill:"both"}
+   );
+  }
  }
  function startLane(col){
-  const lane=cells(col);lane.forEach(el=>el.classList.add("spinning"));
-  timers[col]=setInterval(()=>lane.forEach(rollCell),125);
+  const lane=cells(col);
+  lane.forEach(el=>el.classList.add("spinning"));
+  // Prime the lane, then keep a steady rolling cadence without moving the cell frame.
+  lane.forEach(rollCell);
+  timers[col]=setInterval(()=>lane.forEach(rollCell),stepMs);
  }
  function stopLane(col){
   clearInterval(timers[col]);
-  cells(col).forEach(el=>{
-   const row=Number(el.dataset.row);el.innerHTML=symbolHTML(finalGrid[row][col]);
-   el.classList.remove("spinning");el.classList.add("landed");
+  const lane=cells(col);
+  lane.forEach(el=>{
+   const row=Number(el.dataset.row);
+   el.innerHTML=symbolHTML(finalGrid[row][col]);
+   const symbol=el.firstElementChild;
+   if(symbol){
+    symbol.animate(
+     [
+      {transform:"translate3d(0,-42%,0)",filter:"blur(.8px)",opacity:.8},
+      {transform:"translate3d(0,0,0)",filter:"blur(0)",opacity:1}
+     ],
+     {duration:230,easing:"cubic-bezier(.16,1,.3,1)",fill:"both"}
+    );
+   }
+   el.classList.remove("spinning");
+   el.classList.add("landed");
   });
  }
- // Start from the left, one lane every 0.2 seconds.
- for(let col=0;col<7;col++){startLane(col);if(col<6)await wait(200);}
- // Stop from the left in the same 0.2-second cadence.
- for(let col=0;col<7;col++){stopLane(col);if(col<6)await wait(200);}
+ // Stagger lane starts smoothly from left to right.
+ for(let col=0;col<7;col++){startLane(col);if(col<6)await wait(145);}
+ // Give each lane a distinct, slightly slower stop beat.
+ for(let col=0;col<7;col++){stopLane(col);if(col<6)await wait(245);}
 }
 async function animateMining(attacks){
  const board=$("board");

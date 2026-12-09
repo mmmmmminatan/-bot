@@ -6768,15 +6768,23 @@ def web_excavation_find_matches(reels):
     for row_index, row in enumerate(reels):
         col = 0
         while col < len(row):
+            if row[col] != "⛏️":
+                col += 1
+                continue
             end = col + 1
-            while end < len(row) and row[end] == row[col]:
+            while end < len(row) and row[end] == "⛏️":
                 end += 1
-            if end - col >= 3:
-                # ツルハシが揃ったマス1つにつき、対応する列へ1回ずつ攻撃する。
-                if row[col] == "⛏️":
-                    for hit_col in range(col, end):
-                        matches.append({"row": row_index, "col": hit_col})
-                        attacks.append({"row": row_index, "col": hit_col, "symbol": row[col]})
+            power = end - col
+            # ツルハシは1個から有効。連続数がそのまま掘削パワー倍率になる。
+            for hit_col in range(col, end):
+                matches.append({"row": row_index, "col": hit_col, "power": power})
+            attacks.append({
+                "row": row_index,
+                "col": (col + end - 1) // 2,
+                "power": power,
+                "symbol": "⛏️",
+                "cells": [{"row": row_index, "col": hit_col} for hit_col in range(col, end)]
+            })
             col = end
     return matches, attacks
 
@@ -6859,7 +6867,8 @@ def web_excavation_spin_api():
                     if not candidates:
                         continue
                     target = min(candidates, key=lambda block: (int(block["y"]), block["id"]))
-                    target["hp"] = max(0, int(target["hp"]) - 1)
+                    power = max(1, int(attack.get("power", 1)))
+                    target["hp"] = max(0, int(target["hp"]) - power)
                     reward = 0
                     destroyed = target["hp"] == 0
                     if destroyed:
@@ -6871,7 +6880,8 @@ def web_excavation_spin_api():
                                 state["opened"].append(target["type"])
                     attack_results.append({
                         "row": attack["row"], "col": col, "target": target["id"],
-                        "destroyed": destroyed, "reward": reward
+                        "destroyed": destroyed, "reward": reward,
+                        "power": power
                     })
                 state["jpc"] = all(kind in state["opened"] for kind in ("red", "yellow", "blue"))
                 web_excavation_set_balance(cursor, uid, after, currency)

@@ -203,8 +203,8 @@ async function animateMining(attacks){
    target.classList.add("destroyed");
    target.replaceChildren();
    fx.animate([
-    {opacity:1,transform:"translate("+dx+"px,"+dy+"px) scale(.82)"},
-    {opacity:0,transform:"translate("+dx+"px,"+dy+"px) scale(.18)"}
+    {opacity:1,transform:"scale(.82)"},
+    {opacity:0,transform:"scale(.18)"}
    ],{duration:120,easing:"ease-out",fill:"forwards"});
    await wait(125);fx.remove();lastRect=to;
   }

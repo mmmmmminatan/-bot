@@ -236,9 +236,14 @@ $("spin").addEventListener("click",async()=>{
   // Reelで確定したツルハシが、対象区画の岩を実際に叩いて削る。
   if(d.attacks&&d.attacks.length){await animateMining(d.attacks);}
   balance=d.balance;state=d.state;update();
-  if(!d.matches.length)$("status").textContent="NO MATCH。今回は発掘できなかった。";
-  else {const earned=d.attacks.reduce((n,a)=>n+(a.reward||0),0);const power=d.attacks.reduce((n,a)=>n+(a.power||1),0);$("status").textContent="⛏️ ツルハシ "+d.matches.length+"個！ 合計パワー "+power+"。"+(earned?" ブロック破壊報酬 +"+amount(earned):"");}
-  if(d.state.jpc){$("jpc").classList.add("show");$("status").textContent="3つの大型宝箱をすべて開放！ JPC START。";}
+  if(!d.matches.length)$("status").textContent="NO PICKAXE MATCH。今回は岩を削れなかった。";
+  else {
+   const power=d.attacks.reduce((n,a)=>n+(a.power||1),0);
+   const removed=d.attacks.reduce((n,a)=>n+(a.removed||[]).length,0);
+   const remaining=state.blocks.filter(b=>b.alive).length;
+   const sector=d.attacks[0];
+   $("status").textContent="⛏️ パワー合計 "+power+"。岩を "+removed+" マス削った。"+(sector?" 区画 "+(sector.sector+1)+" の残り "+sector.remaining_in_sector+" マス。":"")+" 全体残り "+remaining+" / 245。";
+  }
  }catch(e){$("status").textContent=e.message;await load();}
  finally{busy=false;$("spin").disabled=false;}
 });

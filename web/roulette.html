@@ -106,7 +106,7 @@ $('spin').addEventListener('click',async()=>{
    const cc=d.color==='red'?'red-text':d.color==='black'?'black-text':'green-text';
    if(Number(d.total_payout)>0){
      const wb=$('rouletteWinBanner');
-     $('rouletteWinAmount').textContent='+'+Number(d.total_payout).toLocaleString(language==='ja'?'ja-JP':'en-US');
+     $('rouletteWinAmount').textContent='+'+Number(d.total_payout).toLocaleString(language==='ja'?'ja-JP':'en-US')+(currency==='OWO'?'OWO':'MTC');
      wb.hidden=false;wb.classList.remove('hide','show');
      requestAnimationFrame(()=>requestAnimationFrame(()=>wb.classList.add('show')));
      setTimeout(()=>{wb.classList.remove('show');wb.classList.add('hide');setTimeout(()=>{wb.hidden=true;wb.classList.remove('hide');},560)},2600);
@@ -989,7 +989,7 @@ $('spin').addEventListener('click',async()=>{
    const cc=d.color==='red'?'red-text':d.color==='black'?'black-text':'green-text';
    if(Number(d.total_payout)>0){
      const wb=$('rouletteWinBanner');
-     $('rouletteWinAmount').textContent='+'+Number(d.total_payout).toLocaleString(language==='ja'?'ja-JP':'en-US');
+     $('rouletteWinAmount').textContent='+'+Number(d.total_payout).toLocaleString(language==='ja'?'ja-JP':'en-US')+(currency==='OWO'?'OWO':'MTC');
      wb.hidden=false;wb.classList.remove('hide','show');
      requestAnimationFrame(()=>requestAnimationFrame(()=>wb.classList.add('show')));
      setTimeout(()=>{wb.classList.remove('show');wb.classList.add('hide');setTimeout(()=>{wb.hidden=true;wb.classList.remove('hide');},560)},2600);

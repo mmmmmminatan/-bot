@@ -145,56 +145,40 @@ button:disabled{opacity:.55;cursor:wait}
  function animatePhysics(visual){
   return new Promise(resolve=>{
    const move=visual.move;
-   let x=visual.startX,y=visual.startY,vx=(Math.random()-.5)*34,vy=0;
-   const ballRadius=12.5,pegRadius=Math.min(5.5,spacing*.125);
-   const gravity=1180,restitution=.46,airDrag=.999;
-   const leftEdge=center-rows*spacing/2-spacing*.45;
-   const rightEdge=center+rows*spacing/2+spacing*.45;
-   const pegs=[];
-   for(let row=0;row<rows;row++){
-    const count=row+3;
-    for(let j=0;j<count;j++){
-     pegs.push({x:center-(row+2)*spacing/2+j*spacing,y:top+row*rowGap,r:pegRadius});
-    }
-   }
-   let previous=performance.now(),accumulator=0;
-   const fixedStep=1/180;
-   function physicsStep(dt){
-    vy+=gravity*dt;
-    vx*=Math.pow(airDrag,dt*60);
-    x+=vx*dt;y+=vy*dt;
-    // Resolve collisions against the actual pegs; velocity changes continuously.
-    for(const peg of pegs){
-     const dx=x-peg.x,dy=y-peg.y;
-     const minDist=ballRadius+peg.r;
-     const distSq=dx*dx+dy*dy;
-     if(distSq>=minDist*minDist||distSq===0)continue;
-     const dist=Math.sqrt(distSq),nx=dx/dist,ny=dy/dist;
-     const overlap=minDist-dist;
-     x+=nx*(overlap+.08);y+=ny*(overlap+.08);
-     const vn=vx*nx+vy*ny;
-     if(vn<0){
-      vx-=(1+restitution)*vn*nx;
-      vy-=(1+restitution)*vn*ny;
-      // Tiny irregular deflection gives each peg contact a natural, non-scripted path.
-      vx+=(Math.random()-.5)*34;
-     }
-    }
-    if(x<leftEdge){x=leftEdge;vx=Math.abs(vx)*.48;}
-    if(x>rightEdge){x=rightEdge;vx=-Math.abs(vx)*.48;}
-   }
-   function frame(now){
-    const elapsed=Math.min((now-previous)/1000,.04);
-    previous=now;accumulator+=elapsed;
-    while(accumulator>=fixedStep){physicsStep(fixedStep);accumulator-=fixedStep;}
-    move(x,y);
-    if(y>=slotY+19){
-     const pocket=Math.max(0,Math.min(rows,Math.round((x-(center-rows*spacing/2))/spacing)));
-     resolve(pocket);return;
+   // Keep the original predetermined left/right route. Only smooth how the
+   // ball travels between those same peg-to-peg waypoints.
+   const decisions=Array.from({length:rows},()=>Math.random()<.5?1:-1);
+   let x=center,y=visual.startY,rightCount=0,step=0;
+   const duration=190;
+   function nextSegment(){
+    if(step>=rows){move(x,747);resolve(rightCount);return;}
+    const dir=decisions[step];
+    if(dir>0)rightCount++;
+    const x0=x,y0=y;
+    const x1=x0+dir*spacing/2;
+    step++;
+    const y1=step===rows?747:top+step*rowGap-18;
+    const dy=y1-y0;
+    // Smooth continuous ease-in/out through a shallow curved arc.
+    const bend=dir*spacing*.22;
+    const p1x=x0+dir*spacing*.12+bend;
+    const p1y=y0+dy*.32;
+    const p2x=x1-dir*spacing*.10+bend;
+    const p2y=y0+dy*.72;
+    const started=performance.now();
+    function frame(now){
+     const t=Math.min(1,(now-started)/duration);
+     const u=1-t;
+     const bx=u*u*u*x0+3*u*u*t*p1x+3*u*t*t*p2x+t*t*t*x1;
+     const by=u*u*u*y0+3*u*u*t*p1y+3*u*t*t*p2y+t*t*t*y1;
+     move(bx,by-Math.sin(Math.PI*t)*2);
+     if(t<1){requestAnimationFrame(frame);return;}
+     x=x1;y=y1;
+     nextSegment();
     }
     requestAnimationFrame(frame);
    }
-   requestAnimationFrame(frame);
+   nextSegment();
   });
  }
  async function refreshBalance(){

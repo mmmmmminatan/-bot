@@ -207,6 +207,86 @@ button{border:2px solid #f4d17b;border-radius:7px;background:linear-gradient(180
 #board>.chest-zone>.chest-blue{grid-column:4/6!important;grid-row:4/9!important}
 #board>.chest-zone>.chest-yellow{grid-column:6/8!important;grid-row:4/9!important}
 
+
+/* Detailed 3D treasure chests with progressive lid opening on each pickaxe strike. */
+#board>.chest-zone .treasure-chest{
+ --chest-open:0deg;position:relative;isolation:isolate;overflow:visible!important;
+ display:block!important;border:0!important;border-radius:7px 7px 5px 5px!important;
+ background:transparent!important;box-shadow:none!important;perspective:420px;
+ filter:drop-shadow(0 4px 3px #000b);min-width:0;min-height:0;
+}
+#board>.chest-zone .chest-body{
+ position:absolute;left:2%;right:2%;top:38%;bottom:2%;z-index:2;
+ display:flex;align-items:flex-end;justify-content:center;padding-bottom:5px;
+ border:2px solid #f2c56a;border-radius:4px 4px 8px 8px;
+ background:linear-gradient(90deg,#51200f 0%,#a74620 13%,#d77832 48%,#873016 86%,#40180e 100%);
+ box-shadow:inset 0 3px 5px #ffd995aa,inset 0 -8px 10px #260900aa,0 3px 4px #0009;
+}
+#board>.chest-zone .chest-body:before{
+ content:"";position:absolute;left:8%;right:8%;top:8%;bottom:9%;
+ border:1px solid #ffd77b99;border-radius:3px;
+ background:repeating-linear-gradient(90deg,#ffffff0a 0 9px,#16060020 10px 12px);
+}
+#board>.chest-zone .chest-band{
+ position:absolute;z-index:3;top:0;bottom:0;left:23%;width:12%;
+ background:linear-gradient(90deg,#7a4a16,#ffe6a0 35%,#bd852d 65%,#5c350e);
+ border-left:1px solid #ffe9a0;border-right:1px solid #512b0c;
+}
+#board>.chest-zone .chest-lock{
+ position:absolute;z-index:5;top:-7px;left:50%;width:15px;height:18px;
+ transform:translateX(-50%);border:2px solid #fff0b0;border-radius:4px 4px 6px 6px;
+ background:linear-gradient(90deg,#8b5b20,#ffe08a 48%,#94601d);
+ box-shadow:0 2px 3px #000b;
+}
+#board>.chest-zone .chest-lock:before{
+ content:"";position:absolute;width:7px;height:7px;left:2px;top:-8px;
+ border:2px solid #f8d98a;border-bottom:0;border-radius:7px 7px 0 0;
+}
+#board>.chest-zone .chest-lid{
+ position:absolute;left:1%;right:1%;top:10%;height:38%;z-index:6;
+ transform-origin:50% 100%;transform:rotateX(calc(var(--chest-open) * -1));
+ transform-style:preserve-3d;transition:transform .48s cubic-bezier(.2,.75,.25,1);
+ border:2px solid #ffdb8b;border-radius:9px 9px 3px 3px;
+ background:linear-gradient(180deg,#ffe0a0 0%,#d68a3e 18%,#a34c21 55%,#64240f 100%);
+ box-shadow:inset 0 3px 5px #fff8,inset 0 -4px 7px #2a0d06aa,0 3px 5px #0009;
+}
+#board>.chest-zone .chest-lid:before{
+ content:"";position:absolute;left:6%;right:6%;top:17%;bottom:17%;
+ border:1px solid #ffdf8a;border-radius:5px;
+ background:linear-gradient(90deg,#7c3518,#e59b4b 45%,#7c3518);
+}
+#board>.chest-zone .chest-lid-band{
+ position:absolute;top:-2px;bottom:-2px;left:23%;width:12%;
+ background:linear-gradient(90deg,#815018,#fff0ae 45%,#95601d);
+ border-left:1px solid #fff0b8;border-right:1px solid #59320f;
+}
+#board>.chest-zone .chest-lid-rivet{
+ position:absolute;top:45%;width:5px;height:5px;border-radius:50%;
+ background:radial-gradient(circle at 35% 30%,#fff,#b7a17a 45%,#43301c 75%);
+ box-shadow:0 1px 2px #000;
+}
+#board>.chest-zone .chest-lid-rivet.left{left:7%}
+#board>.chest-zone .chest-lid-rivet.right{right:7%}
+#board>.chest-zone .treasure-chest b{
+ position:relative;z-index:8;font-size:clamp(5px,1.45vw,8px);
+ color:#fff0bd;letter-spacing:.06em;text-shadow:0 2px 3px #160700;
+}
+#board>.chest-zone .chest-glow{
+ position:absolute;z-index:1;left:12%;right:12%;top:18%;bottom:8%;
+ opacity:0;background:radial-gradient(ellipse,#fff0a8 0%,#ffc33c99 35%,transparent 72%);
+ filter:blur(5px);transition:opacity .45s;
+}
+#board>.chest-zone .treasure-chest.is-opening .chest-glow{opacity:.45}
+#board>.chest-zone .treasure-chest.is-open .chest-glow{opacity:.95;animation:chestTreasureGlow 1.4s ease-in-out infinite alternate}
+#board>.chest-zone .treasure-chest.was-hit{animation:chestImpact .24s ease-out}
+#board>.chest-zone .chest-blue .chest-body{background:linear-gradient(90deg,#17314f,#347db5 45%,#17314f);border-color:#b9e7ff}
+#board>.chest-zone .chest-blue .chest-lid{background:linear-gradient(180deg,#c8efff,#4c9acb 55%,#1b426b)}
+#board>.chest-zone .chest-blue .chest-band,#board>.chest-zone .chest-blue .chest-lid-band{background:linear-gradient(90deg,#76501c,#fff0ae 45%,#80551e)}
+#board>.chest-zone .chest-yellow .chest-body{background:linear-gradient(90deg,#69410f,#d49a32 48%,#69410f);border-color:#ffe8a0}
+#board>.chest-zone .chest-yellow .chest-lid{background:linear-gradient(180deg,#fff0b4,#d8a342 55%,#805014)}
+@keyframes chestImpact{0%{transform:translateY(0)}35%{transform:translateY(3px) scale(.97)}100%{transform:translateY(0)}}
+@keyframes chestTreasureGlow{from{filter:blur(5px);opacity:.65}to{filter:blur(9px);opacity:1}}
+
 </style></head>
 <body><div class="wrap">
 <div class="top"><div class="brand">MBOT ROYAL · ARCADE</div><a href="/">← GAME LOBBY</a></div>
@@ -255,6 +335,7 @@ async function api(url,body){
  return d;
 }
 let currentReelGrid=null;
+const chestOpenHits=[0,0,0];
 function renderReels(grid,matched=[]){
  currentReelGrid=grid.map(row=>row.slice());
  const reels=$("reels");
@@ -329,6 +410,26 @@ async function animateReels(finalGrid,matched=[],attacks=[]){
  for(let col=0;col<7;col++){stopLane(col);if(col<6)await wait(270);}
  currentReelGrid=finalGrid.map(row=>row.slice());
 }
+function animateChestOpening(reelColumn){
+ const index=reelColumn<=2?0:reelColumn<=4?1:2;
+ chestOpenHits[index]=Math.min(5,chestOpenHits[index]+1);
+ const chest=$("board").querySelector([".chest-red",".chest-blue",".chest-yellow"][index]);
+ if(!chest)return;
+ chest.style.setProperty("--chest-open",Math.min(76,chestOpenHits[index]*15)+"deg");
+ chest.classList.add("is-opening","was-hit");
+ if(chestOpenHits[index]>=5)chest.classList.add("is-open");
+ const lid=chest.querySelector(".chest-lid");
+ if(lid){
+  lid.animate(
+   [{transform:"rotateX(0deg) translateY(0)"},{transform:"rotateX(-10deg) translateY(-2px)"},{transform:"rotateX(calc(var(--chest-open) * -1)) translateY(-1px)"}],
+   {duration:520,easing:"cubic-bezier(.2,.75,.25,1)",fill:"forwards"}
+  );
+ }
+ chest.animate(
+  [{transform:"translateY(0) scale(1)"},{transform:"translateY(2px) scale(.98)"},{transform:"translateY(0) scale(1)"}],
+  {duration:240,easing:"ease-out"}
+ );
+}
 async function animateMining(attacks){
  const board=$("board");
  for(const attack of (Array.isArray(attacks)?attacks:[])){
@@ -375,6 +476,7 @@ async function animateMining(attacks){
     {transform:"scale(1.04)",filter:"brightness(1.4)"}
    ],{duration:190,easing:"ease-out"});
    await wait(90);
+   animateChestOpening(Number.isInteger(col)?col:0);
    target.classList.remove("rock","cracking","damaged");
    target.classList.add("destroyed");
    target.replaceChildren();
@@ -428,9 +530,14 @@ function renderBoard(){
  zone.style.setProperty("grid-template-columns","repeat(7,minmax(0,1fr))","important");
  zone.style.setProperty("grid-template-rows","repeat(8,minmax(0,1fr))","important");
  zone.innerHTML=
-  '<div class="treasure-chest chest-red"><span class="chest-icon">🧰</span><b>RED CHEST</b></div>'+
-  '<div class="treasure-chest chest-blue"><span class="chest-icon">🧰</span><b>BLUE CHEST</b></div>'+
-  '<div class="treasure-chest chest-yellow"><span class="chest-icon">🧰</span><b>GOLD CHEST</b></div>';
+  '<div class="treasure-chest chest-red"><div class="chest-glow"></div><div class="chest-lid"><i class="chest-lid-band"></i><i class="chest-lid-rivet left"></i><i class="chest-lid-rivet right"></i></div><div class="chest-body"><i class="chest-band"></i><i class="chest-lock"></i><b>RED CHEST</b></div></div>'+
+  '<div class="treasure-chest chest-blue"><div class="chest-glow"></div><div class="chest-lid"><i class="chest-lid-band"></i><i class="chest-lid-rivet left"></i><i class="chest-lid-rivet right"></i></div><div class="chest-body"><i class="chest-band"></i><i class="chest-lock"></i><b>BLUE CHEST</b></div></div>'+
+  '<div class="treasure-chest chest-yellow"><div class="chest-glow"></div><div class="chest-lid"><i class="chest-lid-band"></i><i class="chest-lid-rivet left"></i><i class="chest-lid-rivet right"></i></div><div class="chest-body"><i class="chest-band"></i><i class="chest-lock"></i><b>GOLD CHEST</b></div></div>';
+ zone.querySelectorAll(".treasure-chest").forEach((chest,index)=>{
+  chest.style.setProperty("--chest-open",Math.min(76,chestOpenHits[index]*15)+"deg");
+  chest.classList.toggle("is-opening",chestOpenHits[index]>0);
+  chest.classList.toggle("is-open",chestOpenHits[index]>=5);
+ });
  zone.querySelector(".chest-red").style.cssText="grid-column:1/4;grid-row:2/9;min-width:0;min-height:0;";
  zone.querySelector(".chest-blue").style.cssText="grid-column:4/6;grid-row:4/9;min-width:0;min-height:0;";
  zone.querySelector(".chest-yellow").style.cssText="grid-column:6/8;grid-row:4/9;min-width:0;min-height:0;";

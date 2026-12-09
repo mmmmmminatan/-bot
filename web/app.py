@@ -109,6 +109,184 @@ def configured():
                 DISCORD_REDIRECT_URI, DATABASE_URL))
 
 
+# Central maintenance control shared by every MBOT WEB game.
+MAINTENANCE_SETTING_KEY = "web_game_maintenance_config"
+GAME_MAINTENANCE = {
+    "plinko": {"label": "プリンコ", "message": "プリンコはメンテナンス中です。"},
+    "roulette": {"label": "ルーレット", "message": "ルーレットはメンテナンス中です。"},
+    "videoslot": {"label": "ビデオスロット", "message": "ビデオスロットはメンテナンス中です。"},
+    "poker": {"label": "ポーカー", "message": "ポーカーはメンテナンス中です。"},
+    "blackjack": {"label": "ブラックジャック", "message": "ブラックジャックはメンテナンス中です。"},
+    "highlow": {"label": "ハイ＆ロー", "message": "ハイ＆ローはメンテナンス中です。"},
+    "coinflip": {"label": "コインフリップ", "message": "コインフリップはメンテナンス中です。"},
+    "treasurehunt": {"label": "トレジャーハント", "message": "トレジャーハントはメンテナンス中です。"},
+    "excavation": {"label": "発掘スロット", "message": "発掘スロットはメンテナンス中です。"},
+}
+GAME_PAGE_PATHS = {
+    "/plinko": "plinko", "/plinko.html": "plinko",
+    "/roulette": "roulette", "/roulette.html": "roulette",
+    "/videoslot": "videoslot", "/videoslot.html": "videoslot",
+    "/poker": "poker", "/poker.html": "poker",
+    "/blackjack": "blackjack", "/blackjack.html": "blackjack",
+    "/blackjack_3d.html": "blackjack", "/blackjack_tables.html": "blackjack",
+    "/highlow": "highlow", "/highlow.html": "highlow",
+    "/coinflip": "coinflip", "/coinflip.html": "coinflip",
+    "/th": "treasurehunt", "/th.html": "treasurehunt",
+    "/excavation": "excavation", "/excavation.html": "excavation",
+}
+GAME_API_PREFIXES = {
+    "/api/plinko/": "plinko", "/api/roulette/": "roulette",
+    "/api/videoslot/": "videoslot", "/api/poker/": "poker",
+    "/api/blackjack/": "blackjack", "/api/bj/": "blackjack",
+    "/api/highlow/": "highlow", "/api/coinflip/": "coinflip",
+    "/api/th/": "treasurehunt", "/api/treasurehunt/": "treasurehunt",
+    "/api/excavation/": "excavation",
+}
+
+
+def maintenance_defaults():
+    return {
+        "enabled": False,
+        "message": "全ゲームは一時的にメンテナンス中です。しばらくしてから再度お試しください。",
+        "games": {
+            key: {"enabled": False, "message": value["message"]}
+            for key, value in GAME_MAINTENANCE.items()
+        },
+    }
+
+
+def read_maintenance_config(cursor):
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS mbot_app_settings (
+            setting_key TEXT PRIMARY KEY,
+            setting_value TEXT NOT NULL,
+            updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+    """)
+    cursor.execute("SELECT setting_value FROM mbot_app_settings WHERE setting_key=%s",
+                   (MAINTENANCE_SETTING_KEY,))
+    row = cursor.fetchone()
+    config = maintenance_defaults()
+    if row and row[0]:
+        try:
+            saved = json.loads(row[0])
+            if isinstance(saved, dict):
+                config["enabled"] = bool(saved.get("enabled", False))
+                config["message"] = str(saved.get("message") or config["message"])[:240]
+                saved_games = saved.get("games") if isinstance(saved.get("games"), dict) else {}
+                for key in GAME_MAINTENANCE:
+                    item = saved_games.get(key) if isinstance(saved_games.get(key), dict) else {}
+                    config["games"][key]["enabled"] = bool(item.get("enabled", False))
+                    config["games"][key]["message"] = str(
+                        item.get("message") or config["games"][key]["message"]
+                    )[:240]
+        except (TypeError, ValueError):
+            app.logger.exception("Invalid game maintenance configuration")
+    return config
+
+
+def write_maintenance_config(cursor, config):
+    cursor.execute("""
+        INSERT INTO mbot_app_settings(setting_key,setting_value,updated_at)
+        VALUES(%s,%s,NOW())
+        ON CONFLICT(setting_key) DO UPDATE
+        SET setting_value=EXCLUDED.setting_value, updated_at=NOW()
+    """, (MAINTENANCE_SETTING_KEY, json.dumps(config, ensure_ascii=False)))
+
+
+@app.before_request
+def enforce_game_maintenance():
+    path = request.path.lower()
+    game = GAME_PAGE_PATHS.get(path)
+    if game is None:
+        for prefix, game_key in GAME_API_PREFIXES.items():
+            if path.startswith(prefix):
+                game = game_key
+                break
+    if game is None:
+        return None
+    try:
+        with psycopg2.connect(DATABASE_URL, connect_timeout=5) as connection:
+            with connection.cursor() as cursor:
+                config = read_maintenance_config(cursor)
+        game_config = config["games"].get(game, {})
+        if not config["enabled"] and not game_config.get("enabled"):
+            return None
+        message = config["message"] if config["enabled"] else game_config.get("message", "メンテナンス中です。")
+        if path.startswith("/api/"):
+            return jsonify({"error": "maintenance", "game": game,
+                            "message": message}), 503
+        return redirect("/maintenance.html?game=" + game)
+    except Exception:
+        # A settings-store outage must not unexpectedly take every game offline.
+        app.logger.exception("Could not read game maintenance configuration")
+        return None
+
+
+@app.get("/api/owner/maintenance")
+def api_owner_maintenance_get():
+    if not is_owner():
+        return jsonify({"ok": False, "error": "forbidden"}), 403
+    try:
+        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+            with connection.cursor() as cursor:
+                config = read_maintenance_config(cursor)
+        return jsonify({"ok": True, **config})
+    except Exception:
+        app.logger.exception("Could not read owner maintenance configuration")
+        return jsonify({"ok": False, "error": "maintenance_unavailable"}), 503
+
+
+@app.post("/api/owner/maintenance")
+def api_owner_maintenance_post():
+    if not is_owner():
+        return jsonify({"ok": False, "error": "forbidden"}), 403
+    token = session.get("csrf_token")
+    if not token or request.headers.get("X-CSRF-Token") != token:
+        return jsonify({"ok": False, "error": "csrf_failed"}), 403
+    data = request.get_json(silent=True) or {}
+    try:
+        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+            with connection.cursor() as cursor:
+                config = read_maintenance_config(cursor)
+                if "game" in data:
+                    game = str(data.get("game") or "")
+                    if game not in GAME_MAINTENANCE:
+                        return jsonify({"ok": False, "error": "invalid_game"}), 400
+                    item = config["games"][game]
+                    item["enabled"] = bool(data.get("enabled"))
+                    item["message"] = str(data.get("message") or item["message"])[:240]
+                    result = {"ok": True, "game": game, **item}
+                else:
+                    config["enabled"] = bool(data.get("enabled"))
+                    config["message"] = str(data.get("message") or config["message"])[:240]
+                    result = {"ok": True, "enabled": config["enabled"],
+                              "message": config["message"]}
+                write_maintenance_config(cursor, config)
+            connection.commit()
+        return jsonify(result)
+    except Exception:
+        app.logger.exception("Could not save owner maintenance configuration")
+        return jsonify({"ok": False, "error": "maintenance_save_failed"}), 503
+
+
+@app.get("/api/maintenance-status")
+def api_maintenance_status():
+    game = request.args.get("game", "")
+    if game not in GAME_MAINTENANCE:
+        return jsonify({"enabled": False})
+    try:
+        with psycopg2.connect(DATABASE_URL, connect_timeout=5) as connection:
+            with connection.cursor() as cursor:
+                config = read_maintenance_config(cursor)
+        item = config["games"].get(game, {})
+        enabled = bool(config["enabled"] or item.get("enabled"))
+        message = config["message"] if config["enabled"] else item.get("message", "")
+        return jsonify({"enabled": enabled, "message": message})
+    except Exception:
+        return jsonify({"enabled": False})
+
+
 def discord_request(url, data=None, access_token=None):
     headers = {"User-Agent": "MBOT-Web/1.0"}
     body = None
@@ -807,7 +985,10 @@ def api_me():
     try:
         balance = read_balance(user["id"])
         owo_balance = read_owo_balance(user["id"])
-        return jsonify({"authenticated": True, "user": user, "balance": balance, "owo_balance": owo_balance, "is_owner": is_owner()})
+        csrf_token = session.setdefault("csrf_token", secrets.token_urlsafe(32))
+        return jsonify({"authenticated": True, "user": user, "balance": balance,
+                        "owo_balance": owo_balance, "is_owner": is_owner(),
+                        "csrf_token": csrf_token})
     except Exception:
         app.logger.exception("Could not read shared balance")
         return jsonify({"authenticated": True, "user": user, "error": "balance_unavailable"}), 503

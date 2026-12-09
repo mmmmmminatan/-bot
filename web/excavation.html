@@ -24,7 +24,7 @@ h1{text-align:center;font-size:clamp(26px,6vw,40px);letter-spacing:.13em;margin:
 .controls{display:grid;grid-template-columns:1fr 1fr 1.2fr;gap:8px;margin-top:10px}.field{background:#100f0c;border:1px solid #393225;border-radius:10px;padding:8px 10px;min-width:0}.field label{display:block;color:var(--muted);font-size:9px;margin-bottom:5px}.field select,.field input{width:100%;border:0;background:transparent;color:var(--text);font-weight:800;font-size:15px;outline:none;min-width:0}
 button{font:inherit;cursor:pointer;border:1px solid #72572d;border-radius:11px;padding:12px 14px;font-weight:950;color:#21180b;background:linear-gradient(180deg,#f0d18a,#b7833e);box-shadow:0 4px 0 #69451f}button:disabled{opacity:.45;cursor:not-allowed}
 .spin{font-size:14px;letter-spacing:.08em;margin-top:10px;width:100%}.note{color:#b8ad9b;font-size:10px;line-height:1.6;margin:9px 2px 0}
-.board-wrap{overflow-x:auto;overflow-y:hidden;scrollbar-color:#a8783d #1b1009}.board{display:grid;grid-template-columns:repeat(35,30px);grid-template-rows:repeat(7,48px);gap:0;width:max-content;min-width:1050px;background:#21150d;border:1px solid #b1844d;border-radius:3px;padding:0;overflow:hidden}
+.board-wrap{overflow-x:auto;overflow-y:hidden;scrollbar-color:#a8783d #1b1009}.board{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-template-rows:repeat(35,22px);gap:0;width:100%;min-width:0;background:#21150d;border:0;border-radius:2px;padding:0;overflow:hidden}
 .block{display:flex;align-items:center;justify-content:center;min-width:0;min-height:0;border-radius:0;border:1px solid #8a7455;background:linear-gradient(145deg,#a18a6b,#756047 48%,#453324);box-shadow:inset 0 1px 3px #fff4,inset 0 -4px 7px #0009;overflow:hidden;position:relative}
 .block.rock{background:linear-gradient(145deg,#827665,#51493d 70%,#39342c)}.block.red{background:linear-gradient(145deg,#d65d4a,#792c25 72%,#481a19);border:2px solid #f0a18a}.block.yellow{background:linear-gradient(145deg,#f2d17c,#a8792d 70%,#65451b);border:2px solid #ffe4a0}.block.blue{background:linear-gradient(145deg,#72b8dc,#315e8a 70%,#1c3451);border:2px solid #a9dcf6}
 .block.destroyed{opacity:1;filter:none;border:1px solid #24170f;background:radial-gradient(ellipse at center,#100b07 0,#1b1009 70%,#29190e 100%);box-shadow:inset 0 3px 8px #000b}.block.damaged{background-image:linear-gradient(135deg,transparent 42%,#17110dcc 43%,transparent 46%),linear-gradient(35deg,transparent 60%,#120e0acc 61%,transparent 64%),linear-gradient(145deg,#827665,#51493d 70%,#39342c)}.block.red.damaged{background-image:linear-gradient(135deg,transparent 42%,#32100dcc 43%,transparent 46%),linear-gradient(35deg,transparent 60%,#32100dcc 61%,transparent 64%),linear-gradient(145deg,#d65d4a,#792c25 72%,#481a19)}.block.yellow.damaged{background-image:linear-gradient(135deg,transparent 42%,#4b310dcc 43%,transparent 46%),linear-gradient(35deg,transparent 60%,#4b310dcc 61%,transparent 64%),linear-gradient(145deg,#f2d17c,#a8792d 70%,#65451b)}.block.blue.damaged{background-image:linear-gradient(135deg,transparent 42%,#10253dcc 43%,transparent 46%),linear-gradient(35deg,transparent 60%,#10253dcc 61%,transparent 64%),linear-gradient(145deg,#72b8dc,#315e8a 70%,#1c3451)}.ico{font-size:clamp(17px,4vw,29px);filter:drop-shadow(0 2px 2px #0008)}
@@ -50,9 +50,9 @@ h1{font-family:Georgia,serif;font-weight:1000;color:#ffd36b;text-shadow:0 3px 0 
 .reels{gap:2px;padding:5px;border:4px solid #9b7040;border-radius:4px;background:linear-gradient(90deg,#170d07,#3a2413 15%,#160d07 50%,#3a2413 85%,#170d07);box-shadow:inset 0 0 0 2px #241307,0 4px 8px #000}
 .reel-cell{border-radius:2px;background:linear-gradient(145deg,#604326,#2a190e 70%);border:1px solid #b1844d;color:#ffe2a0;text-shadow:0 2px 3px #000;box-shadow:inset 0 1px 5px #ffe1a044,inset 0 -4px 5px #0009}
 .reel-cell.hit{outline:2px solid #ffe17a;box-shadow:inset 0 0 15px #ffdc6a,0 0 12px #ffcf59}
-.board-wrap{padding:3px;background:linear-gradient(180deg,#382113,#160e09);border:3px solid #956538;border-radius:5px;box-shadow:inset 0 0 0 2px #1d1008}
-.board{grid-template-columns:repeat(35,30px);grid-template-rows:repeat(7,48px);gap:0;min-width:1050px;background:#21150d;border:0;border-radius:2px;padding:0}
-.block{border-radius:0;border:1px solid #a1845b;background:linear-gradient(145deg,#a28a69 0,#756149 42%,#473727 100%);box-shadow:inset 0 2px 4px #fff5,inset 0 -5px 8px #0008}
+.board-wrap{padding:3px;background:linear-gradient(180deg,#382113,#160e09);border:3px solid #956538;border-radius:5px;box-shadow:inset 0 0 0 2px #1d1008;overflow:hidden}
+.board{grid-template-columns:repeat(7,minmax(0,1fr));grid-template-rows:repeat(35,22px);gap:0;width:100%;min-width:0;background:#21150d;border:0;border-radius:2px;padding:0}
+.block{border:0!important;border-radius:0!important;background:linear-gradient(145deg,#a28a69 0,#756149 42%,#473727 100%);box-shadow:inset 0 1px 2px #fff3,inset 0 -2px 4px #0007}
 .block.rock{background:linear-gradient(145deg,#a18a6b,#756047 48%,#453324)}
 .block.red{background:linear-gradient(145deg,#e56e4e,#a52e22 70%,#5a1711);border:2px solid #ffb18c}
 .block.yellow{background:linear-gradient(145deg,#ffe08a,#c38b35 68%,#704414);border:2px solid #ffe5a4}
@@ -88,7 +88,7 @@ button{border:2px solid #f4d17b;border-radius:7px;background:linear-gradient(180
 
 </section>
 <section class="panel">
-<div class="section-title"><span>EXCAVATION FIELD</span><small>35 × 7 · 245 ROCKS</small></div>
+<div class="section-title"><span>EXCAVATION FIELD</span><small>7 COLUMNS × 35 ROWS · 245 ROCKS</small></div>
 <div class="board-wrap"><div class="board" id="board"></div></div>
 <div class="status" id="status" aria-live="polite">SPINで揃ったツルハシのパワー分だけ、岩盤を削ります。</div>
 
@@ -196,7 +196,8 @@ async function animateMining(attacks){
 }
 function renderBoard(){
  const board=$("board");board.innerHTML="";
- board.style.gridTemplateColumns="repeat(35,30px)";
+ board.style.gridTemplateColumns="repeat(7,minmax(0,1fr))";
+ board.style.gridTemplateRows="repeat(35,22px)";
  for(const b of state.blocks){
   const el=document.createElement("div");
   el.className="block rock"+(b.alive?"":" destroyed");
@@ -250,7 +251,7 @@ $("spin").addEventListener("click",async()=>{
    const removed=d.attacks.reduce((n,a)=>n+(a.removed||[]).length,0);
    const remaining=state.blocks.filter(b=>b.alive).length;
    const sector=d.attacks[0];
-   $("status").textContent="⛏️ パワー合計 "+power+"。岩を "+removed+" マス削った。"+(sector?" 区画 "+(sector.sector+1)+" の残り "+sector.remaining_in_sector+" マス。":"")+" 全体残り "+remaining+" / 245。";
+   $("status").textContent="⛏️ パワー合計 "+power+"。岩を "+removed+" マス削った。"+(sector?" 列 "+(sector.column+1)+" の残り "+sector.remaining_in_sector+" マス。":"")+" 全体残り "+remaining+" / 245。";
   }
  }catch(e){$("status").textContent=e.message;await load();}
  finally{busy=false;$("spin").disabled=false;}

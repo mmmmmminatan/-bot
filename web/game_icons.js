@@ -1,7 +1,7 @@
 /* MBOT WEB game icon registry — lobby artwork cache refresh. */
 (() => {
   "use strict";
-  const version = "20261209-game-icons-v9";
+  const version = "20261209-game-icons-v10";
   const icons = Object.freeze({
     blackjack: "/game-icon/IMG_2278.jpeg",
     roulette: "/game-icon/IMG_2274.jpeg",

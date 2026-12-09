@@ -96,11 +96,9 @@
     .game{height:auto;align-self:start}
     .game .game-icon{display:block;width:100%;height:auto!important;aspect-ratio:auto!important;margin:0;border:1px solid #302b37;border-radius:16px!important;overflow:hidden;background:#100d16!important}
     .game .game-icon img{display:block;width:100%;height:auto!important;max-width:100%;object-fit:contain!important;object-position:center!important}
-    /* Crop only the excess transparent/blank border in the Treasure Hunt poster. */
-    .game .game-icon img[data-game-icon="treasure_hunter"]{transform:scale(1.12);transform-origin:center}
-    /* Use the registered replacement artwork and crop its black outer canvas. */
-    .game .game-icon img[data-game-icon="excavation"],.game .game-icon img[data-game-icon="coin_flip"]{width:100%!important;height:100%!important;object-fit:cover!important;object-position:center!important;transform:scale(1.12)!important;transform-origin:center;}
-    .game .game-icon:has(img[data-game-icon="excavation"]),.game .game-icon:has(img[data-game-icon="coin_flip"]){overflow:hidden!important;}
+    /* Keep complete game artwork visible: no zoom/cropping, including outer frames. */
+    .game .game-icon img[data-game-icon]{width:100%!important;height:auto!important;max-width:100%;object-fit:contain!important;object-position:center!important;transform:none!important;transform-origin:center;}
+    .game .game-icon:has(img[data-game-icon]){overflow:visible!important;}
     .game:hover{transform:translateY(-2px);border-color:transparent}
     .horizontal-games .game{flex:0 0 220px;width:220px}
     .game-category[aria-labelledby="newGamesTitle"] .games{grid-template-columns:repeat(2,minmax(0,220px));gap:14px}
@@ -210,7 +208,7 @@
     </nav>
     <footer>MBOT WEB GAME · © 2026</footer>
   </div>
-  <script src="/game_icons.js?v=20261209-game-icons-v9"></script>
+  <script src="/game_icons.js?v=20261209-game-icons-v10"></script>
   <script>
     (() => {
       const root = document.documentElement;

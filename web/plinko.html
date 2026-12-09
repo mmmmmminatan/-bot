@@ -134,7 +134,7 @@ button:disabled{opacity:.55;cursor:wait}
   shine.setAttribute('r','1.8');shine.setAttribute('fill','#ffd8d2');shine.setAttribute('opacity','.9');
   board.appendChild(ball);board.appendChild(shine);
   function move(x,y){ball.setAttribute('cx',x);ball.setAttribute('cy',y);shine.setAttribute('cx',x-2.2);shine.setAttribute('cy',y-2.4)}
-  const startX=center+(Math.random()-.5)*spacing*2.7;
+  const startX=center+(Math.random()-.5)*spacing*1.5;
   const startY=top-72;
   move(startX,startY);
   return {ball,shine,move,startX,startY};
@@ -145,7 +145,7 @@ button:disabled{opacity:.55;cursor:wait}
    const pegs=[...$('pegs').querySelectorAll('circle')].map(p=>[+p.getAttribute('cx'),+p.getAttribute('cy')]);
    const radius=12.5, pegRadius=Math.min(5.5,spacing*.125), minDist=radius+pegRadius;
    const leftBound=center-(rows+1)*spacing/2-24, rightBound=center+(rows+1)*spacing/2+24;
-   let x=visual.startX, y=visual.startY, vx=(Math.random()-.5)*36, vy=0;
+   let x=visual.startX, y=visual.startY, vx=(Math.random()-.5)*18, vy=0;
    const gravity=1300, restitution=.15, dt=1/960, maxTime=20;
    let last=performance.now(), acc=0, elapsed=0;
    function frame(now){

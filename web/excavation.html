@@ -24,10 +24,10 @@ h1{text-align:center;font-size:clamp(26px,6vw,40px);letter-spacing:.13em;margin:
 .controls{display:grid;grid-template-columns:1fr 1fr 1.2fr;gap:8px;margin-top:10px}.field{background:#100f0c;border:1px solid #393225;border-radius:10px;padding:8px 10px;min-width:0}.field label{display:block;color:var(--muted);font-size:9px;margin-bottom:5px}.field select,.field input{width:100%;border:0;background:transparent;color:var(--text);font-weight:800;font-size:15px;outline:none;min-width:0}
 button{font:inherit;cursor:pointer;border:1px solid #72572d;border-radius:11px;padding:12px 14px;font-weight:950;color:#21180b;background:linear-gradient(180deg,#f0d18a,#b7833e);box-shadow:0 4px 0 #69451f}button:disabled{opacity:.45;cursor:not-allowed}
 .spin{font-size:14px;letter-spacing:.08em;margin-top:10px;width:100%}.note{color:#b8ad9b;font-size:10px;line-height:1.6;margin:9px 2px 0}
-.board-wrap{overflow-x:auto}.board{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-template-rows:repeat(7,clamp(37px,8.6vw,70px));gap:3px;min-width:270px;background:#0d0c0a;border:1px solid #54452f;border-radius:12px;padding:6px}
-.block{display:flex;align-items:center;justify-content:center;flex-direction:column;min-width:0;min-height:0;border-radius:6px;border:1px solid #8a7b62;background:linear-gradient(145deg,#827665,#51493d 70%,#39342c);box-shadow:inset 0 2px 4px #fff2,inset 0 -5px 8px #0006;overflow:hidden;position:relative}
+.board-wrap{overflow-x:auto;overflow-y:hidden;scrollbar-color:#a8783d #1b1009}.board{display:grid;grid-template-columns:repeat(35,30px);grid-template-rows:repeat(7,48px);gap:0;width:max-content;min-width:1050px;background:#21150d;border:1px solid #b1844d;border-radius:3px;padding:0;overflow:hidden}
+.block{display:flex;align-items:center;justify-content:center;min-width:0;min-height:0;border-radius:0;border:1px solid #8a7455;background:linear-gradient(145deg,#a18a6b,#756047 48%,#453324);box-shadow:inset 0 1px 3px #fff4,inset 0 -4px 7px #0009;overflow:hidden;position:relative}
 .block.rock{background:linear-gradient(145deg,#827665,#51493d 70%,#39342c)}.block.red{background:linear-gradient(145deg,#d65d4a,#792c25 72%,#481a19);border:2px solid #f0a18a}.block.yellow{background:linear-gradient(145deg,#f2d17c,#a8792d 70%,#65451b);border:2px solid #ffe4a0}.block.blue{background:linear-gradient(145deg,#72b8dc,#315e8a 70%,#1c3451);border:2px solid #a9dcf6}
-.block.destroyed{opacity:.12;filter:grayscale(1);border-style:dashed;box-shadow:none}.block.damaged{background-image:linear-gradient(135deg,transparent 42%,#17110dcc 43%,transparent 46%),linear-gradient(35deg,transparent 60%,#120e0acc 61%,transparent 64%),linear-gradient(145deg,#827665,#51493d 70%,#39342c)}.block.red.damaged{background-image:linear-gradient(135deg,transparent 42%,#32100dcc 43%,transparent 46%),linear-gradient(35deg,transparent 60%,#32100dcc 61%,transparent 64%),linear-gradient(145deg,#d65d4a,#792c25 72%,#481a19)}.block.yellow.damaged{background-image:linear-gradient(135deg,transparent 42%,#4b310dcc 43%,transparent 46%),linear-gradient(35deg,transparent 60%,#4b310dcc 61%,transparent 64%),linear-gradient(145deg,#f2d17c,#a8792d 70%,#65451b)}.block.blue.damaged{background-image:linear-gradient(135deg,transparent 42%,#10253dcc 43%,transparent 46%),linear-gradient(35deg,transparent 60%,#10253dcc 61%,transparent 64%),linear-gradient(145deg,#72b8dc,#315e8a 70%,#1c3451)}.ico{font-size:clamp(17px,4vw,29px);filter:drop-shadow(0 2px 2px #0008)}
+.block.destroyed{opacity:1;filter:none;border:1px solid #24170f;background:radial-gradient(ellipse at center,#100b07 0,#1b1009 70%,#29190e 100%);box-shadow:inset 0 3px 8px #000b}.block.damaged{background-image:linear-gradient(135deg,transparent 42%,#17110dcc 43%,transparent 46%),linear-gradient(35deg,transparent 60%,#120e0acc 61%,transparent 64%),linear-gradient(145deg,#827665,#51493d 70%,#39342c)}.block.red.damaged{background-image:linear-gradient(135deg,transparent 42%,#32100dcc 43%,transparent 46%),linear-gradient(35deg,transparent 60%,#32100dcc 61%,transparent 64%),linear-gradient(145deg,#d65d4a,#792c25 72%,#481a19)}.block.yellow.damaged{background-image:linear-gradient(135deg,transparent 42%,#4b310dcc 43%,transparent 46%),linear-gradient(35deg,transparent 60%,#4b310dcc 61%,transparent 64%),linear-gradient(145deg,#f2d17c,#a8792d 70%,#65451b)}.block.blue.damaged{background-image:linear-gradient(135deg,transparent 42%,#10253dcc 43%,transparent 46%),linear-gradient(35deg,transparent 60%,#10253dcc 61%,transparent 64%),linear-gradient(145deg,#72b8dc,#315e8a 70%,#1c3451)}.ico{font-size:clamp(17px,4vw,29px);filter:drop-shadow(0 2px 2px #0008)}
 .legend{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}.tag{font-size:9px;color:#e5d7bd;border:1px solid #51452f;border-radius:8px;padding:5px 8px;background:#17140f}
 .status{min-height:38px;padding:10px 12px;border-radius:10px;background:#100f0c;border:1px solid #393225;color:#d8c9ac;font-size:11px;line-height:1.5;margin-top:10px}
 .modal{position:fixed;inset:0;z-index:5;display:none;place-items:center;padding:20px;background:#050403dc;backdrop-filter:blur(7px)}.modal.show{display:grid}.dialog{width:min(420px,100%);text-align:center;padding:26px 20px;border:1px solid #d6b56e;border-radius:18px;background:radial-gradient(circle at 50% 0,#5d3b1d,#211910 70%)}.dialog h2{font-size:30px;letter-spacing:.12em;color:#ffdf91;margin:0 0 8px}.dialog p{font-size:12px;color:#e3d4b8;line-height:1.7}.dialog button{margin-top:10px;min-width:140px}
@@ -51,14 +51,19 @@ h1{font-family:Georgia,serif;font-weight:1000;color:#ffd36b;text-shadow:0 3px 0 
 .reel-cell{border-radius:2px;background:linear-gradient(145deg,#604326,#2a190e 70%);border:1px solid #b1844d;color:#ffe2a0;text-shadow:0 2px 3px #000;box-shadow:inset 0 1px 5px #ffe1a044,inset 0 -4px 5px #0009}
 .reel-cell.hit{outline:2px solid #ffe17a;box-shadow:inset 0 0 15px #ffdc6a,0 0 12px #ffcf59}
 .board-wrap{padding:3px;background:linear-gradient(180deg,#382113,#160e09);border:3px solid #956538;border-radius:5px;box-shadow:inset 0 0 0 2px #1d1008}
-.board{grid-template-rows:repeat(7,clamp(36px,11.1vw,66px));gap:3px;min-width:0;background:#21150d;border:0;border-radius:2px;padding:3px}
-.block{border-radius:5px;border:2px solid #9c8260;background:linear-gradient(145deg,#a28a69 0,#756149 42%,#473727 100%);box-shadow:inset 0 2px 4px #fff5,inset 0 -5px 8px #0008,0 2px 2px #0008}
+.board{grid-template-columns:repeat(35,30px);grid-template-rows:repeat(7,48px);gap:0;min-width:1050px;background:#21150d;border:0;border-radius:2px;padding:0}
+.block{border-radius:0;border:1px solid #a1845b;background:linear-gradient(145deg,#a28a69 0,#756149 42%,#473727 100%);box-shadow:inset 0 2px 4px #fff5,inset 0 -5px 8px #0008}
 .block.rock{background:linear-gradient(145deg,#a18a6b,#756047 48%,#453324)}
 .block.red{background:linear-gradient(145deg,#e56e4e,#a52e22 70%,#5a1711);border:2px solid #ffb18c}
 .block.yellow{background:linear-gradient(145deg,#ffe08a,#c38b35 68%,#704414);border:2px solid #ffe5a4}
 .block.blue{background:linear-gradient(145deg,#9bd9f1,#477da9 68%,#203c62);border:2px solid #b9e9ff}
-.block.destroyed{opacity:.15}
+.block.destroyed{opacity:1;background:radial-gradient(ellipse at center,#100b07 0,#1b1009 70%,#29190e);border-color:#24170f;box-shadow:inset 0 3px 8px #000b}
 .ico{font-size:clamp(18px,5vw,31px);filter:drop-shadow(0 2px 2px #000b)}
+.block.cracking{animation:rockHit .18s ease-in-out;background:linear-gradient(145deg,#e1c08b,#7c5835 55%,#382417)}
+.block.cracking:after{content:"";position:absolute;inset:0;background:linear-gradient(135deg,transparent 46%,#24160dcc 47%,transparent 50%),linear-gradient(35deg,transparent 57%,#24160dcc 58%,transparent 61%);pointer-events:none}
+.pickaxe-fx{position:absolute;inset:1px;z-index:4;display:grid;place-items:center;pointer-events:none;filter:drop-shadow(0 2px 3px #000)}
+.pickaxe-fx .reel-symbol{width:100%;height:100%;background-size:300% 200%}
+@keyframes rockHit{0%{transform:scale(1);filter:brightness(1)}35%{transform:scale(.92);filter:brightness(1.9)}100%{transform:scale(1);filter:brightness(1)}}
 .controls{gap:6px}.field{background:#160e08;border:1px solid #a17a43;border-radius:5px}.field label{color:#d9ba83}.field select,.field input{color:#ffe2a0}
 button{border:2px solid #f4d17b;border-radius:7px;background:linear-gradient(180deg,#ffe49a,#d59b3e 60%,#88511d);color:#3a2108;box-shadow:0 4px 0 #5c3516, inset 0 1px 2px #fff9;text-shadow:0 1px #fff5}
 .spin{font-size:20px;letter-spacing:.08em;min-height:58px;background:radial-gradient(circle at 35% 25%,#fff0b0,#f2bd50 45%,#a75d18 100%);border:3px solid #ffe29a;border-radius:50px;box-shadow:0 5px 0 #59300e,0 0 16px #ffcb5a66,inset 0 2px 5px #fff8}
@@ -70,7 +75,7 @@ button{border:2px solid #f4d17b;border-radius:7px;background:linear-gradient(180
 .mine-chest:nth-child(3){background:linear-gradient(180deg,#f4c75c,#956018);border-color:#ffe69b}
 .mine-chest .chest-icon{font-size:clamp(34px,10vw,58px);line-height:1.1;filter:drop-shadow(0 3px 3px #0009)}
 .mine-chest small{font-size:9px;font-weight:950;letter-spacing:.08em;text-shadow:0 1px 3px #000}
-@media(max-width:560px){body{padding:8px 6px 22px}.panel{padding:8px}.mine-chest{min-height:72px}.spin{min-height:54px}}
+@media(max-width:560px){body{padding:8px 6px 22px}.panel{padding:8px}.spin{min-height:54px}}
 
 </style></head>
 <body><div class="wrap">
@@ -79,7 +84,7 @@ button{border:2px solid #f4d17b;border-radius:7px;background:linear-gradient(180
 <section class="panel"><div class="stats">
 <div class="stat"><small id="balanceLabel">MTC BALANCE</small><strong id="balance">—</strong></div>
 <div class="stat"><small>SPINS</small><strong id="spins">0</strong></div>
-<div class="stat"><small>CHESTS OPENED</small><strong id="opened">0 / 3</strong></div>
+<div class="stat"><small>ROCKS LEFT</small><strong id="rocksRemaining">245 / 245</strong></div>
 </div></section>
 <section class="panel">
 <div class="section-title"><span>GOLD MINE REELS</span><small>3 ROWS × 7 REELS</small></div>
@@ -87,13 +92,11 @@ button{border:2px solid #f4d17b;border-radius:7px;background:linear-gradient(180
 
 </section>
 <section class="panel">
-<div class="section-title"><span>EXCAVATION FIELD</span><small>7 × 7 ROCK GRID</small></div>
+<div class="section-title"><span>EXCAVATION FIELD</span><small>35 × 7 · 245 ROCKS</small></div>
 <div class="board-wrap"><div class="board" id="board"></div></div>
-<div class="legend"><span class="tag">🟥 RED CHEST · 3×3</span><span class="tag">🟨 YELLOW · 2×2</span><span class="tag">🟦 BLUE · 2×2</span><span class="tag">🪨 ROCK</span></div>
-<div class="status" id="status" aria-live="polite">Discordログイン後、通貨を選んでDIG / SPIN。</div>
+<div class="status" id="status" aria-live="polite">SPINで揃ったツルハシのパワー分だけ、岩盤を削ります。</div>
 
 </section>
-<section class="panel"><div class="section-title"><span>TREASURE CHESTS</span><small>DISCOVER THE HIDDEN REWARDS</small></div><div class="mine-chests"><div class="mine-chest"><span class="chest-icon">🧰</span><small>RED CHEST</small></div><div class="mine-chest"><span class="chest-icon">🧰</span><small>BLUE CHEST</small></div><div class="mine-chest"><span class="chest-icon">🧰</span><small>GOLD CHEST</small></div></div></section>
 <section class="panel" id="gameControls">
 <div class="controls">
 <div class="field"><label for="currency">CURRENCY</label><select id="currency"><option value="$">MTC</option><option value="OWO">OWO</option></select></div>
@@ -101,11 +104,10 @@ button{border:2px solid #f4d17b;border-radius:7px;background:linear-gradient(180
 <div class="field"><label>SELECTED SCORE</label><strong id="currencyName">MTC</strong></div>
 </div>
 <button class="spin" id="spin">⛏️  SPIN</button>
-<p class="note">横に同じ絵柄が3個以上揃うと、その列から発掘エリアへ攻撃。BETと報酬は選択中のスコアだけに反映される。</p>
+<p class="note">SPINでツルハキが揃うと、そのレーンの岩盤を攻撃。パワー1なら35マスの採掘区画から1マス削り、残り34マスになります。</p>
 </section>
 <div style="text-align:center;color:#766c5d;font-size:9px;letter-spacing:.12em;margin-top:16px">VIRTUAL GAME SCORE ONLY · NO CASH VALUE</div>
 </div>
-<div class="modal" id="jpc"><div class="dialog"><h2>JPC START</h2><div style="font-size:44px">🏆💎🏺</div><p>RED・YELLOW・BLUE の大型宝箱をすべて開放！<br>JPC開始条件を達成した。</p><button id="closeJpc">CLOSE</button></div></div>
 <script>
 (()=>{
 const $=id=>document.getElementById(id);
@@ -159,36 +161,52 @@ async function animateReels(finalGrid,matched=[],attacks=[]){
  // Stop from the left in the same 0.2-second cadence.
  for(let col=0;col<7;col++){stopLane(col);if(col<6)await wait(200);}
 }
-async function animatePickaxeDrop(matches){
- if(!matches.length)return;
- const falling=[];
- for(const m of matches){
-  const el=$("reels").querySelector('[data-row="'+m.row+'"][data-col="'+m.col+'"]');
-  if(el){el.classList.remove("hit");el.classList.add("pickaxe-gold");}
+async function animateMining(attacks){
+ const board=$("board");
+ for(const attack of attacks){
+  for(const cell of (attack.removed||[])){
+   const el=board.querySelector('[data-x="'+cell.x+'"][data-y="'+cell.y+'"]');
+   if(!el)continue;
+   el.classList.add("cracking");
+   const fx=document.createElement("span");
+   fx.className="pickaxe-fx";
+   fx.innerHTML=symbolHTML("⛏️");
+   el.append(fx);
+   fx.animate(
+    [{transform:"translate(-18px,-22px) rotate(-42deg) scale(1.25)",opacity:0},
+     {transform:"translate(0,0) rotate(18deg) scale(1)",opacity:1,offset:.55},
+     {transform:"translate(4px,3px) rotate(-12deg) scale(.9)",opacity:0}],
+    {duration:190,easing:"ease-in",fill:"forwards"}
+   );
+   await wait(115);
+   el.classList.remove("cracking");
+   el.classList.add("destroyed");
+   el.innerHTML="";
+   await wait(35);
+  }
  }
- await wait(420);
- for(const m of matches){
-  const el=$("reels").querySelector('[data-row="'+m.row+'"][data-col="'+m.col+'"]');
-  if(el){el.classList.remove("pickaxe-gold");el.classList.add("pickaxe-drop");falling.push(el);}
- }
- await wait(650);
- // 落下演出後は空欄。次回スピン開始時に新しい絵柄で補充する。
- falling.forEach(el=>{el.textContent="";el.style.visibility="hidden";});
 }
 function renderBoard(){
  const board=$("board");board.innerHTML="";
+ board.style.gridTemplateColumns="repeat(35,30px)";
  for(const b of state.blocks){
-  const el=document.createElement("div");const damaged=b.alive&&b.hp<b.max_hp;el.className="block "+b.type+(b.alive?(damaged?" damaged":""):" destroyed");
-  el.style.gridColumn=(b.x+1)+" / span "+b.w;el.style.gridRow=(b.y+1)+" / span "+b.h;
-  if(damaged){const ratio=Math.max(0,Math.min(1,b.hp/b.max_hp));el.style.setProperty("--damage",String(1-ratio));el.style.filter="brightness("+(0.94-ratio*.22)+")";}
-  const icon=document.createElement("div");icon.className="ico";icon.textContent=b.alive?b.icon:"✧";
-  if(damaged)icon.style.opacity=String(Math.max(.35,b.hp/b.max_hp));
-  el.append(icon);board.append(el);
+  const el=document.createElement("div");
+  el.className="block rock"+(b.alive?"":" destroyed");
+  el.dataset.x=b.x;el.dataset.y=b.y;
+  el.style.gridColumn=(b.x+1)+" / span 1";
+  el.style.gridRow=(b.y+1)+" / span 1";
+  if(b.alive){
+   const grain=document.createElement("span");
+   grain.className="rock-grain";
+   el.append(grain);
+  }
+  board.append(el);
  }
 }
 function update(){
  $("balance").textContent=amount(balance);$("balanceLabel").textContent=currency==="OWO"?"OWO BALANCE":"MTC BALANCE";
- $("currencyName").textContent=unit();$("spins").textContent=state.spins||0;$("opened").textContent=(state.opened||[]).length+" / 3";
+ $("currencyName").textContent=unit();$("spins").textContent=state.spins||0;
+ $("rocksRemaining").textContent=state.blocks.filter(b=>b.alive).length+" / 245";
  renderBoard();
 }
 function randomGrid(){return Array.from({length:3},()=>Array.from({length:7},()=>icons[Math.floor(Math.random()*icons.length)]));}
@@ -207,7 +225,7 @@ $("currency").addEventListener("change",async()=>{
  if(busy)return;currency=$("currency").value;localStorage.setItem("mbot-default-currency",currency);$("spin").disabled=true;await load();$("spin").disabled=false;
 });
 $("spin").addEventListener("click",async()=>{
- if(busy||!state||state.jpc)return;
+ if(busy||!state)return;
  const bet=250; $("bet").value="250";
  if(!Number.isSafeInteger(bet)||bet<1||bet>1000000){$("status").textContent="BETは1〜1,000,000で指定してね。";return;}
  busy=true;$("spin").disabled=true;$("status").textContent="REELS SPINNING…";
@@ -215,19 +233,16 @@ $("spin").addEventListener("click",async()=>{
   const d=await api("/api/excavation/spin",{currency,bet});
   const matched=d.matches.map(m=>m.row+":"+m.col);
   await animateReels(d.reels,matched);
-  // ツルハシ1個から金色に光って落下。連続数に応じたパワーで掘削する。
-  if(d.attacks&&d.attacks.length){
-   await animatePickaxeDrop(d.matches);
-  }
+  // Reelで確定したツルハシが、対象区画の岩を実際に叩いて削る。
+  if(d.attacks&&d.attacks.length){await animateMining(d.attacks);}
   balance=d.balance;state=d.state;update();
   if(!d.matches.length)$("status").textContent="NO MATCH。今回は発掘できなかった。";
   else {const earned=d.attacks.reduce((n,a)=>n+(a.reward||0),0);const power=d.attacks.reduce((n,a)=>n+(a.power||1),0);$("status").textContent="⛏️ ツルハシ "+d.matches.length+"個！ 合計パワー "+power+"。"+(earned?" ブロック破壊報酬 +"+amount(earned):"");}
   if(d.state.jpc){$("jpc").classList.add("show");$("status").textContent="3つの大型宝箱をすべて開放！ JPC START。";}
  }catch(e){$("status").textContent=e.message;await load();}
- finally{busy=false;$("spin").disabled=!!(state&&state.jpc);}
+ finally{busy=false;$("spin").disabled=false;}
 });
 
-$("closeJpc").addEventListener("click",()=>$("jpc").classList.remove("show"));
 renderReels(randomGrid());load();
 })();
 </script>

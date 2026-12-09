@@ -42,6 +42,16 @@ button{font:inherit;cursor:pointer;border:1px solid #72572d;border-radius:11px;p
 <section class="panel">
 <div class="section-title"><span>01 · SLOT REELS</span><small>3 ROWS × 7 REELS</small></div>
 <div class="reels" id="reels"></div>
+
+</section>
+<section class="panel">
+<div class="section-title"><span>02 · EXCAVATION FIELD</span><small>7 × 7 BLOCKS</small></div>
+<div class="board-wrap"><div class="board" id="board"></div></div>
+<div class="legend"><span class="tag">🟥 RED CHEST · 3×3</span><span class="tag">🟨 YELLOW · 2×2</span><span class="tag">🟦 BLUE · 2×2</span><span class="tag">🪨 ROCK</span></div>
+<div class="status" id="status" aria-live="polite">Discordログイン後、通貨を選んでDIG / SPIN。</div>
+
+</section>
+<section class="panel" id="gameControls">
 <div class="controls">
 <div class="field"><label for="currency">CURRENCY</label><select id="currency"><option value="$">MTC</option><option value="OWO">OWO</option></select></div>
 <div class="field"><label for="bet">BET · SCORE</label><input id="bet" type="number" value="250" readonly aria-label="BET固定 250"></div>
@@ -49,13 +59,6 @@ button{font:inherit;cursor:pointer;border:1px solid #72572d;border-radius:11px;p
 </div>
 <button class="spin" id="spin">⛏ DIG / SPIN</button>
 <p class="note">横に同じ絵柄が3個以上揃うと、その列から発掘エリアへ攻撃。BETと報酬は選択中のスコアだけに反映される。</p>
-</section>
-<section class="panel">
-<div class="section-title"><span>02 · EXCAVATION FIELD</span><small>7 × 7 BLOCKS</small></div>
-<div class="board-wrap"><div class="board" id="board"></div></div>
-<div class="legend"><span class="tag">🟥 RED CHEST · 3×3</span><span class="tag">🟨 YELLOW · 2×2</span><span class="tag">🟦 BLUE · 2×2</span><span class="tag">🪨 ROCK</span></div>
-<div class="status" id="status" aria-live="polite">Discordログイン後、通貨を選んでDIG / SPIN。</div>
-<button id="reset" style="width:100%;margin-top:10px">↻ RESET FIELD</button>
 </section>
 <div style="text-align:center;color:#766c5d;font-size:9px;letter-spacing:.12em;margin-top:16px">VIRTUAL GAME SCORE ONLY · NO CASH VALUE</div>
 </div>
@@ -154,7 +157,7 @@ $("spin").addEventListener("click",async()=>{
  if(busy||!state||state.jpc)return;
  const bet=250; $("bet").value="250";
  if(!Number.isSafeInteger(bet)||bet<1||bet>1000000){$("status").textContent="BETは1〜1,000,000で指定してね。";return;}
- busy=true;$("spin").disabled=true;$("reset").disabled=true;$("status").textContent="REELS SPINNING…";
+ busy=true;$("spin").disabled=true;$("status").textContent="REELS SPINNING…";
  try{
   const d=await api("/api/excavation/spin",{currency,bet});
   const matched=d.matches.map(m=>m.row+":"+m.col);
@@ -169,11 +172,9 @@ $("spin").addEventListener("click",async()=>{
   else {const earned=d.attacks.reduce((n,a)=>n+(a.reward||0),0);$("status").textContent=d.matches.length+"個の絵柄が揃った。"+d.attacks.length+"列に攻撃。"+(earned?" ブロック破壊報酬 +"+amount(earned):"");}
   if(d.state.jpc){$("jpc").classList.add("show");$("status").textContent="3つの大型宝箱をすべて開放！ JPC START。";}
  }catch(e){$("status").textContent=e.message;await load();}
- finally{busy=false;$("spin").disabled=!!(state&&state.jpc);$("reset").disabled=false;}
+ finally{busy=false;$("spin").disabled=!!(state&&state.jpc);}
 });
-$("reset").addEventListener("click",async()=>{
- if(busy)return;busy=true;$("reset").disabled=true;$("spin").disabled=true;
- try{const d=await api("/api/excavation/reset",{currency});state=d.state;balance=d.balance;update();renderReels(randomGrid());$("jpc").classList.remove("show");$("status").textContent="発掘フィールドをリセットした。";}
+state=d.state;balance=d.balance;update();renderReels(randomGrid());$("jpc").classList.remove("show");$("status").textContent="発掘フィールドをリセットした。";}
  catch(e){$("status").textContent=e.message;}finally{busy=false;$("reset").disabled=false;$("spin").disabled=!!(state&&state.jpc);}
 });
 $("closeJpc").addEventListener("click",()=>$("jpc").classList.remove("show"));

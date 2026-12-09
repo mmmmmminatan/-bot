@@ -9125,6 +9125,7 @@ def _plinko_multipliers(rows=16):
     return values
 
 @app.route("/api/plinko/play", methods=["POST"])
+# Plinko API route is registered once; keep payout handling in this endpoint.
 def web_plinko_play():
     """Atomically debit the stake and credit the browser-animated Plinko result."""
     user = session.get("user")

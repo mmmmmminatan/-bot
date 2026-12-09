@@ -128,7 +128,7 @@ button:disabled{opacity:.55;cursor:wait}
  renderBoard();
  function spawnBall(){
   const ball=document.createElementNS('http://www.w3.org/2000/svg','circle');
-  ball.setAttribute('r','11.5');ball.setAttribute('fill','#f0443e');ball.setAttribute('stroke','#ffd6d2');ball.setAttribute('stroke-width','1.4');
+  ball.setAttribute('r','12.5');ball.setAttribute('fill','#f0443e');ball.setAttribute('stroke','#ffd6d2');ball.setAttribute('stroke-width','1.4');
   ball.style.filter='drop-shadow(0 2px 3px #000b) drop-shadow(0 0 2px #ff5a4f)';
   const shine=document.createElementNS('http://www.w3.org/2000/svg','circle');
   shine.setAttribute('r','1.8');shine.setAttribute('fill','#ffd8d2');shine.setAttribute('opacity','.9');
@@ -141,7 +141,7 @@ button:disabled{opacity:.55;cursor:wait}
   return new Promise(resolve=>{
    const move=visual.move;
    const pegs=[...$('pegs').querySelectorAll('circle')].map(p=>[+p.getAttribute('cx'),+p.getAttribute('cy')]);
-   const radius=11.5, pegRadius=Math.min(5.5,spacing*.125), minDist=radius+pegRadius;
+   const radius=12.5, pegRadius=Math.min(5.5,spacing*.125), minDist=radius+pegRadius;
    const leftBound=center-(rows+1)*spacing/2-24, rightBound=center+(rows+1)*spacing/2+24;
    let x=center+(Math.random()-.5)*6, y=top-24, vx=(Math.random()-.5)*16, vy=0;
    const gravity=1300, restitution=.15, dt=1/960, maxTime=20;

@@ -257,15 +257,18 @@ function renderBoard(){
  const byCoord=new Map();
  for(const b of (Array.isArray(state?.blocks)?state.blocks:[])){
   const worldX=Number(b.x),worldY=Number(b.y);
-  // Backend: 35 horizontal positions × 7 lanes. UI: 7 columns × 35 rows.
+  // Each reel lane owns five backend x positions × seven y positions.
+  // Stack those 35 rocks vertically inside the matching UI column.
   if(Number.isInteger(worldX)&&worldX>=0&&worldX<35&&Number.isInteger(worldY)&&worldY>=0&&worldY<7){
-   byCoord.set(worldY+":"+worldX,b);
+   const uiCol=Math.floor(worldX/5);
+   const uiRow=(worldX%5)*7+worldY;
+   byCoord.set(uiCol+":"+uiRow,b);
   }
  }
- // Render backend coordinates rotated into the requested 7-column × 35-row field.
+ // Render each backend 5×7 sector as one continuous 35-cell vertical lane.
  for(let y=0;y<35;y++){
   for(let x=0;x<7;x++){
-   const b=byCoord.get(x+":"+y)||{id:"rock-"+y+"-"+x,x:y,y:x,alive:true};
+   const b=byCoord.get(x+":"+y)||{id:"rock-"+x+"-"+y,x:x*5+Math.floor(y/7),y:y%7,alive:true};
    const el=document.createElement("div");
    const alive=b.alive!==false;
    el.className="block"+(alive?" rock":" destroyed");

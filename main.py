@@ -12136,6 +12136,10 @@ class HighLowView(discord.ui.LayoutView):
         )
         return
 
+      # Web OWO通常モードと同じく、3連勝ごとに0.25x（最大2.00x）を加算。
+      combo_bonus = min(2.00, (self.streak // 3) * 0.25)
+      effective_odds = round(odds + combo_bonus, 2) if high is not None else None
+
       next_card = self.deck.pop()
       self.last_comparison = (self.current.copy(), next_card.copy())
       old_rank = self.current["val"]
@@ -12146,7 +12150,7 @@ class HighLowView(discord.ui.LayoutView):
         self.render_cards(show_back=True)
         await self.update_message(
             interaction,
-            f"🃏 ジョーカー！引き分けだよ。連続正解数と賞金はそのまま。\n次のカードは HIGH？ LOW？",
+            f"🃏 ジョーカー！引き分けだよ。連続正解数と賞金はそのまま。\\n次のカードは HIGH？ LOW？",
         )
         return
 
@@ -12168,34 +12172,31 @@ class HighLowView(discord.ui.LayoutView):
           )
         return
 
+      self.current = next_card
+      self.render_cards(show_back=True)
+
+      # OWO通常モードでは同じ数字は当たりではなく、HIGH/LOWの不正解。
       if old_rank == next_rank:
-        self.current = next_card
-        self.render_cards(show_back=True)
-        await self.update_message(
+        await self.finish(
             interaction,
-            f"同じ数字なので引き分け！連続正解数と賞金はそのまま。\n次のカードは HIGH？ LOW？",
+            f"❌ 同じ数字！HIGH / LOW は不正解だよ。次のカードは **{hl_card_label(next_card)}** でした。\\n連続正解：**{self.streak}回**",
+            won=False,
         )
         return
 
       correct = (next_rank > old_rank) if high else (next_rank < old_rank)
-      self.current = next_card
-      self.render_cards(show_back=True)
-
       if correct:
+        earned_bonus = max(1, int(self.bet * (effective_odds - 1.0)))
         self.streak += 1
-        earned_bonus = int(self.bet * (odds - 1.0))
-        if earned_bonus < 1:
-          earned_bonus = 1
         self.current_prize += earned_bonus
-
         await self.update_message(
             interaction,
-            f"✅ 正解！(+{earned_bonus:,}コイン / オッズ{odds}倍) 次のカードは **{hl_card_label(next_card)}**！\n次のカードは HIGH？ LOW？",
+            f"✅ 正解！(+{earned_bonus:,}コイン / オッズ{effective_odds}倍 / COMBO +{combo_bonus:.2f}x) 次のカードは **{hl_card_label(next_card)}**！\\n次のカードは HIGH？ LOW？",
         )
       else:
         await self.finish(
             interaction,
-            f"❌ 不正解！次のカードは **{hl_card_label(next_card)}** でした。\n連続正解：**{self.streak}回**",
+            f"❌ 不正解！次のカードは **{hl_card_label(next_card)}** でした。\\n連続正解：**{self.streak}回**",
             won=False,
         )
 

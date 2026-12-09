@@ -312,7 +312,8 @@ function getBallSupportY(r){
   // ポケットの床は外側から中央へ向かって下がる金属スロープ。
   if(r>=hubEdge && r<rampOuter){
     const t=Math.max(0,Math.min(1,(r-hubEdge)/(rampOuter-hubEdge)));
-    return POCKET_RAMP_INNER_Y+(NUMBER_BAND_TOP_Y-POCKET_RAMP_INNER_Y)*t+ROTOR_DROP;
+    const eased=t*t*(3-2*t);
+    return POCKET_RAMP_INNER_Y+(NUMBER_BAND_TOP_Y-POCKET_RAMP_INNER_Y)*eased+ROTOR_DROP;
   }
   if(r>bandOuter-edgeBlend && r<=bandOuter+edgeBlend){
     const t=Math.max(0,Math.min(1,(r-(bandOuter-edgeBlend))/(edgeBlend*2)));
@@ -351,13 +352,17 @@ scene.add(rotor);
 cylinder(rotor,2.37,2.42,.14,chrome,.34);
 
 // 数字の内側は全ポケット共通の銀色金属。数字カラーは外側の帯に分離する。
+// 赤・黒・緑の全ポケット床を、色を保った鏡面仕上げの物理マテリアルに統一。
+// 特に0の緑も環境マップを反射できるようにする。
 const pocketMats=[
-  new THREE.MeshBasicMaterial({color:0x00a832}),chrome,chrome
+  new THREE.MeshPhysicalMaterial({color:0x00a832,metalness:.52,roughness:.22,envMapIntensity:1.7,clearcoat:.78,clearcoatRoughness:.12,side:THREE.DoubleSide}),
+  new THREE.MeshPhysicalMaterial({color:0xb51d27,metalness:.42,roughness:.27,envMapIntensity:1.45,clearcoat:.68,clearcoatRoughness:.14,side:THREE.DoubleSide}),
+  new THREE.MeshPhysicalMaterial({color:0x171b20,metalness:.58,roughness:.23,envMapIntensity:1.6,clearcoat:.72,clearcoatRoughness:.12,side:THREE.DoubleSide})
 ];
 const numberBandMats=[
-  new THREE.MeshBasicMaterial({color:0x00a832}),
-  new THREE.MeshStandardMaterial({color:0xb51d27,metalness:.28,roughness:.32}),
-  new THREE.MeshStandardMaterial({color:0x171b20,metalness:.35,roughness:.3})
+  new THREE.MeshPhysicalMaterial({color:0x00a832,metalness:.48,roughness:.24,envMapIntensity:1.55,clearcoat:.72,clearcoatRoughness:.14}),
+  new THREE.MeshPhysicalMaterial({color:0xb51d27,metalness:.32,roughness:.30,envMapIntensity:1.1,clearcoat:.48,clearcoatRoughness:.18}),
+  new THREE.MeshPhysicalMaterial({color:0x171b20,metalness:.42,roughness:.28,envMapIntensity:1.25,clearcoat:.52,clearcoatRoughness:.16})
 ];
 const NUMBER_BAND_INNER=2.16,NUMBER_BAND_OUTER=2.82;
 
@@ -423,8 +428,11 @@ for(let i=0;i<COUNT;i++){
   const rampPositions=[],rampIndices=[];
   const rampRadialSteps=8,rampAngularSteps=4;
   for(let ri=0;ri<=rampRadialSteps;ri++){
-    const r=POCKET_R_INNER+(POCKET_RAMP_OUTER-POCKET_R_INNER)*ri/rampRadialSteps;
-    const y=POCKET_RAMP_INNER_Y+(NUMBER_BAND_TOP_Y-POCKET_RAMP_INNER_Y)*ri/rampRadialSteps;
+    const t=ri/rampRadialSteps;
+    const r=POCKET_R_INNER+(POCKET_RAMP_OUTER-POCKET_R_INNER)*t;
+    // 外周から中央へ向かってなだらかに沈み込む曲面スロープ。
+    const eased=t*t*(3-2*t);
+    const y=POCKET_RAMP_INNER_Y+(NUMBER_BAND_TOP_Y-POCKET_RAMP_INNER_Y)*eased;
     for(let ai=0;ai<=rampAngularSteps;ai++){
       const a=a0+(a1-a0)*ai/rampAngularSteps;
       rampPositions.push(Math.cos(a)*r,y,Math.sin(a)*r);

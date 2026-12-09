@@ -9120,7 +9120,7 @@ def _simulate_plinko_2d(rows=16):
     y = 12.0
     vx, vy = rng.uniform(-8.0, 8.0), 0.0
     radius, peg_radius = min(11.5, spacing * 0.27), min(5.5, spacing * 0.125)
-    gravity, restitution = 2700.0, 0.012
+    gravity, restitution = 1550.0, 0.16
     dt, sample_every = 1.0 / 480.0, 2
     pegs = []
     for row in range(rows):
@@ -9131,7 +9131,7 @@ def _simulate_plinko_2d(rows=16):
     frames = []
     left_bound = center - (rows + 1) * spacing / 2 - 24.0
     right_bound = center + (rows + 1) * spacing / 2 + 24.0
-    for tick in range(240 * 7):
+    for tick in range(240 * 12):
         vy += gravity * dt
         x += vx * dt
         y += vy * dt
@@ -9164,7 +9164,7 @@ def _simulate_plinko_2d(rows=16):
                     vx -= impulse * nx
                     vy -= impulse * ny
                     # Remove tangential kick: pegs should guide the ball, not launch it sideways.
-                    vx *= 0.90
+                    vx *= 0.96
         if tick % sample_every == 0:
             frames.append([round(x, 2), round(y, 2)])
         if y >= slot_y - 8:

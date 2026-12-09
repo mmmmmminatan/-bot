@@ -553,9 +553,17 @@ function renderBoard(){
  board.append(zone);
 }
 function update(){
- $("balance").textContent=amount(balance);$("balanceLabel").textContent=currency==="OWO"?"OWO BALANCE":"MTC BALANCE";
- $("currencyName").textContent=unit();$("spins").textContent=state.spins||0;
- $("rocksRemaining").textContent=state.blocks.filter(b=>b.alive && ((Number(b.x)%5)*7+Number(b.y))<27).length+" / 189";
+ $("balance").textContent=amount(balance);
+ $("balanceLabel").textContent=currency==="OWO"?"OWO BALANCE":"MTC BALANCE";
+ // These legacy HUD nodes were removed from the compact BALANCE / WON / BET layout.
+ // Keep the optional counters guarded so a missing element cannot abort board rendering.
+ const currencyName=$("currencyName");
+ if(currencyName)currencyName.textContent=unit();
+ const spins=$("spins");
+ if(spins)spins.textContent=state?.spins||0;
+ const rocksRemaining=$("rocksRemaining");
+ const blocks=Array.isArray(state?.blocks)?state.blocks:[];
+ if(rocksRemaining)rocksRemaining.textContent=blocks.filter(b=>b.alive && ((Number(b.x)%5)*7+Number(b.y))<27).length+" / 189";
  renderBoard();
 }
 function randomGrid(){return Array.from({length:3},()=>Array.from({length:7},()=>icons[Math.floor(Math.random()*icons.length)]));}

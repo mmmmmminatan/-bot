@@ -19,3 +19,5 @@
   #mbot-global-header .mbot-brand .mbot-brand-logo{width:100%;max-width:100%;height:46px}
   #mbot-global-header .mbot-actions{gap:5px}
 }
+
+.mbot-scale-setting{display:grid;grid-template-columns:1fr minmax(110px,140px);align-items:center;gap:12px;margin-top:16px;font-size:14px;font-weight:800}.mbot-scale-setting select{width:100%;padding:11px;border:1px solid #393440;border-radius:11px;background:#24212a;color:#f7f5fa;font-weight:800}

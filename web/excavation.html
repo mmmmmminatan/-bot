@@ -254,7 +254,9 @@ async function api(url,body){
  if(!r.ok)throw new Error(d.message||({login_required:"Discordログインが必要です。",insufficient_balance:"選択中の通貨の残高が足りません。"}[d.error]||"通信に失敗しました。"));
  return d;
 }
+let currentReelGrid=null;
 function renderReels(grid,matched=[]){
+ currentReelGrid=grid.map(row=>row.slice());
  const reels=$("reels");
  reels.innerHTML="";
  reels.style.setProperty("grid-template-rows","minmax(0,1fr)");
@@ -278,9 +280,9 @@ function renderReels(grid,matched=[]){
 }
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 async function animateReels(finalGrid,matched=[],attacks=[]){
- // Rebuild all 7 strips before every spin. A stopped strip has only 3 cells;
- // the moving state must always start with a fresh 12-cell seamless loop.
- renderReels(randomGrid());
+ // Rebuild each lane from the symbols currently displayed, not a new random grid.
+ // The first three symbols of every strip therefore match the previous result exactly.
+ renderReels(currentReelGrid||randomGrid());
  const running=Array(7).fill(null);
  const lanes=col=>[...$("reels").querySelectorAll('.reel-lane[data-col="'+col+'"]')];
  $("reels").querySelectorAll(".reel-cell").forEach(el=>el.classList.remove("hit","landed","pickaxe-drop","pickaxe-gold"));
@@ -325,6 +327,7 @@ async function animateReels(finalGrid,matched=[],attacks=[]){
  // Start and stop each complete vertical lane in sequence.
  for(let col=0;col<7;col++){startLane(col);if(col<6)await wait(125);}
  for(let col=0;col<7;col++){stopLane(col);if(col<6)await wait(270);}
+ currentReelGrid=finalGrid.map(row=>row.slice());
 }
 async function animateMining(attacks){
  const board=$("board");

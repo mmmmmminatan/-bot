@@ -217,6 +217,14 @@ button:disabled{opacity:.55;cursor:wait}
   })();
   const animationDone=(async()=>{
    const pocket=await animatePhysics(visual);
+   // ポケットに到達した瞬間に払い出しを先行表示。サーバー確定値で直後に同期する。
+   const landedSlot=document.querySelectorAll('#slots .slot')[pocket];
+   const landedMultiplier=Number((landedSlot?.textContent||'0').replace('x',''));
+   const previewPayout=Math.round(stake*landedMultiplier);
+   if(Number.isFinite(previewPayout)&&previewPayout>=0&&displayedBalance!==null){
+    displayedBalance+=previewPayout;
+    $('balance').textContent='MTC '+displayedBalance.toLocaleString(language==='ja'?'ja-JP':'en-US');
+   }
    const accepted=await startRequest;
    const response=await fetch('/api/plinko/settle',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':accepted.csrf},body:JSON.stringify({token:accepted.started.token,pocket})});
    const settled=await response.json(); if(!response.ok)throw new Error(settled.message||'払い戻しの保存に失敗したよ。');

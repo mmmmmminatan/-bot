@@ -1183,13 +1183,20 @@ async def on_ready():
     print(f"オーナー専用ID: {OWNER_USER_ID}")
 
     try:
+        # コマンドはグローバル登録に一本化する。
+        # 過去に複製されたサーバー限定コマンドを削除してからグローバル同期する。
+        duplicate_guild_ids = (
+            1553043298023637122,
+            1573260159403294793,
+            1573260415474073660,
+        )
+        for guild_id in duplicate_guild_ids:
+            guild_ref = discord.Object(id=guild_id)
+            bot.tree.clear_commands(guild=guild_ref)
+            cleared = await bot.tree.sync(guild=guild_ref)
+            print(f"[SLASH CLEANUP] guild {guild_id}: {len(cleared)} guild-only commands remain")
         synced = await bot.tree.sync()
-        print(f"スラッシュコマンド同期: {len(synced)}個")
-        # グローバル反映を待たず、メインサーバーには即時表示できるよう同期する。
-        main_guild = discord.Object(id=1553043298023637122)
-        bot.tree.copy_global_to(guild=main_guild)
-        guild_synced = await bot.tree.sync(guild=main_guild)
-        print(f"メインサーバーのスラッシュコマンド同期: {len(guild_synced)}個")
+        print(f"グローバルスラッシュコマンド同期: {len(synced)}個")
     except Exception:
         print("[SLASH SYNC ERROR]")
         traceback.print_exc()
@@ -9901,8 +9908,7 @@ async def register_bj_emojis(interaction: discord.Interaction):
     if not failed and completed == total:
         save_json(BJ_EMOJI_DONE_FILE, True)
         bj_emoji_registration_done = True
-        for guild_id in BJ_EMOJI_GUILD_SPLITS:
-            await bot.tree.sync(guild=discord.Object(id=guild_id))
+        # スラッシュコマンドは起動時のグローバル同期に一本化。ここでは再同期しない。
         await interaction.edit_original_response(
             content=(
                 f"登録完了！ {completed}/{total}個\n"

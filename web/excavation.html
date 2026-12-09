@@ -112,7 +112,7 @@ $("spin").addEventListener("click",async()=>{
   balance=d.balance;state=d.state;
   const matched=d.matches.map(m=>m.row+":"+m.col);renderReels(d.reels,matched);update();
   if(!d.matches.length)$("status").textContent="NO MATCH。今回は発掘できなかった。";
-  else $("status").textContent=d.matches.length+"個の絵柄が揃った。"+d.attacks.length+"列に攻撃。";
+  else {const earned=d.attacks.reduce((n,a)=>n+(a.reward||0),0);$("status").textContent=d.matches.length+"個の絵柄が揃った。"+d.attacks.length+"列に攻撃。"+(earned?" ブロック破壊報酬 +"+amount(earned):"");}
   if(d.state.jpc){$("jpc").classList.add("show");$("status").textContent="3つの大型宝箱をすべて開放！ JPC START。";}
  }catch(e){$("status").textContent=e.message;await load();}
  finally{busy=false;$("spin").disabled=!!(state&&state.jpc);$("reset").disabled=false;}

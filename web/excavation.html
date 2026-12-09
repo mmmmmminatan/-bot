@@ -53,6 +53,11 @@ h1{font-family:Georgia,serif;font-weight:1000;color:#ffd36b;text-shadow:0 3px 0 
 .board-wrap{padding:3px;background:linear-gradient(180deg,#382113,#160e09);border:3px solid #956538;border-radius:5px;box-shadow:inset 0 0 0 2px #1d1008;overflow:hidden}
 .board{grid-template-columns:repeat(7,minmax(0,1fr));grid-template-rows:repeat(35,22px);gap:0;width:100%;min-width:0;background:#21160e;border:0;border-radius:2px;padding:0}
 .block{border:1px solid #4b3927!important;border-radius:0!important;background:#594632;box-shadow:inset 0 1px 3px #fff2,inset 0 -4px 8px #0009!important;position:relative}
+/* Force a complete 7 x 35 excavation grid on mobile and desktop. */
+.board-wrap{height:770px!important;min-height:770px!important;overflow:hidden!important}
+.board{display:grid!important;grid-template-columns:repeat(7,minmax(0,1fr))!important;grid-template-rows:repeat(35,22px)!important;grid-auto-flow:row!important;grid-auto-rows:22px!important;align-content:start!important;align-items:stretch!important;justify-items:stretch!important;gap:0!important;width:100%!important;height:770px!important;min-height:770px!important;min-width:0!important;padding:0!important;overflow:hidden!important}
+.board>.block{display:flex!important;width:auto!important;height:22px!important;min-width:0!important;min-height:0!important;margin:0!important;grid-row:var(--rock-row)!important;grid-column:var(--rock-col)!important;border-radius:0!important}
+
 .block.rock{background:linear-gradient(145deg,#9b896f 0%,#78654e 42%,#55432f 100%);box-shadow:inset 0 1px 4px #fff4,inset 0 -5px 8px #0009!important}
 .block.destroyed{background:radial-gradient(ellipse at center,#090604 0%,#1a1009 68%,#2b1a0e 100%);border-color:#21150d!important;box-shadow:inset 0 4px 9px #000e!important}
 .block.red{background:linear-gradient(145deg,#e56e4e,#a52e22 70%,#5a1711);border:2px solid #ffb18c}
@@ -163,7 +168,8 @@ async function animateMining(attacks){
  for(const attack of (Array.isArray(attacks)?attacks:[])){
   const col=Number(attack.column);
   const ids=Array.isArray(attack.removed)&&attack.removed.length?attack.removed.map(String):[String(attack.target||"")];
-  const source=$("reels").querySelector('[data-row="1"][data-col="'+(Number.isInteger(col)?col:0)+'"]');
+  const sourceRow=Number.isInteger(Number(attack.source_row))?Number(attack.source_row):1;
+  const source=$("reels").querySelector('[data-row="'+sourceRow+'"][data-col="'+(Number.isInteger(col)?col:0)+'"]');
   let lastRect=source?.getBoundingClientRect();
   for(const id of ids){
    const target=[...board.querySelectorAll(".block")].find(el=>el.dataset.id===id)
@@ -204,21 +210,39 @@ async function animateMining(attacks){
  }
 }
 function renderBoard(){
- const board=$("board");board.innerHTML="";
+ const board=$("board");
+ board.innerHTML="";
+ board.style.display="grid";
  board.style.gridTemplateColumns="repeat(7,minmax(0,1fr))";
  board.style.gridTemplateRows="repeat(35,22px)";
- for(const b of state.blocks){
-  const el=document.createElement("div");
-  el.className="block rock"+(b.alive?"":" destroyed");
-  el.dataset.x=b.x;el.dataset.y=b.y;el.dataset.id=b.id;
-  el.style.gridColumn=(b.x+1)+" / span 1";
-  el.style.gridRow=(b.y+1)+" / span 1";
-  if(b.alive){
-   const grain=document.createElement("span");
-   grain.className="rock-grain";
-   el.append(grain);
+ board.style.gridAutoRows="22px";
+ board.style.gridAutoFlow="row";
+ board.style.height="770px";
+ board.style.minHeight="770px";
+ const byCoord=new Map();
+ for(const b of (Array.isArray(state?.blocks)?state.blocks:[])){
+  const x=Number(b.x),y=Number(b.y);
+  if(Number.isInteger(x)&&x>=0&&x<7&&Number.isInteger(y)&&y>=0&&y<35){
+   byCoord.set(x+":"+y,b);
   }
-  board.append(el);
+ }
+ // Always render all 245 coordinates, even if a stored state entry is malformed.
+ for(let y=0;y<35;y++){
+  for(let x=0;x<7;x++){
+   const b=byCoord.get(x+":"+y)||{id:"rock-"+y+"-"+x,x,y,alive:true};
+   const el=document.createElement("div");
+   const alive=b.alive!==false;
+   el.className="block"+(alive?" rock":" destroyed");
+   el.dataset.x=String(x);el.dataset.y=String(y);el.dataset.id=String(b.id);
+   el.style.setProperty("--rock-col",String(x+1));
+   el.style.setProperty("--rock-row",String(y+1));
+   if(alive){
+    const grain=document.createElement("span");
+    grain.className="rock-grain";
+    el.append(grain);
+   }
+   board.append(el);
+  }
  }
 }
 function update(){

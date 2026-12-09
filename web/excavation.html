@@ -176,19 +176,20 @@ async function animateMining(attacks){
     ||(Number.isInteger(col)?board.querySelector('.block[data-x="'+col+'"].rock:not(.destroyed)'):null);
    if(!target)continue;
    const to=target.getBoundingClientRect(),from=lastRect||source?.getBoundingClientRect()||to;
-   const size=Math.max(34,Math.min(58,from.width*.82));
+   // ツルハシは出現した列の真下へ垂直に落とす。横方向には移動させない。
+   const size=Math.max(34,Math.min(58,Math.min(from.width,to.width)*.82));
    const fx=document.createElement("span");
    fx.className="pickaxe-fall";fx.innerHTML=symbolHTML("⛏️");
    fx.style.width=size+"px";fx.style.height=size+"px";
-   fx.style.left=(from.left+from.width/2-size/2)+"px";
+   const laneCenterX=to.left+to.width/2;
+   fx.style.left=(laneCenterX-size/2)+"px";
    fx.style.top=(from.top+from.height/2-size/2)+"px";
    document.body.append(fx);
-   const dx=(to.left+to.width/2)-(from.left+from.width/2);
    const dy=(to.top+to.height/2)-(from.top+from.height/2);
    const fall=fx.animate([
-    {transform:"translate(0,0) rotate(-24deg) scale(1.05)",opacity:1},
-    {transform:"translate("+dx*.72+"px,"+dy*.72+"px) rotate(210deg) scale(.96)",opacity:1,offset:.78},
-    {transform:"translate("+dx+"px,"+dy+"px) rotate(360deg) scale(.82)",opacity:1}
+    {transform:"translateY(0) rotate(-24deg) scale(1.05)",opacity:1},
+    {transform:"translateY("+dy*.72+"px) rotate(210deg) scale(.96)",opacity:1,offset:.78},
+    {transform:"translateY("+dy+"px) rotate(360deg) scale(.82)",opacity:1}
    ],{duration:480,easing:"cubic-bezier(.35,.02,.7,.98)",fill:"forwards"});
    await fall.finished.catch(()=>{});
    target.classList.add("cracking");

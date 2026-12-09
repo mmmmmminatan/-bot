@@ -6772,9 +6772,11 @@ def web_excavation_find_matches(reels):
             while end < len(row) and row[end] == row[col]:
                 end += 1
             if end - col >= 3:
-                for hit_col in range(col, end):
-                    matches.append({"row": row_index, "col": hit_col})
-                attacks.append({"row": row_index, "col": col, "symbol": row[col]})
+                # 揃った表示は全シンボル。発掘ダメージが発生するのはツルハシだけ。
+                if row[col] == "⛏️":
+                    for hit_col in range(col, end):
+                        matches.append({"row": row_index, "col": hit_col})
+                    attacks.append({"row": row_index, "col": col, "symbol": row[col]})
             col = end
     return matches, attacks
 

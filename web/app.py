@@ -863,7 +863,7 @@ def api_excavation_spin():
                     )
                     power = max(1, int(symbol["power"]))
                     if not targets:
-                        chest_name = "red" if col <= 2 else ("blue" if col <= 4 else "yellow")
+                        chest_name = "blue" if col <= 1 else ("red" if col <= 4 else "yellow")
                         chest = state["chests"][chest_name]
                         if int(chest["hp"]) > 0:
                             before_hp = int(chest["hp"])

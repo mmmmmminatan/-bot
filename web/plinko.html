@@ -97,7 +97,9 @@ button:disabled{opacity:.55;cursor:wait}
  const svgNS='http://www.w3.org/2000/svg';
  function renderBoard(){
   rows=16;
-  spacing=Math.min(60,1000/(rows+1));rowGap=(slotY-top)/(rows-1);
+  spacing=Math.min(60,1000/(rows+1));
+  rowGap=spacing*.75;
+  top=slotY-(rows-1)*rowGap;
   $('pegs').replaceChildren();$('slots').replaceChildren();
   for(let row=0;row<rows;row++){
    const visible=row+2;

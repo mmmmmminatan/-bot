@@ -9,7 +9,7 @@
 .wrap{width:min(900px,100%);margin:auto}.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}.brand{font-size:11px;font-weight:950;letter-spacing:.16em;color:var(--gold)}.top a{font-size:11px;color:var(--muted);text-decoration:none}
 h1{text-align:center;font-size:clamp(26px,6vw,40px);letter-spacing:.13em;margin:8px 0 3px}.sub{text-align:center;color:#b9a98c;font-size:10px;letter-spacing:.2em;margin-bottom:18px}
 .panel{background:linear-gradient(145deg,#262119,#171511);border:1px solid #51452f;border-radius:16px;padding:13px;margin:12px 0;box-shadow:0 14px 36px #0006}
-.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}.stat{background:#100f0c;border:1px solid #393225;border-radius:10px;padding:9px;text-align:center;min-width:0}.stat small{display:block;color:var(--muted);font-size:9px;letter-spacing:.1em}.stat strong{display:block;font-size:clamp(14px,3.7vw,20px);margin-top:3px;overflow-wrap:anywhere}
+.stats{display:grid;grid-template-columns:1fr;gap:7px}.stat{background:#100f0c;border:1px solid #393225;border-radius:10px;padding:9px;text-align:center;min-width:0}.stat small{display:block;color:var(--muted);font-size:9px;letter-spacing:.1em}.stat strong{display:block;font-size:clamp(14px,3.7vw,20px);margin-top:3px;overflow-wrap:anywhere}
 .section-title{display:flex;justify-content:space-between;gap:8px;align-items:center;font-size:12px;font-weight:900;letter-spacing:.1em;color:var(--gold);margin:2px 1px 10px}.section-title small{font-size:9px;color:var(--muted);letter-spacing:0}
 .reels{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;background:#0d0c0a;border:1px solid #59482b;border-radius:12px;padding:6px}
 .reel-cell{aspect-ratio:1;display:grid;place-items:center;min-width:0;border-radius:6px;background:linear-gradient(145deg,#443a2c,#27231d);border:1px solid #65563c;font-size:clamp(20px,5.4vw,38px)}
@@ -20,7 +20,7 @@ h1{text-align:center;font-size:clamp(26px,6vw,40px);letter-spacing:.13em;margin:
 .reel-cell.pickaxe-drop{z-index:3;animation:pickaxeDrop .62s cubic-bezier(.48,0,.8,.35) forwards}
 @keyframes pickaxeDrop{0%{transform:translateY(0) scale(1);opacity:1}55%{transform:translateY(95px) scale(.88);opacity:1}100%{transform:translateY(175px) scale(.35);opacity:0}}
 @keyframes reelLand{0%{transform:translateY(-18px) scale(.96);filter:brightness(1.9)}65%{transform:translateY(3px) scale(1.02)}100%{transform:translateY(0) scale(1);filter:brightness(1)}}
-.controls{display:grid;grid-template-columns:1fr 1fr 1.2fr;gap:8px;margin-top:10px}.field{background:#100f0c;border:1px solid #393225;border-radius:10px;padding:8px 10px;min-width:0}.field label{display:block;color:var(--muted);font-size:9px;margin-bottom:5px}.field select,.field input{width:100%;border:0;background:transparent;color:var(--text);font-weight:800;font-size:15px;outline:none;min-width:0}
+.controls{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:10px}.field{background:#100f0c;border:1px solid #393225;border-radius:10px;padding:8px 10px;min-width:0}.field label{display:block;color:var(--muted);font-size:9px;margin-bottom:5px}.field select,.field input{width:100%;border:0;background:transparent;color:var(--text);font-weight:800;font-size:15px;outline:none;min-width:0}.field strong{display:block;font-size:15px;overflow-wrap:anywhere}.balance-line{display:flex;align-items:center;justify-content:space-between;gap:6px}.balance-line strong{font-size:clamp(12px,2.8vw,17px);white-space:nowrap}.balance-line select{width:auto;max-width:58px;font-size:11px;color:#e8cf98}
 button{font:inherit;cursor:pointer;border:1px solid #72572d;border-radius:11px;padding:12px 14px;font-weight:950;color:#21180b;background:linear-gradient(180deg,#f0d18a,#b7833e);box-shadow:0 4px 0 #69451f}button:disabled{opacity:.45;cursor:not-allowed}
 .spin{font-size:14px;letter-spacing:.08em;margin-top:10px;width:100%}.note{color:#b8ad9b;font-size:10px;line-height:1.6;margin:9px 2px 0}
 .board-wrap{overflow-x:auto;overflow-y:hidden;scrollbar-color:#a8783d #1b1009}.board{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-template-rows:repeat(35,11px);gap:0;width:100%;min-width:0;background:#21150d;border:0;border-radius:2px;padding:0;overflow:hidden}
@@ -30,7 +30,7 @@ button{font:inherit;cursor:pointer;border:1px solid #72572d;border-radius:11px;p
 .legend{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}.tag{font-size:9px;color:#e5d7bd;border:1px solid #51452f;border-radius:8px;padding:5px 8px;background:#17140f}
 .status{min-height:38px;padding:10px 12px;border-radius:10px;background:#100f0c;border:1px solid #393225;color:#d8c9ac;font-size:11px;line-height:1.5;margin-top:10px}
 .modal{position:fixed;inset:0;z-index:5;display:none;place-items:center;padding:20px;background:#050403dc;backdrop-filter:blur(7px)}.modal.show{display:grid}.dialog{width:min(420px,100%);text-align:center;padding:26px 20px;border:1px solid #d6b56e;border-radius:18px;background:radial-gradient(circle at 50% 0,#5d3b1d,#211910 70%)}.dialog h2{font-size:30px;letter-spacing:.12em;color:#ffdf91;margin:0 0 8px}.dialog p{font-size:12px;color:#e3d4b8;line-height:1.7}.dialog button{margin-top:10px;min-width:140px}
-@media(max-width:560px){.controls{grid-template-columns:1fr 1fr}.controls .field:first-child{grid-column:1}.controls .field:nth-child(2){grid-column:2}.controls .field:nth-child(3){grid-column:1 / -1}.spin{grid-column:1 / -1}}
+@media(max-width:560px){.controls{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.controls .field{padding:8px 7px}.controls .field label{font-size:8px}.controls .field strong{font-size:14px}.controls .balance-field .balance-line{gap:3px}.controls .balance-field select{font-size:10px}.spin{grid-column:1 / -1}}
 
 
 /* Seamless excavation surface and dedicated bottom treasure bay. */
@@ -287,14 +287,23 @@ button{border:2px solid #f4d17b;border-radius:7px;background:linear-gradient(180
 @keyframes chestImpact{0%{transform:translateY(0)}35%{transform:translateY(3px) scale(.97)}100%{transform:translateY(0)}}
 @keyframes chestTreasureGlow{from{filter:blur(5px);opacity:.65}to{filter:blur(9px);opacity:1}}
 
+
+/* Requested compact excavation HUD: BALANCE | WON | BET. */
+#gameControls .controls{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+#gameControls .controls>.field{min-width:0}
+#gameControls .balance-field .balance-line{display:flex;align-items:center;justify-content:space-between;gap:5px}
+#gameControls .balance-field .balance-line strong{font-size:clamp(11px,2.8vw,17px);white-space:nowrap}
+#gameControls .balance-field select{width:auto;max-width:55px;font-size:10px;padding:0}
+#gameControls .controls .field:nth-child(2)>strong{font-size:clamp(13px,3vw,17px)}
+@media(max-width:560px){#gameControls .controls{gap:6px!important}#gameControls .controls>.field{padding:8px 6px}#gameControls .controls .field label{font-size:8px}#gameControls .controls .field input{font-size:14px}}
+
 </style></head>
 <body><div class="wrap">
 <div class="top"><div class="brand">MBOT ROYAL · ARCADE</div><a href="/">← GAME LOBBY</a></div>
 <h1>GOLD MINE SLOTS</h1><div class="sub">DIG THROUGH SOLID ROCK · THE DEEP MINE</div>
 <section class="panel"><div class="stats">
 <div class="stat"><small id="balanceLabel">MTC BALANCE</small><strong id="balance">—</strong></div>
-<div class="stat"><small>SPINS</small><strong id="spins">0</strong></div>
-<div class="stat"><small>ROCKS LEFT</small><strong id="rocksRemaining">189 / 189</strong></div>
+
 </div></section>
 <section class="panel">
 <div class="section-title"><span>GOLD MINE REELS</span><small>3 ROWS × 7 REELS</small></div>
@@ -309,9 +318,9 @@ button{border:2px solid #f4d17b;border-radius:7px;background:linear-gradient(180
 </section>
 <section class="panel" id="gameControls">
 <div class="controls">
-<div class="field"><label for="currency">CURRENCY</label><select id="currency"><option value="$">MTC</option><option value="OWO">OWO</option></select></div>
-<div class="field"><label for="bet">BET · SCORE</label><input id="bet" type="number" value="250" readonly aria-label="BET固定 250"></div>
-<div class="field"><label>SELECTED SCORE</label><strong id="currencyName">MTC</strong></div>
+<div class="field balance-field"><label>BALANCE</label><div class="balance-line"><strong id="bottomBalance">—</strong><select id="currency" aria-label="通貨"><option value="$">MTC</option><option value="OWO">OWO</option></select></div></div>
+<div class="field"><label>WON</label><strong id="won">0</strong></div>
+<div class="field"><label for="bet">BET</label><input id="bet" type="number" value="250" readonly aria-label="BET固定 250"></div>
 </div>
 <button class="spin" id="spin">⛏️  SPIN</button>
 <p class="note">SPINでツルハシが揃うと、そのレーンの岩盤を攻撃。下部の宝箱エリアは採掘対象外です。</p>
@@ -324,7 +333,7 @@ const $=id=>document.getElementById(id);
 const icons=["⛏️","💎","🪙","🏺","🦴","🔮"];
 const symbolPositions={"⛏️":"0% 0%","🔮":"50% 0%","🏺":"100% 0%","🦴":"0% 100%","🪙":"50% 100%","💎":"100% 100%"};
 function symbolHTML(symbol){const pos=symbolPositions[symbol];return pos?'<span class="reel-symbol" role="img" aria-label="'+symbol+'" style="background-position:'+pos+'"></span>':"";}
-let currency=localStorage.getItem("mbot-default-currency")==="OWO"?"OWO":"$",balance=0,state=null,busy=false,csrfToken="";
+let currency=localStorage.getItem("mbot-default-currency")==="OWO"?"OWO":"$",balance=0,state=null,busy=false,csrfToken="",lastWon=0;
 const fmt=n=>Number(n||0).toLocaleString("en-US");
 const unit=()=>currency==="OWO"?"OwO":"MTC";
 const amount=n=>fmt(n)+(currency==="OWO"?"OwO":" MTC");
@@ -575,7 +584,7 @@ $("spin").addEventListener("click",async()=>{
   await animateReels(d.reels,matched);
   // Reelで確定したツルハシが、対象区画の岩を実際に叩いて削る。
   if(d.attacks&&d.attacks.length){await animateMining(d.attacks);}
-  balance=d.balance;state=d.state;update();
+  balance=d.balance;state=d.state;lastWon=Number(d.won??d.payout??d.reward??0)||0;update();
   if(!d.matches.length)$("status").textContent="NO PICKAXE MATCH。今回は岩を削れなかった。";
   else {
    const attacks=Array.isArray(d.attacks)?d.attacks:[];

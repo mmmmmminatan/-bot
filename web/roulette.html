@@ -285,6 +285,8 @@ function getSlopeSurfaceY(r){
 }
 // 赤黒緑の数字帯は茶色の斜面とは独立した高さを維持する。
 const NUMBER_BAND_TOP_Y=0.651;
+const POCKET_RAMP_INNER_Y=.450; // 中央ハブの高さに接続
+const POCKET_RAMP_OUTER=2.16; // 数字帯の内周に接続
 
 // 中央の銀色円盤の実際の断面高さ。ボールの接地位置にも同じ形状を使う。
 const SILVER_HUB_PROFILE=[[1.67,.505],[1.56,.505],[1.22,.512],[.88,.518],[.56,.522],[.26,.524],[0,.524]];
@@ -304,22 +306,20 @@ function getSilverHubSurfaceY(r){
 function getBallSupportY(r){
   const bandInner=NUMBER_BAND_INNER*CENTER_WHEEL_SCALE;
   const bandOuter=NUMBER_BAND_OUTER*CENTER_WHEEL_SCALE;
-  const pocketOuter=POCKET_R_OUTER*CENTER_WHEEL_SCALE;
   const hubEdge=POCKET_R_INNER*CENTER_WHEEL_SCALE;
-  // 数字帯の内外周は銀色の縁へ滑らかにつなぎ、段差でボールが引っ掛からないようにする。
+  const rampOuter=POCKET_RAMP_OUTER*CENTER_WHEEL_SCALE;
   const edgeBlend=.085;
-  if(r>=bandInner-edgeBlend && r<bandInner+edgeBlend){
-    const t=Math.max(0,Math.min(1,(r-(bandInner-edgeBlend))/(edgeBlend*2)));
-    const smooth=t*t*(3-2*t);
-    return getSilverHubSurfaceY(Math.min(1.67,r/CENTER_WHEEL_SCALE))*(1-smooth)+(NUMBER_BAND_TOP_Y+ROTOR_DROP)*smooth;
+  // ポケットの床は外側から中央へ向かって下がる金属スロープ。
+  if(r>=hubEdge && r<rampOuter){
+    const t=Math.max(0,Math.min(1,(r-hubEdge)/(rampOuter-hubEdge)));
+    return POCKET_RAMP_INNER_Y+(NUMBER_BAND_TOP_Y-POCKET_RAMP_INNER_Y)*t+ROTOR_DROP;
   }
   if(r>bandOuter-edgeBlend && r<=bandOuter+edgeBlend){
     const t=Math.max(0,Math.min(1,(r-(bandOuter-edgeBlend))/(edgeBlend*2)));
     const smooth=t*t*(3-2*t);
     return (NUMBER_BAND_TOP_Y+ROTOR_DROP)*(1-smooth)+getSlopeSurfaceY(r)*smooth;
   }
-  if(r>=bandInner && r<=bandOuter) return NUMBER_BAND_TOP_Y+ROTOR_DROP; // 赤黒緑の数字帯の上面
-  if(r>=hubEdge && r<pocketOuter) return (POCKET_FLOOR_Y-.095)+ROTOR_DROP; // 銀色ポケットの上面
+  if(r>=bandInner && r<=bandOuter) return NUMBER_BAND_TOP_Y+ROTOR_DROP;
   if(r<hubEdge) return getSilverHubSurfaceY(r/CENTER_WHEEL_SCALE)+ROTOR_DROP;
   return getSlopeSurfaceY(r);
 }
@@ -418,6 +418,34 @@ for(let i=0;i<COUNT;i++){
   pocket.receiveShadow=true;
   rotor.add(pocket);
 
+  // 各ポケットの床面を、外周から中央ハブへ向かって下がる緩やかなスロープにする。
+  // ポケット本来の色・素材を維持し、0番の緑も塗りつぶさない。
+  const rampPositions=[],rampIndices=[];
+  const rampRadialSteps=8,rampAngularSteps=4;
+  for(let ri=0;ri<=rampRadialSteps;ri++){
+    const r=POCKET_R_INNER+(POCKET_RAMP_OUTER-POCKET_R_INNER)*ri/rampRadialSteps;
+    const y=POCKET_RAMP_INNER_Y+(NUMBER_BAND_TOP_Y-POCKET_RAMP_INNER_Y)*ri/rampRadialSteps;
+    for(let ai=0;ai<=rampAngularSteps;ai++){
+      const a=a0+(a1-a0)*ai/rampAngularSteps;
+      rampPositions.push(Math.cos(a)*r,y,Math.sin(a)*r);
+    }
+  }
+  for(let ri=0;ri<rampRadialSteps;ri++){
+    for(let ai=0;ai<rampAngularSteps;ai++){
+      const p=ri*(rampAngularSteps+1)+ai;
+      const q=p+rampAngularSteps+1;
+      rampIndices.push(p,p+1,q,p+1,q+1,q);
+    }
+  }
+  const rampGeometry=new THREE.BufferGeometry();
+  rampGeometry.setAttribute('position',new THREE.Float32BufferAttribute(rampPositions,3));
+  rampGeometry.setIndex(rampIndices);
+  rampGeometry.computeVertexNormals();
+  const pocketRamp=new THREE.Mesh(rampGeometry,pocketMats[matIdx]);
+  pocketRamp.castShadow=true;
+  pocketRamp.receiveShadow=true;
+  rotor.add(pocketRamp);
+
   // 銀色ポケットの外側に、赤・黒・緑の数字帯を配置
   const bandShape=new THREE.Shape();
   bandShape.moveTo(Math.cos(a0)*NUMBER_BAND_OUTER,Math.sin(a0)*NUMBER_BAND_OUTER);
@@ -451,11 +479,29 @@ for(let i=0;i<COUNT;i++){
   label.scale.set(.36,.36,1);
   rotor.add(label);
 
-  // 各ポケットを個別に区切る放射状の金属仕切り板（円周リングではない）
-  const sep=new THREE.Mesh(new THREE.BoxGeometry(.022,.115,POCKET_R_OUTER-POCKET_R_INNER-.06),chrome);
-  sep.position.set(Math.cos(a1)*POCKET_R_MID,POCKET_FLOOR_Y-.017,Math.sin(a1)*POCKET_R_MID);
-  sep.rotation.y=Math.PI/2-a1;
+  // ポケット境界の金属仕切りも床面と同じ傾斜に沿わせる。
+  const railOuter=POCKET_RAMP_OUTER-.008,railInner=POCKET_R_INNER+.018,railHalfWidth=.011;
+  const rx=Math.cos(a1),rz=Math.sin(a1),tx=-rz,tz=rx;
+  const railOuterY=NUMBER_BAND_TOP_Y-.008,railInnerY=POCKET_RAMP_INNER_Y+.012,railThickness=.022;
+  const railVertices=[
+    rx*railOuter-tx*railHalfWidth,railOuterY,rz*railOuter-tz*railHalfWidth,
+    rx*railOuter+tx*railHalfWidth,railOuterY,rz*railOuter+tz*railHalfWidth,
+    rx*railInner-tx*railHalfWidth,railInnerY,rz*railInner-tz*railHalfWidth,
+    rx*railInner+tx*railHalfWidth,railInnerY,rz*railInner+tz*railHalfWidth
+  ];
+  const railBottom=railVertices.slice();
+  for(let vi=1;vi<railBottom.length;vi+=3)railBottom[vi]-=railThickness;
+  const railGeometry=new THREE.BufferGeometry();
+  railGeometry.setAttribute('position',new THREE.Float32BufferAttribute(railVertices.concat(railBottom),3));
+  railGeometry.setIndex([
+    0,2,1, 1,2,3, 4,5,6, 5,7,6,
+    0,1,5, 0,5,4, 2,6,3, 3,6,7,
+    0,4,2, 2,4,6, 1,3,5, 3,7,5
+  ]);
+  railGeometry.computeVertexNormals();
+  const sep=new THREE.Mesh(railGeometry,chrome);
   sep.castShadow=true;
+  sep.receiveShadow=true;
   rotor.add(sep);
 }
 

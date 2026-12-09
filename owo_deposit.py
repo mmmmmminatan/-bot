@@ -73,17 +73,35 @@ class BankerDeleteView(discord.ui.View):
 
     @discord.ui.button(label="申請チャンネルを削除", style=discord.ButtonStyle.danger, custom_id="webowo:banker_delete_request")
     async def delete_request(self, interaction: discord.Interaction, button: discord.ui.Button):
-        role = discord.utils.get(interaction.guild.roles, name=BANKER_ROLE_NAME) if interaction.guild else None
-        if role is None or role not in getattr(interaction.user, "roles", []):
-            await interaction.response.send_message("この操作はBANKER・バンカーロール限定です。", ephemeral=True)
+        if interaction.guild is None or interaction.channel is None:
+            await interaction.response.send_message("サーバー内で操作してね。", ephemeral=True)
             return
-        await interaction.response.send_message("バンカーによって申請チャンネルを削除します。", ephemeral=True)
+        # Delete is available only after a successful deposit has been recorded.
+        with db() as conn:
+            with conn.cursor() as cur:
+                cur.execute("""
+                    SELECT user_id, kind, status
+                    FROM web_owo_requests
+                    WHERE channel_id=%s
+                    ORDER BY id DESC LIMIT 1
+                """, (str(interaction.channel.id),))
+                request_row = cur.fetchone()
+        if not request_row or request_row[1] != "deposit" or request_row[2] != "completed":
+            await interaction.response.send_message("入金完了が確認された申請チャンネルだけ削除できます。", ephemeral=True)
+            return
+        requester_id = int(request_row[0])
+        role = discord.utils.get(interaction.guild.roles, name=BANKER_ROLE_NAME)
+        is_banker = role is not None and role in getattr(interaction.user, "roles", [])
+        if interaction.user.id != requester_id and not is_banker and interaction.user.id != OWNER_ID:
+            await interaction.response.send_message("申請者本人またはBANKER・バンカーのみ削除できます。", ephemeral=True)
+            return
+        await interaction.response.send_message("入金完了済みの申請チャンネルを削除します。", ephemeral=True)
         try:
-            await interaction.channel.delete(reason=f"申請チャンネル削除（BANKER: {interaction.user.id}）")
+            await interaction.channel.delete(reason=f"OWO入金完了後の申請チャンネル削除（実行者: {interaction.user.id}）")
         except discord.Forbidden:
             await interaction.followup.send("チャンネル削除権限がありません。", ephemeral=True)
         except discord.HTTPException:
-            pass
+            await interaction.followup.send("チャンネルを削除できませんでした。", ephemeral=True)
 
 
 class AmountModal(discord.ui.Modal):

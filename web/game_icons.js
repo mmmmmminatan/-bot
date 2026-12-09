@@ -1,7 +1,7 @@
 /* MBOT WEB game icon registry — lobby artwork cache refresh. */
 (() => {
   "use strict";
-  const version = "20261209-lobby-artwork-v6";
+  const version = "20261209-game-icons-v7";
   const icons = Object.freeze({
     blackjack: "/assets/game-icons/IMG_2278.jpeg",
     roulette: "/assets/game-icons/IMG_2274.jpeg",
@@ -11,7 +11,7 @@
     highlow: "/assets/game-icons/IMG_2270.jpeg",
     treasure_hunter: "/assets/game-icons/A2C59185-A679-40CA-BADA-8047D19D038B.jpeg?v=" + version,
     excavation: "/assets/game-icons/C40BAA47-9665-4588-A85C-9BB7B5D929E9.png?v=" + version,
-    coin_flip: "/6D02533F-BA10-4FE1-BBA5-26CC4D0ACE51.png?v=" + version
+    coin_flip: "/assets/game-icons/coin_flip.jpg?v=" + version
   });
   window.MBOT_GAME_ICONS = icons;
   function applyGameIcons() {

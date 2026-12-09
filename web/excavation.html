@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#17130e"><title>EXCAVATION | MBOT ROYAL</title>
+<meta name="theme-color" content="#17130e"><title>GOLD MINE SLOTS | MBOT ROYAL</title>
 <style>
 :root{color-scheme:dark;--bg:#100f0d;--panel:#1c1a16;--gold:#d9b56d;--text:#f6f0e4;--muted:#a99f8e}
 *{box-sizing:border-box}body{margin:0;padding:18px 12px 45px;background:radial-gradient(ellipse at 50% -15%,#554025,#211b13 38%,#100f0d 75%);color:var(--text);font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
@@ -31,34 +31,75 @@ button{font:inherit;cursor:pointer;border:1px solid #72572d;border-radius:11px;p
 .status{min-height:38px;padding:10px 12px;border-radius:10px;background:#100f0c;border:1px solid #393225;color:#d8c9ac;font-size:11px;line-height:1.5;margin-top:10px}
 .modal{position:fixed;inset:0;z-index:5;display:none;place-items:center;padding:20px;background:#050403dc;backdrop-filter:blur(7px)}.modal.show{display:grid}.dialog{width:min(420px,100%);text-align:center;padding:26px 20px;border:1px solid #d6b56e;border-radius:18px;background:radial-gradient(circle at 50% 0,#5d3b1d,#211910 70%)}.dialog h2{font-size:30px;letter-spacing:.12em;color:#ffdf91;margin:0 0 8px}.dialog p{font-size:12px;color:#e3d4b8;line-height:1.7}.dialog button{margin-top:10px;min-width:140px}
 @media(max-width:560px){.controls{grid-template-columns:1fr 1fr}.controls .field:first-child{grid-column:1}.controls .field:nth-child(2){grid-column:2}.controls .field:nth-child(3){grid-column:1 / -1}.spin{grid-column:1 / -1}}
+
+/* GOLD MINE 2D UI refresh */
+:root{--bg:#21150d;--panel:#3a2516;--gold:#ffc95c;--text:#fff2d2;--muted:#d1b48a}
+html{background:#160e09}
+body{padding:10px 8px 28px;background:
+radial-gradient(ellipse at 50% 12%,#7a4b20aa 0,transparent 48%),
+repeating-linear-gradient(90deg,#24140c 0 18px,#382012 19px 24px,#1d1009 25px 30px),
+linear-gradient(#24150d,#100a06);color:var(--text)}
+.wrap{width:min(560px,100%);padding:0 2px}
+.top{margin-bottom:8px}.brand{color:#ffcf70;text-shadow:0 2px 4px #000}
+h1{font-family:Georgia,serif;font-weight:1000;color:#ffd36b;text-shadow:0 3px 0 #754312,0 5px 12px #000;letter-spacing:.055em;font-size:clamp(27px,7vw,42px);margin:5px 0}
+.sub{color:#f1c77c;text-shadow:0 2px 4px #000;margin-bottom:12px}
+.panel{background:linear-gradient(180deg,#70451f 0,#402512 10%,#29180e 100%);border:3px solid #9a6b37;border-radius:9px;padding:10px;margin:9px 0;box-shadow:inset 0 0 0 2px #2b180d,inset 0 2px 10px #f6c77a22,0 8px 18px #0009}
+.stats{gap:5px}.stat{background:linear-gradient(180deg,#21150d,#100b07);border:1px solid #9a713c;border-radius:5px;padding:7px 4px}.stat small{color:#d7b77e}.stat strong{color:#ffe2a0;font-size:clamp(12px,3.4vw,18px)}
+.section-title{color:#ffcf69;text-shadow:0 1px 2px #000}.section-title small{color:#d8b988}
+.reels{gap:2px;padding:5px;border:4px solid #9b7040;border-radius:4px;background:linear-gradient(90deg,#170d07,#3a2413 15%,#160d07 50%,#3a2413 85%,#170d07);box-shadow:inset 0 0 0 2px #241307,0 4px 8px #000}
+.reel-cell{border-radius:2px;background:linear-gradient(145deg,#604326,#2a190e 70%);border:1px solid #b1844d;color:#ffe2a0;text-shadow:0 2px 3px #000;box-shadow:inset 0 1px 5px #ffe1a044,inset 0 -4px 5px #0009}
+.reel-cell.hit{outline:2px solid #ffe17a;box-shadow:inset 0 0 15px #ffdc6a,0 0 12px #ffcf59}
+.board-wrap{padding:3px;background:linear-gradient(180deg,#382113,#160e09);border:3px solid #956538;border-radius:5px;box-shadow:inset 0 0 0 2px #1d1008}
+.board{grid-template-rows:repeat(7,clamp(36px,11.1vw,66px));gap:3px;min-width:0;background:#21150d;border:0;border-radius:2px;padding:3px}
+.block{border-radius:5px;border:2px solid #9c8260;background:linear-gradient(145deg,#a28a69 0,#756149 42%,#473727 100%);box-shadow:inset 0 2px 4px #fff5,inset 0 -5px 8px #0008,0 2px 2px #0008}
+.block.rock{background:linear-gradient(145deg,#a18a6b,#756047 48%,#453324)}
+.block.red{background:linear-gradient(145deg,#e56e4e,#a52e22 70%,#5a1711);border:2px solid #ffb18c}
+.block.yellow{background:linear-gradient(145deg,#ffe08a,#c38b35 68%,#704414);border:2px solid #ffe5a4}
+.block.blue{background:linear-gradient(145deg,#9bd9f1,#477da9 68%,#203c62);border:2px solid #b9e9ff}
+.block.destroyed{opacity:.15}
+.ico{font-size:clamp(18px,5vw,31px);filter:drop-shadow(0 2px 2px #000b)}
+.controls{gap:6px}.field{background:#160e08;border:1px solid #a17a43;border-radius:5px}.field label{color:#d9ba83}.field select,.field input{color:#ffe2a0}
+button{border:2px solid #f4d17b;border-radius:7px;background:linear-gradient(180deg,#ffe49a,#d59b3e 60%,#88511d);color:#3a2108;box-shadow:0 4px 0 #5c3516, inset 0 1px 2px #fff9;text-shadow:0 1px #fff5}
+.spin{font-size:20px;letter-spacing:.08em;min-height:58px;background:radial-gradient(circle at 35% 25%,#fff0b0,#f2bd50 45%,#a75d18 100%);border:3px solid #ffe29a;border-radius:50px;box-shadow:0 5px 0 #59300e,0 0 16px #ffcb5a66,inset 0 2px 5px #fff8}
+.note{color:#e2c99e}
+.status{background:#170e08;border:1px solid #a17a43;color:#ffe0a2}
+.mine-chests{display:grid;grid-template-columns:1fr 1fr 1fr;gap:7px;align-items:end;padding:4px 2px 2px}
+.mine-chest{min-width:0;min-height:82px;display:flex;flex-direction:column;align-items:center;justify-content:center;border:3px solid #a87532;border-radius:9px 9px 5px 5px;background:linear-gradient(180deg,#9a4b24,#54200f);box-shadow:inset 0 5px 8px #ffd27a44,0 5px 7px #0009;color:#ffe0a0}
+.mine-chest:nth-child(2){background:linear-gradient(180deg,#4d86b3,#183c65);border-color:#9bd6f1}
+.mine-chest:nth-child(3){background:linear-gradient(180deg,#f4c75c,#956018);border-color:#ffe69b}
+.mine-chest .chest-icon{font-size:clamp(34px,10vw,58px);line-height:1.1;filter:drop-shadow(0 3px 3px #0009)}
+.mine-chest small{font-size:9px;font-weight:950;letter-spacing:.08em;text-shadow:0 1px 3px #000}
+@media(max-width:560px){body{padding:8px 6px 22px}.panel{padding:8px}.mine-chest{min-height:72px}.spin{min-height:54px}}
+
 </style></head>
 <body><div class="wrap">
 <div class="top"><div class="brand">MBOT ROYAL · ARCADE</div><a href="/">← GAME LOBBY</a></div>
-<h1>EXCAVATION</h1><div class="sub">DIG DEEP · BREAK THE ANCIENT SEALS</div>
+<h1>GOLD MINE SLOTS</h1><div class="sub">DIG FOR TREASURE · THE DEEP MINE</div>
 <section class="panel"><div class="stats">
 <div class="stat"><small id="balanceLabel">MTC BALANCE</small><strong id="balance">—</strong></div>
 <div class="stat"><small>SPINS</small><strong id="spins">0</strong></div>
 <div class="stat"><small>CHESTS OPENED</small><strong id="opened">0 / 3</strong></div>
 </div></section>
 <section class="panel">
-<div class="section-title"><span>01 · SLOT REELS</span><small>3 ROWS × 7 REELS</small></div>
+<div class="section-title"><span>GOLD MINE REELS</span><small>3 ROWS × 7 REELS</small></div>
 <div class="reels" id="reels"></div>
 
 </section>
 <section class="panel">
-<div class="section-title"><span>02 · EXCAVATION FIELD</span><small>7 × 7 BLOCKS</small></div>
+<div class="section-title"><span>EXCAVATION FIELD</span><small>7 × 7 ROCK GRID</small></div>
 <div class="board-wrap"><div class="board" id="board"></div></div>
 <div class="legend"><span class="tag">🟥 RED CHEST · 3×3</span><span class="tag">🟨 YELLOW · 2×2</span><span class="tag">🟦 BLUE · 2×2</span><span class="tag">🪨 ROCK</span></div>
 <div class="status" id="status" aria-live="polite">Discordログイン後、通貨を選んでDIG / SPIN。</div>
 
 </section>
+<section class="panel"><div class="section-title"><span>TREASURE CHESTS</span><small>DISCOVER THE HIDDEN REWARDS</small></div><div class="mine-chests"><div class="mine-chest"><span class="chest-icon">🧰</span><small>RED CHEST</small></div><div class="mine-chest"><span class="chest-icon">🧰</span><small>BLUE CHEST</small></div><div class="mine-chest"><span class="chest-icon">🧰</span><small>GOLD CHEST</small></div></div></section>
 <section class="panel" id="gameControls">
 <div class="controls">
 <div class="field"><label for="currency">CURRENCY</label><select id="currency"><option value="$">MTC</option><option value="OWO">OWO</option></select></div>
 <div class="field"><label for="bet">BET · SCORE</label><input id="bet" type="number" value="250" readonly aria-label="BET固定 250"></div>
 <div class="field"><label>SELECTED SCORE</label><strong id="currencyName">MTC</strong></div>
 </div>
-<button class="spin" id="spin">⛏ DIG / SPIN</button>
+<button class="spin" id="spin">⛏️  SPIN</button>
 <p class="note">横に同じ絵柄が3個以上揃うと、その列から発掘エリアへ攻撃。BETと報酬は選択中のスコアだけに反映される。</p>
 </section>
 <div style="text-align:center;color:#766c5d;font-size:9px;letter-spacing:.12em;margin-top:16px">VIRTUAL GAME SCORE ONLY · NO CASH VALUE</div>

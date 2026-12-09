@@ -855,8 +855,10 @@ def api_excavation_spin():
                     remaining_in_column = sum(
                         1 for b in state["blocks"] if b["alive"] and b["x"] == col
                     )
+                    source_match = next((m for m in matches if m["col"] == col), None)
                     attacks.append({
-                        "column": col, "symbol": symbol["icon"],
+                        "column": col, "source_row": source_match["row"] if source_match else 1,
+                        "symbol": symbol["icon"],
                         "target": removed[0]["id"], "power": power,
                         "removed": [b["id"] for b in removed],
                         "remaining_in_sector": remaining_in_column,

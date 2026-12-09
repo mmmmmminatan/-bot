@@ -6674,10 +6674,11 @@ def web_treasure_hunt_page():
 
 def web_excavation_new_state(currency):
     blocks = []
+    # 3つの宝箱はすべてフィールド最下段に揃えて配置する。
     chest_specs = [
-        ("red", "🟥", 0, 0, 3, 3, 5, 1000),
-        ("yellow", "🟨", 4, 0, 2, 2, 3, 500),
-        ("blue", "🟦", 0, 4, 2, 2, 2, 500),
+        ("red", "🟥", 0, 4, 3, 3, 5, 1000),
+        ("yellow", "🟨", 3, 5, 2, 2, 3, 500),
+        ("blue", "🟦", 5, 5, 2, 2, 2, 500),
     ]
     occupied = set()
     for kind, icon, x, y, w, h, hp, reward in chest_specs:

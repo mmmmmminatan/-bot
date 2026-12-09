@@ -213,7 +213,7 @@ const nums=POCKETS.map(p=>p.num);
 const winningSegments=[];
 function highlightWinningPocket(number){
   const index=POCKETS.findIndex(p=>p.num===Number(number));
-  winningSegments.forEach((mesh,i)=>{mesh.material.opacity=i===index?0.62:0;});
+  winningSegments.forEach((mesh,i)=>{mesh.material.opacity=i===index?1:0;});
 }
 window.highlightWinningPocket=highlightWinningPocket;
 
@@ -336,7 +336,7 @@ for(let i=0;i<8;i++){
   d.rotation.z=.13;
   d.castShadow=true;
   base.add(d);
-  DEFLECTORS.push({x:Math.cos(a)*DEFLECTOR_R,z:Math.sin(a)*DEFLECTOR_R,angle:a,radius:0.13});
+  DEFLECTORS.push({x:Math.cos(a)*DEFLECTOR_R,y:yDef,z:Math.sin(a)*DEFLECTOR_R,angle:a,radius:0.14});
 }
 
 // 2. 回転盤（ローター：37個のポケット溝・仕切り板・鮮明な数字リング・放射状フィン・スピンドル）
@@ -351,10 +351,10 @@ cylinder(rotor,2.37,2.42,.14,chrome,.34);
 
 // 数字の内側は全ポケット共通の銀色金属。数字カラーは外側の帯に分離する。
 const pocketMats=[
-  new THREE.MeshBasicMaterial({color:0x00b843}),chrome,chrome
+  new THREE.MeshBasicMaterial({color:0x00a832}),chrome,chrome
 ];
 const numberBandMats=[
-  new THREE.MeshBasicMaterial({color:0x008b3a}),
+  new THREE.MeshBasicMaterial({color:0x00a832}),
   new THREE.MeshStandardMaterial({color:0xb51d27,metalness:.28,roughness:.32}),
   new THREE.MeshStandardMaterial({color:0x171b20,metalness:.35,roughness:.3})
 ];
@@ -435,12 +435,12 @@ for(let i=0;i<COUNT;i++){
   numberBand.receiveShadow=true;
   rotor.add(numberBand);
 
-  // 確定した出目のマスだけを後から光らせるための透明オーバーレイ
-  const highlightMat=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0,side:THREE.DoubleSide,depthWrite:false});
-  const highlight=new THREE.Mesh(new THREE.ExtrudeGeometry(bandShape,{depth:.004,bevelEnabled:false}),highlightMat);
-  highlight.rotation.x=Math.PI/2;
-  highlight.position.y=NUMBER_BAND_TOP_Y+.002;
-  highlight.renderOrder=4;
+  // 当選時は色面を白く塗りつぶさず、輪郭だけを白く点灯させる。
+  const outlinePoints=bandShape.getPoints(18).map(p=>new THREE.Vector3(p.x,NUMBER_BAND_TOP_Y+.012,p.y));
+  const outlineGeometry=new THREE.BufferGeometry().setFromPoints(outlinePoints);
+  const highlightMat=new THREE.LineBasicMaterial({color:0xffffff,transparent:true,opacity:0});
+  const highlight=new THREE.LineLoop(outlineGeometry,highlightMat);
+  highlight.renderOrder=5;
   rotor.add(highlight);
   winningSegments[i]=highlight;
 
@@ -658,6 +658,8 @@ placeBallInPocket(0,0);
 // 茶色の枠（外壁）＆中間デフレクターの当たり判定付き物理アニメーション
 window.animatePhysicalRoulette=function(){
   const totalMs=21000;
+  let stablePocketTime=0;
+  let stablePocketIndex=null;
   const start=performance.now();
   let last=start;
   const startRot=currentRotorRot;
@@ -672,7 +674,7 @@ window.animatePhysicalRoulette=function(){
   // 発射パワーは毎回独立した乱数で決定（一定値への固定・結果に応じた調整なし）
   const powerSeed=new Uint32Array(1);
   crypto.getRandomValues(powerSeed);
-  const initSpeed=18+(powerSeed[0]/4294967296)*16;
+  const initSpeed=18+(powerSeed[0]/4294967296)*6;
   let vx=-Math.sin(initAngle)*initSpeed*ballDir;
   let vz=Math.cos(initAngle)*initSpeed*ballDir;
   let bounceY=0;
@@ -685,7 +687,7 @@ window.animatePhysicalRoulette=function(){
       if(settled)return;
       settled=true;
       reject(new Error('ルーレットの描画が停止しました。もう一度SPINしてください。'));
-    },26000);
+    },36000);
     function frame(now){
       if(settled)return;
       try{
@@ -713,12 +715,38 @@ window.animatePhysicalRoulette=function(){
           const radialAcceleration=(tangentVelocity*tangentVelocity/Math.max(.25,r))-inwardGravity-radialDamping*radialVelocity;
           const nextRadialVelocity=radialVelocity+radialAcceleration*sdt;
           // 接線速度は表面摩擦で減速。円盤の回転速度とは独立。
-          const tangentDrag=Math.exp(-.115*sdt);
+          const tangentDrag=Math.exp(-.15*sdt);
           const nextTangentVelocity=tangentVelocity*tangentDrag;
           vx=nextRadialVelocity*nx-nextTangentVelocity*nz;
           vz=nextRadialVelocity*nz+nextTangentVelocity*nx;
           bx+=vx*sdt;bz+=vz*sdt;
           let newR=Math.hypot(bx,bz);
+          // 固定ボウル側の8個の金属突起を実体のある障害物として判定する。
+          // ボール中心を突起の外へ戻し、接近速度を法線反射＋接線摩擦で処理する。
+          for(const obstacle of DEFLECTORS){
+            let dx=bx-obstacle.x,dz=bz-obstacle.z;
+            let distance=Math.hypot(dx,dz);
+            const minDistance=BALL_R+obstacle.radius;
+            const ballSurfaceY=getBallSupportY(newR)+BALL_R;
+            if(distance<minDistance && Math.abs(ballSurfaceY-obstacle.y)<BALL_R+.075){
+              if(distance<.0001){dx=1;dz=0;distance=1;}
+              const ox=dx/distance,oz=dz/distance;
+              bx=obstacle.x+ox*minDistance;
+              bz=obstacle.z+oz*minDistance;
+              const normalSpeed=vx*ox+vz*oz;
+              if(normalSpeed<0){
+                const restitution=.58;
+                vx-=(1+restitution)*normalSpeed*ox;
+                vz-=(1+restitution)*normalSpeed*oz;
+                const tangentX=-oz,tangentZ=ox;
+                const tangentSpeed=vx*tangentX+vz*tangentZ;
+                vx-=tangentSpeed*.10*tangentX;
+                vz-=tangentSpeed*.10*tangentZ;
+                bounceY=Math.max(bounceY,.055);
+              }
+              newR=Math.hypot(bx,bz);
+            }
+          }
           // 仕切り板に触れたときは小さく弾く。回転中のホイール角度に合わせて判定する。
           const wheelLocalAngle=Math.atan2(bz,bx)+currentRotorRot+Math.PI/2;
           const pocketStep=2*Math.PI/COUNT;
@@ -780,9 +808,6 @@ window.animatePhysicalRoulette=function(){
             if(vDotN>0){vx-=1.35*vDotN*cnx;vz-=1.35*vDotN*cnz}
             newR=maxR;
           }
-          // 外周の金属突起は装飾として残し、ボールの内向き移動を妨げない。
-          // 内側の銀色リムだけ中央円盤への進入を止める。外側リムは衝突対象から外し、
-          // 数字帯から銀色ポケットへ連続して転がり込めるようにする。
           newR=Math.hypot(bx,bz);
           const innerFrameR=POCKET_R_INNER*CENTER_WHEEL_SCALE+BALL_R*.58;
           const frameCrossedInner=previousR>innerFrameR && newR<=innerFrameR;
@@ -810,12 +835,28 @@ window.animatePhysicalRoulette=function(){
       followCamera.up.set(bx,0,bz).normalize();
       followCamera.lookAt(bx,ball.position.y,bz);
       followRenderer.render(scene,followCamera);
-      if(rawT<1)requestAnimationFrame(frame);
-      else{
-        // 最終フレームの自然な停止角度から結果を読む。結果位置への移動はしない。
+      const finalRadius=Math.hypot(bx,bz);
+      const finalLocalAngle=Math.atan2(bz,bx)+currentRotorRot+Math.PI/2;
+      const finalStep=2*Math.PI/COUNT;
+      const nearestPocketDivider=Math.round(finalLocalAngle/finalStep)*finalStep;
+      const finalDividerGap=Math.abs(Math.atan2(Math.sin(finalLocalAngle-nearestPocketDivider),Math.cos(finalLocalAngle-nearestPocketDivider)));
+      const insidePocketBand=finalRadius>POCKET_R_INNER*CENTER_WHEEL_SCALE+BALL_R*.8&&finalRadius<POCKET_R_OUTER*CENTER_WHEEL_SCALE-BALL_R*.8;
+      const betweenDividers=finalDividerGap*finalRadius>BALL_R+.055;
+      const ballSpeed=Math.hypot(vx,vz);
+      const inPocketAndSettled=insidePocketBand&&betweenDividers&&ballSpeed<1.25;
+      if(inPocketAndSettled){
         const localAngle=Math.atan2(bz,bx)+currentRotorRot;
         const relative=((localAngle+Math.PI/2)%(Math.PI*2)+Math.PI*2)%(Math.PI*2);
-        const finalIndex=Math.floor(relative/STEP)%COUNT;
+        stablePocketIndex=Math.floor(relative/STEP)%COUNT;
+        stablePocketTime+=dt;
+      }else{
+        stablePocketTime=0;
+        stablePocketIndex=null;
+      }
+      if(rawT<1||stablePocketTime<.55||stablePocketIndex===null)requestAnimationFrame(frame);
+      else{
+        // ボールが実際にポケット帯へ入り、仕切りの間で低速になった自然停止位置だけを採用。
+        const finalIndex=stablePocketIndex;
         renderer.render(scene,camera);
         followCamera.position.set(bx,ball.position.y+5.2,bz);
       // Radial outward points toward the numbered pockets; inner silver wheel stays below.

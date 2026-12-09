@@ -436,7 +436,7 @@ for(let i=0;i<COUNT;i++){
   rotor.add(numberBand);
 
   // 確定した出目のマスだけを後から光らせるための透明オーバーレイ
-  const highlightMat=new THREE.MeshBasicMaterial({color:POCKETS[i].color==='green'?0x00ff55:0xffd34d,transparent:true,opacity:0,side:THREE.DoubleSide,depthWrite:false});
+  const highlightMat=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0,side:THREE.DoubleSide,depthWrite:false});
   const highlight=new THREE.Mesh(new THREE.ExtrudeGeometry(bandShape,{depth:.004,bevelEnabled:false}),highlightMat);
   highlight.rotation.x=Math.PI/2;
   highlight.position.y=NUMBER_BAND_TOP_Y+.002;

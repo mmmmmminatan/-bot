@@ -1911,25 +1911,21 @@ body .table #actions.table-actions.choosing .btn.chosen-action{
 body .table #actions.table-actions.choosing .turn-timer{display:none!important;visibility:hidden!important}
 </style>
 
-<style id="mbot-bj-single-selected-action-horizontal-final">
-/* Keep the blackjack table, cards, logo, felt and bet area visible. */
-body .table #actions.table-actions.choosing{
- display:block!important;visibility:visible!important;opacity:1!important;
+
+
+<style id="mbot-bj-action-tray-preserve-original-ui">
+/* Preserve the normal four-action tray exactly; only its button contents change. */
+body .table #actions.table-actions .btn.chosen-action{
+ transform:translateX(var(--action-center-dx,0px))!important;
+ transition:transform .48s cubic-bezier(.22,.72,.18,1)!important;
+ z-index:3!important;
 }
-body .table #actions.table-actions.choosing .btn.other-action{
- display:none!important;visibility:hidden!important;opacity:0!important;pointer-events:none!important;
+body .table #actions.table-actions .btn.other-action{
+ visibility:hidden!important;opacity:0!important;
+ pointer-events:none!important;
+ transition:opacity .18s ease!important;
 }
-body .table #actions.table-actions.choosing .btn.chosen-action{
- display:flex!important;position:absolute!important;left:50%!important;top:50%!important;
- right:auto!important;bottom:auto!important;
- width:var(--chosen-width)!important;min-width:var(--chosen-width)!important;max-width:var(--chosen-width)!important;
- height:var(--chosen-height)!important;min-height:var(--chosen-height)!important;max-height:var(--chosen-height)!important;
- margin:0!important;flex:none!important;
- transform:translate3d(calc(-50% + var(--move-x,0px)),-50%,0)!important;
- transition:transform .42s cubic-bezier(.22,.72,.18,1)!important;
- opacity:1!important;filter:none!important;z-index:20!important;
-}
-body .table #actions.table-actions.choosing .turn-timer{display:none!important}
+body .table #actions.table-actions .turn-timer{visibility:hidden!important}
 </style>
 <link rel="stylesheet" href="/global-header.css?v=2"><script defer src="/global-header.js?v=2"></script></head>
 <body><div class="shell"><header><div class="brand">MBOT WEB</div><div style="display:flex;gap:8px;align-items:center"><button type="button" class="bj-settings-trigger" id="bjSettingsOpen">⚙ BJ設定</button><a class="back" href="/">← ホーム</a></div></header><div class="bj-currency-row"><div class="bj-currency-picker" id="bjCurrencyPicker" aria-label="使用する通貨"><span class="bj-currency-label">CURRENCY</span><button type="button" class="bj-currency-option active" data-currency="$">MTC SCORE</button><button type="button" class="bj-currency-option" data-currency="OWO">OWO</button></div></div><main><h1>♠ BLACKJACK</h1><div class="sub">21を目指すカードゲーム · 共有ゲーム内スコアを使用</div>
@@ -2287,34 +2283,28 @@ async function act(action,chosenButton){
  const chosenRect=chosenButton.getBoundingClientRect();
  const dx=(panelRect.left+panelRect.width/2)-(chosenRect.left+chosenRect.width/2);
 
- // Keep the table and all surrounding UI untouched. Only the three
- // unselected action buttons disappear; the selected button slides
- // horizontally to the center of the existing action area.
+ // Do not change the action tray or any surrounding table UI.
+ // Keep its original dimensions, background, border, padding and position.
  buttons.forEach(button=>{
   button.disabled=true;
   button.classList.toggle("chosen-action",button===chosenButton);
   button.classList.toggle("other-action",button!==chosenButton);
  });
- panel.classList.add("choosing");
- panel.classList.remove("spread","revealing","collapsing","turn-active");
- panel.hidden=false;
- chosenButton.style.setProperty("--move-x",dx+"px");
- chosenButton.style.setProperty("--chosen-width",chosenRect.width+"px");
- chosenButton.style.setProperty("--chosen-height",chosenRect.height+"px");
+ chosenButton.style.setProperty("--action-center-dx",dx+"px");
  void chosenButton.offsetWidth;
- await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
- chosenButton.style.setProperty("--move-x","0px");
+ requestAnimationFrame(()=>requestAnimationFrame(()=>{
+  chosenButton.style.setProperty("--action-center-dx","0px");
+ }));
 
  try{
-  await new Promise(resolve=>setTimeout(resolve,440));
+  await new Promise(resolve=>setTimeout(resolve,500));
   await api("/api/blackjack/room/action",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":csrfToken},body:JSON.stringify({action,table_id:tableId})});
   dealing=false;lastSharedSignature="";await refreshRoom();
  }catch(e){
-  panel.classList.remove("choosing");
   buttons.forEach(button=>{
    button.disabled=false;
    button.classList.remove("chosen-action","other-action");
-   ["--move-x","--chosen-width","--chosen-height"].forEach(key=>button.style.removeProperty(key));
+   button.style.removeProperty("--action-center-dx");
   });
   dealing=false;
   $("status").textContent=e.message;

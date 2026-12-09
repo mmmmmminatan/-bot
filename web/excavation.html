@@ -39,7 +39,7 @@ button{font:inherit;cursor:pointer;border:1px solid #72572d;border-radius:11px;p
 <div class="reels" id="reels"></div>
 <div class="controls">
 <div class="field"><label for="currency">CURRENCY</label><select id="currency"><option value="$">MTC</option><option value="OWO">OWO</option></select></div>
-<div class="field"><label for="bet">BET · SCORE</label><input id="bet" type="number" min="1" max="1000000" step="1" value="50" inputmode="numeric"></div>
+<div class="field"><label for="bet">BET · SCORE</label><input id="bet" type="number" value="250" readonly aria-label="BET固定 250"></div>
 <div class="field"><label>SELECTED SCORE</label><strong id="currencyName">MTC</strong></div>
 </div>
 <button class="spin" id="spin">⛏ DIG / SPIN</button>
@@ -103,7 +103,7 @@ $("currency").addEventListener("change",async()=>{
 });
 $("spin").addEventListener("click",async()=>{
  if(busy||!state||state.jpc)return;
- const bet=Number($("bet").value);
+ const bet=250; $("bet").value="250";
  if(!Number.isSafeInteger(bet)||bet<1||bet>1000000){$("status").textContent="BETは1〜1,000,000で指定してね。";return;}
  busy=true;$("spin").disabled=true;$("reset").disabled=true;$("status").textContent="REELS SPINNING…";
  try{

@@ -147,7 +147,7 @@ button:disabled{opacity:.55;cursor:wait}
    const move=visual.move;
    const decisions=Array.from({length:rows},()=>Math.random()<.5?1:-1);
    let x=center,y=visual.startY,rightCount=0,step=0;
-   const hopDuration=190,bounceDuration=85,bounceHeight=4;
+   const hopDuration=175,bounceDuration=55,bounceHeight=2.2;
    function animateSegment(x0,y0,x1,y1,duration,done,bounce=false){
     const began=performance.now();
     function frame(now){

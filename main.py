@@ -9027,6 +9027,12 @@ def web_videoslot_asset():
     return send_from_directory(str(WEB_DIR), request.path.lstrip("/"))
 
 
+@app.route("/game-icon/<path:filename>")
+def web_game_icon_asset(filename):
+    # Game lobby icons are stored in web/assets/game-icons/.
+    return send_from_directory(str(WEB_DIR / "assets" / "game-icons"), filename)
+
+
 @app.route("/game_icons.js")
 def web_game_icons_script():
     return send_from_directory(str(WEB_DIR), "game_icons.js", mimetype="application/javascript")

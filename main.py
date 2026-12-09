@@ -6676,9 +6676,9 @@ def web_excavation_new_state(currency):
     blocks = []
     # 3つの宝箱はすべてフィールド最下段に揃えて配置する。
     chest_specs = [
-        ("red", "🟥", 0, 4, 3, 3, 5, 1000),
-        ("yellow", "🟨", 3, 5, 2, 2, 3, 500),
-        ("blue", "🟦", 5, 5, 2, 2, 2, 500),
+        ("red", "🟥", 0, 4, 3, 3, 25, 1000),
+        ("yellow", "🟨", 3, 5, 2, 2, 15, 500),
+        ("blue", "🟦", 5, 5, 2, 2, 10, 500),
     ]
     occupied = set()
     for kind, icon, x, y, w, h, hp, reward in chest_specs:
@@ -6696,7 +6696,7 @@ def web_excavation_new_state(currency):
                 blocks.append({
                     "id": "rock-%s-%s" % (xx, yy), "type": "rock",
                     "icon": "🪨", "x": xx, "y": yy, "w": 1, "h": 1,
-                    "hp": 1, "max_hp": 1, "alive": True, "reward": 0
+                    "hp": 5, "max_hp": 5, "alive": True, "reward": 0
                 })
     return {
         "currency": currency, "spins": 0, "opened": [], "jpc": False,

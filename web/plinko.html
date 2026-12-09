@@ -169,7 +169,7 @@ button:disabled{opacity:.55;cursor:wait}
     x+=dir*spacing/2;
     step++;
     const isLast=step===rows;
-    const targetY=isLast?747:top+step*rowGap-12;
+    const targetY=isLast?747:top+step*rowGap-18;
     animateSegment(x-dir*spacing/2,y,x,targetY,hopDuration,()=>{
      if(isLast){move(x,747);resolve(rightCount);return;}
      y=targetY;

@@ -13,6 +13,7 @@ h1{text-align:center;font-size:clamp(26px,6vw,40px);letter-spacing:.13em;margin:
 .section-title{display:flex;justify-content:space-between;gap:8px;align-items:center;font-size:12px;font-weight:900;letter-spacing:.1em;color:var(--gold);margin:2px 1px 10px}.section-title small{font-size:9px;color:var(--muted);letter-spacing:0}
 .reels{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;background:#0d0c0a;border:1px solid #59482b;border-radius:12px;padding:6px}
 .reel-cell{aspect-ratio:1;display:grid;place-items:center;min-width:0;border-radius:6px;background:linear-gradient(145deg,#443a2c,#27231d);border:1px solid #65563c;font-size:clamp(20px,5.4vw,38px)}
+.reel-symbol{display:block;width:86%;height:86%;background-image:url("/es-assets/es-symbols.svg");background-repeat:no-repeat;background-size:300% 200%;filter:drop-shadow(0 2px 3px #0009)}
 .reel-cell.hit{outline:2px solid #ffe08a;box-shadow:inset 0 0 15px #ffdc6a,0 0 10px #ffcf59}
 .reel-cell.pickaxe-gold{outline:3px solid #ffd54a;background:linear-gradient(145deg,#80632a,#332713);box-shadow:inset 0 0 20px #ffd43b,0 0 18px #ffbd24,0 0 32px #ffb300;filter:brightness(1.45)}
 .reel-cell.spinning{filter:blur(.7px);will-change:transform;box-shadow:inset 0 0 18px #d5a44c,0 0 8px #d5a44c66}
@@ -109,6 +110,8 @@ button{border:2px solid #f4d17b;border-radius:7px;background:linear-gradient(180
 (()=>{
 const $=id=>document.getElementById(id);
 const icons=["⛏️","💎","🪙","🏺","🦴","🔮"];
+const symbolPositions={"⛏️":"0% 0%","🔮":"50% 0%","🏺":"100% 0%","🦴":"0% 100%","🪙":"50% 100%","💎":"100% 100%"};
+function symbolHTML(symbol){const pos=symbolPositions[symbol];return pos?'<span class="reel-symbol" role="img" aria-label="'+symbol+'" style="background-position:'+pos+'"></span>':"";}
 let currency=localStorage.getItem("mbot-default-currency")==="OWO"?"OWO":"$",balance=0,state=null,busy=false,csrfToken="";
 const fmt=n=>Number(n||0).toLocaleString("en-US");
 const unit=()=>currency==="OWO"?"OwO":"MTC";
@@ -120,7 +123,7 @@ async function api(url,body){
  return d;
 }
 function renderReels(grid,matched=[]){
- $("reels").innerHTML=grid.flatMap((row,y)=>row.map((s,x)=>'<div class="reel-cell '+(matched.includes(y+":"+x)?"hit":"")+'" data-row="'+y+'" data-col="'+x+'">'+s+'</div>')).join("");
+ $("reels").innerHTML=grid.flatMap((row,y)=>row.map((s,x)=>'<div class="reel-cell '+(matched.includes(y+":"+x)?"hit":"")+'" data-row="'+y+'" data-col="'+x+'">'+symbolHTML(s)+'</div>')).join("");
 }
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 async function animateReels(finalGrid,matched=[],attacks=[]){
@@ -133,7 +136,7 @@ async function animateReels(finalGrid,matched=[],attacks=[]){
  });
  const cells=col=>[...$("reels").querySelectorAll('[data-col="'+col+'"]')];
  function rollCell(el){
-  el.textContent=icons[Math.floor(Math.random()*icons.length)];
+  el.innerHTML=symbolHTML(icons[Math.floor(Math.random()*icons.length)]);
   el.animate(
    [{transform:"translateY(-115%) scaleY(.92)",filter:"blur(2px)"},{transform:"translateY(0) scaleY(1)",filter:"blur(.4px)"}],
    {duration:125,easing:"cubic-bezier(.18,.68,.25,1)",fill:"none"}
@@ -146,7 +149,7 @@ async function animateReels(finalGrid,matched=[],attacks=[]){
  function stopLane(col){
   clearInterval(timers[col]);
   cells(col).forEach(el=>{
-   const row=Number(el.dataset.row);el.textContent=finalGrid[row][col];
+   const row=Number(el.dataset.row);el.innerHTML=symbolHTML(finalGrid[row][col]);
    el.classList.remove("spinning");el.classList.add("landed");
    if(matched.includes(row+":"+col))el.classList.add("hit");
   });

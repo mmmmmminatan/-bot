@@ -79,6 +79,31 @@ button{border:2px solid #f4d17b;border-radius:7px;background:linear-gradient(180
 .status{background:#170e08;border:1px solid #a17a43;color:#ffe0a2}
 @media(max-width:560px){body{padding:8px 6px 11px}.panel{padding:8px}.spin{min-height:54px}}
 
+/* Reel window: continuous vertical lanes, without horizontal row seams. */
+.reels{
+ gap:0!important;
+ padding:7px!important;
+ border:5px solid #9b7040!important;
+ border-radius:5px!important;
+ background:linear-gradient(90deg,#170d07,#3a2413 12%,#160d07 50%,#3a2413 88%,#170d07)!important;
+ box-shadow:inset 0 0 0 2px #241307,0 4px 8px #000!important;
+ overflow:hidden;
+}
+.reel-cell{
+ border:0!important;
+ border-right:1px solid #9b7547!important;
+ border-radius:0!important;
+ background:linear-gradient(90deg,#1d1009 0%,#382113 18%,#241409 82%,#170d07 100%)!important;
+ box-shadow:inset 0 0 16px #0008!important;
+}
+.reel-cell:nth-child(7n){border-right:0!important}
+.reel-cell:has(.reel-symbol[aria-label="⛏️"]) .reel-symbol{
+ filter:brightness(1.12) drop-shadow(0 0 3px #ffd36a) drop-shadow(0 0 7px #e9a832aa)!important;
+}
+.reel-cell.hit:has(.reel-symbol[aria-label="⛏️"]) .reel-symbol{
+ filter:brightness(1.22) drop-shadow(0 0 4px #ffe18a) drop-shadow(0 0 9px #ffc34d)!important;
+}
+
 </style></head>
 <body><div class="wrap">
 <div class="top"><div class="brand">MBOT ROYAL · ARCADE</div><a href="/">← GAME LOBBY</a></div>

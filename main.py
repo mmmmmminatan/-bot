@@ -8818,7 +8818,10 @@ def web_api_blackjack_room_bet():
     data = request.get_json(silent=True) or {}
     table_id = str(data.get("table_id","standard-1"))
     bet = data.get("bet")
-    currency = str(data.get("currency", "$")).upper()
+    currency = str(data.get("currency", "$")).strip().upper()
+    # Normalize legacy UI labels to the canonical shared-score currency key.
+    if currency in ("MTC", "MTC SCORE", "SCORE"):
+        currency = "$"
     if currency not in ("$", "OWO"):
         return jsonify({"error":"invalid_currency","message":"通貨を選択し直してね。"}),400
     if table_id not in BJ_TABLE_LIMITS: return jsonify({"error":"invalid_table"}),400

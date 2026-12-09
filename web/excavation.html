@@ -191,6 +191,21 @@ button{border:2px solid #f4d17b;border-radius:7px;background:linear-gradient(180
 .chest-icon{position:relative;z-index:1;font-size:clamp(18px,5vw,29px);filter:drop-shadow(0 2px 2px #000)}
 .treasure-chest b{position:relative;z-index:1;font-size:clamp(6px,1.7vw,9px);letter-spacing:.04em}
 
+
+/* Continuous vertical reel strips; one lane is a single moving viewport. */
+.reels{display:grid!important;grid-template-columns:repeat(7,minmax(0,1fr))!important;grid-template-rows:minmax(0,1fr)!important;aspect-ratio:7/3!important;gap:3px!important;overflow:hidden!important}
+.reel-lane{grid-row:1!important;position:relative;min-width:0;min-height:0;height:100%;overflow:hidden;background:linear-gradient(145deg,#443a2c,#17110b);border:1px solid #65563c;border-radius:5px}
+.reel-strip{display:flex;flex-direction:column;width:100%;height:400%;will-change:transform}
+.reel-strip>.reel-cell{display:grid;place-items:center;flex:0 0 8.333333%;width:100%;height:8.333333%;aspect-ratio:auto;border:0;border-bottom:1px solid #65563c;border-radius:0;background:linear-gradient(145deg,#443a2c,#27231d);font-size:clamp(20px,5.4vw,38px)}
+.reel-lane.spinning{box-shadow:inset 0 0 18px #d5a44c,0 0 8px #d5a44c66}
+.reel-lane.spinning .reel-strip>.reel-cell{filter:blur(.35px)}
+/* Stable chest bay: all three chests stay fully inside the final 112px row. */
+#board{grid-template-rows:repeat(27,10px) 112px!important;height:382px!important;min-height:382px!important;overflow:hidden!important}
+#board>.chest-zone{grid-column:1/-1!important;grid-row:28/29!important;height:112px!important;min-height:112px!important;box-sizing:border-box!important;display:grid!important;grid-template-columns:repeat(7,minmax(0,1fr))!important;grid-template-rows:repeat(8,minmax(0,1fr))!important;gap:3px!important;padding:5px!important;overflow:visible!important}
+#board>.chest-zone>.chest-red{grid-column:1/4!important;grid-row:2/9!important}
+#board>.chest-zone>.chest-blue{grid-column:4/6!important;grid-row:4/9!important}
+#board>.chest-zone>.chest-yellow{grid-column:6/8!important;grid-row:4/9!important}
+
 </style></head>
 <body><div class="wrap">
 <div class="top"><div class="brand">MBOT ROYAL · ARCADE</div><a href="/">← GAME LOBBY</a></div>
@@ -239,64 +254,64 @@ async function api(url,body){
  return d;
 }
 function renderReels(grid,matched=[]){
- $("reels").innerHTML=grid.flatMap((row,y)=>row.map((s,x)=>'<div class="reel-cell" data-row="'+y+'" data-col="'+x+'">'+symbolHTML(s)+'</div>')).join("");
+ const reels=$("reels");
+ reels.innerHTML="";
+ reels.style.setProperty("grid-template-rows","minmax(0,1fr)");
+ grid[0].forEach((_,col)=>{
+  const lane=document.createElement("div");
+  lane.className="reel-lane";
+  lane.dataset.col=String(col);
+  const strip=document.createElement("div");
+  strip.className="reel-strip";
+  const sequence=Array.from({length:9},(_,i)=>i<3?grid[i][col]:icons[Math.floor(Math.random()*icons.length)]);
+  const full=sequence.concat(sequence.slice(0,3));
+  full.forEach((symbol,index)=>{
+   const cell=document.createElement("div");
+   cell.className="reel-cell";
+   if(index<3){cell.dataset.row=String(index);cell.dataset.col=String(col);}
+   cell.innerHTML=symbolHTML(symbol);
+   strip.append(cell);
+  });
+  lane.append(strip);reels.append(lane);
+ });
 }
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 async function animateReels(finalGrid,matched=[],attacks=[]){
- const timers=Array(7).fill(null);
- const stepMs=82;
- const rollMs=112;
- // Clear only transient reel states; keep the current board and game state intact.
- $("reels").querySelectorAll(".reel-cell").forEach(el=>{
-  el.classList.remove("hit","landed","spinning","pickaxe-drop","pickaxe-gold");
-  el.style.filter="";
-  el.style.visibility="";
- });
- const cells=col=>[...$("reels").querySelectorAll('[data-col="'+col+'"]')];
- function rollCell(el){
-  el.innerHTML=symbolHTML(icons[Math.floor(Math.random()*icons.length)]);
-  const symbol=el.firstElementChild;
-  if(symbol){
-   symbol.animate(
-    [
-     {transform:"translate3d(0,-105%,0) scale(.98)",filter:"blur(1.4px)",opacity:.72},
-     {transform:"translate3d(0,0,0) scale(1)",filter:"blur(0)",opacity:1}
-    ],
-    {duration:rollMs,easing:"cubic-bezier(.22,.61,.36,1)",fill:"both"}
+ const running=Array(7).fill(null);
+ const lanes=col=>[...$("reels").querySelectorAll('.reel-lane[data-col="'+col+'"]')];
+ $("reels").querySelectorAll(".reel-cell").forEach(el=>el.classList.remove("hit","landed","pickaxe-drop","pickaxe-gold"));
+ function startLane(col){
+  const lane=lanes(col)[0];if(!lane)return;
+  lane.classList.add("spinning");
+  const strip=lane.querySelector(".reel-strip");
+  // 12 symbols: the final three duplicate the first three, so the strip loops seamlessly.
+  running[col]=strip.animate(
+   [{transform:"translate3d(0,0,0)"},{transform:"translate3d(0,-75%,0)"}],
+   {duration:760+col*24,easing:"linear",iterations:Infinity}
+  );
+ }
+ function stopLane(col){
+  const lane=lanes(col)[0];if(!lane)return;
+  if(running[col]){running[col].cancel();running[col]=null;}
+  lane.classList.remove("spinning");
+  const strip=lane.querySelector(".reel-strip");
+  strip.style.transform="translate3d(0,0,0)";
+  strip.innerHTML="";
+  for(let row=0;row<3;row++){
+   const cell=document.createElement("div");
+   cell.className="reel-cell landed";
+   cell.dataset.row=String(row);cell.dataset.col=String(col);
+   cell.innerHTML=symbolHTML(finalGrid[row][col]);
+   strip.append(cell);
+   cell.animate(
+    [{transform:"translate3d(0,-18%,0)",filter:"brightness(1.5)"},{transform:"translate3d(0,0,0)",filter:"brightness(1)"}],
+    {duration:190,easing:"cubic-bezier(.16,1,.3,1)"}
    );
   }
  }
- function startLane(col){
-  const lane=cells(col);
-  lane.forEach(el=>el.classList.add("spinning"));
-  // Prime the lane, then keep a steady rolling cadence without moving the cell frame.
-  lane.forEach(rollCell);
-  timers[col]=setInterval(()=>lane.forEach(rollCell),stepMs);
- }
- function stopLane(col){
-  clearInterval(timers[col]);
-  const lane=cells(col);
-  lane.forEach(el=>{
-   const row=Number(el.dataset.row);
-   el.innerHTML=symbolHTML(finalGrid[row][col]);
-   const symbol=el.firstElementChild;
-   if(symbol){
-    symbol.animate(
-     [
-      {transform:"translate3d(0,-42%,0)",filter:"blur(.8px)",opacity:.8},
-      {transform:"translate3d(0,0,0)",filter:"blur(0)",opacity:1}
-     ],
-     {duration:230,easing:"cubic-bezier(.16,1,.3,1)",fill:"both"}
-    );
-   }
-   el.classList.remove("spinning");
-   el.classList.add("landed");
-  });
- }
- // Stagger lane starts smoothly from left to right.
- for(let col=0;col<7;col++){startLane(col);if(col<6)await wait(145);}
- // Give each lane a distinct, slightly slower stop beat.
- for(let col=0;col<7;col++){stopLane(col);if(col<6)await wait(245);}
+ // Start and stop each complete vertical lane in sequence.
+ for(let col=0;col<7;col++){startLane(col);if(col<6)await wait(125);}
+ for(let col=0;col<7;col++){stopLane(col);if(col<6)await wait(225);}
 }
 async function animateMining(attacks){
  const board=$("board");
@@ -359,12 +374,12 @@ function renderBoard(){
  const board=$("board");
  board.innerHTML="";
  board.style.display="grid";
- board.style.gridTemplateColumns="repeat(7,minmax(0,1fr))";
- board.style.gridTemplateRows="repeat(27,11px) 88px";
- board.style.gridAutoRows="11px";
+ board.style.setProperty("grid-template-columns","repeat(7,minmax(0,1fr))","important");
+ board.style.setProperty("grid-template-rows","repeat(27,10px) 112px","important");
+ board.style.gridAutoRows="10px";
  board.style.gridAutoFlow="row";
- board.style.height="385px";
- board.style.minHeight="385px";
+ board.style.setProperty("height","382px","important");
+ board.style.setProperty("min-height","382px","important");
  const byCoord=new Map();
  for(const b of (Array.isArray(state?.blocks)?state.blocks:[])){
   const worldX=Number(b.x),worldY=Number(b.y);
@@ -389,10 +404,20 @@ function renderBoard(){
  }
  const zone=document.createElement("div");
  zone.className="chest-zone";
+ zone.style.setProperty("grid-column","1 / -1","important");
+ zone.style.setProperty("grid-row","28 / 29","important");
+ zone.style.setProperty("height","112px","important");
+ zone.style.setProperty("min-height","112px","important");
+ zone.style.setProperty("display","grid","important");
+ zone.style.setProperty("grid-template-columns","repeat(7,minmax(0,1fr))","important");
+ zone.style.setProperty("grid-template-rows","repeat(8,minmax(0,1fr))","important");
  zone.innerHTML=
   '<div class="treasure-chest chest-red"><span class="chest-icon">🧰</span><b>RED CHEST</b></div>'+
   '<div class="treasure-chest chest-blue"><span class="chest-icon">🧰</span><b>BLUE CHEST</b></div>'+
   '<div class="treasure-chest chest-yellow"><span class="chest-icon">🧰</span><b>GOLD CHEST</b></div>';
+ zone.querySelector(".chest-red").style.cssText="grid-column:1/4;grid-row:2/9;min-width:0;min-height:0;";
+ zone.querySelector(".chest-blue").style.cssText="grid-column:4/6;grid-row:4/9;min-width:0;min-height:0;";
+ zone.querySelector(".chest-yellow").style.cssText="grid-column:6/8;grid-row:4/9;min-width:0;min-height:0;";
  board.append(zone);
 }
 function update(){

@@ -75,8 +75,8 @@ button:disabled{opacity:.55;cursor:wait}
  let rows=16,spacing=44,rowGap=43.6;
  let csrfToken='',pending=0,completed=0,displayedBalance=null,language='en';
  const L={
- en:{title:'Plinko',sub:'Drop a ball and win the multiplier of the pocket it lands in.',back:'← MBOT WEB',start:'Starts below the top two rows.',ready:'Enter the amount per ball to start.',drop:'Drop 1 ball',dropping:'Dropping…',board:'Balls on board: ',settling:' · Settling: ',note:'Multipliers: 0.5x in the center and 16x at both ends. Landing pockets are determined by local 2D physics.',loading:'Loading balance…',insufficient:'Not enough balance.',invalid:'Enter a value from 1 to 1,000,000.',falling:'Ball in motion…',stake:'Stake MTC ',payout:' · Payout MTC ',completed:'Completed ',net:' balls · Net ',saved:'Could not confirm save. Checking balance…'},
- ja:{title:'プリンコ',sub:'玉を1つずつ落として、入ったポケットの倍率を獲得しよう。',back:'← MBOT WEB',start:'上の2段を省略。3つの釘が並ぶ段からスタート。',ready:'1球に使う金額を入力してスタート',drop:'1球落とす',dropping:'落下中…',board:'盤面上の玉：',settling:' · 精算中：',note:'倍率：中央が0.5倍、両端が16倍。玉の落下先と落下先は画面側の物理演算で決まるよ（最大20秒）。',loading:'残高を読み込み中…',insufficient:'残高が足りないよ。',invalid:'1〜1,000,000で入力してね。',falling:'玉が落下中…',stake:'投入 MTC ',payout:' · 払い戻し MTC ',completed:'完了 ',net:'球 · 収支 ',saved:'保存を確認できないため、残高を再確認中…'}
+ en:{title:'Plinko',sub:'Drop a ball and win the multiplier of the pocket it lands in.',back:'← MBOT WEB',start:'Starts below the top two rows.',ready:'Enter the amount per ball to start.',drop:'Drop 1 ball',dropping:'Dropping…',board:'Balls on board: ',settling:' · Settling: ',note:'Each row independently chooses left or right with a 50% chance. The final pocket follows the 16 choices.',loading:'Loading balance…',insufficient:'Not enough balance.',invalid:'Enter a value from 1 to 1,000,000.',falling:'Ball in motion…',stake:'Stake MTC ',payout:' · Payout MTC ',completed:'Completed ',net:' balls · Net ',saved:'Could not confirm save. Checking balance…'},
+ ja:{title:'プリンコ',sub:'玉を1つずつ落として、入ったポケットの倍率を獲得しよう。',back:'← MBOT WEB',start:'上の2段を省略。3つの釘が並ぶ段からスタート。',ready:'1球に使う金額を入力してスタート',drop:'1球落とす',dropping:'落下中…',board:'盤面上の玉：',settling:' · 精算中：',note:'各段で左・右をそれぞれ50%で抽選。16回の結果で最終ポケットが決まるよ。',loading:'残高を読み込み中…',insufficient:'残高が足りないよ。',invalid:'1〜1,000,000で入力してね。',falling:'玉が落下中…',stake:'投入 MTC ',payout:' · 払い戻し MTC ',completed:'完了 ',net:'球 · 収支 ',saved:'保存を確認できないため、残高を再確認中…'}
  };
  function applyLanguage(){const t=L[language];document.documentElement.lang=language;$('backLink').textContent=t.back;$('pageTitle').textContent=t.title;$('pageSub').textContent=t.sub;$('balanceLabel').textContent='YOUR BALANCE';$('note').textContent=t.note;if(pending===0){$('drop').textContent=t.drop;if(completed===0){$('queue').textContent=t.start;$('result').innerHTML='<div class="hint">'+t.ready+'</div>'}}else $('drop').textContent=t.dropping;updateQueue();}
 
@@ -144,24 +144,32 @@ button:disabled{opacity:.55;cursor:wait}
  }
  function animatePhysics(visual){
   return new Promise(resolve=>{
-   const move=visual.move;
-   const pegs=[...$('pegs').querySelectorAll('circle')].map(p=>[+p.getAttribute('cx'),+p.getAttribute('cy')]);
-   const radius=12.5, pegRadius=Math.min(5.5,spacing*.125), minDist=radius+pegRadius;
-   const leftBound=center-(rows+1)*spacing/2-24, rightBound=center+(rows+1)*spacing/2+24;
-   let x=visual.startX, y=visual.startY, vx=(Math.random()-.5)*18, vy=0;
-   const gravity=1300, restitution=.15, dt=1/960, maxTime=20;
-   let last=performance.now(), acc=0, elapsed=0;
+   // 16段それぞれで独立した50:50の左右抽選を行う。
+   // 右へ進んだ回数が、そのまま最終ポケット番号になる。
+   const choices=Array.from({length:rows},()=>Math.random()<0.5?-1:1);
+   const rightCount=choices.reduce((sum,choice)=>sum+(choice>0?1:0),0);
+   const targetX=center+(rightCount-rows/2)*spacing;
+   const duration=115;
+   let step=0, fromX=visual.startX, fromY=visual.startY, segmentStart=null;
+   let x=fromX,y=fromY;
    function frame(now){
-    const delta=Math.min(.05,Math.max(0,(now-last)/1000)); last=now; elapsed+=delta; acc+=delta;
-    while(acc>=dt && elapsed<=maxTime){
-     vy+=gravity*dt; x+=vx*dt; y+=vy*dt;
-     if(x<leftBound+radius){x=leftBound+radius;vx=Math.abs(vx)*restitution}
-     else if(x>rightBound-radius){x=rightBound-radius;vx=-Math.abs(vx)*restitution}
-     for(const [px,py] of pegs){const dx=x-px,dy=y-py,d2=dx*dx+dy*dy;if(d2<minDist*minDist){const dist=Math.sqrt(d2)||.000001,nx=dx/dist,ny=dy/dist,overlap=minDist-dist;x+=nx*overlap;y+=ny*overlap;const vn=vx*nx+vy*ny;if(vn<0){const impulse=(1+restitution)*vn;vx-=impulse*nx;vy-=impulse*ny;vx*=.96}}}
-     acc-=dt; if(y>=slotY-8)break;
+    if(segmentStart===null)segmentStart=now;
+    const progress=Math.min(1,(now-segmentStart)/duration);
+    const eased=progress*progress*(3-2*progress);
+    const nextX=fromX+choices[step]*spacing/2;
+    const nextY=top+step*rowGap;
+    x=fromX+(nextX-fromX)*eased;
+    y=fromY+(nextY-fromY)*eased;
+    visual.move(x,y);
+    if(progress>=1){
+     fromX=nextX;fromY=nextY;step++;segmentStart=now;
+     if(step>=rows){
+      // 計算したポケット中心に着地させ、判定も同じ抽選結果を使う。
+      visual.move(targetX,747);
+      resolve(rightCount);
+      return;
+     }
     }
-    move(x,y);
-    if(y>=slotY-8||elapsed>=maxTime){const leftEdge=center-(rows+1)*spacing/2;const pocket=Math.max(0,Math.min(rows,Math.floor((x-leftEdge)/spacing)));move(x,747);resolve(pocket);return}
     requestAnimationFrame(frame);
    }
    requestAnimationFrame(frame);

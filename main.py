@@ -6946,7 +6946,8 @@ def web_excavation_spin_api():
                         if block.get("alive")
                         and sector_start <= int(block["x"]) < sector_end
                     ]
-                    targets.sort(key=lambda block: (int(block["y"]), int(block["x"])))
+                    # Match the UI's vertical lane order: five x-slices, each with seven y-cells.
+                    targets.sort(key=lambda block: (int(block["x"]), int(block["y"])))
                     power = max(1, int(attack.get("power", 1)))
                     removed = []
                     for target in targets[:power]:

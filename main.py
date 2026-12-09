@@ -5868,6 +5868,12 @@ WEB_DIR = Path(__file__).resolve().parent / "web"
 WEB_OWNER_DISCORD_ID = str(OWNER_USER_ID)
 
 
+@app.route("/es-assets/<path:filename>")
+def web_es_asset(filename):
+    # ES reel sprite sheet is stored under web/es-assets/ and must be served by the main.py Flask app.
+    return send_from_directory(str(WEB_DIR / "es-assets"), filename)
+
+
 @app.after_request
 def web_inject_shared_header(response):
     # This is the actual Flask app launched by Railway (main.py).
@@ -5902,7 +5908,7 @@ def web_owner_only_gate():
     allowed_endpoints = {"web_login", "web_callback", "health"}
     if request.endpoint in allowed_endpoints or request.endpoint == "static":
         return None
-    if request.path.startswith("/static/") or request.path == "/favicon.ico":
+    if request.path.startswith("/static/") or request.path.startswith("/es-assets/") or request.path == "/favicon.ico":
         return None
     user = session.get("user")
     if not isinstance(user, dict) or not user.get("id"):

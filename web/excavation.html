@@ -174,9 +174,7 @@ $("spin").addEventListener("click",async()=>{
  }catch(e){$("status").textContent=e.message;await load();}
  finally{busy=false;$("spin").disabled=!!(state&&state.jpc);}
 });
-state=d.state;balance=d.balance;update();renderReels(randomGrid());$("jpc").classList.remove("show");$("status").textContent="発掘フィールドをリセットした。";}
- catch(e){$("status").textContent=e.message;}finally{busy=false;$("reset").disabled=false;$("spin").disabled=!!(state&&state.jpc);}
-});
+
 $("closeJpc").addEventListener("click",()=>$("jpc").classList.remove("show"));
 renderReels(randomGrid());load();
 })();

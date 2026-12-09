@@ -518,24 +518,28 @@ def excavation_ensure(cursor):
     """)
 
 def excavation_new_state():
-    # Seven columns by seven rows. Red chest is 3x3 at the bottom;
-    # yellow and blue are 2x2 above matching 2x2 stone supports.
+    # 7 columns x 35 rows: 245 adjoining one-cell rock tiles.
     blocks = []
-    def add(bid, kind, x, y, w, h, hp, icon):
-        blocks.append({"id": bid, "type": kind, "x": x, "y": y,
-                       "w": w, "h": h, "hp": hp, "max_hp": hp,
-                       "icon": icon, "alive": True})
-    for y in range(3):
+    for y in range(35):
         for x in range(7):
-            add(f"stone-{x}-{y}", "rock", x, y, 1, 1, 2, "🪨")
-    for x in range(3):
-        add(f"stone-{x}-3", "rock", x, 3, 1, 1, 2, "🪨")
-    add("red-chest", "red", 0, 4, 3, 3, 22, "🟥")
-    add("yellow-chest", "yellow", 3, 3, 2, 2, 14, "🟨")
-    add("blue-chest", "blue", 5, 3, 2, 2, 12, "🟦")
-    add("yellow-support", "rock", 3, 5, 2, 2, 5, "🪨")
-    add("blue-support", "rock", 5, 5, 2, 2, 5, "🪨")
-    return {"blocks": blocks, "spins": 0, "opened": [], "jpc": False}
+            blocks.append({
+                "id": f"rock-{y}-{x}", "type": "rock",
+                "x": x, "y": y, "w": 1, "h": 1,
+                "hp": 1, "max_hp": 1, "icon": "🪨", "alive": True
+            })
+    return {"grid_version": 2, "columns": 7, "rows": 35,
+            "blocks": blocks, "spins": 0, "opened": [], "jpc": False}
+
+
+def excavation_state_is_current(state):
+    blocks = state.get("blocks") if isinstance(state, dict) else None
+    if not isinstance(blocks, list) or len(blocks) != 245:
+        return False
+    coords = {(b.get("x"), b.get("y")) for b in blocks if isinstance(b, dict)}
+    return (state.get("grid_version") == 2 and len(coords) == 245
+            and all((x, y) in coords for y in range(35) for x in range(7))
+            and all(b.get("type") == "rock" and b.get("w") == 1 and b.get("h") == 1
+                    for b in blocks))
 
 def excavation_read_balance(cursor, user_id, currency, lock=False):
     if currency == "OWO":
@@ -591,12 +595,14 @@ def api_excavation_state():
                 state = row[0] if row else None
                 if isinstance(state, str):
                     state = json.loads(state)
-                if state is None:
+                if not excavation_state_is_current(state):
+                    # Migrate the old 7x7/chest layout to the 7x35 solid-rock field.
                     state = excavation_new_state()
                     cursor.execute("""
                         INSERT INTO web_excavation_state(user_id,currency,state)
                         VALUES(%s,%s,%s::jsonb)
-                        ON CONFLICT(user_id,currency) DO NOTHING
+                        ON CONFLICT(user_id,currency) DO UPDATE
+                        SET state=EXCLUDED.state, updated_at=NOW()
                     """, (user_id, currency, json.dumps(state, ensure_ascii=False)))
             connection.commit()
         return jsonify({"balance":balance, "currency":currency, "state":state})
@@ -631,10 +637,9 @@ def api_excavation_spin():
                 if row:
                     state = row[0] if isinstance(row[0], dict) else json.loads(row[0])
                 else:
+                    state = None
+                if not excavation_state_is_current(state):
                     state = excavation_new_state()
-                if state.get("jpc"):
-                    connection.rollback()
-                    return jsonify({"error":"jpc_complete","message":"JPC開始済み。フィールドをリセットしてね。"}), 409
                 if balance < bet:
                     connection.rollback()
                     return jsonify({"error":"insufficient_balance","message":"選択中の通貨の残高が足りません。"}), 400
@@ -657,28 +662,30 @@ def api_excavation_spin():
                 attacks = []
                 for col in sorted({m["col"] for m in matches}):
                     symbol = next(m["symbol"] for m in matches if m["col"] == col)
-                    targets = [b for b in state["blocks"] if b["alive"] and b["x"] <= col < b["x"] + b["w"]]
-                    targets.sort(key=lambda b:b["y"])
+                    # Each reel lane mines downward through its own 35-cell column.
+                    targets = sorted(
+                        [b for b in state["blocks"] if b["alive"] and b["x"] == col],
+                        key=lambda b: b["y"]
+                    )
                     if not targets:
                         continue
-                    target = targets[0]
-                    target["hp"] = max(0, int(target["hp"]) - int(symbol["power"]))
-                    broken = target["hp"] == 0
-                    reward = 0
-                    if broken:
-                        target["alive"] = False
-                        reward = {"rock":15, "red":1500, "yellow":700, "blue":500}.get(target["type"], 0)
-                        balance += reward
-                        if target["type"] in ("red","yellow","blue"):
-                            if target["id"] not in state["opened"]:
-                                state["opened"].append(target["id"])
-                    attacks.append({"column":col, "symbol":symbol["icon"],
-                                    "target":target["id"], "damage":symbol["power"],
-                                    "remaining_hp":target["hp"], "broken":broken,
-                                    "reward":reward})
+                    power = max(1, int(symbol["power"]))
+                    removed = targets[:power]
+                    for block in removed:
+                        block["hp"] = 0
+                        block["alive"] = False
+                    remaining_in_column = sum(
+                        1 for b in state["blocks"] if b["alive"] and b["x"] == col
+                    )
+                    attacks.append({
+                        "column": col, "symbol": symbol["icon"],
+                        "target": removed[0]["id"], "power": power,
+                        "removed": [b["id"] for b in removed],
+                        "remaining_in_sector": remaining_in_column,
+                        "broken": True, "reward": 0
+                    })
                 state["spins"] = int(state.get("spins",0)) + 1
-                state["jpc"] = all(cid in state["opened"] for cid in
-                                   ("red-chest","yellow-chest","blue-chest"))
+                state["jpc"] = False
                 cursor.execute("""
                     INSERT INTO web_excavation_state(user_id,currency,state)
                     VALUES(%s,%s,%s::jsonb)

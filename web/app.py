@@ -706,7 +706,21 @@ def excavation_new_state():
                 "hp": 1, "max_hp": 1, "icon": "🪨", "alive": True
             })
     return {"grid_version": 2, "columns": 7, "rows": 35,
-            "blocks": blocks, "spins": 0, "opened": [], "jpc": False}
+            "blocks": blocks, "spins": 0, "opened": [], "jpc": False,
+            "chests": {"red": {"hp": 15, "max_hp": 15},
+                       "blue": {"hp": 10, "max_hp": 10},
+                       "yellow": {"hp": 10, "max_hp": 10}}}
+
+
+def excavation_ensure_chests(state):
+    chests = state.setdefault("chests", {})
+    for name, maximum in (("red", 15), ("blue", 10), ("yellow", 10)):
+        chest = chests.setdefault(name, {})
+        chest.setdefault("max_hp", maximum)
+        chest.setdefault("hp", maximum)
+        chest["hp"] = max(0, min(int(chest["hp"]), int(chest["max_hp"])))
+    state["opened"] = [name for name, chest in chests.items() if int(chest["hp"]) <= 0]
+    return state
 
 
 def excavation_state_is_current(state):
@@ -776,12 +790,13 @@ def api_excavation_state():
                 if not excavation_state_is_current(state):
                     # Migrate the old 7x7/chest layout to the 7x35 solid-rock field.
                     state = excavation_new_state()
-                    cursor.execute("""
-                        INSERT INTO web_excavation_state(user_id,currency,state)
-                        VALUES(%s,%s,%s::jsonb)
-                        ON CONFLICT(user_id,currency) DO UPDATE
-                        SET state=EXCLUDED.state, updated_at=NOW()
-                    """, (user_id, currency, json.dumps(state, ensure_ascii=False)))
+                state = excavation_ensure_chests(state)
+                cursor.execute("""
+                    INSERT INTO web_excavation_state(user_id,currency,state)
+                    VALUES(%s,%s,%s::jsonb)
+                    ON CONFLICT(user_id,currency) DO UPDATE
+                    SET state=EXCLUDED.state, updated_at=NOW()
+                """, (user_id, currency, json.dumps(state, ensure_ascii=False)))
             connection.commit()
         return jsonify({"balance":balance, "currency":currency, "state":state})
     except Exception:
@@ -818,6 +833,7 @@ def api_excavation_spin():
                     state = None
                 if not excavation_state_is_current(state):
                     state = excavation_new_state()
+                state = excavation_ensure_chests(state)
                 if balance < bet:
                     connection.rollback()
                     return jsonify({"error":"insufficient_balance","message":"選択中の通貨の残高が足りません。"}), 400
@@ -845,9 +861,23 @@ def api_excavation_spin():
                         [b for b in state["blocks"] if b["alive"] and b["x"] == col],
                         key=lambda b: b["y"]
                     )
-                    if not targets:
-                        continue
                     power = max(1, int(symbol["power"]))
+                    if not targets:
+                        chest_name = "red" if col <= 2 else ("blue" if col <= 4 else "yellow")
+                        chest = state["chests"][chest_name]
+                        if int(chest["hp"]) > 0:
+                            before_hp = int(chest["hp"])
+                            chest["hp"] = max(0, before_hp - power)
+                            if chest["hp"] <= 0 and chest_name not in state["opened"]:
+                                state["opened"].append(chest_name)
+                            attacks.append({
+                                "column": col, "source_row": 1, "symbol": symbol["icon"],
+                                "power": power, "removed": [], "chest": chest_name,
+                                "chest_hp": chest["hp"], "chest_max_hp": chest["max_hp"],
+                                "chest_damage": before_hp - chest["hp"],
+                                "broken": chest["hp"] <= 0, "reward": 0
+                            })
+                        continue
                     removed = targets[:power]
                     for block in removed:
                         block["hp"] = 0

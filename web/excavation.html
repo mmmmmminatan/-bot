@@ -91,7 +91,8 @@ function randomGrid(){return Array.from({length:3},()=>Array.from({length:7},()=
 async function load(){
  try{
   const me=await fetch("/api/me",{credentials:"same-origin"}).then(r=>r.json());
-  if(!me.authenticated){$("status").textContent="Discordログインが必要です。";$("spin").disabled=true;return;}\n  csrfToken=me.csrf_token||"";
+  if(!me.authenticated){$("status").textContent="Discordログインが必要です。";$("spin").disabled=true;return;}
+  csrfToken=me.csrf_token||"";
   const d=await api("/api/excavation/state?currency="+encodeURIComponent(currency));
   balance=d.balance;state=d.state;update();renderReels(randomGrid());
   $("status").textContent="通貨："+unit()+"。BET 250固定。DIG / SPINで発掘開始。";

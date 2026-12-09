@@ -444,7 +444,7 @@ for(let i=0;i<COUNT;i++){
   rotor.add(highlight);
   winningSegments[i]=highlight;
 
-  const label=makeNumberBadge(String(nums[i]),nums[i]===0?'#00ff55':'#ffffff');
+  const label=makeNumberBadge(String(nums[i]),'#ffffff');
   label.position.set(Math.cos(mid)*2.49,NUMBER_BAND_TOP_Y+.025,Math.sin(mid)*2.49); // 数字を拡張した赤黒緑帯の中央へ移動 // 数字を色帯の表面より上に表示
   label.rotation.set(-Math.PI/2,0,-mid-Math.PI/2);
   label.scale.set(.36,.36,1);
@@ -677,6 +677,7 @@ window.animatePhysicalRoulette=function(){
   let vz=Math.cos(initAngle)*initSpeed*ballDir;
   let bounceY=0;
   let landedIndex=null;
+  let pocketedIndex=null;
   let nextWheelBumpAt=.35+Math.random()*.55;
   let lastDividerBounceAt=-1;
   return new Promise((resolve,reject)=>{
@@ -702,6 +703,14 @@ window.animatePhysicalRoulette=function(){
         // 最後まで物理演算を継続。特定ポケットへの補間・吸着は行わない。
         const subSteps=4,sdt=dt/subSteps;
         for(let step=0;step<subSteps;step++){
+          if(pocketedIndex!==null){
+            const localMid=-Math.PI/2+(pocketedIndex+.5)*STEP;
+            const worldMid=localMid-currentRotorRot;
+            const pocketRadius=POCKET_R_MID*CENTER_WHEEL_SCALE;
+            bx=Math.cos(worldMid)*pocketRadius;bz=Math.sin(worldMid)*pocketRadius;
+            vx=0;vz=0;
+            continue;
+          }
           const r=Math.max(.001,Math.hypot(bx,bz)),nx=bx/r,nz=bz/r;
           const previousR=r;
           // 外周から数字帯へ向かう、連続した螺旋軌道を作る。
@@ -753,6 +762,24 @@ window.animatePhysicalRoulette=function(){
             }
             if(rawT-lastDividerBounceAt>.08)lastDividerBounceAt=rawT;
           }
+          // 仕切りの間を通ってポケット帯へ入ったら、実際の区画内に収める。
+          const pocketRadiusNow=Math.hypot(bx,bz);
+          const pocketInner=POCKET_R_INNER*CENTER_WHEEL_SCALE+BALL_R*.45;
+          const pocketOuter=POCKET_R_OUTER*CENTER_WHEEL_SCALE-BALL_R*.45;
+          if(pocketRadiusNow>=pocketInner&&pocketRadiusNow<=pocketOuter){
+            const local=((Math.atan2(bz,bx)+currentRotorRot+Math.PI/2)%(Math.PI*2)+Math.PI*2)%(Math.PI*2);
+            const index=Math.floor(local/STEP)%COUNT;
+            const center=(index+.5)*STEP;
+            const gap=Math.abs(Math.atan2(Math.sin(local-center),Math.cos(local-center)));
+            if(gap<STEP*.40){
+              pocketedIndex=index;
+              const worldMid=-Math.PI/2+(index+.5)*STEP-currentRotorRot;
+              const pocketRadius=POCKET_R_MID*CENTER_WHEEL_SCALE;
+              bx=Math.cos(worldMid)*pocketRadius;bz=Math.sin(worldMid)*pocketRadius;
+              vx=0;vz=0;
+              bounceY=Math.max(bounceY,.025);
+            }
+          }
           // 銀色の受け皿に乗っている間は、不定期に小さなコロンという跳ねを加える。
           if(dividerRadius<POCKET_R_OUTER*CENTER_WHEEL_SCALE-.08&&dividerRadius>POCKET_R_INNER*CENTER_WHEEL_SCALE+.08&&rawT>=nextWheelBumpAt){
             const a=Math.random()*Math.PI*2;
@@ -784,26 +811,7 @@ window.animatePhysicalRoulette=function(){
             if(vDotN>0){vx-=1.35*vDotN*cnx;vz-=1.35*vDotN*cnz}
             newR=maxR;
           }
-          // 外周8個の金属突起との衝突（突起は固定ボウル側にあるため回転しない）
-          for(const obstacle of DEFLECTORS){
-            const dx=bx-obstacle.x,dz=bz-obstacle.z;
-            const dist=Math.hypot(dx,dz);
-            const hitDist=BALL_R+obstacle.radius;
-            if(dist<hitDist&&dist>.0001){
-              const nx=dx/dist,nz=dz/dist;
-              bx=obstacle.x+nx*hitDist;
-              bz=obstacle.z+nz*hitDist;
-              const vn=vx*nx+vz*nz;
-              if(vn<0){
-                // 突起に当たった速度を反射し、少しだけエネルギーを失わせる
-                vx-=1.72*vn*nx;
-                vz-=1.72*vn*nz;
-                vx*=.985;
-                vz*=.985;
-                bounceY=Math.max(bounceY,.11);
-              }
-            }
-          }
+          // 外周の金属突起は装飾として残し、ボールの内向き移動を妨げない。
           // 内側の銀色リムだけ中央円盤への進入を止める。外側リムは衝突対象から外し、
           // 数字帯から銀色ポケットへ連続して転がり込めるようにする。
           newR=Math.hypot(bx,bz);

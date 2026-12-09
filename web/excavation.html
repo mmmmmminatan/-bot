@@ -174,6 +174,23 @@ button{border:2px solid #f4d17b;border-radius:7px;background:linear-gradient(180
 }
 .reel-cell:nth-child(7n){border-right:0!important}
 
+
+/* Final excavation layout overrides: 27 rock rows + 8-row chest bay. */
+.board{grid-template-rows:repeat(27,11px) 88px!important;height:385px!important;min-height:385px!important}
+.board>.block{grid-row:var(--rock-row)!important;grid-column:var(--rock-col)!important;border:0!important;box-shadow:none!important}
+.board>.block.rock{background:linear-gradient(180deg,#91816a 0%,#85745c 48%,#77664f 100%)!important;border:0!important;box-shadow:none!important}
+.board>.block.rock:before{display:none!important;content:none!important}
+.board>.block.destroyed{background:linear-gradient(180deg,#100b07,#171009)!important;border:0!important;box-shadow:none!important}
+.chest-zone{grid-column:1/-1!important;grid-row:28/36!important;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-template-rows:repeat(8,minmax(0,1fr));gap:3px;padding:5px 4px 4px;background:linear-gradient(180deg,#211309,#3c2410 35%,#160d07);border-top:2px solid #a97839;box-shadow:inset 0 4px 8px #000b}
+.treasure-chest{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;border:2px solid #e0b75e;border-radius:7px 7px 5px 5px;color:#fff0c5;text-shadow:0 2px 3px #000;box-shadow:inset 0 3px 5px #fff6,inset 0 -5px 7px #0009,0 3px 5px #000b;overflow:hidden}
+.treasure-chest:before{content:"";position:absolute;top:0;left:0;right:0;height:27%;border-bottom:2px solid #f5d98a;background:linear-gradient(180deg,#ffe4a0,#9c6326)}
+.treasure-chest:after{content:"";position:absolute;top:24%;bottom:0;left:12%;right:12%;border-left:2px solid #ffffff35;border-right:2px solid #0005;pointer-events:none}
+.chest-red{grid-column:1/4;grid-row:2/9;background:linear-gradient(145deg,#d94d37,#7e2119 70%,#43110e);border-color:#ffb18a}
+.chest-blue{grid-column:4/6;grid-row:4/9;background:linear-gradient(145deg,#65b8e5,#28517b 70%,#152b45);border-color:#b4e5ff}
+.chest-yellow{grid-column:6/8;grid-row:4/9;background:linear-gradient(145deg,#f2cf69,#a56d22 70%,#59370f);border-color:#ffe8a3}
+.chest-icon{position:relative;z-index:1;font-size:clamp(18px,5vw,29px);filter:drop-shadow(0 2px 2px #000)}
+.treasure-chest b{position:relative;z-index:1;font-size:clamp(6px,1.7vw,9px);letter-spacing:.04em}
+
 </style></head>
 <body><div class="wrap">
 <div class="top"><div class="brand">MBOT ROYAL · ARCADE</div><a href="/">← GAME LOBBY</a></div>

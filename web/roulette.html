@@ -549,23 +549,24 @@ for(let i=0;i<37;i++){
 
 // 中央スピンドル：鏡面クロームの円柱軸に、四方向へ伸びる十字ハンドルを追加
 const spindle=new THREE.Group();
-spindle.position.y=-.055;
+// 中央円盤の表面まで軸を下ろし、十字棒が宙に浮かない高さに固定する。
+spindle.position.y=-.42;
 rotor.add(spindle);
-// 中央の縦軸
+// 中央の縦軸：下端を銀色円盤の表面近くまで延長
 const spindleShaft=cylinder(spindle,.135,.19,1.12,chrome,1.58,64);
 spindleShaft.position.y=1.58;
-// 十字の横棒（円柱）。X方向とZ方向に交差させて四方向へ伸ばす
-const crossBarX=cylinder(spindle,.075,.075,1.9,chrome,1.76,48);
+// 十字の横棒：縦軸と確実に交差する位置まで下げる
+const crossBarX=cylinder(spindle,.075,.075,1.9,chrome,1.25,48);
 crossBarX.rotation.z=Math.PI/2;
-const crossBarZ=cylinder(spindle,.075,.075,1.9,chrome,1.76,48);
+const crossBarZ=cylinder(spindle,.075,.075,1.9,chrome,1.25,48);
 crossBarZ.rotation.x=Math.PI/2;
-// 棒の先端を丸くして金属パーツらしく仕上げる
+// 棒の先端キャップも横棒と同じ高さに合わせる
 for(const axis of [-1,1]){
   const capX=new THREE.Mesh(new THREE.SphereGeometry(.076,24,16),chrome);
-  capX.position.set(axis*.95,1.76,0);
+  capX.position.set(axis*.95,1.25,0);
   capX.castShadow=true;spindle.add(capX);
   const capZ=new THREE.Mesh(new THREE.SphereGeometry(.076,24,16),chrome);
-  capZ.position.set(0,1.76,axis*.95);
+  capZ.position.set(0,1.25,axis*.95);
   capZ.castShadow=true;spindle.add(capZ);
 }
 // 縦軸の先端キャップ

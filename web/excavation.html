@@ -51,9 +51,10 @@ h1{font-family:Georgia,serif;font-weight:1000;color:#ffd36b;text-shadow:0 3px 0 
 .reel-cell{border-radius:2px;background:linear-gradient(145deg,#604326,#2a190e 70%);border:1px solid #b1844d;color:#ffe2a0;text-shadow:0 2px 3px #000;box-shadow:inset 0 1px 5px #ffe1a044,inset 0 -4px 5px #0009}
 .reel-cell.hit{outline:2px solid #ffe17a;box-shadow:inset 0 0 15px #ffdc6a,0 0 12px #ffcf59}
 .board-wrap{padding:3px;background:linear-gradient(180deg,#382113,#160e09);border:3px solid #956538;border-radius:5px;box-shadow:inset 0 0 0 2px #1d1008;overflow:hidden}
-.board{grid-template-columns:repeat(7,minmax(0,1fr));grid-template-rows:repeat(35,22px);gap:0;width:100%;min-width:0;background:repeating-linear-gradient(165deg,#8b765b 0 18px,#77634b 18px 36px,#66523d 36px 54px);border:0;border-radius:2px;padding:0}
-.block{border:0!important;border-radius:0!important;background:transparent;box-shadow:none!important}
-.block.rock{background:transparent;box-shadow:none}
+.board{grid-template-columns:repeat(7,minmax(0,1fr));grid-template-rows:repeat(35,22px);gap:0;width:100%;min-width:0;background:#21160e;border:0;border-radius:2px;padding:0}
+.block{border:1px solid #4b3927!important;border-radius:0!important;background:#594632;box-shadow:inset 0 1px 3px #fff2,inset 0 -4px 8px #0009!important;position:relative}
+.block.rock{background:linear-gradient(145deg,#9b896f 0%,#78654e 42%,#55432f 100%);box-shadow:inset 0 1px 4px #fff4,inset 0 -5px 8px #0009!important}
+.block.destroyed{background:radial-gradient(ellipse at center,#090604 0%,#1a1009 68%,#2b1a0e 100%);border-color:#21150d!important;box-shadow:inset 0 4px 9px #000e!important}
 .block.red{background:linear-gradient(145deg,#e56e4e,#a52e22 70%,#5a1711);border:2px solid #ffb18c}
 .block.yellow{background:linear-gradient(145deg,#ffe08a,#c38b35 68%,#704414);border:2px solid #ffe5a4}
 .block.blue{background:linear-gradient(145deg,#9bd9f1,#477da9 68%,#203c62);border:2px solid #b9e9ff}
@@ -159,39 +160,47 @@ async function animateReels(finalGrid,matched=[],attacks=[]){
 }
 async function animateMining(attacks){
  const board=$("board");
- for(const attack of attacks){
-  // ツルハシが当選レーンから落下し、岩に触れた瞬間に消える。
-  const source=$("reels").querySelector('[data-row="1"][data-col="'+attack.column+'"]');
-  const target=board.querySelector('[data-id="'+CSS.escape(String(attack.target||""))+'"]');
-  if(!source||!target)continue;
-  const from=source.getBoundingClientRect(),to=target.getBoundingClientRect();
-  const size=Math.max(34,Math.min(58,from.width*.82));
-  const fx=document.createElement("span");
-  fx.className="pickaxe-fall";
-  fx.innerHTML=symbolHTML("⛏️");
-  fx.style.width=size+"px";fx.style.height=size+"px";
-  fx.style.left=(from.left+from.width/2-size/2)+"px";
-  fx.style.top=(from.top+from.height/2-size/2)+"px";
-  document.body.append(fx);
-  const dx=(to.left+to.width/2)-(from.left+from.width/2);
-  const dy=(to.top+to.height/2)-(from.top+from.height/2);
-  const fall=fx.animate([
-   {transform:"translate(0,0) rotate(-28deg) scale(1.08)",opacity:1},
-   {transform:"translate("+dx*.72+"px,"+dy*.72+"px) rotate(250deg) scale(.94)",opacity:1,offset:.78},
-   {transform:"translate("+dx+"px,"+dy+"px) rotate(360deg) scale(.78)",opacity:1}
-  ],{duration:520,easing:"cubic-bezier(.35,.02,.7,.98)",fill:"forwards"});
-  await fall.finished.catch(()=>{});
-  target.classList.add("cracking");
-  target.animate(
-   [{transform:"scale(1)",filter:"brightness(1)"},{transform:"scale(.9)",filter:"brightness(2.1)"},{transform:"scale(1)",filter:"brightness(1)"}],
-   {duration:230,easing:"ease-out"}
-  );
-  fx.animate([{opacity:1,transform:"translate("+dx+"px,"+dy+"px) scale(.78)"},{opacity:0,transform:"translate("+dx+"px,"+dy+"px) scale(.25)"}],
-   {duration:130,easing:"ease-out",fill:"forwards"});
-  await wait(135);
-  fx.remove();
-  target.classList.remove("cracking");
-  await wait(90);
+ for(const attack of (Array.isArray(attacks)?attacks:[])){
+  const col=Number(attack.column);
+  const ids=Array.isArray(attack.removed)&&attack.removed.length?attack.removed.map(String):[String(attack.target||"")];
+  const source=$("reels").querySelector('[data-row="1"][data-col="'+(Number.isInteger(col)?col:0)+'"]');
+  let lastRect=source?.getBoundingClientRect();
+  for(const id of ids){
+   const target=[...board.querySelectorAll(".block")].find(el=>el.dataset.id===id)
+    ||(Number.isInteger(col)?board.querySelector('.block[data-x="'+col+'"].rock:not(.destroyed)'):null);
+   if(!target)continue;
+   const to=target.getBoundingClientRect(),from=lastRect||source?.getBoundingClientRect()||to;
+   const size=Math.max(34,Math.min(58,from.width*.82));
+   const fx=document.createElement("span");
+   fx.className="pickaxe-fall";fx.innerHTML=symbolHTML("⛏️");
+   fx.style.width=size+"px";fx.style.height=size+"px";
+   fx.style.left=(from.left+from.width/2-size/2)+"px";
+   fx.style.top=(from.top+from.height/2-size/2)+"px";
+   document.body.append(fx);
+   const dx=(to.left+to.width/2)-(from.left+from.width/2);
+   const dy=(to.top+to.height/2)-(from.top+from.height/2);
+   const fall=fx.animate([
+    {transform:"translate(0,0) rotate(-24deg) scale(1.05)",opacity:1},
+    {transform:"translate("+dx*.72+"px,"+dy*.72+"px) rotate(210deg) scale(.96)",opacity:1,offset:.78},
+    {transform:"translate("+dx+"px,"+dy+"px) rotate(360deg) scale(.82)",opacity:1}
+   ],{duration:480,easing:"cubic-bezier(.35,.02,.7,.98)",fill:"forwards"});
+   await fall.finished.catch(()=>{});
+   target.classList.add("cracking");
+   target.animate([
+    {transform:"scale(1)",filter:"brightness(1)"},
+    {transform:"scale(.88)",filter:"brightness(2.2)"},
+    {transform:"scale(1.04)",filter:"brightness(1.4)"}
+   ],{duration:190,easing:"ease-out"});
+   await wait(90);
+   target.classList.remove("rock","cracking","damaged");
+   target.classList.add("destroyed");
+   target.replaceChildren();
+   fx.animate([
+    {opacity:1,transform:"translate("+dx+"px,"+dy+"px) scale(.82)"},
+    {opacity:0,transform:"translate("+dx+"px,"+dy+"px) scale(.18)"}
+   ],{duration:120,easing:"ease-out",fill:"forwards"});
+   await wait(125);fx.remove();lastRect=to;
+  }
  }
 }
 function renderBoard(){
@@ -247,11 +256,14 @@ $("spin").addEventListener("click",async()=>{
   balance=d.balance;state=d.state;update();
   if(!d.matches.length)$("status").textContent="NO PICKAXE MATCH。今回は岩を削れなかった。";
   else {
-   const power=d.attacks.reduce((n,a)=>n+(a.power||1),0);
-   const removed=d.attacks.reduce((n,a)=>n+(a.removed||[]).length,0);
+   const attacks=Array.isArray(d.attacks)?d.attacks:[];
+   const power=attacks.reduce((n,a)=>n+(Number.isFinite(Number(a.power))?Number(a.power):1),0);
+   const removed=attacks.reduce((n,a)=>n+(Array.isArray(a.removed)?a.removed.length:1),0);
    const remaining=state.blocks.filter(b=>b.alive).length;
-   const sector=d.attacks[0];
-   $("status").textContent="⛏️ パワー合計 "+power+"。岩を "+removed+" マス削った。"+(sector?" 列 "+(sector.column+1)+" の残り "+sector.remaining_in_sector+" マス。":"")+" 全体残り "+remaining+" / 245。";
+   const sector=attacks[0];
+   const column=sector&&Number.isInteger(Number(sector.column))?Number(sector.column)+1:null;
+   const sectorRemaining=sector&&Number.isFinite(Number(sector.remaining_in_sector))?Number(sector.remaining_in_sector):null;
+   $("status").textContent="⛏️ パワー合計 "+power+"。岩を "+removed+" マス削った。"+(sector?(column?" 列 "+column:"")+" の残り "+(sectorRemaining===null?"—":sectorRemaining)+" マス。":"")+" 全体残り "+remaining+" / 245。";
   }
  }catch(e){$("status").textContent=e.message;await load();}
  finally{busy=false;$("spin").disabled=false;}

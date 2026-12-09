@@ -168,6 +168,12 @@ def read_balance(discord_user_id):
         return 0
 
 
+@app.get("/game-icon/<path:filename>")
+def game_icon_file(filename):
+    # Serve lobby artwork from its dedicated directory with an explicit route.
+    return send_from_directory(os.path.join(BASE_DIR, "assets", "game-icons"), filename)
+
+
 @app.get("/global-header.js")
 def global_header_js():
     return send_from_directory(BASE_DIR, "global-header.js", mimetype="application/javascript")

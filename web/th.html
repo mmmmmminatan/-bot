@@ -80,6 +80,7 @@ let active=false,round=null,betAmount=0,csrfToken="",currency=localStorage.getIt
  $("currency").value=currency;
  $("currency").addEventListener("change",()=>{if(active&&round&&!round.finished){$("currency").value=currency;return;}currency=$("currency").value;localStorage.setItem("mbot-default-currency",currency);refresh();});
  const unit=()=>currency==="OWO"?"OWO":"MTC";
+const amountText=n=>currency==="OWO"?fmt(n)+"OwO":unit()+" "+fmt(n);
 const labels=["①","②","③","④","⑤","⑥","⑦","⑧","⑨"];
 const fmt=n=>Number(n||0).toLocaleString("en-US");
 async function api(url,body){
@@ -91,9 +92,9 @@ async function api(url,body){
 function setStatus(s){$("status").textContent=s||""}
 function render(data){
  round=data;active=!data.finished;
- $("balance").textContent=unit()+" "+fmt(window.currentBalance);
- $("betView").textContent=fmt(betAmount);
- $("profit").textContent=(data.profit>=0?"+":"")+fmt(data.profit);
+ $("balance").textContent=amountText(window.currentBalance);
+ $("betView").textContent=amountText(betAmount);
+ $("profit").textContent=(data.profit>=0?"+":"")+amountText(Math.abs(data.profit));
  $("laneheads").innerHTML=labels.map((v,i)=>'<div class="lanehead '+(i===data.lane?"active":"")+'">'+v+'</div>').join("");
  $("board").innerHTML=data.board.map((row,y)=>row.map((v,x)=>{
    const revealed=v!=="🟩"&&v!=="🟫";
@@ -106,7 +107,7 @@ function render(data){
 async function refresh(){
  try{
   const d=await api("/api/th/state?currency="+encodeURIComponent(currency));currency=d.currency||currency;$("currency").value=currency;window.currentBalance=d.balance;
-  $("balance").textContent=unit()+" "+fmt(d.balance);$("game").classList.remove("hidden");
+  $("balance").textContent=amountText(d.balance);$("game").classList.remove("hidden");
   if(d.active){betAmount=d.active.bet;render(d.active);$("setup").classList.add("hidden");setStatus("進行中のゲームを再開しました。");}
   else{round=null;active=false;$("setup").classList.remove("hidden");$("betView").textContent="—";$("profit").textContent="0";drawEmpty();setStatus("BETとレーンを選んでSTART GAME。");}
  }catch(e){if(e.message.includes("ログイン")){$("loginPanel").classList.remove("hidden");}else setStatus(e.message);}
@@ -139,7 +140,7 @@ function showWin(amount){
  amount=Number(amount||0);
  const banner=$("winBanner"),lose=amount<0,big=amount>=100000;
  $("winTitle").textContent=lose?"YOU LOSE":big?"BIG WIN":"YOU WON";
- $("winAmount").textContent=(lose?"-":"+")+unit()+" "+fmt(Math.abs(amount));
+ $("winAmount").textContent=(lose?"-":"+")+amountText(Math.abs(amount));
  banner.classList.toggle("big",big&&!lose);
  banner.classList.toggle("lose",lose);
  banner.hidden=false;

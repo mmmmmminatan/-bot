@@ -285,9 +285,9 @@ async function animateReels(finalGrid,matched=[],attacks=[]){
   const lane=lanes(col)[0];if(!lane)return;
   lane.classList.add("spinning");
   const strip=lane.querySelector(".reel-strip");
-  // 12 symbols: the final three duplicate the first three, so the strip loops seamlessly.
+  // 12 symbols: duplicated first three allow a seamless loop while the symbols travel downward.
   running[col]=strip.animate(
-   [{transform:"translate3d(0,0,0)"},{transform:"translate3d(0,-75%,0)"}],
+   [{transform:"translate3d(0,-75%,0)"},{transform:"translate3d(0,0,0)"}],
    {duration:760+col*24,easing:"linear",iterations:Infinity}
   );
  }

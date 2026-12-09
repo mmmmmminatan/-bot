@@ -1669,9 +1669,10 @@ def send_web_coin_log_sync(user, game, event, change, before, after, details="",
         if is_win:
             win_emoji = "<:emoji_39:1579939165854896288>" if currency == "OWO" else "<:emoji_38:1579605247867752558>"
             currency_suffix = "owo" if currency == "OWO" else "MTC"
-            # MTC・OWOの勝利ログはユーザー名を表示せず、ゲーム名と獲得スコアだけにする。
+            # 勝利ログにもDiscordユーザー名（メンション）を表示する。
             win_description = (
                 f"**{str(game).upper()}**"
+                f"\nユーザー：<@{user_id}>"
                 f"\n{win_emoji} +{change:,}{currency_suffix}"
             )
             win_embed = {

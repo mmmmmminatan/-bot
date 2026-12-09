@@ -345,6 +345,8 @@ async function api(url,body){
 }
 let currentReelGrid=null;
 const chestOpenHits=[0,0,0];
+const chestNames=["red","blue","yellow"];
+const chestMaxHp=[15,10,10];
 function renderReels(grid,matched=[]){
  currentReelGrid=grid.map(row=>row.slice());
  const reels=$("reels");
@@ -419,14 +421,19 @@ async function animateReels(finalGrid,matched=[],attacks=[]){
  for(let col=0;col<7;col++){stopLane(col);if(col<6)await wait(270);}
  currentReelGrid=finalGrid.map(row=>row.slice());
 }
-function animateChestOpening(reelColumn){
+function animateChestOpening(reelColumn,damage=1,hp=null){
  const index=reelColumn<=2?0:reelColumn<=4?1:2;
- chestOpenHits[index]=Math.min(5,chestOpenHits[index]+1);
+ chestOpenHits[index]=Math.min(chestMaxHp[index],chestOpenHits[index]+Math.max(1,Number(damage)||1));
  const chest=$("board").querySelector([".chest-red",".chest-blue",".chest-yellow"][index]);
  if(!chest)return;
- chest.style.setProperty("--chest-open",(-Math.min(76,chestOpenHits[index]*15))+"deg");
+ const remaining=hp===null?Math.max(0,chestMaxHp[index]-chestOpenHits[index]):Math.max(0,Number(hp)||0);
+ const maxOpen=76;
+ const openedRatio=1-remaining/chestMaxHp[index];
+ chest.style.setProperty("--chest-open",(-Math.min(maxOpen,openedRatio*maxOpen))+"deg");
+ const label=chest.querySelector(".chest-body b");
+ if(label)label.textContent=remaining<=0?"OPEN":remaining+" HP";
  chest.classList.add("is-opening","was-hit");
- if(chestOpenHits[index]>=5)chest.classList.add("is-open");
+ if(remaining<=0)chest.classList.add("is-open");
  const lid=chest.querySelector(".chest-lid");
  if(lid){
   lid.animate(
@@ -455,6 +462,11 @@ async function animateMining(attacks){
   }):[];
   if(!targets.length&&Number.isInteger(col)){
    targets.push(board.querySelector('.block[data-x="'+col+'"].rock:not(.destroyed)'));
+  }
+  if(attack.chest && !targets.length){
+   animateChestOpening(Number.isInteger(col)?col:0,Number(attack.chest_damage||attack.power||1),Number(attack.chest_hp));
+   await wait(220);
+   continue;
   }
   for(const target of targets){
    if(!target)continue;
@@ -543,9 +555,15 @@ function renderBoard(){
   '<div class="treasure-chest chest-blue"><div class="chest-glow"></div><div class="chest-lid"><i class="chest-lid-band"></i><i class="chest-lid-rivet left"></i><i class="chest-lid-rivet right"></i></div><div class="chest-body"><i class="chest-band"></i><i class="chest-lock"></i><b>BLUE CHEST</b></div></div>'+
   '<div class="treasure-chest chest-yellow"><div class="chest-glow"></div><div class="chest-lid"><i class="chest-lid-band"></i><i class="chest-lid-rivet left"></i><i class="chest-lid-rivet right"></i></div><div class="chest-body"><i class="chest-band"></i><i class="chest-lock"></i><b>GOLD CHEST</b></div></div>';
  zone.querySelectorAll(".treasure-chest").forEach((chest,index)=>{
-  chest.style.setProperty("--chest-open",Math.min(76,chestOpenHits[index]*15)+"deg");
-  chest.classList.toggle("is-opening",chestOpenHits[index]>0);
-  chest.classList.toggle("is-open",chestOpenHits[index]>=5);
+  const saved=state?.chests?.[chestNames[index]]||{hp:chestMaxHp[index],max_hp:chestMaxHp[index]};
+  const hp=Math.max(0,Number(saved.hp??chestMaxHp[index]));
+  const maxHp=Math.max(1,Number(saved.max_hp??chestMaxHp[index]));
+  chestOpenHits[index]=maxHp-hp;
+  chest.style.setProperty("--chest-open",(-Math.min(76,(1-hp/maxHp)*76))+"deg");
+  const label=chest.querySelector(".chest-body b");
+  if(label)label.textContent=hp<=0?"OPEN":hp+" HP";
+  chest.classList.toggle("is-opening",hp<maxHp);
+  chest.classList.toggle("is-open",hp<=0);
  });
  zone.querySelector(".chest-red").style.cssText="grid-column:1/4;grid-row:2/9;min-width:0;min-height:0;";
  zone.querySelector(".chest-blue").style.cssText="grid-column:4/6;grid-row:4/9;min-width:0;min-height:0;";

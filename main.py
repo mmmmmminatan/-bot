@@ -6672,6 +6672,11 @@ def web_treasure_hunt_page():
     return send_from_directory(str(WEB_DIR), "th.html")
 
 
+@app.route("/excavation")
+def web_excavation_page():
+    return send_from_directory(str(WEB_DIR), "excavation.html")
+
+
 
 # ==================================================
 # Web HIGH & LOW API

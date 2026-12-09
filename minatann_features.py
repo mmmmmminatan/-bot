@@ -4016,6 +4016,15 @@ def register_minatann_features(bot):
                 return
     
             cfg = achievement_settings.get(str(interaction.guild.id), {})
+            required_role_id = cfg.get("posting_role_id")
+            required_role = interaction.guild.get_role(int(required_role_id)) if required_role_id else None
+            member = interaction.user if isinstance(interaction.user, discord.Member) else interaction.guild.get_member(interaction.user.id)
+            if required_role is None:
+                await interaction.response.send_message("実績投稿ロールが設定されていないか、ロールが見つからないよ。管理者に再設定をお願いしてね。", ephemeral=True)
+                return
+            if member is None or required_role not in member.roles:
+                await interaction.response.send_message("この実績フォームを使うには、指定された実績投稿ロールが必要だよ。", ephemeral=True)
+                return
             output_channel = interaction.guild.get_channel(int(cfg.get("output_channel_id", 0)))
             if not isinstance(output_channel, discord.TextChannel):
                 await interaction.response.send_message("実績の投稿先チャンネルが見つからないよ。管理者に再設定をお願いしてね。", ephemeral=True)
@@ -4041,12 +4050,25 @@ def register_minatann_features(bot):
             try:
                 await output_channel.send(embed=embed)
             except discord.Forbidden:
-                await interaction.response.send_message("実績を投稿できなかったよ。Botのチャンネル権限を確認してね。", ephemeral=True)
+                await interaction.response.send_message("実績を投稿できなかったよ。Botのチャンネル権限を確認してね。ロールはそのままだよ。", ephemeral=True)
                 return
             except discord.HTTPException:
-                await interaction.response.send_message("実績の投稿に失敗したよ。もう一度試してね。", ephemeral=True)
+                await interaction.response.send_message("実績の投稿に失敗したよ。もう一度試してね。ロールはそのままだよ。", ephemeral=True)
                 return
-            await interaction.response.send_message(f"✅ 実績を {output_channel.mention} に投稿したよ。", ephemeral=True)
+            try:
+                await member.remove_roles(required_role, reason="実績投稿が正常に完了したため")
+            except (discord.Forbidden, discord.HTTPException):
+                logger.exception("実績投稿後のロール削除に失敗: guild=%s user=%s role=%s",
+                                 interaction.guild.id, member.id, required_role.id)
+                await interaction.response.send_message(
+                    f"✅ 実績は {output_channel.mention} に投稿できたよ。ただしロールを削除できなかったため、管理者に確認してね。",
+                    ephemeral=True,
+                )
+                return
+            await interaction.response.send_message(
+                f"✅ 実績を {output_channel.mention} に投稿したよ。実績投稿ロールも削除したよ。",
+                ephemeral=True,
+            )
     
     
     class AchievementPanelView(discord.ui.View):
@@ -4072,11 +4094,13 @@ def register_minatann_features(bot):
     @app_commands.describe(
         panel_channel="実績記入ボタンを設置するチャンネル",
         output_channel="記入された実績を投稿するチャンネル",
+        posting_role="実績を投稿できるロール（投稿成功後に自動削除）",
     )
     async def achievement_setup(
         interaction: discord.Interaction,
         panel_channel: discord.TextChannel,
         output_channel: discord.TextChannel,
+        posting_role: discord.Role,
     ):
         if interaction.guild is None:
             await interaction.response.send_message("サーバー内で使ってね。", ephemeral=True)
@@ -4094,9 +4118,23 @@ def register_minatann_features(bot):
             await interaction.response.send_message("実績投稿先で閲覧・送信・埋め込みリンク権限が必要だよ。", ephemeral=True)
             return
     
+        if posting_role.is_default() or posting_role.managed:
+            await interaction.response.send_message("@everyoneや連携管理ロールは実績投稿ロールに指定できないよ。", ephemeral=True)
+            return
+        if not bot_member.guild_permissions.manage_roles or bot_member.top_role <= posting_role:
+            await interaction.response.send_message(
+                "Botにロール管理権限があり、指定ロールよりBotの最高ロールが上にある必要があるよ。",
+                ephemeral=True,
+            )
+            return
+
         guild_key = str(interaction.guild.id)
         previous = achievement_settings.get(guild_key)
-        achievement_settings[guild_key] = {"panel_channel_id": panel_channel.id, "output_channel_id": output_channel.id}
+        achievement_settings[guild_key] = {
+            "panel_channel_id": panel_channel.id,
+            "output_channel_id": output_channel.id,
+            "posting_role_id": posting_role.id,
+        }
         if not save_json("achievement_settings.json", achievement_settings):
             if previous is None:
                 achievement_settings.pop(guild_key, None)
@@ -4121,7 +4159,8 @@ def register_minatann_features(bot):
             await interaction.response.send_message("パネルの設置に失敗したよ。チャンネル権限を確認してね。", ephemeral=True)
             return
         await interaction.response.send_message(
-            f"✅ パネル：{panel_channel.mention}\n実績投稿先：{output_channel.mention}", ephemeral=True
+            f"✅ パネル：{panel_channel.mention}\n実績投稿先：{output_channel.mention}\n投稿許可ロール：{posting_role.mention}\n投稿成功後、このロールは自動削除されるよ。",
+            ephemeral=True,
         )
     
     

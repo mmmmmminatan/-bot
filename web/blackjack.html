@@ -1927,6 +1927,19 @@ body .table #actions.table-actions .btn.other-action{
 }
 body .table #actions.table-actions .turn-timer{visibility:hidden!important}
 </style>
+
+<style id="mbot-bj-action-selected-stays-centered">
+/* Keep the existing tray's dimensions and background exactly as rendered. */
+body .table #actions.table-actions .btn.chosen-action{
+ transform:translateX(var(--action-center-dx,0px))!important;
+ transition:transform .48s cubic-bezier(.22,.72,.18,1)!important;
+ opacity:1!important;visibility:visible!important;filter:none!important;
+ z-index:3!important;
+}
+body .table #actions.table-actions .btn.other-action{
+ opacity:0!important;visibility:hidden!important;pointer-events:none!important;
+}
+</style>
 <link rel="stylesheet" href="/global-header.css?v=2"><script defer src="/global-header.js?v=2"></script></head>
 <body><div class="shell"><header><div class="brand">MBOT WEB</div><div style="display:flex;gap:8px;align-items:center"><button type="button" class="bj-settings-trigger" id="bjSettingsOpen">⚙ BJ設定</button><a class="back" href="/">← ホーム</a></div></header><div class="bj-currency-row"><div class="bj-currency-picker" id="bjCurrencyPicker" aria-label="使用する通貨"><span class="bj-currency-label">CURRENCY</span><button type="button" class="bj-currency-option active" data-currency="$">MTC SCORE</button><button type="button" class="bj-currency-option" data-currency="OWO">OWO</button></div></div><main><h1>♠ BLACKJACK</h1><div class="sub">21を目指すカードゲーム · 共有ゲーム内スコアを使用</div>
 
@@ -2278,35 +2291,42 @@ async function start(){if(dealing||betSubmitted||current?.phase==="playing")retu
 async function act(action,chosenButton){
  if(dealing||current?.phase!=="playing")return;
  dealing=true;
- const panel=$("actions"),buttons=[...panel.querySelectorAll(".btn")];
- const panelRect=panel.getBoundingClientRect();
- const chosenRect=chosenButton.getBoundingClientRect();
- const dx=(panelRect.left+panelRect.width/2)-(chosenRect.left+chosenRect.width/2);
-
- // Do not change the action tray or any surrounding table UI.
- // Keep its original dimensions, background, border, padding and position.
- buttons.forEach(button=>{
-  button.disabled=true;
-  button.classList.toggle("chosen-action",button===chosenButton);
-  button.classList.toggle("other-action",button!==chosenButton);
- });
- chosenButton.style.setProperty("--action-center-dx",dx+"px");
- void chosenButton.offsetWidth;
- requestAnimationFrame(()=>requestAnimationFrame(()=>{
-  chosenButton.style.setProperty("--action-center-dx","0px");
- }));
-
+ const selectedId=chosenButton.id;
+ const buttons=[...$("actions").querySelectorAll(".btn")];
+ buttons.forEach(button=>button.disabled=true);
  try{
-  await new Promise(resolve=>setTimeout(resolve,500));
+  // Apply the game action first. The next render may rebuild the table,
+  // so the selected-button animation is applied after that render.
   await api("/api/blackjack/room/action",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":csrfToken},body:JSON.stringify({action,table_id:tableId})});
-  dealing=false;lastSharedSignature="";await refreshRoom();
+  dealing=false;
+  lastSharedSignature="";
+  await refreshRoom();
+
+  const panel=$("actions");
+  const currentButtons=[...panel.querySelectorAll(".btn")];
+  const selected=$(selectedId);
+  if(!selected||panel.hidden||current?.phase!=="playing")return;
+  const panelRect=panel.getBoundingClientRect();
+  const buttonRect=selected.getBoundingClientRect();
+  const dx=(panelRect.left+panelRect.width/2)-(buttonRect.left+buttonRect.width/2);
+
+  // Keep the original action tray untouched. Hide only the unselected
+  // buttons, then move the selected button to the tray center and leave it there.
+  currentButtons.forEach(button=>{
+   button.classList.toggle("chosen-action",button===selected);
+   button.classList.toggle("other-action",button!==selected);
+   button.disabled=button!==selected;
+  });
+  selected.style.setProperty("--action-center-dx",dx+"px");
+  void selected.offsetWidth;
  }catch(e){
-  buttons.forEach(button=>{
+  dealing=false;
+  const panel=$("actions");
+  panel.querySelectorAll(".btn").forEach(button=>{
    button.disabled=false;
    button.classList.remove("chosen-action","other-action");
    button.style.removeProperty("--action-center-dx");
   });
-  dealing=false;
   $("status").textContent=e.message;
  }
 }

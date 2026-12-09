@@ -658,14 +658,18 @@ def api_excavation_spin():
                     target = targets[0]
                     target["hp"] = max(0, int(target["hp"]) - int(symbol["power"]))
                     broken = target["hp"] == 0
+                    reward = 0
                     if broken:
                         target["alive"] = False
+                        reward = {"rock":15, "red":1500, "yellow":700, "blue":500}.get(target["type"], 0)
+                        balance += reward
                         if target["type"] in ("red","yellow","blue"):
                             if target["id"] not in state["opened"]:
                                 state["opened"].append(target["id"])
                     attacks.append({"column":col, "symbol":symbol["icon"],
                                     "target":target["id"], "damage":symbol["power"],
-                                    "remaining_hp":target["hp"], "broken":broken})
+                                    "remaining_hp":target["hp"], "broken":broken,
+                                    "reward":reward})
                 state["spins"] = int(state.get("spins",0)) + 1
                 state["jpc"] = all(cid in state["opened"] for cid in
                                    ("red-chest","yellow-chest","blue-chest"))

@@ -6750,36 +6750,33 @@ def web_treasure_hunt_page():
 
 
 def web_excavation_new_state(currency):
+    # 35 columns x 7 rows. Each reel lane owns a 5x7 (35-rock) mining sector.
     blocks = []
-    # 3つの宝箱はすべてフィールド最下段に揃えて配置する。
-    chest_specs = [
-        ("red", "🟥", 0, 4, 3, 3, 25, 1000),
-        ("yellow", "🟨", 3, 5, 2, 2, 15, 500),
-        ("blue", "🟦", 5, 5, 2, 2, 10, 500),
-    ]
-    occupied = set()
-    for kind, icon, x, y, w, h, hp, reward in chest_specs:
-        blocks.append({
-            "id": kind, "type": kind, "icon": icon, "x": x, "y": y,
-            "w": w, "h": h, "hp": hp, "max_hp": hp,
-            "alive": True, "reward": reward
-        })
-        for yy in range(y, y + h):
-            for xx in range(x, x + w):
-                occupied.add((xx, yy))
-    for yy in range(7):
-        for xx in range(7):
-            if (xx, yy) not in occupied:
-                blocks.append({
-                    "id": "rock-%s-%s" % (xx, yy), "type": "rock",
-                    "icon": "🪨", "x": xx, "y": yy, "w": 1, "h": 1,
-                    "hp": 5, "max_hp": 5, "alive": True, "reward": 0
-                })
+    for y in range(7):
+        for x in range(35):
+            blocks.append({
+                "id": "rock-%s-%s" % (x, y),
+                "type": "rock", "icon": "", "x": x, "y": y,
+                "w": 1, "h": 1, "hp": 1, "max_hp": 1,
+                "alive": True, "reward": 0
+            })
     return {
-        "currency": currency, "spins": 0, "opened": [], "jpc": False,
-        "blocks": blocks
+        "board_version": 2, "board_width": 35, "board_height": 7,
+        "sector_width": 5, "currency": currency, "spins": 0,
+        "opened": [], "jpc": False, "blocks": blocks
     }
 
+
+def web_excavation_normalize_state(state, currency):
+    # Replace the former 7x7 chest layout with the new 35x7 solid rock field.
+    if (not isinstance(state, dict)
+            or state.get("board_version") != 2
+            or len(state.get("blocks", [])) != 245):
+        fresh = web_excavation_new_state(currency)
+        if isinstance(state, dict):
+            fresh["spins"] = int(state.get("spins", 0) or 0)
+        return fresh
+    return state
 
 def web_excavation_ensure_tables(cursor, uid, currency):
     cursor.execute("""
@@ -6887,7 +6884,13 @@ def web_excavation_state_api():
                     "SELECT state FROM web_excavation_games WHERE user_id=%s AND currency=%s",
                     (uid, currency)
                 )
-                state = cursor.fetchone()[0]
+                stored_state = cursor.fetchone()[0]
+                state = web_excavation_normalize_state(stored_state, currency)
+                if state != stored_state:
+                    cursor.execute(
+                        "UPDATE web_excavation_games SET state=%s::jsonb, updated_at=NOW() WHERE user_id=%s AND currency=%s",
+                        (json.dumps(state, ensure_ascii=False), uid, currency)
+                    )
                 balance = web_excavation_get_balance(cursor, uid, currency)
         return jsonify({"ok": True, "state": state, "balance": balance})
     except Exception:
@@ -6925,9 +6928,8 @@ def web_excavation_spin_api():
                     "SELECT state FROM web_excavation_games WHERE user_id=%s AND currency=%s FOR UPDATE",
                     (uid, currency)
                 )
-                state = cursor.fetchone()[0]
-                if state.get("jpc"):
-                    return jsonify({"error": "jpc_complete", "message": "JPC達成済みです。RESET FIELDを押してください。"}), 409
+                stored_state = cursor.fetchone()[0]
+                state = web_excavation_normalize_state(stored_state, currency)
                 before = web_excavation_get_balance(cursor, uid, currency)
                 if before < 250:
                     return jsonify({"error": "insufficient_balance", "message": "残高が足りません。必要スコア：250"}), 400
@@ -6935,32 +6937,36 @@ def web_excavation_spin_api():
                 state["spins"] = int(state.get("spins", 0)) + 1
                 attack_results = []
                 for attack in attack_specs:
-                    col = int(attack["col"])
-                    candidates = [
+                    reel_col = int(attack["col"])
+                    sector_start = reel_col * 5
+                    sector_end = sector_start + 5
+                    # One reel lane maps to one contiguous 5x7 sector (35 rocks).
+                    targets = [
                         block for block in state["blocks"]
                         if block.get("alive")
-                        and int(block["x"]) <= col < int(block["x"]) + int(block["w"])
+                        and sector_start <= int(block["x"]) < sector_end
                     ]
-                    if not candidates:
-                        continue
-                    target = min(candidates, key=lambda block: (int(block["y"]), block["id"]))
+                    targets.sort(key=lambda block: (int(block["y"]), int(block["x"])))
                     power = max(1, int(attack.get("power", 1)))
-                    target["hp"] = max(0, int(target["hp"]) - power)
-                    reward = 0
-                    destroyed = target["hp"] == 0
-                    if destroyed:
+                    removed = []
+                    for target in targets[:power]:
+                        target["hp"] = 0
                         target["alive"] = False
-                        if target["type"] in ("red", "yellow", "blue"):
-                            reward = int(target.get("reward", 0))
-                            after += reward
-                            if target["type"] not in state["opened"]:
-                                state["opened"].append(target["type"])
+                        removed.append({"x": int(target["x"]), "y": int(target["y"])})
+                    remaining_in_sector = sum(
+                        1 for block in state["blocks"]
+                        if block.get("alive")
+                        and sector_start <= int(block["x"]) < sector_end
+                    )
+                    remaining_total = sum(1 for block in state["blocks"] if block.get("alive"))
                     attack_results.append({
-                        "row": attack["row"], "col": col, "target": target["id"],
-                        "destroyed": destroyed, "reward": reward,
-                        "power": power
+                        "row": int(attack["row"]), "col": reel_col,
+                        "sector": reel_col, "target": "sector-%s" % reel_col,
+                        "power": power, "removed": removed,
+                        "destroyed": bool(removed), "reward": 0,
+                        "remaining_in_sector": remaining_in_sector,
+                        "remaining_total": remaining_total
                     })
-                state["jpc"] = all(kind in state["opened"] for kind in ("red", "yellow", "blue"))
                 web_excavation_set_balance(cursor, uid, after, currency)
                 cursor.execute(
                     "UPDATE web_excavation_games SET state=%s::jsonb, updated_at=NOW() WHERE user_id=%s AND currency=%s",

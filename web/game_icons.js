@@ -10,7 +10,7 @@
     poker: "/IMG_2272.jpeg",
     highlow: "/IMG_2270.jpeg",
     treasure_hunter: "/6DC122D4-AE48-42E8-87FB-F4EDCFF936F4.png",
-    excavation: "/C40BAA47-9665-4588-A85C-9BB7B5D929E9.png",
+    excavation: "/C40BAA47-9665-4588-A85C-9BB7B5D929E9.png?v=20261209-orange-excavation",
     coin_flip: "/6D02533F-BA10-4FE1-BBA5-26CC4D0ACE51.png"
   });
 

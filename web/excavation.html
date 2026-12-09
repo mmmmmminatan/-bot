@@ -32,6 +32,76 @@ button{font:inherit;cursor:pointer;border:1px solid #72572d;border-radius:11px;p
 .modal{position:fixed;inset:0;z-index:5;display:none;place-items:center;padding:20px;background:#050403dc;backdrop-filter:blur(7px)}.modal.show{display:grid}.dialog{width:min(420px,100%);text-align:center;padding:26px 20px;border:1px solid #d6b56e;border-radius:18px;background:radial-gradient(circle at 50% 0,#5d3b1d,#211910 70%)}.dialog h2{font-size:30px;letter-spacing:.12em;color:#ffdf91;margin:0 0 8px}.dialog p{font-size:12px;color:#e3d4b8;line-height:1.7}.dialog button{margin-top:10px;min-width:140px}
 @media(max-width:560px){.controls{grid-template-columns:1fr 1fr}.controls .field:first-child{grid-column:1}.controls .field:nth-child(2){grid-column:2}.controls .field:nth-child(3){grid-column:1 / -1}.spin{grid-column:1 / -1}}
 
+
+/* Seamless excavation surface and dedicated bottom treasure bay. */
+.board{
+ grid-template-columns:repeat(7,minmax(0,1fr))!important;
+ grid-template-rows:repeat(27,11px) 88px!important;
+ height:385px!important;
+}
+.board>.block{
+ grid-row:var(--rock-row)!important;
+ grid-column:var(--rock-col)!important;
+ border:0!important;
+ box-shadow:none!important;
+}
+.board>.block.rock{
+ background:linear-gradient(180deg,#91816a 0%,#85745c 48%,#77664f 100%)!important;
+ border:0!important;
+ box-shadow:none!important;
+}
+.board>.block.rock:before{display:none!important;content:none!important}
+.board>.block.destroyed{
+ background:linear-gradient(180deg,#100b07,#171009)!important;
+ border:0!important;
+ box-shadow:none!important;
+}
+.chest-zone{
+ grid-column:1/-1!important;
+ grid-row:28/36!important;
+ display:grid;
+ grid-template-columns:repeat(7,minmax(0,1fr));
+ grid-template-rows:repeat(8,minmax(0,1fr));
+ gap:3px;
+ padding:5px 4px 4px;
+ background:linear-gradient(180deg,#211309,#3c2410 35%,#160d07);
+ border-top:2px solid #a97839;
+ box-shadow:inset 0 4px 8px #000b;
+}
+.treasure-chest{
+ position:relative;
+ display:flex;
+ flex-direction:column;
+ align-items:center;
+ justify-content:center;
+ gap:1px;
+ border:2px solid #e0b75e;
+ border-radius:7px 7px 5px 5px;
+ color:#fff0c5;
+ text-shadow:0 2px 3px #000;
+ box-shadow:inset 0 3px 5px #fff6, inset 0 -5px 7px #0009,0 3px 5px #000b;
+ overflow:hidden;
+}
+.treasure-chest:before{
+ content:"";
+ position:absolute;
+ top:0;left:0;right:0;height:27%;
+ border-bottom:2px solid #f5d98a;
+ background:linear-gradient(180deg,#ffe4a0,#9c6326);
+}
+.treasure-chest:after{
+ content:"";
+ position:absolute;
+ top:24%;bottom:0;left:12%;right:12%;
+ border-left:2px solid #ffffff35;border-right:2px solid #0005;
+ pointer-events:none;
+}
+.chest-red{grid-column:1/4;grid-row:2/9;background:linear-gradient(145deg,#d94d37,#7e2119 70%,#43110e);border-color:#ffb18a}
+.chest-blue{grid-column:4/6;grid-row:4/9;background:linear-gradient(145deg,#65b8e5,#28517b 70%,#152b45);border-color:#b4e5ff}
+.chest-yellow{grid-column:6/8;grid-row:4/9;background:linear-gradient(145deg,#f2cf69,#a56d22 70%,#59370f);border-color:#ffe8a3}
+.chest-icon{position:relative;z-index:1;font-size:clamp(18px,5vw,29px);filter:drop-shadow(0 2px 2px #000)}
+.treasure-chest b{position:relative;z-index:1;font-size:clamp(6px,1.7vw,9px);letter-spacing:.04em}
+
 /* GOLD MINE 2D UI refresh */
 :root{--bg:#21150d;--panel:#3a2516;--gold:#ffc95c;--text:#fff2d2;--muted:#d1b48a}
 html{background:#160e09}
@@ -111,7 +181,7 @@ button{border:2px solid #f4d17b;border-radius:7px;background:linear-gradient(180
 <section class="panel"><div class="stats">
 <div class="stat"><small id="balanceLabel">MTC BALANCE</small><strong id="balance">—</strong></div>
 <div class="stat"><small>SPINS</small><strong id="spins">0</strong></div>
-<div class="stat"><small>ROCKS LEFT</small><strong id="rocksRemaining">245 / 245</strong></div>
+<div class="stat"><small>ROCKS LEFT</small><strong id="rocksRemaining">189 / 189</strong></div>
 </div></section>
 <section class="panel">
 <div class="section-title"><span>GOLD MINE REELS</span><small>3 ROWS × 7 REELS</small></div>
@@ -119,7 +189,7 @@ button{border:2px solid #f4d17b;border-radius:7px;background:linear-gradient(180
 
 </section>
 <section class="panel">
-<div class="section-title"><span>EXCAVATION FIELD</span><small>7 COLUMNS × 35 ROWS · 245 ROCKS</small></div>
+<div class="section-title"><span>EXCAVATION FIELD</span><small>7 COLUMNS × 27 ROCK ROWS · 3 TREASURE CHESTS</small></div>
 <div class="board-wrap"><div class="board" id="board"></div></div>
 <div class="status" id="status" aria-live="polite">SPINで揃ったツルハシのパワー分だけ、岩盤を削ります。</div>
 
@@ -131,7 +201,7 @@ button{border:2px solid #f4d17b;border-radius:7px;background:linear-gradient(180
 <div class="field"><label>SELECTED SCORE</label><strong id="currencyName">MTC</strong></div>
 </div>
 <button class="spin" id="spin">⛏️  SPIN</button>
-<p class="note">SPINでツルハキが揃うと、そのレーンの岩盤を攻撃。パワー1なら35マスの採掘区画から1マス削り、残り34マスになります。</p>
+<p class="note">SPINでツルハシが揃うと、そのレーンの岩盤を攻撃。下部の宝箱エリアは採掘対象外です。</p>
 </section>
 <div style="text-align:center;color:#766c5d;font-size:9px;letter-spacing:.12em;margin-top:16px">VIRTUAL GAME SCORE ONLY · NO CASH VALUE</div>
 </div>
@@ -273,7 +343,7 @@ function renderBoard(){
  board.innerHTML="";
  board.style.display="grid";
  board.style.gridTemplateColumns="repeat(7,minmax(0,1fr))";
- board.style.gridTemplateRows="repeat(35,11px)";
+ board.style.gridTemplateRows="repeat(27,11px) 88px";
  board.style.gridAutoRows="11px";
  board.style.gridAutoFlow="row";
  board.style.height="385px";
@@ -281,38 +351,37 @@ function renderBoard(){
  const byCoord=new Map();
  for(const b of (Array.isArray(state?.blocks)?state.blocks:[])){
   const worldX=Number(b.x),worldY=Number(b.y);
-  // Each reel lane owns five backend x positions × seven y positions.
-  // Stack those 35 rocks vertically inside the matching UI column.
   if(Number.isInteger(worldX)&&worldX>=0&&worldX<35&&Number.isInteger(worldY)&&worldY>=0&&worldY<7){
    const uiCol=Math.floor(worldX/5);
    const uiRow=(worldX%5)*7+worldY;
-   byCoord.set(uiCol+":"+uiRow,b);
+   if(uiRow<27)byCoord.set(uiCol+":"+uiRow,b);
   }
  }
- // Render each backend 5×7 sector as one continuous 35-cell vertical lane.
- for(let y=0;y<35;y++){
+ // 27 rows of seamless rock, followed by a dedicated 8-row treasure bay.
+ for(let y=0;y<27;y++){
   for(let x=0;x<7;x++){
    const b=byCoord.get(x+":"+y)||{id:"rock-"+x+"-"+y,x:x*5+Math.floor(y/7),y:y%7,alive:true};
    const el=document.createElement("div");
-   const alive=b.alive!==false;
-   el.className="block"+(alive?" rock":" destroyed");
+   el.className="block"+(b.alive!==false?" rock":" destroyed");
    el.dataset.x=String(x);el.dataset.y=String(y);el.dataset.id=String(b.id);
    el.dataset.worldX=String(b.x);el.dataset.worldY=String(b.y);
    el.style.setProperty("--rock-col",String(x+1));
    el.style.setProperty("--rock-row",String(y+1));
-   if(alive){
-    const grain=document.createElement("span");
-    grain.className="rock-grain";
-    el.append(grain);
-   }
    board.append(el);
   }
  }
+ const zone=document.createElement("div");
+ zone.className="chest-zone";
+ zone.innerHTML=
+  '<div class="treasure-chest chest-red"><span class="chest-icon">🧰</span><b>RED CHEST</b></div>'+
+  '<div class="treasure-chest chest-blue"><span class="chest-icon">🧰</span><b>BLUE CHEST</b></div>'+
+  '<div class="treasure-chest chest-yellow"><span class="chest-icon">🧰</span><b>GOLD CHEST</b></div>';
+ board.append(zone);
 }
 function update(){
  $("balance").textContent=amount(balance);$("balanceLabel").textContent=currency==="OWO"?"OWO BALANCE":"MTC BALANCE";
  $("currencyName").textContent=unit();$("spins").textContent=state.spins||0;
- $("rocksRemaining").textContent=state.blocks.filter(b=>b.alive).length+" / 245";
+ $("rocksRemaining").textContent=state.blocks.filter(b=>b.alive && ((Number(b.x)%5)*7+Number(b.y))<27).length+" / 189";
  renderBoard();
 }
 function randomGrid(){return Array.from({length:3},()=>Array.from({length:7},()=>icons[Math.floor(Math.random()*icons.length)]));}
@@ -351,7 +420,7 @@ $("spin").addEventListener("click",async()=>{
    const sector=attacks[0];
    const column=sector&&Number.isInteger(Number(sector.column))?Number(sector.column)+1:null;
    const sectorRemaining=sector&&Number.isFinite(Number(sector.remaining_in_sector))?Number(sector.remaining_in_sector):null;
-   $("status").textContent="⛏️ パワー合計 "+power+"。岩を "+removed+" マス削った。"+(sector?(column?" 列 "+column:"")+" の残り "+(sectorRemaining===null?"—":sectorRemaining)+" マス。":"")+" 全体残り "+remaining+" / 245。";
+   $("status").textContent="⛏️ パワー合計 "+power+"。岩を "+removed+" マス削った。"+(sector?(column?" 列 "+column:"")+" の残り "+(sectorRemaining===null?"—":sectorRemaining)+" マス。":"")+" 全体残り "+remaining+" / 189。";
   }
  }catch(e){$("status").textContent=e.message;await load();}
  finally{busy=false;$("spin").disabled=false;}

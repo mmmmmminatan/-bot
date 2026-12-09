@@ -1185,6 +1185,11 @@ async def on_ready():
     try:
         synced = await bot.tree.sync()
         print(f"スラッシュコマンド同期: {len(synced)}個")
+        # グローバル反映を待たず、メインサーバーには即時表示できるよう同期する。
+        main_guild = discord.Object(id=1553043298023637122)
+        bot.tree.copy_global_to(guild=main_guild)
+        guild_synced = await bot.tree.sync(guild=main_guild)
+        print(f"メインサーバーのスラッシュコマンド同期: {len(guild_synced)}個")
     except Exception:
         print("[SLASH SYNC ERROR]")
         traceback.print_exc()

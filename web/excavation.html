@@ -14,10 +14,9 @@ h1{text-align:center;font-size:clamp(26px,6vw,40px);letter-spacing:.13em;margin:
 .reels{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;background:#0d0c0a;border:1px solid #59482b;border-radius:12px;padding:6px}
 .reel-cell{aspect-ratio:1;display:grid;place-items:center;min-width:0;border-radius:6px;background:linear-gradient(145deg,#443a2c,#27231d);border:1px solid #65563c;font-size:clamp(20px,5.4vw,38px)}
 .reel-cell.hit{outline:2px solid #ffe08a;box-shadow:inset 0 0 15px #ffdc6a,0 0 10px #ffcf59}
-.reel-cell.spinning{filter:blur(1px);animation:reelRun .09s linear infinite;box-shadow:inset 0 0 18px #d5a44c,0 0 8px #d5a44c66}
-.reel-cell.landed{animation:reelLand .18s ease-out}
-@keyframes reelRun{0%{transform:translateY(-3px) scaleY(.96)}50%{transform:translateY(3px) scaleY(1.04)}100%{transform:translateY(-3px) scaleY(.96)}}
-@keyframes reelLand{0%{transform:translateY(-8px) scale(.94);filter:brightness(1.8)}100%{transform:translateY(0) scale(1);filter:brightness(1)}}
+.reel-cell.spinning{filter:blur(.7px);will-change:transform;box-shadow:inset 0 0 18px #d5a44c,0 0 8px #d5a44c66}
+.reel-cell.landed{animation:reelLand .24s cubic-bezier(.18,.78,.25,1)}
+@keyframes reelLand{0%{transform:translateY(-18px) scale(.96);filter:brightness(1.9)}65%{transform:translateY(3px) scale(1.02)}100%{transform:translateY(0) scale(1);filter:brightness(1)}}
 .controls{display:grid;grid-template-columns:1fr 1fr 1.2fr;gap:8px;margin-top:10px}.field{background:#100f0c;border:1px solid #393225;border-radius:10px;padding:8px 10px;min-width:0}.field label{display:block;color:var(--muted);font-size:9px;margin-bottom:5px}.field select,.field input{width:100%;border:0;background:transparent;color:var(--text);font-weight:800;font-size:15px;outline:none;min-width:0}
 button{font:inherit;cursor:pointer;border:1px solid #72572d;border-radius:11px;padding:12px 14px;font-weight:950;color:#21180b;background:linear-gradient(180deg,#f0d18a,#b7833e);box-shadow:0 4px 0 #69451f}button:disabled{opacity:.45;cursor:not-allowed}
 .spin{font-size:14px;letter-spacing:.08em;margin-top:10px;width:100%}.note{color:#b8ad9b;font-size:10px;line-height:1.6;margin:9px 2px 0}
@@ -80,9 +79,16 @@ const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 async function animateReels(finalGrid,matched=[]){
  const timers=Array(7).fill(null);
  const cells=col=>[...$("reels").querySelectorAll('[data-col="'+col+'"]')];
+ function rollCell(el){
+  el.textContent=icons[Math.floor(Math.random()*icons.length)];
+  el.animate(
+   [{transform:"translateY(-115%) scaleY(.92)",filter:"blur(2px)"},{transform:"translateY(0) scaleY(1)",filter:"blur(.4px)"}],
+   {duration:125,easing:"cubic-bezier(.18,.68,.25,1)",fill:"none"}
+  );
+ }
  function startLane(col){
   const lane=cells(col);lane.forEach(el=>el.classList.add("spinning"));
-  timers[col]=setInterval(()=>lane.forEach(el=>{el.textContent=icons[Math.floor(Math.random()*icons.length)];}),65);
+  timers[col]=setInterval(()=>lane.forEach(rollCell),125);
  }
  function stopLane(col){
   clearInterval(timers[col]);
@@ -92,8 +98,10 @@ async function animateReels(finalGrid,matched=[]){
    if(matched.includes(row+":"+col))el.classList.add("hit");
   });
  }
+ // Start from the left, one lane every 0.2 seconds.
  for(let col=0;col<7;col++){startLane(col);if(col<6)await wait(200);}
- for(let col=6;col>=0;col--){stopLane(col);if(col>0)await wait(200);}
+ // Stop from the left in the same 0.2-second cadence.
+ for(let col=0;col<7;col++){stopLane(col);if(col<6)await wait(200);}
 }
 function renderBoard(){
  const board=$("board");board.innerHTML="";

@@ -137,7 +137,7 @@ button:disabled{opacity:.55;cursor:wait}
   shine.setAttribute('r','1.8');shine.setAttribute('fill','#ffd8d2');shine.setAttribute('opacity','.9');
   board.appendChild(ball);board.appendChild(shine);
   function move(x,y){ball.setAttribute('cx',x);ball.setAttribute('cy',y);shine.setAttribute('cx',x-2.2);shine.setAttribute('cy',y-2.4)}
-  const startX=center+(Math.random()-.5)*spacing*1.5;
+  const startX=center;
   const startY=top-72;
   move(startX,startY);
   return {ball,shine,move,startX,startY};

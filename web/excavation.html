@@ -244,7 +244,7 @@ button{border:2px solid #f4d17b;border-radius:7px;background:linear-gradient(180
 }
 #board>.chest-zone .chest-lid{
  position:absolute;left:1%;right:1%;top:10%;height:38%;z-index:6;
- transform-origin:50% 100%;transform:rotateX(calc(var(--chest-open) * -1));
+ transform-origin:50% 100%;transform:rotateX(var(--chest-open));
  transform-style:preserve-3d;transition:transform .48s cubic-bezier(.2,.75,.25,1);
  border:2px solid #ffdb8b;border-radius:9px 9px 3px 3px;
  background:linear-gradient(180deg,#ffe0a0 0%,#d68a3e 18%,#a34c21 55%,#64240f 100%);
@@ -415,13 +415,13 @@ function animateChestOpening(reelColumn){
  chestOpenHits[index]=Math.min(5,chestOpenHits[index]+1);
  const chest=$("board").querySelector([".chest-red",".chest-blue",".chest-yellow"][index]);
  if(!chest)return;
- chest.style.setProperty("--chest-open",Math.min(76,chestOpenHits[index]*15)+"deg");
+ chest.style.setProperty("--chest-open",(-Math.min(76,chestOpenHits[index]*15))+"deg");
  chest.classList.add("is-opening","was-hit");
  if(chestOpenHits[index]>=5)chest.classList.add("is-open");
  const lid=chest.querySelector(".chest-lid");
  if(lid){
   lid.animate(
-   [{transform:"rotateX(0deg) translateY(0)"},{transform:"rotateX(-10deg) translateY(-2px)"},{transform:"rotateX(calc(var(--chest-open) * -1)) translateY(-1px)"}],
+   [{transform:"rotateX(0deg) translateY(0)"},{transform:"rotateX(-10deg) translateY(-2px)"},{transform:"rotateX(var(--chest-open)) translateY(-1px)"}],
    {duration:520,easing:"cubic-bezier(.2,.75,.25,1)",fill:"forwards"}
   );
  }

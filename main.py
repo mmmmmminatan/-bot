@@ -6750,7 +6750,7 @@ def web_treasure_hunt_page():
 
 
 def web_excavation_new_state(currency):
-    # 35 columns x 7 rows. Each reel lane owns a 5x7 (35-rock) mining sector.
+    # 35 backend columns × 7 rows. Each visible reel lane owns one 5×7 sector.
     blocks = []
     for y in range(7):
         for x in range(35):
@@ -6761,20 +6761,42 @@ def web_excavation_new_state(currency):
                 "alive": True, "reward": 0
             })
     return {
-        "board_version": 2, "board_width": 35, "board_height": 7,
+        "board_version": 3, "board_width": 35, "board_height": 7,
         "sector_width": 5, "currency": currency, "spins": 0,
         "opened": [], "jpc": False, "blocks": blocks
     }
 
 
 def web_excavation_normalize_state(state, currency):
-    # Replace the former 7x7 chest layout with the new 35x7 solid rock field.
-    if (not isinstance(state, dict)
-            or state.get("board_version") != 2
-            or len(state.get("blocks", [])) != 245):
+    # Preserve each lane's destroyed-rock count while repairing old scattered
+    # damage into a continuous top-to-bottom excavation column.
+    if not isinstance(state, dict) or len(state.get("blocks", [])) != 245:
         fresh = web_excavation_new_state(currency)
         if isinstance(state, dict):
             fresh["spins"] = int(state.get("spins", 0) or 0)
+        return fresh
+
+    if state.get("board_version") == 2:
+        blocks = state["blocks"]
+        for lane in range(7):
+            sector = [
+                block for block in blocks
+                if lane * 5 <= int(block.get("x", -1)) < lane * 5 + 5
+            ]
+            destroyed_count = sum(1 for block in sector if not block.get("alive", True))
+            sector.sort(key=lambda block: (int(block["x"]) % 5, int(block["y"])))
+            for index, block in enumerate(sector):
+                block["alive"] = index >= destroyed_count
+        state["board_version"] = 3
+        state["board_width"] = 35
+        state["board_height"] = 7
+        state["sector_width"] = 5
+        state["currency"] = currency
+        return state
+
+    if state.get("board_version") != 3:
+        fresh = web_excavation_new_state(currency)
+        fresh["spins"] = int(state.get("spins", 0) or 0)
         return fresh
     return state
 

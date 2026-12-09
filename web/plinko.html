@@ -59,7 +59,7 @@ button:disabled{opacity:.55;cursor:wait}
 <div class="queue" id="queue">Starts below the top two rows.</div>
 <div class="result" id="result"><div class="hint">Enter the amount per ball to start.</div></div>
 <div class="history" id="history" aria-label="Recent results"></div>
-<div class="note" id="note">Multipliers: 0.5x in the center and 16x at both ends. Landing pockets are determined server-side.</div>
+<div class="note" id="note">Multipliers: 0.5x in the center and 16x at both ends. Landing pockets are determined by local 2D physics.</div>
 </section>
 </div>
 <script>
@@ -74,8 +74,8 @@ button:disabled{opacity:.55;cursor:wait}
  let rows=16,spacing=44,rowGap=43.6;
  let csrfToken='',pending=0,completed=0,displayedBalance=null,language='en';
  const L={
- en:{title:'Plinko',sub:'Drop a ball and win the multiplier of the pocket it lands in.',back:'← MBOT WEB',start:'Starts below the top two rows.',ready:'Enter the amount per ball to start.',drop:'Drop 1 ball',dropping:'Dropping…',board:'Balls on board: ',settling:' · Settling: ',note:'Multipliers: 0.5x in the center and 16x at both ends. Landing pockets are determined server-side.',loading:'Loading balance…',insufficient:'Not enough balance.',invalid:'Enter a value from 1 to 1,000,000.',falling:'Ball in motion…',stake:'Stake MTC ',payout:' · Payout MTC ',completed:'Completed ',net:' balls · Net ',saved:'Could not confirm save. Checking balance…'},
- ja:{title:'プリンコ',sub:'玉を1つずつ落として、入ったポケットの倍率を獲得しよう。',back:'← MBOT WEB',start:'上の2段を省略。3つの釘が並ぶ段からスタート。',ready:'1球に使う金額を入力してスタート',drop:'1球落とす',dropping:'落下中…',board:'盤面上の玉：',settling:' · 精算中：',note:'倍率：中央が0.5倍、両端が16倍。玉の落下先と倍率はサーバー側で決定するよ。',loading:'残高を読み込み中…',insufficient:'残高が足りないよ。',invalid:'1〜1,000,000で入力してね。',falling:'玉が落下中…',stake:'投入 MTC ',payout:' · 払い戻し MTC ',completed:'完了 ',net:'球 · 収支 ',saved:'保存を確認できないため、残高を再確認中…'}
+ en:{title:'Plinko',sub:'Drop a ball and win the multiplier of the pocket it lands in.',back:'← MBOT WEB',start:'Starts below the top two rows.',ready:'Enter the amount per ball to start.',drop:'Drop 1 ball',dropping:'Dropping…',board:'Balls on board: ',settling:' · Settling: ',note:'Multipliers: 0.5x in the center and 16x at both ends. Landing pockets are determined by local 2D physics.',loading:'Loading balance…',insufficient:'Not enough balance.',invalid:'Enter a value from 1 to 1,000,000.',falling:'Ball in motion…',stake:'Stake MTC ',payout:' · Payout MTC ',completed:'Completed ',net:' balls · Net ',saved:'Could not confirm save. Checking balance…'},
+ ja:{title:'プリンコ',sub:'玉を1つずつ落として、入ったポケットの倍率を獲得しよう。',back:'← MBOT WEB',start:'上の2段を省略。3つの釘が並ぶ段からスタート。',ready:'1球に使う金額を入力してスタート',drop:'1球落とす',dropping:'落下中…',board:'盤面上の玉：',settling:' · 精算中：',note:'倍率：中央が0.5倍、両端が16倍。玉の落下先と落下先は画面側の物理演算で決まるよ（最大20秒）。',loading:'残高を読み込み中…',insufficient:'残高が足りないよ。',invalid:'1〜1,000,000で入力してね。',falling:'玉が落下中…',stake:'投入 MTC ',payout:' · 払い戻し MTC ',completed:'完了 ',net:'球 · 収支 ',saved:'保存を確認できないため、残高を再確認中…'}
  };
  function applyLanguage(){const t=L[language];document.documentElement.lang=language;$('backLink').textContent=t.back;$('pageTitle').textContent=t.title;$('pageSub').textContent=t.sub;$('balanceLabel').textContent='YOUR BALANCE';$('note').textContent=t.note;if(pending===0){$('drop').textContent=t.drop;if(completed===0){$('queue').textContent=t.start;$('result').innerHTML='<div class="hint">'+t.ready+'</div>'}}else $('drop').textContent=t.dropping;updateQueue();}
 
@@ -137,49 +137,29 @@ button:disabled{opacity:.55;cursor:wait}
   move(center,top-24);
   return {ball,shine,move};
  }
- function animatePhysics(points,visual){
+ function animatePhysics(visual){
   return new Promise(resolve=>{
-   if(!Array.isArray(points)||points.length<2){resolve();return}
-   const {move}=visual;
-   // Start immediately when the server trajectory arrives; no extra idle pause.
-   const duration=Math.min(4200,Math.max(3600,points.length*4.2));
-   const start=performance.now(),last=points.length-1;
+   const move=visual.move;
+   const pegs=[...$('pegs').querySelectorAll('circle')].map(p=>[+p.getAttribute('cx'),+p.getAttribute('cy')]);
+   const radius=11.5, pegRadius=Math.min(5.5,spacing*.125), minDist=radius+pegRadius;
+   const leftBound=center-(rows+1)*spacing/2-24, rightBound=center+(rows+1)*spacing/2+24;
+   let x=center+(Math.random()-.5)*6, y=top-24, vx=(Math.random()-.5)*16, vy=0;
+   const gravity=1550, restitution=.16, dt=1/240, maxTime=20;
+   let last=performance.now(), acc=0, elapsed=0;
    function frame(now){
-    const progress=Math.min(1,(now-start)/duration);
-    const position=progress*last;
-    const index=Math.min(last-1,Math.floor(position));
-    const t=position-index;
-    const from=points[index],to=points[index+1];
-    move(from[0]+(to[0]-from[0])*t,from[1]+(to[1]-from[1])*t);
-    if(progress<1)requestAnimationFrame(frame);
-    else{move(points[last][0],points[last][1]);resolve()}
-   }
-   requestAnimationFrame(frame);
-  });
- }
- function animate(path,pocket,visual){
-  return new Promise(resolve=>{
-   const {move}=visual;
-   const points=[[center,top-24]];
-   let rights=0;
-   for(let d=1;d<=16;d++){
-    rights+=path[d-1];
-    points.push([center-(d*spacing)/2+rights*spacing,top+(d-1)*rowGap]);
-   }
-   points.push([center+(pocket-8)*spacing,747]);
-   function segment(k){
-    if(k>=points.length-1){resolve();return}
-    const from=points[k],to=points[k+1],start=performance.now();
-    const duration=k===points.length-2?180:105;
-    function frame(now){
-     const t=Math.min(1,(now-start)/duration);
-     const eased=t*t*(3-2*t);
-     move(from[0]+(to[0]-from[0])*eased,from[1]+(to[1]-from[1])*eased);
-     if(t<1)requestAnimationFrame(frame);else segment(k+1);
+    const delta=Math.min(.05,Math.max(0,(now-last)/1000)); last=now; elapsed+=delta; acc+=delta;
+    while(acc>=dt && elapsed<=maxTime){
+     vy+=gravity*dt; x+=vx*dt; y+=vy*dt;
+     if(x<leftBound+radius){x=leftBound+radius;vx=Math.abs(vx)*restitution}
+     else if(x>rightBound-radius){x=rightBound-radius;vx=-Math.abs(vx)*restitution}
+     for(const [px,py] of pegs){const dx=x-px,dy=y-py,d2=dx*dx+dy*dy;if(d2<minDist*minDist){const dist=Math.sqrt(d2)||.000001,nx=dx/dist,ny=dy/dist,overlap=minDist-dist;x+=nx*overlap;y+=ny*overlap;const vn=vx*nx+vy*ny;if(vn<0){const impulse=(1+restitution)*vn;vx-=impulse*nx;vy-=impulse*ny;vx*=.96}}}
+     acc-=dt; if(y>=slotY-8)break;
     }
+    move(x,y);
+    if(y>=slotY-8||elapsed>=maxTime){const leftEdge=center-(rows+1)*spacing/2;const pocket=Math.max(0,Math.min(rows,Math.floor((x-leftEdge)/spacing)));move(x,747);resolve(pocket);return}
     requestAnimationFrame(frame);
    }
-   segment(0);
+   requestAnimationFrame(frame);
   });
  }
  async function refreshBalance(){
@@ -216,54 +196,19 @@ button:disabled{opacity:.55;cursor:wait}
    if(!response.ok)throw new Error(started.message||'プレイできませんでした');
    return {csrf,started};
   })();
-
   const animationDone=(async()=>{
+   const pocket=await animatePhysics(visual);
    const accepted=await startRequest;
-   const {trajectory,pocket,multiplier,payout}=accepted.started;
-   const netChange=payout-stake;
-   await animatePhysics(trajectory,visual);
-   // ポケットに入った瞬間に盤面から消し、払い戻しを画面へ反映。
-   visual.ball.remove();visual.shine.remove();
-   activeBalls.delete(visual);
-   completed++;
-   displayedBalance+=payout;
-   $('balance').textContent='MTC '+displayedBalance.toLocaleString(language==='ja'?'ja-JP':'en-US');
-   updateQueue();
-   const slot=document.querySelectorAll('#slots .slot')[pocket];
-   if(slot){
-    slot.querySelector('rect').setAttribute('stroke','#fff');
-    slot.querySelector('rect').setAttribute('stroke-width','4');
-    setTimeout(()=>{
-     slot.querySelector('rect').removeAttribute('stroke');
-     slot.querySelector('rect').removeAttribute('stroke-width');
-    },700);
-   }
-   const sign=netChange>=0?'+':'';
-   const chip=document.createElement('span');
-   chip.textContent=multiplier+'x ('+sign+Number(netChange).toLocaleString(language==='ja'?'ja-JP':'en-US')+')';
-   $('history').prepend(chip);
-   while($('history').children.length>12)$('history').lastElementChild.remove();
+   const response=await fetch('/api/plinko/settle',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':accepted.csrf},body:JSON.stringify({token:accepted.started.token,pocket})});
+   const settled=await response.json(); if(!response.ok)throw new Error(settled.message||'払い戻しの保存に失敗したよ。');
+   const {multiplier,payout}=settled, netChange=payout-stake;
+   visual.ball.remove();visual.shine.remove();activeBalls.delete(visual);completed++;
+   displayedBalance=Number(settled.balance);$('balance').textContent='MTC '+displayedBalance.toLocaleString(language==='ja'?'ja-JP':'en-US');updateQueue();
+   const slot=document.querySelectorAll('#slots .slot')[pocket];if(slot){slot.querySelector('rect').setAttribute('stroke','#fff');slot.querySelector('rect').setAttribute('stroke-width','4');setTimeout(()=>{slot.querySelector('rect').removeAttribute('stroke');slot.querySelector('rect').removeAttribute('stroke-width')},700)}
+   const sign=netChange>=0?'+':'';const chip=document.createElement('span');chip.textContent=multiplier+'x ('+sign+Number(netChange).toLocaleString(language==='ja'?'ja-JP':'en-US')+')';$('history').prepend(chip);while($('history').children.length>12)$('history').lastElementChild.remove();
    $('result').innerHTML='<div class="mult">'+multiplier+'x</div><div>'+L[language].stake+stake.toLocaleString(language==='ja'?'ja-JP':'en-US')+L[language].payout+payout.toLocaleString(language==='ja'?'ja-JP':'en-US')+'</div><div class="hint">'+L[language].completed+completed+L[language].net+sign+Number(netChange).toLocaleString(language==='ja'?'ja-JP':'en-US')+'</div>';
   })();
-  try{
-   // サーバー側の2D物理軌道を再生してから一度だけ精算する。
-   await animationDone.then(async()=>{
-    const accepted=await startRequest;
-    let settled=false,lastError=null;
-    for(let attempt=0;attempt<3&&!settled;attempt++){
-     try{
-      const response=await fetch('/api/plinko/settle',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':accepted.csrf},body:JSON.stringify({token:accepted.started.token})});
-      if(response.ok||response.status===409){settled=true;break}
-      const body=await response.json().catch(()=>({}));
-      lastError=new Error(body.message||'払い戻しの保存に失敗したよ。');
-     }catch(error){lastError=error}
-     if(attempt<2)await new Promise(resolve=>setTimeout(resolve,150*(attempt+1)));
-    }
-    if(!settled){
-     $('result').innerHTML+='<div class="hint">'+L[language].saved+'</div>';
-     throw (lastError||new Error('払い戻しの保存に失敗したよ。'));
-    }
-   });
+  try{await animationDone;
   }catch(e){
    await animationDone.catch(()=>{});
    // 受付前に失敗した場合は仮表示をサーバー残高へ戻す。

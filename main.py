@@ -6672,6 +6672,255 @@ def web_treasure_hunt_page():
     return send_from_directory(str(WEB_DIR), "th.html")
 
 
+def web_excavation_new_state(currency):
+    blocks = []
+    chest_specs = [
+        ("red", "🟥", 0, 0, 3, 3, 5, 1000),
+        ("yellow", "🟨", 4, 0, 2, 2, 3, 500),
+        ("blue", "🟦", 0, 4, 2, 2, 2, 500),
+    ]
+    occupied = set()
+    for kind, icon, x, y, w, h, hp, reward in chest_specs:
+        blocks.append({
+            "id": kind, "type": kind, "icon": icon, "x": x, "y": y,
+            "w": w, "h": h, "hp": hp, "max_hp": hp,
+            "alive": True, "reward": reward
+        })
+        for yy in range(y, y + h):
+            for xx in range(x, x + w):
+                occupied.add((xx, yy))
+    for yy in range(7):
+        for xx in range(7):
+            if (xx, yy) not in occupied:
+                blocks.append({
+                    "id": "rock-%s-%s" % (xx, yy), "type": "rock",
+                    "icon": "🪨", "x": xx, "y": yy, "w": 1, "h": 1,
+                    "hp": 1, "max_hp": 1, "alive": True, "reward": 0
+                })
+    return {
+        "currency": currency, "spins": 0, "opened": [], "jpc": False,
+        "blocks": blocks
+    }
+
+
+def web_excavation_ensure_tables(cursor, uid, currency):
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS web_excavation_games (
+            user_id TEXT NOT NULL,
+            currency TEXT NOT NULL,
+            state JSONB NOT NULL,
+            updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            PRIMARY KEY (user_id, currency)
+        )
+    """)
+    if currency == "OWO":
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS web_owo_balances (
+                user_id TEXT PRIMARY KEY,
+                balance BIGINT NOT NULL DEFAULT 0,
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+            )
+        """)
+        cursor.execute(
+            "INSERT INTO web_owo_balances (user_id, balance) VALUES (%s, 0) ON CONFLICT (user_id) DO NOTHING",
+            (uid,)
+        )
+    else:
+        _ensure_json_table(cursor)
+        cursor.execute("""
+            INSERT INTO bot_json_data (data_key, payload, updated_at)
+            VALUES (%s, jsonb_build_object(%s, 0), NOW())
+            ON CONFLICT (data_key) DO NOTHING
+        """, (str(BALANCES_FILE), uid))
+
+
+def web_excavation_get_balance(cursor, uid, currency):
+    if currency == "OWO":
+        cursor.execute("SELECT balance FROM web_owo_balances WHERE user_id=%s FOR UPDATE", (uid,))
+    else:
+        cursor.execute(
+            "SELECT payload ->> %s FROM bot_json_data WHERE data_key=%s FOR UPDATE",
+            (uid, str(BALANCES_FILE))
+        )
+    row = cursor.fetchone()
+    return int(row[0]) if row and row[0] is not None else 0
+
+
+def web_excavation_set_balance(cursor, uid, value, currency):
+    if currency == "OWO":
+        cursor.execute(
+            "UPDATE web_owo_balances SET balance=%s, updated_at=NOW() WHERE user_id=%s",
+            (int(value), uid)
+        )
+    else:
+        cursor.execute("""
+            UPDATE bot_json_data
+            SET payload=jsonb_set(COALESCE(payload, '{}'::jsonb), ARRAY[%s]::text[], to_jsonb(%s::bigint), true),
+                updated_at=NOW()
+            WHERE data_key=%s
+        """, (uid, int(value), str(BALANCES_FILE)))
+
+
+def web_excavation_find_matches(reels):
+    matches = []
+    attacks = []
+    for row_index, row in enumerate(reels):
+        col = 0
+        while col < len(row):
+            end = col + 1
+            while end < len(row) and row[end] == row[col]:
+                end += 1
+            if end - col >= 3:
+                for hit_col in range(col, end):
+                    matches.append({"row": row_index, "col": hit_col})
+                attacks.append({"row": row_index, "col": col, "symbol": row[col]})
+            col = end
+    return matches, attacks
+
+
+@app.route("/api/excavation/state")
+def web_excavation_state_api():
+    user = session.get("user")
+    if not isinstance(user, dict) or not user.get("id"):
+        return jsonify({"error": "login_required", "message": "Discordログインが必要です。"}), 401
+    currency = str(request.args.get("currency", "$")).upper()
+    if currency not in ("$", "OWO"):
+        currency = "$"
+    uid = str(user["id"])
+    try:
+        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+            with connection.cursor() as cursor:
+                web_excavation_ensure_tables(cursor, uid, currency)
+                cursor.execute(
+                    "INSERT INTO web_excavation_games (user_id, currency, state) VALUES (%s, %s, %s::jsonb) ON CONFLICT (user_id, currency) DO NOTHING",
+                    (uid, currency, json.dumps(web_excavation_new_state(currency), ensure_ascii=False))
+                )
+                cursor.execute(
+                    "SELECT state FROM web_excavation_games WHERE user_id=%s AND currency=%s",
+                    (uid, currency)
+                )
+                state = cursor.fetchone()[0]
+                balance = web_excavation_get_balance(cursor, uid, currency)
+        return jsonify({"ok": True, "state": state, "balance": balance})
+    except Exception:
+        app.logger.exception("Excavation state API failed")
+        return jsonify({"error": "excavation_unavailable", "message": "発掘データを読み込めませんでした。"}), 503
+
+
+@app.route("/api/excavation/spin", methods=["POST"])
+def web_excavation_spin_api():
+    user = session.get("user")
+    if not isinstance(user, dict) or not user.get("id"):
+        return jsonify({"error": "login_required", "message": "Discordログインが必要です。"}), 401
+    if not web_th_csrf_ok():
+        return jsonify({"error": "csrf_failed", "message": "ページを再読み込みしてください。"}), 403
+    data = request.get_json(silent=True) or {}
+    currency = str(data.get("currency", "$")).upper()
+    bet = data.get("bet")
+    if currency not in ("$", "OWO"):
+        return jsonify({"error": "invalid_currency"}), 400
+    if isinstance(bet, bool) or bet != 250:
+        return jsonify({"error": "invalid_bet", "message": "BETは250固定です。"}), 400
+    uid = str(user["id"])
+    symbols = ["⛏️", "💎", "🪙", "🏺", "🦴", "🔮"]
+    reels = [[random.choice(symbols) for _ in range(7)] for _ in range(3)]
+    matches, attack_specs = web_excavation_find_matches(reels)
+    try:
+        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+            with connection.cursor() as cursor:
+                web_excavation_ensure_tables(cursor, uid, currency)
+                cursor.execute(
+                    "INSERT INTO web_excavation_games (user_id, currency, state) VALUES (%s, %s, %s::jsonb) ON CONFLICT (user_id, currency) DO NOTHING",
+                    (uid, currency, json.dumps(web_excavation_new_state(currency), ensure_ascii=False))
+                )
+                cursor.execute(
+                    "SELECT state FROM web_excavation_games WHERE user_id=%s AND currency=%s FOR UPDATE",
+                    (uid, currency)
+                )
+                state = cursor.fetchone()[0]
+                if state.get("jpc"):
+                    return jsonify({"error": "jpc_complete", "message": "JPC達成済みです。RESET FIELDを押してください。"}), 409
+                before = web_excavation_get_balance(cursor, uid, currency)
+                if before < 250:
+                    return jsonify({"error": "insufficient_balance", "message": "残高が足りません。必要スコア：250"}), 400
+                after = before - 250
+                state["spins"] = int(state.get("spins", 0)) + 1
+                attack_results = []
+                for attack in attack_specs:
+                    col = int(attack["col"])
+                    candidates = [
+                        block for block in state["blocks"]
+                        if block.get("alive")
+                        and int(block["x"]) <= col < int(block["x"]) + int(block["w"])
+                    ]
+                    if not candidates:
+                        continue
+                    target = min(candidates, key=lambda block: (int(block["y"]), block["id"]))
+                    target["hp"] = max(0, int(target["hp"]) - 1)
+                    reward = 0
+                    destroyed = target["hp"] == 0
+                    if destroyed:
+                        target["alive"] = False
+                        if target["type"] in ("red", "yellow", "blue"):
+                            reward = int(target.get("reward", 0))
+                            after += reward
+                            if target["type"] not in state["opened"]:
+                                state["opened"].append(target["type"])
+                    attack_results.append({
+                        "row": attack["row"], "col": col, "target": target["id"],
+                        "destroyed": destroyed, "reward": reward
+                    })
+                state["jpc"] = all(kind in state["opened"] for kind in ("red", "yellow", "blue"))
+                web_excavation_set_balance(cursor, uid, after, currency)
+                cursor.execute(
+                    "UPDATE web_excavation_games SET state=%s::jsonb, updated_at=NOW() WHERE user_id=%s AND currency=%s",
+                    (json.dumps(state, ensure_ascii=False), uid, currency)
+                )
+        change = after - before
+        schedule_web_coin_log(
+            user, "EXCAVATION", "DIG / SPIN", change, before, after,
+            "BET 250 / %s matches / %s attacks" % (len(matches), len(attack_results)),
+            payout=max(0, change)
+        )
+        return jsonify({
+            "ok": True, "state": state, "balance": after, "reels": reels,
+            "matches": matches, "attacks": attack_results
+        })
+    except Exception:
+        app.logger.exception("Excavation spin API failed")
+        return jsonify({"error": "excavation_spin_failed", "message": "スピン処理に失敗しました。"}), 503
+
+
+@app.route("/api/excavation/reset", methods=["POST"])
+def web_excavation_reset_api():
+    user = session.get("user")
+    if not isinstance(user, dict) or not user.get("id"):
+        return jsonify({"error": "login_required", "message": "Discordログインが必要です。"}), 401
+    if not web_th_csrf_ok():
+        return jsonify({"error": "csrf_failed", "message": "ページを再読み込みしてください。"}), 403
+    data = request.get_json(silent=True) or {}
+    currency = str(data.get("currency", "$")).upper()
+    if currency not in ("$", "OWO"):
+        return jsonify({"error": "invalid_currency"}), 400
+    uid = str(user["id"])
+    try:
+        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+            with connection.cursor() as cursor:
+                web_excavation_ensure_tables(cursor, uid, currency)
+                state = web_excavation_new_state(currency)
+                cursor.execute("""
+                    INSERT INTO web_excavation_games (user_id, currency, state, updated_at)
+                    VALUES (%s, %s, %s::jsonb, NOW())
+                    ON CONFLICT (user_id, currency) DO UPDATE
+                    SET state=EXCLUDED.state, updated_at=NOW()
+                """, (uid, currency, json.dumps(state, ensure_ascii=False)))
+                balance = web_excavation_get_balance(cursor, uid, currency)
+        return jsonify({"ok": True, "state": state, "balance": balance})
+    except Exception:
+        app.logger.exception("Excavation reset API failed")
+        return jsonify({"error": "excavation_reset_failed", "message": "発掘フィールドをリセットできませんでした。"}), 503
+
+
 @app.route("/excavation")
 def web_excavation_page():
     return send_from_directory(str(WEB_DIR), "excavation.html")

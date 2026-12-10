@@ -2375,7 +2375,7 @@ let chipSvgSerial=0;
 function chipSVG(cls="chip-icon",value=""){
  const label=String(value??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
  const id="mbotChip"+(++chipSvgSerial),color="var(--chip-color,currentColor)";
- const svg='<svg class="mbot-chip-svg" viewBox="0 0 1000 1000" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs>'+
+ const svg='<svg class="'+cls+' mbot-chip-svg" style="display:block;width:100%;height:100%;overflow:visible" viewBox="0 0 1000 1000" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs>'+
  '<filter id="'+id+'shadow" x="-25%" y="-25%" width="150%" height="150%"><feDropShadow dx="0" dy="16" stdDeviation="16" flood-color="#02140b" flood-opacity=".65"/><feDropShadow dx="0" dy="4" stdDeviation="5" flood-color="#02140b" flood-opacity=".45"/></filter>'+
  '<radialGradient id="'+id+'body" cx="46%" cy="42%" r="58%"><stop offset="0%" stop-color="'+color+'" stop-opacity=".28"/><stop offset="68%" stop-color="'+color+'"/><stop offset="92%" stop-color="'+color+'" stop-opacity=".72"/><stop offset="100%" stop-color="#101010"/></radialGradient>'+
  '<linearGradient id="'+id+'rim" x1="15%" y1="10%" x2="85%" y2="90%"><stop offset="0%" stop-color="#fff" stop-opacity=".65"/><stop offset="45%" stop-color="#fff" stop-opacity=".12"/><stop offset="55%" stop-color="#000" stop-opacity=".18"/><stop offset="100%" stop-color="#000" stop-opacity=".55"/></linearGradient>'+
@@ -2389,7 +2389,7 @@ function chipSVG(cls="chip-icon",value=""){
  '<circle cx="500" cy="500" r="303" fill="none" stroke="#fff" stroke-width="46"/><circle cx="500" cy="500" r="326" fill="none" stroke="#000" stroke-opacity=".16" stroke-width="2.5"/><circle cx="500" cy="500" r="280" fill="none" stroke="#000" stroke-opacity=".18" stroke-width="2.5"/>'+
  '<circle cx="500" cy="500" r="258" fill="none" stroke="'+color+'" stroke-width="42"/><circle cx="500" cy="500" r="279" fill="none" stroke="#000" stroke-opacity=".16" stroke-width="2.5"/><circle cx="500" cy="500" r="237" fill="none" stroke="#000" stroke-opacity=".18" stroke-width="2.5"/>'+
  '<circle cx="500" cy="500" r="236" fill="url(#'+id+'well)"/><text x="500" y="506" fill="#fff" filter="url(#'+id+'text)" font-family="Arial Black,Impact,sans-serif" font-size="'+(label.length>=4?190:238)+'" font-weight="900" text-anchor="middle" dominant-baseline="central" letter-spacing="-6">'+label+'</text></g></svg>';
- return '<span class="'+cls+' chip-3d-slot" data-chip-label="'+label+'" role="img" aria-label="'+label+' chip">'+svg+'</span>';
+ return svg;
 }
 
 let roomPollHandle=null,roomJoined=false,roomQueued=false,lastSharedSignature="",roomPhase="waiting",lastRoomRoundId=null;
@@ -3567,4 +3567,16 @@ body.bj-3d-test .chip-3d-slot{background:transparent!important;box-shadow:none!i
 body.bj-3d-test .chip-3d-slot::before,body.bj-3d-test .chip-3d-slot::after{content:none!important;display:none!important}
 body.bj-3d-test .chip-3d-slot .mbot-chip-svg{display:block!important;width:100%!important;height:100%!important}
 body.bj-3d-test .selected-chip-side{background:transparent!important;border:0!important}
+</style><style id="mbot-chip-svg-root-render-v2">
+body.bj-3d-test svg.mbot-chip-svg{
+ display:block!important;visibility:visible!important;opacity:1!important;
+ width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;
+ min-width:0!important;min-height:0!important;overflow:visible!important;flex:0 0 auto!important;
+}
+body.bj-3d-test #selectedChipGraphic{display:flex!important;align-items:center!important;justify-content:center!important;visibility:visible!important;opacity:1!important}
+body.bj-3d-test #selectedChipGraphic>svg.mbot-chip-svg{width:52px!important;height:52px!important}
+body.bj-3d-test .selected-chip-side{display:block!important;visibility:visible!important;opacity:1!important}
+body.bj-3d-test .selected-chip-side>svg.mbot-chip-svg{width:100%!important;height:100%!important}
+body.bj-3d-test .chip-choice>svg.mbot-chip-svg{width:100%!important;height:100%!important}
+body.bj-3d-test .bet-chip-layer>svg.mbot-chip-svg{width:100%!important;height:100%!important}
 </style></body></html>

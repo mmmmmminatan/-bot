@@ -374,7 +374,7 @@ button{border:2px solid #f4d17b;border-radius:7px;background:linear-gradient(180
 <div class="field"><label>WON</label><strong id="won">0</strong></div>
 <div class="field"><label for="bet">BET</label><input id="bet" type="number" value="250" readonly aria-label="BET固定 250"></div>
 </div>
-<button class="spin" id="spin">⛏️  SPIN</button>
+<div style="display:flex;gap:10px;flex-wrap:wrap"><button class="spin" id="spin" style="flex:1">⛏️  SPIN</button><button id="restoreRocks" type="button" style="flex:0 0 auto;padding:0 16px;border:1px solid #c98b35;border-radius:12px;background:#302317;color:#ffd58b;font-weight:800">🪨 岩を復活</button></div>
 <p class="note">リールにツルハシが出ると、その列へ落下して岩盤を攻撃。複数出現した場合はパワーが加算されます。</p>
 </section>
 <div style="text-align:center;color:#766c5d;font-size:9px;letter-spacing:.12em;margin-top:16px">VIRTUAL GAME SCORE ONLY · NO CASH VALUE</div>
@@ -673,6 +673,17 @@ async function load(){
 $("currency").value=currency;
 $("currency").addEventListener("change",async()=>{
  if(busy)return;currency=$("currency").value;localStorage.setItem("mbot-default-currency",currency);$("spin").disabled=true;await load();$("spin").disabled=false;
+});
+$("restoreRocks").addEventListener("click",async()=>{
+ if(busy)return;
+ if(!confirm("現在の発掘盤をリセットして、岩245マスと宝箱を初期状態に戻しますか？"))return;
+ busy=true;$("spin").disabled=true;$("restoreRocks").disabled=true;$("status").textContent="岩盤を復元中…";
+ try{
+  const d=await api("/api/excavation/reset",{currency});
+  balance=d.balance;state=d.state;lastWon=0;update();
+  $("status").textContent="岩245マスと宝箱を初期状態に戻したよ。";
+ }catch(e){$("status").textContent=e.message;}
+ finally{busy=false;$("spin").disabled=false;$("restoreRocks").disabled=false;}
 });
 $("spin").addEventListener("click",async()=>{
  if(busy||!state)return;

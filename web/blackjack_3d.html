@@ -2438,7 +2438,7 @@ function paintRoom(room){
   const betValue=Number(p&&p.bet||0);
   if(betEl){
    betEl.hidden=!(p&&p.has_bet&&betValue>0);
-   betEl.innerHTML=p&&p.has_bet&&betValue>0?'<span class="bj-seat-chip">'+chipSVG("bj-seat-chip-svg",formatBetChip(betValue))+'<b>'+formatBetChip(betValue)+'</b></span><small>'+((p.currency||"$")==="OWO"?"OWO":"MTC")+' BET</small>':"";
+   betEl.innerHTML=p&&p.has_bet&&betValue>0?'<span class="bj-seat-chip">'+chipSVG("bj-seat-chip-svg",formatBetChip(betValue))</span><small>'+((p.currency||"$")==="OWO"?"OWO":"MTC")+' BET</small>':"";
   }
   if(p&&p.has_bet)el.dataset.player=(p.name||"PLAYER")+" · BET "+Number(p.bet).toLocaleString("ja-JP");
  }
@@ -2504,7 +2504,7 @@ function initChips(){
  const vals=[5,10,25,50,100,250,500,1000];
  const colors=["#e52b35","#f26a21","#a72ce8","#19a94b","#343a40","#287be8","#dc278f","#ed941c"];
  const label=v=>formatBetChip(v);
- $("chipPickerPanel").insertAdjacentHTML("beforeend",vals.map((v,i)=>'<button type="button" class="chip-choice" data-value="'+v+'" style="--chip-color:'+colors[i]+'">'+chipSVG("chip-icon",label(selectedChip))+'<span>'+label(v)+'</span></button>').join("")+'<div class="picker-selected"><span>選択中</span><strong id="pickerSelectedValue">10</strong></div>');
+ $("chipPickerPanel").insertAdjacentHTML("beforeend",vals.map((v,i)=>'<button type="button" class="chip-choice" data-value="'+v+'" style="--chip-color:'+colors[i]+'">'+chipSVG("chip-icon",label(v))</button>').join("")+'<div class="picker-selected"><span>選択中</span><strong id="pickerSelectedValue">10</strong></div>');
  document.querySelectorAll(".chip-choice").forEach(b=>b.addEventListener("click",e=>{
   e.preventDefault();e.stopPropagation();selectedChip=Number(b.dataset.value);playChipReturnSound();
   document.querySelectorAll(".chip-choice").forEach(x=>x.classList.toggle("selected",x===b));

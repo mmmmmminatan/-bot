@@ -23,3 +23,23 @@
 .mbot-scale-setting{display:grid;grid-template-columns:1fr minmax(110px,140px);align-items:center;gap:12px;margin-top:16px;font-size:14px;font-weight:800}.mbot-scale-setting select{width:100%;padding:11px;border:1px solid #393440;border-radius:11px;background:#24212a;color:#f7f5fa;font-weight:800}
 
 .mbot-settings-dialog>label{display:grid;grid-template-columns:1fr minmax(110px,140px);align-items:center;gap:12px;margin-top:16px;font-size:14px;font-weight:800}.mbot-settings-dialog select{width:100%;padding:11px;border:1px solid #393440;border-radius:11px;background:#24212a;color:#f7f5fa;font-weight:800}
+
+/* Header actions: compact Balance selector and More menu */
+#mbot-global-header .mbot-actions{gap:8px}
+#mbot-global-header #mbotMore{order:4}
+#mbot-global-header #mbotWallet{order:2}
+#mbot-global-header #mbotLogout{order:5}
+#mbot-global-header #mbotBack{order:3}
+#mbot-global-header .mbot-balance-pill{display:flex;align-items:center;justify-content:center;gap:12px;min-width:148px;height:58px;padding:8px 18px!important;border:0!important;border-radius:999px!important;background:#252525!important;color:#fff!important;font-size:23px!important}
+#mbot-global-header .mbot-balance-pill strong{font-size:24px;font-weight:850;line-height:1}
+#mbot-global-header .mbot-caret{font-size:15px;color:#aaa;margin-left:8px}
+#mbot-global-header .mbot-currency-mark{width:42px;height:42px;flex:0 0 42px;display:flex;align-items:center;justify-content:center;border-radius:50%;background:#ff4d16;color:#ffe52c;font-size:29px;font-weight:900;line-height:1}
+#mbot-global-header .mbot-currency-mark.is-owo{width:46px;height:34px;flex-basis:46px;border-radius:5px;background:linear-gradient(90deg,#79d9e9 0 28%,#c7dce0 28% 56%,#70d2e5 56% 100%);color:#176c80;font-size:11px;letter-spacing:1px;writing-mode:vertical-rl;transform:none}
+.mbot-more-dialog{width:min(420px,calc(100% - 28px));border:1px solid #393440;border-radius:20px;background:#19171e;color:#f7f5fa;padding:20px;font-family:inherit}
+.mbot-more-dialog::backdrop{background:#000b;backdrop-filter:blur(4px)}
+.mbot-more-item{width:100%;display:flex;align-items:center;gap:14px;padding:17px 14px;margin-top:10px;border:1px solid #393440;border-radius:14px;background:#24212a;color:#fff;font-size:17px;font-weight:800;text-align:left}
+.mbot-more-item b{margin-left:auto;color:#aaa;font-size:24px}
+.mbot-wallet-dialog .mbot-currency-choices button{display:flex;align-items:center;justify-content:center;gap:10px}
+.mbot-yen-mark{width:30px;height:30px;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;background:#ff4d16;color:#ffe52c;font-size:22px}
+.mbot-owo-card{width:44px;height:32px;display:inline-flex;align-items:center;justify-content:center;border-radius:4px;background:linear-gradient(90deg,#79d9e9 0 28%,#c7dce0 28% 56%,#70d2e5 56% 100%);color:#176c80;font-size:10px;writing-mode:vertical-rl;letter-spacing:1px}
+@media(max-width:600px){#mbot-global-header{gap:4px}#mbot-global-header .mbot-actions{gap:4px}#mbot-global-header .mbot-balance-pill{min-width:90px;height:42px;gap:6px;padding:5px 9px!important;font-size:16px!important}#mbot-global-header .mbot-balance-pill strong{font-size:17px}#mbot-global-header .mbot-currency-mark{width:30px;height:30px;flex-basis:30px;font-size:21px}#mbot-global-header .mbot-currency-mark.is-owo{width:34px;height:25px;flex-basis:34px;font-size:8px}#mbot-global-header .mbot-caret{font-size:10px;margin-left:2px}#mbot-global-header #mbotMore{padding:8px 7px;font-size:10px}#mbot-global-header #mbotLogout{padding:8px 7px;font-size:10px}}

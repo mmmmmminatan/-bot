@@ -9230,6 +9230,292 @@ def web_game_icons_script():
     return send_from_directory(str(WEB_DIR), "game_icons.js", mimetype="application/javascript")
 
 
+def excavation_read_balance(cursor, user_id, currency, lock=False):
+    if currency == "OWO":
+        cursor.execute(
+            "INSERT INTO web_owo_balances(user_id,balance) VALUES(%s,0) ON CONFLICT(user_id) DO NOTHING",
+            (user_id,))
+        cursor.execute("SELECT balance FROM web_owo_balances WHERE user_id=%s" +
+                       (" FOR UPDATE" if lock else ""), (user_id,))
+        row = cursor.fetchone()
+        return int(row[0] or 0)
+    cursor.execute(
+        "INSERT INTO bot_json_data(data_key,payload) VALUES(%s,'{}'::jsonb) ON CONFLICT(data_key) DO NOTHING",
+        (BALANCE_DATA_KEY,))
+    cursor.execute(
+        "SELECT COALESCE((payload ->> %s)::bigint,0) FROM bot_json_data WHERE data_key=%s" +
+        (" FOR UPDATE" if lock else ""), (user_id, BALANCE_DATA_KEY))
+    return int(cursor.fetchone()[0] or 0)
+
+def excavation_write_balance(cursor, user_id, currency, balance):
+    if currency == "OWO":
+        cursor.execute("UPDATE web_owo_balances SET balance=%s WHERE user_id=%s",
+                       (int(balance), user_id))
+    else:
+        cursor.execute("""
+            UPDATE bot_json_data
+            SET payload=jsonb_set(COALESCE(payload,'{}'::jsonb),
+                ARRAY[%s],to_jsonb(%s::bigint),TRUE)
+            WHERE data_key=%s
+        """, (user_id, int(balance), BALANCE_DATA_KEY))
+
+def record_web_game_activity(cursor, user, game, currency, bet, win_amount, net_result):
+    cursor.execute("CREATE TABLE IF NOT EXISTS web_game_activity (activity_id BIGSERIAL PRIMARY KEY,user_id TEXT NOT NULL,display_name TEXT NOT NULL,game_name TEXT NOT NULL,currency TEXT NOT NULL,bet BIGINT NOT NULL DEFAULT 0,win_amount BIGINT NOT NULL DEFAULT 0,net_result BIGINT NOT NULL DEFAULT 0,created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())")
+    cursor.execute("INSERT INTO web_game_activity (user_id,display_name,game_name,currency,bet,win_amount,net_result) VALUES (%s,%s,%s,%s,%s,%s,%s)", (str(user.get('id') or ''),str(user.get('display_name') or user.get('username') or 'Player')[:80],game,currency,max(0,int(bet)),max(0,int(win_amount)),int(net_result)))
+    cursor.execute("NOTIFY mbot_win_feed, 'new'")
+
+@app.get("/mine")
+@app.get("/mine.html")
+def mine_page():
+    return send_from_directory(str(WEB_DIR), "mine.html")
+
+
+def mine_ensure_table(cursor):
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS web_mine_rounds (
+            round_id BIGSERIAL PRIMARY KEY,
+            user_id TEXT NOT NULL,
+            currency TEXT NOT NULL,
+            board_size INTEGER NOT NULL,
+            bomb_count INTEGER NOT NULL,
+            bet BIGINT NOT NULL,
+            bomb_positions JSONB NOT NULL,
+            revealed_positions JSONB NOT NULL DEFAULT '[]'::jsonb,
+            status TEXT NOT NULL DEFAULT 'active',
+            payout BIGINT NOT NULL DEFAULT 0,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            finished_at TIMESTAMPTZ
+        )
+    """)
+    cursor.execute("""
+        CREATE UNIQUE INDEX IF NOT EXISTS web_mine_one_active_round
+        ON web_mine_rounds(user_id, currency) WHERE status='active'
+    """)
+
+
+def mine_round_payload(row):
+    if not row:
+        return None
+    round_id, size, bombs, bet, bomb_positions, revealed, status, payout = row
+    if isinstance(bomb_positions, str):
+        bomb_positions = json.loads(bomb_positions)
+    if isinstance(revealed, str):
+        revealed = json.loads(revealed)
+    safe_count = len(revealed or [])
+    total = int(size) * int(size)
+    if safe_count:
+        probability = 1.0
+        for step in range(safe_count):
+            probability *= (total - int(bombs) - step) / (total - step)
+        multiplier = 0.97 / probability if probability > 0 else 0
+    else:
+        multiplier = 1.0
+    return {
+        "round_id": int(round_id), "size": int(size), "bomb_count": int(bombs),
+        "bet": int(bet), "revealed": [int(x) for x in (revealed or [])],
+        "status": status, "payout": int(payout or 0),
+        "multiplier": float(multiplier),
+        "estimated": int(int(bet) * multiplier) if safe_count else 0,
+        "bombs": [int(x) for x in bomb_positions] if status != "active" else []
+    }
+
+
+@app.get("/api/mine/state")
+def api_mine_state():
+    user = session.get("user")
+    if not user:
+        return jsonify({"error": "login_required"}), 401
+    currency = request.args.get("currency", "$")
+    if currency not in ("$", "OWO"):
+        return jsonify({"error": "invalid_currency"}), 400
+    try:
+        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+            with connection.cursor() as cursor:
+                mine_ensure_table(cursor)
+                balance = excavation_read_balance(cursor, str(user["id"]), currency)
+                cursor.execute("""
+                    SELECT round_id,board_size,bomb_count,bet,bomb_positions,revealed_positions,status,payout
+                    FROM web_mine_rounds WHERE user_id=%s AND currency=%s AND status='active'
+                    ORDER BY round_id DESC LIMIT 1
+                """, (str(user["id"]), currency))
+                game = mine_round_payload(cursor.fetchone())
+            connection.commit()
+        return jsonify({"balance": balance, "currency": currency, "game": game})
+    except Exception:
+        app.logger.exception("Mine state failed")
+        return jsonify({"error": "state_unavailable"}), 503
+
+
+@app.post("/api/mine/start")
+def api_mine_start():
+    user = session.get("user")
+    if not user:
+        return jsonify({"error": "login_required"}), 401
+    data = request.get_json(silent=True) or {}
+    currency = data.get("currency")
+    try:
+        size, bombs, bet = int(data.get("size")), int(data.get("bombs")), int(data.get("bet"))
+    except (TypeError, ValueError):
+        return jsonify({"error": "invalid_request"}), 400
+    total = size * size
+    if currency not in ("$", "OWO") or size not in (3, 4, 5) or bombs < 1 or bombs >= total or bet < 1 or bet > 1000000:
+        return jsonify({"error": "invalid_request", "message": "盤面・爆弾数・BETを確認してね。"}), 400
+    user_id = str(user["id"])
+    bomb_positions = secrets.SystemRandom().sample(range(total), bombs)
+    try:
+        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+            with connection.cursor() as cursor:
+                mine_ensure_table(cursor)
+                balance = excavation_read_balance(cursor, user_id, currency, lock=True)
+                if balance < bet:
+                    connection.rollback()
+                    return jsonify({"error": "insufficient_balance", "message": "残高が足りません。"}), 400
+                excavation_write_balance(cursor, user_id, currency, balance - bet)
+                cursor.execute("""
+                    INSERT INTO web_mine_rounds(user_id,currency,board_size,bomb_count,bet,bomb_positions)
+                    VALUES(%s,%s,%s,%s,%s,%s::jsonb)
+                    RETURNING round_id,board_size,bomb_count,bet,bomb_positions,revealed_positions,status,payout
+                """, (user_id, currency, size, bombs, bet, json.dumps(bomb_positions)))
+                game = mine_round_payload(cursor.fetchone())
+                balance -= bet
+            connection.commit()
+        return jsonify({"ok": True, "balance": balance, "game": game})
+    except psycopg2.errors.UniqueViolation:
+        app.logger.info("Mine start blocked by active round")
+        return jsonify({"error": "active_round", "message": "進行中のMINEゲームがあります。続きからプレイしてね。"}), 409
+    except Exception:
+        app.logger.exception("Mine start failed")
+        return jsonify({"error": "start_failed", "message": "開始に失敗しました。残高を確認してね。"}), 503
+
+
+@app.post("/api/mine/reveal")
+def api_mine_reveal():
+    user = session.get("user")
+    if not user:
+        return jsonify({"error": "login_required"}), 401
+    data = request.get_json(silent=True) or {}
+    try:
+        round_id, index = int(data.get("round_id")), int(data.get("index"))
+    except (TypeError, ValueError):
+        return jsonify({"error": "invalid_request"}), 400
+    try:
+        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+            with connection.cursor() as cursor:
+                mine_ensure_table(cursor)
+                cursor.execute("""
+                    SELECT round_id,board_size,bomb_count,bet,bomb_positions,revealed_positions,status,payout
+                    FROM web_mine_rounds WHERE round_id=%s AND user_id=%s FOR UPDATE
+                """, (round_id, str(user["id"])))
+                row = cursor.fetchone()
+                if not row or row[6] != "active":
+                    connection.rollback()
+                    return jsonify({"error": "round_not_active", "message": "進行中のゲームがありません。"}), 409
+                game = mine_round_payload(row)
+                if index < 0 or index >= game["size"] ** 2:
+                    connection.rollback()
+                    return jsonify({"error": "invalid_index"}), 400
+                if index in game["revealed"]:
+                    connection.rollback()
+                    return jsonify({"error": "already_revealed", "message": "そのマスは開いています。"}), 409
+                bombs = [int(x) for x in (json.loads(row[4]) if isinstance(row[4], str) else row[4])]
+                revealed = list(game["revealed"])
+                # Resolve currency from the stored round, never from client input.
+                cursor.execute("SELECT currency FROM web_mine_rounds WHERE round_id=%s", (round_id,))
+                currency = cursor.fetchone()[0]
+                balance = excavation_read_balance(cursor, str(user["id"]), currency, lock=True)
+                if index in bombs:
+                    cursor.execute("UPDATE web_mine_rounds SET status='lost',finished_at=NOW() WHERE round_id=%s", (round_id,))
+                    record_web_game_activity(cursor, user, "MINE", currency, game["bet"], 0, -game["bet"])
+                    game["status"] = "lost"
+                    game["bombs"] = bombs
+                    bomb = True
+                else:
+                    revealed.append(index)
+                    status = "won" if len(revealed) == game["size"] ** 2 - game["bomb_count"] else "active"
+                    cursor.execute("""
+                        UPDATE web_mine_rounds SET revealed_positions=%s::jsonb,status=%s,
+                            finished_at=CASE WHEN %s='won' THEN NOW() ELSE NULL END
+                        WHERE round_id=%s
+                    """, (json.dumps(revealed), status, status, round_id))
+                    game["revealed"] = revealed
+                    game["status"] = status
+                    bomb = False
+                    if status == "won":
+                        probability = 1.0
+                        total = game["size"] ** 2
+                        for step in range(len(revealed)):
+                            probability *= (total-game["bomb_count"]-step)/(total-step)
+                        payout = int(game["bet"] * 0.97 / probability)
+                        excavation_write_balance(cursor, str(user["id"]), currency, balance + payout)
+                        balance += payout
+                        cursor.execute("UPDATE web_mine_rounds SET payout=%s WHERE round_id=%s", (payout, round_id))
+                        record_web_game_activity(cursor, user, "MINE", currency, game["bet"], payout, payout-game["bet"])
+                        game["payout"] = payout
+                if not bomb and game["status"] == "active":
+                    probability = 1.0
+                    total = game["size"] ** 2
+                    for step in range(len(revealed)):
+                        probability *= (total-game["bomb_count"]-step)/(total-step)
+                    game["multiplier"] = 0.97 / probability
+                    game["estimated"] = int(game["bet"] * game["multiplier"])
+                elif game["status"] == "won":
+                    game["multiplier"] = game["payout"] / game["bet"] if game["bet"] else 0
+                    game["estimated"] = game["payout"]
+                else:
+                    game["multiplier"] = 0
+                    game["estimated"] = 0
+                    game["bombs"] = bombs
+            connection.commit()
+        return jsonify({"ok": True, "balance": balance, "game": game, "bomb": bomb})
+    except Exception:
+        app.logger.exception("Mine reveal failed")
+        return jsonify({"error": "reveal_failed", "message": "マスを開けられませんでした。"}), 503
+
+
+@app.post("/api/mine/cashout")
+def api_mine_cashout():
+    user = session.get("user")
+    if not user:
+        return jsonify({"error": "login_required"}), 401
+    data = request.get_json(silent=True) or {}
+    try:
+        round_id = int(data.get("round_id"))
+    except (TypeError, ValueError):
+        return jsonify({"error": "invalid_request"}), 400
+    try:
+        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+            with connection.cursor() as cursor:
+                mine_ensure_table(cursor)
+                cursor.execute("""
+                    SELECT round_id,board_size,bomb_count,bet,bomb_positions,revealed_positions,status,payout,currency
+                    FROM web_mine_rounds WHERE round_id=%s AND user_id=%s FOR UPDATE
+                """, (round_id, str(user["id"])))
+                row = cursor.fetchone()
+                if not row or row[6] != "active" or not row[5]:
+                    connection.rollback()
+                    return jsonify({"error": "cannot_cashout", "message": "安全なマスを1つ以上開いてね。"}), 409
+                game = mine_round_payload(row[:8])
+                currency = row[8]
+                balance = excavation_read_balance(cursor, str(user["id"]), currency, lock=True)
+                total = game["size"] ** 2
+                probability = 1.0
+                for step in range(len(game["revealed"])):
+                    probability *= (total-game["bomb_count"]-step)/(total-step)
+                payout = int(game["bet"] * 0.97 / probability)
+                excavation_write_balance(cursor, str(user["id"]), currency, balance + payout)
+                cursor.execute("UPDATE web_mine_rounds SET status='cashed_out',payout=%s,finished_at=NOW() WHERE round_id=%s",
+                               (payout, round_id))
+                record_web_game_activity(cursor, user, "MINE", currency, game["bet"], payout, payout-game["bet"])
+                game["status"] = "cashed_out"
+                game["payout"] = payout
+                game["bombs"] = [int(x) for x in (json.loads(row[4]) if isinstance(row[4], str) else row[4])]
+            connection.commit()
+        return jsonify({"ok": True, "balance": balance+payout, "payout": payout, "game": game})
+    except Exception:
+        app.logger.exception("Mine cashout failed")
+        return jsonify({"error": "cashout_failed", "message": "CASH OUTに失敗しました。"}), 503
+
+
 @app.route("/plinko")
 def web_plinko_page():
     if not session.get("user"):

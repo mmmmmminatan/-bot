@@ -6824,7 +6824,7 @@ def web_th_action_api():
                     after=before
                     for depth in range(start,end):
                         brown=depth-3; rock=depth>=3 and [lane,brown] in state["rocks"]; cost=bet*(2 if rock else 1)
-                        after-=cost; state["profit"]-=cost; state["total_digs"]+=1; result=None
+                        after-=cost; state["profit"]-=cost; state["total_cost"]=int(state.get("total_cost",0))+cost; state["total_digs"]+=1; result=None
                         if depth<3:
                             if state["money_cell"]==[lane,depth]:
                                 mult=random.randint(int(settings.get("th_green_min_multiplier",9)),int(settings.get("th_green_max_multiplier",15)))
@@ -6844,8 +6844,18 @@ def web_th_action_api():
                         else: state["revealed"][lane][depth]="⬛"
                         state["depths"][lane]=depth+1
                         if result: state.setdefault("found",[]).append(result)
-                    web_hl_set_balance(cur,uid,after,currency)
                     if state["depths"][lane]>=9: state["finished"]=True
+                    if state.get("finished") and not state.get("vip_cashback_applied"):
+                        try:
+                            is_vip = web_member_has_blackjack_vip(uid)
+                        except Exception:
+                            app.logger.exception("VIP role lookup failed for Treasure Hunt")
+                            is_vip = False
+                        vip_cashback = mbot_vip_cashback(int(state.get("total_cost",0)), is_vip, int(state.get("profit",0)) >= 0)
+                        after += vip_cashback
+                        state["vip_cashback"] = vip_cashback
+                        state["vip_cashback_applied"] = True
+                    web_hl_set_balance(cur,uid,after,currency)
                 cur.execute("UPDATE web_treasure_hunt_games SET state=%s::jsonb,updated_at=NOW() WHERE user_id=%s",(json.dumps(state,ensure_ascii=False),uid))
         change=int(after-before)
         if action!="fin": schedule_web_coin_log(user,"TREASURE HUNT",action.upper(),change,before,after,"Lane "+str(lane+1)+" / Digs "+str(state["total_digs"]),payout=max(0,change))
@@ -7325,7 +7335,6 @@ def web_api_highlow_action():
                         if right is None:
                             # 引き直し用カードが尽きた場合は、現在の獲得スコアを確定する。
                             payout=int(state.get("prize",bet))
-                            web_hl_set_balance(cursor,uid,before+payout,currency)
                             state.update({"finished":True,"payout":payout,"last_won":payout,
                                           "last_result":"引き直しカード終了！スコアを確定したよ。"})
                             event="山札終了"
@@ -7347,7 +7356,6 @@ def web_api_highlow_action():
                                 combo_bonus=min(2.00,(int(state.get("streak",0))//3)*0.25)
                                 same_multiplier=round(10.0+combo_bonus,2)
                                 payout=int(bet*same_multiplier)
-                                web_hl_set_balance(cursor,uid,before+payout,currency)
                                 state.update({"finished":True,"payout":payout,"prize":payout,"last_won":payout,
                                               "last_result":"SAME成功！"+format(same_multiplier,".2f")+"倍スコア確定！（COMBO +"+format(combo_bonus,".2f")+"x）"})
                                 event="SAME成功"
@@ -7394,10 +7402,13 @@ def web_api_highlow_action():
                             state["right"]=deck.pop()
                             state["deck"]=deck
                 after=before
-                if state.get("finished") and int(state.get("payout",0))>0:
-                    after=before+int(state["payout"])
-                elif action=="fin":
-                    after=before+int(state.get("payout",0))
+                if state.get("finished"):
+                    final_payout, vip_cashback, is_vip = web_vip_adjust_settlement(uid, bet, int(state.get("payout", 0)))
+                    state["payout"] = final_payout
+                    state["vip_cashback"] = vip_cashback
+                    state["is_vip"] = is_vip
+                    after = before + final_payout + vip_cashback
+                    web_hl_set_balance(cursor,uid,after,currency)
                 cursor.execute("UPDATE web_highlow_games SET state=%s::jsonb,updated_at=NOW() WHERE user_id=%s",
                                (json.dumps(state,ensure_ascii=False),uid))
         # 開始時にBETを差し引いているため、終了時はBETを引いた純利益で勝利判定する。
@@ -8040,15 +8051,17 @@ def web_api_poker_action():
                 web_poker_advance(state)
                 if state['phase']=='finished':
                     payout=next((p['stack'] for p in state['players'] if p['name']==player['name']),0)
+                    payout, vip_cashback, is_vip = web_vip_adjust_settlement(uid, int(state.get('buyin', 0)), payout)
                     balance_before_payout = int(state.get('balance', 0))
-                    cursor.execute('UPDATE bot_json_data SET payload=jsonb_set(payload,ARRAY[%s]::text[],to_jsonb((COALESCE((payload->>%s)::bigint,0)+%s)::bigint),true),updated_at=NOW() WHERE data_key=%s',(uid,uid,payout,str(BALANCES_FILE)))
-                    state['balance']+=payout
+                    payout_total = payout + vip_cashback
+                    cursor.execute('UPDATE bot_json_data SET payload=jsonb_set(payload,ARRAY[%s]::text[],to_jsonb((COALESCE((payload->>%s)::bigint,0)+%s)::bigint),true),updated_at=NOW() WHERE data_key=%s',(uid,uid,payout_total,str(BALANCES_FILE)))
+                    state['balance']+=payout_total
                 web_poker_save(cursor,uid,state)
         if state['phase']=='finished':
             balance_after_payout = int(state.get('balance', 0))
             net_change = balance_after_payout - balance_before_payout - int(state.get("buyin", 0))
             record_coin({
-                "type": "web_poker_settle", "user_id": uid, "payout": int(payout),
+                "type": "web_poker_settle", "user_id": uid, "payout": int(payout), "vip_cashback": int(vip_cashback), "is_vip": is_vip,
                 "before": balance_before_payout, "after": balance_after_payout,
                 "net_change": net_change, "source": "web",
                 "result": state.get('result'),
@@ -8057,7 +8070,7 @@ def web_api_poker_action():
             schedule_web_coin_log(
                 user, "ポーカー", "ゲーム精算・払い戻し", net_change,
                 balance_before_payout, balance_after_payout,
-                f"払い戻し: {int(payout):,} score / 勝者: {result.get('winner', '不明')} / 役: {result.get('hand', '不明')} / 最終増減: {net_change:+,} score",
+                f"払い戻し: {int(payout):,} score / VIP還元: {int(vip_cashback):,} score / 勝者: {result.get('winner', '不明')} / 役: {result.get('hand', '不明')} / 最終増減: {net_change:+,} score",
                 payout=int(payout)
             )
         return jsonify(web_poker_public(state))

@@ -147,10 +147,10 @@ document.querySelectorAll('[data-currency]').forEach(btn=>btn.addEventListener('
 </script>
 
 <script type="module">
-import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+const THREE=await (async()=>{try{return await import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js')}catch(primaryError){console.warn('Primary Three.js CDN failed; retrying alternate CDN.',primaryError);return await import('https://unpkg.com/three@0.160.0/build/three.module.js')}})();
 
 const canvas=document.getElementById('rouletteCanvas');
-const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true,powerPreference:'high-performance',failIfMajorPerformanceCaveat:false,stencil:false,preserveDrawingBuffer:false});
 renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));
 renderer.outputColorSpace=THREE.SRGBColorSpace;
 renderer.shadowMap.enabled=true;
@@ -160,7 +160,7 @@ const scene=new THREE.Scene();
 scene.background=new THREE.Color('#142b35');
 const camera=new THREE.PerspectiveCamera(35,1,.1,100);
 const followCanvas=document.getElementById('ballFollowCanvas');
-const followRenderer=new THREE.WebGLRenderer({canvas:followCanvas,antialias:true,alpha:false});
+const followRenderer=new THREE.WebGLRenderer({canvas:followCanvas,antialias:true,alpha:false,powerPreference:'low-power',failIfMajorPerformanceCaveat:false,stencil:false,preserveDrawingBuffer:false});
 followRenderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5));
 followRenderer.setSize(132,132,false);
 followRenderer.outputColorSpace=THREE.SRGBColorSpace;
@@ -712,6 +712,7 @@ function resize(){
   renderer.render(scene,camera);
 }
 window.addEventListener('resize',resize);
+canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();window.__roulette3dReady=false;document.getElementById('rouletteFallback')?.classList.add('active');console.error('Roulette WebGL context lost.');});
 // カメラ操作は画面端の2本のゲージだけで行う。ホイール上のスワイプでは視点を動かさない。
 canvas.style.touchAction='none';
 window.addEventListener('resize',resize);

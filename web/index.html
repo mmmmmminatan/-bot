@@ -140,6 +140,27 @@
       .horizontal-games .game{flex-basis:clamp(104px,28vw,220px)!important;width:clamp(104px,28vw,220px)!important}
       .game,.game .game-icon,.game .game-icon img{border-radius:14px!important}
     }
+
+    /* Slightly narrow every game tile so horizontal artwork details feel less dominant. */
+    .game{
+      width:90%!important;
+      justify-self:center!important;
+    }
+    .horizontal-games .game{
+      flex:0 0 calc(clamp(104px,28vw,220px)*.90)!important;
+      width:calc(clamp(104px,28vw,220px)*.90)!important;
+    }
+    .game-category[aria-labelledby="newGamesTitle"] .games{
+      grid-template-columns:repeat(3,minmax(0,1fr))!important;
+      column-gap:6px!important;
+    }
+    @media(max-width:680px){
+      .games{column-gap:6px!important}
+      .horizontal-games .game{
+        flex-basis:calc(clamp(104px,28vw,220px)*.90)!important;
+        width:calc(clamp(104px,28vw,220px)*.90)!important;
+      }
+    }
   </style>
 <link rel="stylesheet" href="/global-header.css?v=6"><script defer src="/global-header.js?v=6"></script></head>
 <body>

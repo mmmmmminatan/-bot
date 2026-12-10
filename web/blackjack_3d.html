@@ -2311,7 +2311,7 @@ const tableMax={ "beginner-1":100,"beginner-2":250,"beginner-3":500,"standard-1"
 async function api(url,options={}){const r=await fetch(url,{credentials:"same-origin",...options});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.message||d.error||"通信エラー");return d}
 function chipSVG(cls="chip-icon"){return '<svg class="'+cls+'" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="47" fill="currentColor"/><circle cx="50" cy="50" r="32" fill="#fff"/><circle cx="50" cy="50" r="27" fill="currentColor"/><circle cx="50" cy="50" r="23" fill="#fff"/><g fill="#fff"><path d="M42 4H58L55 17H45Z"/><path d="M42 96H58L55 83H45Z"/><path d="M4 42V58L17 55V45Z"/><path d="M96 42V58L83 55V45Z"/><path d="M15 15L27 27L18 36L8 25Z"/><path d="M85 15L73 27L82 36L92 25Z"/><path d="M15 85L27 73L18 64L8 75Z"/><path d="M85 85L73 73L82 64L92 75Z"/></g></svg>'}
 
-let roomPollHandle=null,roomJoined=false,lastSharedSignature="",roomPhase="waiting",lastRoomRoundId=null;
+let roomPollHandle=null,roomJoined=false,roomQueued=false,lastSharedSignature="",roomPhase="waiting",lastRoomRoundId=null;
 let smoothBetTimerEnd=0,smoothBetTimerWindow=0,smoothBetTimerPhase="";
 function syncSmoothBetTimer(total,serverSeconds){
  const now=performance.now(),remaining=smoothBetTimerEnd?Math.max(0,(smoothBetTimerEnd-now)/1000):0;
@@ -2348,7 +2348,7 @@ function paintRoom(room){
  if(roomPhase==="waiting"||roomPhase==="finished")betSubmitted=false;
  $("roomCount").textContent=(room.seat_count||0)+" / 5";
  $("roomMessage").textContent=room.my_seat?"参加中":(room.queue_count?"次ラウンド待機":"BET待ち");
- roomJoined=!!room.my_seat||!!room.my_queue;
+ roomQueued=!!room.my_queue;roomJoined=!!room.my_seat||roomQueued;
  const mine=room.my_player;
  myBetCurrencyLocked=!!(mine&&Number(mine.bet||0)>=5&&(room.phase==="betting"||room.phase==="playing"));
  if(myBetCurrencyLocked){
@@ -2659,7 +2659,7 @@ function appendDealtCard(hand,c,back){
  const node=document.createElement("div");node.innerHTML=cardHTML(c,back);
  const card=node.firstElementChild;target.appendChild(card);
 }
-async function start(){if(dealing||betSubmitted)return;await unlockBlackjackSounds();if(betAmount<5){$("status").textContent="先にBETを置いてね";return}const bet=betAmount;myBetCurrencyLocked=true;renderCurrencyPicker();$("deal").disabled=true;try{if(roomPhase==="playing"&&!roomJoined){const queued=await joinRoom();if(queued.phase==="playing"){ $("status").textContent="次ラウンドの参加待ちに登録したよ。ラウンド終了後にBETを確定してね";return; }}else if(!roomJoined){await joinRoom();}const room=await api("/api/blackjack/room/bet",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":csrfToken},body:JSON.stringify({bet,currency:selectedCurrency,table_id:tableId})});betSubmitted=true;paintRoom(room);$("status").textContent=room.message||"BET受付中";betAmount=0;placedChips=[];updateBetUI();lastSharedSignature="";await refreshRoom()}catch(e){myBetCurrencyLocked=false;renderCurrencyPicker();$("status").textContent=e.message}finally{$("deal").disabled=false;updateBetUI()}}
+async function start(){if(dealing||betSubmitted)return;await unlockBlackjackSounds();if(betAmount<5){$("status").textContent="先にBETを置いてね";return}const bet=betAmount;myBetCurrencyLocked=true;renderCurrencyPicker();$("deal").disabled=true;try{if(roomPhase==="playing"){if(!roomQueued){await joinRoom();} $("status").textContent="次ラウンドの参加待ち中。ラウンド終了後にDEALでBETを確定してね";return;}if(!roomJoined){await joinRoom();}const room=await api("/api/blackjack/room/bet",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":csrfToken},body:JSON.stringify({bet,currency:selectedCurrency,table_id:tableId})});betSubmitted=true;paintRoom(room);$("status").textContent=room.message||"BET受付中";betAmount=0;placedChips=[];updateBetUI();lastSharedSignature="";await refreshRoom()}catch(e){myBetCurrencyLocked=false;renderCurrencyPicker();$("status").textContent=e.message}finally{$("deal").disabled=false;updateBetUI()}}
 async function act(action,chosenButton){
  if(dealing||current?.phase!=="playing")return;
  dealing=true;

@@ -841,27 +841,27 @@ def api_excavation_spin():
                 balance -= bet
                 import random
                 reels = [[random.choice(EXCAVATION_SYMBOLS) for _ in range(7)] for _ in range(3)]
-                matches = []
-                for y in range(3):
-                    x = 0
-                    while x < 7:
-                        end = x + 1
-                        while end < 7 and reels[y][end]["name"] == reels[y][x]["name"]:
-                            end += 1
-                        if end - x >= 3:
-                            for col in range(x, end):
-                                matches.append({"row":y, "col":col, "symbol":reels[y][col]})
-                        x = end
+                # Every visible pickaxe is an individual mining trigger.
+                # Do not require a horizontal three-of-a-kind: the pickaxe itself
+                # must fall from its exact reel cell into the matching rock column.
+                matches = [
+                    {"row": y, "col": col, "symbol": reels[y][col]}
+                    for y in range(3)
+                    for col in range(7)
+                    if reels[y][col]["name"] == "PICKAXE"
+                ]
 
                 attacks = []
                 for col in sorted({m["col"] for m in matches}):
-                    symbol = next(m["symbol"] for m in matches if m["col"] == col)
+                    column_matches = [m for m in matches if m["col"] == col]
+                    symbol = column_matches[0]["symbol"]
+                    # Multiple pickaxes in one lane stack their mining power.
+                    power = max(1, sum(int(m["symbol"]["power"]) for m in column_matches))
                     # Each reel lane mines downward through its own 35-cell column.
                     targets = sorted(
                         [b for b in state["blocks"] if b["alive"] and b["x"] == col],
                         key=lambda b: b["y"]
                     )
-                    power = max(1, int(symbol["power"]))
                     if not targets:
                         chest_name = "blue" if col <= 1 else ("red" if col <= 4 else "yellow")
                         chest = state["chests"][chest_name]

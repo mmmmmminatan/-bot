@@ -505,8 +505,11 @@ async function animateMining(attacks){
   const col=Number(attack.column ?? attack.col);
   const removed=Array.isArray(attack.removed)?attack.removed:[];
   const sourceRow=Number.isInteger(Number(attack.source_row ?? attack.row))?Number(attack.source_row ?? attack.row):1;
-  const source=$("reels").querySelector('[data-row="'+sourceRow+'"][data-col="'+(Number.isInteger(col)?col:0)+'"]');
-  let lastRect=source?.getBoundingClientRect();
+  const safeCol=Number.isInteger(col)?Math.max(0,Math.min(6,col)):0;
+  const source=$("reels").querySelector('[data-row="'+sourceRow+'"][data-col="'+safeCol+'"]');
+  const sourceLane=$("reels").querySelector('.reel-lane[data-col="'+safeCol+'"]');
+  // If the exact stopped cell is temporarily unavailable, launch from the lane itself.
+  let lastRect=(source||sourceLane)?.getBoundingClientRect();
   const targets=(removed.length?removed.map(item=>{
    if(item&&typeof item==="object"){
     return board.querySelector('.block[data-world-x="'+Number(item.x)+'"][data-world-y="'+Number(item.y)+'"]');
@@ -519,7 +522,7 @@ async function animateMining(attacks){
   if(attack.chest && !targets.length){
    const chest=board.querySelector(".chest-"+attack.chest);
    const to=chest?.getBoundingClientRect();
-   const from=lastRect||source?.getBoundingClientRect();
+   const from=lastRect||(source||sourceLane)?.getBoundingClientRect();
    if(to&&from){
     const size=Math.max(34,Math.min(58,Math.min(from.width,to.width)*.82));
     const fx=document.createElement("span");

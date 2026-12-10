@@ -1,7 +1,7 @@
 /* MBOT WEB game icon registry — refreshed nine-game artwork. */
 (() => {
   "use strict";
-  const version = "20261211-ten-game-icons-v14";
+  const version = "20261211-ten-game-icons-v15";
   const icons = Object.freeze({
     highlow: "/game-icon/highlow.png?v=" + version,
     excavation: "/game-icon/excavation_slot.png?v=" + version,
@@ -12,7 +12,7 @@
     coin_flip: "/game-icon/coin_flip.png?v=" + version,
     cheegyu_slot: "/game-icon/cheegyu_slot.png?v=" + version,
     poker: "/game-icon/poker.png?v=" + version,
-    mine: "/1F9C59F1-3EC4-427B-B4BA-2EC4FFD1EB46.png?v=" + version
+    mine: "/game-icon/mine.png?v=" + version
   });
   window.MBOT_GAME_ICONS = icons;
   function applyGameIcons() {

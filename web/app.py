@@ -599,10 +599,7 @@ def api_th_action():
                 balance = th_read_balance_for_update(cursor, user_id)
                 if action == "fin":
                     cursor.execute("UPDATE web_th_rounds SET finished=TRUE, finished_at=NOW() WHERE round_id=%s", (round_id,))
-                    profit = int(state.get('profit', 0))
-                    record_web_game_activity(cursor, session.get('user') or {'id':user_id}, 'TREASURE HUNT', 'MTC', bet, max(0,profit), profit)
                     connection.commit()
-                    send_th_final_win_log(session.get("user") or {}, profit)
                     return jsonify({"ok": True, "balance": balance, "bet": bet,
                                     **th_public_state(state, finished=True)})
                 lane = int(state["lane"])
@@ -668,9 +665,12 @@ def api_th_action():
                         finished_at=CASE WHEN %s THEN NOW() ELSE NULL END
                     WHERE round_id=%s
                 """, (json.dumps(state, ensure_ascii=False), finished, finished, round_id))
-            if finished:
-                profit = int(state.get('profit', 0))
-                record_web_game_activity(cursor, session.get('user') or {'id':user_id}, 'TREASURE HUNT', 'MTC', bet, max(0,profit), profit)
+            action_win = sum(int(x.get("payout", 0)) for x in results if isinstance(x, dict))
+            action_net = action_win - total_cost
+            record_web_game_activity(
+                cursor, session.get('user') or {'id':user_id},
+                'TREASURE HUNT', 'MTC', bet, action_win, action_net
+            )
             connection.commit()
         if finished:
             send_th_final_win_log(session.get("user") or {}, int(state.get("profit", 0)))

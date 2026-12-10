@@ -101,6 +101,45 @@
     .horizontal-games .game{flex:0 0 220px;width:220px}
     .game-category[aria-labelledby="newGamesTitle"] .games{grid-template-columns:repeat(2,minmax(0,220px));gap:14px}
     @media(max-width:680px){.horizontal-games .game{flex-basis: min(42vw,220px);width:min(42vw,220px)}.game-category[aria-labelledby="newGamesTitle"] .games{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+    /* Unified game poster sizing and rounded corners across every lobby section. */
+    .game,
+    .game .game-icon,
+    .game .game-icon img{
+      border-radius:16px!important;
+    }
+    .game{
+      overflow:hidden!important;
+      border:0!important;
+    }
+    .game .game-icon{
+      width:100%!important;
+      height:auto!important;
+      aspect-ratio:5/6!important;
+      overflow:hidden!important;
+      margin:0!important;
+    }
+    .game .game-icon img{
+      width:100%!important;
+      height:100%!important;
+      object-fit:cover!important;
+      object-position:center!important;
+      display:block!important;
+    }
+    .horizontal-games .game{
+      flex:0 0 clamp(104px,28vw,220px)!important;
+      width:clamp(104px,28vw,220px)!important;
+    }
+    .game-category[aria-labelledby="newGamesTitle"] .games{
+      grid-template-columns:repeat(3,minmax(0,1fr))!important;
+      gap:10px!important;
+    }
+    @media(max-width:680px){
+      .games{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:10px!important}
+      .horizontal-games{gap:10px!important}
+      .horizontal-games .game{flex-basis:clamp(104px,28vw,220px)!important;width:clamp(104px,28vw,220px)!important}
+      .game,.game .game-icon,.game .game-icon img{border-radius:14px!important}
+    }
   </style>
 <link rel="stylesheet" href="/global-header.css?v=6"><script defer src="/global-header.js?v=6"></script></head>
 <body>

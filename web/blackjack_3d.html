@@ -2329,7 +2329,7 @@ body.bj-3d-test .selected-chip>b,body.bj-3d-test .bet-chip-layer>b{display:none!
 </style></head>
 <body class="bj-3d-test"><div class="shell"><header><div class="brand">MBOT WEB</div><div style="display:flex;gap:8px;align-items:center"><button type="button" class="bj-settings-trigger" id="bjSettingsOpen">⚙ BJ設定</button><a class="back" href="/">← ホーム</a></div></header><div class="bj-currency-row"><div class="bj-currency-picker" id="bjCurrencyPicker" aria-label="使用する通貨"><span class="bj-currency-label">CURRENCY</span><button type="button" class="bj-currency-option active" data-currency="$">MTC SCORE</button><button type="button" class="bj-currency-option" data-currency="OWO">OWO</button></div></div><main><h1>♠ BLACKJACK 3D</h1><div class="sub">21を目指すカードゲーム · 共有ゲーム内スコアを使用</div>
 
-<section class="table"><div class="physical-shoe" id="physicalShoe" aria-label="カードシュー"><div class="shoe-body"><div class="shoe-top"></div><div class="shoe-side"></div><div class="shoe-front"><div class="shoe-slot"></div><div class="shoe-card-edge"></div></div><div class="shoe-rail"></div></div></div><div class="shoe-piles"><div class="shoe-pile" id="discardPile"><span>USED</span><div class="pile-cards"></div></div><div class="shoe-pile" id="drawPile"><span>DECK</span><div class="pile-cards"></div></div></div><div class="bj-zone-divider" aria-hidden="true"></div><div class="hand" id="dealerHand" hidden><div class="label">BANKER <span id="dealerTotal"></span></div><div class="cards" id="dealerCards"></div></div><div class="bj-seat bj-seat-1" data-seat="1"><span>SEAT 1</span><div class="bj-seat-cards"></div><div class="bj-seat-bet"></div></div><div class="bj-seat bj-seat-2" data-seat="2"><span>SEAT 2</span><div class="bj-seat-cards"></div><div class="bj-seat-bet"></div></div><div class="bj-seat bj-seat-3" data-seat="3"><span>SEAT 3</span><div class="bj-seat-cards"></div><div class="bj-seat-bet"></div></div><div class="bj-seat bj-seat-4" data-seat="4"><span>SEAT 4</span><div class="bj-seat-cards"></div><div class="bj-seat-bet"></div></div><div class="bj-seat bj-seat-5" data-seat="5"><span>SEAT 5</span><div class="bj-seat-cards"></div><div class="bj-seat-bet"></div></div><div class="bj-room-bar"><span id="roomCount">0 / 5</span><span id="roomMessage">参加待ち</span><div class="bj-bet-timer" id="bjBetTimer" hidden><b id="bjBetTimerText">15</b><span><i id="bjBetTimerFill"></i></span></div></div><div class="status" id="status">チップを選んでね</div><div class="hand opponent-center-hand" id="opponentCenterHand" hidden><div class="label" id="opponentCenterLabel">PLAYER</div><div class="cards" id="opponentCenterCards"></div></div><div class="hand" id="playerHand" hidden><div class="label">PLAYER <span id="playerTotal"></span></div><div class="cards" id="playerCards"></div></div><div class="actions table-actions" id="actions" hidden><button class="btn action-double" id="double">DOUBLE</button><button class="btn action-hit" id="hit">HIT</button><button class="btn action-stand" id="stand">STAND</button><button class="btn action-split" id="split">SPLIT</button><div class="turn-timer" aria-hidden="true"><span class="turn-timer-fill"></span><b>14</b></div></div><div class="win-banner" id="winBanner" hidden><span>YOU WON</span><strong id="winAmount"></strong></div><div class="side-bet-zone side-bet-pp" id="ppZone" role="button" tabindex="0" aria-label="Perfect Pairs BET"><strong>PP</strong><div class="side-bet-stack" id="ppStack"></div><b class="side-bet-amount" id="ppAmount">0</b></div><div class="bet-zone" id="betZone"><strong>BET</strong><div class="bet-stack" id="betStack"></div><div class="bet-total" id="betTotal" hidden>0</div><b class="side-bet-amount main-bet-amount" id="mainBetAmount">0</b></div><div class="side-bet-zone side-bet-213" id="threeZone" role="button" tabindex="0" aria-label="21 plus 3 BET"><strong>21+3</strong><div class="side-bet-stack" id="threeStack"></div><b class="side-bet-amount" id="threeAmount">0</b></div><button type="button" class="selected-chip" id="selectedChip" aria-label="チップを選択"><span id="selectedChipGraphic"></span><b id="selectedChipValue">10</b></button><div class="chip-picker" id="chipPicker"><div class="chip-picker-panel" id="chipPickerPanel"><button type="button" class="chip-close" id="chipClose">×</button></div></div><div class="setup board-controls" id="setup"><button class="btn" id="undoBet">UNDO</button><button class="btn primary" id="deal" disabled>DEAL NOW</button><button class="btn" id="clearBet">CLEAR</button></div><div class="selected-chip-readout" id="selectedChipReadout">選択中: MTC 10</div><div class="setup board-controls" id="again" hidden><button class="btn primary" id="newGame">遊ぶ</button></div></section>
+<section class="table"><div class="bj-dealer-stage" aria-label="ディーラーエリア"><div class="bj-dealer-backwall"><i></i><i></i><i></i></div><div class="bj-dealer-person"><span class="bj-dealer-head"></span><span class="bj-dealer-neck"></span><span class="bj-dealer-shirt"></span><span class="bj-dealer-vest"></span><span class="bj-dealer-arm bj-dealer-arm-left"></span><span class="bj-dealer-arm bj-dealer-arm-right"></span></div><div class="bj-dealer-caption"><b>MBOT ROYAL</b><span>BLACKJACK DEALER</span></div></div><div class="physical-shoe" id="physicalShoe" aria-label="カードシュー"><div class="shoe-body"><div class="shoe-top"></div><div class="shoe-side"></div><div class="shoe-front"><div class="shoe-slot"></div><div class="shoe-card-edge"></div></div><div class="shoe-rail"></div></div></div><div class="shoe-piles"><div class="shoe-pile" id="discardPile"><span>USED</span><div class="pile-cards"></div></div><div class="shoe-pile" id="drawPile"><span>DECK</span><div class="pile-cards"></div></div></div><div class="bj-zone-divider" aria-hidden="true"></div><div class="hand" id="dealerHand" hidden><div class="label">BANKER <span id="dealerTotal"></span></div><div class="cards" id="dealerCards"></div></div><div class="bj-seat bj-seat-1" data-seat="1"><span>SEAT 1</span><div class="bj-seat-cards"></div><div class="bj-seat-bet"></div></div><div class="bj-seat bj-seat-2" data-seat="2"><span>SEAT 2</span><div class="bj-seat-cards"></div><div class="bj-seat-bet"></div></div><div class="bj-seat bj-seat-3" data-seat="3"><span>SEAT 3</span><div class="bj-seat-cards"></div><div class="bj-seat-bet"></div></div><div class="bj-seat bj-seat-4" data-seat="4"><span>SEAT 4</span><div class="bj-seat-cards"></div><div class="bj-seat-bet"></div></div><div class="bj-seat bj-seat-5" data-seat="5"><span>SEAT 5</span><div class="bj-seat-cards"></div><div class="bj-seat-bet"></div></div><div class="bj-room-bar"><span id="roomCount">0 / 5</span><span id="roomMessage">参加待ち</span><div class="bj-bet-timer" id="bjBetTimer" hidden><b id="bjBetTimerText">15</b><span><i id="bjBetTimerFill"></i></span></div></div><div class="status" id="status">チップを選んでね</div><div class="hand opponent-center-hand" id="opponentCenterHand" hidden><div class="label" id="opponentCenterLabel">PLAYER</div><div class="cards" id="opponentCenterCards"></div></div><div class="hand" id="playerHand" hidden><div class="label">PLAYER <span id="playerTotal"></span></div><div class="cards" id="playerCards"></div></div><div class="actions table-actions" id="actions" hidden><button class="btn action-double" id="double">DOUBLE</button><button class="btn action-hit" id="hit">HIT</button><button class="btn action-stand" id="stand">STAND</button><button class="btn action-split" id="split">SPLIT</button><div class="turn-timer" aria-hidden="true"><span class="turn-timer-fill"></span><b>14</b></div></div><div class="win-banner" id="winBanner" hidden><span>YOU WON</span><strong id="winAmount"></strong></div><div class="side-bet-zone side-bet-pp" id="ppZone" role="button" tabindex="0" aria-label="Perfect Pairs BET"><strong>PP</strong><div class="side-bet-stack" id="ppStack"></div><b class="side-bet-amount" id="ppAmount">0</b></div><div class="bet-zone" id="betZone"><strong>BET</strong><div class="bet-stack" id="betStack"></div><div class="bet-total" id="betTotal" hidden>0</div><b class="side-bet-amount main-bet-amount" id="mainBetAmount">0</b></div><div class="side-bet-zone side-bet-213" id="threeZone" role="button" tabindex="0" aria-label="21 plus 3 BET"><strong>21+3</strong><div class="side-bet-stack" id="threeStack"></div><b class="side-bet-amount" id="threeAmount">0</b></div><button type="button" class="selected-chip" id="selectedChip" aria-label="チップを選択"><span id="selectedChipGraphic"></span><b id="selectedChipValue">10</b></button><div class="chip-picker" id="chipPicker"><div class="chip-picker-panel" id="chipPickerPanel"><button type="button" class="chip-close" id="chipClose">×</button></div></div><div class="setup board-controls" id="setup"><button class="btn" id="undoBet">UNDO</button><button class="btn primary" id="deal" disabled>DEAL NOW</button><button class="btn" id="clearBet">CLEAR</button></div><div class="selected-chip-readout" id="selectedChipReadout">選択中: MTC 10</div><div class="setup board-controls" id="again" hidden><button class="btn primary" id="newGame">遊ぶ</button></div></section>
 <input id="bet" type="hidden" value="0">
 <div class="hint">HIT：1枚引く / STAND：勝負 / DOUBLE：追加で同額を賭け、1枚だけ引いて勝負<br>通常勝利は2倍返却、BJは2.5倍返却、引き分けは賭けチップ返却。敗北は賭けチップ消費。</div>
 <div class="wallet"><span>残高 <b id="balance">---</b></span><span>今回のBET <b id="betDisplay">---</b></span></div>
@@ -3413,6 +3413,81 @@ body.bj-3d-test .table .side-bet-zone .side-bet-amount{
  }
  body.bj-3d-test section.table #ppZone{left:25%!important;right:auto!important}
  body.bj-3d-test section.table #threeZone{right:25%!important;left:auto!important}
+}
+</style>
+
+<style id="bj-live-dealer-reference-v1">
+/* Live-dealer inspired stage. Keep the original green felt and gold rail untouched. */
+.bj-3d-test .table{isolation:isolate;min-height:clamp(820px,calc(100svh - 205px),1180px);padding-top:clamp(118px,16vw,160px);padding-bottom:clamp(130px,18vw,190px)}
+.bj-3d-test .bj-dealer-stage{
+ position:absolute;z-index:1;left:9%;right:9%;top:2.5%;height:28%;
+ overflow:hidden;border-radius:18px 18px 44% 44% / 14px 14px 24% 24%;
+ border:1px solid #8ab8d455;
+ background:
+  radial-gradient(ellipse at 50% 100%,#2b5b76aa 0%,transparent 52%),
+  linear-gradient(180deg,#071522 0%,#10283a 52%,#07131d 100%);
+ box-shadow:0 12px 22px #00140f99,inset 0 0 0 2px #d5e6f011,inset 0 -18px 35px #0009;
+ transform:translateZ(8px);
+}
+.bj-3d-test .bj-dealer-backwall{position:absolute;inset:0;display:flex;justify-content:space-around;align-items:stretch;opacity:.95}
+.bj-3d-test .bj-dealer-backwall i{display:block;width:17%;height:100%;border-left:2px solid #56a5d044;border-right:2px solid #56a5d022;background:linear-gradient(90deg,#0a1722,#18364a 45%,#07131d);box-shadow:inset 0 0 22px #54a8d022}
+.bj-3d-test .bj-dealer-backwall i:nth-child(2){width:29%;background:linear-gradient(90deg,#0b1b29,#1b3b51 50%,#0a1824)}
+.bj-3d-test .bj-dealer-person{position:absolute;left:50%;bottom:-3%;width:58%;height:94%;transform:translateX(-50%);filter:drop-shadow(0 8px 8px #000b)}
+.bj-3d-test .bj-dealer-head{position:absolute;left:50%;top:4%;width:18%;height:29%;transform:translateX(-50%);border-radius:46% 46% 42% 42%;background:radial-gradient(ellipse at 38% 25%,#f0c9a5 0 18%,#c18b68 48%,#704c3b 100%);box-shadow:inset -5px -3px 0 #51382d}
+.bj-3d-test .bj-dealer-head:before{content:"";position:absolute;left:-8%;top:-8%;width:116%;height:28%;border-radius:70% 70% 20% 20%;background:linear-gradient(180deg,#151719,#34383a 60%,#111)}
+.bj-3d-test .bj-dealer-neck{position:absolute;left:50%;top:28%;width:12%;height:12%;transform:translateX(-50%);background:linear-gradient(90deg,#9b6b50,#e1ae87,#84563f)}
+.bj-3d-test .bj-dealer-shirt{position:absolute;left:50%;top:34%;width:52%;height:65%;transform:translateX(-50%);background:linear-gradient(90deg,#d9dfe2,#fff 42%,#d5dce0);clip-path:polygon(28% 0,72% 0,100% 100%,0 100%)}
+.bj-3d-test .bj-dealer-vest{position:absolute;left:50%;top:35%;width:34%;height:64%;transform:translateX(-50%);background:linear-gradient(90deg,#080d12,#29333b 48%,#080d12);clip-path:polygon(18% 0,82% 0,100% 100%,0 100%)}
+.bj-3d-test .bj-dealer-arm{position:absolute;top:52%;width:42%;height:18%;border-radius:50px;background:linear-gradient(180deg,#f3f3ee,#b9c2c7);box-shadow:inset 0 -5px 5px #606a70}
+.bj-3d-test .bj-dealer-arm-left{left:0;transform:rotate(17deg)}
+.bj-3d-test .bj-dealer-arm-right{right:0;transform:rotate(-17deg)}
+.bj-3d-test .bj-dealer-caption{position:absolute;left:0;right:0;bottom:5px;display:flex;justify-content:center;align-items:center;gap:8px;color:#d9e8f0;text-shadow:0 2px 5px #000;font-size:8px;letter-spacing:.18em}
+.bj-3d-test .bj-dealer-caption b{color:#f2d38b}
+.bj-3d-test .physical-shoe{top:33%;left:7%;width:86px;height:62px;transform:translateX(0) perspective(850px) rotateX(-7deg) scale(.82);transform-origin:left top;z-index:6}
+.bj-3d-test .shoe-piles{top:34%;right:7%;transform:scale(.58);z-index:6}
+.bj-3d-test .table #dealerHand{position:absolute;left:50%;top:32%;width:76%;height:12%;min-height:0;margin:0;transform:translateX(-50%);z-index:7;display:flex;align-items:center;justify-content:flex-start}
+.bj-3d-test .table #dealerHand .label{margin:0 0 3px}
+.bj-3d-test .table #dealerCards{min-height:0;align-items:center}
+.bj-3d-test .table #playerHand{position:absolute;left:50%;top:47%;width:88%;height:14%;min-height:0;margin:0;transform:translateX(-50%);z-index:7}
+.bj-3d-test .table #playerHand .label{margin-bottom:4px}
+.bj-3d-test .table #status{position:absolute;left:8%;right:8%;top:43%;z-index:10;min-height:22px;font-size:12px}
+.bj-3d-test .table #betZone{top:72%;left:50%;width:108px;min-width:108px;height:108px;min-height:108px;border-radius:50%;z-index:9}
+.bj-3d-test .table #betZone>strong{top:-20px;font-size:10px;letter-spacing:.15em}
+.bj-3d-test .table .side-bet-zone{position:absolute;top:72%;width:76px;height:112px;min-height:112px;border:2px solid #d9a94e;border-radius:42px;background:linear-gradient(180deg,#0a4935,#04291e);box-shadow:0 8px 0 #031b14,0 12px 15px #00150eaa,inset 0 0 12px #ffffff12;z-index:9}
+.bj-3d-test .table #ppZone{left:calc(50% - 126px);right:auto}
+.bj-3d-test .table #threeZone{right:calc(50% - 126px);left:auto}
+.bj-3d-test .table .side-bet-zone>strong{font-size:11px;color:#ffe6aa}
+.bj-3d-test .table #selectedChip{top:88%;left:50%;width:78px;height:78px;transform:translateX(-50%);z-index:12}
+.bj-3d-test .table #selectedChip .chip-icon{width:53px;height:53px}
+.bj-3d-test .table .selected-chip-readout{top:calc(88% + 82px);font-size:10px}
+.bj-3d-test .table #setup.board-controls{top:62%;bottom:auto;left:50%;right:auto;transform:translateX(-50%);width:min(82%,340px);height:68px;display:grid;grid-template-columns:1fr 1.2fr 1fr;grid-template-rows:32px 32px;gap:5px 8px;z-index:18}
+.bj-3d-test .table #setup #deal{grid-column:1/4;grid-row:1;width:min(48%,180px);height:32px;min-height:32px;padding:0 10px;justify-self:center;border-radius:999px;font-size:11px}
+.bj-3d-test .table #setup #undoBet{grid-column:1;grid-row:2}
+.bj-3d-test .table #setup #clearBet{grid-column:3;grid-row:2}
+.bj-3d-test .table #setup .btn{height:32px;min-height:32px;padding:0 8px;border-radius:20px;font-size:10px}
+.bj-3d-test .table .table-actions{top:83%;bottom:auto;left:8%;right:8%;width:auto;transform:none;z-index:20}
+.bj-3d-test .table #again{top:83%;bottom:auto}
+@media(max-width:600px){
+ .bj-3d-test .table{min-height:860px;height:calc(100svh - 190px);max-height:none;padding-top:0;padding-bottom:0;border-radius:42% / 19%}
+ .bj-3d-test .bj-dealer-stage{left:8%;right:8%;top:2%;height:27%;border-radius:18px 18px 38% 38%}
+ .bj-3d-test .physical-shoe{top:30%;left:3%;width:68px;height:52px;transform:scale(.68);transform-origin:left top}
+ .bj-3d-test .shoe-piles{top:31%;right:3%;transform:scale(.48)}
+ .bj-3d-test .table #dealerHand{top:31%;width:74%;height:11%}
+ .bj-3d-test .table #dealerHand .card{width:48px;height:72px}
+ .bj-3d-test .table #playerHand{top:45%;width:92%;height:14%}
+ .bj-3d-test .table #playerHand .card{width:58px;height:87px}
+ .bj-3d-test .table #status{top:42%;font-size:11px}
+ .bj-3d-test .table #setup.board-controls{top:60%;width:88%;grid-template-rows:31px 34px}
+ .bj-3d-test .table #setup #deal{height:31px;min-height:31px;font-size:10px}
+ .bj-3d-test .table #setup .btn{height:34px;min-height:34px;font-size:10px}
+ .bj-3d-test .table #betZone{top:73%;width:94px;min-width:94px;height:94px;min-height:94px}
+ .bj-3d-test .table .side-bet-zone{top:73%;width:64px;height:104px;min-height:104px}
+ .bj-3d-test .table #ppZone{left:calc(50% - 106px)}
+ .bj-3d-test .table #threeZone{right:calc(50% - 106px)}
+ .bj-3d-test .table #selectedChip{top:88%;width:68px;height:68px}
+ .bj-3d-test .table #selectedChip .chip-icon{width:46px;height:46px}
+ .bj-3d-test .table .selected-chip-readout{top:calc(88% + 71px);font-size:9px}
+ .bj-3d-test .table .table-actions{top:84%;left:5%;right:5%}
 }
 </style>
 </body></html>

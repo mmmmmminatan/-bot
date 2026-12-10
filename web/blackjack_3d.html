@@ -2427,17 +2427,6 @@ async function joinRoom(){
  paintRoom(room);roomJoined=true;await refreshRoom();return room;
 }
 
-async function leaveRoom(){
- const b=$("roomLeave");b.disabled=true;
- try{
-  await api("/api/blackjack/leave",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":csrfToken},body:JSON.stringify({table_id:tableId})});
-  roomJoined=false;betAmount=0;placedChips=[];updateBetUI();lastSharedSignature="";
-  $("actions").hidden=true;$("playerHand").hidden=true;$("dealerHand").hidden=true;$("status").textContent="ゲームから退出しました";
-  await refreshRoom();
- }catch(e){$("roomMessage").textContent=e.message;}
- finally{b.disabled=false;}
-}
-
 function closeChipPicker(){const picker=$("chipPicker");if(picker.hidden||!picker.classList.contains("open")){picker.hidden=true;picker.classList.remove("open","closing");return;}picker.classList.remove("open");picker.classList.add("closing");window.setTimeout(()=>{picker.classList.remove("closing");picker.hidden=true;},320);}
 function openChipPicker(){const picker=$("chipPicker");picker.hidden=false;picker.classList.remove("closing");picker.classList.add("open");}
 function initChips(){
@@ -2726,7 +2715,7 @@ setInterval(()=>{
  if(!idleLeavePending&&Date.now()-lastUserActivity>=180000){idleLeavePending=true;}
  if(idleLeavePending&&!idleLeaveRunning)autoLeaveBlackjackSeat();
 },5000);
-refreshRoom();roomPollHandle=setInterval(refreshRoom,1000);$("bjSettingsOpen").addEventListener("click",()=> $("bjSettingsPanel").classList.add("open"));$("bjSettingsClose").addEventListener("click",()=> $("bjSettingsPanel").classList.remove("open"));$("bjSettingsPanel").addEventListener("click",e=>{if(e.target.id==="bjSettingsPanel")e.currentTarget.classList.remove("open")});$("handDealToggle").checked=handDealEnabled();$("handDealToggle").addEventListener("change",e=>{try{localStorage.setItem("bj_hand_deal",e.target.checked?"on":"off")}catch(err){}});$("deal").addEventListener("click",start);$("betZone").addEventListener("click",()=>{if(betSubmitted||current?.phase==="playing")return;if(betAmount+selectedChip>tableMax){$("status").textContent="このテーブルのBET上限は$"+tableMax.toLocaleString("ja-JP")+"だよ";return}betAmount+=selectedChip;placedChips.push(selectedChip);updateBetUI();playBlackjackSound(2,.82)});$("clearBet").addEventListener("click",()=>{if(betSubmitted||current?.phase==="playing")return;betAmount=0;placedChips=[];updateBetUI();playChipReturnSound()});$("undoBet").addEventListener("click",()=>{if(betSubmitted||current?.phase==="playing")return;const lastChip=placedChips.pop();if(lastChip===undefined)return;betAmount=Math.max(0,betAmount-lastChip);updateBetUI();playChipReturnSound()});$("hit").addEventListener("click",e=>act("HIT",e.currentTarget));$("stand").addEventListener("click",e=>act("STAND",e.currentTarget));$("double").addEventListener("click",e=>act("DOUBLE",e.currentTarget));$("split").addEventListener("click",e=>act("SPLIT",e.currentTarget));$("newGame").addEventListener("click",()=>{$("winBanner").hidden=true;current=null;betAmount=0;placedChips=[];updateBetUI();$("dealerHand").hidden=true;$("playerHand").hidden=true;$("betZone").hidden=false;$("selectedChip").hidden=false;$("playerCards").innerHTML="";$("dealerCards").innerHTML="";$("playerTotal").textContent="";$("dealerTotal").textContent="";$("betDisplay").textContent="---";$("status").textContent="チップを選んでBET SPACEに置き、DEALで参加";$("setup").hidden=false;$("again").hidden=true;joinRoom()});const tableEl=document.querySelector(".table");const tableThemes={"beginner-1":"red","beginner-2":"green","beginner-3":"red","standard-1":"green","standard-2":"red","standard-3":"green","high-1":"black-gold","high-2":"white-gold","high-3":"black-gold"};const tableTheme=tableThemes[tableId]||"red";tableEl.dataset.tableTheme=tableTheme;tableEl.dataset.felt=tableTheme;initChips();$("chipPicker").hidden=false;$("actions").hidden=true;$("again").hidden=true;init();
+refreshRoom();roomPollHandle=setInterval(refreshRoom,1000);$("bjSettingsOpen").addEventListener("click",()=> $("bjSettingsPanel").classList.add("open"));$("bjSettingsClose").addEventListener("click",()=> $("bjSettingsPanel").classList.remove("open"));$("bjSettingsPanel").addEventListener("click",e=>{if(e.target.id==="bjSettingsPanel")e.currentTarget.classList.remove("open")});$("handDealToggle").checked=handDealEnabled();$("handDealToggle").addEventListener("change",e=>{try{localStorage.setItem("bj_hand_deal",e.target.checked?"on":"off")}catch(err){}});$("deal").addEventListener("click",start);$("betZone").addEventListener("click",()=>{if(betSubmitted||current?.phase==="playing")return;if(betAmount+selectedChip>tableMax){$("status").textContent="このテーブルのBET上限は$"+tableMax.toLocaleString("ja-JP")+"だよ";return}betAmount+=selectedChip;placedChips.push(selectedChip);updateBetUI();playBlackjackSound(2,.82)});$("clearBet").addEventListener("click",()=>{if(betSubmitted||current?.phase==="playing")return;betAmount=0;placedChips=[];updateBetUI();playChipReturnSound()});$("undoBet").addEventListener("click",()=>{if(betSubmitted||current?.phase==="playing")return;const lastChip=placedChips.pop();if(lastChip===undefined)return;betAmount=Math.max(0,betAmount-lastChip);updateBetUI();playChipReturnSound()});$("hit").addEventListener("click",e=>act("HIT",e.currentTarget));$("stand").addEventListener("click",e=>act("STAND",e.currentTarget));$("double").addEventListener("click",e=>act("DOUBLE",e.currentTarget));$("split").addEventListener("click",e=>act("SPLIT",e.currentTarget));$("newGame").addEventListener("click",()=>{$("winBanner").hidden=true;current=null;betAmount=0;placedChips=[];updateBetUI();$("dealerHand").hidden=true;$("playerHand").hidden=true;$("betZone").hidden=false;$("selectedChip").hidden=false;$("playerCards").innerHTML="";$("dealerCards").innerHTML="";$("playerTotal").textContent="";$("dealerTotal").textContent="";$("betDisplay").textContent="---";$("status").textContent="チップを選んでBET SPACEに置き、DEALで参加";$("setup").hidden=false;$("again").hidden=true;roomJoined=false});const tableEl=document.querySelector(".table");const tableThemes={"beginner-1":"red","beginner-2":"green","beginner-3":"red","standard-1":"green","standard-2":"red","standard-3":"green","high-1":"black-gold","high-2":"white-gold","high-3":"black-gold"};const tableTheme=tableThemes[tableId]||"red";tableEl.dataset.tableTheme=tableTheme;tableEl.dataset.felt=tableTheme;initChips();$("chipPicker").hidden=false;$("actions").hidden=true;$("again").hidden=true;init();
 </script>
 
 <style id="mbot-chip-picker-expand-from-selected-chip">
@@ -2933,7 +2922,7 @@ html.bj-3d-test section.table #chipPicker .chip-choice.selected{
  .bj-mobile-nav a,.bj-mobile-nav button{
   appearance:none;border:0;background:transparent;display:flex;flex:1;
   min-width:0;height:100%;flex-direction:column;align-items:center;justify-content:center;
-  gap:5px;text-decoration:none;color:#918b98;font:800 11px/1.1 inherit;
+  gap:5px;text-decoration:none;color:#918b98;font-family:inherit;font-size:11px;font-weight:800;line-height:1.1;
  }
  .bj-mobile-nav .nav-icon{font-size:26px;line-height:1}
  .bj-mobile-nav a.active{color:#27e58c}

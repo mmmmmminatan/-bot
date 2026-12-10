@@ -733,6 +733,21 @@ def excavation_state_is_current(state):
             and all(b.get("type") == "rock" and b.get("w") == 1 and b.get("h") == 1
                     for b in blocks))
 
+def excavation_repair_empty_unopened_state(state):
+    """Repair legacy blank boards that have no live rocks but untouched chests."""
+    if not excavation_state_is_current(state):
+        return excavation_new_state()
+    blocks = state.get("blocks", [])
+    chests = state.get("chests", {})
+    no_live_rocks = not any(bool(block.get("alive")) for block in blocks if isinstance(block, dict))
+    untouched_chests = all(
+        int(chests.get(name, {}).get("hp", maximum)) >= maximum
+        for name, maximum in (("red", 15), ("blue", 10), ("yellow", 10))
+    )
+    if no_live_rocks and untouched_chests:
+        return excavation_new_state()
+    return state
+
 def excavation_read_balance(cursor, user_id, currency, lock=False):
     if currency == "OWO":
         cursor.execute(
@@ -791,6 +806,7 @@ def api_excavation_state():
                     # Migrate the old 7x7/chest layout to the 7x35 solid-rock field.
                     state = excavation_new_state()
                 state = excavation_ensure_chests(state)
+                state = excavation_repair_empty_unopened_state(state)
                 cursor.execute("""
                     INSERT INTO web_excavation_state(user_id,currency,state)
                     VALUES(%s,%s,%s::jsonb)
@@ -834,6 +850,7 @@ def api_excavation_spin():
                 if not excavation_state_is_current(state):
                     state = excavation_new_state()
                 state = excavation_ensure_chests(state)
+                state = excavation_repair_empty_unopened_state(state)
                 if balance < bet:
                     connection.rollback()
                     return jsonify({"error":"insufficient_balance","message":"選択中の通貨の残高が足りません。"}), 400

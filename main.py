@@ -8995,7 +8995,13 @@ def web_api_blackjack_room_bet():
                 if state.get("phase") not in ("waiting","betting"):
                     return jsonify({"error":"round_active","message":"現在のラウンド終了後に参加できます。"}),409
                 p = next((x for x in state["seats"] if x["user_id"]==uid),None)
-                if not p: return jsonify({"error":"not_seated","message":"先にPLAYで席を確保してね。"}),400
+                if not p:
+                    if len(state["seats"]) >= BJ_ROOM_MAX_PLAYERS:
+                        return jsonify({"error":"table_full","message":"このテーブルは満席です。"}),409
+                    p = {"user_id":uid,"name":str(user.get("global_name") or user.get("username") or "PLAYER")[:32],
+                         "status":"seated","bet":0,"hands":[],"hand_bets":[],"hand_done":[],
+                         "active_hand":0,"joined_at":datetime.now(timezone.utc).timestamp()}
+                    state["seats"].append(p)
                 if state["phase"] == "waiting":
                     state["phase"]="betting"
                     state["message"]="BET受付中"

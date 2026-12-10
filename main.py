@@ -176,6 +176,9 @@ async def on_ready():
         print("[SLASH SYNC ERROR]")
         traceback.print_exc()
 
+# OwO HighLowの最新カードをチャンネル単位で保持
+latest_owo_hl_cards = {}
+
 # ==========================================
 # 4. メッセージ検知イベント
 # ==========================================
@@ -183,8 +186,24 @@ async def on_ready():
 @bot.event
 async def on_message(message):
 
-    # Bot自身・ほかのBotには反応しない
-    if message.author.bot:
+    # 通常のBotは無視するが、OwOのHighLow表示だけは分析用に受信する
+    OWOBOT_ID = 408785106942164992
+    if message.author.bot and message.author.id != OWOBOT_ID:
+        return
+    if message.author.id == OWOBOT_ID:
+        parts = [message.content or ""]
+        for embed in message.embeds:
+            parts.extend([embed.title or "", embed.description or ""])
+            parts.extend(f"{field.name} {field.value}" for field in embed.fields)
+        source_text = "\n".join(parts)
+        match = re.search(r"Current\s*Card\s*:\s*(10|[2-9]|11|12|13|14|[JQKA])", source_text, re.IGNORECASE)
+        if match:
+            raw = match.group(1).upper()
+            rank = {"J": 11, "Q": 12, "K": 13, "A": 14}.get(raw)
+            if rank is None and raw.isdigit():
+                rank = int(raw)
+            if rank is not None:
+                latest_owo_hl_cards[message.channel.id] = {"rank": rank, "text": raw, "message_id": message.id}
         return
 
     # メッセージ受信ログ
@@ -206,6 +225,8 @@ async def on_message(message):
     # MINESだけは先頭の . を省略しても起動できるようにする
     # 例: mine all 3 1 / mine 250000 3 1
     original_content = message.content
+    if re.match(r"^o\s+hl(?:\s|$)", original_content, re.IGNORECASE):
+        message.content = "." + original_content
     if re.match(r"^mine(?:\s|$)", original_content, re.IGNORECASE):
         message.content = "." + original_content
 
@@ -12594,6 +12615,32 @@ async def treasure_hunt_command(ctx: commands.Context, bet: str, lane: str):
     except Exception:
         active_treasure_hunt_users.discard(ctx.author.id)
         raise
+
+
+@bot.group(name="o", invoke_without_command=True)
+async def owo_helper(ctx: commands.Context):
+    await ctx.send("使い方: o hl — OwOの進行中HighLowを分析するよ。")
+
+
+@owo_helper.command(name="hl")
+async def owo_highlow_advice(ctx: commands.Context):
+    """同じチャンネルの最新OwO HighLowカードを確率分析する。"""
+    state = latest_owo_hl_cards.get(ctx.channel.id)
+    if not state:
+        await ctx.send("OwOのHighLowカードをまだ検出できていないよ。ゲーム画面を表示してから o hl を実行してね。")
+        return
+    rank = state["rank"]
+    higher = (14 - rank) * 4
+    lower = (rank - 2) * 4
+    same = 3
+    probabilities = {"HIGHER": higher / 51, "LOWER": lower / 51, "SAME": same / 51}
+    best = max(probabilities, key=probabilities.get)
+    lines = [f"{name}: {prob * 100:.1f}%" for name, prob in probabilities.items()]
+    await ctx.send(
+        f"OwO HighLow 分析\n現在のカード: {state['text']} ({rank})\n"
+        f"推定で最も出やすい選択: {best}\n" + "\n".join(lines) +
+        "\n※標準52枚デッキを仮定した概算。OwO側の仕様や既出カードは未反映。"
+    )
 
 
 @bot.command(name="hl", aliases=["highlow"])

@@ -7803,7 +7803,8 @@ def web_videoslot_settle():
                     )
                     row = cursor.fetchone()
                     before = int(row[0] or 0) if row else 0
-                    after = before + int(payout)
+                    payout, vip_cashback, is_vip = web_vip_adjust_settlement(user_id, int(stake), int(payout))
+                    after = before + int(payout) + vip_cashback
                     cursor.execute(
                         "UPDATE bot_json_data SET payload=jsonb_set(payload, ARRAY[%s]::text[], to_jsonb(%s::bigint), true), updated_at=NOW() WHERE data_key=%s",
                         (user_id, after, BALANCE_DATA_KEY)
@@ -7819,18 +7820,18 @@ def web_videoslot_settle():
         net_change = after - balance_before_spin
         record_coin({
             "type": "web_videoslot", "user_id": user_id, "stake": int(stake),
-            "payout": int(payout), "before": balance_before_spin, "after": after,
+            "payout": int(payout), "vip_cashback": vip_cashback, "is_vip": is_vip, "before": balance_before_spin,
             "net_change": net_change, "rare_count": int(rare_count), "source": "web"
         })
         schedule_web_coin_log(
             user, "ビデオスロット", "WIN" if net_change > 0 else "LOSS",
             net_change, balance_before_spin, after,
-            f"BET: {int(stake):,} score / WIN: {int(payout):,} score / 純利益: {net_change:+,} score / トリオ: {int(rare_count)}個",
+            f"BET: {int(stake):,} score / WIN: {int(payout):,} score / VIP還元: {vip_cashback:,} score / 純利益: {net_change:+,} score / トリオ: {int(rare_count)}個",
             payout=int(payout)
         )
         return jsonify({"ok": True, "balance": after, "payout": int(payout),
                         "stake": int(stake), "net_change": net_change,
-                        "free_games": free_games, "rare_count": int(rare_count)})
+                        "free_games": free_games, "rare_count": int(rare_count), "vip_cashback": vip_cashback, "is_vip": is_vip})
     except Exception:
         app.logger.exception("Video slot settlement failed")
         return jsonify({"error": "videoslot_settlement_unavailable"}), 503
@@ -8214,11 +8215,12 @@ def web_bj_settle(cursor, uid, state, outcome):
         payout = state["bet"] * 5 // 2
     elif outcome == "push":
         payout = state["bet"]
+    payout, vip_cashback, is_vip = web_vip_adjust_settlement(uid, int(state.get("bet", 0)), payout)
     cursor.execute("SELECT payload ->> %s FROM bot_json_data WHERE data_key=%s FOR UPDATE",
                    (uid, str(BALANCES_FILE)))
     row = cursor.fetchone()
     current = int(row[0]) if row and row[0] is not None else 0
-    after = current + payout
+    after = current + payout + vip_cashback
     cursor.execute("""
         UPDATE bot_json_data
         SET payload=jsonb_set(payload,ARRAY[%s]::text[],to_jsonb(%s::bigint),true),updated_at=NOW()
@@ -8226,7 +8228,7 @@ def web_bj_settle(cursor, uid, state, outcome):
     """, (uid, after, str(BALANCES_FILE)))
     state["balance"] = after
     state["phase"] = "finished"
-    state["result"] = {"outcome": outcome, "payout": payout, "net": payout - state["bet"]}
+    state["result"] = {"outcome": outcome, "payout": payout, "vip_cashback": vip_cashback, "is_vip": is_vip, "net": payout + vip_cashback - state["bet"]}
     web_bj_save(cursor, uid, state)
 
 @app.route("/api/blackjack/start", methods=["POST"])
@@ -8372,6 +8374,7 @@ def web_api_blackjack_action():
                         if len(hand) != 2:
                             return jsonify({"error":"double_unavailable","message":"DOUBLEは各手札の最初の2枚のときだけ使えるよ。"}), 400
                         extra = bets[active]
+                        payout, vip_cashback, is_vip = web_vip_adjust_settlement(uid, sum(bets), payout)
                         cursor.execute("SELECT payload ->> %s FROM bot_json_data WHERE data_key=%s FOR UPDATE", (uid, str(BALANCES_FILE)))
                         row = cursor.fetchone()
                         balance = int(row[0]) if row and row[0] is not None else 0
@@ -8416,11 +8419,11 @@ def web_api_blackjack_action():
                         cursor.execute("SELECT payload ->> %s FROM bot_json_data WHERE data_key=%s FOR UPDATE", (uid, str(BALANCES_FILE)))
                         row = cursor.fetchone()
                         balance = int(row[0]) if row and row[0] is not None else 0
-                        after = balance + payout
+                        after = balance + payout + vip_cashback
                         cursor.execute("UPDATE bot_json_data SET payload=jsonb_set(payload,ARRAY[%s]::text[],to_jsonb(%s::bigint),true),updated_at=NOW() WHERE data_key=%s", (uid, after, str(BALANCES_FILE)))
                         state["balance"] = after
                         state["phase"] = "finished"
-                        state["result"] = {"outcome":"win" if any(x["outcome"]=="win" for x in outcomes) else ("push" if all(x["outcome"]=="push" for x in outcomes) else "lose"),"payout":payout,"net":payout-sum(bets),"hands":outcomes}
+                        state["result"] = {"outcome":"win" if any(x["outcome"]=="win" for x in outcomes) else ("push" if all(x["outcome"]=="push" for x in outcomes) else "lose"),"payout":payout,"vip_cashback":vip_cashback,"is_vip":is_vip,"net":payout+vip_cashback-sum(bets),"hands":outcomes}
                         state["message"] = "2つの手札の勝敗が決まったよ。" if len(hands)>1 else {"win":"勝ち！","push":"引き分け。","lose":"ディーラーの勝ち。"}[state["result"]["outcome"]]
                         state["bet"] = sum(bets)
                     state["hands"], state["hand_bets"], state["hand_done"] = hands, bets, done
@@ -8911,13 +8914,15 @@ def bj_room_settle_balances(cursor, state):
         currency = p.get("currency", "$")
         balance = bj_room_balance(cursor, uid, currency)
         payout = int(p.get("payout", 0))
-        after = balance + payout
+        total_bet = sum(int(x) for x in p.get("hand_bets", []) or [p.get("bet", 0)])
+        payout, vip_cashback, is_vip = web_vip_adjust_settlement(uid, total_bet, payout)
+        after = balance + payout + vip_cashback
+        p["payout"], p["vip_cashback"], p["is_vip"] = payout, vip_cashback, is_vip
         bj_room_set_balance(cursor, uid, after, currency)
         p["balance"] = after
 
         # Round-end win log: record only positive net results, once per settled round.
-        total_bet = sum(int(x) for x in p.get("hand_bets", []) or [p.get("bet", 0)])
-        net_win = payout - total_bet
+        net_win = payout + vip_cashback - total_bet
         if net_win > 0:
             schedule_web_coin_log(
                 {

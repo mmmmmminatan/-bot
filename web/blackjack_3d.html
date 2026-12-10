@@ -3490,4 +3490,100 @@ body.bj-3d-test .table .side-bet-zone .side-bet-amount{
  .bj-3d-test .table .table-actions{top:84%;left:5%;right:5%}
 }
 </style>
+
+<style id="bj-chip-stack-and-wheel-v2">
+/* Orange selector ring: three overlapping denomination chips, like the reference. */
+@media(max-width:600px){
+ .bj-3d-test .table #selectedChip{
+  position:absolute!important;left:50%!important;right:auto!important;top:88%!important;bottom:auto!important;
+  transform:translateX(-50%)!important;width:92px!important;height:92px!important;min-width:92px!important;min-height:92px!important;
+  border:3px solid #ff8b32!important;border-radius:50%!important;
+  background:radial-gradient(circle,#123d2e 0%,#08271e 70%)!important;
+  box-shadow:0 0 0 3px #ff9a3b35,0 0 20px #ff7c25aa,0 8px 16px #00150f!important;
+  overflow:visible!important;isolation:isolate!important;z-index:24!important;
+ }
+ .bj-3d-test .table #selectedChip::before,
+ .bj-3d-test .table #selectedChip::after{
+  content:"";position:absolute;top:50%;width:48px;height:48px;border-radius:50%;
+  transform:translateY(-50%);z-index:1;border:2px solid #f4e5d2;
+  box-shadow:0 3px 7px #000b,inset 0 0 0 3px #ffffff30;
+ }
+ .bj-3d-test .table #selectedChip::before{
+  left:-2px;background:repeating-conic-gradient(#e7a27b 0deg 9deg,#bd4d25 9deg 45deg);
+ }
+ .bj-3d-test .table #selectedChip::after{
+  right:-2px;background:repeating-conic-gradient(#e9c1ff 0deg 9deg,#7622b5 9deg 45deg);
+ }
+ .bj-3d-test .table #selectedChipGraphic{
+  position:relative!important;z-index:3!important;display:flex!important;
+  width:52px!important;height:52px!important;align-items:center!important;justify-content:center!important;
+  filter:drop-shadow(0 3px 4px #000b)!important;
+ }
+ .bj-3d-test .table #selectedChipGraphic .chip-icon{width:52px!important;height:52px!important}
+ .bj-3d-test .table #selectedChip>b{display:none!important}
+ .bj-3d-test .table #selectedChipReadout{top:calc(88% + 94px)!important;font-size:10px!important}
+}
+/* Bottom radial chip chooser, with denominations arranged around the active chip. */
+.bj-3d-test .table #chipPicker{
+ position:fixed!important;inset:0!important;z-index:9998!important;
+ display:none!important;align-items:flex-end!important;justify-content:center!important;
+ background:rgba(3,7,10,.72)!important;backdrop-filter:blur(5px)!important;
+}
+.bj-3d-test .table #chipPicker.open{display:flex!important}
+.bj-3d-test .table #chipPickerPanel{
+ position:relative!important;flex:0 0 auto!important;
+ width:min(100vw,470px)!important;height:min(76svh,680px)!important;
+ min-height:470px!important;max-height:680px!important;
+ margin:0!important;padding:0!important;overflow:visible!important;
+ border:1px solid #ffffff35!important;border-bottom:0!important;
+ border-radius:52% 52% 0 0 / 28% 28% 0 0!important;
+ background:radial-gradient(ellipse at 50% 85%,#252a31 0%,#171a20 58%,#0d1015 100%)!important;
+ box-shadow:0 -12px 45px #000b,inset 0 1px 0 #ffffff22!important;
+}
+.bj-3d-test .table #chipPickerPanel::before{
+ content:"SELECT CHIP";position:absolute;top:13%;left:0;right:0;
+ color:#d8dce3;text-align:center;font:800 11px/1 Arial,sans-serif;letter-spacing:.22em;
+}
+.bj-3d-test .table #chipPickerPanel .chip-choice{
+ position:absolute!important;display:flex!important;left:50%!important;top:50%!important;
+ width:clamp(54px,14vw,70px)!important;height:clamp(54px,14vw,70px)!important;
+ margin:0!important;padding:4px!important;transform:translate(-50%,-50%)!important;
+ border:2px solid #ffffff55!important;border-radius:50%!important;
+ background:var(--chip-color)!important;
+ box-shadow:0 7px 0 #050609,0 11px 18px #000b,inset 0 2px 4px #ffffff66!important;
+ z-index:4!important;
+}
+.bj-3d-test .table #chipPickerPanel .chip-choice .chip-icon{width:100%!important;height:100%!important}
+.bj-3d-test .table #chipPickerPanel .chip-choice[data-value="5"]{left:14%!important;top:54%!important}
+.bj-3d-test .table #chipPickerPanel .chip-choice[data-value="10"]{left:25%!important;top:32%!important}
+.bj-3d-test .table #chipPickerPanel .chip-choice[data-value="25"]{left:43%!important;top:22%!important}
+.bj-3d-test .table #chipPickerPanel .chip-choice[data-value="50"]{left:63%!important;top:22%!important}
+.bj-3d-test .table #chipPickerPanel .chip-choice[data-value="100"]{left:82%!important;top:34%!important}
+.bj-3d-test .table #chipPickerPanel .chip-choice[data-value="250"]{left:87%!important;top:58%!important}
+.bj-3d-test .table #chipPickerPanel .chip-choice[data-value="500"]{left:68%!important;top:76%!important}
+.bj-3d-test .table #chipPickerPanel .chip-choice[data-value="1000"]{left:32%!important;top:76%!important}
+.bj-3d-test .table #chipPickerPanel .chip-choice.selected{
+ transform:translate(-50%,-50%) scale(1.13)!important;
+ border:3px solid #ffe16b!important;
+ box-shadow:0 0 0 3px #ffe16b55,0 8px 0 #050609,0 12px 22px #000c!important;
+}
+.bj-3d-test .table #chipPickerPanel .chip-close{
+ position:absolute!important;right:8%!important;top:12%!important;z-index:15!important;
+ width:34px!important;height:34px!important;border-radius:50%!important;
+ border:1px solid #ffffff55!important;background:#34383d!important;color:#fff!important;
+ font-size:22px!important;line-height:1!important;
+}
+@media(max-width:600px){
+ .bj-3d-test .table:has(#chipPicker.open) #selectedChip{
+  position:fixed!important;left:50%!important;right:auto!important;top:auto!important;
+  bottom:calc(env(safe-area-inset-bottom,0px) + 105px)!important;
+  width:104px!important;height:104px!important;min-width:104px!important;min-height:104px!important;
+ }
+ .bj-3d-test .table:has(#chipPicker.open) #selectedChip::before,
+ .bj-3d-test .table:has(#chipPicker.open) #selectedChip::after{width:53px!important;height:53px!important}
+ .bj-3d-test .table:has(#chipPicker.open) #selectedChipGraphic,
+ .bj-3d-test .table:has(#chipPicker.open) #selectedChipGraphic .chip-icon{width:58px!important;height:58px!important}
+ .bj-3d-test .table #chipPickerPanel .chip-choice{width:clamp(52px,13vw,64px)!important;height:clamp(52px,13vw,64px)!important}
+}
+</style>
 </body></html>

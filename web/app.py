@@ -1355,6 +1355,7 @@ if __name__ == "__main__":
 ,bet BIGINT NOT NULL DEFAULT 0,win_amount BIGINT NOT NULL DEFAULT 0,net_result BIGINT NOT NULL DEFAULT 0,created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())")
                 # Upgrade older versions of the activity table in place. CREATE TABLE IF NOT EXISTS
                 # does not add columns when the table already exists.
+                cursor.execute("ALTER TABLE web_game_activity ADD COLUMN IF NOT EXISTS activity_id BIGSERIAL")
                 cursor.execute("ALTER TABLE web_game_activity ADD COLUMN IF NOT EXISTS user_id TEXT NOT NULL DEFAULT ''")
                 cursor.execute("ALTER TABLE web_game_activity ADD COLUMN IF NOT EXISTS display_name TEXT NOT NULL DEFAULT 'Player'")
                 cursor.execute("ALTER TABLE web_game_activity ADD COLUMN IF NOT EXISTS game_name TEXT NOT NULL DEFAULT 'GAME'")

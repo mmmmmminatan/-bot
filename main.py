@@ -6427,25 +6427,13 @@ def web_discord_request(url, data=None, access_token=None):
         return json.loads(response.read().decode("utf-8"))
 
 BLACKJACK_VIP_GUILD_ID = "1553043298023637122"
-BLACKJACK_VIP_ROLE_NAME = "VIP"
+MBOT_VIP_ROLE_ID = "1555989832596070471"
 
 def web_member_has_blackjack_vip(user_id):
-    """Check the logged-in Discord account's current VIP role in the configured guild."""
+    """Check the logged-in Discord account for the configured VIP role ID."""
     if not TOKEN:
         raise RuntimeError("DISCORD_TOKEN is not configured")
     headers = {"Authorization": f"Bot {TOKEN}", "User-Agent": "MBOT-Web/1.0"}
-    roles_req = Request(
-        f"https://discord.com/api/guilds/{BLACKJACK_VIP_GUILD_ID}/roles",
-        headers=headers,
-    )
-    with urlopen(roles_req, timeout=10) as response:
-        guild_roles = json.loads(response.read().decode("utf-8"))
-    vip_role_ids = {
-        str(role["id"]) for role in guild_roles
-        if str(role.get("name", "")).casefold() == BLACKJACK_VIP_ROLE_NAME.casefold()
-    }
-    if not vip_role_ids:
-        return False
     member_req = Request(
         f"https://discord.com/api/guilds/{BLACKJACK_VIP_GUILD_ID}/members/{user_id}",
         headers=headers,
@@ -6458,7 +6446,26 @@ def web_member_has_blackjack_vip(user_id):
             return False
         raise
     member_role_ids = {str(role_id) for role_id in member.get("roles", [])}
-    return bool(vip_role_ids & member_role_ids)
+    return MBOT_VIP_ROLE_ID in member_role_ids
+
+
+def mbot_is_vip_member(member):
+    """Discord-side VIP check; role ID matching only, never display-name matching."""
+    if member is None:
+        return False
+    return any(str(getattr(role, "id", "")) == MBOT_VIP_ROLE_ID for role in getattr(member, "roles", []))
+
+
+def mbot_vip_payout(base_payout, is_vip):
+    """Apply the agreed 10% score bonus to a winning payout."""
+    amount = max(0, int(base_payout))
+    return (amount * 110 + 99) // 100 if is_vip and amount else amount
+
+
+def mbot_vip_cashback(bet, is_vip, won):
+    """Return 5% of the lost score stake for VIP members, once per completed loss."""
+    amount = max(0, int(bet))
+    return (amount * 5) // 100 if is_vip and not won and amount else 0
 
 
 def web_slot_get_free_games(discord_user_id):
@@ -7824,11 +7831,17 @@ def web_api_me():
         "user": user,
         "csrf_token": session["web_csrf_token"],
         "is_owner": web_is_owner(user),
+        "is_vip": False,
         "language": "en",
         "balance": None,
         "error": None,
         "slot_free_games": 0,
     }
+    try:
+        response["is_vip"] = web_member_has_blackjack_vip(user["id"])
+    except Exception:
+        app.logger.exception("Could not verify shared VIP role")
+        response["is_vip"] = False
     if not DATABASE_URL:
         response["error"] = "database_unavailable"
         return jsonify(response), 200

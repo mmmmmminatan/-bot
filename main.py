@@ -9478,6 +9478,14 @@ def api_mine_reveal():
                     game["estimated"] = 0
                     game["bombs"] = bombs
             connection.commit()
+        if game.get("status") == "won":
+            mine_net = int(game.get("payout", 0)) - int(game.get("bet", 0))
+            schedule_web_coin_log(
+                {"id": user.get("id"), "display_name": user.get("display_name") or user.get("username") or "Player", "currency": currency},
+                "MINE", "WIN", mine_net, int(balance) - int(game.get("payout", 0)), int(balance),
+                f"BET: {int(game.get('bet', 0)):,} / 盤面: {game.get('size')}×{game.get('size')} / 爆弾: {game.get('bomb_count')} / 安全マス全開放",
+                int(game.get("payout", 0)),
+            )
         return jsonify({"ok": True, "balance": balance, "game": game, "bomb": bomb})
     except Exception:
         app.logger.exception("Mine reveal failed")
@@ -9522,6 +9530,13 @@ def api_mine_cashout():
                 game["payout"] = payout
                 game["bombs"] = [int(x) for x in (json.loads(row[4]) if isinstance(row[4], str) else row[4])]
             connection.commit()
+        mine_net = int(payout) - int(game.get("bet", 0))
+        schedule_web_coin_log(
+            {"id": user.get("id"), "display_name": user.get("display_name") or user.get("username") or "Player", "currency": currency},
+            "MINE", "WIN", mine_net, int(balance), int(balance) + int(payout),
+            f"BET: {int(game.get('bet', 0)):,} / 盤面: {game.get('size')}×{game.get('size')} / 爆弾: {game.get('bomb_count')} / 安全マス: {len(game.get('revealed', []))} / CASH OUT",
+            int(payout),
+        )
         return jsonify({"ok": True, "balance": balance+payout, "payout": payout, "game": game})
     except Exception:
         app.logger.exception("Mine cashout failed")

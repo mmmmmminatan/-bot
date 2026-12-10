@@ -2544,6 +2544,7 @@ function initChips(){
  const defaultChip=10;selectedChip=defaultChip;
  document.querySelector('.chip-choice[data-value="10"]')?.classList.add("selected");
  $("selectedChipValue").textContent=label(selectedChip);$("selectedChipGraphic").innerHTML=chipSVG("chip-icon",label(selectedChip));$("selectedChip").style.setProperty("--chip-color",colors[vals.indexOf(selectedChip)]);
+ $("selectedChip").insertAdjacentHTML("afterbegin",'<span class="selected-chip-side selected-chip-side-left" style="--chip-color:#f26a21">'+chipSVG("chip-icon","10")+'</span><span class="selected-chip-side selected-chip-side-right" style="--chip-color:#a72ce8">'+chipSVG("chip-icon","25")+'</span>');
  $("selectedChip").addEventListener("click",()=>{if(roomPhase!=="playing"&&!betSubmitted)openChipPicker()});
  $("chipClose").addEventListener("click",closeChipPicker);
  updateBetUI();
@@ -3472,12 +3473,18 @@ body.bj-3d-test .table .side-bet-zone .side-bet-amount{
   transform:translateY(-50%);z-index:1;border:2px solid #f4e5d2;
   box-shadow:0 3px 7px #000b,inset 0 0 0 3px #ffffff30;
  }
- .bj-3d-test .table #selectedChip::before{
-  left:-2px;background:repeating-conic-gradient(#e7a27b 0deg 9deg,#bd4d25 9deg 45deg);
+ .bj-3d-test .table #selectedChip::before,
+ .bj-3d-test .table #selectedChip::after{content:none!important;display:none!important}
+ .bj-3d-test .table #selectedChip .selected-chip-side{
+  position:absolute!important;top:50%!important;width:48px!important;height:48px!important;
+  display:block!important;z-index:2!important;transform:translateY(-50%)!important;
+  filter:drop-shadow(0 3px 4px #000b)!important;pointer-events:none!important;
  }
- .bj-3d-test .table #selectedChip::after{
-  right:-2px;background:repeating-conic-gradient(#e9c1ff 0deg 9deg,#7622b5 9deg 45deg);
- }
+ .bj-3d-test .table #selectedChip .selected-chip-side-left{left:-2px!important}
+ .bj-3d-test .table #selectedChip .selected-chip-side-right{right:-2px!important}
+ .bj-3d-test .table #selectedChip .selected-chip-side .chip-icon{width:100%!important;height:100%!important}
+ .bj-3d-test .table #selectedChipGraphic{z-index:4!important}
+ .bj-3d-test .table #selectedChipValue{display:none!important}
  .bj-3d-test .table #selectedChipGraphic{
   position:relative!important;z-index:3!important;display:flex!important;
   width:52px!important;height:52px!important;align-items:center!important;justify-content:center!important;
@@ -3555,4 +3562,9 @@ body.bj-3d-test .chip-3d-slot{background:transparent!important;box-shadow:none!i
 body.bj-3d-test .chip-3d-slot::before{content:none!important;display:none!important}
 body.bj-3d-test .chip-3d-slot .mbot-chip-svg{display:block!important;width:100%!important;height:100%!important;overflow:visible!important}
 body.bj-3d-test .bet-chip-layer{--chip-color:currentColor}
+</style><style id="mbot-chip-svg-hard-override">
+body.bj-3d-test .chip-3d-slot{background:transparent!important;box-shadow:none!important;border:0!important}
+body.bj-3d-test .chip-3d-slot::before,body.bj-3d-test .chip-3d-slot::after{content:none!important;display:none!important}
+body.bj-3d-test .chip-3d-slot .mbot-chip-svg{display:block!important;width:100%!important;height:100%!important}
+body.bj-3d-test .selected-chip-side{background:transparent!important;border:0!important}
 </style></body></html>

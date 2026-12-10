@@ -8818,7 +8818,8 @@ def bj_room_finish_turn(state):
             else: outcome, amount = "win", bet * 2
             payout += amount
             outcomes.append({"outcome": outcome, "bet": bet, "payout": amount, "total": total})
-        p["payout"], p["result"], p["status"] = payout, outcomes, "finished"
+        payout += int(p.get("side_bet_payout", 0))
+        p["payout"], p["result"], p["status"] = payout, {"hands": outcomes, "side_bets": p.get("side_bet_results", {})}, "finished"
         p.pop("pending_action", None)
         p.pop("_balance_for_action", None)
         results.append({"name": p["name"], "outcomes": outcomes, "payout": payout})
@@ -8889,6 +8890,54 @@ def bj_room_process_action_round(cursor, state, timed_out=False):
         p.pop("_balance_for_action", None)
     bj_room_finish_turn(state)
 
+def bj_room_side_bet_result(player_hand, dealer_upcard, side_bets):
+    """Settle Perfect Pairs and 21+3 side bets; multipliers include returned stake."""
+    pp_bet = int((side_bets or {}).get("pp", 0))
+    three_bet = int((side_bets or {}).get("three", 0))
+    payout = 0
+    results = {}
+    if pp_bet:
+        a, b = player_hand[0], player_hand[1]
+        if a["rank"] == b["rank"]:
+            if a["suit"] == b["suit"]:
+                label, mult = "Perfect Pair", 30
+            elif (a["suit"] in ("♥", "♦")) == (b["suit"] in ("♥", "♦")):
+                label, mult = "Colored Pair", 10
+            else:
+                label, mult = "Mixed Pair", 5
+            amount = pp_bet * mult
+        else:
+            label, mult, amount = "No Pair", 0, 0
+        payout += amount
+        results["pp"] = {"result": label, "multiplier": mult, "payout": amount}
+    if three_bet:
+        cards = [player_hand[0], player_hand[1], dealer_upcard]
+        ranks = [c["rank"] for c in cards]
+        suits = [c["suit"] for c in cards]
+        rank_values = sorted(set(1 if r == "A" else 10 if r in ("J","Q","K") else int(r) for r in ranks))
+        is_flush = len(set(suits)) == 1
+        is_trips = len(set(ranks)) == 1
+        is_straight = False
+        if len(set(ranks)) == 3:
+            vals = sorted(1 if r == "A" else 10 if r in ("J","Q","K") else int(r) for r in ranks)
+            is_straight = vals == [1,2,3] or vals == [11,12,13] or vals[2]-vals[0] == 2
+        if is_trips and is_flush:
+            label, mult = "Suited Trips", 100
+        elif is_straight and is_flush:
+            label, mult = "Straight Flush", 40
+        elif is_trips:
+            label, mult = "Three of a Kind", 30
+        elif is_straight:
+            label, mult = "Straight", 10
+        elif is_flush:
+            label, mult = "Flush", 5
+        else:
+            label, mult = "No Win", 0
+        amount = three_bet * mult
+        payout += amount
+        results["three"] = {"result": label, "multiplier": mult, "payout": amount}
+    return payout, results
+
 def bj_room_advance_expired(cursor, state):
     now = datetime.now(timezone.utc).timestamp()
     if state.get("phase") == "betting":
@@ -8903,11 +8952,13 @@ def bj_room_advance_expired(cursor, state):
             currency = p.get("currency", "$")
             balance = bj_room_balance(cursor, p["user_id"], currency)
             bet = int(p["bet"])
-            if balance < bet:
+            side_bets = p.get("side_bets", {})
+            total_bet = bet + int(side_bets.get("pp", 0)) + int(side_bets.get("three", 0))
+            if balance < total_bet:
                 p["bet"], p["status"] = 0, "insufficient_score"
                 continue
-            bj_room_set_balance(cursor, p["user_id"], balance - bet, currency)
-            p["balance"] = balance - bet
+            bj_room_set_balance(cursor, p["user_id"], balance - total_bet, currency)
+            p["balance"] = balance - total_bet
         participants = [p for p in participants if int(p.get("bet") or 0) >= 5]
         state["seats"] = participants
         if not participants:
@@ -8919,6 +8970,8 @@ def bj_room_advance_expired(cursor, state):
         for p in participants:
             p["hands"] = [[web_bj_draw(state["deck"]), web_bj_draw(state["deck"])]]
             p["hand_bets"] = [int(p["bet"])]
+            side_payout, side_results = bj_room_side_bet_result(p["hands"][0], state["dealer"][0], p.get("side_bets", {}))
+            p["side_bet_payout"], p["side_bet_results"] = side_payout, side_results
             p["hand_done"] = [web_bj_value(p["hands"][0]) >= 21]
             p["active_hand"] = 0
             p["status"] = "playing" if not p["hand_done"][0] else "done"
@@ -8940,7 +8993,7 @@ def bj_room_settle_balances(cursor, state):
         currency = p.get("currency", "$")
         balance = bj_room_balance(cursor, uid, currency)
         payout = int(p.get("payout", 0))
-        total_bet = sum(int(x) for x in p.get("hand_bets", []) or [p.get("bet", 0)])
+        total_bet = sum(int(x) for x in p.get("hand_bets", []) or [p.get("bet", 0)]) + sum(int(x) for x in (p.get("side_bets") or {}).values())
         payout, vip_cashback, is_vip = web_vip_adjust_settlement(uid, total_bet, payout)
         after = balance + payout + vip_cashback
         p["payout"], p["vip_cashback"], p["is_vip"] = payout, vip_cashback, is_vip
@@ -8972,6 +9025,9 @@ def web_api_blackjack_room_bet():
     data = request.get_json(silent=True) or {}
     table_id = str(data.get("table_id","standard-1"))
     bet = data.get("bet")
+    side_bets = data.get("side_bets") or {}
+    pp_bet = side_bets.get("pp", 0) if isinstance(side_bets, dict) else 0
+    three_bet = side_bets.get("three", 0) if isinstance(side_bets, dict) else 0
     currency = str(data.get("currency", "$")).strip().upper()
     # Normalize legacy UI labels to the canonical shared-score currency key.
     if currency in ("MTC", "MTC SCORE", "SCORE"):
@@ -8981,6 +9037,8 @@ def web_api_blackjack_room_bet():
     if table_id not in BJ_TABLE_LIMITS: return jsonify({"error":"invalid_table"}),400
     if isinstance(bet,bool) or not isinstance(bet,int) or bet < 5 or bet > BJ_TABLE_LIMITS[table_id]:
         return jsonify({"error":"invalid_bet","message":f'BETは5〜{BJ_TABLE_LIMITS[table_id]:,}スコアだよ。'}),400
+    if any(isinstance(v,bool) or not isinstance(v,int) or v < 0 or v > BJ_TABLE_LIMITS[table_id] for v in (pp_bet, three_bet)):
+        return jsonify({"error":"invalid_side_bet","message":"PP / 21+3 のBET額が不正です。"}),400
     uid = str(user["id"])
     if table_id.startswith("high-"):
         try:
@@ -9011,9 +9069,13 @@ def web_api_blackjack_room_bet():
                 # Lock each player's bet after their first BET/DEAL submission.
                 if int(p.get("bet") or 0) >= 5:
                     return jsonify({"error":"bet_locked","message":"BET送信済みのため、このラウンド中はBETを変更できません。"}),409
+                total_initial_bet = bet + pp_bet + three_bet
                 bal = bj_room_balance(cursor,uid,currency)
-                if bal < bet: return jsonify({"error":"insufficient_score","message":("OWOスコア" if currency=="OWO" else "スコア")+"が足りないよ。"}),400
+                if bal < total_initial_bet: return jsonify({"error":"insufficient_score","message":("OWOスコア" if currency=="OWO" else "スコア")+"が足りないよ。"}),400
                 p["bet"]=bet
+                p["side_bets"]={"pp":pp_bet,"three":three_bet}
+                p["side_bet_payout"]=0
+                p["side_bet_results"]={}
                 p["currency"]=currency
                 p["name"]=str(user.get("global_name") or user.get("username") or p.get("name") or "PLAYER")[:32]
                 p["balance"]=bal

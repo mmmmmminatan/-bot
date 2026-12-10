@@ -3366,4 +3366,53 @@ body.bj-3d-test .table .side-bet-zone .side-bet-amount{
  }
 }
 </style>
+
+<style id="bj-3d-mobile-layout-align-v3">
+/* Final mobile spacing pass: instruction, DEAL, and UNDO/CLEAR each get their own row. */
+@media(max-width:600px){
+ body.bj-3d-test section.table #status{
+  position:absolute!important;left:8px!important;right:8px!important;
+  top:43%!important;bottom:auto!important;transform:none!important;
+  z-index:12!important;margin:0!important;line-height:1.3!important;
+  text-align:center!important;
+ }
+ body.bj-3d-test section.table #setup.board-controls{
+  position:absolute!important;left:9%!important;right:9%!important;
+  top:51%!important;bottom:auto!important;transform:none!important;
+  width:auto!important;max-width:none!important;height:40px!important;
+  display:flex!important;flex-direction:row!important;align-items:center!important;
+  justify-content:space-between!important;gap:12px!important;
+  margin:0!important;padding:0!important;z-index:24!important;
+ }
+ body.bj-3d-test section.table #setup #deal{
+  position:absolute!important;left:50%!important;right:auto!important;
+  top:-39px!important;transform:translateX(-50%)!important;
+  width:min(42vw,158px)!important;height:32px!important;
+  min-height:32px!important;max-height:32px!important;padding:0 8px!important;
+  font-size:11px!important;line-height:1!important;letter-spacing:.03em!important;
+  white-space:nowrap!important;z-index:25!important;
+ }
+ body.bj-3d-test section.table #setup #undoBet,
+ body.bj-3d-test section.table #setup #clearBet{
+  position:relative!important;flex:0 0 42%!important;width:42%!important;
+  height:38px!important;min-height:38px!important;max-height:38px!important;
+  margin:0!important;padding:0 7px!important;
+  font-size:10px!important;line-height:1!important;white-space:nowrap!important;
+  z-index:26!important;
+ }
+ /* Keep the three orange/gold betting outlines aligned on one center line. */
+ body.bj-3d-test section.table #betZone{
+  top:61%!important;left:50%!important;
+  transform:translate(-50%,-50%)!important;
+  width:116px!important;height:116px!important;
+  min-width:116px!important;min-height:116px!important;
+ }
+ body.bj-3d-test section.table .side-bet-zone{
+  top:61%!important;width:14%!important;height:142px!important;min-height:142px!important;
+  transform:translateY(-50%)!important;
+ }
+ body.bj-3d-test section.table #ppZone{left:25%!important;right:auto!important}
+ body.bj-3d-test section.table #threeZone{right:25%!important;left:auto!important}
+}
+</style>
 </body></html>

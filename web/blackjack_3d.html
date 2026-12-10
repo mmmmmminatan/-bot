@@ -3585,4 +3585,13 @@ body.bj-3d-test .bet-chip-layer>svg.mbot-chip-svg{width:100%!important;height:10
   top:80%!important;
  }
 }
-</style></body></html>
+</style>
+<style id="bj-selected-chip-physical-offset-v4">
+/* Move the orange chip button as a whole; avoid percentage-top conflicts. */
+@media(max-width:600px){
+ html body.bj-3d-test section.table button#selectedChip{
+  transform:translate(-50%,-112px)!important;
+ }
+}
+</style>
+</body></html>

@@ -98,3 +98,30 @@
   #mbot-global-header .mbot-currency-mark.is-owo{width:48px;height:31px;flex-basis:48px;border-radius:4px;background:linear-gradient(90deg,#8ed6e5 0 28%,#c6dce0 28% 57%,#70d2e5 57% 100%);color:#176c80;font-size:10px;letter-spacing:1px;writing-mode:horizontal-tb;transform:none}#mbot-global-header .mbot-currency-mark.is-owo span{display:inline-block;transform:rotate(-90deg)}
   #mbot-global-header .mbot-currency-mark.is-owo>span{font-size:9px!important}
 }
+
+
+/* Keep the wallet pill a constant size regardless of the balance digits. */
+#mbot-global-header .mbot-balance-pill{
+  box-sizing:border-box!important;
+  width:158px!important;
+  min-width:158px!important;
+  max-width:158px!important;
+  flex:0 0 158px!important;
+  overflow:hidden!important;
+}
+#mbot-global-header .mbot-balance-pill strong{
+  display:block;
+  min-width:0;
+  flex:1 1 auto;
+  overflow:hidden;
+  white-space:nowrap;
+  text-overflow:ellipsis;
+}
+@media(max-width:600px){
+  #mbot-global-header .mbot-balance-pill{
+    width:158px!important;
+    min-width:158px!important;
+    max-width:158px!important;
+    flex:0 0 158px!important;
+  }
+}

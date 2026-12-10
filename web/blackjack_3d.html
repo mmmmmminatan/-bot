@@ -2729,4 +2729,92 @@ setInterval(()=>{
  if(idleLeavePending&&!idleLeaveRunning)autoLeaveBlackjackSeat();
 },5000);
 $("roomJoin").addEventListener("click",joinRoom);$("roomLeave").addEventListener("click",leaveRoom);refreshRoom();roomPollHandle=setInterval(refreshRoom,1000);$("bjSettingsOpen").addEventListener("click",()=> $("bjSettingsPanel").classList.add("open"));$("bjSettingsClose").addEventListener("click",()=> $("bjSettingsPanel").classList.remove("open"));$("bjSettingsPanel").addEventListener("click",e=>{if(e.target.id==="bjSettingsPanel")e.currentTarget.classList.remove("open")});$("handDealToggle").checked=handDealEnabled();$("handDealToggle").addEventListener("change",e=>{try{localStorage.setItem("bj_hand_deal",e.target.checked?"on":"off")}catch(err){}});$("deal").addEventListener("click",start);$("betZone").addEventListener("click",()=>{if(betSubmitted||current?.phase==="playing")return;if(betAmount+selectedChip>tableMax){$("status").textContent="このテーブルのBET上限は$"+tableMax.toLocaleString("ja-JP")+"だよ";return}betAmount+=selectedChip;placedChips.push(selectedChip);updateBetUI();playBlackjackSound(2,.82)});$("clearBet").addEventListener("click",()=>{if(betSubmitted||current?.phase==="playing")return;betAmount=0;placedChips=[];updateBetUI();playChipReturnSound()});$("undoBet").addEventListener("click",()=>{if(betSubmitted||current?.phase==="playing")return;const lastChip=placedChips.pop();if(lastChip===undefined)return;betAmount=Math.max(0,betAmount-lastChip);updateBetUI();playChipReturnSound()});$("hit").addEventListener("click",e=>act("HIT",e.currentTarget));$("stand").addEventListener("click",e=>act("STAND",e.currentTarget));$("double").addEventListener("click",e=>act("DOUBLE",e.currentTarget));$("split").addEventListener("click",e=>act("SPLIT",e.currentTarget));$("newGame").addEventListener("click",()=>{$("winBanner").hidden=true;current=null;betAmount=0;placedChips=[];updateBetUI();$("dealerHand").hidden=true;$("playerHand").hidden=true;$("betZone").hidden=false;$("selectedChip").hidden=false;$("playerCards").innerHTML="";$("dealerCards").innerHTML="";$("playerTotal").textContent="";$("dealerTotal").textContent="";$("betDisplay").textContent="---";$("status").textContent="チップを選んでから、BET SPACEをタップしてね";$("setup").hidden=false;$("again").hidden=true;joinRoom()});const tableEl=document.querySelector(".table");const tableThemes={"beginner-1":"red","beginner-2":"green","beginner-3":"red","standard-1":"green","standard-2":"red","standard-3":"green","high-1":"black-gold","high-2":"white-gold","high-3":"black-gold"};const tableTheme=tableThemes[tableId]||"red";tableEl.dataset.tableTheme=tableTheme;tableEl.dataset.felt=tableTheme;initChips();$("chipPicker").hidden=false;$("actions").hidden=true;$("again").hidden=true;init();
-</script></body></html>
+</script>
+
+<style id="mbot-chip-picker-expand-from-selected-chip">
+/* Selected chip is the fixed anchor at the bottom, matching the physical-chip reference. */
+html.bj-3d-test section.table #selectedChip{
+ position:fixed!important;left:50%!important;right:auto!important;top:auto!important;
+ bottom:calc(env(safe-area-inset-bottom,0px) + 16px)!important;
+ width:clamp(104px,27vw,126px)!important;height:clamp(104px,27vw,126px)!important;
+ min-width:0!important;min-height:0!important;max-width:none!important;max-height:none!important;
+ transform:translateX(-50%)!important;z-index:100002!important;
+ border:5px solid var(--chip-color,#f07824)!important;border-radius:50%!important;
+ background:radial-gradient(circle at 35% 28%,#41464d 0%,#252a30 48%,#101317 100%)!important;
+ box-shadow:0 0 0 6px #ffffff16,0 8px 24px #000c,inset 0 3px 5px #ffffff30!important;
+ transition:transform .28s cubic-bezier(.2,.8,.2,1),box-shadow .28s ease,border-color .2s ease!important;
+}
+html.bj-3d-test section.table #selectedChip .chip-icon{width:78%!important;height:78%!important}
+html.bj-3d-test section.table #selectedChip b{
+ font-size:clamp(21px,5.4vw,29px)!important;margin-top:-11px!important;
+ text-shadow:0 2px 3px #000!important
+}
+/* Large fan-shaped selection tray grows upward from the selected chip. */
+html.bj-3d-test section.table #chipPicker{
+ align-items:flex-end!important;justify-content:center!important;
+ background:rgba(0,0,0,.50)!important;
+ -webkit-backdrop-filter:blur(3px)!important;backdrop-filter:blur(3px)!important;
+}
+html.bj-3d-test section.table #chipPicker .chip-picker-panel{
+ bottom:calc(env(safe-area-inset-bottom,0px) + 4px)!important;
+ width:min(100vw,620px)!important;
+ height:clamp(330px,47vh,440px)!important;
+ min-height:330px!important;max-height:440px!important;
+ border-radius:52% 52% 0 0 / 42% 42% 0 0!important;
+ transform:translateX(-50%) translateY(105%) scale(.78)!important;
+ transform-origin:50% 100%!important;
+ opacity:0!important;
+ transition:transform .48s cubic-bezier(.16,.82,.22,1),opacity .28s ease!important;
+ background:linear-gradient(180deg,#30343b 0%,#22262c 48%,#14171b 100%)!important;
+ border:1.5px solid #8d949e!important;border-bottom:0!important;
+ box-shadow:0 -10px 38px #000c,inset 0 2px 0 #ffffff2b!important;
+}
+html.bj-3d-test section.table #chipPicker.open .chip-picker-panel{
+ transform:translateX(-50%) translateY(0) scale(1)!important;
+ opacity:1!important;
+}
+html.bj-3d-test section.table #chipPicker .chip-choice{
+ width:clamp(48px,12vw,68px)!important;height:clamp(48px,12vw,68px)!important;
+ border-width:2px!important;
+ box-shadow:0 5px 0 #090b0e,0 9px 15px #000b,inset 0 3px 5px #ffffff45!important;
+}
+html.bj-3d-test section.table #chipPicker .chip-choice .chip-icon{width:82%!important;height:82%!important}
+html.bj-3d-test section.table #chipPicker .chip-choice span{
+ font-size:clamp(10px,2.8vw,13px)!important;margin-top:-5px!important
+}
+/* Wide upper arc, ordered by denomination. */
+html.bj-3d-test section.table #chipPicker .chip-choice:nth-of-type(2){left:12%!important;top:57%!important}
+html.bj-3d-test section.table #chipPicker .chip-choice:nth-of-type(3){left:23%!important;top:37%!important}
+html.bj-3d-test section.table #chipPicker .chip-choice:nth-of-type(4){left:36%!important;top:23%!important}
+html.bj-3d-test section.table #chipPicker .chip-choice:nth-of-type(5){left:47%!important;top:17%!important}
+html.bj-3d-test section.table #chipPicker .chip-choice:nth-of-type(6){left:59%!important;top:17%!important}
+html.bj-3d-test section.table #chipPicker .chip-choice:nth-of-type(7){left:72%!important;top:23%!important}
+html.bj-3d-test section.table #chipPicker .chip-choice:nth-of-type(8){left:83%!important;top:37%!important}
+html.bj-3d-test section.table #chipPicker .chip-choice:nth-of-type(9){left:90%!important;top:57%!important}
+html.bj-3d-test section.table #chipPicker .chip-choice.selected{
+ transform:translate(-50%,-50%) scale(1.13)!important;
+ box-shadow:0 0 0 2px #fff,0 0 22px var(--chip-color),0 6px 0 #090b0e!important;
+}
+html.bj-3d-test section.table:has(#chipPicker.open) #selectedChip{
+ transform:translateX(-50%) scale(1.04)!important;
+ box-shadow:0 0 0 7px #ffffff20,0 0 30px color-mix(in srgb,var(--chip-color,#f07824) 65%,transparent),0 8px 24px #000c!important;
+}
+html.bj-3d-test section.table #chipPicker .chip-close{
+ top:38%!important;right:7%!important;
+ width:32px!important;height:32px!important;border-radius:50%!important;
+ background:#3b4048!important;border:1px solid #ffffff70!important;
+ box-shadow:0 3px 8px #0009!important
+}
+html.bj-3d-test section.table #setup.board-controls{
+ bottom:calc(clamp(330px,47vh,440px) + env(safe-area-inset-bottom,0px) + 10px)!important;
+}
+@media(max-height:700px){
+ html.bj-3d-test section.table #chipPicker .chip-picker-panel{height:330px!important;min-height:330px!important}
+ html.bj-3d-test section.table #setup.board-controls{bottom:calc(340px + env(safe-area-inset-bottom,0px))!important}
+}
+@media(prefers-reduced-motion:reduce){
+ html.bj-3d-test section.table #chipPicker .chip-picker-panel,
+ html.bj-3d-test section.table #selectedChip{transition:none!important}
+}
+</style>
+</body></html>

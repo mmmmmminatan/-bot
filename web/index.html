@@ -263,6 +263,7 @@
           <a class="game" data-category="other" href="/coinflip" aria-label="コインフリップをプレイ"><div class="game-icon"><img data-game-icon="coin_flip" alt="COIN FLIP" loading="lazy"></div><div><div class="game-name">COIN FLIP</div><div class="game-meta">3D PHYSICS</div><span class="status">SCORE GAME · 1.95×</span></div></a>
         </div>
       </section>
+      <section class="win-feed"><h2>🏆 WIN FEED <small class="win-feed-sub">LATEST GAME RESULTS</small></h2><div id="winFeedList">Loading…</div></section>
     </main>
     <nav class="mobile-nav" aria-label="メインメニュー">
       <a href="/" class="active"><span>⌂</span><span>Lobby</span></a>
@@ -475,6 +476,8 @@
         categoryTabs.forEach(item=>item.classList.toggle('active',item===tab));
         filterGames();
       }));
+      async function loadWinFeed(){const list=document.getElementById('winFeedList');if(!list)return;try{const r=await fetch('/api/win-feed?limit=20',{cache:'no-store'});if(!r.ok)throw Error();const d=await r.json();list.replaceChildren();if(!d.entries.length){list.textContent='まだプレイログはありません。';return;}const icons={'TREASURE HUNT':'💎','COIN FLIP':'🪙','EXCAVATION':'⛏️'};d.entries.forEach(e=>{const row=document.createElement('div');row.className='win-feed-row';const ic=document.createElement('div');ic.className='win-feed-icon';ic.textContent=icons[e.game]||'🎮';const main=document.createElement('div');main.className='win-feed-main';const game=document.createElement('b');game.textContent=e.game;const who=document.createElement('div');who.className='win-feed-user';who.textContent=e.display_name+' · '+new Date(e.created_at).toLocaleString();main.append(game,who);const amount=document.createElement('div');amount.className='win-feed-result'+(e.win_amount<=0?' zero':'');amount.textContent=e.win_amount>0?'+'+Number(e.win_amount).toLocaleString()+' '+e.currency:'0 WIN';const sub=document.createElement('small');sub.textContent=e.currency+' · '+Number(e.bet).toLocaleString()+' BET';amount.appendChild(sub);row.append(ic,main,amount);list.appendChild(row);});}catch(e){list.textContent='ログを読み込めませんでした。';}}
+      loadWinFeed();setInterval(loadWinFeed,15000);
       updateOnlineCount();
       setInterval(updateOnlineCount,30000);
       applyLanguage();

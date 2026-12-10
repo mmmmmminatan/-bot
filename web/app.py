@@ -880,20 +880,26 @@ def api_excavation_spin():
                         key=lambda b: b["y"]
                     )
                     if not targets:
+                        # Once this lane has no rocks left, the pickaxe must visibly
+                        # continue down to its assigned treasure chest on every hit.
+                        # Keep emitting the chest attack even when the chest is already
+                        # open so the falling-pickaxe animation still plays.
                         chest_name = "blue" if col <= 1 else ("red" if col <= 4 else "yellow")
                         chest = state["chests"][chest_name]
-                        if int(chest["hp"]) > 0:
-                            before_hp = int(chest["hp"])
-                            chest["hp"] = max(0, before_hp - power)
-                            if chest["hp"] <= 0 and chest_name not in state["opened"]:
-                                state["opened"].append(chest_name)
-                            attacks.append({
-                                "column": col, "source_row": 1, "symbol": symbol["icon"],
-                                "power": power, "removed": [], "chest": chest_name,
-                                "chest_hp": chest["hp"], "chest_max_hp": chest["max_hp"],
-                                "chest_damage": before_hp - chest["hp"],
-                                "broken": chest["hp"] <= 0, "reward": 0
-                            })
+                        before_hp = int(chest["hp"])
+                        chest["hp"] = max(0, before_hp - power)
+                        if chest["hp"] <= 0 and chest_name not in state["opened"]:
+                            state["opened"].append(chest_name)
+                        source_match = next((m for m in column_matches), None)
+                        attacks.append({
+                            "column": col,
+                            "source_row": source_match["row"] if source_match else 1,
+                            "symbol": symbol["icon"],
+                            "power": power, "removed": [], "chest": chest_name,
+                            "chest_hp": chest["hp"], "chest_max_hp": chest["max_hp"],
+                            "chest_damage": before_hp - chest["hp"],
+                            "broken": chest["hp"] <= 0, "reward": 0
+                        })
                         continue
                     removed = targets[:power]
                     for block in removed:

@@ -1591,10 +1591,58 @@ async def set_win_log_channel_id(channel_id):
             cursor.execute("CREATE TABLE IF NOT EXISTS mbot_app_settings (setting_key TEXT PRIMARY KEY, setting_value TEXT NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())")
             cursor.execute("INSERT INTO mbot_app_settings(setting_key, setting_value) VALUES (%s, %s) ON CONFLICT(setting_key) DO UPDATE SET setting_value=EXCLUDED.setting_value, updated_at=NOW()", (WIN_LOG_SETTING_KEY, str(int(channel_id))))
 
+def record_shared_win_feed(user, game, currency, bet, win_amount, net_result):
+    """Discord/Web共通のゲーム結果をWIN FEEDへ保存する。"""
+    if not DATABASE_URL:
+        return
+    user = user if isinstance(user, dict) else {}
+    user_id = str(user.get("id") or "")
+    if not user_id:
+        return
+    display_name = str(
+        user.get("display_name") or user.get("global_name") or
+        user.get("username") or user.get("name") or "Player"
+    )[:80]
+    currency = "OWO" if str(currency or "").upper() == "OWO" else "MTC"
+    try:
+        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+            with connection.cursor() as cursor:
+                cursor.execute("""
+                    CREATE TABLE IF NOT EXISTS web_game_activity (
+                        activity_id BIGSERIAL PRIMARY KEY,
+                        user_id TEXT NOT NULL,
+                        display_name TEXT NOT NULL,
+                        game_name TEXT NOT NULL,
+                        currency TEXT NOT NULL,
+                        bet BIGINT NOT NULL DEFAULT 0,
+                        win_amount BIGINT NOT NULL DEFAULT 0,
+                        net_result BIGINT NOT NULL DEFAULT 0,
+                        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                    )
+                """)
+                cursor.execute("""
+                    INSERT INTO web_game_activity
+                        (user_id, display_name, game_name, currency, bet, win_amount, net_result)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s)
+                """, (
+                    user_id, display_name, str(game or "GAME")[:80], currency,
+                    max(0, int(bet or 0)), max(0, int(win_amount or 0)),
+                    int(net_result or 0)
+                ))
+                cursor.execute("NOTIFY mbot_win_feed, 'new'")
+    except Exception:
+        print("[WIN FEED SAVE ERROR]")
+        traceback.print_exc()
+
+
 async def send_win_log(guild, user, game, profit, payout, bet=None, details=""):
     """勝利したゲームだけを共有設定チャンネルへ記録する。"""
     if int(profit) <= 0:
         return
+    record_shared_win_feed(
+        {"id": getattr(user, "id", None), "display_name": str(user)},
+        game, "MTC", bet or 0, profit, profit
+    )
     is_big_win = int(profit) >= BIG_WIN_PAYOUT_THRESHOLD
     channel_ids = [get_win_log_channel_id(), BIG_WIN_LOG_CHANNEL_ID] if is_big_win else [get_win_log_channel_id()]
     channels = []
@@ -1640,6 +1688,14 @@ def send_web_coin_log_sync(user, game, event, change, before, after, details="",
     change = int(change)
     before = int(before)
     after = int(after)
+
+    # Discordへ送るのと同じ結果データをWeb WIN FEEDにも保存する。
+    detail_text = str(details or "")
+    bet_match = re.search(r"(?:BET|投入|参加費|賭け金)\s*[:：]?\s*([0-9,]+)", detail_text, re.IGNORECASE)
+    feed_bet = int(bet_match.group(1).replace(",", "")) if bet_match else max(0, -change)
+    record_shared_win_feed(
+        user, game, currency, feed_bet, max(0, change), change
+    )
 
     # 払い戻し額ではなく、賭け金を差し引いた純増が正の場合だけ勝利扱い。
     win_events = {
@@ -9602,6 +9658,57 @@ def web_coinflip_play():
 def web_logout():
     session.clear()
     return jsonify({"ok": True})
+
+
+@app.route("/api/win-feed")
+def web_api_win_feed():
+    if not DATABASE_URL:
+        return jsonify({"entries": []})
+    try:
+        limit = max(1, min(50, int(request.args.get("limit", "20"))))
+        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+            with connection.cursor() as cursor:
+                cursor.execute("""
+                    CREATE TABLE IF NOT EXISTS web_game_activity (
+                        activity_id BIGSERIAL PRIMARY KEY,
+                        user_id TEXT NOT NULL,
+                        display_name TEXT NOT NULL,
+                        game_name TEXT NOT NULL,
+                        currency TEXT NOT NULL,
+                        bet BIGINT NOT NULL DEFAULT 0,
+                        win_amount BIGINT NOT NULL DEFAULT 0,
+                        net_result BIGINT NOT NULL DEFAULT 0,
+                        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                    )
+                """)
+                cursor.execute("""
+                    SELECT display_name, game_name, currency, bet, win_amount,
+                           created_at, net_result
+                    FROM web_game_activity
+                    ORDER BY created_at DESC, activity_id DESC
+                    LIMIT %s
+                """, (limit,))
+                rows = cursor.fetchall()
+        return jsonify({"entries": [{
+            "display_name": row[0], "game": row[1], "currency": row[2],
+            "bet": int(row[3]), "win_amount": int(row[4]),
+            "created_at": row[5].isoformat(), "net_result": int(row[6])
+        } for row in rows]})
+    except Exception:
+        app.logger.exception("Could not load shared WIN FEED")
+        return jsonify({"error": "win_feed_unavailable"}), 503
+
+
+@app.route("/api/win-feed/stream")
+def web_api_win_feed_stream():
+    def events():
+        while True:
+            yield "event: refresh\\ndata: {}\\n\\n"
+            __import__("time").sleep(8)
+    return Response(events(), mimetype="text/event-stream",
+                    headers={"Cache-Control": "no-cache",
+                             "X-Accel-Buffering": "no",
+                             "Connection": "keep-alive"})
 
 
 def run_web():

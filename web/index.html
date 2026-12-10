@@ -477,7 +477,9 @@
         filterGames();
       }));
       async function loadWinFeed(){const list=document.getElementById('winFeedList');if(!list)return;try{const r=await fetch('/api/win-feed?limit=20',{cache:'no-store'});if(!r.ok)throw Error();const d=await r.json();list.replaceChildren();if(!d.entries.length){list.textContent='まだプレイログはありません。';return;}const icons={'TREASURE HUNT':'💎','COIN FLIP':'🪙','EXCAVATION':'⛏️'};d.entries.forEach(e=>{const row=document.createElement('div');row.className='win-feed-row';const ic=document.createElement('div');ic.className='win-feed-icon';ic.textContent=icons[e.game]||'🎮';const main=document.createElement('div');main.className='win-feed-main';const game=document.createElement('b');game.textContent=e.game;const who=document.createElement('div');who.className='win-feed-user';who.textContent=e.display_name+' · '+new Date(e.created_at).toLocaleString();main.append(game,who);const amount=document.createElement('div');amount.className='win-feed-result'+(e.win_amount<=0?' zero':'');amount.textContent=e.win_amount>0?'+'+Number(e.win_amount).toLocaleString()+' '+e.currency:'0 WIN';const sub=document.createElement('small');sub.textContent=e.currency+' · '+Number(e.bet).toLocaleString()+' BET';amount.appendChild(sub);row.append(ic,main,amount);list.appendChild(row);});}catch(e){list.textContent='ログを読み込めませんでした。';}}
-      loadWinFeed();setInterval(loadWinFeed,1000);
+      loadWinFeed();
+      const winFeedEvents=new EventSource('/api/win-feed/stream');
+      winFeedEvents.addEventListener('refresh',loadWinFeed);
       updateOnlineCount();
       setInterval(updateOnlineCount,30000);
       applyLanguage();

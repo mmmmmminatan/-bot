@@ -2835,7 +2835,7 @@ html.bj-3d-test section.table #chipPicker .chip-picker-panel{
   --wheel-open-radius:min(calc((100vw - 24px)/2),230px);
   position:fixed!important;
   left:50%!important;right:auto!important;top:auto!important;
-  bottom:calc(env(safe-area-inset-bottom,0px) + 138px)!important;
+  bottom:calc(env(safe-area-inset-bottom,0px) + 200px)!important;
   width:124px!important;height:124px!important;min-height:0!important;
   max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;
   overflow:visible!important;box-sizing:border-box!important;
@@ -2863,7 +2863,7 @@ html.bj-3d-test section.table #chipPicker.open .chip-picker-panel{
 }
 html.bj-3d-test section.table #chipPicker.closing .chip-picker-panel{
   width:124px!important;height:124px!important;
-  bottom:calc(env(safe-area-inset-bottom,0px) + 138px)!important;
+  bottom:calc(env(safe-area-inset-bottom,0px) + 200px)!important;
   border-radius:50%!important;
   transform:translate(-50%,50%) scale(.72)!important;
   opacity:0!important;
@@ -2905,7 +2905,7 @@ html.bj-3d-test section.table #chipPicker.open .chip-close{
   opacity:1!important;transform:scale(1)!important;transition-delay:180ms!important;
 }
 html.bj-3d-test section.table #selectedChip{
-  transition:transform .32s cubic-bezier(.2,.8,.2,1),box-shadow .32s ease!important;
+  transition:bottom .48s cubic-bezier(.16,.82,.22,1),width .42s ease,height .42s ease,transform .32s cubic-bezier(.2,.8,.2,1),box-shadow .32s ease!important;
 }
 html.bj-3d-test section.table:has(#chipPicker.open) #selectedChip{
   transform:translateX(-50%) scale(1.04)!important;

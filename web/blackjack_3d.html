@@ -2317,7 +2317,16 @@ html.bj-3d-test section.table .table-actions.choosing .btn:not(.chosen-action){d
  .table .side-bet-zone .bet-chip-layer b{font-size:10px}
  .table .side-bet-zone .side-bet-amount,.table #betZone .main-bet-amount{font-size:10px}
 }
-</style><script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js"}}</script><style id="mbot-3d-chip-render-style">html.bj-3d-test .chip-3d-slot{display:inline-flex!important;align-items:center!important;justify-content:center!important;overflow:visible!important;vertical-align:middle!important}html.bj-3d-test .chip-3d-slot canvas{display:block!important;width:100%!important;height:100%!important}html.bj-3d-test .chip-choice .chip-3d-slot{width:100%!important;height:100%!important}html.bj-3d-test #selectedChipGraphic .chip-3d-slot{width:100%!important;height:100%!important}html.bj-3d-test .bet-chip-layer .chip-3d-slot{width:100%!important;height:100%!important}html.bj-3d-test .selected-chip>b,html.bj-3d-test .bet-chip-layer>b{display:none!important}</style></head>
+</style><script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js"}}</script><style id="mbot-3d-chip-render-style">
+html.bj-3d-test .chip-3d-slot{position:relative;display:inline-flex!important;align-items:center!important;justify-content:center!important;overflow:visible!important;vertical-align:middle!important;min-width:1px;min-height:1px;border-radius:50%;background:radial-gradient(circle at 35% 28%,#fff9 0 3%,transparent 13%),repeating-conic-gradient(from 0deg,#fff 0deg 5deg,var(--chip-color,#f58200) 5deg 45deg);box-shadow:inset 0 0 0 2px #ffffffaa,0 3px 5px #0009}
+html.bj-3d-test .chip-3d-slot:not(:has(canvas)){isolation:isolate}
+html.bj-3d-test .chip-3d-slot:not(:has(canvas))::before{content:attr(data-chip-label);position:absolute;inset:17%;z-index:1;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 35% 25%,#fff,#e8e8e8 70%);color:#17191d;font:900 clamp(9px,2.8vw,19px)/1 Arial,sans-serif;letter-spacing:-.06em;box-shadow:inset 0 0 0 2px #ffffff,0 0 0 2px #fff8}
+html.bj-3d-test .chip-3d-slot canvas{position:relative;z-index:2;display:block!important;width:100%!important;height:100%!important;background:transparent!important}
+html.bj-3d-test .chip-choice .chip-3d-slot{width:100%!important;height:100%!important}
+html.bj-3d-test #selectedChipGraphic .chip-3d-slot{width:100%!important;height:100%!important}
+html.bj-3d-test .bet-chip-layer .chip-3d-slot{width:100%!important;height:100%!important}
+html.bj-3d-test .selected-chip>b,html.bj-3d-test .bet-chip-layer>b{display:none!important}
+</style></head>
 <body class="bj-3d-test"><div class="shell"><header><div class="brand">MBOT WEB</div><div style="display:flex;gap:8px;align-items:center"><button type="button" class="bj-settings-trigger" id="bjSettingsOpen">⚙ BJ設定</button><a class="back" href="/">← ホーム</a></div></header><div class="bj-currency-row"><div class="bj-currency-picker" id="bjCurrencyPicker" aria-label="使用する通貨"><span class="bj-currency-label">CURRENCY</span><button type="button" class="bj-currency-option active" data-currency="$">MTC SCORE</button><button type="button" class="bj-currency-option" data-currency="OWO">OWO</button></div></div><main><h1>♠ BLACKJACK 3D</h1><div class="sub">21を目指すカードゲーム · 共有ゲーム内スコアを使用</div>
 
 <section class="table"><div class="physical-shoe" id="physicalShoe" aria-label="カードシュー"><div class="shoe-body"><div class="shoe-top"></div><div class="shoe-side"></div><div class="shoe-front"><div class="shoe-slot"></div><div class="shoe-card-edge"></div></div><div class="shoe-rail"></div></div></div><div class="shoe-piles"><div class="shoe-pile" id="discardPile"><span>USED</span><div class="pile-cards"></div></div><div class="shoe-pile" id="drawPile"><span>DECK</span><div class="pile-cards"></div></div></div><div class="bj-zone-divider" aria-hidden="true"></div><div class="hand" id="dealerHand" hidden><div class="label">BANKER <span id="dealerTotal"></span></div><div class="cards" id="dealerCards"></div></div><div class="bj-seat bj-seat-1" data-seat="1"><span>SEAT 1</span><div class="bj-seat-cards"></div><div class="bj-seat-bet"></div></div><div class="bj-seat bj-seat-2" data-seat="2"><span>SEAT 2</span><div class="bj-seat-cards"></div><div class="bj-seat-bet"></div></div><div class="bj-seat bj-seat-3" data-seat="3"><span>SEAT 3</span><div class="bj-seat-cards"></div><div class="bj-seat-bet"></div></div><div class="bj-seat bj-seat-4" data-seat="4"><span>SEAT 4</span><div class="bj-seat-cards"></div><div class="bj-seat-bet"></div></div><div class="bj-seat bj-seat-5" data-seat="5"><span>SEAT 5</span><div class="bj-seat-cards"></div><div class="bj-seat-bet"></div></div><div class="bj-room-bar"><span id="roomCount">0 / 5</span><span id="roomMessage">参加待ち</span><div class="bj-bet-timer" id="bjBetTimer" hidden><b id="bjBetTimerText">15</b><span><i id="bjBetTimerFill"></i></span></div></div><div class="status" id="status">チップを選んでね</div><div class="hand opponent-center-hand" id="opponentCenterHand" hidden><div class="label" id="opponentCenterLabel">PLAYER</div><div class="cards" id="opponentCenterCards"></div></div><div class="hand" id="playerHand" hidden><div class="label">PLAYER <span id="playerTotal"></span></div><div class="cards" id="playerCards"></div></div><div class="actions table-actions" id="actions" hidden><button class="btn action-double" id="double">DOUBLE</button><button class="btn action-hit" id="hit">HIT</button><button class="btn action-stand" id="stand">STAND</button><button class="btn action-split" id="split">SPLIT</button><div class="turn-timer" aria-hidden="true"><span class="turn-timer-fill"></span><b>14</b></div></div><div class="win-banner" id="winBanner" hidden><span>YOU WON</span><strong id="winAmount"></strong></div><div class="side-bet-zone side-bet-pp" id="ppZone" role="button" tabindex="0" aria-label="Perfect Pairs BET"><strong>PP</strong><div class="side-bet-stack" id="ppStack"></div><b class="side-bet-amount" id="ppAmount">0</b></div><div class="bet-zone" id="betZone"><strong>BET</strong><div class="bet-stack" id="betStack"></div><div class="bet-total" id="betTotal" hidden>0</div><b class="side-bet-amount main-bet-amount" id="mainBetAmount">0</b></div><div class="side-bet-zone side-bet-213" id="threeZone" role="button" tabindex="0" aria-label="21 plus 3 BET"><strong>21+3</strong><div class="side-bet-stack" id="threeStack"></div><b class="side-bet-amount" id="threeAmount">0</b></div><button type="button" class="selected-chip" id="selectedChip" aria-label="チップを選択"><span id="selectedChipGraphic"></span><b id="selectedChipValue">10</b></button><div class="chip-picker" id="chipPicker"><div class="chip-picker-panel" id="chipPickerPanel"><button type="button" class="chip-close" id="chipClose">×</button></div></div><div class="setup board-controls" id="setup"><button class="btn" id="undoBet">UNDO</button><button class="btn primary" id="deal" disabled>DEAL</button><button class="btn" id="clearBet">CLEAR</button></div><div class="selected-chip-readout" id="selectedChipReadout">選択中: MTC 10</div><div class="setup board-controls" id="again" hidden><button class="btn primary" id="newGame">遊ぶ</button></div></section>
@@ -3096,27 +3105,54 @@ import * as THREE from "three";
 (()=>{
  const mounted=new WeakSet();
  function faceTexture(color,label){
-  const s=512,c=s/2,r=s*.485,cv=document.createElement("canvas");cv.width=cv.height=s;const x=cv.getContext("2d");
-  x.fillStyle=color;x.fillRect(0,0,s,s);x.fillStyle="#fff";
-  for(let i=0;i<8;i++){x.save();x.translate(c,c);x.rotate(i*Math.PI/4-Math.PI/2);x.beginPath();x.arc(0,0,r,-Math.PI/48,Math.PI/48);x.arc(0,0,r*.68,Math.PI/48,-Math.PI/48,true);x.closePath();x.fill();x.restore();}
-  x.beginPath();x.arc(c,c,r*.68,0,Math.PI*2);x.fill();x.fillStyle=color;x.beginPath();x.arc(c,c,r*.625,0,Math.PI*2);x.fill();x.fillStyle="#fff";x.beginPath();x.arc(c,c,r*.56,0,Math.PI*2);x.fill();
-  x.fillStyle="#17191d";x.font="900 "+(label.length>=4?76:label.length===3?94:116)+"px Arial Black,Arial";x.textAlign="center";x.textBaseline="middle";x.fillText(label,c,c+4);
+  const cv=document.createElement("canvas");cv.width=cv.height=512;const c=cv.getContext("2d"),m=256,r=246;
+  c.clearRect(0,0,512,512);c.fillStyle=color;c.beginPath();c.arc(m,m,r,0,Math.PI*2);c.fill();
+  for(let i=0;i<8;i++){c.save();c.translate(m,m);c.rotate(i*Math.PI/4);c.fillStyle="#fff";c.fillRect(-13,-r,26,75);c.restore()}
+  c.beginPath();c.arc(m,m,174,0,Math.PI*2);c.fillStyle="#fff";c.fill();
+  c.beginPath();c.arc(m,m,157,0,Math.PI*2);c.fillStyle=color;c.fill();
+  c.beginPath();c.arc(m,m,139,0,Math.PI*2);c.fillStyle="#fff";c.fill();
+  c.fillStyle="#17191d";c.font="900 "+(label.length>=4?76:label.length===3?94:116)+"px Arial";c.textAlign="center";c.textBaseline="middle";c.fillText(label,m,m+5);
   const t=new THREE.CanvasTexture(cv);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return t;
  }
- function edgeTexture(color){const cv=document.createElement("canvas");cv.width=512;cv.height=64;const x=cv.getContext("2d");x.fillStyle=color;x.fillRect(0,0,512,64);x.fillStyle="#fff";for(let i=0;i<8;i++){const p=((i/8)*512+384)%512;x.fillRect(p-512/48,0,512/24,64)}const t=new THREE.CanvasTexture(cv);t.colorSpace=THREE.SRGBColorSpace;return t;}
+ function edgeTexture(color){
+  const cv=document.createElement("canvas");cv.width=512;cv.height=64;const c=cv.getContext("2d");
+  c.fillStyle=color;c.fillRect(0,0,512,64);c.fillStyle="#fff";
+  for(let i=0;i<8;i++)c.fillRect(i*64+22,0,20,64);
+  const t=new THREE.CanvasTexture(cv);t.colorSpace=THREE.SRGBColorSpace;return t;
+ }
  function mount(el){
-  if(mounted.has(el))return;mounted.add(el);
-  const label=el.dataset.chipLabel||"",color=getComputedStyle(el).getPropertyValue("--chip-color").trim()||getComputedStyle(el.parentElement||el).getPropertyValue("--chip-color").trim()||"#f58200";
-  const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(34,1,.1,30);camera.position.set(0,3.6,4.5);camera.lookAt(0,0,0);
-  const renderer=new THREE.WebGLRenderer({alpha:true,antialias:true,powerPreference:"low-power"});renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;renderer.domElement.style.cssText="display:block;width:100%;height:100%";el.replaceChildren(renderer.domElement);
-  scene.add(new THREE.AmbientLight(0xffffff,.8));const key=new THREE.DirectionalLight(0xffffff,2);key.position.set(3,6,4);key.castShadow=true;scene.add(key);const rim=new THREE.DirectionalLight(0xfff0d8,.55);rim.position.set(-4,3,-4);scene.add(rim);
-  const edge=new THREE.MeshStandardMaterial({map:edgeTexture(color),roughness:.42,metalness:.05}),tex=faceTexture(color,label),face=new THREE.MeshStandardMaterial({map:tex,roughness:.38,metalness:.05});
-  const mesh=new THREE.Mesh(new THREE.CylinderGeometry(1.5,1.5,.24,64),[edge,face,face.clone()]);mesh.position.y=.12;mesh.rotation.y=.12;mesh.castShadow=true;mesh.receiveShadow=true;scene.add(mesh);
-  const render=()=>{const b=el.getBoundingClientRect(),size=Math.max(32,Math.min(b.width||48,b.height||48));renderer.setSize(Math.round(size*1.5),Math.round(size*1.5),false);camera.aspect=1;camera.updateProjectionMatrix();renderer.render(scene,camera)};
-  render();if(window.ResizeObserver){const ro=new ResizeObserver(render);ro.observe(el)}
+  if(mounted.has(el))return;
+  const label=el.dataset.chipLabel||"",style=getComputedStyle(el);
+  const color=style.getPropertyValue("--chip-color").trim()||getComputedStyle(el.parentElement||el).getPropertyValue("--chip-color").trim()||"#f58200";
+  try{
+   const scene=new THREE.Scene();
+   const camera=new THREE.PerspectiveCamera(32,1,.1,50);camera.position.set(0,5.2,3.8);camera.lookAt(0,0,0);
+   const renderer=new THREE.WebGLRenderer({alpha:true,antialias:true,powerPreference:"low-power"});
+   renderer.setClearColor(0x000000,0);renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+   renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;
+   renderer.domElement.style.cssText="display:block;width:100%;height:100%;background:transparent";
+   scene.add(new THREE.HemisphereLight(0xffffff,0x5b3924,2.0));
+   const key=new THREE.DirectionalLight(0xffffff,2.6);key.position.set(3,7,5);scene.add(key);
+   const rim=new THREE.DirectionalLight(0xffe3ad,1.0);rim.position.set(-4,4,-3);scene.add(rim);
+   const side=new THREE.MeshStandardMaterial({map:edgeTexture(color),color:0xffffff,roughness:.42,metalness:.08});
+   const top=new THREE.MeshStandardMaterial({map:faceTexture(color,label),roughness:.34,metalness:.04});
+   const bottom=top.clone();
+   const chip=new THREE.Mesh(new THREE.CylinderGeometry(1.45,1.45,.22,96),[side,top,bottom]);
+   chip.rotation.y=-.18;chip.position.y=0;scene.add(chip);
+   el.replaceChildren(renderer.domElement);mounted.add(el);
+   let lastW=0,lastH=0;
+   const draw=()=>{
+    const b=el.getBoundingClientRect(),w=Math.max(36,b.width||48),h=Math.max(36,b.height||48);
+    if(w!==lastW||h!==lastH){lastW=w;lastH=h;renderer.setSize(Math.round(w),Math.round(h),false);camera.aspect=w/h;camera.updateProjectionMatrix()}
+    renderer.render(scene,camera);
+   };
+   draw();
+   if(window.ResizeObserver){const observer=new ResizeObserver(draw);observer.observe(el)}
+   window.addEventListener("orientationchange",draw,{passive:true});
+  }catch(err){console.error("Mbot 3D chip render failed:",err);/* CSS chip fallback remains visible */}
  }
  function scan(){document.querySelectorAll(".chip-3d-slot").forEach(mount)}
- const begin=()=>{scan();new MutationObserver(scan).observe(document.body,{childList:true,subtree:true})};
+ function begin(){scan();new MutationObserver(scan).observe(document.body,{childList:true,subtree:true})}
  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",begin,{once:true});else begin();
 })();
 </script></body></html>

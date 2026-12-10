@@ -8709,6 +8709,7 @@ def bj_room_public(state, uid):
         "action_round": int(state.get("action_round", 0)), "phase": state.get("phase", "waiting"),
         "seat_count": len(seats), "seat_limit": BJ_ROOM_MAX_PLAYERS,
         "my_seat": next((i + 1 for i,p in enumerate(seats) if p.get("user_id")==uid), None),
+        "my_queue": any(q.get("user_id")==uid for q in state.get("queue", [])),
         "queue_count": len(state.get("queue", [])),
         "queue": [{"name": q.get("name","PLAYER")} for q in state.get("queue", [])],
         "players": public_players,

@@ -9305,7 +9305,7 @@ def mine_ensure_table(cursor):
     """)
 
 
-def mine_round_payload(row):
+def mine_round_payload(row, reveal_bombs=False):
     if not row:
         return None
     round_id, size, bombs, bet, bomb_positions, revealed, status, payout = row
@@ -9328,7 +9328,7 @@ def mine_round_payload(row):
         "status": status, "payout": int(payout or 0),
         "multiplier": float(multiplier),
         "estimated": int(int(bet) * multiplier) if safe_count else 0,
-        "bombs": [int(x) for x in bomb_positions] if status != "active" else []
+        "bombs": [int(x) for x in bomb_positions] if (status != "active" or reveal_bombs) else []
     }
 
 
@@ -9350,9 +9350,9 @@ def api_mine_state():
                     FROM web_mine_rounds WHERE user_id=%s AND currency=%s AND status='active'
                     ORDER BY round_id DESC LIMIT 1
                 """, (str(user["id"]), currency))
-                game = mine_round_payload(cursor.fetchone())
+                game = mine_round_payload(cursor.fetchone(), reveal_bombs=web_is_owner(user))
             connection.commit()
-        return jsonify({"balance": balance, "currency": currency, "game": game})
+        return jsonify({"balance": balance, "currency": currency, "game": game, "admin_preview": web_is_owner(user)})
     except Exception:
         app.logger.exception("Mine state failed")
         return jsonify({"error": "state_unavailable"}), 503
@@ -9388,10 +9388,10 @@ def api_mine_start():
                     VALUES(%s,%s,%s,%s,%s,%s::jsonb)
                     RETURNING round_id,board_size,bomb_count,bet,bomb_positions,revealed_positions,status,payout
                 """, (user_id, currency, size, bombs, bet, json.dumps(bomb_positions)))
-                game = mine_round_payload(cursor.fetchone())
+                game = mine_round_payload(cursor.fetchone(), reveal_bombs=web_is_owner(user))
                 balance -= bet
             connection.commit()
-        return jsonify({"ok": True, "balance": balance, "game": game})
+        return jsonify({"ok": True, "balance": balance, "game": game, "admin_preview": web_is_owner(user)})
     except psycopg2.errors.UniqueViolation:
         app.logger.info("Mine start blocked by active round")
         return jsonify({"error": "active_round", "message": "進行中のMINEゲームがあります。続きからプレイしてね。"}), 409

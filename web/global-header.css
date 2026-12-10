@@ -34,25 +34,25 @@
 #mbot-global-header .mbot-balance-pill strong{font-size:24px;font-weight:850;line-height:1}
 #mbot-global-header .mbot-caret{font-size:15px;color:#aaa;margin-left:8px}
 #mbot-global-header .mbot-currency-mark{width:42px;height:42px;flex:0 0 42px;display:flex;align-items:center;justify-content:center;border-radius:50%;background:#ff4d16;color:#ffe52c;font-size:29px;font-weight:900;line-height:1}
-#mbot-global-header .mbot-currency-mark.is-owo{width:46px;height:34px;flex-basis:46px;border-radius:5px;background:linear-gradient(90deg,#79d9e9 0 28%,#c7dce0 28% 56%,#70d2e5 56% 100%);color:#176c80;font-size:11px;letter-spacing:1px;writing-mode:vertical-rl;transform:none}
+#mbot-global-header .mbot-currency-mark.is-owo{width:48px;height:31px;flex-basis:48px;border-radius:4px;background:linear-gradient(90deg,#8ed6e5 0 28%,#c6dce0 28% 57%,#70d2e5 57% 100%);color:#176c80;font-size:10px;letter-spacing:1px;writing-mode:horizontal-tb;transform:none}#mbot-global-header .mbot-currency-mark.is-owo span{display:inline-block;transform:rotate(-90deg)}
 .mbot-more-dialog{width:min(420px,calc(100% - 28px));border:1px solid #393440;border-radius:20px;background:#19171e;color:#f7f5fa;padding:20px;font-family:inherit}
 .mbot-more-dialog::backdrop{background:#000b;backdrop-filter:blur(4px)}
 .mbot-more-item{width:100%;display:flex;align-items:center;gap:14px;padding:17px 14px;margin-top:10px;border:1px solid #393440;border-radius:14px;background:#24212a;color:#fff;font-size:17px;font-weight:800;text-align:left}
 .mbot-more-item b{margin-left:auto;color:#aaa;font-size:24px}
 .mbot-wallet-dialog .mbot-currency-choices button{display:flex;align-items:center;justify-content:center;gap:10px}
 .mbot-yen-mark{width:30px;height:30px;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;background:#ff4d16;color:#ffe52c;font-size:22px}
-.mbot-owo-card{width:44px;height:32px;display:inline-flex;align-items:center;justify-content:center;border-radius:4px;background:linear-gradient(90deg,#79d9e9 0 28%,#c7dce0 28% 56%,#70d2e5 56% 100%);color:#176c80;font-size:10px;writing-mode:vertical-rl;letter-spacing:1px}
-@media(max-width:600px){#mbot-global-header{gap:4px}#mbot-global-header .mbot-actions{gap:4px}#mbot-global-header .mbot-balance-pill{min-width:90px;height:42px;gap:6px;padding:5px 9px!important;font-size:16px!important}#mbot-global-header .mbot-balance-pill strong{font-size:17px}#mbot-global-header .mbot-currency-mark{width:30px;height:30px;flex-basis:30px;font-size:21px}#mbot-global-header .mbot-currency-mark.is-owo{width:34px;height:25px;flex-basis:34px;font-size:8px}#mbot-global-header .mbot-caret{font-size:10px;margin-left:2px}#mbot-global-header #mbotMore{padding:8px 7px;font-size:10px}#mbot-global-header #mbotLogout{padding:8px 7px;font-size:10px}}
+.mbot-owo-card{width:48px;height:31px;display:inline-flex;align-items:center;justify-content:center;border-radius:4px;background:linear-gradient(90deg,#8ed6e5 0 28%,#c6dce0 28% 57%,#70d2e5 57% 100%);color:#176c80;font-size:10px;letter-spacing:1px;writing-mode:horizontal-tb}
+@media(max-width:600px){#mbot-global-header{gap:4px}#mbot-global-header .mbot-actions{gap:4px}#mbot-global-header .mbot-balance-pill{min-width:90px;height:42px;gap:6px;padding:5px 9px!important;font-size:16px!important}#mbot-global-header .mbot-balance-pill strong{font-size:17px}#mbot-global-header .mbot-currency-mark{width:30px;height:30px;flex-basis:30px;font-size:21px}#mbot-global-header .mbot-currency-mark.is-owo{width:48px;height:31px;flex-basis:48px;border-radius:4px;background:linear-gradient(90deg,#8ed6e5 0 28%,#c6dce0 28% 57%,#70d2e5 57% 100%);color:#176c80;font-size:10px;letter-spacing:1px;writing-mode:horizontal-tb;transform:none}#mbot-global-header .mbot-currency-mark.is-owo span{display:inline-block;transform:rotate(-90deg)}#mbot-global-header .mbot-caret{font-size:10px;margin-left:2px}#mbot-global-header #mbotMore{padding:8px 7px;font-size:10px}#mbot-global-header #mbotLogout{padding:8px 7px;font-size:10px}}
 
 /* Refine header actions and score emblems to match supplied references */
 #mbot-global-header #mbotLogout{display:none!important}
 #mbot-global-header .mbot-balance-pill{min-width:0!important;height:58px!important;padding:7px 18px!important;gap:12px!important}
 #mbot-global-header .mbot-currency-mark{position:relative;width:76px!important;height:76px!important;flex:0 0 76px!important;border-radius:50%!important;background:repeating-conic-gradient(#fff 0deg 22deg,#171717 22deg 45deg)!important;border:3px solid #090909!important;box-shadow:inset 0 0 0 5px #171717,inset 0 0 0 7px #fff!important;color:#fff!important;font-size:35px!important}
 #mbot-global-header .mbot-currency-mark>span{width:70%;height:70%;display:flex;align-items:center;justify-content:center;border-radius:50%;background:#171717;border:2px solid #fff;box-shadow:0 0 0 3px #171717;font-size:35px;line-height:1;color:#fff}
-#mbot-global-header .mbot-currency-mark.is-owo{width:108px!important;height:48px!important;flex:0 0 108px!important;border:0!important;border-radius:9px!important;background:#71d3e3!important;box-shadow:none!important;color:#13576b!important}
+#mbot-global-header .mbot-currency-mark.is-owo{width:48px;height:31px;flex-basis:48px;border-radius:4px;background:linear-gradient(90deg,#8ed6e5 0 28%,#c6dce0 28% 57%,#70d2e5 57% 100%);color:#176c80;font-size:10px;letter-spacing:1px;writing-mode:horizontal-tb;transform:none}#mbot-global-header .mbot-currency-mark.is-owo span{display:inline-block;transform:rotate(-90deg)}
 #mbot-global-header .mbot-currency-mark.is-owo>span{width:42%;height:100%;border:0;border-radius:0;background:#d8edf0;color:#15586b;box-shadow:none;font-size:19px;font-weight:950;letter-spacing:1px;writing-mode:vertical-rl;transform:rotate(180deg)}
 .mbot-more-item[hidden]{display:none!important}
-@media(max-width:600px){#mbot-global-header .mbot-balance-pill{height:52px!important;padding:5px 10px!important;gap:8px!important}#mbot-global-header .mbot-currency-mark{width:54px!important;height:54px!important;flex-basis:54px!important;font-size:26px!important}#mbot-global-header .mbot-currency-mark>span{font-size:26px}#mbot-global-header .mbot-currency-mark.is-owo{width:72px!important;height:34px!important;flex-basis:72px!important}#mbot-global-header .mbot-currency-mark.is-owo>span{font-size:13px}}
+@media(max-width:600px){#mbot-global-header .mbot-balance-pill{height:52px!important;padding:5px 10px!important;gap:8px!important}#mbot-global-header .mbot-currency-mark{width:54px!important;height:54px!important;flex-basis:54px!important;font-size:26px!important}#mbot-global-header .mbot-currency-mark>span{font-size:26px}#mbot-global-header .mbot-currency-mark.is-owo{width:48px;height:31px;flex-basis:48px;border-radius:4px;background:linear-gradient(90deg,#8ed6e5 0 28%,#c6dce0 28% 57%,#70d2e5 57% 100%);color:#176c80;font-size:10px;letter-spacing:1px;writing-mode:horizontal-tb;transform:none}#mbot-global-header .mbot-currency-mark.is-owo span{display:inline-block;transform:rotate(-90deg)}#mbot-global-header .mbot-currency-mark.is-owo>span{font-size:13px}}
 
 
 /* 2026-12-11: More is available from the bottom navigation, not the top header. */
@@ -79,9 +79,7 @@
   font-size:20px!important;
 }
 #mbot-global-header .mbot-currency-mark>span{font-size:20px!important}
-#mbot-global-header .mbot-currency-mark.is-owo{
-  width:44px!important;height:25px!important;flex:0 0 44px!important;
-}
+#mbot-global-header .mbot-currency-mark.is-owo{width:48px;height:31px;flex-basis:48px;border-radius:4px;background:linear-gradient(90deg,#8ed6e5 0 28%,#c6dce0 28% 57%,#70d2e5 57% 100%);color:#176c80;font-size:10px;letter-spacing:1px;writing-mode:horizontal-tb;transform:none}#mbot-global-header .mbot-currency-mark.is-owo span{display:inline-block;transform:rotate(-90deg)}
 #mbot-global-header .mbot-currency-mark.is-owo>span{font-size:10px!important}
 @media(max-width:600px){
   #mbot-global-header .mbot-balance-pill{
@@ -97,8 +95,6 @@
     font-size:18px!important;
   }
   #mbot-global-header .mbot-currency-mark>span{font-size:18px!important}
-  #mbot-global-header .mbot-currency-mark.is-owo{
-    width:38px!important;height:23px!important;flex-basis:38px!important;
-  }
+  #mbot-global-header .mbot-currency-mark.is-owo{width:48px;height:31px;flex-basis:48px;border-radius:4px;background:linear-gradient(90deg,#8ed6e5 0 28%,#c6dce0 28% 57%,#70d2e5 57% 100%);color:#176c80;font-size:10px;letter-spacing:1px;writing-mode:horizontal-tb;transform:none}#mbot-global-header .mbot-currency-mark.is-owo span{display:inline-block;transform:rotate(-90deg)}
   #mbot-global-header .mbot-currency-mark.is-owo>span{font-size:9px!important}
 }

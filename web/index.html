@@ -347,7 +347,7 @@
       const button = document.getElementById('themeToggle');
       let language = 'en', csrfToken = '';
       let selectedTheme = localStorage.getItem('mbot-theme') || 'dark';
-      let selectedCurrency = localStorage.getItem('mbot-default-currency') || '$';
+      let selectedCurrency = localStorage.getItem('mbot-default-currency') || 'OWO';
       const translations = {
         en:{themeDark:'☾ Dark',themeLight:'☀ Light',login:'Login with Discord',logout:'Log out',welcome:'Welcome, ',guest:'Guest',welcomeText:'Log in with your Discord account to view your profile and balance.',logged:'Logged in with Discord',accountError:'Could not load account information.',games:'Games',balance:'Shared balance',loading:'Loading…',unavailable:'Unavailable',linked:'Discord linked · Ready to play',required:'Discord link required',plinko:'Plinko',blackjack:'Blackjack',highlow:'High & Low',poker:'Poker',videoslot:'Video Slot',roulette:'Roulette',playPlinko:'Play Plinko',playBlackjack:'Play Blackjack',playHighlow:'Play High & Low',playPoker:'Play Poker',playVideoslot:'Play Video Slot',playRoulette:'Play Roulette',owner:'Owner control'},
         ja:{themeDark:'☾ ダーク',themeLight:'☀ ライト',login:'Discordでログイン',logout:'ログアウト',welcome:'Welcome, ',guest:'ゲスト',welcomeText:'Discordアカウントでログインすると、あなたのプロフィールと残高を確認できます。',logged:'Discordアカウントでログイン中',accountError:'アカウント情報を読み込めませんでした。',games:'ゲーム一覧',balance:'共有残高',loading:'読み込み中…',unavailable:'取得できません',linked:'Discord連携済み · プレイ可能',required:'Discord連携必須',plinko:'プリンコ',blackjack:'ブラックジャック',highlow:'ハイ＆ロー',poker:'ポーカー',videoslot:'ビデオスロット',roulette:'ルーレット',playPlinko:'プリンコをプレイ',playBlackjack:'ブラックジャックをプレイ',playHighlow:'ハイ＆ローをプレイ',playPoker:'ポーカーをプレイ',playVideoslot:'ビデオスロットをプレイ',playRoulette:'ルーレットをプレイ',owner:'オーナー管理'}

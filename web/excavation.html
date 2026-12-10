@@ -375,7 +375,7 @@ button{border:2px solid #f4d17b;border-radius:7px;background:linear-gradient(180
 <div class="field"><label for="bet">BET</label><input id="bet" type="number" value="250" readonly aria-label="BET固定 250"></div>
 </div>
 <button class="spin" id="spin">⛏️  SPIN</button>
-<p class="note">SPINでツルハシが揃うと、そのレーンの岩盤を攻撃。下部の宝箱エリアは採掘対象外です。</p>
+<p class="note">リールにツルハシが出ると、その列へ落下して岩盤を攻撃。複数出現した場合はパワーが加算されます。</p>
 </section>
 <div style="text-align:center;color:#766c5d;font-size:9px;letter-spacing:.12em;margin-top:16px">VIRTUAL GAME SCORE ONLY · NO CASH VALUE</div>
 </div>
@@ -692,7 +692,7 @@ $("spin").addEventListener("click",async()=>{
    const sector=attacks[0];
    const column=sector&&Number.isInteger(Number(sector.column))?Number(sector.column)+1:null;
    const sectorRemaining=sector&&Number.isFinite(Number(sector.remaining_in_sector))?Number(sector.remaining_in_sector):null;
-   $("status").textContent="⛏️ パワー合計 "+power+"。岩を "+removed+" マス削った。"+(sector?(column?" 列 "+column:"")+" の残り "+(sectorRemaining===null?"—":sectorRemaining)+" マス。":"")+" 全体残り "+remaining+" / 189。";
+   $("status").textContent="⛏️ パワー合計 "+power+"。岩を "+removed+" マス削った。"+(sector?(column?" 列 "+column:"")+" の残り "+(sectorRemaining===null?"—":sectorRemaining)+" マス。":"")+" 全体残り "+remaining+" / 245。";
   }
  }catch(e){$("status").textContent=e.message;await load();}
  finally{busy=false;$("spin").disabled=false;}

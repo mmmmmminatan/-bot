@@ -858,9 +858,10 @@ def api_excavation_spin():
                     # Multiple pickaxes in one lane stack their mining power.
                     power = max(1, sum(int(m["symbol"]["power"]) for m in column_matches))
                     # Each reel lane mines downward through its own 35-cell column.
+                    # Mine upward from the chest: hit the lowest remaining rock first.
                     targets = sorted(
                         [b for b in state["blocks"] if b["alive"] and b["x"] == col],
-                        key=lambda b: b["y"]
+                        key=lambda b: b["y"], reverse=True
                     )
                     if not targets:
                         # The chest is protected by the final rock in THIS column.

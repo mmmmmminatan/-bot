@@ -75,11 +75,12 @@ button:disabled{opacity:.55;cursor:wait}
  let rows=16,spacing=44,rowGap=43.6;
  let csrfToken='',pending=0,completed=0,displayedBalance=null,language='en';
  const L={
- en:{title:'Plinko',sub:'Drop a ball and win the multiplier of the pocket it lands in.',back:'← MBOT WEB',start:'Starts below the top two rows.',ready:'Enter the amount per ball to start.',drop:'Drop 1 ball',dropping:'Dropping…',board:'Balls on board: ',settling:' · Settling: ',note:'Each step independently chooses left or right with a 50% chance. The ball hops peg-to-peg with a tiny rebound.',loading:'Loading balance…',insufficient:'Not enough balance.',invalid:'Enter a value from 1 to 1,000,000.',falling:'Ball in motion…',stake:'Stake MTC ',payout:' · Payout MTC ',completed:'Completed ',net:' balls · Net ',saved:'Could not confirm save. Checking balance…'},
- ja:{title:'プリンコ',sub:'玉を1つずつ落として、入ったポケットの倍率を獲得しよう。',back:'← MBOT WEB',start:'上の2段を省略。3つの釘が並ぶ段からスタート。',ready:'1球に使う金額を入力してスタート',drop:'1球落とす',dropping:'落下中…',board:'盤面上の玉：',settling:' · 精算中：',note:'各段で左右を50%で抽選。釘から釘へ少しだけ弾みながら進むよ。',loading:'残高を読み込み中…',insufficient:'残高が足りないよ。',invalid:'1〜1,000,000で入力してね。',falling:'玉が落下中…',stake:'投入 MTC ',payout:' · 払い戻し MTC ',completed:'完了 ',net:'球 · 収支 ',saved:'保存を確認できないため、残高を再確認中…'}
+ en:{title:'Plinko',sub:'Drop a ball and win the multiplier of the pocket it lands in.',back:'← MBOT WEB',start:'Starts below the top two rows.',ready:'Enter the amount per ball to start.',drop:'Drop 1 ball',dropping:'Dropping…',board:'Balls on board: ',settling:' · Settling: ',note:'The ball falls under gravity and bounces off each peg using circle collision physics.',loading:'Loading balance…',insufficient:'Not enough balance.',invalid:'Enter a value from 1 to 1,000,000.',falling:'Ball in motion…',stake:'Stake MTC ',payout:' · Payout MTC ',completed:'Completed ',net:' balls · Net ',saved:'Could not confirm save. Checking balance…'},
+ ja:{title:'プリンコ',sub:'玉を1つずつ落として、入ったポケットの倍率を獲得しよう。',back:'← MBOT WEB',start:'上の2段を省略。3つの釘が並ぶ段からスタート。',ready:'1球に使う金額を入力してスタート',drop:'1球落とす',dropping:'落下中…',board:'盤面上の玉：',settling:' · 精算中：',note:'重力で落下し、釘との円形衝突で反発しながらポケットへ進むよ。',loading:'残高を読み込み中…',insufficient:'残高が足りないよ。',invalid:'1〜1,000,000で入力してね。',falling:'玉が落下中…',stake:'投入 MTC ',payout:' · 払い戻し MTC ',completed:'完了 ',net:'球 · 収支 ',saved:'保存を確認できないため、残高を再確認中…'}
  };
  function applyLanguage(){const t=L[language];document.documentElement.lang=language;$('backLink').textContent=t.back;$('pageTitle').textContent=t.title;$('pageSub').textContent=t.sub;$('balanceLabel').textContent='YOUR BALANCE';$('note').textContent=t.note;if(pending===0){$('drop').textContent=t.drop;if(completed===0){$('queue').textContent=t.start;$('result').innerHTML='<div class="hint">'+t.ready+'</div>'}}else $('drop').textContent=t.dropping;updateQueue();}
 
+ const pegBodies=[];
  const activeBalls=new Set();
  function updateQueue(){
   const onBoard=activeBalls.size;
@@ -101,14 +102,14 @@ button:disabled{opacity:.55;cursor:wait}
   spacing=Math.min(60,1000/(rows+1));
   rowGap=spacing*.75+8;
   top=slotY-(rows-1)*rowGap;
-  $('pegs').replaceChildren();$('slots').replaceChildren();
+  $('pegs').replaceChildren();$('slots').replaceChildren();pegBodies.length=0;
   for(let row=0;row<rows;row++){
    const visible=row+2;
    for(let j=0;j<=visible;j++){
+    const x=center-visible*spacing/2+j*spacing,y=top+row*rowGap,r=Math.min(5.5,spacing*.125);
     const peg=document.createElementNS(svgNS,'circle');
-    peg.setAttribute('cx',center-visible*spacing/2+j*spacing);
-    peg.setAttribute('cy',top+row*rowGap);
-    peg.setAttribute('r',Math.min(5.5,spacing*.125));
+    peg.setAttribute('cx',x);peg.setAttribute('cy',y);peg.setAttribute('r',r);
+    pegBodies.push({x,y,r});
     $('pegs').appendChild(peg);
    }
   }
@@ -131,54 +132,64 @@ button:disabled{opacity:.55;cursor:wait}
  renderBoard();
  function spawnBall(){
   const ball=document.createElementNS('http://www.w3.org/2000/svg','circle');
-  ball.setAttribute('r','12.5');ball.setAttribute('fill','#f0443e');ball.setAttribute('stroke','#ffd6d2');ball.setAttribute('stroke-width','1.4');
+  ball.setAttribute('r','18');ball.setAttribute('fill','#f0443e');ball.setAttribute('stroke','#ffd6d2');ball.setAttribute('stroke-width','1.8');
   ball.style.filter='drop-shadow(0 2px 3px #000b) drop-shadow(0 0 2px #ff5a4f)';
   const shine=document.createElementNS('http://www.w3.org/2000/svg','circle');
-  shine.setAttribute('r','1.8');shine.setAttribute('fill','#ffd8d2');shine.setAttribute('opacity','.9');
+  shine.setAttribute('r','2.8');shine.setAttribute('fill','#ffd8d2');shine.setAttribute('opacity','.95');
   board.appendChild(ball);board.appendChild(shine);
   function move(x,y){ball.setAttribute('cx',x);ball.setAttribute('cy',y);shine.setAttribute('cx',x-2.2);shine.setAttribute('cy',y-2.4)}
-  const startX=center;
-  const startY=top-72;
+  const startX=center+(Math.random()-.5)*6;
+  const startY=top-65;
   move(startX,startY);
   return {ball,shine,move,startX,startY};
  }
  function animatePhysics(visual){
   return new Promise(resolve=>{
    const move=visual.move;
-   // Keep the original predetermined left/right route. Only smooth how the
-   // ball travels between those same peg-to-peg waypoints.
-   const decisions=Array.from({length:rows},()=>Math.random()<.5?1:-1);
-   let x=center,y=visual.startY,rightCount=0,step=0;
-   const duration=190;
-   function nextSegment(){
-    if(step>=rows){move(x,747);resolve(rightCount);return;}
-    const dir=decisions[step];
-    if(dir>0)rightCount++;
-    const x0=x,y0=y;
-    const x1=x0+dir*spacing/2;
-    step++;
-    const y1=step===rows?747:top+step*rowGap-18;
-    const dy=y1-y0;
-    // Smooth continuous ease-in/out through a shallow curved arc.
-    const bend=dir*spacing*.22;
-    const p1x=x0+dir*spacing*.12+bend;
-    const p1y=y0+dy*.32;
-    const p2x=x1-dir*spacing*.10+bend;
-    const p2y=y0+dy*.72;
-    const started=performance.now();
-    function frame(now){
-     const t=Math.min(1,(now-started)/duration);
-     const u=1-t;
-     const bx=u*u*u*x0+3*u*u*t*p1x+3*u*t*t*p2x+t*t*t*x1;
-     const by=u*u*u*y0+3*u*u*t*p1y+3*u*t*t*p2y+t*t*t*y1;
-     move(bx,by-Math.sin(Math.PI*t)*2);
-     if(t<1){requestAnimationFrame(frame);return;}
-     x=x1;y=y1;
-     nextSegment();
+   const ballRadius=18,gravity=1750,restitution=.64;
+   const firstPocketX=center-rows*spacing/2;
+   const minX=firstPocketX-2+ballRadius,maxX=firstPocketX+rows*spacing+2-ballRadius;
+   let x=visual.startX,y=visual.startY,vx=(Math.random()-.5)*150,vy=0;
+   let previous=performance.now(),elapsed=0;
+   function frame(now){
+    const frameDt=Math.min(.034,Math.max(.001,(now-previous)/1000));previous=now;elapsed+=frameDt;
+    const substeps=Math.max(1,Math.ceil(frameDt/(1/120))),dt=frameDt/substeps;
+    for(let sub=0;sub<substeps;sub++){
+     vy+=gravity*dt;x+=vx*dt;y+=vy*dt;
+     // Resolve real circle-to-circle contacts against every peg.
+     for(let pass=0;pass<2;pass++){
+      for(const peg of pegBodies){
+       const dx=x-peg.x,dy=y-peg.y,minDistance=ballRadius+peg.r;
+       const distanceSquared=dx*dx+dy*dy;
+       if(distanceSquared>=minDistance*minDistance)continue;
+       const distance=Math.sqrt(distanceSquared)||.001,nx=dx/distance,ny=dy/distance;
+       const overlap=minDistance-distance;
+       x+=nx*overlap;y+=ny*overlap;
+       const normalSpeed=vx*nx+vy*ny;
+       if(normalSpeed<0){
+        vx-=(1+restitution)*normalSpeed*nx;
+        vy-=(1+restitution)*normalSpeed*ny;
+        // Small tangential friction keeps the bounce from looking perfectly mechanical.
+        const tangentSpeed=-vx*ny+vy*nx;
+        const friction=Math.min(.12,Math.abs(tangentSpeed)*.0007);
+        vx+=ny*tangentSpeed*friction;vy-=nx*tangentSpeed*friction;
+       }
+      }
+     }
+     if(x<minX){x=minX+(minX-x);vx=Math.abs(vx)*.58}
+     else if(x>maxX){x=maxX-(x-maxX);vx=-Math.abs(vx)*.58}
+     vx*=.9995;
+    }
+    move(x,y);
+    if(y>=slotY-2||elapsed>9){
+     const pocket=Math.max(0,Math.min(rows,Math.round((x-firstPocketX)/spacing)));
+     const pocketCenter=firstPocketX+pocket*spacing;
+     move(pocketCenter,slotY-5);
+     resolve(pocket);return;
     }
     requestAnimationFrame(frame);
    }
-   nextSegment();
+   requestAnimationFrame(frame);
   });
  }
  async function refreshBalance(){

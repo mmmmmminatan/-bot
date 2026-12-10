@@ -1987,7 +1987,7 @@ document.querySelectorAll(".bj-currency-option").forEach(button=>{
 });
 const tableMax={ "beginner-1":100,"beginner-2":250,"beginner-3":500,"standard-1":1000,"standard-2":5000,"standard-3":10000,"high-1":50000,"high-2":250000,"high-3":1000000 }[tableId]||1000;
 async function api(url,options={}){const r=await fetch(url,{credentials:"same-origin",...options});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.message||d.error||"通信エラー");return d}
-function chipSVG(cls="chip-icon",value=""){const label=String(value??"");const size=label.length>=4?18:label.length>=3?23:29;return '<svg class="'+cls+'" viewBox="0 0 100 100" role="img" aria-label="'+label+' chip"><circle cx="50" cy="50" r="47" fill="currentColor" stroke="#ffffff" stroke-width="1.4"/><circle cx="50" cy="50" r="32" fill="#fff" stroke="#e8e8e8" stroke-width="1"/><circle cx="50" cy="50" r="27" fill="currentColor"/><circle cx="50" cy="50" r="23" fill="#fff" stroke="#e8e8e8" stroke-width=".8"/><g fill="#fff" stroke="#e7e7e7" stroke-width=".7"><path d="M42 4H58L55 17H45Z"/><path d="M42 96H58L55 83H45Z"/><path d="M4 42V58L17 55V45Z"/><path d="M96 42V58L83 55V45Z"/><path d="M15 15L27 27L18 36L8 25Z"/><path d="M85 15L73 27L82 36L92 25Z"/><path d="M15 85L27 73L18 64L8 75Z"/><path d="M85 85L73 73L82 64L92 75Z"/></g><circle cx="50" cy="50" r="22.4" fill="none" stroke="#fff" stroke-width=".8" opacity=".85"/>'+(label?'<text x="50" y="53" text-anchor="middle" dominant-baseline="middle" font-family="Arial, sans-serif" font-size="'+size+'" font-weight="900" letter-spacing="-1" fill="#fff" stroke="#666" stroke-width="1.2" paint-order="stroke" filter="drop-shadow(0 2px 2px #555)">'+label+'</text>':'')+'</svg>'}
+function chipSVG(cls="chip-icon",value=""){const label=String(value??"");const size=label.length>=4?18:label.length>=3?23:29;return '<svg xmlns="http://www.w3.org/2000/svg" class="'+cls+'" viewBox="0 0 100 100" role="img" aria-label="'+label+' chip" style="display:block!important;visibility:visible!important;opacity:1!important;color:var(--chip-color,#ff8a00)"><circle cx="50" cy="50" r="47" fill="#f58216" stroke="#fff" stroke-width="1.5"/><circle cx="50" cy="50" r="35" fill="#fff"/><circle cx="50" cy="50" r="29" fill="#f58216"/><circle cx="50" cy="50" r="24" fill="#fff"/><g fill="#fff" stroke="#e8e8e8" stroke-width=".7"><path d="M42 4H58L55 17H45Z"/><path d="M42 96H58L55 83H45Z"/><path d="M4 42V58L17 55V45Z"/><path d="M96 42V58L83 55V45Z"/><path d="M15 15L27 27L18 36L8 25Z"/><path d="M85 15L73 27L82 36L92 25Z"/><path d="M15 85L27 73L18 64L8 75Z"/><path d="M85 85L73 73L82 64L92 75Z"/></g><circle cx="50" cy="50" r="22.5" fill="none" stroke="#f58216" stroke-width="1.5"/>'+(label?'<text x="50" y="53" text-anchor="middle" dominant-baseline="middle" font-family="Arial,sans-serif" font-size="'+size+'" font-weight="900" letter-spacing="-1" fill="#fff" stroke="#666" stroke-width="1.2" paint-order="stroke" filter="drop-shadow(0 2px 2px #555)">'+label+'</text>':'')+'</svg>'}
 
 let roomPollHandle=null,roomJoined=false,lastSharedSignature="",roomPhase="waiting",lastRoomRoundId=null;
 function paintRoom(room){
@@ -2366,3 +2366,26 @@ setInterval(()=>{
 $("roomLeave").addEventListener("click",leaveRoom);refreshRoom();roomPollHandle=setInterval(refreshRoom,1000);$("bjSettingsOpen").addEventListener("click",()=> $("bjSettingsPanel").classList.add("open"));$("bjSettingsClose").addEventListener("click",()=> $("bjSettingsPanel").classList.remove("open"));$("bjSettingsPanel").addEventListener("click",e=>{if(e.target.id==="bjSettingsPanel")e.currentTarget.classList.remove("open")});$("handDealToggle").checked=handDealEnabled();$("handDealToggle").addEventListener("change",e=>{try{localStorage.setItem("bj_hand_deal",e.target.checked?"on":"off")}catch(err){}});$("deal").addEventListener("click",start);$("betZone").addEventListener("click",()=>{if(betSubmitted||current?.phase==="playing")return;if(betAmount+selectedChip>tableMax){$("status").textContent="このテーブルのBET上限は$"+tableMax.toLocaleString("ja-JP")+"だよ";return}betAmount+=selectedChip;placedChips.push(selectedChip);updateBetUI();playBlackjackSound(2,.82)});$("clearBet").addEventListener("click",()=>{if(betSubmitted||current?.phase==="playing")return;betAmount=0;placedChips=[];updateBetUI();playChipReturnSound()});$("undoBet").addEventListener("click",()=>{if(betSubmitted||current?.phase==="playing")return;const lastChip=placedChips.pop();if(lastChip===undefined)return;betAmount=Math.max(0,betAmount-lastChip);updateBetUI();playChipReturnSound()});$("hit").addEventListener("click",e=>act("HIT",e.currentTarget));$("stand").addEventListener("click",e=>act("STAND",e.currentTarget));$("double").addEventListener("click",e=>act("DOUBLE",e.currentTarget));$("split").addEventListener("click",e=>act("SPLIT",e.currentTarget));$("newGame").addEventListener("click",()=>{$("winBanner").hidden=true;current=null;betAmount=0;placedChips=[];updateBetUI();$("dealerHand").hidden=true;$("playerHand").hidden=true;$("betZone").hidden=false;$("selectedChip").hidden=false;$("playerCards").innerHTML="";$("dealerCards").innerHTML="";$("playerTotal").textContent="";$("dealerTotal").textContent="";$("betDisplay").textContent="---";$("status").textContent="チップを選んでから、BET SPACEをタップしてね";$("setup").hidden=false;$("again").hidden=true;});const tableEl=document.querySelector(".table");const tableThemes={"beginner-1":"red","beginner-2":"green","beginner-3":"red","standard-1":"green","standard-2":"red","standard-3":"green","high-1":"black-gold","high-2":"white-gold","high-3":"black-gold"};const tableTheme=tableThemes[tableId]||"red";tableEl.dataset.tableTheme=tableTheme;tableEl.dataset.felt=tableTheme;initChips();$("chipPicker").hidden=false;$("actions").hidden=true;$("again").hidden=true;init();
 </script></body></html>
 <style id="bj-reference-chip-denomination-fix">.selected-chip #selectedChipValue{display:none!important}.chip-choice>span{display:none!important}.bet-chip-layer>b,.bj-seat-chip>b,.payout-fly>b{display:none!important}</style>
+
+<style id="bj-selected-chip-visible-final">
+/* Force the selected chip artwork above the dark button background and keep the neon rim as a halo. */
+body .table #selectedChip{
+ background:radial-gradient(circle,#171b22 0%,#090b10 72%)!important;
+ border:5px solid #ff3158!important;
+ box-shadow:0 0 0 5px #ff315833,0 0 20px #ff3158b0!important;
+ overflow:visible!important;
+}
+body .table #selectedChipGraphic{
+ position:absolute!important;inset:7px!important;
+ display:flex!important;align-items:center!important;justify-content:center!important;
+ width:auto!important;height:auto!important;z-index:2!important;
+ visibility:visible!important;opacity:1!important;pointer-events:none!important;
+}
+body .table #selectedChipGraphic .chip-icon{
+ display:block!important;visibility:visible!important;opacity:1!important;
+ width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;
+ position:relative!important;z-index:2!important;overflow:visible!important;
+}
+body .table #selectedChipValue{display:none!important}
+body .table #selectedChip{color:#fff!important}
+</style>

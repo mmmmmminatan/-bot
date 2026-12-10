@@ -3179,6 +3179,7 @@ body .table #selectedChipGraphic .chip-icon{
 }
 body .table #selectedChipValue{display:none!important}
 body .table #selectedChip{color:#fff!important}
+</style>
 
 <style id="bj-3d-chip-visibility-fix">
 /* Keep the actual 3D chip mount visible; the old broad span selector hid it. */
@@ -3198,5 +3199,89 @@ html.bj-3d-test .chip-3d-slot canvas{
  min-width:1px!important;min-height:1px!important;
 }
 </style>
+</style>
+
+<style id="bj-3d-bet-layout-and-chip-render-final">
+/* Restore visible chip faces even when the WebGL canvas is unavailable or blank. */
+html.bj-3d-test .chip-3d-slot{
+ display:inline-flex!important;position:relative!important;align-items:center!important;justify-content:center!important;
+ visibility:visible!important;opacity:1!important;overflow:visible!important;border-radius:50%!important;
+ background:repeating-conic-gradient(#f5f5f5 0deg 7deg,var(--chip-color,#287be8) 7deg 45deg)!important;
+ box-shadow:inset 0 0 0 2px #fff,0 2px 5px #000b!important;
+}
+html.bj-3d-test .chip-3d-slot::before{
+ content:attr(data-chip-label)!important;position:absolute!important;inset:17%!important;z-index:4!important;
+ display:grid!important;place-items:center!important;border-radius:50%!important;
+ background:radial-gradient(circle at 35% 25%,#fff,#e8e8e8 72%)!important;
+ color:#17191d!important;font:900 clamp(9px,2.8vw,19px)/1 Arial,sans-serif!important;
+ letter-spacing:-.06em!important;box-shadow:inset 0 0 0 2px #fff,0 0 0 2px #ffffffaa!important;
+}
+html.bj-3d-test .chip-3d-slot canvas{display:none!important}
+html.bj-3d-test .chip-choice>span.chip-icon,
+html.bj-3d-test #selectedChipGraphic>.chip-icon,
+html.bj-3d-test .bet-chip-layer>.chip-icon{
+ display:inline-flex!important;visibility:visible!important;opacity:1!important;
+}
+html.bj-3d-test #selectedChipGraphic{display:flex!important;visibility:visible!important;opacity:1!important}
+html.bj-3d-test #selectedChip{display:flex!important;visibility:visible!important}
+html.bj-3d-test .table #betZone{
+ left:50%!important;top:61%!important;transform:translate(-50%,-50%)!important;
+ width:116px!important;min-width:116px!important;height:116px!important;min-height:116px!important;
+ border:2px dashed #e7d38a!important;border-radius:50%!important;
+ background:radial-gradient(circle,#063c2c 0%,#032619 72%)!important;
+ display:flex!important;align-items:center!important;justify-content:center!important;
+}
+html.bj-3d-test .table #betZone>strong{
+ top:-20px!important;left:0!important;right:0!important;font-size:10px!important;letter-spacing:.16em!important;
+}
+html.bj-3d-test .table #betZone .bet-stack{
+ position:absolute!important;left:50%!important;top:46%!important;
+ width:78px!important;height:78px!important;min-height:78px!important;
+ transform:translate(-50%,-50%)!important;
+}
+html.bj-3d-test .table #betZone .bet-chip-layer{
+ width:76px!important;height:76px!important;left:50%!important;top:50%!important;
+ transform:translate(-50%,-50%)!important;
+}
+html.bj-3d-test .table #betZone .main-bet-amount{
+ left:50%!important;bottom:7px!important;transform:translateX(-50%)!important;
+ font-size:11px!important;z-index:5!important;
+}
+html.bj-3d-test .table .side-bet-zone{
+ top:61%!important;width:16%!important;height:118px!important;min-height:118px!important;
+ border:0!important;border-radius:16px!important;
+ background:linear-gradient(145deg,#0a1715 0%,#101a18 100%)!important;
+ box-shadow:inset 0 0 0 1px #ffffff12,0 5px 12px #0006!important;
+ display:flex!important;align-items:center!important;justify-content:center!important;
+}
+html.bj-3d-test .table #ppZone{left:3%!important}
+html.bj-3d-test .table #threeZone{right:3%!important}
+html.bj-3d-test .table .side-bet-zone>strong{
+ position:absolute!important;top:50%!important;left:8px!important;right:auto!important;
+ transform:translateY(-50%) rotate(180deg)!important;
+ writing-mode:vertical-rl!important;text-orientation:mixed!important;
+ font-size:13px!important;letter-spacing:.08em!important;color:#f7e6ae!important;
+}
+html.bj-3d-test .table .side-bet-zone .side-bet-stack{
+ position:absolute!important;inset:12px 3px 25px 27px!important;
+ display:flex!important;align-items:center!important;justify-content:center!important;
+}
+html.bj-3d-test .table .side-bet-zone .bet-chip-layer{
+ position:relative!important;left:auto!important;top:auto!important;
+ width:48px!important;height:48px!important;transform:none!important;
+}
+html.bj-3d-test .table .side-bet-zone .side-bet-amount{
+ position:absolute!important;bottom:6px!important;left:0!important;right:0!important;
+ text-align:center!important;font-size:11px!important;color:#f7e6ae!important;
+}
+@media(max-width:600px){
+ html.bj-3d-test .table #betZone{width:108px!important;min-width:108px!important;height:108px!important;min-height:108px!important}
+ html.bj-3d-test .table #betZone .bet-stack{width:72px!important;height:72px!important}
+ html.bj-3d-test .table #betZone .bet-chip-layer{width:70px!important;height:70px!important}
+ html.bj-3d-test .table .side-bet-zone{width:16%!important;height:108px!important;min-height:108px!important}
+ html.bj-3d-test .table .side-bet-zone>strong{left:6px!important;font-size:12px!important}
+ html.bj-3d-test .table .side-bet-zone .side-bet-stack{left:23px!important}
+ html.bj-3d-test .table .side-bet-zone .bet-chip-layer{width:38px!important;height:38px!important}
+}
 </style>
 </body></html>

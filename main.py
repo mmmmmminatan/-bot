@@ -8914,13 +8914,13 @@ def bj_room_side_bet_result(player_hand, dealer_upcard, side_bets):
         cards = [player_hand[0], player_hand[1], dealer_upcard]
         ranks = [c["rank"] for c in cards]
         suits = [c["suit"] for c in cards]
-        rank_values = sorted(set(1 if r == "A" else 10 if r in ("J","Q","K") else int(r) for r in ranks))
+        rank_values = sorted(set(14 if r == "A" else {"J":11,"Q":12,"K":13}.get(r, int(r) if r.isdigit() else 0) for r in ranks))
         is_flush = len(set(suits)) == 1
         is_trips = len(set(ranks)) == 1
         is_straight = False
         if len(set(ranks)) == 3:
-            vals = sorted(1 if r == "A" else 10 if r in ("J","Q","K") else int(r) for r in ranks)
-            is_straight = vals == [1,2,3] or vals == [11,12,13] or vals[2]-vals[0] == 2
+            vals = sorted(14 if r == "A" else {"J":11,"Q":12,"K":13}.get(r, int(r) if r.isdigit() else 0) for r in ranks)
+            is_straight = vals == [2,3,14] or vals[2]-vals[0] == 2
         if is_trips and is_flush:
             label, mult = "Suited Trips", 100
         elif is_straight and is_flush:

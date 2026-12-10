@@ -1,17 +1,17 @@
-/* MBOT WEB game icon registry — lobby artwork cache refresh. */
+/* MBOT WEB game icon registry — refreshed nine-game artwork. */
 (() => {
   "use strict";
-  const version = "20261209-game-icons-v11";
+  const version = "20261210-nine-game-icons-v12";
   const icons = Object.freeze({
-    blackjack: "/game-icon/IMG_2278.jpeg",
-    roulette: "/game-icon/IMG_2274.jpeg",
-    plinko: "/game-icon/IMG_2275.jpeg",
-    cheegyu_slot: "/game-icon/IMG_2273.jpeg",
-    poker: "/game-icon/IMG_2272.jpeg",
-    highlow: "/game-icon/IMG_2270.jpeg",
-    treasure_hunter: "/game-icon/treasure_hunter.jpeg?v=" + version,
-    excavation: "/game-icon/excavation_slot.jpg?v=" + version,
-    coin_flip: "/game-icon/coin_flip.jpg?v=" + version
+    highlow: "/game-icon/highlow.png?v=" + version,
+    excavation: "/game-icon/excavation_slot.png?v=" + version,
+    treasure_hunter: "/game-icon/treasure_hunter.png?v=" + version,
+    roulette: "/game-icon/roulette.png?v=" + version,
+    blackjack: "/game-icon/blackjack.png?v=" + version,
+    plinko: "/game-icon/plinko.png?v=" + version,
+    coin_flip: "/game-icon/coin_flip.png?v=" + version,
+    cheegyu_slot: "/game-icon/cheegyu_slot.png?v=" + version,
+    poker: "/game-icon/poker.png?v=" + version
   });
   window.MBOT_GAME_ICONS = icons;
   function applyGameIcons() {

@@ -3179,5 +3179,24 @@ body .table #selectedChipGraphic .chip-icon{
 }
 body .table #selectedChipValue{display:none!important}
 body .table #selectedChip{color:#fff!important}
+
+<style id="bj-3d-chip-visibility-fix">
+/* Keep the actual 3D chip mount visible; the old broad span selector hid it. */
+html.bj-3d-test .chip-choice>span.chip-icon.chip-3d-slot{
+ display:inline-flex!important;visibility:visible!important;opacity:1!important;
+ flex:0 0 auto!important;width:100%!important;height:100%!important;
+ min-width:1px!important;min-height:1px!important;
+}
+html.bj-3d-test #selectedChipGraphic>.chip-icon.chip-3d-slot,
+html.bj-3d-test .bet-chip-layer>.chip-icon.chip-3d-slot{
+ display:inline-flex!important;visibility:visible!important;opacity:1!important;
+ flex:0 0 auto!important;width:100%!important;height:100%!important;
+ min-width:1px!important;min-height:1px!important;
+}
+html.bj-3d-test .chip-3d-slot canvas{
+ display:block!important;width:100%!important;height:100%!important;
+ min-width:1px!important;min-height:1px!important;
+}
+</style>
 </style>
 </body></html>

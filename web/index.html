@@ -334,7 +334,7 @@
     <nav class="mobile-nav" aria-label="メインメニュー">
       <a href="/" class="active"><span>⌂</span><span>Lobby</span></a>
       <a href="#gameSearch" id="navGames"><span>🎰</span><span>Games</span></a>
-      <a href="/blackjack/tables"><span>♠</span><span>Tables</span></a>
+      <a href="/blackjack/tables" id="navTables"><span>♠</span><span>Tables</span></a>
       <a href="#gameSearch" id="navSearch"><span>⌕</span><span>Search</span></a>
       <a href="#more" id="navMore" aria-expanded="false"><span>▤</span><span>More</span></a>
     </nav>
@@ -617,8 +617,24 @@
     document.getElementById('openSupport').addEventListener('click',()=>{show('info','サポート');document.getElementById('moreInfoText').textContent='サポート窓口の案内は現在準備中です。';});
     document.getElementById('openRules').addEventListener('click',()=>{show('info','ルール');document.getElementById('moreInfoText').textContent='ゲーム内スコアのみを使用します。現金の賭けや払い出しはありません。';});
     document.getElementById('moreLogout').addEventListener('click',()=>{close();document.getElementById('logoutButton')?.click();});
-    document.getElementById('navGames').addEventListener('click',()=>{document.getElementById('gameSearch')?.scrollIntoView({behavior:'smooth'});});
-    document.getElementById('navSearch').addEventListener('click',()=>{const input=document.getElementById('gameSearch');input?.scrollIntoView({behavior:'smooth'});setTimeout(()=>input?.focus(),250);});
+    document.getElementById('navGames').addEventListener('click',e=>{
+      e.preventDefault();
+      document.querySelector('.category-tab[data-filter="all"]')?.click();
+      document.getElementById('gameSearch')?.scrollIntoView({behavior:'smooth',block:'start'});
+    });
+    document.getElementById('navSearch').addEventListener('click',e=>{
+      e.preventDefault();
+      const input=document.getElementById('gameSearch');
+      document.querySelector('.category-tab[data-filter="all"]')?.click();
+      input?.scrollIntoView({behavior:'smooth',block:'center'});
+      setTimeout(()=>input?.focus(),300);
+    });
+    document.getElementById('navTables').addEventListener('click',e=>{
+      // Open the actual table lobby route rather than merely scrolling the home page.
+      if(!window.location.pathname.startsWith('/blackjack/tables')) return;
+      e.preventDefault();
+      document.querySelector('main')?.scrollIntoView({behavior:'smooth',block:'start'});
+    });
     document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!screen.hidden)close();});
   })();
   </script>

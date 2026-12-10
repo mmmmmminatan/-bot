@@ -2291,7 +2291,6 @@ async function start(){if(dealing||betSubmitted||current?.phase==="playing")retu
 async function act(action,chosenButton){
  if(dealing||current?.phase!=="playing")return;
  dealing=true;
- const selectedId=chosenButton.id;
  const buttons=[...$("actions").querySelectorAll(".btn")];
  buttons.forEach(button=>button.disabled=true);
  try{
@@ -2302,23 +2301,17 @@ async function act(action,chosenButton){
   lastSharedSignature="";
   await refreshRoom();
 
+  // Keep all legal actions visible after every turn. Do not collapse
+  // the tray to the button that was just pressed.
   const panel=$("actions");
-  const currentButtons=[...panel.querySelectorAll(".btn")];
-  const selected=$(selectedId);
-  if(!selected||panel.hidden||current?.phase!=="playing")return;
-  const panelRect=panel.getBoundingClientRect();
-  const buttonRect=selected.getBoundingClientRect();
-  const dx=(panelRect.left+panelRect.width/2)-(buttonRect.left+buttonRect.width/2);
-
-  // Keep the original action tray untouched. Hide only the unselected
-  // buttons, then move the selected button to the tray center and leave it there.
-  currentButtons.forEach(button=>{
-   button.classList.toggle("chosen-action",button===selected);
-   button.classList.toggle("other-action",button!==selected);
-   button.disabled=button!==selected;
+  panel.classList.remove("choosing","collapsing","spread","revealing");
+  panel.querySelectorAll(".btn").forEach(button=>{
+   button.classList.remove("chosen-action","other-action");
+   button.style.removeProperty("--action-center-dx");
+   button.style.removeProperty("--move-x");
+   button.style.removeProperty("--move-y");
+   button.disabled=false;
   });
-  selected.style.setProperty("--action-center-dx",dx+"px");
-  void selected.offsetWidth;
  }catch(e){
   dealing=false;
   const panel=$("actions");

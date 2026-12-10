@@ -507,12 +507,12 @@ async function animateMining(attacks){
   const sourceRow=Number.isInteger(Number(attack.source_row ?? attack.row))?Number(attack.source_row ?? attack.row):1;
   const source=$("reels").querySelector('[data-row="'+sourceRow+'"][data-col="'+(Number.isInteger(col)?col:0)+'"]');
   let lastRect=source?.getBoundingClientRect();
-  const targets=removed.length?removed.map(item=>{
+  const targets=(removed.length?removed.map(item=>{
    if(item&&typeof item==="object"){
     return board.querySelector('.block[data-world-x="'+Number(item.x)+'"][data-world-y="'+Number(item.y)+'"]');
    }
    return [...board.querySelectorAll(".block")].find(el=>el.dataset.id===String(item));
-  }):[];
+  }):[]).filter(Boolean);
   if(!targets.length&&!attack.chest&&Number.isInteger(col)){
    targets.push(board.querySelector('.block[data-x="'+col+'"].rock:not(.destroyed)'));
   }

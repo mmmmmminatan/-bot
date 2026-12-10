@@ -1452,7 +1452,6 @@ def api_mine_start():
                 """, (user_id, currency, size, bombs, bet, json.dumps(bomb_positions)))
                 game = mine_round_payload(cursor.fetchone())
                 balance -= bet
-                record_web_game_activity(cursor, user, "MINE", currency, bet, 0, -bet)
             connection.commit()
         return jsonify({"ok": True, "balance": balance, "game": game})
     except psycopg2.errors.UniqueViolation:
@@ -1494,10 +1493,10 @@ def api_mine_reveal():
                     return jsonify({"error": "already_revealed", "message": "そのマスは開いています。"}), 409
                 bombs = [int(x) for x in (json.loads(row[4]) if isinstance(row[4], str) else row[4])]
                 revealed = list(game["revealed"])
-                balance = excavation_read_balance(cursor, str(user["id"]), game_currency := cursor.execute("SELECT currency FROM web_mine_rounds WHERE round_id=%s", (round_id,)) or "$")
-                # Currency is fetched explicitly below; do not trust a client-supplied currency.
+                # Resolve currency from the stored round, never from client input.
                 cursor.execute("SELECT currency FROM web_mine_rounds WHERE round_id=%s", (round_id,))
                 currency = cursor.fetchone()[0]
+                balance = excavation_read_balance(cursor, str(user["id"]), currency, lock=True)
                 if index in bombs:
                     cursor.execute("UPDATE web_mine_rounds SET status='lost',finished_at=NOW() WHERE round_id=%s", (round_id,))
                     record_web_game_activity(cursor, user, "MINE", currency, game["bet"], 0, -game["bet"])

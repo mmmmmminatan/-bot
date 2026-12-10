@@ -960,6 +960,90 @@ def api_excavation_reset():
         return jsonify({"error":"reset_failed"}), 503
 
 
+@app.post("/api/plinko/play")
+def api_plinko_play():
+    user = session.get("user")
+    if not user:
+        return jsonify({"error": "login_required"}), 401
+    token = session.get("csrf_token")
+    if not token or request.headers.get("X-CSRF-Token") != token:
+        return jsonify({"error": "csrf_failed"}), 403
+    if not DATABASE_URL:
+        return jsonify({"error": "database_unavailable"}), 503
+
+    data = request.get_json(silent=True) or {}
+    try:
+        bet = int(data.get("stake"))
+        pocket = int(data.get("pocket"))
+    except (TypeError, ValueError):
+        return jsonify({"error": "invalid_request", "message": "BETまたはポケットが不正です。"}), 400
+    if bet < 1 or bet > 1000000 or pocket < 0 or pocket > 16:
+        return jsonify({"error": "invalid_request", "message": "BETまたはポケットが範囲外です。"}), 400
+
+    # Keep this table identical to the multipliers rendered by plinko.html.
+    multipliers = [16, 9, 4, 2, 1.5, 1.2, 1, 0.75, 0.5,
+                   0.75, 1, 1.2, 1.5, 2, 4, 9, 16]
+    multiplier = multipliers[pocket]
+    payout = int(bet * multiplier + 0.5)
+    user_id = str(user.get("id") or "")
+    if not user_id:
+        return jsonify({"error": "login_required"}), 401
+
+    try:
+        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    "INSERT INTO bot_json_data (data_key,payload) VALUES (%s,'{}'::jsonb) "
+                    "ON CONFLICT (data_key) DO NOTHING",
+                    (BALANCE_DATA_KEY,),
+                )
+                cursor.execute(
+                    "SELECT COALESCE((payload ->> %s)::bigint,0) "
+                    "FROM bot_json_data WHERE data_key=%s FOR UPDATE",
+                    (user_id, BALANCE_DATA_KEY),
+                )
+                current = int(cursor.fetchone()[0] or 0)
+                if current < bet:
+                    connection.rollback()
+                    return jsonify({"error": "insufficient_balance",
+                                    "message": "残高が足りません。"}), 400
+
+                new_balance = current - bet + payout
+                cursor.execute(
+                    "UPDATE bot_json_data SET payload=jsonb_set("
+                    "COALESCE(payload,'{}'::jsonb), ARRAY[%s], to_jsonb(%s::bigint), TRUE) "
+                    "WHERE data_key=%s",
+                    (user_id, new_balance, BALANCE_DATA_KEY),
+                )
+                cursor.execute("""
+                    CREATE TABLE IF NOT EXISTS web_plinko_rounds (
+                        round_id BIGSERIAL PRIMARY KEY,
+                        user_id TEXT NOT NULL,
+                        bet BIGINT NOT NULL,
+                        pocket INTEGER NOT NULL,
+                        multiplier NUMERIC(8,2) NOT NULL,
+                        payout BIGINT NOT NULL,
+                        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                    )
+                """)
+                cursor.execute(
+                    "INSERT INTO web_plinko_rounds "
+                    "(user_id,bet,pocket,multiplier,payout) VALUES (%s,%s,%s,%s,%s)",
+                    (user_id, bet, pocket, multiplier, payout),
+                )
+                record_web_game_activity(
+                    cursor, user, "PLINKO", "MTC", bet, payout, payout - bet
+                )
+            connection.commit()
+        return jsonify({"ok": True, "bet": bet, "pocket": pocket,
+                        "multiplier": multiplier, "payout": payout,
+                        "net": payout - bet, "balance": new_balance})
+    except Exception:
+        app.logger.exception("Plinko play failed")
+        return jsonify({"error": "play_failed",
+                        "message": "プリンコの結果保存に失敗しました。残高を再確認してください。"}), 503
+
+
 @app.get('/api/win-feed/stream')
 def api_win_feed_stream():
     if not DATABASE_URL:

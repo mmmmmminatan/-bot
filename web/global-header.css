@@ -53,3 +53,52 @@
 #mbot-global-header .mbot-currency-mark.is-owo>span{width:42%;height:100%;border:0;border-radius:0;background:#d8edf0;color:#15586b;box-shadow:none;font-size:19px;font-weight:950;letter-spacing:1px;writing-mode:vertical-rl;transform:rotate(180deg)}
 .mbot-more-item[hidden]{display:none!important}
 @media(max-width:600px){#mbot-global-header .mbot-balance-pill{height:52px!important;padding:5px 10px!important;gap:8px!important}#mbot-global-header .mbot-currency-mark{width:54px!important;height:54px!important;flex-basis:54px!important;font-size:26px!important}#mbot-global-header .mbot-currency-mark>span{font-size:26px}#mbot-global-header .mbot-currency-mark.is-owo{width:72px!important;height:34px!important;flex-basis:72px!important}#mbot-global-header .mbot-currency-mark.is-owo>span{font-size:13px}}
+
+
+/* 2026-12-11: More is available from the bottom navigation, not the top header. */
+#mbot-global-header #mbotMore{display:none!important}
+/* Compact the balance control to roughly half its previous visual footprint. */
+#mbot-global-header .mbot-balance-pill{
+  min-width:0!important;
+  width:auto!important;
+  max-width:158px;
+  height:40px!important;
+  padding:4px 8px!important;
+  gap:6px!important;
+  border-radius:999px!important;
+  font-size:13px!important;
+}
+#mbot-global-header .mbot-balance-pill strong{
+  font-size:13px!important;
+  line-height:1;
+  letter-spacing:-.25px;
+}
+#mbot-global-header .mbot-caret{font-size:9px!important;margin-left:0!important}
+#mbot-global-header .mbot-currency-mark{
+  width:36px!important;height:36px!important;flex:0 0 36px!important;
+  font-size:20px!important;
+}
+#mbot-global-header .mbot-currency-mark>span{font-size:20px!important}
+#mbot-global-header .mbot-currency-mark.is-owo{
+  width:44px!important;height:25px!important;flex:0 0 44px!important;
+}
+#mbot-global-header .mbot-currency-mark.is-owo>span{font-size:10px!important}
+@media(max-width:600px){
+  #mbot-global-header .mbot-balance-pill{
+    max-width:142px!important;
+    height:36px!important;
+    padding:3px 6px!important;
+    gap:4px!important;
+    font-size:11px!important;
+  }
+  #mbot-global-header .mbot-balance-pill strong{font-size:11px!important}
+  #mbot-global-header .mbot-currency-mark{
+    width:32px!important;height:32px!important;flex-basis:32px!important;
+    font-size:18px!important;
+  }
+  #mbot-global-header .mbot-currency-mark>span{font-size:18px!important}
+  #mbot-global-header .mbot-currency-mark.is-owo{
+    width:38px!important;height:23px!important;flex-basis:38px!important;
+  }
+  #mbot-global-header .mbot-currency-mark.is-owo>span{font-size:9px!important}
+}

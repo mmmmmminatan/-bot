@@ -168,6 +168,25 @@
       transform:scale(1.045)!important;
       transform-origin:center center!important;
     }
+
+    .win-feed{margin:34px 0 42px;padding:18px;border:1px solid var(--line);border-radius:18px;background:var(--card);overflow:hidden}
+    .win-feed h2{display:flex;align-items:baseline;gap:10px;margin:0 0 14px;font-size:20px}
+    .win-feed-sub{font-size:10px;color:var(--muted);font-weight:700;letter-spacing:.08em}
+    .win-feed-tabs{display:flex;gap:6px;overflow-x:auto;white-space:nowrap;margin:0 -2px 14px;padding:4px 2px 8px;scrollbar-width:none}
+    .win-feed-tabs::-webkit-scrollbar{display:none}
+    .win-feed-tab{flex:0 0 auto;border:0;border-radius:999px;background:var(--surface);color:var(--muted);padding:10px 15px;font-size:12px;font-weight:850}
+    .win-feed-tab.active{background:#e50924;color:#fff}
+    .win-feed-row{display:flex;align-items:center;gap:10px;padding:12px 4px;border-bottom:1px solid var(--line);min-width:0}
+    .win-feed-row:last-child{border-bottom:0}
+    .win-feed-icon{width:28px;flex:0 0 28px;font-size:21px;text-align:center}
+    .win-feed-main{flex:1;min-width:0}
+    .win-feed-main b{display:block;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .win-feed-user{font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:3px}
+    .win-feed-result{text-align:right;font-weight:900;color:#16c784;white-space:nowrap;font-size:14px}
+    .win-feed-result.zero{color:var(--text)}
+    .win-feed-result small{display:block;color:var(--muted);font-size:10px;font-weight:700;margin-top:3px}
+    @media(max-width:520px){.win-feed{padding:14px}.win-feed h2{font-size:18px}.win-feed-tab{padding:9px 12px;font-size:11px}.win-feed-row{gap:7px}.win-feed-result{font-size:12px}}
+
 </style>
 <link rel="stylesheet" href="/global-header.css?v=6"><script defer src="/global-header.js?v=6"></script></head>
 <body>
@@ -263,7 +282,15 @@
           <a class="game" data-category="other" href="/coinflip" aria-label="コインフリップをプレイ"><div class="game-icon"><img data-game-icon="coin_flip" alt="COIN FLIP" loading="lazy"></div><div><div class="game-name">COIN FLIP</div><div class="game-meta">3D PHYSICS</div><span class="status">SCORE GAME · 1.95×</span></div></a>
         </div>
       </section>
-      <section class="win-feed"><h2>🏆 WIN FEED <small class="win-feed-sub">LATEST GAME RESULTS</small></h2><div id="winFeedList">Loading…</div></section>
+      <section class="win-feed" aria-labelledby="winFeedTitle">
+        <h2 id="winFeedTitle">🏆 WIN FEED <small class="win-feed-sub" id="winFeedSubtitle">LATEST GAME RESULTS</small></h2>
+        <div class="win-feed-tabs" role="tablist" aria-label="Win feed categories">
+          <button type="button" class="win-feed-tab active" data-feed-tab="bets" role="tab" aria-selected="true" id="feedTabBets">BET FEED</button>
+          <button type="button" class="win-feed-tab" data-feed-tab="winners" role="tab" aria-selected="false" id="feedTabWinners">TOP WINNERS</button>
+          <button type="button" class="win-feed-tab" data-feed-tab="best" role="tab" aria-selected="false" id="feedTabBest">BEST RESULTS</button>
+        </div>
+        <div id="winFeedList" aria-live="polite">Loading…</div>
+      </section>
     </main>
     <nav class="mobile-nav" aria-label="メインメニュー">
       <a href="/" class="active"><span>⌂</span><span>Lobby</span></a>
@@ -300,6 +327,7 @@
         document.getElementById('showWinHistory').textContent=language==='ja'?'WIN履歴を見る':'Win history';
         document.getElementById('historyTitle').textContent=language==='ja'?'WIN履歴':'Win history';
         document.documentElement.lang=language;
+        renderWinFeed();
         button.textContent=root.dataset.theme==='dark'?t.themeLight:t.themeDark;
         document.getElementById('loginButton').textContent=t.login;
         document.getElementById('logoutButton').textContent=t.logout;
@@ -476,7 +504,46 @@
         categoryTabs.forEach(item=>item.classList.toggle('active',item===tab));
         filterGames();
       }));
-      async function loadWinFeed(){const list=document.getElementById('winFeedList');if(!list)return;try{const r=await fetch('/api/win-feed?limit=20',{cache:'no-store'});if(!r.ok)throw Error();const d=await r.json();list.replaceChildren();if(!d.entries.length){list.textContent='まだプレイログはありません。';return;}const icons={'TREASURE HUNT':'💎','COIN FLIP':'🪙','EXCAVATION':'⛏️'};d.entries.forEach(e=>{const row=document.createElement('div');row.className='win-feed-row';const ic=document.createElement('div');ic.className='win-feed-icon';ic.textContent=icons[e.game]||'🎮';const main=document.createElement('div');main.className='win-feed-main';const game=document.createElement('b');game.textContent=e.game;const who=document.createElement('div');who.className='win-feed-user';who.textContent=e.display_name+' · '+new Date(e.created_at).toLocaleString();main.append(game,who);const amount=document.createElement('div');amount.className='win-feed-result'+(e.win_amount<=0?' zero':'');amount.textContent=e.win_amount>0?'+'+Number(e.win_amount).toLocaleString()+' '+e.currency:'0 WIN';const sub=document.createElement('small');sub.textContent=e.currency+' · '+Number(e.bet).toLocaleString()+' BET';amount.appendChild(sub);row.append(ic,main,amount);list.appendChild(row);});}catch(e){list.textContent='ログを読み込めませんでした。';}}
+      let winFeedEntries=[],activeWinFeed='bets';
+      const winFeedLabels={
+        en:{bets:'BET FEED',winners:'TOP WINNERS',best:'BEST RESULTS',empty:'No game activity yet.',error:'Could not load the feed.',bet:'BET',win:'WIN',plays:'PLAYS'},
+        ja:{bets:'ベットフィード',winners:'トップウィナー',best:'ベスト結果',empty:'まだプレイログはありません。',error:'ログを読み込めませんでした。',bet:'ベット',win:'WIN',plays:'プレイ'}
+      };
+      function renderWinFeed(){
+        const list=document.getElementById('winFeedList');if(!list)return;
+        const t=winFeedLabels[language==='ja'?'ja':'en'];
+        const icons={'TREASURE HUNT':'💎','COIN FLIP':'🪙','EXCAVATION':'⛏️'};
+        document.getElementById('feedTabBets').textContent=t.bets;
+        document.getElementById('feedTabWinners').textContent=t.winners;
+        document.getElementById('feedTabBest').textContent=t.best;
+        document.querySelectorAll('.win-feed-tab').forEach(b=>{const active=b.dataset.feedTab===activeWinFeed;b.classList.toggle('active',active);b.setAttribute('aria-selected',String(active));});
+        list.replaceChildren();
+        let rows=[];
+        if(activeWinFeed==='bets') rows=winFeedEntries.slice(0,20);
+        else if(activeWinFeed==='best') rows=winFeedEntries.filter(e=>Number(e.win_amount)>0).sort((a,b)=>Number(b.win_amount)-Number(a.win_amount)).slice(0,20);
+        else {
+          const totals=new Map();
+          winFeedEntries.forEach(e=>{const key=e.display_name;const v=totals.get(key)||{display_name:key,win_amount:0,plays:0,last:e.created_at,currency:e.currency};v.win_amount+=Math.max(0,Number(e.net_result||0));v.plays++;totals.set(key,v);});
+          rows=[...totals.values()].sort((a,b)=>b.win_amount-a.win_amount).slice(0,20);
+        }
+        if(!rows.length){list.textContent=t.empty;return;}
+        rows.forEach(e=>{
+          const row=document.createElement('div');row.className='win-feed-row';
+          const ic=document.createElement('div');ic.className='win-feed-icon';ic.textContent=icons[e.game]||'🎮';
+          const main=document.createElement('div');main.className='win-feed-main';
+          const game=document.createElement('b');game.textContent=activeWinFeed==='winners'?e.display_name:(e.game||'GAME');
+          const who=document.createElement('div');who.className='win-feed-user';
+          who.textContent=activeWinFeed==='winners'?(Number(e.plays).toLocaleString()+' '+t.plays):((e.display_name||'Player')+' · '+new Date(e.created_at).toLocaleString(language==='ja'?'ja-JP':'en-US'));
+          main.append(game,who);
+          const amount=document.createElement('div');amount.className='win-feed-result'+(Number(e.win_amount)<=0?' zero':'');
+          amount.textContent=(Number(e.win_amount)>0?'+':'')+Number(e.win_amount).toLocaleString()+' '+(e.currency||'');
+          const sub=document.createElement('small');
+          sub.textContent=activeWinFeed==='bets'?(Number(e.bet).toLocaleString()+' '+(e.currency||'')+' '+t.bet):(activeWinFeed==='winners'?t.win+' · '+(e.currency||''):t.win+' · '+(e.currency||''));
+          amount.appendChild(sub);row.append(ic,main,amount);list.appendChild(row);
+        });
+      }
+      async function loadWinFeed(){try{const r=await fetch('/api/win-feed?limit=50',{cache:'no-store'});if(!r.ok)throw Error();const d=await r.json();winFeedEntries=Array.isArray(d.entries)?d.entries:[];renderWinFeed();}catch(e){document.getElementById('winFeedList').textContent=winFeedLabels[language==='ja'?'ja':'en'].error;}}
+      document.querySelectorAll('.win-feed-tab').forEach(tab=>tab.addEventListener('click',()=>{activeWinFeed=tab.dataset.feedTab;renderWinFeed();}));
       loadWinFeed();
       const winFeedEvents=new EventSource('/api/win-feed/stream');
       winFeedEvents.addEventListener('refresh',loadWinFeed);

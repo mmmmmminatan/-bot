@@ -187,6 +187,10 @@
     .win-feed-result small{display:block;color:var(--muted);font-size:10px;font-weight:700;margin-top:3px}
     @media(max-width:520px){.win-feed{padding:14px}.win-feed h2{font-size:18px}.win-feed-tab{padding:9px 12px;font-size:11px}.win-feed-row{gap:7px}.win-feed-result{font-size:12px}}
 
+
+/* More navigation and category screens */
+.more-screen{position:fixed;inset:0;z-index:100000;background:var(--bg);color:var(--text);overflow:auto;padding:24px 18px calc(100px + env(safe-area-inset-bottom));}
+.more-screen-inner{width:min(760px,100%);margin:0 auto}.more-head{display:flex;align-items:center;gap:16px;margin:8px 0 26px}.more-back{width:44px;height:44px;padding:0;border-radius:50%;font-size:24px}.more-title{font-size:25px;font-weight:900;margin:0}.more-group{border-radius:22px;overflow:hidden;background:#242424;margin:0 0 18px}.more-row{width:100%;min-height:76px;display:flex;align-items:center;gap:18px;padding:18px 22px;border:0;border-bottom:1px solid #3b3b3b;border-radius:0;background:transparent;color:var(--text);text-align:left;font-size:20px;font-weight:700}.more-row:last-child{border-bottom:0}.more-row .more-icon{width:36px;flex:0 0 36px;text-align:center;font-size:25px}.more-row .more-arrow{margin-left:auto;font-size:28px;color:#bbb}.more-row:active{background:#333}.more-primary{min-height:104px;border-radius:22px;font-size:24px}.more-primary .more-icon{font-size:32px}.more-accent{color:#ff5368}.more-subtitle{font-size:13px;color:var(--muted);margin:0 0 12px 6px;font-weight:800;letter-spacing:.08em}.more-screen [hidden]{display:none!important}@media(min-width:681px){.more-screen{padding-top:36px}.more-row{min-height:68px;font-size:18px}.more-primary{min-height:88px;font-size:22px}}
 </style>
 <link rel="stylesheet" href="/global-header.css?v=6"><script defer src="/global-header.js?v=6"></script></head>
 <body>
@@ -292,12 +296,47 @@
         <div id="winFeedList" aria-live="polite">Loading…</div>
       </section>
     </main>
+    <section class="more-screen" id="moreScreen" hidden aria-label="More menu">
+      <div class="more-screen-inner">
+        <div class="more-head"><button class="more-back" id="moreClose" type="button" aria-label="Close">×</button><h1 class="more-title" id="moreHeading">More</h1></div>
+        <div id="moreHomeView">
+          <div class="more-group"><button class="more-row more-primary" id="openCasinoMenu" type="button"><span class="more-icon">🎰</span><span>カジノ</span><span class="more-arrow">›</span></button></div>
+          <div class="more-group">
+            <button class="more-row" type="button" id="openBonus"><span class="more-icon">🎁</span><span>ボーナス</span><span class="more-arrow">›</span></button>
+            <button class="more-row" type="button" id="openVip"><span class="more-icon">👑</span><span>VIPプログラム</span><span class="more-arrow">›</span></button>
+            <button class="more-row" type="button" id="openLanguage"><span class="more-icon">🌐</span><span>言語・設定</span><span class="more-arrow">›</span></button>
+          </div>
+          <div class="more-group">
+            <button class="more-row" type="button" id="openSupport"><span class="more-icon">🎧</span><span>サポート</span><span class="more-arrow">›</span></button>
+            <button class="more-row" type="button" id="openRules"><span class="more-icon">▤</span><span>ルール</span><span class="more-arrow">›</span></button>
+            <button class="more-row" type="button" id="moreLogout"><span class="more-icon">↪</span><span>サインアウト</span><span class="more-arrow">›</span></button>
+          </div>
+        </div>
+        <div id="moreCasinoView" hidden>
+          <div class="more-group">
+            <button class="more-row" data-more-action="history"><span class="more-icon">⟲</span><span>最近のプレイ履歴</span></button>
+            <button class="more-row" data-more-filter="favorites"><span class="more-icon">♥</span><span>お気に入り</span></button>
+            <button class="more-row" data-more-filter="popular"><span class="more-icon">▲</span><span>人気</span></button>
+            <button class="more-row" data-more-filter="slots"><span class="more-icon">🎰</span><span>スロット</span></button>
+            <button class="more-row" data-more-filter="arcade"><span class="more-icon">🎮</span><span>パチンコ風</span></button>
+            <button class="more-row" data-more-filter="purchase"><span class="more-icon">🛒</span><span>購入機能</span></button>
+            <button class="more-row" data-more-filter="new"><span class="more-icon">NEW</span><span>新着</span></button>
+            <button class="more-row" data-more-filter="holdwin"><span class="more-icon">⚪</span><span>ホールド＆ウィン</span></button>
+            <button class="more-row" data-more-filter="jackpot"><span class="more-icon">♛</span><span>ジャックポット</span></button>
+            <button class="more-row" data-more-filter="crash"><span class="more-icon">🚀</span><span>クラッシュ</span></button>
+            <button class="more-row" data-more-filter="table"><span class="more-icon">🎯</span><span>テーブル</span></button>
+            <button class="more-row" data-more-filter="megaways"><span class="more-icon">⭐</span><span>メガウェイズ</span></button>
+          </div>
+        </div>
+        <div id="moreInfoView" hidden><div class="more-group"><div class="more-row" id="moreInfoText">この項目は現在利用できません。</div></div></div>
+      </div>
+    </section>
     <nav class="mobile-nav" aria-label="メインメニュー">
       <a href="/" class="active"><span>⌂</span><span>Lobby</span></a>
-      <a href="/videoslot"><span>🎰</span><span>Games</span></a>
+      <a href="#gameSearch" id="navGames"><span>🎰</span><span>Games</span></a>
       <a href="/blackjack/tables"><span>♠</span><span>Tables</span></a>
-      <a href="/highlow"><span>⌕</span><span>Search</span></a>
-      <a href="/poker.html"><span>▤</span><span>More</span></a>
+      <a href="#gameSearch" id="navSearch"><span>⌕</span><span>Search</span></a>
+      <a href="#more" id="navMore" aria-expanded="false"><span>▤</span><span>More</span></a>
     </nav>
     <footer>MBOT WEB GAME · © 2026</footer>
   </div>
@@ -552,6 +591,36 @@
       applyLanguage();
       loadAccount();
     })();
+  </script>
+
+  <script>
+  (()=>{
+    const screen=document.getElementById('moreScreen');if(!screen)return;
+    const home=document.getElementById('moreHomeView'),casino=document.getElementById('moreCasinoView'),info=document.getElementById('moreInfoView'),heading=document.getElementById('moreHeading'),nav=document.getElementById('navMore');
+    const show=(view,title)=>{home.hidden=view!=='home';casino.hidden=view!=='casino';info.hidden=view!=='info';heading.textContent=title;};
+    const open=()=>{screen.hidden=false;document.body.style.overflow='hidden';nav?.setAttribute('aria-expanded','true');show('home','More');};
+    const close=()=>{screen.hidden=true;document.body.style.overflow='';nav?.setAttribute('aria-expanded','false');};
+    nav?.addEventListener('click',e=>{e.preventDefault();open();});
+    document.getElementById('moreClose').addEventListener('click',close);
+    document.getElementById('openCasinoMenu').addEventListener('click',()=>show('casino','カジノ'));
+    document.querySelectorAll('[data-more-action="history"]').forEach(b=>b.addEventListener('click',()=>{close();document.getElementById('showWinHistory')?.click();}));
+    document.querySelectorAll('[data-more-filter]').forEach(b=>b.addEventListener('click',()=>{
+      const key=b.dataset.moreFilter;
+      if(key==='favorites'){show('info','お気に入り');document.getElementById('moreInfoText').textContent='お気に入り機能は現在準備中です。';return;}
+      if(key==='popular'){close();document.querySelector('.category-tab[data-filter="all"]')?.click();document.querySelector('.section-head')?.scrollIntoView({behavior:'smooth'});return;}
+      if(key==='slots'||key==='arcade'||key==='table'){close();document.querySelector('.category-tab[data-filter="'+key+'"]')?.click();document.querySelector('main')?.scrollIntoView({behavior:'smooth'});return;}
+      const msg={purchase:'購入機能',new:'新着',holdwin:'ホールド＆ウィン',jackpot:'ジャックポット',crash:'クラッシュ',megaways:'メガウェイズ'}[key]+'の一覧は現在準備中です。';show('info',b.innerText.trim());document.getElementById('moreInfoText').textContent=msg;
+    }));
+    document.getElementById('openBonus').addEventListener('click',()=>{show('info','ボーナス');document.getElementById('moreInfoText').textContent='ボーナス機能は現在準備中です。';});
+    document.getElementById('openVip').addEventListener('click',()=>{show('info','VIPプログラム');document.getElementById('moreInfoText').textContent='VIPプログラムは現在準備中です。';});
+    document.getElementById('openLanguage').addEventListener('click',()=>{close();document.getElementById('mbotSettings')?.click();});
+    document.getElementById('openSupport').addEventListener('click',()=>{show('info','サポート');document.getElementById('moreInfoText').textContent='サポート窓口の案内は現在準備中です。';});
+    document.getElementById('openRules').addEventListener('click',()=>{show('info','ルール');document.getElementById('moreInfoText').textContent='ゲーム内スコアのみを使用します。現金の賭けや払い出しはありません。';});
+    document.getElementById('moreLogout').addEventListener('click',()=>{close();document.getElementById('logoutButton')?.click();});
+    document.getElementById('navGames').addEventListener('click',()=>{document.getElementById('gameSearch')?.scrollIntoView({behavior:'smooth'});});
+    document.getElementById('navSearch').addEventListener('click',()=>{const input=document.getElementById('gameSearch');input?.scrollIntoView({behavior:'smooth'});setTimeout(()=>input?.focus(),250);});
+    document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!screen.hidden)close();});
+  })();
   </script>
 </body>
 </html>

@@ -161,7 +161,14 @@
         width:calc(clamp(104px,28vw,220px)*.90)!important;
       }
     }
-  </style>
+  
+    /* Hide thin edge seams on every lobby poster with a subtle, uniform crop. */
+    .game .game-icon{overflow:hidden!important}
+    .game .game-icon img{
+      transform:scale(1.045)!important;
+      transform-origin:center center!important;
+    }
+</style>
 <link rel="stylesheet" href="/global-header.css?v=6"><script defer src="/global-header.js?v=6"></script></head>
 <body>
   <div class="shell">

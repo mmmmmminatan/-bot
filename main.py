@@ -2370,6 +2370,8 @@ async def daily_command(ctx):
             yesterday_text = (today - timedelta(days=1)).isoformat()
             streak = streak + 1 if last_date_text == yesterday_text else 1
             reward = DAILY_REWARD + streak * DAILY_STREAK_BONUS
+            if mbot_is_vip_member(ctx.author):
+                reward = (reward * 3 + 1) // 2
 
             current_balance = get_balance(ctx.author.id)
             new_balance = current_balance + reward
@@ -6456,16 +6458,31 @@ def mbot_is_vip_member(member):
     return any(str(getattr(role, "id", "")) == MBOT_VIP_ROLE_ID for role in getattr(member, "roles", []))
 
 
-def mbot_vip_payout(base_payout, is_vip):
-    """Apply the agreed 10% score bonus to a winning payout."""
-    amount = max(0, int(base_payout))
-    return (amount * 110 + 99) // 100 if is_vip and amount else amount
+def mbot_vip_payout(base_payout, is_vip, stake=0):
+    """Add 10% only to net winnings; returned stake is not multiplied."""
+    amount, wager = max(0, int(base_payout)), max(0, int(stake))
+    if not is_vip or amount <= wager:
+        return amount
+    return amount + ((amount - wager) * 10 + 99) // 100
 
 
 def mbot_vip_cashback(bet, is_vip, won):
-    """Return 5% of the lost score stake for VIP members, once per completed loss."""
+    """Return 5% of the stake only when the completed round is a net loss."""
     amount = max(0, int(bet))
-    return (amount * 5) // 100 if is_vip and not won and amount else 0
+    return (amount * 5 + 99) // 100 if is_vip and not won and amount else 0
+
+
+def web_vip_adjust_settlement(user_id, stake, payout):
+    """Apply role-ID VIP benefits to a completed Web-game settlement."""
+    wager, gross = max(0, int(stake)), max(0, int(payout))
+    try:
+        is_vip = web_member_has_blackjack_vip(str(user_id))
+    except Exception:
+        app.logger.exception("VIP role lookup failed; settling without VIP benefits")
+        is_vip = False
+    adjusted = mbot_vip_payout(gross, is_vip, wager)
+    cashback = mbot_vip_cashback(wager, is_vip, adjusted >= wager)
+    return adjusted, cashback, is_vip
 
 
 def web_slot_get_free_games(discord_user_id):
@@ -9309,6 +9326,7 @@ def web_plinko_play():
     user_id = str(user["id"])
     multiplier = _plinko_multipliers(16)[pocket]
     payout = int(stake * multiplier)
+    payout, vip_cashback, is_vip = web_vip_adjust_settlement(user_id, stake, payout)
     before = after = None
     try:
         with WEB_BALANCE_LOCK:
@@ -9328,7 +9346,7 @@ def web_plinko_play():
                     if before < stake:
                         return jsonify({"error": "insufficient_score", "balance": before,
                                         "required": stake, "message": "残高が足りないよ。"}), 400
-                    after = before - stake + payout
+                    after = before - stake + payout + vip_cashback
                     cursor.execute(
                         """
                         UPDATE bot_json_data
@@ -9343,16 +9361,16 @@ def web_plinko_play():
         app.logger.exception("Could not complete Plinko play")
         return jsonify({"error": "database_error", "message": "スコアの精算に失敗したよ。残高を更新して確認してね。"}), 503
 
-    net_change = payout - stake
+    net_change = payout + vip_cashback - stake
     record_coin({"type": "web_plinko_play", "user_id": user_id, "stake": stake,
-                 "multiplier": float(multiplier), "payout": payout, "before": before,
+                 "multiplier": float(multiplier), "payout": payout, "vip_cashback": vip_cashback, "is_vip": is_vip, "before": before,
                  "after": after, "net_change": net_change, "pocket": pocket, "source": "web"})
     schedule_web_coin_log(
         user, "プリンコ", "結果", net_change, before, after,
         f"投入: {stake:,} score / 払い戻し: {payout:,} score / 倍率: x{float(multiplier):g} / 純増減: {net_change:+,} score / ポケット: {pocket}",
         payout=payout,
     )
-    return jsonify({"ok": True, "stake": stake, "payout": payout,
+    return jsonify({"ok": True, "stake": stake, "payout": payout, "vip_cashback": vip_cashback, "is_vip": is_vip,
                     "multiplier": float(multiplier), "pocket": pocket,
                     "net_change": net_change, "balance": after})
 
@@ -9494,6 +9512,7 @@ def web_roulette_spin():
         if won:
             winning.append({"type": kind, "value": value, "amount": amount, "payout": returned})
 
+    payout, vip_cashback, is_vip = web_vip_adjust_settlement(str(user["id"]), total_stake, payout)
     try:
         with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
             with connection.cursor() as cursor:
@@ -9501,7 +9520,7 @@ def web_roulette_spin():
                 if before < total_stake:
                     return jsonify({"error":"insufficient_score","balance":before,"required":total_stake,
                                     "message":"残高が足りないよ。必要額は"+currency+format(total_stake,",")+"。"}), 400
-                after = before - total_stake + payout
+                after = before - total_stake + payout + vip_cashback
                 web_hl_set_balance(cursor, str(user["id"]), after, currency)
     except Exception:
         app.logger.exception("Roulette balance settlement failed")
@@ -9515,6 +9534,8 @@ def web_roulette_spin():
         "color": color,
         "stake": total_stake,
         "payout": payout,
+        "vip_cashback": vip_cashback,
+        "is_vip": is_vip,
         "before": before,
         "after": after,
         "net_change": after - before,
@@ -9522,7 +9543,7 @@ def web_roulette_spin():
     })
     schedule_web_coin_log(
         {**user, "currency": currency}, "ルーレット", "プレイ精算", after - before, before, after,
-        f"出目: {landed} ({color}) / 投入: {total_stake:,} score / 払い戻し: {payout:,} score / 純増減: {after - before:+,} score / 賭け数: {len(bets)}",
+        f"出目: {landed} ({color}) / 投入: {total_stake:,} score / 払い戻し: {payout:,} score / VIP還元: {vip_cashback:,} score / 純増減: {after - before:+,} score / 賭け数: {len(bets)}",
         payout=int(payout)
     )
     return jsonify({
@@ -9601,6 +9622,7 @@ def web_coinflip_play():
     won = outcome == choice
     payout = int(bet * 1.95) if won else 0
     user_id = str(user["id"])
+    payout, vip_cashback, is_vip = web_vip_adjust_settlement(user_id, bet, payout)
     try:
         with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
             with connection.cursor() as cursor:
@@ -9642,7 +9664,7 @@ def web_coinflip_play():
                     connection.rollback()
                     return jsonify({"error": "insufficient_balance", "message": "残高が足りないよ。"}), 400
 
-                new_balance = current - bet + payout
+                new_balance = current - bet + payout + vip_cashback
                 if currency == "$":
                     cursor.execute("""
                         UPDATE bot_json_data SET payload=jsonb_set(COALESCE(payload,'{}'::jsonb),
@@ -9663,14 +9685,14 @@ def web_coinflip_play():
                 """, (user_id, currency, bet, choice, outcome, payout))
             connection.commit()
 
-        net = payout - bet
+        net = payout + vip_cashback - bet
         log_user = {"id": user_id, "username": str(user.get("username") or user_id), "currency": currency}
         detail = (f"BET：{bet:,} {currency}\n予想：{'表' if choice == 'heads' else '裏'}\n"
                   f"結果：{'表' if outcome == 'heads' else '裏'}\n配当：{payout:,} {currency}")
         schedule_web_coin_log(log_user, "COIN FLIP", "WIN" if won else "LOSS",
                               net, current, new_balance, detail, payout=payout)
         return jsonify({"ok": True, "outcome": outcome, "won": won, "bet": bet,
-                        "payout": payout, "net": net, "balance": new_balance, "multiplier": 1.95})
+                        "payout": payout, "vip_cashback": vip_cashback, "is_vip": is_vip, "net": net, "balance": new_balance, "multiplier": 1.95})
     except Exception:
         app.logger.exception("Coinflip play failed")
         return jsonify({"error": "play_failed", "message": "プレイ処理に失敗したよ。残高を確認してね。"}), 503

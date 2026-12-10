@@ -517,6 +517,29 @@ async function animateMining(attacks){
    targets.push(board.querySelector('.block[data-x="'+col+'"].rock:not(.destroyed)'));
   }
   if(attack.chest && !targets.length){
+   const chest=board.querySelector(".chest-"+attack.chest);
+   const to=chest?.getBoundingClientRect();
+   const from=lastRect||source?.getBoundingClientRect();
+   if(to&&from){
+    const size=Math.max(34,Math.min(58,Math.min(from.width,to.width)*.82));
+    const fx=document.createElement("span");
+    fx.className="pickaxe-fall";
+    fx.innerHTML=symbolHTML("⛏️");
+    fx.style.width=size+"px";fx.style.height=size+"px";
+    fx.style.left=(to.left+to.width/2-size/2)+"px";
+    fx.style.top=(from.top+from.height/2-size/2)+"px";
+    document.body.append(fx);
+    const dy=(to.top+to.height*.42)-(from.top+from.height/2);
+    const fall=fx.animate([
+     {transform:"translate3d(0,0,0) rotate(0deg) scale(1.02)",opacity:1,offset:0},
+     {transform:"translate3d(0,-24px,0) rotate(0deg) scale(1.04)",opacity:1,offset:.18},
+     {transform:"translate3d(0,"+(dy*.82)+"px,0) rotate(0deg) scale(.98)",opacity:1,offset:.82},
+     {transform:"translate3d(0,"+dy+"px,0) rotate(0deg) scale(.9)",opacity:1,offset:1}
+    ],{duration:650,easing:"cubic-bezier(.38,.02,.68,.98)",fill:"forwards"});
+    await fall.finished.catch(()=>{});
+    fx.animate([{opacity:1,transform:"scale(.9)"},{opacity:0,transform:"scale(.2)"}],{duration:140,easing:"ease-out",fill:"forwards"});
+    await wait(140);fx.remove();
+   }
    animateChestOpening(Number.isInteger(col)?col:0,Number(attack.chest_damage||attack.power||1),Number(attack.chest_hp),attack.chest);
    await wait(220);
    continue;

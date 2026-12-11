@@ -31,10 +31,11 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;padding:10px 0 16px}
 #cardOverlay .card{position:relative;width:90px;height:126px;aspect-ratio:2.5/3.5;background:#fff;border:1px solid #d0d0d0;border-radius:10px;box-sizing:border-box;box-shadow:0 4px 8px rgba(0,0,0,.35);overflow:hidden}
 #cardOverlay .card .rank{position:absolute;top:10px;left:12px;font-size:22px;font-weight:800;line-height:1;color:#111}
 #cardOverlay .card .suit{position:absolute;top:10px;right:12px;font-size:22px;font-weight:800;line-height:1;color:#111}
-#cardOverlay .card .suit-bottom{position:absolute;bottom:10px;left:12px;font-size:22px;font-weight:800;line-height:1;color:#111;transform:rotate(180deg);transform-origin:center}\n#cardOverlay .card .rank-bottom{position:absolute;bottom:10px;right:12px;font-size:22px;font-weight:800;line-height:1;color:#111;transform:rotate(180deg);transform-origin:center}
+#cardOverlay .card .suit-bottom{position:absolute;bottom:10px;left:12px;font-size:22px;font-weight:800;line-height:1;color:#111;transform:rotate(180deg);transform-origin:center}
+#cardOverlay .card .rank-bottom{position:absolute;bottom:10px;right:12px;font-size:22px;font-weight:800;line-height:1;color:#111;transform:rotate(180deg);transform-origin:center}
 #cardOverlay .card.red .rank,#cardOverlay .card.red .suit,#cardOverlay .card.red .suit-bottom,#cardOverlay .card.red .rank-bottom{color:#d90429}
-.legacy-card.dealing{animation:legacyDeal .28s ease-out both}
-@keyframes legacyDeal{from{opacity:0;transform:translate(-50%,-50%) scale(.285)}to{opacity:1;transform:translate(-50%,-50%) scale(.36)}}
+.legacy-card.dealing{animation:legacyDeal .72s ease-out both}
+@keyframes legacyDeal{from{opacity:0}to{opacity:1}}
 .bet-spots{position:absolute;left:0;right:0;top:67%;display:flex;justify-content:center;gap:0;align-items:center;z-index:6;pointer-events:auto;scale:.75}
 .seat-spots{position:absolute;left:8%;right:8%;top:calc(49.5% + clamp(20px,5.5vw,32px));display:grid;grid-template-columns:repeat(7,minmax(0,1fr));align-items:center;justify-items:center;gap:0;z-index:4;pointer-events:none}
 .seat-spot{position:relative;width:clamp(36px,9vw,60px);aspect-ratio:1;border-radius:50%;background:rgba(255,255,255,.48);border:1px solid rgba(255,255,255,.34);box-shadow:inset 0 1px 5px #ffffff45,0 2px 7px #0018;display:grid;place-items:center;cursor:pointer;touch-action:manipulation;overflow:visible;backdrop-filter:blur(1px)}
@@ -272,12 +273,7 @@ function makeCard(rank,suit,targetX,targetZ){
  const target=new THREE.Vector3(targetX,.045,targetZ);
  const flight=.72;
  anchor.position.copy(start);
- anchor.userData.physics={
-  target:target.clone(),elapsed:0,flight,
-  velocity:new THREE.Vector3((target.x-start.x)/flight,(target.y-start.y+4.9*flight*flight)/flight,(target.z-start.z)/flight),
-  angularVelocity:(Math.random()-.5)*2.8,
-  angle:(Math.random()-.5)*.34,bounce:0,landed:false
- };
+ anchor.userData.physics={start:start.clone(),target:target.clone(),elapsed:0,flight,angle:(Math.random()-.5)*.22,landed:false};
  scene.add(anchor);
  const element=document.createElement('div');
  element.className='legacy-card dealing';
@@ -291,23 +287,17 @@ function makeCard(rank,suit,targetX,targetZ){
 function stepCardPhysics(dt){
  for(const anchor of cardMeshes){
   const p=anchor.userData.physics;if(!p||p.landed)continue;
-  anchor.position.x+=p.velocity.x*dt;
-  anchor.position.z+=p.velocity.z*dt;
-  anchor.position.y+=p.velocity.y*dt;
-  p.velocity.y-=9.8*dt;
-  p.angle+=p.angularVelocity*dt;
-  p.angularVelocity*=Math.max(0,1-dt*1.7);
-  if(anchor.position.y<=p.target.y){
-   anchor.position.y=p.target.y;
-   if(p.bounce<1&&Math.abs(p.velocity.y)>.55){
-    p.velocity.y=Math.abs(p.velocity.y)*.22;
-    p.velocity.x*=.82;p.velocity.z*=.82;
-    p.angularVelocity*=.28;p.bounce++;
-   }else{
-    anchor.position.x=p.target.x;anchor.position.z=p.target.z;
-    p.landed=true;p.angle=0;p.angularVelocity=0;
-    anchor.userData.domCard?.classList.remove('dealing');
-   }
+  p.elapsed=Math.min(p.elapsed+dt,p.flight);
+  const t=p.elapsed/p.flight;
+  const eased=t*t*(3-2*t);
+  anchor.position.x=THREE.MathUtils.lerp(p.start.x,p.target.x,eased);
+  anchor.position.z=THREE.MathUtils.lerp(p.start.z,p.target.z,eased);
+  anchor.position.y=THREE.MathUtils.lerp(p.start.y,p.target.y,eased)+Math.sin(Math.PI*t)*.72;
+  p.angle=(1-eased)*p.angle;
+  if(t>=1){
+   anchor.position.copy(p.target);
+   p.landed=true;p.angle=0;
+   anchor.userData.domCard?.classList.remove('dealing');
   }
  }
 }

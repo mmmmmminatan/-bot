@@ -121,7 +121,7 @@ body.betting-finished .bet-controls,body.betting-finished .deal-now,body.betting
 .seat-spots,.seat-spots .seat-spot{pointer-events:none!important}
 
 /* Player decision panel: four compact actions, with no seat/header strip. */
-.player-actions{position:absolute;left:50%;top:69%;transform:translate(-50%,-50%);z-index:30;width:min(92%,520px);padding:12px 12px 25px;border:1px solid #777a80;border-radius:20px;background:linear-gradient(180deg,#34363bfa,#202226fa);box-shadow:0 10px 28px #0009;display:none;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;overflow:hidden}
+.player-actions{position:absolute;left:50%;top:69%;transform:translate(-50%,-50%);z-index:30;width:min(92%,520px);padding:12px 12px 25px;border:1px solid #777a80;border-radius:20px;background:linear-gradient(180deg,#34363bfa,#202226fa);box-shadow:0 10px 28px #0009;display:none;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;overflow:visible}
 .player-actions.visible{display:grid}
 .player-action{min-width:0;height:76px;border:2px solid #ffffff35;border-radius:13px;color:#fff;font-weight:950;font-size:clamp(12px,3.5vw,17px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;box-shadow:inset 0 1px 0 #ffffff35,0 3px 8px #0008;transition:opacity .28s ease,transform .32s ease,width .32s ease}
 .player-action .action-symbol{font-size:clamp(27px,7vw,39px);line-height:1;font-weight:900}
@@ -475,11 +475,11 @@ function selectPlayerAction(button){
  playerActions.classList.add('choice-made');
  buttons.forEach((el,i)=>{
   el.classList.toggle('chosen',el===button);
-  const r=rects[i],dx=centerX-(r.left+r.width/2),dy=centerY-(r.top+r.height/2);
+  const r=rects[i],dx=centerX-(r.left+r.width/2);
   if(el===button){
-   el.animate([{transform:'translate(0,0) scale(1)'},{transform:'translate('+dx+'px,'+dy+'px) scale(1.04)'}],{duration:460,easing:'cubic-bezier(.2,.8,.2,1)',fill:'forwards'});
+   el.animate([{transform:'translateX(0) scale(1)'},{transform:'translateX('+dx+'px) scale(1.04)'}],{duration:460,easing:'cubic-bezier(.2,.8,.2,1)',fill:'forwards'});
   }else{
-   el.animate([{opacity:1,transform:'translate(0,0) scale(1)'},{opacity:0,transform:'translate('+dx+'px,'+dy+'px) scale(.08)'}],{duration:360,easing:'cubic-bezier(.4,0,.8,.2)',fill:'forwards'});
+   el.animate([{opacity:1,transform:'translateX(0) scale(1)'},{opacity:0,transform:'translateX('+dx+'px) scale(.08)'}],{duration:360,easing:'cubic-bezier(.4,0,.8,.2)',fill:'forwards'});
   }
  });
 }

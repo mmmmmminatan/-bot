@@ -34,6 +34,9 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;padding:10px 0 16px}
 #cardOverlay .card .suit-bottom{position:absolute;bottom:10px;left:12px;font-size:22px;font-weight:800;line-height:1;color:#111;transform:rotate(180deg);transform-origin:center}
 #cardOverlay .card .rank-bottom{position:absolute;bottom:10px;right:12px;font-size:22px;font-weight:800;line-height:1;color:#111;transform:rotate(180deg);transform-origin:center}
 #cardOverlay .card.red .rank,#cardOverlay .card.red .suit,#cardOverlay .card.red .suit-bottom,#cardOverlay .card.red .rank-bottom{color:#d90429}
+#cardOverlay .card.face-down{background:#173b63;border:3px solid #d7bd79;box-shadow:inset 0 0 0 3px #102947,inset 0 0 0 5px #d7bd79}
+#cardOverlay .card-back-pattern{position:absolute;inset:7px;border:1px solid #e6d49b;background:repeating-linear-gradient(45deg,#1c4c79 0 5px,#173b63 5px 10px);border-radius:3px}
+#cardOverlay .card-back-pattern:after{content:"MR";position:absolute;inset:0;display:grid;place-items:center;color:#e6d49b;font-weight:900;font-size:18px;letter-spacing:.08em;text-shadow:0 1px 2px #001}
 .legacy-card.dealing{animation:legacyDeal .72s ease-out both}
 @keyframes legacyDeal{from{opacity:0}to{opacity:1}}
 .bet-spots{position:absolute;left:0;right:0;top:67%;display:flex;justify-content:center;gap:0;align-items:center;z-index:6;pointer-events:auto;scale:.75}
@@ -318,7 +321,7 @@ function drawFromShoe(){
  return deck.pop();
 }
 const cardOverlay=document.querySelector('#cardOverlay');
-function makeCard(rank,suit,targetX,targetZ){
+function makeCard(rank,suit,targetX,targetZ,faceDown=false){
  const anchor=new THREE.Object3D();
  const start=new THREE.Vector3(1.58,.24,-4.48);
  const target=new THREE.Vector3(targetX,.018,targetZ);
@@ -329,9 +332,12 @@ function makeCard(rank,suit,targetX,targetZ){
  const element=document.createElement('div');
  element.className='legacy-card dealing';
  const redSuit=(suit==='♥'||suit==='♦');
- element.innerHTML='<div class="card'+(redSuit?' red':'')+'"><span class="rank">'+rank+'</span><span class="suit">'+suit+'</span><span class="suit-bottom">'+suit+'</span><span class="rank-bottom">'+rank+'</span></div>';
+ element.innerHTML=faceDown
+  ? '<div class="card face-down"><div class="card-back-pattern"></div></div>'
+  : '<div class="card'+(redSuit?' red':'')+'"><span class="rank">'+rank+'</span><span class="suit">'+suit+'</span><span class="suit-bottom">'+suit+'</span><span class="rank-bottom">'+rank+'</span></div>';
  cardOverlay.appendChild(element);
  anchor.userData.domCard=element;
+ anchor.userData.faceDown=faceDown;
  cardMeshes.push(anchor);
  return anchor;
 }
@@ -408,12 +414,12 @@ async function deal(){
  // The dealer takes cards one at a time from the 3D shoe.
  // Player cards stay above the center seat; dealer cards land over the MR logo.
  const positions=[
-  // Each pair is diagonally overlapped: the far/upper card sits left,
-  // and the near/lower card sits right so their touching corners meet.
+  // Only the player's two cards overlap diagonally; the lower/right card
+  // meets the upper/left card at their corners. Dealer cards stay separate.
   {role:'player',x:-.34,z:-2.62},
-  {role:'dealer',x:-.34,z:-4.62},
+  {role:'dealer',x:-.22,z:-4.62,faceDown:false},
   {role:'player',x:.34,z:-2.12},
-  {role:'dealer',x:.34,z:-4.12}
+  {role:'dealer',x:.22,z:-4.62,faceDown:true}
  ];
  showStatus('ディーラーがシューから配っています');
  for(const item of positions){
@@ -421,7 +427,7 @@ async function deal(){
   // Let the dealer visibly reach into the shoe before the card leaves it.
   await new Promise(resolve=>setTimeout(resolve,300));
   const [rank,suit]=drawFromShoe();
-  makeCard(rank,suit,item.x,item.z);
+  makeCard(rank,suit,item.x,item.z,!!item.faceDown);
   await new Promise(resolve=>setTimeout(resolve,900));
  }
  await new Promise(resolve=>setTimeout(resolve,520));

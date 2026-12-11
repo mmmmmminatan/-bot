@@ -519,36 +519,41 @@ let actionTimerId=null,actionStartedAt=0,actionDuration=15,playerTurnFinished=fa
 const playerActions=document.querySelector('#playerActions'),actionTimerFill=document.querySelector('#actionTimerFill'),actionTimerSeconds=document.querySelector('#actionTimerSeconds');
 async function selectPlayerAction(button){
  if(playerTurnFinished||playerActions.classList.contains('choice-made'))return;
- playerActions.classList.add('choice-made');
  const buttons=[...playerActions.querySelectorAll('.player-action')];
- const panelRect=playerActions.getBoundingClientRect();
- const centerX=panelRect.left+panelRect.width/2;
- const motions=buttons.map(el=>{
-  const rect=el.getBoundingClientRect();
-  return {el,dx:centerX-(rect.left+rect.width/2)};
+ if(!buttons.includes(button))return;
+ playerActions.classList.add('choice-made');
+ // Remove every unselected option immediately; do not leave faded buttons
+ // occupying the row or visually drifting toward the selected button.
+ buttons.forEach(el=>{
+  if(el!==button){
+   el.getAnimations().forEach(a=>a.cancel());
+   el.style.opacity='0';
+   el.style.visibility='hidden';
+   el.style.pointerEvents='none';
+  }
  });
- // On the first tap, immediately remove the three unselected choices.
- // Only the selected button travels horizontally to the exact panel center.
- buttons.forEach(({el,dx})=>{
-  const chosen=el===button;
-  el.classList.toggle('chosen',chosen);
-  el.style.willChange='transform,opacity';
-  el.animate(
-   chosen
-    ? [{opacity:1,transform:'translate3d(0,0,0) scale(1)'},{opacity:1,transform:'translate3d('+dx+'px,0,0) scale(1.04)'}]
-    : [{opacity:1,transform:'translate3d(0,0,0) scale(1)'},{opacity:0,transform:'translate3d(0,0,0) scale(.72)'}],
-   {duration:chosen?420:110,easing:chosen?'cubic-bezier(.2,.8,.2,1)':'ease-out',fill:'forwards'}
-  );
- });
- // Wait for the selected button to reach center, then hold for 0.5 seconds.
- await new Promise(resolve=>setTimeout(resolve,920));
- const dx=motions.find(m=>m.el===button)?.dx||0;
+ button.classList.add('chosen');
+ button.style.visibility='visible';
+ button.style.opacity='1';
+ button.style.zIndex='10003';
+ button.style.pointerEvents='none';
+ const rect=button.getBoundingClientRect();
+ const centerX=window.innerWidth/2;
+ const dx=centerX-(rect.left+rect.width/2);
+ button.style.willChange='transform,opacity';
+ const move=button.animate(
+  [{transform:'translate3d(0,0,0) scale(1)'},{transform:'translate3d('+dx+'px,0,0) scale(1.04)'}],
+  {duration:420,easing:'cubic-bezier(.2,.8,.2,1)',fill:'forwards'}
+ );
+ await move.finished.catch(()=>{});
+ // Keep the single selected action centered for half a second.
+ await new Promise(resolve=>setTimeout(resolve,500));
  const panelMotion=playerActions.animate(
   [{clipPath:'inset(0 0 0 0 round 20px)',opacity:1},{clipPath:'inset(0 50% 0 50% round 20px)',opacity:0}],
   {duration:360,easing:'cubic-bezier(.65,0,.85,.35)',fill:'forwards'}
  );
  const chosenMotion=button.animate(
-  [{opacity:1,transform:'translate3d('+dx+'px,0,0) scale(1.04)'},{opacity:0,transform:'translate3d('+dx+'px,0,0) scale(.08)'}],
+  [{transform:'translate3d('+dx+'px,0,0) scale(1.04)',opacity:1},{transform:'translate3d('+dx+'px,0,0) scale(.08)',opacity:0}],
   {duration:340,easing:'ease-in',fill:'forwards'}
  );
  await Promise.all([panelMotion.finished.catch(()=>{}),chosenMotion.finished.catch(()=>{})]);
@@ -557,6 +562,7 @@ async function selectPlayerAction(button){
  buttons.forEach(el=>{
   el.getAnimations().forEach(a=>a.cancel());
   el.style.opacity='';el.style.transform='';el.style.willChange='';
+  el.style.visibility='';el.style.pointerEvents='';el.style.zIndex='';
  });
 }
 function endPlayerTurn(message='STAND'){

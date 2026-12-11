@@ -414,12 +414,12 @@ async function deal(){
  // The dealer takes cards one at a time from the 3D shoe.
  // Player cards stay above the center seat; dealer cards land over the MR logo.
  const positions=[
-  // Only the player's two cards overlap diagonally; the lower/right card
-  // meets the upper/left card at their corners. Dealer cards stay separate.
-  {role:'player',x:-.34,z:-2.62},
-  {role:'dealer',x:-1.25,z:-4.62,faceDown:false},
-  {role:'player',x:.34,z:-2.12},
-  {role:'dealer',x:-.75,z:-4.62,faceDown:true}
+  // Shift the player's pair slightly right and closer together for a diagonal overlap.
+  {role:'player',x:-.10,z:-2.62},
+  // Move only the dealer cards right; the dealer character stays fixed.
+  {role:'dealer',x:-.78,z:-4.62,faceDown:false},
+  {role:'player',x:.38,z:-2.12},
+  {role:'dealer',x:-.28,z:-4.62,faceDown:true}
  ];
  showStatus('ディーラーがシューから配っています');
  for(const item of positions){

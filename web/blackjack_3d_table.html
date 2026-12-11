@@ -377,7 +377,7 @@ function animateDealer(dt,t){
  dealerParts.leftArm.shoulderPivot.rotation.z=-.15;
 }
 const floor=new THREE.Mesh(new THREE.PlaneGeometry(200,200),new THREE.MeshStandardMaterial({color:0x070a09,roughness:1}));floor.rotation.x=-Math.PI/2;floor.position.y=-.28;scene.add(floor);
-let cardMeshes=[],cardMotions=[],cardSerial=0,dealingNow=false;
+let cardMeshes=[],cardMotions=[],cardSerial=0,dealingNow=false,playerCardAnchors=[];
 const deck=[];
 function shuffleDeck(){
  deck.length=0;
@@ -481,7 +481,7 @@ async function deal(){
  if(dealingNow)return;
  if(!bettingClosed&&!finishBetting())return;
  dealingNow=true;
- cardMeshes.forEach(m=>{scene.remove(m);m.userData.domCard?.remove();});cardMeshes=[];cardMotions=[];cardSerial=0;playerHand.length=0;renderPlayerHandTotal();cardOverlay.replaceChildren();
+ cardMeshes.forEach(m=>{scene.remove(m);m.userData.domCard?.remove();});cardMeshes=[];cardMotions=[];playerCardAnchors=[];cardSerial=0;playerHand.length=0;renderPlayerHandTotal();cardOverlay.replaceChildren();
  // The dealer takes cards one at a time from the 3D shoe.
  // Player cards stay above the center seat; dealer cards land over the MR logo.
  const positions=[
@@ -499,8 +499,8 @@ async function deal(){
   // Let the dealer visibly reach into the shoe before the card leaves it.
   await new Promise(resolve=>setTimeout(resolve,300));
   const [rank,suit]=drawFromShoe();
-  makeCard(rank,suit,item.x,item.z,!!item.faceDown);
-  if(item.role==="player"){playerHand.push(rank);renderPlayerHandTotal();}
+  const dealtCard=makeCard(rank,suit,item.x,item.z,!!item.faceDown);
+  if(item.role==="player"){playerCardAnchors.push(dealtCard);playerHand.push(rank);renderPlayerHandTotal();}
   await new Promise(resolve=>setTimeout(resolve,900));
  }
  await new Promise(resolve=>setTimeout(resolve,520));
@@ -602,7 +602,13 @@ playerActions.addEventListener('click',async(event)=>{
  if(action==='actionSplit'){showStatus('SPLIT');endPlayerTurn('SPLIT');return;}
  if(action==='actionDouble'){
   const own=ownSeat;
-  if(own){const state=seatState(own);state.main*=2;renderSeat(own);}
+  if(own){
+   const state=seatState(own);
+   state.main+=lastMainChip.value;
+   state.doubleChips=state.doubleChips||[];
+   state.doubleChips.push({...lastMainChip});
+   renderSeat(own);
+  }
   await draw();endPlayerTurn('DOUBLE');return;
  }
  if(action==='actionHit'){
@@ -617,10 +623,14 @@ async function draw(){
  if(!deck.length){showStatus('デッキが残っていません');return;}
  const [r,s]=drawFromShoe();
  playerHand.push(r);renderPlayerHandTotal();
- const x=Math.min(.48+cardSerial*.18,1.25),z=-2.15;cardSerial++;
+ const previous=playerCardAnchors[playerCardAnchors.length-1];
+ const previousTarget=previous?.userData.physics?.target||new THREE.Vector3(-.35,.018,-3.18);
+ // Each hit card is offset diagonally to the upper-right of the previous card,
+ // so the previous card's upper-right corner meets the new card's lower-left corner.
+ const x=previousTarget.x+.42,z=previousTarget.z+.38;cardSerial++;
  triggerDealerDeal();
  await new Promise(resolve=>setTimeout(resolve,300));
- makeCard(r,s,x,z);showStatus('シューからカードを配っています');
+ const newCard=makeCard(r,s,x,z);playerCardAnchors.push(newCard);showStatus('シューからカードを配っています');
  await new Promise(resolve=>setTimeout(resolve,900));dealingNow=false;showStatus('カードを追加しました');
 }
 
@@ -666,10 +676,11 @@ function formatChipTotal(total){
 // Each curved seat circle shows live chip totals. Seat 4 is the local player's seat:
  // the main BET chip occupies 60% of its circle, with PP and 21+3 mini chips at the sides.
 const seatTotals=new Map();
+let lastMainChip={value:5,cls:'c5',label:'5'};
 const ownSeatNumber="4";
 function seatState(spot){
  const id=spot.dataset.seat;
- if(!seatTotals.has(id))seatTotals.set(id,{main:0,pp:0,twentyone:0});
+ if(!seatTotals.has(id))seatTotals.set(id,{main:0,pp:0,twentyone:0,doubleChips:[]});
  return seatTotals.get(id);
 }
 function makeSeatChip(kind,total){
@@ -687,6 +698,11 @@ function renderSeat(spot){
  const pp=makeSeatChip('side pp',state.pp);
  const twentyone=makeSeatChip('side twentyone',state.twentyone);
  if(main)stack.appendChild(main);
+ (state.doubleChips||[]).forEach((piece,index)=>{
+  const extra=makeSeatChip('main double-chip '+piece.cls,piece.label);
+  extra.style.left='50%';extra.style.top=(50+index*9)+'%';extra.style.transform='translate(-50%,-50%) scale(.72)';
+  stack.appendChild(extra);
+ });
  if(pp)stack.appendChild(pp);
  if(twentyone)stack.appendChild(twentyone);
 }
@@ -713,6 +729,7 @@ function addSeatAmount(spot,kind){
  if(bettingClosed)return;
  const state=seatState(spot);
  state[kind]+=chipDenominations[selectedChipIndex];
+ if(kind==='main')lastMainChip={value:chipDenominations[selectedChipIndex],cls:chipValues[selectedChipIndex].cls,label:chipValues[selectedChipIndex].label};
  renderSeat(spot);
  startBetCountdown();
 }

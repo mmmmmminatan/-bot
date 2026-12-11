@@ -127,9 +127,9 @@ const rulesMaterial=new THREE.MeshBasicMaterial({
  map:rulesTexture,transparent:true,alphaTest:.025,side:THREE.DoubleSide,
  depthWrite:false,toneMapped:false
 });
-const rulesPlane=new THREE.Mesh(new THREE.PlaneGeometry(5.7,4.7),rulesMaterial);
+const rulesPlane=new THREE.Mesh(new THREE.PlaneGeometry(6.84,4.7),rulesMaterial);
 rulesPlane.rotation.x=-Math.PI/2;
-rulesPlane.position.set(0,.006,-3.35);
+rulesPlane.position.set(0,.006,-3.85);
 rulesPlane.renderOrder=2;
 scene.add(rulesPlane);
 

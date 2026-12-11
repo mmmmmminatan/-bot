@@ -22,7 +22,7 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;padding:10px 0 16px}
 
 /* Remove the player label that was peeking out from behind the BET circle. */
 .player-label{display:none!important}
-.dealer-label{top:31%;left:18%;right:auto;width:34%}.player-label{top:70%}
+.dealer-label{display:none!important}.player-label{top:70%}
 #cardOverlay{position:absolute;inset:0;z-index:3;pointer-events:none;overflow:visible}
 .seat-spots{z-index:5}
 .bet-spots{z-index:7}
@@ -351,6 +351,8 @@ function createDealer(){
 const dealerParts=createDealer();
 const dealer=dealerParts.group;
 dealerGroup.add(dealer);
+// Temporarily hide the dealer model completely; keep the dealing/game logic intact.
+dealerGroup.visible=false;
 let dealerDealMotion=-1;
 function triggerDealerDeal(){dealerDealMotion=0;}
 function animateDealer(dt,t){
@@ -510,41 +512,49 @@ async function selectPlayerAction(button){
  if(playerTurnFinished||playerActions.classList.contains('choice-made'))return;
  playerActions.classList.add('choice-made');
  const buttons=[...playerActions.querySelectorAll('.player-action')];
- // Use viewport measurements so the chosen button reaches the panel's
- // actual visual center, including its padding on narrow mobile screens.
  const panelRect=playerActions.getBoundingClientRect();
  const centerX=panelRect.left+panelRect.width/2;
  const motions=buttons.map(el=>{
   const rect=el.getBoundingClientRect();
-  const dx=centerX-(rect.left+rect.width/2);
-  return {el,dx};
+  return {el,dx:centerX-(rect.left+rect.width/2)};
  });
+ // Move every action horizontally toward the exact center of the panel.
+ // The selected action remains visible; the other three fade as they converge.
  buttons.forEach(({el,dx})=>{
   el.classList.toggle('chosen',el===button);
   el.style.willChange='transform,opacity';
-  if(el===button){
-   el.animate(
-    [{transform:'translate3d(0,0,0) scale(1)'},{transform:'translate3d('+dx+'px,0,0) scale(1.04)'}],
-    {duration:460,easing:'cubic-bezier(.2,.8,.2,1)',fill:'forwards'}
-   );
-  }else{
-   el.animate(
-    [{opacity:1,transform:'translate3d(0,0,0) scale(1)'},{opacity:0,transform:'translate3d('+dx+'px,0,0) scale(.08)'}],
-    {duration:420,easing:'cubic-bezier(.4,0,.8,.2)',delay:460,fill:'forwards'}
-   );
-  }
+  el.animate(
+   [
+    {opacity:1,transform:'translate3d(0,0,0) scale(1)'},
+    {opacity:el===button?1:0,transform:'translate3d('+dx+'px,0,0) scale('+(el===button?'1.04':'.08')+')'}
+   ],
+   {duration:460,easing:'cubic-bezier(.2,.8,.2,1)',fill:'forwards'}
+  );
  });
- // Let the chosen button settle in the exact horizontal center, hold briefly,
- // then fade the complete panel away. No vertical translation is applied.
- await new Promise(resolve=>setTimeout(resolve,520));
- button.animate(
-  [{opacity:1,transform:'translate3d('+motions.find(m=>m.el===button).dx+'px,0,0) scale(1.04)'},{opacity:0,transform:'translate3d('+motions.find(m=>m.el===button).dx+'px,0,0) scale(.08)'}],
-  {duration:300,easing:'ease-in',fill:'forwards'}
+ // Wait until the chosen button has reached center, then hold it for 0.5 sec.
+ await new Promise(resolve=>setTimeout(resolve,960));
+ // Collapse the unchanged-size gray panel from both sides toward its center.
+ const panelMotion=playerActions.animate(
+  [
+   {clipPath:'inset(0 0 0 0 round 20px)',opacity:1},
+   {clipPath:'inset(0 50% 0 50% round 20px)',opacity:0}
+  ],
+  {duration:360,easing:'cubic-bezier(.65,0,.85,.35)',fill:'forwards'}
  );
- await new Promise(resolve=>setTimeout(resolve,320));
- playerActions.classList.remove('visible');
- playerActions.classList.remove('choice-made');
- buttons.forEach(el=>{el.getAnimations().forEach(a=>a.cancel());el.style.opacity='';el.style.transform='';el.style.willChange='';});
+ const chosenMotion=button.animate(
+  [
+   {opacity:1,transform:'translate3d('+motions.find(m=>m.el===button).dx+'px,0,0) scale(1.04)'},
+   {opacity:0,transform:'translate3d('+motions.find(m=>m.el===button).dx+'px,0,0) scale(.08)'}
+  ],
+  {duration:340,easing:'ease-in',fill:'forwards'}
+ );
+ await Promise.all([panelMotion.finished.catch(()=>{}),chosenMotion.finished.catch(()=>{})]);
+ playerActions.classList.remove('visible','choice-made');
+ playerActions.style.clipPath='';
+ buttons.forEach(el=>{
+  el.getAnimations().forEach(a=>a.cancel());
+  el.style.opacity='';el.style.transform='';el.style.willChange='';
+ });
 }
 function endPlayerTurn(message='STAND'){
  if(playerTurnFinished)return;playerTurnFinished=true;if(actionTimerId){clearInterval(actionTimerId);actionTimerId=null;}

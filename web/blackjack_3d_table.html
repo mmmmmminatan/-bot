@@ -455,9 +455,9 @@ function updateCardOverlay(){
   // DOM cards are projected from their 3D anchors. Scale by camera distance
   // so cards farther up-table are naturally smaller (perspective).
   const distance=camera.position.distanceTo(anchor.position);
-  const scale=.46*(15/distance),angle=anchor.userData.physics?.angle||0;
+  const scale=.46*(15/(distance*.35+9.75)),angle=anchor.userData.physics?.angle||0;
   el.style.left=x+'px';el.style.top=y+'px';
-  el.style.transform='translate(-50%,-50%) scale('+scale+') perspective(420px) rotateX(54deg) rotate('+angle+'rad)';
+  el.style.transform='translate(-50%,-50%) scale('+scale+') perspective(420px) rotateX(36deg) rotate('+angle+'rad)';
   el.style.filter='drop-shadow(0 3px 2px rgba(0,0,0,.42))';
  }
 }
@@ -503,11 +503,11 @@ async function deal(){
  // Player cards stay above the center seat; dealer cards land over the MR logo.
  const positions=[
   // Player pair: shift the whole hand left while keeping the cards slightly overlapped.
-  {role:'player',x:-.70,z:-2.27},
+  {role:'player',x:-.48,z:-1.97},
   // Shift only the dealt cards slightly left; keep the dealer figure and shoe fixed.
   {role:'dealer',x:-.85,z:-5.83,faceDown:false},
   // Second player card sits slightly farther up-table and to the right, overlapping the first diagonally.
-  {role:'player',x:-.35,z:-2.83},
+  {role:'player',x:-.13,z:-2.53},
   {role:'dealer',x:-.35,z:-5.83,faceDown:true}
  ];
  showStatus('ディーラーがシューから配っています');
@@ -760,7 +760,7 @@ async function draw(){
  const [r,s]=drawFromShoe();
  playerHand.push(r);renderPlayerHandTotal();
  const previous=playerCardAnchors[playerCardAnchors.length-1];
- const previousTarget=previous?.userData.physics?.target||new THREE.Vector3(-.35,.018,-2.83);
+ const previousTarget=previous?.userData.physics?.target||new THREE.Vector3(-.13,.018,-2.53);
  // Each hit card is offset diagonally to the upper-right of the previous card,
  // so the previous card's upper-right corner meets the new card's lower-left corner.
  const x=previousTarget.x+.25,z=previousTarget.z-.20;cardSerial++;

@@ -193,7 +193,7 @@ const railMat=new THREE.MeshStandardMaterial({color:0x9c7039,metalness:.72,rough
 // 3D card shoe: the dealer draws each card from this visible shoe on the
 // dealer side of the felt. The deck stack sits inside the open-top housing.
 const shoeGroup=new THREE.Group();
-shoeGroup.position.set(2.72,.035,-4.62);
+shoeGroup.position.set(1.58,.035,-4.62);
 shoeGroup.rotation.y=.10;
 scene.add(shoeGroup);
 const shoeBodyMat=new THREE.MeshStandardMaterial({color:0x171b20,metalness:.48,roughness:.34});
@@ -277,22 +277,29 @@ function createSimpleArm(side){
  return {shoulder,elbow,wrist,side};
 }
 const leftArm=createSimpleArm(-1),rightArm=createSimpleArm(1);
-let dealerDealMotion=0;
-function triggerDealerDeal(){dealerDealMotion=1;}
+let dealerDealMotion=-1;
+function triggerDealerDeal(){dealerDealMotion=0;}
 function animateDealer(dt,t){
  torso.position.y=.83+Math.sin(t*1.8)*.009;
  headGroup.rotation.y=Math.sin(t*.8)*.055;
  headGroup.rotation.x=Math.sin(t*1.4)*.018;
- dealerDealMotion=Math.max(0,dealerDealMotion-dt*1.35);
- const reach=Math.sin((1-dealerDealMotion)*Math.PI);
- rightArm.shoulder.rotation.x=-.92-.5*reach;
- rightArm.shoulder.rotation.z=-.10-.10*reach;
- rightArm.elbow.rotation.x=-.28-.35*reach;
- rightArm.wrist.rotation.x=.08+.12*reach;
- leftArm.shoulder.rotation.x=-.88-.16*reach;
+ let reach=0,sweep=0;
+ if(dealerDealMotion>=0){
+  dealerDealMotion=Math.min(1.18,dealerDealMotion+dt);
+  const p=dealerDealMotion;
+  if(p<.34) reach=Math.sin((p/.34)*Math.PI/2);
+  else if(p<.78){reach=1;sweep=(p-.34)/.44;}
+  else if(p<1.18){reach=Math.max(0,1-(p-.78)/.40);sweep=1;}
+  else dealerDealMotion=-1;
+ }
+ // Right hand reaches into the shoe, takes one card, then extends over the felt.
+ rightArm.shoulder.rotation.x=-.92-.42*reach-.20*sweep;
+ rightArm.shoulder.rotation.z=-.10-.52*reach+.28*sweep;
+ rightArm.elbow.rotation.x=-.28-.48*reach-.16*sweep;
+ rightArm.wrist.rotation.x=.08+.26*reach+.18*sweep;
+ leftArm.shoulder.rotation.x=-.88-.10*reach;
  leftArm.shoulder.rotation.z=.10;
- leftArm.elbow.rotation.x=-.25-.12*reach;
-
+ leftArm.elbow.rotation.x=-.25-.08*reach;
 }
 
 const floor=new THREE.Mesh(new THREE.PlaneGeometry(200,200),new THREE.MeshStandardMaterial({color:0x070a09,roughness:1}));floor.rotation.x=-Math.PI/2;floor.position.y=-.28;scene.add(floor);
@@ -313,9 +320,9 @@ function drawFromShoe(){
 const cardOverlay=document.querySelector('#cardOverlay');
 function makeCard(rank,suit,targetX,targetZ){
  const anchor=new THREE.Object3D();
- const start=new THREE.Vector3(2.72,.52,-4.05);
- const target=new THREE.Vector3(targetX,.045,targetZ);
- const flight=.72;
+ const start=new THREE.Vector3(1.58,.24,-4.48);
+ const target=new THREE.Vector3(targetX,.018,targetZ);
+ const flight=.82;
  anchor.position.copy(start);
  anchor.userData.physics={start:start.clone(),target:target.clone(),elapsed:0,flight,angle:(Math.random()-.5)*.22,landed:false};
  scene.add(anchor);
@@ -336,7 +343,7 @@ function stepCardPhysics(dt){
   const eased=t*t*(3-2*t);
   anchor.position.x=THREE.MathUtils.lerp(p.start.x,p.target.x,eased);
   anchor.position.z=THREE.MathUtils.lerp(p.start.z,p.target.z,eased);
-  anchor.position.y=THREE.MathUtils.lerp(p.start.y,p.target.y,eased)+Math.sin(Math.PI*t)*.72;
+  anchor.position.y=THREE.MathUtils.lerp(p.start.y,p.target.y,eased)+Math.sin(Math.PI*t)*.13;
   p.angle=(1-eased)*p.angle;
   if(t>=1){
    anchor.position.copy(p.target);
@@ -356,7 +363,8 @@ function updateCardOverlay(){
   const distance=camera.position.distanceTo(anchor.position);
   const scale=.46*(15/distance),angle=anchor.userData.physics?.angle||0;
   el.style.left=x+'px';el.style.top=y+'px';
-  el.style.transform='translate(-50%,-50%) scale('+scale+') rotate('+angle+'rad)';
+  el.style.transform='translate(-50%,-50%) scale('+scale+') perspective(420px) rotateX(54deg) rotate('+angle+'rad)';
+  el.style.filter='drop-shadow(0 3px 2px rgba(0,0,0,.42))';
  }
 }
 
@@ -408,9 +416,11 @@ async function deal(){
  showStatus('ディーラーがシューから配っています');
  for(const item of positions){
   triggerDealerDeal();
+  // Let the dealer visibly reach into the shoe before the card leaves it.
+  await new Promise(resolve=>setTimeout(resolve,300));
   const [rank,suit]=drawFromShoe();
   makeCard(rank,suit,item.x,item.z);
-  await new Promise(resolve=>setTimeout(resolve,560));
+  await new Promise(resolve=>setTimeout(resolve,900));
  }
  await new Promise(resolve=>setTimeout(resolve,520));
  cardSerial=2;dealingNow=false;showStatus('カードが配られました');
@@ -422,8 +432,9 @@ async function draw(){
  const [r,s]=drawFromShoe();
  const x=Math.min(.48+cardSerial*.18,1.25),z=-2.15;cardSerial++;
  triggerDealerDeal();
+ await new Promise(resolve=>setTimeout(resolve,300));
  makeCard(r,s,x,z);showStatus('シューからカードを配っています');
- await new Promise(resolve=>setTimeout(resolve,760));dealingNow=false;showStatus('カードを追加しました');
+ await new Promise(resolve=>setTimeout(resolve,900));dealingNow=false;showStatus('カードを追加しました');
 }
 
 const chipValues=[{label:'5',cls:'c5'},{label:'25',cls:'c25'},{label:'100',cls:'c100'},{label:'500',cls:'c500'},{label:'1k',cls:'c1k'},{label:'5k',cls:'c5k'},{label:'10k',cls:'c10k'}];

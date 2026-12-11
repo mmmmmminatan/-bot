@@ -241,7 +241,7 @@ function finishBetting(){
  return true;
 }
 dealButton.addEventListener('click',()=>{if(finishBetting())deal();});
-function deal(){if(!finishBetting())return;cardMeshes.forEach(m=>scene.remove(m));cardMeshes=[];cardVelocities=[];const deck=[...ranks.flatMap(r=>suits.map(s=>[r,s]))];for(let i=0;i<4;i++){const idx=Math.floor(Math.random()*deck.length),[r,s]=deck.splice(idx,1);const side=i%2===0?-1:1;const z=i<2?-3.0:3.0;const x=(i<2?-.38:.38)+(i%2)*.55;makeCard(r,s,0,-4.2,{x:(Math.random()-.5)*.55,y:-.03,z:i<2?2.7:5.7});}triggerDealerDeal();showStatus('カードを配っています');}
+function deal(){if(!bettingClosed&&!finishBetting())return;cardMeshes.forEach(m=>scene.remove(m));cardMeshes=[];cardVelocities=[];const deck=[...ranks.flatMap(r=>suits.map(s=>[r,s]))];for(let i=0;i<4;i++){const idx=Math.floor(Math.random()*deck.length),[r,s]=deck.splice(idx,1);const side=i%2===0?-1:1;const z=i<2?-3.0:3.0;const x=(i<2?-.38:.38)+(i%2)*.55;makeCard(r,s,0,-4.2,{x:(Math.random()-.5)*.55,y:-.03,z:i<2?2.7:5.7});}triggerDealerDeal();showStatus('カードを配っています');}
 function draw(){const r=ranks[Math.floor(Math.random()*ranks.length)],s=suits[Math.floor(Math.random()*4)];makeCard(r,s,0,-4.2,{x:(Math.random()-.5)*.65,y:-.02,z:6.2});triggerDealerDeal();showStatus('カードを追加しました');}
 
 const chipValues=[{label:'5',cls:'c5'},{label:'25',cls:'c25'},{label:'100',cls:'c100'},{label:'500',cls:'c500'},{label:'1k',cls:'c1k'},{label:'5k',cls:'c5k'},{label:'10k',cls:'c10k'}];

@@ -23,9 +23,9 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;padding:10px 0 16px}
 .bet-spots{position:absolute;left:0;right:0;top:54%;display:flex;justify-content:center;gap:12px;align-items:center;z-index:2;pointer-events:none}
 .spot{width:clamp(74px,22vw,112px);aspect-ratio:1;border:2px dashed #f3d77d;border-radius:50%;display:grid;place-items:center;background:#032d21a8;color:#ffe7a6;font-size:10px;font-weight:900;letter-spacing:.12em}
 .spot.side{width:clamp(58px,17vw,82px);border-style:solid;border-color:#d9a94e;border-radius:24px;writing-mode:vertical-rl}
-.chip-tray{position:absolute;left:50%;bottom:4%;transform:translateX(-50%);display:flex;align-items:center;justify-content:center;gap:8px;width:94%;padding:10px 8px;border:1px solid #ffffff24;border-radius:22px;background:#111820e8;box-shadow:0 8px 22px #0009;z-index:4}
-.chip{width:clamp(38px,10vw,54px);aspect-ratio:1;border-radius:50%;border:4px dashed #f5f5f5a8;box-shadow:inset 0 0 0 3px #ffffff55,0 3px 8px #0009;display:grid;place-items:center;font-weight:900;font-size:12px;color:#fff}
-.chip:nth-child(1){background:#d52d35}.chip:nth-child(2){background:#e65b24}.chip:nth-child(3){background:#7b2cbd}.chip:nth-child(4){background:#15974d}.chip:nth-child(5){background:#236bd3}
+.chip-tray{position:absolute;left:50%;bottom:4%;transform:translateX(-50%);display:flex;align-items:center;justify-content:center;gap:clamp(3px,1.3vw,8px);width:96%;padding:10px 5px;border:1px solid #ffffff24;border-radius:22px;background:#111820e8;box-shadow:0 8px 22px #0009;z-index:4}
+.chip{width:clamp(30px,8.8vw,46px);aspect-ratio:1;flex:0 1 auto;min-width:0;border-radius:50%;border:3px dashed #f5f5f5a8;box-shadow:inset 0 0 0 2px #ffffff55,0 3px 8px #0009;display:grid;place-items:center;font-weight:900;font-size:clamp(9px,2.5vw,12px);color:#fff}
+.chip:nth-child(1){background:#d52d35}.chip:nth-child(2){background:#236bd3}.chip:nth-child(3){background:#15974d}.chip:nth-child(4){background:#7b2cbd}.chip:nth-child(5){background:#e65b24}.chip:nth-child(6){background:#252a35}.chip:nth-child(7){background:#c69a35;color:#17120a}
 .camera-hint{display:none!important}
 .scene-controls{position:absolute;left:50%;bottom:calc(4% + 76px);transform:translateX(-50%);z-index:5;display:flex;gap:7px;white-space:nowrap}
 .scene-controls button{border:1px solid #e6c16e99;background:#101b19eF;color:#fff;border-radius:18px;padding:9px 13px;font-size:10px;font-weight:850;box-shadow:0 3px 12px #0008}
@@ -49,7 +49,7 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;padding:10px 0 16px}
 <div class="bet-spots"><div class="spot side">PP</div><div class="spot">BET</div><div class="spot side">21+3</div></div>
 <div id="status" class="status">カードを配っています…</div>
 <div class="scene-controls"><button id="deal" class="primary">DEAL CARDS</button><button id="draw">DRAW CARD</button></div>
-<div class="chip-tray" aria-label="Chip preview"><div class="chip">5</div><div class="chip">10</div><div class="chip">25</div><div class="chip">50</div><div class="chip">100</div></div>
+<div class="chip-tray" aria-label="Chip denominations"><div class="chip">5</div><div class="chip">25</div><div class="chip">100</div><div class="chip">500</div><div class="chip">1k</div><div class="chip">5k</div><div class="chip">10k</div></div>
 </section>
 </div>
 </main>

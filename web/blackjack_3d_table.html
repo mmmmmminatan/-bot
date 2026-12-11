@@ -20,7 +20,7 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;padding:10px 0 16px}
 .dealer-stage,.cards{display:none!important}
 .dealer-label,.player-label{position:absolute;left:0;right:0;text-align:center;color:#f7e5b0;font-size:10px;letter-spacing:.14em;font-weight:800;z-index:2;pointer-events:none;text-shadow:0 2px 5px #001a11}
 .dealer-label{top:33%}.player-label{top:70%}
-.bet-spots{position:absolute;left:0;right:0;top:54%;display:flex;justify-content:center;gap:0;align-items:center;z-index:6;pointer-events:auto;scale:.75}
+.bet-spots{position:absolute;left:0;right:0;top:77.5%;display:flex;justify-content:center;gap:0;align-items:center;z-index:6;pointer-events:auto;scale:.75}
 .seat-spots{position:absolute;left:8%;right:8%;top:calc(49.5% + clamp(20px,5.5vw,32px));display:grid;grid-template-columns:repeat(7,minmax(0,1fr));align-items:center;justify-items:center;gap:0;z-index:4;pointer-events:auto}
 .seat-spot{position:relative;width:clamp(25.5px,6.9vw,43.5px);aspect-ratio:1;border-radius:50%;background:rgba(255,255,255,.48);border:1px solid rgba(255,255,255,.34);box-shadow:inset 0 1px 5px #ffffff45,0 2px 7px #0018;display:grid;place-items:center;cursor:pointer;touch-action:manipulation;overflow:visible;backdrop-filter:blur(1px)}
 /* Align the seven spot centers directly on the deeper curved guide line. */
@@ -54,7 +54,7 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;padding:10px 0 16px}
 .chip-choice-panel{position:absolute;left:50%;bottom:calc(4% + 88px);transform:translateX(-50%);z-index:9;width:min(92%,360px);padding:14px;border:1px solid #d9ad5e99;border-radius:20px;background:#101820f5;box-shadow:0 12px 32px #000c;display:none}
 .bet-controls{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);z-index:8;display:flex;align-items:center;justify-content:center;width:max-content;max-width:92%;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .18s ease}
 .bet-controls.active{opacity:1;visibility:visible}
-.deal-now{position:absolute;left:50%;bottom:calc(4% + 92px);transform:translateX(-50%);z-index:8;width:clamp(70px,18vw,107px);height:26px;padding:0 5px;border:1px solid #85858b;border-radius:999px;background:linear-gradient(180deg,#77777d,#4c4c53);color:#f5f5f6;font-size:9px;font-weight:1000;letter-spacing:.08em;white-space:nowrap;box-shadow:0 3px 9px #0008,inset 0 1px 0 #ffffff30;cursor:pointer;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .18s ease}
+.deal-now{position:absolute;left:50%;top:68%;bottom:auto;transform:translateX(-50%);z-index:8;width:clamp(70px,18vw,107px);height:26px;padding:0 5px;border:1px solid #85858b;border-radius:999px;background:linear-gradient(180deg,#77777d,#4c4c53);color:#f5f5f6;font-size:9px;font-weight:1000;letter-spacing:.08em;white-space:nowrap;box-shadow:0 3px 9px #0008,inset 0 1px 0 #ffffff30;cursor:pointer;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .18s ease}
 .deal-now.active{opacity:1;visibility:visible;pointer-events:auto}
 .deal-now:disabled{opacity:.78;filter:none;cursor:not-allowed}
 .bet-countdown{--progress:100;--timer-hue:120;position:relative;width:96px;height:96px;flex:none;border-radius:50%;display:grid;place-items:center;background:conic-gradient(hsl(var(--timer-hue) 88% 48%) calc(var(--progress)*1%),#ffffff26 0);box-shadow:0 4px 16px #0009,0 0 0 3px #ffffff16}

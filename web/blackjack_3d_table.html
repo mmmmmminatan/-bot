@@ -257,75 +257,108 @@ for(const [x,z,w,d] of [[-4.6,0,.18,13.2],[4.6,0,.18,13.2],[0,-6.55,9.2,.22]]){c
 
 // Rule artwork removed: keep the felt clear behind the BET area.
 
-const dealerGroup=new THREE.Group();dealerGroup.position.set(0,0,-5.55);dealerGroup.scale.setScalar(1.98);scene.add(dealerGroup);
-// Dealer model adapted directly from the user's supplied Three.js character.
-// Keep the existing table camera, shoe, dealing animation and render loop intact.
-const dealer=new THREE.Group();dealerGroup.add(dealer);
-dealer.scale.setScalar(.68);
-const whiteMat=new THREE.MeshStandardMaterial({color:0xf8f9fa,roughness:.35});
-const blackMat=new THREE.MeshStandardMaterial({color:0x1a1a1a,roughness:.7});
-const vestMat=new THREE.MeshStandardMaterial({color:0x2b2b2b,roughness:.6});
-const eyeMat=new THREE.MeshStandardMaterial({color:0x050505,roughness:.1});
-const torsoGroup=new THREE.Group();torsoGroup.position.set(0,1.4,0);dealer.add(torsoGroup);
-// Main tailored vest body from the supplied model.
-const bodyGeo=new THREE.CylinderGeometry(.42,.45,1.1,32);
-const body=new THREE.Mesh(bodyGeo,vestMat);body.castShadow=true;body.receiveShadow=true;torsoGroup.add(body);
-// White shirt V visible between the vest fronts.
-const shirtGeo=new THREE.ConeGeometry(.28,.55,3);
-const shirt=new THREE.Mesh(shirtGeo,whiteMat);shirt.position.set(0,.3,.36);shirt.rotation.x=Math.PI;shirt.scale.set(1,1,.3);torsoGroup.add(shirt);
-// Vest buttons.
-const btnGeo=new THREE.SphereGeometry(.035,16,16);
-for(const y of [-.05,-.25]){const btn=new THREE.Mesh(btnGeo,blackMat);btn.position.set(0,y,y===-.05?.44:.45);torsoGroup.add(btn);}
-// Bow tie with two distinct fabric wings and a center knot.
-const bowtieGroup=new THREE.Group();bowtieGroup.position.set(0,.48,.43);torsoGroup.add(bowtieGroup);
-const tieCenter=new THREE.Mesh(new THREE.BoxGeometry(.08,.08,.06),blackMat);
-const tieWingGeo=new THREE.ConeGeometry(.11,.18,4);
-const tieLeft=new THREE.Mesh(tieWingGeo,blackMat);tieLeft.rotation.z=-Math.PI/2;tieLeft.position.x=-.1;tieLeft.scale.set(1,1,.4);
-const tieRight=new THREE.Mesh(tieWingGeo,blackMat);tieRight.rotation.z=Math.PI/2;tieRight.position.x=.1;tieRight.scale.set(1,1,.4);
-bowtieGroup.add(tieCenter,tieLeft,tieRight);
-// Head, face and smile.
-const headGroup=new THREE.Group();headGroup.position.set(0,2.55,0);dealer.add(headGroup);
-const headGeo=new THREE.SphereGeometry(.62,32,32);
-const head=new THREE.Mesh(headGeo,whiteMat);head.castShadow=true;head.receiveShadow=true;headGroup.add(head);
-const noseGeo=new THREE.SphereGeometry(.06,16,16);
-const nose=new THREE.Mesh(noseGeo,whiteMat);nose.position.set(0,-.03,.61);headGroup.add(nose);
-const eyeGeo=new THREE.SphereGeometry(.065,16,16);
-const leftEye=new THREE.Mesh(eyeGeo,eyeMat);leftEye.position.set(-.21,.08,.57);
-const rightEye=new THREE.Mesh(eyeGeo,eyeMat);rightEye.position.set(.21,.08,.57);headGroup.add(leftEye,rightEye);
-const smileCurve=new THREE.QuadraticBezierCurve3(new THREE.Vector3(-.18,-.15,.57),new THREE.Vector3(0,-.26,.61),new THREE.Vector3(.18,-.15,.57));
-headGroup.add(new THREE.Mesh(new THREE.TubeGeometry(smileCurve,20,.025,8,false),eyeMat));
-// Articulated arms. The upper arm and hand are separate pivots as in the supplied code.
-function createArm(isLeft){
- const sign=isLeft?-1:1;
- const shoulderPivot=new THREE.Group();shoulderPivot.position.set(sign*.52,1.85,0);dealer.add(shoulderPivot);
- const armGeo=new THREE.CapsuleGeometry(.14,.65,16,16);
- const arm=new THREE.Mesh(armGeo,whiteMat);arm.position.set(sign*.05,-.35,0);arm.rotation.z=sign*.12;arm.castShadow=true;shoulderPivot.add(arm);
- const handPivot=new THREE.Group();handPivot.position.set(sign*.09,-.72,0);shoulderPivot.add(handPivot);
- const handGeo=new THREE.SphereGeometry(.15,16,16);
- const hand=new THREE.Mesh(handGeo,whiteMat);hand.scale.set(.9,1.1,.85);handPivot.add(hand);
- return {shoulderPivot,handPivot};
+const dealerGroup=new THREE.Group();
+dealerGroup.position.set(0,0,-5.55);
+dealerGroup.scale.setScalar(1.98);
+scene.add(dealerGroup);
+
+// Dealer character built from the user's latest standalone Three.js model.
+// The table camera, shoe, card dealing, and game UI remain unchanged.
+function createDealer(){
+ const dealer=new THREE.Group();
+ dealer.name="Dealer";
+ const whiteMat=new THREE.MeshStandardMaterial({color:0xf5f5f5,roughness:.32,metalness:.05});
+ const blackMat=new THREE.MeshStandardMaterial({color:0x1a1a1a,roughness:.4,metalness:.1});
+ const vestMat=new THREE.MeshStandardMaterial({color:0x2a2a2a,roughness:.45,metalness:.05});
+
+ // Head and face.
+ const headGroup=new THREE.Group();
+ headGroup.position.y=1.55;
+ dealer.add(headGroup);
+ const head=new THREE.Mesh(new THREE.SphereGeometry(.48,64,64),whiteMat);
+ head.castShadow=true;head.receiveShadow=true;headGroup.add(head);
+ const eyeGeo=new THREE.SphereGeometry(.055,20,20);
+ const leftEye=new THREE.Mesh(eyeGeo,blackMat);
+ leftEye.position.set(-.15,.05,.42);headGroup.add(leftEye);
+ const rightEye=leftEye.clone();rightEye.position.x=.15;headGroup.add(rightEye);
+ const nose=new THREE.Mesh(new THREE.SphereGeometry(.04,16,16),whiteMat);
+ nose.position.set(0,-.05,.46);headGroup.add(nose);
+ const smileCurve=new THREE.QuadraticBezierCurve3(
+  new THREE.Vector3(-.14,-.17,.43),
+  new THREE.Vector3(0,-.25,.46),
+  new THREE.Vector3(.14,-.17,.43)
+ );
+ const smile=new THREE.Mesh(new THREE.TubeGeometry(smileCurve,24,.018,8,false),blackMat);
+ headGroup.add(smile);
+
+ // Neck, fitted shirt and vest.
+ const neck=new THREE.Mesh(new THREE.CylinderGeometry(.18,.22,.18,32),whiteMat);
+ neck.position.y=1.08;dealer.add(neck);
+ const torsoGroup=new THREE.Group();torsoGroup.position.y=.66;dealer.add(torsoGroup);
+ const torso=new THREE.Mesh(new THREE.CylinderGeometry(.42,.48,.85,48),whiteMat);
+ torso.castShadow=true;torso.receiveShadow=true;torsoGroup.add(torso);
+ const vest=new THREE.Mesh(new THREE.CylinderGeometry(.435,.495,.78,48,1,true),vestMat);
+ vest.position.y=-.015;vest.scale.set(1.02,1,1.02);vest.castShadow=true;torsoGroup.add(vest);
+
+ // White shirt front and vest buttons.
+ const shirtFront=new THREE.Mesh(new THREE.BoxGeometry(.16,.58,.025),whiteMat);
+ shirtFront.position.set(0,.02,.478);torsoGroup.add(shirtFront);
+ const buttonGeo=new THREE.SphereGeometry(.027,16,16);
+ for(let i=0;i<3;i++){
+  const button=new THREE.Mesh(buttonGeo,blackMat);
+  button.position.set(0,-.12-i*.17,.49);torsoGroup.add(button);
+ }
+
+ // Bow tie.
+ const bow=new THREE.Group();
+ const leftWing=new THREE.Mesh(new THREE.BoxGeometry(.22,.09,.045),blackMat);
+ leftWing.position.x=-.13;leftWing.rotation.z=.15;bow.add(leftWing);
+ const rightWing=leftWing.clone();rightWing.position.x=.13;rightWing.rotation.z=-.15;bow.add(rightWing);
+ const knot=new THREE.Mesh(new THREE.BoxGeometry(.08,.07,.055),blackMat);bow.add(knot);
+ bow.position.set(0,.39,.49);torsoGroup.add(bow);
+
+ // Arms with independent shoulder and wrist pivots for the dealing gesture.
+ function createArm(isLeft){
+  const sign=isLeft?-1:1;
+  const shoulderPivot=new THREE.Group();
+  shoulderPivot.position.set(sign*.52,.88,0);dealer.add(shoulderPivot);
+  const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.11,.55,8,16),whiteMat);
+  arm.position.set(sign*.05,-.28,.12);arm.rotation.z=sign*.35;arm.rotation.x=-.4;
+  arm.castShadow=true;shoulderPivot.add(arm);
+  const handPivot=new THREE.Group();
+  handPivot.position.set(sign*.09,-.61,.22);shoulderPivot.add(handPivot);
+  const hand=new THREE.Mesh(new THREE.SphereGeometry(.12,20,20),whiteMat);
+  hand.scale.set(1,.7,1.2);hand.castShadow=true;handPivot.add(hand);
+  return {shoulderPivot,handPivot};
+ }
+ const leftArm=createArm(true),rightArm=createArm(false);
+
+ // Waist, trousers and shoes complete the silhouette.
+ const hips=new THREE.Mesh(new THREE.CylinderGeometry(.44,.42,.25,32),blackMat);
+ hips.position.set(0,.12,0);hips.castShadow=true;dealer.add(hips);
+ function createLeg(isLeft){
+  const sign=isLeft?-1:1,legGroup=new THREE.Group();
+  legGroup.position.set(sign*.22,.02,0);
+  const leg=new THREE.Mesh(new THREE.CylinderGeometry(.16,.14,.65,24),blackMat);
+  leg.position.y=-.32;leg.castShadow=true;legGroup.add(leg);
+  const shoe=new THREE.Mesh(new THREE.BoxGeometry(.26,.14,.42),blackMat);
+  shoe.position.set(0,-.62,.08);shoe.castShadow=true;legGroup.add(shoe);
+  return legGroup;
+ }
+ dealer.add(createLeg(true),createLeg(false));
+ return {group:dealer,headGroup,leftEye,rightEye,leftArm,rightArm};
 }
-const leftArm=createArm(true),rightArm=createArm(false);
-// Lower body completes the human silhouette; the table naturally occludes the legs.
-const hipsGeo=new THREE.CylinderGeometry(.44,.42,.25,32);
-const hips=new THREE.Mesh(hipsGeo,blackMat);hips.position.set(0,.75,0);dealer.add(hips);
-function createLeg(isLeft){
- const sign=isLeft?-1:1,legGroup=new THREE.Group();legGroup.position.set(sign*.22,.65,0);
- const legGeo=new THREE.CylinderGeometry(.16,.14,.65,20);
- const leg=new THREE.Mesh(legGeo,blackMat);leg.position.y=-.32;leg.castShadow=true;legGroup.add(leg);
- const shoeGeo=new THREE.BoxGeometry(.26,.14,.42);
- const shoe=new THREE.Mesh(shoeGeo,eyeMat);shoe.position.set(0,-.62,.08);legGroup.add(shoe);
- return legGroup;
-}
-dealer.add(createLeg(true),createLeg(false));
+const dealerParts=createDealer();
+const dealer=dealerParts.group;
+dealerGroup.add(dealer);
 let dealerDealMotion=-1;
 function triggerDealerDeal(){dealerDealMotion=0;}
 function animateDealer(dt,t){
- dealer.position.y=Math.sin(t*2.5)*.03;
- headGroup.rotation.y=Math.sin(t*1.2)*.12;
- headGroup.rotation.z=Math.cos(t*1.2)*.035;
+ dealer.position.y=Math.sin(t*2.5)*.018;
+ dealerParts.headGroup.rotation.y=Math.sin(t*1.2)*.12;
+ dealerParts.headGroup.rotation.z=Math.cos(t*1.2)*.035;
  const blinkCycle=t%3.5;
- leftEye.scale.y=rightEye.scale.y=blinkCycle>3.35?.1:1;
+ dealerParts.leftEye.scale.y=dealerParts.rightEye.scale.y=blinkCycle>3.35?.1:1;
  let reach=0,sweep=0;
  if(dealerDealMotion>=0){
   dealerDealMotion=Math.min(1.18,dealerDealMotion+dt);
@@ -335,11 +368,11 @@ function animateDealer(dt,t){
   else if(p<1.18){reach=Math.max(0,1-(p-.78)/.40);sweep=1;}
   else dealerDealMotion=-1;
  }
- rightArm.shoulderPivot.rotation.x=-.4+Math.sin(t*3)*.12-.35*reach-.18*sweep;
- rightArm.shoulderPivot.rotation.z=.15+Math.cos(t*1.5)*.05-.38*reach+.22*sweep;
- rightArm.handPivot.rotation.x=Math.sin(t*3-.5)*.12+.24*reach;
- leftArm.shoulderPivot.rotation.x=-.15-Math.sin(t*3)*.08;
- leftArm.shoulderPivot.rotation.z=-.15;
+ dealerParts.rightArm.shoulderPivot.rotation.x=-.4+Math.sin(t*3)*.12-.35*reach-.18*sweep;
+ dealerParts.rightArm.shoulderPivot.rotation.z=.15+Math.cos(t*1.5)*.05-.38*reach+.22*sweep;
+ dealerParts.rightArm.handPivot.rotation.x=Math.sin(t*3-.5)*.12+.24*reach;
+ dealerParts.leftArm.shoulderPivot.rotation.x=-.15-Math.sin(t*3)*.08;
+ dealerParts.leftArm.shoulderPivot.rotation.z=-.15;
 }
 const floor=new THREE.Mesh(new THREE.PlaneGeometry(200,200),new THREE.MeshStandardMaterial({color:0x070a09,roughness:1}));floor.rotation.x=-Math.PI/2;floor.position.y=-.28;scene.add(floor);
 let cardMeshes=[],cardMotions=[],cardSerial=0,dealingNow=false;

@@ -494,14 +494,17 @@ async function selectPlayerAction(button){
    );
   }
  });
- // Keep the chosen action centered for half a second before the whole choice UI exits.
- await new Promise(resolve=>setTimeout(resolve,960));
+ // Let the chosen button settle in the exact horizontal center, hold briefly,
+ // then fade the complete panel away. No vertical translation is applied.
+ await new Promise(resolve=>setTimeout(resolve,520));
  button.animate(
   [{opacity:1,transform:'translate3d('+motions.find(m=>m.el===button).dx+'px,0,0) scale(1.04)'},{opacity:0,transform:'translate3d('+motions.find(m=>m.el===button).dx+'px,0,0) scale(.08)'}],
-  {duration:320,easing:'ease-in',fill:'forwards'}
+  {duration:300,easing:'ease-in',fill:'forwards'}
  );
- await new Promise(resolve=>setTimeout(resolve,330));
+ await new Promise(resolve=>setTimeout(resolve,320));
  playerActions.classList.remove('visible');
+ playerActions.classList.remove('choice-made');
+ buttons.forEach(el=>{el.getAnimations().forEach(a=>a.cancel());el.style.opacity='';el.style.transform='';el.style.willChange='';});
 }
 function endPlayerTurn(message='STAND'){
  if(playerTurnFinished)return;playerTurnFinished=true;if(actionTimerId){clearInterval(actionTimerId);actionTimerId=null;}
@@ -537,10 +540,10 @@ function startPlayerActions(){
  const tick=()=>{const left=Math.max(0,actionDuration-(performance.now()-actionStartedAt)/1000);actionTimerFill.style.transform='scaleX('+left/actionDuration+')';actionTimerSeconds.textContent=String(Math.ceil(left));const hue=Math.round(120*left/actionDuration);actionTimerFill.style.backgroundColor='hsl('+hue+',90%,48%)';actionTimerSeconds.style.borderColor='hsl('+hue+',90%,48%)';if(left<=0)endPlayerTurn('TIME');};
  tick();if(actionTimerId)clearInterval(actionTimerId);actionTimerId=setInterval(tick,60);
 }
-document.querySelector('#actionHit').addEventListener('click',async()=>{if(playerTurnFinished||dealingNow)return;selectPlayerAction(document.querySelector('#actionHit'));await draw();if(!playerTurnFinished&&blackjackHandText(playerHand)==='21')endPlayerTurn('21');});
-document.querySelector('#actionStand').addEventListener('click',()=>{selectPlayerAction(document.querySelector('#actionStand'));endPlayerTurn('STAND');});
-document.querySelector('#actionDouble').addEventListener('click',async()=>{if(playerTurnFinished||dealingNow)return;selectPlayerAction(document.querySelector('#actionDouble'));const own=ownSeat;if(own){const state=seatState(own);state.main*=2;renderSeat(own);}await draw();endPlayerTurn('DOUBLE');});
-document.querySelector('#actionSplit').addEventListener('click',()=>{if(!document.querySelector('#actionSplit').disabled){selectPlayerAction(document.querySelector('#actionSplit'));showStatus('SPLIT');}});
+document.querySelector('#actionHit').addEventListener('click',async()=>{if(playerTurnFinished||dealingNow||playerActions.classList.contains('choice-made'))return;await selectPlayerAction(document.querySelector('#actionHit'));if(playerTurnFinished)return;await draw();if(!playerTurnFinished&&blackjackHandText(playerHand)==='21')endPlayerTurn('21');});
+document.querySelector('#actionStand').addEventListener('click',async()=>{if(playerTurnFinished||playerActions.classList.contains('choice-made'))return;await selectPlayerAction(document.querySelector('#actionStand'));endPlayerTurn('STAND');});
+document.querySelector('#actionDouble').addEventListener('click',async()=>{if(playerTurnFinished||dealingNow||playerActions.classList.contains('choice-made'))return;await selectPlayerAction(document.querySelector('#actionDouble'));if(playerTurnFinished)return;const own=ownSeat;if(own){const state=seatState(own);state.main*=2;renderSeat(own);}await draw();endPlayerTurn('DOUBLE');});
+document.querySelector('#actionSplit').addEventListener('click',async()=>{const split=document.querySelector('#actionSplit');if(!split.disabled&&!playerTurnFinished&&!playerActions.classList.contains('choice-made')){await selectPlayerAction(split);showStatus('SPLIT');endPlayerTurn('SPLIT');}});
 
 async function draw(){
  if(dealingNow||playerTurnFinished)return;

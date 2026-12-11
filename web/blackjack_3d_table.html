@@ -190,6 +190,37 @@ ruleTextureLoader.load('/blackjack-assets/%E7%84%A1%E9%A1%8C120_20261211114046.p
 // Build the 3D table rail material.
 const railMat=new THREE.MeshStandardMaterial({color:0x9c7039,metalness:.72,roughness:.28});
 
+// 3D card shoe: the dealer draws each card from this visible shoe on the
+// dealer side of the felt. The deck stack sits inside the open-top housing.
+const shoeGroup=new THREE.Group();
+shoeGroup.position.set(-2.72,.035,-4.62);
+shoeGroup.rotation.y=.10;
+scene.add(shoeGroup);
+const shoeBodyMat=new THREE.MeshStandardMaterial({color:0x171b20,metalness:.48,roughness:.34});
+const shoeTrimMat=new THREE.MeshStandardMaterial({color:0xb58a43,metalness:.72,roughness:.3});
+const shoeCardMat=new THREE.MeshStandardMaterial({color:0xf4f1e8,roughness:.82});
+const shoeBackMat=new THREE.MeshStandardMaterial({color:0x182b48,roughness:.62});
+const shoeBase=new THREE.Mesh(new THREE.BoxGeometry(1.12,.12,1.48),shoeBodyMat);
+shoeBase.position.set(0,.08,0);shoeBase.castShadow=true;shoeBase.receiveShadow=true;shoeGroup.add(shoeBase);
+const shoeLeft=new THREE.Mesh(new THREE.BoxGeometry(.09,.38,1.42),shoeBodyMat);
+shoeLeft.position.set(-.515,.29,0);shoeLeft.castShadow=true;shoeGroup.add(shoeLeft);
+const shoeRight=shoeLeft.clone();shoeRight.position.x=.515;shoeGroup.add(shoeRight);
+const shoeBack=new THREE.Mesh(new THREE.BoxGeometry(1.04,.38,.10),shoeBodyMat);
+shoeBack.position.set(0,.29,-.66);shoeBack.castShadow=true;shoeGroup.add(shoeBack);
+const shoeFront=new THREE.Mesh(new THREE.BoxGeometry(1.04,.18,.10),shoeTrimMat);
+shoeFront.position.set(0,.19,.66);shoeFront.castShadow=true;shoeGroup.add(shoeFront);
+const shoeLip=new THREE.Mesh(new THREE.BoxGeometry(1.1,.035,1.46),shoeTrimMat);
+shoeLip.position.set(0,.145,0);shoeGroup.add(shoeLip);
+for(let i=0;i<5;i++){
+ const deckCard=new THREE.Mesh(new THREE.BoxGeometry(.91,.035,1.22),i===4?shoeBackMat:shoeCardMat);
+ deckCard.position.set(0,.18+i*.033,-.10-i*.012);
+ deckCard.rotation.x=-.035;
+ deckCard.castShadow=true;shoeGroup.add(deckCard);
+}
+const shoeLogo=new THREE.Mesh(new THREE.BoxGeometry(.42,.012,.22),shoeTrimMat);
+shoeLogo.position.set(0,.405,-.18);shoeGroup.add(shoeLogo);
+
+
 for(const [x,z,w,d] of [[-4.6,0,.18,13.2],[4.6,0,.18,13.2],[0,-6.55,9.2,.22]]){const m=new THREE.Mesh(new THREE.BoxGeometry(w,.18,d),railMat);m.position.set(x,.02,z);m.castShadow=true;m.receiveShadow=true;scene.add(m);}
 
 // Rule artwork removed: keep the felt clear behind the BET area.
@@ -266,10 +297,23 @@ function animateDealer(dt,t){
 
 const floor=new THREE.Mesh(new THREE.PlaneGeometry(200,200),new THREE.MeshStandardMaterial({color:0x070a09,roughness:1}));floor.rotation.x=-Math.PI/2;floor.position.y=-.28;scene.add(floor);
 let cardMeshes=[],cardMotions=[],cardSerial=0,dealingNow=false;
+const deck=[];
+function shuffleDeck(){
+ deck.length=0;
+ const ranks=['A','2','3','4','5','6','7','8','9','10','J','Q','K'];
+ const suits=['♠','♣','♥','♦'];
+ for(const suit of suits)for(const rank of ranks)deck.push([rank,suit]);
+ for(let i=deck.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[deck[i],deck[j]]=[deck[j],deck[i]];}
+}
+shuffleDeck();
+function drawFromShoe(){
+ if(!deck.length)shuffleDeck();
+ return deck.pop();
+}
 const cardOverlay=document.querySelector('#cardOverlay');
 function makeCard(rank,suit,targetX,targetZ){
  const anchor=new THREE.Object3D();
- const start=new THREE.Vector3(0,1.55,-5.35);
+ const start=new THREE.Vector3(-2.72,.52,-4.05);
  const target=new THREE.Vector3(targetX,.045,targetZ);
  const flight=.72;
  anchor.position.copy(start);
@@ -353,22 +397,20 @@ async function deal(){
  if(!bettingClosed&&!finishBetting())return;
  dealingNow=true;
  cardMeshes.forEach(m=>{scene.remove(m);m.userData.domCard?.remove();});cardMeshes=[];cardMotions=[];cardSerial=0;cardOverlay.replaceChildren();
- // Keep the player's two cards tightly grouped over the center seat only,
- // leaving the neighboring seat markers clear for other players.
- // Dealer cards sit farther up-table, directly over the MR logo.
+ // The dealer takes cards one at a time from the 3D shoe.
+ // Player cards stay above the center seat; dealer cards land over the MR logo.
  const positions=[
   {role:'player',x:-.22,z:-1.42},
   {role:'dealer',x:-.28,z:-5.05},
   {role:'player',x:.22,z:-1.42},
   {role:'dealer',x:.28,z:-5.05}
  ];
- const ranks=['A','2','3','4','5','6','7','8','9','10','J','Q','K'];
-  const suits=['♠','♣','♥','♦'];
- showStatus('カードを配っています');
+ showStatus('ディーラーがシューから配っています');
  for(const item of positions){
-  const rank=ranks[Math.floor(Math.random()*ranks.length)];
-  makeCard(rank,suits[Math.floor(Math.random()*suits.length)],item.x,item.z);
-  await new Promise(resolve=>setTimeout(resolve,430));
+  triggerDealerDeal();
+  const [rank,suit]=drawFromShoe();
+  makeCard(rank,suit,item.x,item.z);
+  await new Promise(resolve=>setTimeout(resolve,560));
  }
  await new Promise(resolve=>setTimeout(resolve,520));
  cardSerial=2;dealingNow=false;showStatus('カードが配られました');
@@ -377,9 +419,10 @@ async function draw(){
  if(dealingNow||bettingClosed)return;
  dealingNow=true;
  if(!deck.length){showStatus('デッキが残っていません');return;}
- const idx=Math.floor(Math.random()*deck.length),[r,s]=deck.splice(idx,1);
+ const [r,s]=drawFromShoe();
  const x=Math.min(.48+cardSerial*.18,1.25),z=-2.15;cardSerial++;
- makeCard(r,s,x,z);showStatus('カードを配っています');
+ triggerDealerDeal();
+ makeCard(r,s,x,z);showStatus('シューからカードを配っています');
  await new Promise(resolve=>setTimeout(resolve,760));dealingNow=false;showStatus('カードを追加しました');
 }
 

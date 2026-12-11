@@ -280,7 +280,7 @@ function updateCardOverlay(){
   const el=anchor.userData.domCard;if(!el)continue;
   const p=anchor.userData.cardPosition.clone().project(camera);
   const x=(p.x*.5+.5)*rect.width,y=(-p.y*.5+.5)*rect.height;
-  const scale=Math.max(.34,Math.min(.50,.39+(anchor.position.z+3.35)*.025));
+  const scale=.58;
   el.style.left=x+'px';el.style.top=y+'px';
   el.style.transform='translate(-50%,-50%) scale('+scale+')';
  }
@@ -325,10 +325,10 @@ async function deal(){
  cardMeshes.forEach(m=>{scene.remove(m);m.userData.domCard?.remove();});cardMeshes=[];cardMotions=[];cardSerial=0;cardOverlay.replaceChildren();
  let deck=[...ranks.flatMap(r=>suits.map(s=>[r,s]))];
  const sequence=[
-  {hand:'player',x:-.39,z:-2.15,back:false},
-  {hand:'dealer',x:-.39,z:-3.35,back:false},
-  {hand:'player',x:.39,z:-2.15,back:false},
-  {hand:'dealer',x:.39,z:-3.35}
+  {hand:'player',x:-.62,z:-1.35,back:false},
+  {hand:'dealer',x:-.62,z:-4.05,back:false},
+  {hand:'player',x:.62,z:-1.35,back:false},
+  {hand:'dealer',x:.62,z:-4.05}
  ];
  showStatus('カードを配っています');
  for(let i=0;i<sequence.length;i++){

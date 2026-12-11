@@ -102,6 +102,13 @@ body.betting-finished .bet-controls,body.betting-finished .deal-now,body.betting
 .status{position:absolute;top:45%;left:50%;transform:translate(-50%,-50%);z-index:5;color:#f7e5b0;font-size:11px;text-shadow:0 2px 5px #001a11;pointer-events:none;opacity:0;transition:opacity .25s}
 .status.show{opacity:1}
 @media(max-height:760px){.shell{padding-bottom:calc(104px + env(safe-area-inset-bottom))}.chip-picker{bottom:3%;padding:0;width:100%;left:0;right:0}.chip-choice-panel{bottom:calc(3% + 78px)}.spot{width:68px}.spot.side{width:88.4px;height:99px}}
+
+/* FINAL LAYER FIX: every dealt card stays beneath the translucent white seat circles. */
+#cardOverlay{z-index:2!important;isolation:isolate}
+#cardOverlay .legacy-card{z-index:1!important}
+.seat-spots{position:absolute!important;z-index:20!important}
+.seat-spots .seat-spot{position:relative!important;z-index:21!important}
+.seat-spots .seat-chip-stack{z-index:22!important}
 </style>
 </head>
 <body>

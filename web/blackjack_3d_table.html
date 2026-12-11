@@ -18,6 +18,13 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;padding:10px 0 16px}
 .table:before{content:"";position:absolute;inset:9px;border:1px solid #e9c87588;border-radius:inherit;pointer-events:none;z-index:3}
 #scene{position:absolute;inset:0;width:100%;height:100%;z-index:1;display:block;touch-action:none}
 .dealer-stage,.cards{display:none!important}
+.dealer-mini-panel{position:absolute;top:16px;left:16px;z-index:8;display:flex;flex-direction:column;gap:5px;padding:8px 10px;border:1px solid #d6b66e;border-radius:10px;background:rgba(16,19,18,.88);box-shadow:0 3px 12px #0008;color:#fff;pointer-events:none;min-width:104px}
+.dealer-mini-title{font-size:9px;font-weight:900;letter-spacing:.14em;color:#f4d88e}
+.dealer-mini-cards{display:flex;gap:4px;align-items:center;min-height:35px}
+.dealer-mini-card{width:22px;height:31px;border-radius:3px;background:#fff;color:#111;display:grid;place-items:center;font-size:11px;font-weight:950;box-shadow:0 1px 4px #0008}
+.dealer-mini-card.red{color:#d90429}.dealer-mini-card.down{background:repeating-linear-gradient(45deg,#244d75 0 3px,#173354 3px 6px);border:1px solid #d8bd79;box-sizing:border-box}
+.dealer-mini-total{font-size:11px;font-weight:850;color:#f5f5f5}.dealer-mini-total b{color:#f4d88e;font-size:14px;margin-left:4px}
+@media(max-width:520px){.dealer-mini-panel{top:14px;left:13px;padding:6px 8px;min-width:88px}.dealer-mini-card{width:19px;height:27px;font-size:10px}}
 .dealer-label,.player-label{position:absolute;left:0;right:0;text-align:center;color:#f7e5b0;font-size:10px;letter-spacing:.14em;font-weight:800;z-index:2;pointer-events:none;text-shadow:0 2px 5px #001a11}
 
 /* Remove the player label that was peeking out from behind the BET circle. */
@@ -26,7 +33,7 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;padding:10px 0 16px}
 #cardOverlay{position:absolute;inset:0;z-index:3;pointer-events:none;overflow:visible}
 .seat-spots{z-index:5}
 .bet-spots{z-index:7}
-#cardOverlay .legacy-card{position:absolute;left:0;top:0;width:90px;height:126px;transform:translate(-50%,-50%) scale(.36);transform-origin:center center;pointer-events:none}
+#cardOverlay .legacy-card{position:absolute;left:0;top:0;width:90px;height:126px;transform:translate(-50%,-50%) scale(.33);transform-origin:center center;pointer-events:none}
 #cardOverlay .card{position:relative;width:90px;height:126px;aspect-ratio:2.5/3.5;background:#fff;border:1px solid #d0d0d0;border-radius:10px;box-sizing:border-box;color:#111;box-shadow:0 4px 8px rgba(0,0,0,.35);overflow:hidden}
 #cardOverlay .card{position:relative;width:90px;height:126px;aspect-ratio:2.5/3.5;background:#fff;border:1px solid #d0d0d0;border-radius:10px;box-sizing:border-box;box-shadow:0 4px 8px rgba(0,0,0,.35);overflow:hidden}
 #cardOverlay .card .rank{position:absolute;top:10px;left:12px;font-size: 32px;font-weight:800;line-height:1;color:#111}
@@ -153,7 +160,7 @@ body.betting-finished .bet-controls,body.betting-finished .deal-now,body.betting
 
 
 
-<div class="dealer-label">DEALER</div><div class="player-label">YOUR HAND</div>
+<div class="dealer-mini-panel" id="dealerMiniPanel" aria-live="polite"><div class="dealer-mini-title">DEALER</div><div class="dealer-mini-cards" id="dealerMiniCards"></div><div class="dealer-mini-total">TOTAL <b id="dealerMiniTotal">—</b></div></div><div class="dealer-label">DEALER</div><div class="player-label">YOUR HAND</div>
 <div class="bet-spots" aria-label="Chip placement areas"><div class="spot side" data-spot="PP" role="button" tabindex="0" aria-label="Place selected chip on PP"><span class="spot-label">PP</span><span class="spot-chips"></span></div><div class="spot" data-spot="BET" role="button" tabindex="0" aria-label="Place selected chip on BET"><span class="spot-label">BET</span><span class="spot-chips"></span></div><div class="spot side" data-spot="21+3" role="button" tabindex="0" aria-label="Place selected chip on 21 plus 3"><span class="spot-label">21+3</span><span class="spot-chips"></span></div></div>
 <div class="seat-spots" aria-label="Seven chip placement circles">
  <div class="seat-spot" data-seat="1" role="button" tabindex="0" aria-label="Place selected chip in position 1"><span class="seat-chip-stack"></span></div>
@@ -482,7 +489,7 @@ async function deal(){
  if(dealingNow)return;
  if(!bettingClosed&&!finishBetting())return;
  dealingNow=true;
- cardMeshes.forEach(m=>{scene.remove(m);m.userData.domCard?.remove();});cardMeshes=[];cardMotions=[];playerCardAnchors=[];cardSerial=0;playerHand.length=0;renderPlayerHandTotal();cardOverlay.replaceChildren();
+ cardMeshes.forEach(m=>{scene.remove(m);m.userData.domCard?.remove();});cardMeshes=[];cardMotions=[];playerCardAnchors=[];cardSerial=0;playerHand.length=0;dealerHand.length=0;renderPlayerHandTotal();renderDealerMini();cardOverlay.replaceChildren();
  // The dealer takes cards one at a time from the 3D shoe.
  // Player cards stay above the center seat; dealer cards land over the MR logo.
  const positions=[
@@ -501,7 +508,7 @@ async function deal(){
   await new Promise(resolve=>setTimeout(resolve,300));
   const [rank,suit]=drawFromShoe();
   const dealtCard=makeCard(rank,suit,item.x,item.z,!!item.faceDown);
-  if(item.role==="player"){playerCardAnchors.push(dealtCard);playerHand.push(rank);renderPlayerHandTotal();}
+  if(item.role==="player"){playerCardAnchors.push(dealtCard);playerHand.push(rank);renderPlayerHandTotal();}\n  else{dealerHand.push({rank,suit,hidden:!!item.faceDown});renderDealerMini();}
   await new Promise(resolve=>setTimeout(resolve,900));
  }
  await new Promise(resolve=>setTimeout(resolve,520));
@@ -766,7 +773,7 @@ function addSeatAmount(spot,kind){
 // The highlighted center circle (seat 4) is this player's betting position.
 // Clicking BET / side-bet areas places the selected chip stack on that white circle.
 const ownSeat=document.querySelector('.seat-spot[data-seat="4"]');
-const playerHand=[];
+const playerHand=[];\nconst dealerHand=[];\nconst dealerMiniCards=document.querySelector("#dealerMiniCards"),dealerMiniTotal=document.querySelector("#dealerMiniTotal");\nfunction renderDealerMini(){if(!dealerMiniCards||!dealerMiniTotal)return;dealerMiniCards.replaceChildren();let visible=[];dealerHand.forEach(card=>{const el=document.createElement("span");el.className="dealer-mini-card"+("♥♦".includes(card.suit)?" red":"")+(card.hidden?" down":"");el.textContent=card.hidden?"":card.rank+card.suit;dealerMiniCards.appendChild(el);if(!card.hidden)visible.push(card.rank);});dealerMiniTotal.textContent=visible.length?blackjackHandText(visible):"—";}
 const handTotalBadge=document.createElement("span");handTotalBadge.className="player-hand-total";handTotalBadge.setAttribute("aria-live","polite");if(ownSeat)ownSeat.appendChild(handTotalBadge);
 function blackjackHandText(cards){
  let total=0,aces=0;

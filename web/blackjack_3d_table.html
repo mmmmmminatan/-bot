@@ -306,10 +306,13 @@ document.querySelectorAll('.seat-spot').forEach(spot=>{
   if(count>=3){showStatus('この場所には3枚まで置けます');return;}
   const denomination=chipDenominations[selectedChipIndex];
   const chip=document.createElement('span');
-  chip.className='chip placed-chip '+chipTier(denomination)+' seat-chip-'+(count+1);
+  chip.className='chip placed-chip '+chipTier(denomination);
   chip.textContent=chipValues[selectedChipIndex].label;
   chip.setAttribute('aria-label',chipValues[selectedChipIndex].label+' chip');
   stack.appendChild(chip);
+  const positions=stack.children.length===1?[1]:stack.children.length===2?[2,3]:[2,1,3];
+  [...stack.children].forEach((node,i)=>node.classList.remove('seat-chip-1','seat-chip-2','seat-chip-3'));
+  [...stack.children].forEach((node,i)=>node.classList.add('seat-chip-'+positions[i]));
   startBetCountdown();
  };
  spot.addEventListener('click',place);

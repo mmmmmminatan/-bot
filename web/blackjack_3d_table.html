@@ -19,8 +19,6 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;padding:10px 0 16px}
 #scene{position:absolute;inset:0;width:100%;height:100%;z-index:1;display:block;touch-action:none}
 .dealer-stage,.cards{display:none!important}
 .dealer-label,.player-label{position:absolute;left:0;right:0;text-align:center;color:#f7e5b0;font-size:10px;letter-spacing:.14em;font-weight:800;z-index:2;pointer-events:none;text-shadow:0 2px 5px #001a11}
-.felt-brand{position:absolute;z-index:2;top:31%;left:50%;width:88%;transform:translateX(-50%) perspective(420px) rotateX(38deg);pointer-events:none;opacity:.96;display:flex;justify-content:center;align-items:center}
-.felt-brand img{display:block;width:100%;height:auto;max-height:42%;object-fit:contain;filter:drop-shadow(0 2px 3px #10251c88)}
 
 /* Remove the player label that was peeking out from behind the BET circle. */
 .player-label{display:none!important}
@@ -127,7 +125,7 @@ body.betting-finished .bet-controls,body.betting-finished .deal-now,body.betting
 <canvas id="scene" aria-label="Interactive 3D blackjack table"></canvas><div id="cardOverlay" aria-label="Blackjack cards"></div>
 
 
-<div class="felt-brand" aria-label="Blackjack table rules"><img src="/無題120_20261211114046.png" alt="MBOT ROYAL blackjack rules"></div>
+
 <div class="dealer-label">DEALER</div><div class="player-label">YOUR HAND</div>
 <div class="bet-spots" aria-label="Chip placement areas"><div class="spot side" data-spot="PP" role="button" tabindex="0" aria-label="Place selected chip on PP"><span class="spot-label">PP</span><span class="spot-chips"></span></div><div class="spot" data-spot="BET" role="button" tabindex="0" aria-label="Place selected chip on BET"><span class="spot-label">BET</span><span class="spot-chips"></span></div><div class="spot side" data-spot="21+3" role="button" tabindex="0" aria-label="Place selected chip on 21 plus 3"><span class="spot-label">21+3</span><span class="spot-chips"></span></div></div>
 <div class="seat-spots" aria-label="Seven chip placement circles">
@@ -175,7 +173,20 @@ scene.add(new THREE.HemisphereLight(0xd9e8ff,0x193324,2.0));
 const key=new THREE.DirectionalLight(0xffe3b0,3.1);key.position.set(-4,9,5);key.castShadow=true;key.shadow.mapSize.set(1024,1024);scene.add(key);
 const rimLight=new THREE.PointLight(0x6eb9ff,30,18);rimLight.position.set(0,4,-5);scene.add(rimLight);
 const felt=new THREE.Mesh(new THREE.PlaneGeometry(9.2,13.2),new THREE.MeshStandardMaterial({color:0x07583c,roughness:.82,metalness:0}));felt.rotation.x=-Math.PI/2;felt.position.y=-.04;felt.receiveShadow=true;scene.add(felt);
-// Logo is rendered as a perspective HTML overlay so it remains visible above the felt.\nconst railMat=new THREE.MeshStandardMaterial({color:0x9c7039,metalness:.72,roughness:.28});
+// Put the existing rule artwork directly onto the 3D felt.
+const ruleTextureLoader=new THREE.TextureLoader();
+ruleTextureLoader.load('/%E7%84%A1%E9%A1%8C120_20261211114046.png',texture=>{
+ texture.colorSpace=THREE.SRGBColorSpace;
+ texture.anisotropy=renderer.capabilities.getMaxAnisotropy();
+ const ruleMaterial=new THREE.MeshBasicMaterial({map:texture,side:THREE.DoubleSide});
+ const rulePlane=new THREE.Mesh(new THREE.PlaneGeometry(2.7,3.35),ruleMaterial);
+ rulePlane.rotation.x=-Math.PI/2;
+ rulePlane.position.set(0,.006,-2.8);
+ rulePlane.renderOrder=1;
+ scene.add(rulePlane);
+},undefined,error=>console.error('Blackjack rule artwork failed to load',error));
+// Build the 3D table rail material.
+const railMat=new THREE.MeshStandardMaterial({color:0x9c7039,metalness:.72,roughness:.28});
 
 for(const [x,z,w,d] of [[-4.6,0,.18,13.2],[4.6,0,.18,13.2],[0,-6.55,9.2,.22]]){const m=new THREE.Mesh(new THREE.BoxGeometry(w,.18,d),railMat);m.position.set(x,.02,z);m.castShadow=true;m.receiveShadow=true;scene.add(m);}
 

@@ -734,10 +734,30 @@ function playActionPanelChime(){
  }catch(e){}
 }
 function startPlayerActions(){
+ if(playerTurnFinished||dealingNow)return;
  playActionPanelChime();
- playerTurnFinished=false;playerActions.classList.remove('choice-made');playerActions.querySelectorAll('.player-action').forEach(el=>{el.classList.remove('chosen');el.getAnimations().forEach(a=>a.cancel());el.style.opacity='';el.style.transform='';});playerActions.classList.add('visible');requestAnimationFrame(()=>{const panelRect=playerActions.getBoundingClientRect(),centerX=panelRect.left+panelRect.width/2;[...playerActions.querySelectorAll('.player-action')].forEach((el,i)=>{const r=el.getBoundingClientRect(),dx=centerX-(r.left+r.width/2);el.animate([{opacity:0,transform:'translateX('+dx+'px) scale(.82)'},{opacity:1,transform:'translateX(0) scale(1)'}],{duration:420,easing:'cubic-bezier(.2,.8,.2,1)',delay:Math.abs(i-1.5)*75,fill:'both'});});});
+ playerActions.getAnimations().forEach(a=>a.cancel());
+ playerTurnFinished=false;
+ playerActions.classList.remove('choice-made');
+ playerActions.style.clipPath='';
+ const buttons=[...playerActions.querySelectorAll('.player-action')];
+ buttons.forEach(el=>{
+  el.classList.remove('chosen');
+  el.getAnimations().forEach(a=>a.cancel());
+  el.style.opacity='';el.style.transform='';el.style.visibility='';el.style.pointerEvents='';el.style.zIndex='';
+ });
+ const double=document.querySelector('#actionDouble');
  const split=document.querySelector('#actionSplit');
- split.disabled=playerHand.length!==2||playerHand[0]!==playerHand[1];
+ if(double)double.disabled=doubleUsedThisHand||playerHand.length!==2;
+ if(split)split.disabled=doubleUsedThisHand||playerHand.length!==2||playerHand[0]!==playerHand[1];
+ playerActions.classList.add('visible');
+ requestAnimationFrame(()=>{
+  const panelRect=playerActions.getBoundingClientRect(),centerX=panelRect.left+panelRect.width/2;
+  buttons.forEach((el,i)=>{
+   const r=el.getBoundingClientRect(),dx=centerX-(r.left+r.width/2);
+   el.animate([{opacity:0,transform:'translateX('+dx+'px) scale(.82)'},{opacity:1,transform:'translateX(0) scale(1)'}],{duration:420,easing:'cubic-bezier(.2,.8,.2,1)',delay:Math.abs(i-1.5)*75,fill:'both'});
+  });
+ });
  actionStartedAt=performance.now();
  const tick=()=>{const left=Math.max(0,actionDuration-(performance.now()-actionStartedAt)/1000);actionTimerFill.style.transform='scaleX('+left/actionDuration+')';actionTimerSeconds.textContent=String(Math.ceil(left));const hue=Math.round(120*left/actionDuration);actionTimerFill.style.backgroundColor='hsl('+hue+',90%,48%)';actionTimerSeconds.style.borderColor='hsl('+hue+',90%,48%)';if(left<=0)endPlayerTurn('TIME');};
  tick();if(actionTimerId)clearInterval(actionTimerId);actionTimerId=setInterval(tick,60);

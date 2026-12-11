@@ -28,11 +28,11 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;padding:10px 0 16px}
 .spot.side:first-child{transform:none}
 .spot.side:last-child::before{transform:scaleX(-1)}
 .spot.side:last-child{transform:none}
-.spot.side .spot-label{writing-mode:vertical-rl;font-size:15px;letter-spacing:.06em;z-index:2}
-.spot.side:first-child .spot-label{transform:none}
-.spot.side:last-child .spot-label{transform:none}
-.spot.side.has-chips .spot-label{opacity:1;z-index:4;transform:none;top:50%;}
-.spot.side:last-child.has-chips .spot-label{transform:none;top:50%;}
+.spot.side .spot-label{position:absolute;left:50%;top:50%;writing-mode:vertical-rl;font-size:15px;letter-spacing:.06em;z-index:4;transform:translate(-50%,-50%);white-space:nowrap}
+.spot.side:first-child .spot-label{left:65%;transform:translate(-50%,-50%)}
+.spot.side:last-child .spot-label{left:35%;transform:translate(-50%,-50%)}
+.spot.side.has-chips .spot-label{opacity:1;z-index:4;top:50%;transform:translate(-50%,-50%)}
+.spot.side:last-child.has-chips .spot-label{left:35%;top:50%;transform:translate(-50%,-50%)}
 .spot.side .spot-chips{inset:0;z-index:2}
 .spot.side:last-child .spot-chips{transform:none}
 .chip-picker{position:absolute;left:0;right:0;bottom:4%;transform:none;z-index:6;display:flex;align-items:center;justify-content:center;gap:0;width:100%;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;scale:.75}

@@ -241,7 +241,7 @@ const railMat=new THREE.MeshStandardMaterial({color:0x9c7039,metalness:.72,rough
 // 3D card shoe: the dealer draws each card from this visible shoe on the
 // dealer side of the felt. The deck stack sits inside the open-top housing.
 const shoeGroup=new THREE.Group();
-shoeGroup.position.set(2.42,.035,-4.62);
+shoeGroup.position.set(2.90,.035,-4.62);
 shoeGroup.rotation.y=.10;
 scene.add(shoeGroup);
 const shoeBodyMat=new THREE.MeshStandardMaterial({color:0x171b20,metalness:.48,roughness:.34});
@@ -505,10 +505,10 @@ async function deal(){
   // Player pair: shift the whole hand left while keeping the cards slightly overlapped.
   {role:'player',x:-.48,z:-1.82},
   // Shift only the dealt cards slightly left; keep the dealer figure and shoe fixed.
-  {role:'dealer',x:-.90,z:-5.68,faceDown:false},
+  {role:'dealer',x:-.40,z:-5.68,faceDown:false},
   // Second player card sits slightly farther up-table and to the right, overlapping the first diagonally.
   {role:'player',x:-.13,z:-2.38},
-  {role:'dealer',x:-.20,z:-5.68,faceDown:true}
+  {role:'dealer',x:.30,z:-5.68,faceDown:true}
  ];
  showStatus('ディーラーがシューから配っています');
  for(const item of positions){
@@ -691,7 +691,7 @@ async function playDealerTurn(){
    if(!deck.length)shuffleDeck();
    const [rank,suit]=drawFromShoe();
    const index=dealerCardAnchors.length;
-   const x=-.90+index*.70;
+   const x=-.40+index*.70;
    const z=-5.68;
    triggerDealerDeal();
    await new Promise(resolve=>setTimeout(resolve,280));

@@ -18,8 +18,6 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;padding:10px 0 16px}
 .table:before{content:"";position:absolute;inset:9px;border:1px solid #e9c87588;border-radius:inherit;pointer-events:none;z-index:3}
 #scene{position:absolute;inset:0;width:100%;height:100%;z-index:1;display:block;touch-action:none}
 .dealer-stage,.cards{display:none!important}
-.table-rules-art{position:absolute;z-index:2;left:4%;top:28%;width:92%;height:auto;max-height:30%;object-fit:contain;pointer-events:none;transform:perspective(900px) rotateX(12deg);transform-origin:center top;filter:drop-shadow(0 2px 3px #0005)}
-
 .dealer-label,.player-label{position:absolute;left:0;right:0;text-align:center;color:#f7e5b0;font-size:10px;letter-spacing:.14em;font-weight:800;z-index:2;pointer-events:none;text-shadow:0 2px 5px #001a11}
 .dealer-label{top:33%}.player-label{top:70%}
 .bet-spots{position:absolute;left:0;right:0;top:54%;display:flex;justify-content:center;gap:12px;align-items:center;z-index:2;pointer-events:none}
@@ -45,7 +43,7 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;padding:10px 0 16px}
 <div class="table-wrap">
 <section class="table" aria-label="3D Blackjack camera table">
 <canvas id="scene" aria-label="Interactive 3D blackjack table"></canvas>
-<img class="table-rules-art" src="/static/bj-rules-transparent.png?v=20261211-7" alt="MBOT ROYAL Blackjack table rules">
+
 
 <div class="dealer-label">DEALER</div><div class="player-label">YOUR HAND</div>
 <div class="bet-spots"><div class="spot side">PP</div><div class="spot">BET</div><div class="spot side">21+3</div></div>
@@ -76,8 +74,21 @@ const railMat=new THREE.MeshStandardMaterial({color:0x9c7039,metalness:.72,rough
 
 for(const [x,z,w,d] of [[-4.6,0,.18,13.2],[4.6,0,.18,13.2],[0,-6.55,9.2,.22]]){const m=new THREE.Mesh(new THREE.BoxGeometry(w,.18,d),railMat);m.position.set(x,.02,z);m.castShadow=true;m.receiveShadow=true;scene.add(m);}
 
-// Rule artwork is rendered as a transparent HTML overlay on the felt.
-// This avoids a large opaque-looking 3D plane covering the dealer area.
+// Place the transparent rule artwork directly on the 3D felt.
+// The image is a horizontal plane in world space, so the table camera
+// naturally foreshortens it with the same perspective as the felt.
+const rulesTexture=new THREE.TextureLoader().load('/static/bj-rules-transparent.png?v=20261211-8');
+rulesTexture.colorSpace=THREE.SRGBColorSpace;
+rulesTexture.anisotropy=renderer.capabilities.getMaxAnisotropy();
+const rulesMaterial=new THREE.MeshBasicMaterial({
+ map:rulesTexture,transparent:true,alphaTest:.025,side:THREE.DoubleSide,
+ depthWrite:false,toneMapped:false
+});
+const rulesPlane=new THREE.Mesh(new THREE.PlaneGeometry(5.7,4.7),rulesMaterial);
+rulesPlane.rotation.x=-Math.PI/2;
+rulesPlane.position.set(0,.006,-2.65);
+rulesPlane.renderOrder=2;
+scene.add(rulesPlane);
 
 const dealerGroup=new THREE.Group();dealerGroup.position.set(0,0,-5.55);dealerGroup.scale.setScalar(1.65);scene.add(dealerGroup);
 // Minimal seated dealer: rounded white figure based on the user's reference icon.

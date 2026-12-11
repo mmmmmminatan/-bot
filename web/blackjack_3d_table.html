@@ -479,7 +479,7 @@ document.querySelector('#actionDouble').addEventListener('click',async()=>{if(pl
 document.querySelector('#actionSplit').addEventListener('click',()=>{if(!document.querySelector('#actionSplit').disabled)showStatus('SPLIT');});
 
 async function draw(){
- if(dealingNow||bettingClosed)return;
+ if(dealingNow||playerTurnFinished)return;
  dealingNow=true;
  if(!deck.length){showStatus('デッキが残っていません');return;}
  const [r,s]=drawFromShoe();

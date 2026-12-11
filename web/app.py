@@ -362,6 +362,11 @@ def game_icon_file(filename):
     return send_from_directory(os.path.join(BASE_DIR, "assets", "game-icons"), filename)
 
 
+@app.get("/bj-rules-transparent.png")
+def blackjack_rules_artwork():
+    return send_from_directory(BASE_DIR, "無題120_20261211114046.png", mimetype="image/png", max_age=3600)
+
+
 @app.get("/global-header.js")
 def global_header_js():
     return send_from_directory(BASE_DIR, "global-header.js", mimetype="application/javascript")

@@ -135,7 +135,7 @@ GAME_PAGE_PATHS = {
     "/videoslot": "videoslot", "/videoslot.html": "videoslot",
     "/poker": "poker", "/poker.html": "poker",
     "/blackjack": "blackjack", "/blackjack.html": "blackjack",
-    "/blackjack_3d.html": "blackjack", "/blackjack_tables.html": "blackjack",
+    "/blackjack_3d_table.html": "blackjack", "/blackjack_tables.html": "blackjack",
     "/highlow": "highlow", "/highlow.html": "highlow",
     "/coinflip": "coinflip", "/coinflip.html": "coinflip",
     "/th": "treasurehunt", "/th.html": "treasurehunt",

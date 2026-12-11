@@ -470,10 +470,13 @@ async function selectPlayerAction(button){
  if(playerTurnFinished||playerActions.classList.contains('choice-made'))return;
  playerActions.classList.add('choice-made');
  const buttons=[...playerActions.querySelectorAll('.player-action')];
- const panelWidth=playerActions.clientWidth;
- const centerX=panelWidth/2;
+ // Use viewport measurements so the chosen button reaches the panel's
+ // actual visual center, including its padding on narrow mobile screens.
+ const panelRect=playerActions.getBoundingClientRect();
+ const centerX=panelRect.left+panelRect.width/2;
  const motions=buttons.map(el=>{
-  const dx=centerX-(el.offsetLeft+el.offsetWidth/2);
+  const rect=el.getBoundingClientRect();
+  const dx=centerX-(rect.left+rect.width/2);
   return {el,dx};
  });
  buttons.forEach(({el,dx})=>{

@@ -72,71 +72,44 @@ const railMat=new THREE.MeshStandardMaterial({color:0x9c7039,metalness:.72,rough
 
 for(const [x,z,w,d] of [[-4.6,0,.18,13.2],[4.6,0,.18,13.2]]){const m=new THREE.Mesh(new THREE.BoxGeometry(w,.18,d),railMat);m.position.set(x,.02,z);m.castShadow=true;m.receiveShadow=true;scene.add(m);}
 
-// Table print: use the exact rule artwork the user just registered in GitHub.
-// The flat image is placed on the felt as a transparent decal; the camera supplies
-// the correct 3D perspective instead of rebuilding the lettering with CSS/text.
-const ruleArtworkCanvas=document.createElement('canvas');
-const ruleArtworkTexture=new THREE.CanvasTexture(ruleArtworkCanvas);
-ruleArtworkTexture.colorSpace=THREE.SRGBColorSpace;
-ruleArtworkTexture.anisotropy=8;
+// Table print: load the registered transparent MBOT ROYAL rule artwork directly.
+// The source PNG already has a transparent background, so do not run a white-key
+// flood fill here (that can erase the pale lettering and logo).
 const ruleArtworkMaterial=new THREE.MeshBasicMaterial({
- map:ruleArtworkTexture,
  transparent:true,
+ alphaTest:0.015,
  depthWrite:false,
- side:THREE.DoubleSide
+ side:THREE.DoubleSide,
+ polygonOffset:true,
+ polygonOffsetFactor:-1,
+ polygonOffsetUnits:-1
 });
 const ruleArtworkDecal=new THREE.Mesh(
- new THREE.PlaneGeometry(7.8,4.84),
+ new THREE.PlaneGeometry(7.7,5.38),
  ruleArtworkMaterial
 );
 ruleArtworkDecal.rotation.x=-Math.PI/2;
-ruleArtworkDecal.position.set(0,.012,-3.85);
-ruleArtworkDecal.renderOrder=2;
+ruleArtworkDecal.position.set(0,.035,-3.35);
+ruleArtworkDecal.renderOrder=8;
 scene.add(ruleArtworkDecal);
-
-// The source artwork has a white editing canvas. Remove only the edge-connected
-// near-white background, preserving the white logo lettering enclosed by its outlines.
-function makeArtworkBackgroundTransparent(image){
- const width=image.naturalWidth||image.width;
- const height=image.naturalHeight||image.height;
- ruleArtworkCanvas.width=width;
- ruleArtworkCanvas.height=height;
- const ctx=ruleArtworkCanvas.getContext('2d',{willReadFrequently:true});
- ctx.clearRect(0,0,width,height);
- ctx.drawImage(image,0,0,width,height);
- const frame=ctx.getImageData(0,0,width,height);
- const pixels=frame.data;
- const total=width*height;
- const queue=new Int32Array(total);
- let head=0,tail=0;
- const isNearWhite=(index)=>{
-  const r=pixels[index],g=pixels[index+1],b=pixels[index+2];
-  return r>=238&&g>=238&&b>=238&&Math.max(r,g,b)-Math.min(r,g,b)<=18;
- };
- const add=(pixel)=>{
-  const index=pixel*4;
-  if(pixels[index+3]!==0&&isNearWhite(index)){
-   pixels[index+3]=0;
-   queue[tail++]=pixel;
-  }
- };
- for(let x=0;x<width;x++){add(x);add((height-1)*width+x);}
- for(let y=1;y<height-1;y++){add(y*width);add(y*width+width-1);}
- while(head<tail){
-  const pixel=queue[head++];
-  const x=pixel%width;
-  if(x>0)add(pixel-1);
-  if(x<width-1)add(pixel+1);
-  if(pixel>=width)add(pixel-width);
-  if(pixel<total-width)add(pixel+width);
+const ruleArtworkLoader=new THREE.TextureLoader();
+ruleArtworkLoader.load(
+ '/blackjack_rule_artwork.png?v=20261211-2',
+ texture=>{
+  texture.colorSpace=THREE.SRGBColorSpace;
+  texture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(),8);
+  texture.needsUpdate=true;
+  ruleArtworkMaterial.map=texture;
+  ruleArtworkMaterial.needsUpdate=true;
+  ruleArtworkDecal.visible=true;
+  console.info('3D Blackjack rule artwork loaded');
+ },
+ undefined,
+ error=>{
+  console.error('3D Blackjack rule artwork failed to load',error);
+  showStatus('RULE ARTWORK NOT FOUND');
  }
- ctx.putImageData(frame,0,0);
- ruleArtworkTexture.needsUpdate=true;
-}
-const ruleArtworkImage=new Image();
-ruleArtworkImage.onload=()=>makeArtworkBackgroundTransparent(ruleArtworkImage);
-ruleArtworkImage.onerror=()=>console.error('Registered 3D Blackjack rule artwork failed to load');
-ruleArtworkImage.src='/blackjack_rule_artwork.png';
+);
 
 const dealerGroup=new THREE.Group();dealerGroup.position.set(0,0,-5.55);dealerGroup.scale.setScalar(1.65);scene.add(dealerGroup);
 // Minimal seated dealer: rounded white figure based on the user's reference icon.

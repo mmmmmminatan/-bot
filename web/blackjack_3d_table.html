@@ -112,7 +112,7 @@ function drawTextOnArc(text,radius,style){
  const totalWidth=widths.reduce((sum,width)=>sum+width,0)+Math.max(0,chars.length-1)*tracking;
  let cursor=-totalWidth/2;
  const centerX=brandCanvas.width/2;
- const centerY=-380;
+ const centerY=style.centerY===undefined?-380:style.centerY;
  chars.forEach((char,i)=>{
   const charCenter=cursor+widths[i]/2;
   const angle=-Math.PI/2+charCenter/radius;
@@ -135,14 +135,18 @@ function renderBrandArtwork(){
 
  // Place each glyph by its real measured width, not equal angular intervals.
  // This keeps normal word spacing while preserving the smooth U-shaped baseline.
- const mainStyle={size:82,weight:'800',color:'#f5f5f5',tracking:2};
- const dealerStyle={size:52,weight:'600',color:'#f0f0f0',tracking:1};
- const bandStyle={size:44,weight:'800',color:'#141414',tracking:1};
- const mainRadius=760;
- const dealerRadius=850;
- const bandRadius=940;
+ const mainRadius=620;
+ const dealerRadius=700;
+ const bandRadius=780;
+ // Keep the text at the same vertical positions while tightening each radius
+ // so all three lines follow a noticeably deeper arc without changing font size.
+ const mainStyle={size:82,weight:'800',color:'#f5f5f5',tracking:2,centerY:-240};
+ const dealerStyle={size:52,weight:'600',color:'#f0f0f0',tracking:1,centerY:-230};
+ const bandStyle={size:44,weight:'800',color:'#141414',tracking:1,centerY:-220};
  const bandTextWidth=measureArcText('MAKE DECISION WHEN YOU ARE READY',bandStyle);
- const bandHalfSpan=(bandTextWidth+90)/(2*bandRadius);
+ // Extend the pale strip beyond both ends of its sentence.
+ const bandHalfSpan=(bandTextWidth+180)/(2*bandRadius);
+ const bandCenterY=-220;
  const bandStart=-Math.PI/2-bandHalfSpan;
  const bandEnd=-Math.PI/2+bandHalfSpan;
 
@@ -152,7 +156,7 @@ function renderBrandArtwork(){
  for(let i=0;i<=160;i++){
   const angle=bandStart+(bandEnd-bandStart)*i/160;
   const x=brandCanvas.width/2+Math.cos(angle)*bandRadius;
-  const y=-380-Math.sin(angle)*bandRadius;
+  const y=bandCenterY-Math.sin(angle)*bandRadius;
   if(i===0)brandCtx.moveTo(x,y);else brandCtx.lineTo(x,y);
  }
  brandCtx.strokeStyle='#e5b89b';

@@ -692,8 +692,9 @@ async function runPlayerAction(button){
  actionInputLocked=true;
  const action=button.id;
  try{
-  // Apply the action on the first tap; the UI collapse runs independently.
-  if(action!=='actionHit')selectPlayerAction(button);
+  // Hit also performs the same center-and-collapse animation before the card is dealt.
+  if(action==='actionHit')await selectPlayerAction(button);
+  else selectPlayerAction(button);
   if(action==='actionStand'){endPlayerTurn('STAND');await playDealerTurn();return;}
   if(action==='actionSplit'){showStatus('SPLIT');endPlayerTurn('SPLIT');return;}
   if(action==='actionDouble'){
@@ -716,22 +717,11 @@ async function runPlayerAction(button){
   }
   if(action==='actionHit'){
    doubleUsedThisHand=true;const doubleButton=document.querySelector('#actionDouble');if(doubleButton)doubleButton.disabled=true;
-   // Hit is repeatable: keep the action panel open and wait for another Hit or Stand.
+   // Reopen the complete choice UI after the hit card has finished dealing.
    await draw();
    if(!playerTurnFinished){
     if(blackjackHandText(playerHand)==='21')endPlayerTurn('21');
-    else{
-     playerActions.classList.remove('choice-made');
-     playerActions.querySelectorAll('.player-action').forEach(el=>{
-      el.classList.remove('chosen');el.getAnimations().forEach(a=>a.cancel());
-      el.style.opacity='';el.style.visibility='';el.style.pointerEvents='';el.style.transform='';el.style.zIndex='';
-     });
-     playerActions.classList.add('visible');
-     actionStartedAt=performance.now();
-     if(actionTimerId)clearInterval(actionTimerId);
-     const tick=()=>{const left=Math.max(0,actionDuration-(performance.now()-actionStartedAt)/1000);actionTimerFill.style.transform='scaleX('+left/actionDuration+')';actionTimerSeconds.textContent=String(Math.ceil(left));const hue=Math.round(120*left/actionDuration);actionTimerFill.style.backgroundColor='hsl('+hue+',90%,48%)';actionTimerSeconds.style.borderColor='hsl('+hue+',90%,48%)';if(left<=0)endPlayerTurn('TIME');};
-     tick();actionTimerId=setInterval(tick,60);
-    }
+    else startPlayerActions();
    }
   }
  }catch(error){console.error('Blackjack action failed:',error);showStatus('操作に失敗しました');}

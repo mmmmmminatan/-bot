@@ -79,6 +79,18 @@ const whiteMat=new THREE.MeshStandardMaterial({color:0xf8f8f5,roughness:.72});
 const outlineMat=new THREE.MeshStandardMaterial({color:0x777a78,roughness:.9});
 const faceDarkMat=new THREE.MeshStandardMaterial({color:0x202321,roughness:.85});
 const noseMat=new THREE.MeshStandardMaterial({color:0xf1d4bd,roughness:.8});
+// Shared mesh helper: the previous build called part(...) for every dealer mesh
+// but never defined it, which stopped the module before the first render.
+function part(parent,geometry,material,position=[0,0,0],scale=[1,1,1],rotation=[0,0,0]){
+ const mesh=new THREE.Mesh(geometry,material);
+ mesh.position.set(position[0]??0,position[1]??0,position[2]??0);
+ mesh.scale.set(scale[0]??1,scale[1]??1,scale[2]??1);
+ mesh.rotation.set(rotation[0]??0,rotation[1]??0,rotation[2]??0);
+ mesh.castShadow=true;
+ mesh.receiveShadow=true;
+ parent.add(mesh);
+ return mesh;
+}
 const character=new THREE.Group();dealerGroup.add(character);
 const torso=new THREE.Group();torso.position.set(0,.83,0);character.add(torso);
 part(torso,new THREE.CapsuleGeometry(.30,.48,8,18),whiteMat,[0,0,0],[1,.95,.78]);

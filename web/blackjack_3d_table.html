@@ -609,6 +609,14 @@ function clearRoundCards(){
 }
 async function prepareNextBet(){
  clearRoundCards();doubleUsedThisHand=false;playerTurnFinished=false;
+ // Clear every chip from the previous hand so the next BET always starts at zero.
+ seatTotals.forEach(state=>{state.main=0;state.pp=0;state.twentyone=0;state.doubleChips=[];});
+ document.querySelectorAll('.seat-spot').forEach(spot=>renderSeat(spot));
+ betSpotTotals.clear();
+ document.querySelectorAll('.spot').forEach(spot=>{
+  const stack=spot.querySelector('.spot-chips');if(stack)stack.replaceChildren();
+  spot.classList.remove('has-chips');
+ });
  betStarted=false;bettingClosed=false;betTimeLeft=10;
  if(betTimerId){clearInterval(betTimerId);betTimerId=null;}
  document.body.classList.remove('betting-finished');

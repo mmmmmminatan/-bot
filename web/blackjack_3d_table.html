@@ -120,7 +120,7 @@ function drawTextOnArc(text,radius,style){
   const y=centerY-Math.sin(angle)*radius;
   brandCtx.save();
   brandCtx.translate(x,y);
-  brandCtx.rotate(angle+Math.PI/2);
+  brandCtx.rotate(-(angle+Math.PI/2));
   brandCtx.fillText(char,0,0);
   brandCtx.restore();
   cursor+=widths[i]+tracking;

@@ -794,6 +794,7 @@ async function runPlayerAction(button){
     // Double the actual main wager, not the currently selected chip denomination.
     const extraBet=state.main;
     if(extraBet>0){
+     await chargeBlackjackWager(extraBet);
      state.main+=extraBet;
      state.doubleChips=state.doubleChips||[];
      state.doubleChips.push({value:extraBet,cls:chipTier(extraBet),label:formatChipTotal(extraBet)});
@@ -882,6 +883,35 @@ renderChipPicker();
 
 // Chip values and display helpers used by both the picker and live seat rendering.
 const chipDenominations=[5,25,100,500,1000,5000,10000];
+let blackjackCsrfToken=null;
+let blackjackBalance=null;
+let wagerRequestBusy=false;
+async function initBlackjackWallet(){
+ const response=await fetch('/api/me',{credentials:'same-origin',cache:'no-store'});
+ if(!response.ok)throw new Error('残高を読み込めませんでした');
+ const data=await response.json();
+ if(!data.authenticated||!data.csrf_token)throw new Error('ログイン状態を確認できません');
+ blackjackCsrfToken=data.csrf_token;
+ blackjackBalance=Number(data.balance);
+ if(!Number.isFinite(blackjackBalance))throw new Error('残高を取得できません');
+ window.parent.postMessage({type:'mbot:balance-updated',balance:blackjackBalance},location.origin);
+}
+async function chargeBlackjackWager(amount){
+ if(wagerRequestBusy)throw new Error('処理中です');
+ if(!blackjackCsrfToken)await initBlackjackWallet();
+ wagerRequestBusy=true;
+ try{
+  const response=await fetch('/api/blackjack/wager',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':blackjackCsrfToken},body:JSON.stringify({amount})});
+  const data=await response.json();
+  if(!response.ok)throw new Error(data.message||'残高が足りません');
+  blackjackBalance=Number(data.balance);
+  window.parent.postMessage({type:'mbot:balance-updated',balance:blackjackBalance},location.origin);
+  window.dispatchEvent(new CustomEvent('mbot:balance-updated',{detail:{balance:blackjackBalance}}));
+  return data;
+ }finally{wagerRequestBusy=false;}
+}
+initBlackjackWallet().catch(error=>{console.error('Blackjack wallet init failed:',error);showStatus(error.message||'残高を読み込めません');});
+
 function chipTier(total){
  if(total>=10000)return 'c10k';
  if(total>=5000)return 'c5k';
@@ -944,17 +974,15 @@ function renderBetSpot(spot){
  stack.appendChild(chip);
  spot.classList.add('has-chips');
 }
-function addBetSpotAmount(spot){
- if(bettingClosed)return;
+function addBetSpotAmount(spot,amount){
  const key=spot.dataset.spot;
- betSpotTotals.set(key,(betSpotTotals.get(key)||0)+chipDenominations[selectedChipIndex]);
+ betSpotTotals.set(key,(betSpotTotals.get(key)||0)+amount);
  renderBetSpot(spot);
 }
-function addSeatAmount(spot,kind){
- if(bettingClosed)return;
+function addSeatAmount(spot,kind,amount){
  const state=seatState(spot);
- state[kind]+=chipDenominations[selectedChipIndex];
- if(kind==='main')lastMainChip={value:chipDenominations[selectedChipIndex],cls:chipValues[selectedChipIndex].cls,label:chipValues[selectedChipIndex].label};
+ state[kind]+=amount;
+ if(kind==='main')lastMainChip={value:amount,cls:chipTier(amount),label:formatChipTotal(amount)};
  renderSeat(spot);
  startBetCountdown();
 }
@@ -976,12 +1004,17 @@ function blackjackHandText(cards){
 }
 function renderPlayerHandTotal(){if(!handTotalBadge)return;const value=playerHand.length?blackjackHandText(playerHand):"";handTotalBadge.textContent=value;handTotalBadge.classList.toggle("long",value.includes("/"));handTotalBadge.classList.toggle("blackjack",value==="21");handTotalBadge.classList.toggle("visible",playerHand.length>0);}
 document.querySelectorAll('.spot').forEach(spot=>{
- const place=()=>{
-  if(bettingClosed||!ownSeat)return;
+ const place=async()=>{
+  if(bettingClosed||!ownSeat||wagerRequestBusy)return;
+  const amount=chipDenominations[selectedChipIndex];
   const kind=spot.dataset.spot==='BET'?'main':spot.dataset.spot==='PP'?'pp':'twentyone';
-  // Show the wager on the selected BET / side-bet control and on the player's seat.
-  addBetSpotAmount(spot);
-  addSeatAmount(ownSeat,kind);
+  try{
+   await chargeBlackjackWager(amount);
+   if(bettingClosed)return;
+   // Debit first; only show the chip after the server confirms the deduction.
+   addBetSpotAmount(spot,amount);
+   addSeatAmount(ownSeat,kind,amount);
+  }catch(error){showStatus(error.message||'チップを置けませんでした');}
  };
  spot.addEventListener('click',place);
  spot.addEventListener('keydown',event=>{

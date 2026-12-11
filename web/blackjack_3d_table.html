@@ -20,6 +20,21 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;padding:10px 0 16px}
 .dealer-stage,.cards{display:none!important}
 .dealer-label,.player-label{position:absolute;left:0;right:0;text-align:center;color:#f7e5b0;font-size:10px;letter-spacing:.14em;font-weight:800;z-index:2;pointer-events:none;text-shadow:0 2px 5px #001a11}
 .dealer-label{top:33%}.player-label{top:70%}
+#cardOverlay{position:absolute;inset:0;z-index:5;pointer-events:none;overflow:visible}
+#cardOverlay .legacy-card{position:absolute;left:0;top:0;width:90px;height:135px;transform:translate(-50%,-50%) scale(.48);transform-origin:center center;pointer-events:none}
+#cardOverlay .card{width:90px;height:135px;background:#fff;border:1px solid #bbb;border-radius:7px;position:relative;color:#111;display:flex;align-items:center;justify-content:center;box-shadow:0 5px 12px #0008}
+#cardOverlay .card.red{color:#d32235}
+#cardOverlay .card .face{position:absolute;inset:6px;display:block;font-weight:900;line-height:1;overflow:hidden}
+#cardOverlay .card .face span{position:absolute;display:block}
+#cardOverlay .card .face span:nth-child(1){top:0;left:0;font-size:43px}
+#cardOverlay .card .face span:nth-child(2){top:2px;right:0;font-size:36px}
+#cardOverlay .card .face span:nth-child(3),#cardOverlay .card .face span:nth-child(4){display:none}
+#cardOverlay .card .face span:nth-child(5){right:0;bottom:0;font-size:43px;transform:rotate(180deg)}
+#cardOverlay .card .face span:nth-child(6){left:0;bottom:2px;font-size:36px;transform:rotate(180deg)}
+#cardOverlay .card.ten .face span:nth-child(2),#cardOverlay .card.ten .face span:nth-child(6){font-size:28px}
+#cardOverlay .card.back{background:repeating-linear-gradient(45deg,#202020,#202020 5px,#555 6px,#555 7px);border:3px solid #ddd}
+#cardOverlay .legacy-card.dealing{animation:legacyDeal .28s ease-out both}
+@keyframes legacyDeal{from{opacity:0;transform:translate(-50%,-50%) scale(.38)}to{opacity:1;transform:translate(-50%,-50%) scale(.48)}}
 .bet-spots{position:absolute;left:0;right:0;top:67%;display:flex;justify-content:center;gap:0;align-items:center;z-index:6;pointer-events:auto;scale:.75}
 .seat-spots{position:absolute;left:8%;right:8%;top:calc(49.5% + clamp(20px,5.5vw,32px));display:grid;grid-template-columns:repeat(7,minmax(0,1fr));align-items:center;justify-items:center;gap:0;z-index:4;pointer-events:auto}
 .seat-spot{position:relative;width:clamp(36px,9vw,60px);aspect-ratio:1;border-radius:50%;background:rgba(255,255,255,.48);border:1px solid rgba(255,255,255,.34);box-shadow:inset 0 1px 5px #ffffff45,0 2px 7px #0018;display:grid;place-items:center;cursor:pointer;touch-action:manipulation;overflow:visible;backdrop-filter:blur(1px)}
@@ -33,7 +48,7 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;padding:10px 0 16px}
 .seat-chip-stack{position:absolute;inset:0;overflow:visible;pointer-events:none}
 .seat-spot[data-seat="4"]{border:2px solid #e6c16e;background:rgba(255,255,255,.38);box-shadow:inset 0 0 0 1px #fff7,0 0 0 2px #d6a64c88,0 2px 8px #0019}
 .seat-chip{position:absolute;aspect-ratio:1;border:2px solid transparent;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:950;line-height:1;background:linear-gradient(var(--chip-color),var(--chip-color)) padding-box,repeating-conic-gradient(from -22.5deg,#fff 0deg 20deg,var(--chip-color) 20deg 45deg) border-box;box-shadow:0 2px 5px #0009,inset 0 0 0 1px #ffffff70;white-space:nowrap;overflow:hidden;z-index:2}
-.seat-chip.main{width:70%;height:70%;left:50%;top:50%;transform:translate(-50%,-50%);font-size:clamp(7px,2vw,12px)}
+.seat-chip.main{width:60%;height:60%;left:50%;top:50%;transform:translate(-50%,-50%);font-size:clamp(8px,2.3vw,13px);z-index:6}
 .seat-chip.side{width:34%;height:34%;top:50%;transform:translateY(-50%);font-size:clamp(5px,1.45vw,8px);z-index:3}
 .seat-chip.side.pp{left:-8%}
 .seat-chip.side.twentyone{right:-8%}
@@ -93,7 +108,7 @@ body.betting-finished .bet-controls,body.betting-finished .deal-now,body.betting
 <div class="heading"><strong>3D BLACKJACK TABLE</strong><span>GAME IN-GAME SCORE ONLY</span></div>
 <div class="table-wrap">
 <section class="table" aria-label="3D Blackjack camera table">
-<canvas id="scene" aria-label="Interactive 3D blackjack table"></canvas>
+<canvas id="scene" aria-label="Interactive 3D blackjack table"></canvas><div id="cardOverlay" aria-label="Blackjack cards"></div>
 
 
 <div class="dealer-label">DEALER</div><div class="player-label">YOUR HAND</div>
@@ -239,38 +254,33 @@ function animateDealer(dt,t){
 
 const floor=new THREE.Mesh(new THREE.PlaneGeometry(200,200),new THREE.MeshStandardMaterial({color:0x070a09,roughness:1}));floor.rotation.x=-Math.PI/2;floor.position.y=-.28;scene.add(floor);
 let cardMeshes=[],cardMotions=[],cardSerial=0,dealingNow=false;
+const cardOverlay=document.querySelector('#cardOverlay');
 const suits=['♠','♥','♦','♣'],ranks=['A','2','3','4','5','6','7','8','9','10','J','Q','K'];
-function cardTexture(rank,suit){
- const c=document.createElement('canvas');c.width=360;c.height=520;
- const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,360,520);
- g.strokeStyle='#b9b9b9';g.lineWidth=5;g.strokeRect(3,3,354,514);
- const red=suit==='♥'||suit==='♦',ink=red?'#d32235':'#111';
- g.fillStyle=ink;g.textBaseline='top';g.textAlign='left';
- const rankSize=rank==='10'?92:112;
- g.font='900 '+rankSize+'px Arial, sans-serif';g.fillText(rank,16,10);
- g.font='900 76px Arial, sans-serif';g.fillText(suit,18,104);
- g.textAlign='center';g.textBaseline='middle';
- g.font='900 240px Arial, sans-serif';g.fillText(suit,180,275);
- g.save();g.translate(344,510);g.rotate(Math.PI);g.textAlign='left';g.textBaseline='top';
- g.font='900 '+rankSize+'px Arial, sans-serif';g.fillText(rank,0,0);
- g.font='900 76px Arial, sans-serif';g.fillText(suit,2,94);g.restore();
- const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=renderer.capabilities.getMaxAnisotropy();return t;
-}
-function cardBackTexture(){const c=document.createElement('canvas');c.width=256;c.height=358;const g=c.getContext('2d');g.fillStyle='#202020';g.fillRect(0,0,256,358);for(let x=-360;x<360;x+=12){g.strokeStyle=(Math.round((x+360)/12)%2)?'#555':'#202020';g.lineWidth=7;g.beginPath();g.moveTo(x,0);g.lineTo(x+358,358);g.stroke();}g.strokeStyle='#ddd';g.lineWidth=9;g.strokeRect(5,5,246,348);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;}
+function legacyCardHTML(rank,suit,back=false){if(back)return '<div class="card back"></div>';const red=['♥','♦'].includes(suit);return '<div class="card '+(red?'red ':'')+(rank==='10'?'ten':'')+'"><div class="face"><span class="rank">'+rank+'</span><span class="suit">'+suit+'</span><span></span><span></span><span class="rank">'+rank+'</span><span class="suit">'+suit+'</span></div></div>';}
 function makeCard(rank,suit,targetX,targetZ,back=false){
- const material=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.38,metalness:0});
- const mesh=new THREE.Mesh(new THREE.BoxGeometry(.62,.022,.90),material);
- mesh.castShadow=true;mesh.receiveShadow=true;
- const to={x:targetX,y:.035,z:targetZ};
- // Cards appear directly on the felt: no throwing/flying animation.
- mesh.position.set(to.x,to.y,to.z);scene.add(mesh);
- const face=new THREE.Mesh(new THREE.PlaneGeometry(.60,.88),new THREE.MeshStandardMaterial({map:cardTexture(rank,suit),roughness:.56,side:THREE.DoubleSide}));
- face.rotation.x=-Math.PI/2;face.position.y=.019;face.visible=!back;mesh.add(face);
- const backMesh=new THREE.Mesh(new THREE.PlaneGeometry(.60,.88),new THREE.MeshStandardMaterial({map:cardBackTexture(),roughness:.5,side:THREE.DoubleSide}));
- backMesh.rotation.x=Math.PI/2;backMesh.position.y=-.019;backMesh.visible=!!back;mesh.add(backMesh);
- mesh.userData.face=face;mesh.userData.back=backMesh;
- cardMeshes.push(mesh);
- return mesh;
+ const anchor=new THREE.Object3D();
+ anchor.position.set(targetX,.04,targetZ);
+ anchor.userData.rank=rank;anchor.userData.suit=suit;
+ scene.add(anchor);
+ const element=document.createElement('div');
+ element.className='legacy-card dealing';
+ element.innerHTML=legacyCardHTML(rank,suit,back);
+ cardOverlay.appendChild(element);
+ anchor.userData.domCard=element;
+ anchor.userData.cardPosition=new THREE.Vector3(targetX,.04,targetZ);
+ cardMeshes.push(anchor);
+ return anchor;
+}
+function updateCardOverlay(){
+ const rect=table.getBoundingClientRect();
+ for(const anchor of cardMeshes){
+  const el=anchor.userData.domCard;if(!el)continue;
+  const p=anchor.userData.cardPosition.clone().project(camera);
+  const x=(p.x*.5+.5)*rect.width,y=(-p.y*.5+.5)*rect.height;
+  const scale=Math.max(.34,Math.min(.50,.39+(anchor.position.z+3.35)*.025));
+  el.style.left=x+'px';el.style.top=y+'px';
+  el.style.transform='translate(-50%,-50%) scale('+scale+')';
+ }
 }
 
 function showStatus(t){statusEl.textContent=t;statusEl.classList.add('show');clearTimeout(showStatus.timer);showStatus.timer=setTimeout(()=>statusEl.classList.remove('show'),950);}
@@ -309,12 +319,12 @@ async function deal(){
  if(dealingNow)return;
  if(!bettingClosed&&!finishBetting())return;
  dealingNow=true;
- cardMeshes.forEach(m=>scene.remove(m));cardMeshes=[];cardMotions=[];cardSerial=0;
+ cardMeshes.forEach(m=>{scene.remove(m);m.userData.domCard?.remove();});cardMeshes=[];cardMotions=[];cardSerial=0;cardOverlay.replaceChildren();
  const deck=[...ranks.flatMap(r=>suits.map(s=>[r,s]))];
  const sequence=[
-  {hand:'player',x:-.39,z:.05,back:false},
+  {hand:'player',x:-.39,z:1.35,back:false},
   {hand:'dealer',x:-.39,z:-3.35,back:false},
-  {hand:'player',x:.39,z:.05,back:false},
+  {hand:'player',x:.39,z:1.35,back:false},
   {hand:'dealer',x:.39,z:-3.35,back:true}
  ];
  showStatus('カードを配っています');
@@ -326,7 +336,7 @@ async function deal(){
  }
  await new Promise(resolve=>setTimeout(resolve,520));
  const holeCard=cardMeshes[3];
- if(holeCard){holeCard.userData.back.visible=false;holeCard.userData.face.visible=true;}
+ if(holeCard){holeCard.userData.domCard.innerHTML=legacyCardHTML(holeCard.userData.rank,holeCard.userData.suit,false);}
  cardSerial=2;dealingNow=false;showStatus('カードが配られました');
 }
 async function draw(){
@@ -434,6 +444,6 @@ document.querySelectorAll('.spot').forEach(spot=>{
 function resize(){const r=table.getBoundingClientRect();renderer.setSize(r.width,r.height,false);camera.aspect=r.width/r.height;camera.updateProjectionMatrix();}
 new ResizeObserver(resize).observe(table);resize();
 // Keep the table clear on first load; status appears only after player actions.
-let last=performance.now();function animate(now){requestAnimationFrame(animate);const dt=Math.min((now-last)/1000,.033);last=now;animateDealer(dt,now/1000);for(let i=0;i<cardMeshes.length;i++){const mesh=cardMeshes[i];mesh.rotation.set(0,0,0);}renderer.render(scene,camera);}requestAnimationFrame(animate);
+let last=performance.now();function animate(now){requestAnimationFrame(animate);const dt=Math.min((now-last)/1000,.033);last=now;animateDealer(dt,now/1000);for(let i=0;i<cardMeshes.length;i++){const mesh=cardMeshes[i];mesh.rotation.set(0,0,0);}updateCardOverlay();renderer.render(scene,camera);}requestAnimationFrame(animate);
 </script>
 </body></html>

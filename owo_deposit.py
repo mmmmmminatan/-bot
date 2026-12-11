@@ -188,6 +188,118 @@ class OwoPanel(discord.ui.View):
     async def withdraw(self, interaction, button):
         await interaction.response.send_modal(AmountModal("withdraw"))
 
+
+class OwoGiveModal(discord.ui.Modal):
+    def __init__(self):
+        super().__init__(title="OWO Web残高を加算")
+        self.target = discord.ui.TextInput(
+            label="加算するユーザー（IDまたはメンション）",
+            placeholder="例：123456789012345678",
+            min_length=5, max_length=30,
+        )
+        self.amount = discord.ui.TextInput(
+            label="加算するOWOスコア",
+            placeholder="例：10000",
+            min_length=1, max_length=15,
+        )
+        self.add_item(self.target)
+        self.add_item(self.amount)
+
+    async def on_submit(self, interaction: discord.Interaction):
+        if interaction.user.id != OWNER_ID:
+            await interaction.response.send_message("オーナー専用です。", ephemeral=True)
+            return
+        raw_target = str(self.target.value).strip()
+        mention = MENTION_RE.fullmatch(raw_target)
+        target_id = int(mention.group(1) if mention else raw_target) if (mention or raw_target.isdigit()) else 0
+        raw_amount = str(self.amount.value).replace(",", "").strip()
+        if not target_id or target_id <= 0:
+            await interaction.response.send_message("ユーザーIDまたはメンションを正しく入力してください。", ephemeral=True)
+            return
+        if not raw_amount.isdigit() or not (1 <= int(raw_amount) <= 2_000_000_000):
+            await interaction.response.send_message("加算額は1〜2,000,000,000の整数で指定してください。", ephemeral=True)
+            return
+        amount = int(raw_amount)
+        ensure_tables()
+        try:
+            with db() as conn:
+                with conn.cursor() as cur:
+                    cur.execute("""
+                        INSERT INTO web_owo_admin_grants (interaction_id, actor_id, user_id, amount)
+                        VALUES (%s,%s,%s,%s)
+                        ON CONFLICT (interaction_id) DO NOTHING
+                        RETURNING interaction_id
+                    """, (str(interaction.id), str(interaction.user.id), str(target_id), amount))
+                    if cur.fetchone() is None:
+                        await interaction.response.send_message("この操作はすでに処理済みです。", ephemeral=True)
+                        return
+                    cur.execute("""
+                        INSERT INTO web_owo_balances (user_id, balance)
+                        VALUES (%s,%s)
+                        ON CONFLICT (user_id) DO UPDATE SET
+                            balance = web_owo_balances.balance + EXCLUDED.balance,
+                            updated_at = NOW()
+                        RETURNING balance
+                    """, (str(target_id), amount))
+                    new_balance = int(cur.fetchone()[0])
+        except Exception:
+            await interaction.response.send_message("DB更新に失敗したため、残高は変更されていません。", ephemeral=True)
+            raise
+
+        await interaction.response.send_message(
+            f"✅ <@{target_id}> に **{amount:,} OWO** を加算しました。\n"
+            f"現在のWeb OWO残高：**{new_balance:,} OWO**",
+            ephemeral=True,
+            allowed_mentions=discord.AllowedMentions.none(),
+        )
+        log_channel = interaction.guild.get_channel(WITHDRAW_LOG_CHANNEL_ID) if interaction.guild else None
+        if log_channel:
+            embed = discord.Embed(title="OWO管理者加算", color=discord.Color.green())
+            embed.add_field(name="対象ユーザー", value=f"<@{target_id}> (\`{target_id}\`)", inline=False)
+            embed.add_field(name="加算量", value=f"{amount:,} OWO", inline=True)
+            embed.add_field(name="加算後残高", value=f"{new_balance:,} OWO", inline=True)
+            embed.add_field(name="実行者", value=interaction.user.mention, inline=False)
+            try:
+                await log_channel.send(embed=embed, allowed_mentions=discord.AllowedMentions.none())
+            except (discord.Forbidden, discord.HTTPException):
+                pass
+
+
+class OwoGivePanel(discord.ui.View):
+    def __init__(self):
+        super().__init__(timeout=None)
+
+    @discord.ui.button(label="OWOを加算", style=discord.ButtonStyle.success, custom_id="webowo:admin_give")
+    async def give(self, interaction: discord.Interaction, button: discord.ui.Button):
+        if interaction.user.id != OWNER_ID:
+            await interaction.response.send_message("このパネルは管理者専用です。", ephemeral=True)
+            return
+        await interaction.response.send_modal(OwoGiveModal())
+
+
+owo_group = app_commands.Group(name="owo", description="OWOスコア管理")
+owo_give_group = app_commands.Group(name="give", description="Web OWOスコアの管理者加算")
+
+
+@owo_give_group.command(name="panel", description="管理者専用OWO加算パネルを設置")
+async def owo_give_panel(interaction: discord.Interaction):
+    if interaction.user.id != OWNER_ID:
+        await interaction.response.send_message("オーナー専用コマンドです。", ephemeral=True)
+        return
+    ensure_tables()
+    embed = discord.Embed(
+        title="OWO GIVE PANEL",
+        description=(
+            "ボタンから対象ユーザーと加算するOWOスコアを指定できます。\\n"
+            "これはWeb専用スコアへの管理者加算で、外部OWO送金は発生しません。"
+        ),
+        color=discord.Color.gold(),
+    )
+    await interaction.response.send_message(embed=embed, view=OwoGivePanel())
+
+
+owo_group.add_command(owo_give_group)
+
 class OwoDeposit(commands.Cog):
     def __init__(self, bot):
         self.bot = bot

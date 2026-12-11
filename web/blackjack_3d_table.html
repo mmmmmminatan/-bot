@@ -241,31 +241,32 @@ const floor=new THREE.Mesh(new THREE.PlaneGeometry(200,200),new THREE.MeshStanda
 let cardMeshes=[],cardMotions=[],cardSerial=0,dealingNow=false;
 const suits=['♠','♥','♦','♣'],ranks=['A','2','3','4','5','6','7','8','9','10','J','Q','K'];
 function cardTexture(rank,suit){
- const c=document.createElement('canvas');c.width=256;c.height=358;
- const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,256,358);
- g.strokeStyle='#b9b9b9';g.lineWidth=3;g.strokeRect(2,2,252,354);
+ const c=document.createElement('canvas');c.width=360;c.height=520;
+ const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,360,520);
+ g.strokeStyle='#b9b9b9';g.lineWidth=5;g.strokeRect(3,3,354,514);
  const red=suit==='♥'||suit==='♦',ink=red?'#d32235':'#111';
  g.fillStyle=ink;g.textBaseline='top';g.textAlign='left';
- const rankSize=rank==='10'?91:120;
- g.font='900 '+rankSize+'px Arial, sans-serif';g.fillText(rank,12,5);
- g.font='900 102px Arial, sans-serif';g.textAlign='right';g.fillText(suit,244,8);
- g.save();g.translate(244,350);g.rotate(Math.PI);g.textAlign='left';g.textBaseline='top';
- g.font='900 '+rankSize+'px Arial, sans-serif';g.fillText(rank,0,0);g.restore();
- g.save();g.translate(12,350);g.rotate(Math.PI);g.textAlign='right';g.textBaseline='top';
- g.font='900 102px Arial, sans-serif';g.fillText(suit,0,0);g.restore();
+ const rankSize=rank==='10'?92:112;
+ g.font='900 '+rankSize+'px Arial, sans-serif';g.fillText(rank,16,10);
+ g.font='900 76px Arial, sans-serif';g.fillText(suit,18,104);
+ g.textAlign='center';g.textBaseline='middle';
+ g.font='900 240px Arial, sans-serif';g.fillText(suit,180,275);
+ g.save();g.translate(344,510);g.rotate(Math.PI);g.textAlign='left';g.textBaseline='top';
+ g.font='900 '+rankSize+'px Arial, sans-serif';g.fillText(rank,0,0);
+ g.font='900 76px Arial, sans-serif';g.fillText(suit,2,94);g.restore();
  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=renderer.capabilities.getMaxAnisotropy();return t;
 }
 function cardBackTexture(){const c=document.createElement('canvas');c.width=256;c.height=358;const g=c.getContext('2d');g.fillStyle='#202020';g.fillRect(0,0,256,358);for(let x=-360;x<360;x+=12){g.strokeStyle=(Math.round((x+360)/12)%2)?'#555':'#202020';g.lineWidth=7;g.beginPath();g.moveTo(x,0);g.lineTo(x+358,358);g.stroke();}g.strokeStyle='#ddd';g.lineWidth=9;g.strokeRect(5,5,246,348);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;}
 function makeCard(rank,suit,targetX,targetZ,back=false){
  const material=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.38,metalness:0});
- const mesh=new THREE.Mesh(new THREE.BoxGeometry(.44,.018,.66),material);
+ const mesh=new THREE.Mesh(new THREE.BoxGeometry(.62,.022,.90),material);
  mesh.castShadow=true;mesh.receiveShadow=true;
  const to={x:targetX,y:.035,z:targetZ};
  // Cards appear directly on the felt: no throwing/flying animation.
  mesh.position.set(to.x,to.y,to.z);scene.add(mesh);
- const face=new THREE.Mesh(new THREE.PlaneGeometry(.425,.645),new THREE.MeshStandardMaterial({map:cardTexture(rank,suit),roughness:.56,side:THREE.DoubleSide}));
+ const face=new THREE.Mesh(new THREE.PlaneGeometry(.60,.88),new THREE.MeshStandardMaterial({map:cardTexture(rank,suit),roughness:.56,side:THREE.DoubleSide}));
  face.rotation.x=-Math.PI/2;face.position.y=.019;face.visible=!back;mesh.add(face);
- const backMesh=new THREE.Mesh(new THREE.PlaneGeometry(.425,.645),new THREE.MeshStandardMaterial({map:cardBackTexture(),roughness:.5,side:THREE.DoubleSide}));
+ const backMesh=new THREE.Mesh(new THREE.PlaneGeometry(.60,.88),new THREE.MeshStandardMaterial({map:cardBackTexture(),roughness:.5,side:THREE.DoubleSide}));
  backMesh.rotation.x=Math.PI/2;backMesh.position.y=-.019;backMesh.visible=!!back;mesh.add(backMesh);
  mesh.userData.face=face;mesh.userData.back=backMesh;
  cardMeshes.push(mesh);
@@ -311,10 +312,10 @@ async function deal(){
  cardMeshes.forEach(m=>scene.remove(m));cardMeshes=[];cardMotions=[];cardSerial=0;
  const deck=[...ranks.flatMap(r=>suits.map(s=>[r,s]))];
  const sequence=[
-  {hand:'player',x:-.30,z:1.35,back:false},
-  {hand:'dealer',x:-.30,z:-3.45,back:false},
-  {hand:'player',x:.30,z:1.35,back:false},
-  {hand:'dealer',x:.30,z:-3.45,back:true}
+  {hand:'player',x:-.39,z:.05,back:false},
+  {hand:'dealer',x:-.39,z:-3.35,back:false},
+  {hand:'player',x:.39,z:.05,back:false},
+  {hand:'dealer',x:.39,z:-3.35,back:true}
  ];
  showStatus('カードを配っています');
  for(let i=0;i<sequence.length;i++){

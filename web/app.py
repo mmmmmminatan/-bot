@@ -127,7 +127,7 @@ GAME_MAINTENANCE = {
     "highlow": {"label": "ハイ＆ロー", "message": "ハイ＆ローはメンテナンス中です。"},
     "coinflip": {"label": "コインフリップ", "message": "コインフリップはメンテナンス中です。"},
     "treasurehunt": {"label": "トレジャーハント", "message": "トレジャーハントはメンテナンス中です。"},
-    "excavation": {"label": "発掘スロット", "message": "発掘スロットはメンテナンス中です。"},
+    "excavation": {"label": "発掘スロット", "message": "発掘スロットはメンテナンス中です。"},\n    "chicken": {"label": "チキンロード", "message": "チキンロードはメンテナンス中です。"},
 }
 GAME_PAGE_PATHS = {
     "/plinko": "plinko", "/plinko.html": "plinko",
@@ -139,7 +139,7 @@ GAME_PAGE_PATHS = {
     "/highlow": "highlow", "/highlow.html": "highlow",
     "/coinflip": "coinflip", "/coinflip.html": "coinflip",
     "/th": "treasurehunt", "/th.html": "treasurehunt",
-    "/excavation": "excavation", "/excavation.html": "excavation",
+    "/excavation": "excavation", "/excavation.html": "excavation",\n    "/chicken": "chicken", "/chicken.html": "chicken",
 }
 GAME_API_PREFIXES = {
     "/api/plinko/": "plinko", "/api/roulette/": "roulette",
@@ -147,7 +147,7 @@ GAME_API_PREFIXES = {
     "/api/blackjack/": "blackjack", "/api/bj/": "blackjack",
     "/api/highlow/": "highlow", "/api/coinflip/": "coinflip",
     "/api/th/": "treasurehunt", "/api/treasurehunt/": "treasurehunt",
-    "/api/excavation/": "excavation",
+    "/api/excavation/": "excavation", "/api/chicken/": "chicken",
 }
 
 
@@ -382,7 +382,7 @@ def home():
     return send_from_directory(BASE_DIR, "index.html")
 
 
-@app.get("/videoslot")
+@app.get("/chicken")\n@app.get("/chicken.html")\ndef chicken_page():\n    return send_from_directory(BASE_DIR, "chicken.html")\n\n\n@app.get("/videoslot")
 @app.get("/videoslot.html")
 def videoslot_page():
     return send_from_directory(BASE_DIR, "videoslot.html")
@@ -2458,3 +2458,98 @@ def logout():
 
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=int(os.environ.get("PORT", "10000")))
+
+# ==================================================
+# CHICKEN ROAD — virtual score game
+# ==================================================
+def chicken_ensure_tables(cursor):
+    cursor.execute("""CREATE TABLE IF NOT EXISTS web_chicken_rounds (
+        round_id BIGSERIAL PRIMARY KEY,user_id TEXT NOT NULL,bet BIGINT NOT NULL,
+        steps INTEGER NOT NULL DEFAULT 0,state JSONB NOT NULL DEFAULT '{}'::jsonb,
+        finished BOOLEAN NOT NULL DEFAULT FALSE,created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )""")
+    cursor.execute("CREATE INDEX IF NOT EXISTS web_chicken_active_idx ON web_chicken_rounds(user_id) WHERE finished=FALSE")
+
+def chicken_current_balance(cursor, user_id):
+    cursor.execute("INSERT INTO bot_json_data(data_key,payload) VALUES(%s,'{}'::jsonb) ON CONFLICT(data_key) DO NOTHING",(BALANCE_DATA_KEY,))
+    cursor.execute("SELECT COALESCE((payload ->> %s)::bigint,0) FROM bot_json_data WHERE data_key=%s FOR UPDATE",(str(user_id),BALANCE_DATA_KEY))
+    return int(cursor.fetchone()[0] or 0)
+
+@app.get("/api/chicken/state")
+def api_chicken_state():
+    user_id=th_require_user()
+    if not user_id: return jsonify({"error":"login_required"}),401
+    try:
+        with psycopg2.connect(DATABASE_URL,connect_timeout=8) as connection:
+            with connection.cursor() as cursor:
+                chicken_ensure_tables(cursor); balance=chicken_current_balance(cursor,user_id)
+        return jsonify({"balance":balance})
+    except Exception:
+        app.logger.exception("Chicken state failed"); return jsonify({"error":"state_unavailable"}),503
+
+@app.post("/api/chicken/start")
+def api_chicken_start():
+    user_id=th_require_user()
+    if not user_id: return jsonify({"error":"login_required"}),401
+    data=request.get_json(silent=True) or {}
+    try: bet=int(data.get("bet"))
+    except (TypeError,ValueError): return jsonify({"error":"invalid_bet","message":"BETを確認してね。"}),400
+    if bet<1 or bet>1000000: return jsonify({"error":"invalid_bet","message":"BETは1〜1,000,000で指定してね。"}),400
+    try:
+        with psycopg2.connect(DATABASE_URL,connect_timeout=8) as connection:
+            with connection.cursor() as cursor:
+                chicken_ensure_tables(cursor); balance=chicken_current_balance(cursor,user_id)
+                cursor.execute("SELECT round_id FROM web_chicken_rounds WHERE user_id=%s AND finished=FALSE FOR UPDATE",(user_id,))
+                if cursor.fetchone(): connection.rollback(); return jsonify({"error":"active_round","message":"進行中のゲームを先に終了してね。"}),409
+                if balance<bet: connection.rollback(); return jsonify({"error":"insufficient_balance","message":"残高が足りないよ。"}),400
+                cursor.execute("UPDATE bot_json_data SET payload=jsonb_set(payload,ARRAY[%s],to_jsonb(%s::bigint),TRUE) WHERE data_key=%s",(user_id,balance-bet,BALANCE_DATA_KEY))
+                cursor.execute("INSERT INTO web_chicken_rounds(user_id,bet) VALUES(%s,%s) RETURNING round_id",(user_id,bet))
+                rid=int(cursor.fetchone()[0])
+            connection.commit()
+        return jsonify({"ok":True,"round_id":rid,"balance":balance-bet})
+    except Exception:
+        app.logger.exception("Chicken start failed"); return jsonify({"error":"start_failed"}),503
+
+@app.post("/api/chicken/step")
+def api_chicken_step():
+    import random
+    user_id=th_require_user()
+    if not user_id: return jsonify({"error":"login_required"}),401
+    try:
+        with psycopg2.connect(DATABASE_URL,connect_timeout=8) as connection:
+            with connection.cursor() as cursor:
+                chicken_ensure_tables(cursor); balance=chicken_current_balance(cursor,user_id)
+                cursor.execute("SELECT round_id,bet,steps FROM web_chicken_rounds WHERE user_id=%s AND finished=FALSE ORDER BY round_id DESC LIMIT 1 FOR UPDATE",(user_id,))
+                row=cursor.fetchone()
+                if not row: connection.rollback(); return jsonify({"error":"no_round","message":"先にBETしてスタートしてね。"}),409
+                rid,bet,steps=int(row[0]),int(row[1]),int(row[2]); steps+=1
+                crashed=random.random() < min(.10 + (steps-1)*.055,.72)
+                if crashed:
+                    cursor.execute("UPDATE web_chicken_rounds SET steps=%s,finished=TRUE WHERE round_id=%s",(steps,rid))
+                else:
+                    cursor.execute("UPDATE web_chicken_rounds SET steps=%s WHERE round_id=%s",(steps,rid))
+            connection.commit()
+        return jsonify({"ok":True,"balance":balance,"steps":steps,"multiplier":round(1+steps*.22,2),"crashed":crashed})
+    except Exception:
+        app.logger.exception("Chicken step failed"); return jsonify({"error":"step_failed"}),503
+
+@app.post("/api/chicken/cashout")
+def api_chicken_cashout():
+    user_id=th_require_user()
+    if not user_id: return jsonify({"error":"login_required"}),401
+    try:
+        with psycopg2.connect(DATABASE_URL,connect_timeout=8) as connection:
+            with connection.cursor() as cursor:
+                chicken_ensure_tables(cursor); balance=chicken_current_balance(cursor,user_id)
+                cursor.execute("SELECT round_id,bet,steps FROM web_chicken_rounds WHERE user_id=%s AND finished=FALSE ORDER BY round_id DESC LIMIT 1 FOR UPDATE",(user_id,))
+                row=cursor.fetchone()
+                if not row: connection.rollback(); return jsonify({"error":"no_round","message":"キャッシュアウトできるゲームがないよ。"}),409
+                rid,bet,steps=int(row[0]),int(row[1]),int(row[2])
+                payout=int(bet*(1+steps*.22))
+                cursor.execute("UPDATE bot_json_data SET payload=jsonb_set(payload,ARRAY[%s],to_jsonb(%s::bigint),TRUE) WHERE data_key=%s",(user_id,balance+payout,BALANCE_DATA_KEY))
+                cursor.execute("UPDATE web_chicken_rounds SET finished=TRUE WHERE round_id=%s",(rid,))
+                record_web_game_activity(cursor,session.get("user") or {}, "CHICKEN ROAD","MTC",bet,payout,payout-bet)
+            connection.commit()
+        return jsonify({"ok":True,"balance":balance+payout,"payout":payout})
+    except Exception:
+        app.logger.exception("Chicken cashout failed"); return jsonify({"error":"cashout_failed"}),503

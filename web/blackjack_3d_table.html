@@ -42,8 +42,8 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;padding:10px 0 16px}
 .chip-current{position:relative;z-index:3;width:clamp(62px,17vw,78px);border-width:7px;margin-left:clamp(-18px,-4vw,-14px);margin-right:clamp(-18px,-4vw,-14px);cursor:pointer;box-shadow:inset 0 0 0 1px #ffffff65,0 5px 14px #000b}
 .chip-current:after{content:none}
 .chip-choice-panel{position:absolute;left:50%;bottom:calc(4% + 88px);transform:translateX(-50%);z-index:9;width:min(92%,360px);padding:14px;border:1px solid #d9ad5e99;border-radius:20px;background:#101820f5;box-shadow:0 12px 32px #000c;display:none}
-.bet-controls{position:absolute;left:50%;bottom:calc(4% + 170px);transform:translateX(-50%);z-index:8;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;width:max-content;max-width:92%}
-.deal-now{width:clamp(210px,54vw,320px);height:48px;padding:0 24px;border:1px solid #85858b;border-radius:999px;background:linear-gradient(180deg,#77777d,#4c4c53);color:#f5f5f6;font-size:14px;font-weight:1000;letter-spacing:.14em;box-shadow:0 4px 14px #0008,inset 0 1px 0 #ffffff30;cursor:pointer}
+.bet-controls{position:absolute;left:50%;bottom:calc(4% + 170px);transform:translateX(-50%);z-index:8;display:flex;align-items:center;justify-content:center;width:max-content;max-width:92%}
+.deal-now{position:absolute;left:50%;bottom:calc(4% + 155px);transform:translateX(-50%);z-index:8;width:clamp(70px,18vw,107px);height:26px;padding:0 5px;border:1px solid #85858b;border-radius:999px;background:linear-gradient(180deg,#77777d,#4c4c53);color:#f5f5f6;font-size:9px;font-weight:1000;letter-spacing:.08em;white-space:nowrap;box-shadow:0 3px 9px #0008,inset 0 1px 0 #ffffff30;cursor:pointer}
 .deal-now:disabled{opacity:.78;filter:none;cursor:not-allowed}
 .bet-countdown{--progress:100;--timer-hue:120;position:relative;width:120px;height:120px;flex:none;border-radius:50%;display:grid;place-items:center;background:conic-gradient(hsl(var(--timer-hue) 88% 48%) calc(var(--progress)*1%),#ffffff26 0);box-shadow:0 4px 16px #0009,0 0 0 3px #ffffff16}
 .bet-countdown:before{content:"";position:absolute;inset:9px;border-radius:50%;background:#17221d;border:2px solid #ffffff35}
@@ -80,8 +80,8 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;padding:10px 0 16px}
 <div id="status" class="status"></div>
 <div class="bet-controls" id="betControls">
  <div class="bet-countdown waiting" id="betCountdown" aria-label="Bet timer"><span id="betSeconds">10</span></div>
- <button class="deal-now" id="dealNow" type="button" disabled>DEAL NOW</button>
 </div>
+<button class="deal-now" id="dealNow" type="button" disabled>DEAL NOW</button>
 <div class="chip-picker" aria-label="Selected chip">
 <div class="chip chip-neighbor c10k" id="chipPrev" aria-hidden="true">10k</div>
 <button class="chip chip-current c5" id="chipCurrent" type="button" aria-label="Open chip selection" aria-expanded="false">5</button>

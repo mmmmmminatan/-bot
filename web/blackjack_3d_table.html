@@ -46,6 +46,8 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;padding:10px 0 16px}
 #cardOverlay .card-back-pattern:after{content:"MR";position:absolute;inset:0;display:grid;place-items:center;color:#e6d49b;font-weight:900;font-size:18px;letter-spacing:.08em;text-shadow:0 1px 2px #001}
 .legacy-card.dealing{animation:legacyDeal .72s ease-out both}
 @keyframes legacyDeal{from{opacity:0}to{opacity:1}}
+#cardOverlay .card.flip-reveal{transform-origin:center center;backface-visibility:hidden}
+#cardOverlay .legacy-card.revealing{z-index:12!important}
 .bet-spots{position:absolute;left:0;right:0;top:67%;display:flex;justify-content:center;gap:0;align-items:center;z-index:6;pointer-events:auto;scale:.75}
 .seat-spots{position:absolute;left:5%;right:5%;top:calc(49.5% + clamp(20px,5.5vw,32px));display:grid;grid-template-columns:repeat(7,minmax(0,1fr));align-items:center;justify-items:center;column-gap:clamp(3px,1.2vw,10px);row-gap:0;z-index:4;pointer-events:none}
 .seat-spot{position:relative;width:clamp(36px,9vw,60px);aspect-ratio:1;border-radius:50%;background:rgba(255,255,255,.48);border:1px solid rgba(255,255,255,.34);box-shadow:inset 0 1px 5px #ffffff45,0 2px 7px #0018;display:grid;place-items:center;cursor:pointer;touch-action:manipulation;overflow:visible;backdrop-filter:blur(1px)}
@@ -501,12 +503,12 @@ async function deal(){
  // Player cards stay above the center seat; dealer cards land over the MR logo.
  const positions=[
   // Player pair: shift the whole hand left while keeping the cards slightly overlapped.
-  {role:'player',x:-.70,z:-2.62},
+  {role:'player',x:-.70,z:-2.27},
   // Shift only the dealt cards slightly left; keep the dealer figure and shoe fixed.
-  {role:'dealer',x:-.85,z:-6.18,faceDown:false},
+  {role:'dealer',x:-.85,z:-5.83,faceDown:false},
   // Second player card sits slightly farther up-table and to the right, overlapping the first diagonally.
-  {role:'player',x:-.35,z:-3.18},
-  {role:'dealer',x:-.35,z:-6.18,faceDown:true}
+  {role:'player',x:-.35,z:-2.83},
+  {role:'dealer',x:-.35,z:-5.83,faceDown:true}
  ];
  showStatus('ディーラーがシューから配っています');
  for(const item of positions){
@@ -601,15 +603,30 @@ async function playDealerTurn(){
   const hiddenIndex=dealerHand.findIndex(card=>card.hidden);
   if(hiddenIndex>=0){
    const card=dealerHand[hiddenIndex],anchor=dealerCardAnchors[hiddenIndex];
-   card.hidden=false;
-   if(anchor?.userData.domCard){
-    const red=card.suit==='♥'||card.suit==='♦';
-    anchor.userData.domCard.innerHTML='<div class="card'+(red?' red':'')+'"><span class="rank">'+card.rank+'</span><span class="suit">'+card.suit+'</span><span class="suit-bottom">'+card.suit+'</span><span class="rank-bottom">'+card.rank+'</span></div>';
-    anchor.userData.faceDown=false;
-   }
-   renderDealerMini();
+   const cardEl=anchor?.userData.domCard?.querySelector('.card');
    showStatus('ディーラーの2枚目を公開');
-   await new Promise(resolve=>setTimeout(resolve,850));
+   if(cardEl){
+    cardEl.classList.add('flip-reveal');
+    const flipOut=cardEl.animate(
+     [{transform:'scaleX(1)'},{transform:'scaleX(.04)'}],
+     {duration:300,easing:'ease-in',fill:'forwards'}
+    );
+    await flipOut.finished.catch(()=>{});
+    const red=card.suit==='♥'||card.suit==='♦';
+    anchor.userData.domCard.innerHTML='<div class="card flip-reveal'+(red?' red':'')+'"><span class="rank">'+card.rank+'</span><span class="suit">'+card.suit+'</span><span class="suit-bottom">'+card.suit+'</span><span class="rank-bottom">'+card.rank+'</span></div>';
+    anchor.userData.domCard.classList.add('revealing');
+    const face=anchor.userData.domCard.querySelector('.card');
+    face.animate(
+     [{transform:'scaleX(.04)'},{transform:'scaleX(1)'}],
+     {duration:360,easing:'cubic-bezier(.2,.8,.2,1)',fill:'forwards'}
+    );
+    anchor.userData.faceDown=false;
+    card.hidden=false;
+    await new Promise(resolve=>setTimeout(resolve,380));
+    anchor.userData.domCard.classList.remove('revealing');
+   }else{card.hidden=false;}
+   renderDealerMini();
+   await new Promise(resolve=>setTimeout(resolve,300));
   }
   let total=Number(blackjackHandText(dealerHand.map(card=>card.rank)).split('/')[0]);
   while(total<17){
@@ -617,7 +634,7 @@ async function playDealerTurn(){
    const [rank,suit]=drawFromShoe();
    const index=dealerCardAnchors.length;
    const x=-.35+index*.48;
-   const z=-6.18-(index>2?(index-2)*.12:0);
+   const z=-5.83-(index>2?(index-2)*.12:0);
    triggerDealerDeal();
    await new Promise(resolve=>setTimeout(resolve,280));
    const anchor=makeCard(rank,suit,x,z,false);
@@ -676,7 +693,7 @@ async function runPlayerAction(button){
  const action=button.id;
  try{
   // Apply the action on the first tap; the UI collapse runs independently.
-  selectPlayerAction(button);
+  if(action!=='actionHit')selectPlayerAction(button);
   if(action==='actionStand'){endPlayerTurn('STAND');await playDealerTurn();return;}
   if(action==='actionSplit'){showStatus('SPLIT');endPlayerTurn('SPLIT');return;}
   if(action==='actionDouble'){
@@ -699,8 +716,23 @@ async function runPlayerAction(button){
   }
   if(action==='actionHit'){
    doubleUsedThisHand=true;const doubleButton=document.querySelector('#actionDouble');if(doubleButton)doubleButton.disabled=true;
+   // Hit is repeatable: keep the action panel open and wait for another Hit or Stand.
    await draw();
-   if(!playerTurnFinished&&blackjackHandText(playerHand)==='21')endPlayerTurn('21');
+   if(!playerTurnFinished){
+    if(blackjackHandText(playerHand)==='21')endPlayerTurn('21');
+    else{
+     playerActions.classList.remove('choice-made');
+     playerActions.querySelectorAll('.player-action').forEach(el=>{
+      el.classList.remove('chosen');el.getAnimations().forEach(a=>a.cancel());
+      el.style.opacity='';el.style.visibility='';el.style.pointerEvents='';el.style.transform='';el.style.zIndex='';
+     });
+     playerActions.classList.add('visible');
+     actionStartedAt=performance.now();
+     if(actionTimerId)clearInterval(actionTimerId);
+     const tick=()=>{const left=Math.max(0,actionDuration-(performance.now()-actionStartedAt)/1000);actionTimerFill.style.transform='scaleX('+left/actionDuration+')';actionTimerSeconds.textContent=String(Math.ceil(left));const hue=Math.round(120*left/actionDuration);actionTimerFill.style.backgroundColor='hsl('+hue+',90%,48%)';actionTimerSeconds.style.borderColor='hsl('+hue+',90%,48%)';if(left<=0)endPlayerTurn('TIME');};
+     tick();actionTimerId=setInterval(tick,60);
+    }
+   }
   }
  }catch(error){console.error('Blackjack action failed:',error);showStatus('操作に失敗しました');}
  finally{actionInputLocked=false;}
@@ -738,7 +770,7 @@ async function draw(){
  const [r,s]=drawFromShoe();
  playerHand.push(r);renderPlayerHandTotal();
  const previous=playerCardAnchors[playerCardAnchors.length-1];
- const previousTarget=previous?.userData.physics?.target||new THREE.Vector3(-.35,.018,-3.18);
+ const previousTarget=previous?.userData.physics?.target||new THREE.Vector3(-.35,.018,-2.83);
  // Each hit card is offset diagonally to the upper-right of the previous card,
  // so the previous card's upper-right corner meets the new card's lower-left corner.
  const x=previousTarget.x+.25,z=previousTarget.z-.20;cardSerial++;

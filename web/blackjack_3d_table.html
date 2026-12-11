@@ -42,14 +42,14 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;padding:10px 0 16px}
 .chip-current{position:relative;z-index:3;width:clamp(62px,17vw,78px);border-width:7px;margin-left:clamp(-18px,-4vw,-14px);margin-right:clamp(-18px,-4vw,-14px);cursor:pointer;box-shadow:inset 0 0 0 1px #ffffff65,0 5px 14px #000b}
 .chip-current:after{content:none}
 .chip-choice-panel{position:absolute;left:50%;bottom:calc(4% + 88px);transform:translateX(-50%);z-index:9;width:min(92%,360px);padding:14px;border:1px solid #d9ad5e99;border-radius:20px;background:#101820f5;box-shadow:0 12px 32px #000c;display:none}
-.bet-controls{position:absolute;left:50%;bottom:calc(4% + 72px);transform:translateX(-50%);z-index:8;display:flex;align-items:center;justify-content:center;gap:12px;width:max-content;max-width:92%}
-.deal-now{min-width:148px;height:44px;padding:0 20px;border:1px solid #ffe39a;border-radius:999px;background:linear-gradient(180deg,#f2d17d,#b9822d);color:#17120a;font-size:13px;font-weight:1000;letter-spacing:.12em;box-shadow:0 4px 14px #0009,inset 0 1px 0 #fff9;cursor:pointer}
-.deal-now:disabled{opacity:.42;filter:grayscale(.7);cursor:not-allowed}
-.bet-countdown{--progress:100;position:relative;width:48px;height:48px;flex:none;border-radius:50%;display:grid;place-items:center;background:conic-gradient(#f2d17d calc(var(--progress)*1%),#ffffff26 0);box-shadow:0 3px 12px #0008}
-.bet-countdown:before{content:"";position:absolute;inset:4px;border-radius:50%;background:#17221d;border:1px solid #f2d17d66}
-.bet-countdown span{position:relative;z-index:1;color:#fff2c8;font-size:16px;font-weight:950;font-variant-numeric:tabular-nums}
-.bet-countdown.waiting{opacity:.35}
-.bet-controls.done .deal-now{background:linear-gradient(180deg,#777,#454545);color:#eee}
+.bet-controls{position:absolute;left:50%;bottom:calc(4% + 170px);transform:translateX(-50%);z-index:8;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;width:max-content;max-width:92%}
+.deal-now{width:clamp(210px,54vw,320px);height:48px;padding:0 24px;border:1px solid #85858b;border-radius:999px;background:linear-gradient(180deg,#77777d,#4c4c53);color:#f5f5f6;font-size:14px;font-weight:1000;letter-spacing:.14em;box-shadow:0 4px 14px #0008,inset 0 1px 0 #ffffff30;cursor:pointer}
+.deal-now:disabled{opacity:.78;filter:none;cursor:not-allowed}
+.bet-countdown{--progress:100;--timer-hue:120;position:relative;width:120px;height:120px;flex:none;border-radius:50%;display:grid;place-items:center;background:conic-gradient(hsl(var(--timer-hue) 88% 48%) calc(var(--progress)*1%),#ffffff26 0);box-shadow:0 4px 16px #0009,0 0 0 3px #ffffff16}
+.bet-countdown:before{content:"";position:absolute;inset:9px;border-radius:50%;background:#17221d;border:2px solid #ffffff35}
+.bet-countdown span{position:relative;z-index:1;color:#fff2c8;font-size:34px;font-weight:950;font-variant-numeric:tabular-nums}
+.bet-countdown.waiting{opacity:.4}
+.bet-controls.done .deal-now{background:linear-gradient(180deg,#77777d,#4c4c53);color:#eee}
 
 .chip-choice-panel.open{display:block}
 .chip-choice-title{text-align:center;color:#f4d58c;font-size:11px;font-weight:900;letter-spacing:.12em;margin-bottom:12px}
@@ -225,7 +225,9 @@ function startBetCountdown(){
   const elapsed=(performance.now()-startedAt)/1000;
   betTimeLeft=Math.max(0,10-elapsed);
   betSeconds.textContent=String(Math.ceil(betTimeLeft));
-  betCountdown.style.setProperty('--progress',String((betTimeLeft/10)*100));
+  const progress=(betTimeLeft/10)*100;
+  betCountdown.style.setProperty('--progress',String(progress));
+  betCountdown.style.setProperty('--timer-hue',String(Math.round(120*(progress/100))));
   if(betTimeLeft<=0){clearInterval(betTimerId);betTimerId=null;deal();}
  };
  tick();betTimerId=setInterval(tick,80);

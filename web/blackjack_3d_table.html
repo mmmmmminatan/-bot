@@ -417,9 +417,9 @@ async function deal(){
   // Shift the player's pair slightly right and closer together for a diagonal overlap.
   {role:'player',x:-.10,z:-2.62},
   // Move only the dealer cards right; the dealer character stays fixed.
-  {role:'dealer',x:-.78,z:-4.62,faceDown:false},
+  {role:'dealer',x:.78,z:-5.05,faceDown:false},
   {role:'player',x:.38,z:-2.12},
-  {role:'dealer',x:-.28,z:-4.62,faceDown:true}
+  {role:'dealer',x:1.28,z:-5.05,faceDown:true}
  ];
  showStatus('ディーラーがシューから配っています');
  for(const item of positions){

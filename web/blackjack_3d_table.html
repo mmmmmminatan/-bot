@@ -26,12 +26,13 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;padding:10px 0 16px}
 .spot.side{width:85.8px;height:99px;aspect-ratio:auto;flex:none;position:relative;border:0;border-radius:0;background:transparent;display:grid;place-items:center;overflow:visible;color:#fff;box-shadow:none;z-index:1;clip-path:none}
 .spot.side::before{content:"";position:absolute;inset:0;background:#2c3038;clip-path:path("M 55.77 94.5 A 90.2 73.8 0 0 1 55.77 4.5 L 85.8 19.8 A 59.4 48.6 0 0 0 85.8 79.2 Z");z-index:0;pointer-events:none}
 .spot.side:first-child{transform:none}
-.spot.side:last-child{transform:scaleX(-1)}
+.spot.side:last-child::before{transform:scaleX(-1)}
+.spot.side:last-child{transform:none}
 .spot.side .spot-label{writing-mode:vertical-rl;font-size:15px;letter-spacing:.06em;z-index:2}
 .spot.side:first-child .spot-label{transform:none}
-.spot.side:last-child .spot-label{transform:scaleX(-1)}
+.spot.side:last-child .spot-label{transform:none}
 .spot.side.has-chips .spot-label{opacity:1;z-index:1;transform:translateY(-25%)}
-.spot.side:last-child.has-chips .spot-label{transform:scaleX(-1) translateY(-25%)}
+.spot.side:last-child.has-chips .spot-label{transform:translateY(-25%)}
 .spot.side .spot-chips{inset:0;z-index:2}
 .spot.side:last-child .spot-chips{transform:none}
 .chip-picker{position:absolute;left:0;right:0;bottom:4%;transform:none;z-index:6;display:flex;align-items:center;justify-content:center;gap:0;width:100%;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;scale:.75}

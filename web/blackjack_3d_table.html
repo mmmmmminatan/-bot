@@ -137,7 +137,7 @@ body.betting-finished .bet-controls,body.betting-finished .deal-now,body.betting
 
 /* Player decision panel: four compact actions, with no seat/header strip. */
 #playerActions{pointer-events:auto!important;z-index:10000!important;touch-action:manipulation!important}#playerActions .player-action{pointer-events:auto!important;touch-action:manipulation!important;position:relative;z-index:10001!important}
-.player-actions{position:absolute;left:50%;top:76%;pointer-events:auto;touch-action:manipulation;transform:translate(-50%,-50%);z-index:999;width:min(92%,520px);padding:12px 12px 25px;border:1px solid #777a80;border-radius:20px;background:linear-gradient(180deg,#34363bfa,#202226fa);box-shadow:0 10px 28px #0009;display:none;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;overflow:visible}
+.player-actions{position:absolute;left:50%;top:78%;pointer-events:auto;touch-action:manipulation;transform:translate(-50%,-50%);z-index:999;width:min(92%,520px);padding:12px 12px 25px;border:1px solid #777a80;border-radius:20px;background:linear-gradient(180deg,#34363bfa,#202226fa);box-shadow:0 10px 28px #0009;display:none;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;overflow:visible}
 .player-actions.visible{display:grid}
 .player-action{position:relative;z-index:2;pointer-events:auto;touch-action:manipulation;-webkit-tap-highlight-color:transparent;min-width:0;height:76px;border:2px solid #ffffff35;border-radius:13px;color:#fff;font-weight:950;font-size:clamp(12px,3.5vw,17px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;box-shadow:inset 0 1px 0 #ffffff35,0 3px 8px #0008;transition:opacity .28s ease,transform .32s ease,width .32s ease}
 .player-action .action-symbol{font-size:clamp(27px,7vw,39px);line-height:1;font-weight:900}
@@ -154,7 +154,7 @@ body.betting-finished .bet-controls,body.betting-finished .deal-now,body.betting
 .action-timer{position:absolute;left:12px;right:12px;bottom:8px;height:8px;border-radius:99px;background:#ffffff25;overflow:visible;box-shadow:inset 0 1px 3px #0008}
 .action-timer-fill{position:absolute;left:0;right:0;top:0;height:100%;width:100%;border-radius:inherit;background:#18d65b;transform-origin:center center;transform:scaleX(1);transition:transform .08s linear,background-color .12s linear}
 .action-timer-seconds{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:3;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:#171b1d;border:3px solid #18d65b;color:#fff;font-size:13px;font-weight:950;line-height:1;text-shadow:0 1px 3px #000;box-shadow:0 2px 7px #000a;pointer-events:none}
-@media(max-width:420px){.player-actions{top:76%;padding:9px 9px 21px;gap:6px}.player-action{height:66px;border-radius:11px}.player-actions.choice-made{width:min(68%,300px)}.player-actions.choice-made .player-action.chosen{height:62px}}
+@media(max-width:420px){.player-actions{top:78%;padding:9px 9px 21px;gap:6px}.player-action{height:66px;border-radius:11px}.player-actions.choice-made{width:min(68%,300px)}.player-actions.choice-made .player-action.chosen{height:62px}}
 </style>
 </head>
 <body>

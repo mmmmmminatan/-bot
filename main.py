@@ -9209,7 +9209,7 @@ def web_blackjack_page():
 
 @app.route("/blackjack/3d")
 def web_blackjack_3d_page():
-    return send_from_directory(str(WEB_DIR), "blackjack_3d.html")
+    return send_from_directory(str(WEB_DIR), "blackjack_3d_table.html", max_age=0)
 
 
 @app.route("/poker")

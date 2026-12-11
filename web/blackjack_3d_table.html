@@ -21,12 +21,13 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;padding:10px 0 16px}
 .dealer-label,.player-label{position:absolute;left:0;right:0;text-align:center;color:#f7e5b0;font-size:10px;letter-spacing:.14em;font-weight:800;z-index:2;pointer-events:none;text-shadow:0 2px 5px #001a11}
 .dealer-label{top:33%}.player-label{top:70%}
 .bet-spots{position:absolute;left:0;right:0;top:54%;display:flex;justify-content:center;gap:0;align-items:center;z-index:4;pointer-events:auto;scale:.75}
-.seat-spots{position:absolute;left:2.5%;right:2.5%;top:49%;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));align-items:center;justify-items:center;gap:clamp(3px,1.4vw,10px);z-index:5;pointer-events:auto}
+.seat-spots{position:absolute;left:2.5%;right:2.5%;top:49.5%;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));align-items:center;justify-items:center;gap:clamp(3px,1.4vw,10px);z-index:5;pointer-events:auto}
 .seat-spot{position:relative;width:clamp(25.5px,6.9vw,43.5px);aspect-ratio:1;border-radius:50%;background:rgba(255,255,255,.48);border:1px solid rgba(255,255,255,.34);box-shadow:inset 0 1px 5px #ffffff45,0 2px 7px #0018;display:grid;place-items:center;cursor:pointer;touch-action:manipulation;overflow:visible;backdrop-filter:blur(1px)}
-.seat-spot:nth-child(1),.seat-spot:nth-child(7){transform:translateY(-10px)}
-.seat-spot:nth-child(2),.seat-spot:nth-child(6){transform:translateY(-5px)}
-.seat-spot:nth-child(3),.seat-spot:nth-child(5){transform:translateY(-1px)}
-.seat-spot:nth-child(4){transform:translateY(2px)}
+/* Follow the table's curved ribbon: outer circles higher, center lower. */
+.seat-spot:nth-child(1),.seat-spot:nth-child(7){transform:translateY(-25px)}
+.seat-spot:nth-child(2),.seat-spot:nth-child(6){transform:translateY(-16px)}
+.seat-spot:nth-child(3),.seat-spot:nth-child(5){transform:translateY(-7px)}
+.seat-spot:nth-child(4){transform:translateY(3px)}
 .seat-chip-stack{position:absolute;inset:0;pointer-events:none}
 .seat-spot .placed-chip{position:absolute;top:50%;left:50%;width:58%;height:58%;max-width:none;aspect-ratio:1;border-width:3px;font-size:clamp(6px,1.9vw,9px);animation:chip-arrive .3s ease-out both}
 .seat-spot .placed-chip.seat-chip-1{left:50%;transform:translate(-50%,-50%)}

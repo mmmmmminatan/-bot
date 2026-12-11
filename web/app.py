@@ -388,6 +388,14 @@ def videoslot_page():
     return send_from_directory(BASE_DIR, "videoslot.html")
 
 
+@app.get("/blackjack/3d")
+def blackjack_3d_page():
+    response = send_from_directory(BASE_DIR, "blackjack_3d_table.html")
+    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+    response.headers["Pragma"] = "no-cache"
+    return response
+
+
 @app.get("/blackjack")
 @app.get("/blackjack.html")
 def blackjack_page():

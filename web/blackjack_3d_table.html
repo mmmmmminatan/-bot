@@ -30,7 +30,7 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;padding:10px 0 16px}
 .legacy-card.dealing{animation:legacyDeal .28s ease-out both}
 @keyframes legacyDeal{from{opacity:0;transform:translate(-50%,-50%) scale(.38)}to{opacity:1;transform:translate(-50%,-50%) scale(.48)}}
 .bet-spots{position:absolute;left:0;right:0;top:67%;display:flex;justify-content:center;gap:0;align-items:center;z-index:6;pointer-events:auto;scale:.75}
-.seat-spots{position:absolute;left:8%;right:8%;top:calc(49.5% + clamp(20px,5.5vw,32px));display:grid;grid-template-columns:repeat(7,minmax(0,1fr));align-items:center;justify-items:center;gap:0;z-index:4;pointer-events:auto}
+.seat-spots{position:absolute;left:8%;right:8%;top:calc(49.5% + clamp(20px,5.5vw,32px));display:grid;grid-template-columns:repeat(7,minmax(0,1fr));align-items:center;justify-items:center;gap:0;z-index:4;pointer-events:none}
 .seat-spot{position:relative;width:clamp(36px,9vw,60px);aspect-ratio:1;border-radius:50%;background:rgba(255,255,255,.48);border:1px solid rgba(255,255,255,.34);box-shadow:inset 0 1px 5px #ffffff45,0 2px 7px #0018;display:grid;place-items:center;cursor:pointer;touch-action:manipulation;overflow:visible;backdrop-filter:blur(1px)}
 /* Larger seat markers; side chips may intentionally overflow the circle,
    while the seven-column grid keeps neighboring seats separated. */
@@ -48,7 +48,8 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;padding:10px 0 16px}
 .seat-chip.side.twentyone{right:-8%}
 .seat-chip.c5{--chip-color:#d52d35}.seat-chip.c25{--chip-color:#236bd3}.seat-chip.c100{--chip-color:#15974d}.seat-chip.c500{--chip-color:#7b2cbd}.seat-chip.c1k{--chip-color:#e65b24}.seat-chip.c5k{--chip-color:#252a35}.seat-chip.c10k{--chip-color:#c69a35}
 
-.spot{position:relative;width:clamp(88px,24vw,112px);aspect-ratio:1;border:4px solid #d9a94e;border-radius:50%;display:grid;place-items:center;background:#2c3038;color:#fff;font-size:17px;font-weight:950;letter-spacing:.08em;cursor:pointer;touch-action:manipulation;overflow:visible;box-shadow:0 4px 12px #0009,inset 0 0 0 2px #f8e4aa88;z-index:2}.spot-label{position:relative;z-index:1}.spot.has-chips .spot-label{opacity:0}.spot-chips{position:absolute;inset:0;transform:none;display:block;width:100%;height:100%;pointer-events:none}.placed-chip{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:3;width:78%;max-width:78px;aspect-ratio:1;height:auto;margin:0;border:7px solid transparent;border-radius:50%;background:linear-gradient(var(--chip-color),var(--chip-color)) padding-box,repeating-conic-gradient(from -22.5deg,#fff 0deg 20deg,var(--chip-color) 20deg 45deg) border-box;box-shadow:0 3px 9px #000b,inset 0 0 0 1px #ffffff65;color:#fff;font-size:clamp(15px,4.8vw,22px);font-weight:950;display:grid;place-items:center;white-space:nowrap;animation:chip-arrive .42s cubic-bezier(.18,.85,.25,1.2) both;pointer-events:none}
+.spot{position:relative;width:clamp(88px,24vw,112px);aspect-ratio:1;border:4px solid #d9a94e;border-radius:50%;display:grid;place-items:center;background:#2c3038;color:#fff;font-size:17px;font-weight:950;letter-spacing:.08em;cursor:pointer;touch-action:manipulation;overflow:visible;box-shadow:0 4px 12px #0009,inset 0 0 0 2px #f8e4aa88;z-index:2}.spot-label{position:relative;z-index:1}.spot.has-chips .spot-label{opacity:0}.spot-chips{position:absolute;inset:0;transform:none;display:block;width:100%;height:100%;pointer-events:none}.placed-chip{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:3;width:78%;max-width:78px;aspect-ratio:1;height:auto;margin:0;border:7px solid transparent;border-radius:50%;opacity:1;background:linear-gradient(var(--chip-color),var(--chip-color)) padding-box,repeating-conic-gradient(from -22.5deg,#fff 0deg 20deg,var(--chip-color) 20deg 45deg) border-box;box-shadow:0 3px 9px #000b,inset 0 0 0 1px #ffffff65;color:#fff;font-size:clamp(15px,4.8vw,22px);font-weight:950;display:grid;place-items:center;white-space:nowrap;animation:chip-arrive .42s cubic-bezier(.18,.85,.25,1.2) both;pointer-events:none}
+.placed-chip.c5{--chip-color:#d52d35}.placed-chip.c25{--chip-color:#236bd3}.placed-chip.c100{--chip-color:#15974d}.placed-chip.c500{--chip-color:#7b2cbd}.placed-chip.c1k{--chip-color:#e65b24}.placed-chip.c5k{--chip-color:#252a35}.placed-chip.c10k{--chip-color:#c69a35}
 .spot:not(.side) .placed-chip{width:calc(100% - 14px);height:calc(100% - 14px);max-width:none;aspect-ratio:1;font-size:clamp(16px,5vw,24px);border-width:7px}@keyframes chip-arrive{0%{opacity:0;transform:translate(-50%,calc(-50% + 72px)) scale(.45)}75%{opacity:1;transform:translate(-50%,-50%) scale(1.09)}100%{opacity:1;transform:translate(-50%,-50%) scale(1)}}.placed-chip.bump{animation:chip-bump .22s ease-out}@keyframes chip-bump{0%{transform:translate(-50%,-50%) scale(1)}55%{transform:translate(-50%,-50%) scale(1.13)}100%{transform:translate(-50%,-50%) scale(1)}}.spot.side .placed-chip{width:44.8px;height:44.8px;max-width:44.8px;aspect-ratio:1;border-width:5.6px;font-size:11.2px;top:48.7%;z-index:8}.spot.side:first-child .placed-chip{left:calc(76% - 2vw)}.spot.side:last-child .placed-chip{left:calc(24% + 2vw)}
 .spot.side{width:88.4px;height:99px;aspect-ratio:auto;flex:none;position:relative;border:0;border-radius:0;background:transparent;display:grid;place-items:center;overflow:visible;color:#fff;box-shadow:none;z-index:1;clip-path:none}
 .spot.side::before{content:"";position:absolute;inset:0;background:#2c3038;clip-path:path("M 57.46 94.5 A 93 73.8 0 0 1 57.46 4.5 L 88.4 19.8 A 61.2 48.6 0 0 0 88.4 79.2 Z");z-index:0;pointer-events:none}
@@ -71,7 +72,7 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;padding:10px 0 16px}
 .chip-choice-panel{position:absolute;left:50%;bottom:calc(4% + 88px);transform:translateX(-50%);z-index:9;width:min(92%,360px);padding:14px;border:1px solid #d9ad5e99;border-radius:20px;background:#101820f5;box-shadow:0 12px 32px #000c;display:none}
 .bet-controls{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);z-index:8;display:flex;align-items:center;justify-content:center;width:max-content;max-width:92%;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .18s ease}
 .bet-controls.active{opacity:1;visibility:visible}
-.deal-now{position:absolute;left:50%;top:78%;bottom:auto;transform:translateX(-50%);z-index:8;width:clamp(70px,18vw,107px);height:26px;padding:0 5px;border:1px solid #85858b;border-radius:999px;background:linear-gradient(180deg,#77777d,#4c4c53);color:#f5f5f6;font-size:9px;font-weight:1000;letter-spacing:.08em;white-space:nowrap;box-shadow:0 3px 9px #0008,inset 0 1px 0 #ffffff30;cursor:pointer;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .18s ease}
+.deal-now{position:absolute;left:50%;top:88%;bottom:auto;transform:translateX(-50%);z-index:8;width:clamp(70px,18vw,107px);height:26px;padding:0 5px;border:1px solid #85858b;border-radius:999px;background:linear-gradient(180deg,#77777d,#4c4c53);color:#f5f5f6;font-size:9px;font-weight:1000;letter-spacing:.08em;white-space:nowrap;box-shadow:0 3px 9px #0008,inset 0 1px 0 #ffffff30;cursor:pointer;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .18s ease}
 .deal-now.active{opacity:1;visibility:visible;pointer-events:auto}
 .deal-now:disabled{opacity:.78;filter:none;cursor:not-allowed}
 .bet-countdown{--progress:100;--timer-hue:120;position:relative;width:96px;height:96px;flex:none;border-radius:50%;display:grid;place-items:center;background:conic-gradient(hsl(var(--timer-hue) 88% 48%) calc(var(--progress)*1%),#ffffff26 0);box-shadow:0 4px 16px #0009,0 0 0 3px #ffffff16}
@@ -449,20 +450,14 @@ function addSeatAmount(spot,kind){
  renderSeat(spot);
  startBetCountdown();
 }
-const ownSeat=document.querySelector('.seat-spot[data-seat="'+ownSeatNumber+'"]');
-document.querySelectorAll('.seat-spot').forEach(spot=>{
- const place=()=>addSeatAmount(spot,'main');
- spot.addEventListener('click',place);
- spot.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();place();}});
-});
-// BET, PP and 21+3 controls update the same seat display immediately.
+// White seat circles are visual player positions only; chips cannot be placed there.
+const ownSeat=null;
+// Chips are placed only on the labeled BET / side-bet zones.
 document.querySelectorAll('.spot').forEach(spot=>{
  const place=()=>{
-  const target=ownSeat;
-  if(!target||bettingClosed)return;
-  const kind=spot.dataset.spot==='PP'?'pp':spot.dataset.spot==='21+3'?'twentyone':'main';
-  addSeatAmount(target,kind);
+  if(bettingClosed)return;
   addBetSpotAmount(spot);
+  startBetCountdown();
  };
  spot.addEventListener('click',place);
  spot.addEventListener('keydown',event=>{

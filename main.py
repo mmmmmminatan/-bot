@@ -8256,6 +8256,39 @@ def web_bj_settle(cursor, uid, state, outcome):
     state["result"] = {"outcome": outcome, "payout": payout, "vip_cashback": vip_cashback, "is_vip": is_vip, "net": payout + vip_cashback - state["bet"]}
     web_bj_save(cursor, uid, state)
 
+@app.route("/api/blackjack/wager", methods=["POST"])
+def web_api_blackjack_wager():
+    """Debit a placed 3D Blackjack chip immediately from the shared in-game score."""
+    user = session.get("user")
+    if not isinstance(user, dict) or not user.get("id"):
+        return jsonify({"error":"login_required","message":"Discordログインが必要です。"}), 401
+    csrf = session.get("web_csrf_token")
+    supplied = request.headers.get("X-CSRF-Token", "")
+    if not csrf or not supplied or not secrets.compare_digest(csrf, supplied):
+        return jsonify({"error":"csrf_failed"}), 403
+    payload = request.get_json(silent=True) or {}
+    amount = payload.get("amount")
+    if isinstance(amount, bool) or not isinstance(amount, int) or amount not in (5, 25, 100, 500, 1000, 5000, 10000):
+        return jsonify({"error":"invalid_wager","message":"チップ額が正しくありません。"}), 400
+    uid = str(user["id"])
+    try:
+        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT payload ->> %s FROM bot_json_data WHERE data_key=%s FOR UPDATE",
+                               (uid, str(BALANCES_FILE)))
+                row = cursor.fetchone()
+                balance = int(row[0]) if row and row[0] is not None else 0
+                if balance < amount:
+                    return jsonify({"error":"insufficient_score","message":"残高が足りません。","balance":balance}), 400
+                after = balance - amount
+                cursor.execute("UPDATE bot_json_data SET payload=jsonb_set(payload,ARRAY[%s]::text[],to_jsonb(%s::bigint),true),updated_at=NOW() WHERE data_key=%s",
+                               (uid, after, str(BALANCES_FILE)))
+        return jsonify({"ok":True,"balance":after,"deducted":amount})
+    except Exception:
+        app.logger.exception("3D Blackjack chip wager failed")
+        return jsonify({"error":"wager_unavailable","message":"チップを賭けられませんでした。"}), 503
+
+
 @app.route("/api/blackjack/start", methods=["POST"])
 def web_api_blackjack_start():
     user = session.get("user")

@@ -257,7 +257,7 @@ for(const [x,z,w,d] of [[-4.6,0,.18,13.2],[4.6,0,.18,13.2],[0,-6.55,9.2,.22]]){c
 
 // Rule artwork removed: keep the felt clear behind the BET area.
 
-const dealerGroup=new THREE.Group();dealerGroup.position.set(0,0,-5.55);dealerGroup.scale.setScalar(1.65);scene.add(dealerGroup);
+const dealerGroup=new THREE.Group();dealerGroup.position.set(0,0,-5.55);dealerGroup.scale.setScalar(1.98);scene.add(dealerGroup);
 // Minimal seated dealer: rounded white figure based on the user's reference icon.
 // No chair-box, Suneo parts, or oversized black geometry; the lower body stays behind the table edge.
 const whiteMat=new THREE.MeshStandardMaterial({color:0xf8f8f5,roughness:.72});
@@ -279,6 +279,19 @@ function part(parent,geometry,material,position=[0,0,0],scale=[1,1,1],rotation=[
 const character=new THREE.Group();dealerGroup.add(character);
 const torso=new THREE.Group();torso.position.set(0,.83,0);character.add(torso);
 part(torso,new THREE.CapsuleGeometry(.30,.48,8,18),whiteMat,[0,0,0],[1,.95,.78]);
+// Tuxedo styling based on the supplied dealer reference: dark vest, white shirt,
+// crisp collar, black bow tie, and small vest buttons.
+const tuxMat=new THREE.MeshStandardMaterial({color:0x17191d,roughness:.58,metalness:.08});
+const shirtMat=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.62});
+const bowMat=new THREE.MeshStandardMaterial({color:0x08090b,roughness:.42});
+part(torso,new THREE.SphereGeometry(.305,28,24),tuxMat,[0,-.015,.145],[1,.98,.78]);
+part(torso,new THREE.ConeGeometry(.145,.48,3),shirtMat,[0,-.055,.365],[1,1,.20],[0,0,Math.PI]);
+part(torso,new THREE.ConeGeometry(.105,.16,3),shirtMat,[-.105,.285,.315],[1,1,.22],[0,0,-.28]);
+part(torso,new THREE.ConeGeometry(.105,.16,3),shirtMat,[.105,.285,.315],[1,1,.22],[0,0,.28]);
+part(torso,new THREE.SphereGeometry(.095,18,14),bowMat,[-.085,.30,.385],[1.25,.72,.42]);
+part(torso,new THREE.SphereGeometry(.095,18,14),bowMat,[.085,.30,.385],[1.25,.72,.42]);
+part(torso,new THREE.SphereGeometry(.045,16,12),bowMat,[0,.30,.405],[.9,.9,.6]);
+for(const y of [-.12,-.30])part(torso,new THREE.SphereGeometry(.022,12,10),faceDarkMat,[0,y,.386]);
 
 const headGroup=new THREE.Group();headGroup.position.set(0,1.63,.06);character.add(headGroup);
 part(headGroup,new THREE.SphereGeometry(.34,32,28),whiteMat,[0,0,0],[.92,1.02,.82]);

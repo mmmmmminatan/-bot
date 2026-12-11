@@ -326,11 +326,11 @@ async function deal(){
  if(!bettingClosed&&!finishBetting())return;
  dealingNow=true;
  cardMeshes.forEach(m=>{scene.remove(m);m.userData.domCard?.remove();});cardMeshes=[];cardMotions=[];cardSerial=0;cardOverlay.replaceChildren();
- const deck=[...ranks.flatMap(r=>suits.map(s=>[r,s]))];
+ let deck=[...ranks.flatMap(r=>suits.map(s=>[r,s]))];
  const sequence=[
-  {hand:'player',x:-.39,z:1.35,back:false},
+  {hand:'player',x:-.39,z:-2.15,back:false},
   {hand:'dealer',x:-.39,z:-3.35,back:false},
-  {hand:'player',x:.39,z:1.35,back:false},
+  {hand:'player',x:.39,z:-2.15,back:false},
   {hand:'dealer',x:.39,z:-3.35,back:true}
  ];
  showStatus('カードを配っています');
@@ -348,8 +348,9 @@ async function deal(){
 async function draw(){
  if(dealingNow||bettingClosed)return;
  dealingNow=true;
- const r=ranks[Math.floor(Math.random()*ranks.length)],s=suits[Math.floor(Math.random()*suits.length)];
- const x=Math.min(.48+cardSerial*.18,1.25),z=2.45;cardSerial++;
+ if(!deck.length){showStatus('デッキが残っていません');return;}
+ const idx=Math.floor(Math.random()*deck.length),[r,s]=deck.splice(idx,1);
+ const x=Math.min(.48+cardSerial*.18,1.25),z=-2.15;cardSerial++;
  makeCard(r,s,x,z,false);showStatus('カードを配っています');
  await new Promise(resolve=>setTimeout(resolve,760));dealingNow=false;showStatus('カードを追加しました');
 }

@@ -21,7 +21,7 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;padding:10px 0 16px}
 .dealer-label,.player-label{position:absolute;left:0;right:0;text-align:center;color:#f7e5b0;font-size:10px;letter-spacing:.14em;font-weight:800;z-index:2;pointer-events:none;text-shadow:0 2px 5px #001a11}
 .dealer-label{top:33%}.player-label{top:70%}
 .bet-spots{position:absolute;left:0;right:0;top:54%;display:flex;justify-content:center;gap:0;align-items:center;z-index:4;pointer-events:auto;scale:.75}
-.spot{position:relative;width:clamp(88px,24vw,112px);aspect-ratio:1;border:4px solid #d9a94e;border-radius:50%;display:grid;place-items:center;background:#2c3038;color:#fff;font-size:17px;font-weight:950;letter-spacing:.08em;cursor:pointer;touch-action:manipulation;overflow:visible;box-shadow:0 4px 12px #0009,inset 0 0 0 2px #f8e4aa88;z-index:2}.spot-label{position:relative;z-index:1}.spot.has-chips .spot-label{transform:translateY(-23%)}.spot-chips{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:block;width:0;height:0;pointer-events:none}.placed-chip{position:absolute;left:50%;top:50%;transform:translate(-50%,calc(-50% - var(--stack-index,0)*5px));z-index:var(--stack-index,0);width:clamp(28px,7vw,36px);height:clamp(28px,7vw,36px);margin:0;border:5px solid transparent;border-radius:50%;background:linear-gradient(var(--chip-color),var(--chip-color)) padding-box,repeating-conic-gradient(from -22.5deg,#fff 0deg 20deg,var(--chip-color) 20deg 45deg) border-box;box-shadow:0 2px 6px #000a,inset 0 0 0 1px #ffffff55;color:#fff;font-size:10px;font-weight:950;display:grid;place-items:center}
+.spot{position:relative;width:clamp(88px,24vw,112px);aspect-ratio:1;border:4px solid #d9a94e;border-radius:50%;display:grid;place-items:center;background:#2c3038;color:#fff;font-size:17px;font-weight:950;letter-spacing:.08em;cursor:pointer;touch-action:manipulation;overflow:visible;box-shadow:0 4px 12px #0009,inset 0 0 0 2px #f8e4aa88;z-index:2}.spot-label{position:relative;z-index:1}.spot.has-chips .spot-label{transform:translateY(-23%)}.spot-chips{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:block;width:0;height:0;pointer-events:none}.placed-chip{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:3;width:78%;max-width:78px;aspect-ratio:1;height:auto;margin:0;border:7px solid transparent;border-radius:50%;background:linear-gradient(var(--chip-color),var(--chip-color)) padding-box,repeating-conic-gradient(from -22.5deg,#fff 0deg 20deg,var(--chip-color) 20deg 45deg) border-box;box-shadow:0 3px 9px #000b,inset 0 0 0 1px #ffffff65;color:#fff;font-size:clamp(15px,4.8vw,22px);font-weight:950;display:grid;place-items:center;white-space:nowrap;animation:chip-arrive .42s cubic-bezier(.18,.85,.25,1.2) both;pointer-events:none}@keyframes chip-arrive{0%{opacity:0;transform:translate(-50%,calc(-50% + 72px)) scale(.45)}75%{opacity:1;transform:translate(-50%,-50%) scale(1.09)}100%{opacity:1;transform:translate(-50%,-50%) scale(1)}}.placed-chip.bump{animation:chip-bump .22s ease-out}@keyframes chip-bump{0%{transform:translate(-50%,-50%) scale(1)}55%{transform:translate(-50%,-50%) scale(1.13)}100%{transform:translate(-50%,-50%) scale(1)}}.spot.side .placed-chip{width:31px;max-width:31px;border-width:5px;font-size:11px}
 .spot.side{width:52px;height:110px;aspect-ratio:auto;flex:none;position:relative;border:0;border-radius:0;background:#2c3038;display:grid;place-items:center;overflow:visible;color:#fff;box-shadow:none;z-index:1;clip-path:path("M 33.8 105 A 82 82 0 0 1 33.8 5 L 52 22 A 54 54 0 0 0 52 88 Z")}
 .spot.side::before{content:none}
 .spot.side:first-child{transform:none}
@@ -224,20 +224,43 @@ chipCurrent.addEventListener('click',()=>{const open=!chipPanel.classList.contai
 document.querySelector('#chipChoiceClose').addEventListener('click',closeChipPicker);
 renderChipPicker();
 
-// Tapping a betting area places the currently selected in-game chip there.
-// The side chips are display-only; chip selection is opened only from the center chip.
+// Each betting spot holds one compact chip. Every tap adds the selected
+// denomination to that spot's running total and upgrades its displayed tier.
+const chipDenominations=[5,25,100,500,1000,5000,10000];
+function chipTier(total){
+ if(total>=10000)return 'c10k';
+ if(total>=5000)return 'c5k';
+ if(total>=1000)return 'c1k';
+ if(total>=500)return 'c500';
+ if(total>=100)return 'c100';
+ if(total>=25)return 'c25';
+ return 'c5';
+}
+function formatChipTotal(total){
+ if(total===1000)return '1k';
+ if(total===5000)return '5k';
+ if(total===10000)return '10k';
+ return String(total);
+}
 document.querySelectorAll('.spot').forEach(spot=>{
+ let total=0;
+ let chip=null;
  const place=()=>{
-  const item=chipValues[selectedChipIndex];
+  total+=chipDenominations[selectedChipIndex];
   const stack=spot.querySelector('.spot-chips');
-  const chip=document.createElement('span');
-  chip.className='placed-chip '+item.cls;
-  chip.style.setProperty('--stack-index',String(stack.children.length));
-  chip.textContent=item.label;
-  chip.setAttribute('aria-label',item.label+' chip');
-  stack.appendChild(chip);
+  if(!chip){
+   chip=document.createElement('span');
+   stack.appendChild(chip);
+   chip.className='placed-chip '+chipTier(total);
+  }else{
+   chip.classList.remove('bump');
+   void chip.offsetWidth;
+   chip.classList.add('bump');
+   chip.className='placed-chip '+chipTier(total)+' bump';
+  }
+  chip.textContent=formatChipTotal(total);
+  chip.setAttribute('aria-label',formatChipTotal(total)+' chip');
   spot.classList.add('has-chips');
-  while(stack.children.length>5) stack.removeChild(stack.firstElementChild);
  };
  spot.addEventListener('click',place);
  spot.addEventListener('keydown',event=>{

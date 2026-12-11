@@ -23,16 +23,27 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;padding:10px 0 16px}
 .bet-spots{position:absolute;left:0;right:0;top:54%;display:flex;justify-content:center;gap:12px;align-items:center;z-index:2;pointer-events:none}
 .spot{width:clamp(74px,22vw,112px);aspect-ratio:1;border:2px dashed #f3d77d;border-radius:50%;display:grid;place-items:center;background:#032d21a8;color:#ffe7a6;font-size:10px;font-weight:900;letter-spacing:.12em}
 .spot.side{width:clamp(58px,17vw,82px);border-style:solid;border-color:#d9a94e;border-radius:24px;writing-mode:vertical-rl}
-.chip-tray{position:absolute;left:50%;bottom:4%;transform:translateX(-50%);display:flex;align-items:center;justify-content:center;gap:clamp(3px,1.3vw,8px);width:96%;padding:10px 5px;border:1px solid #ffffff24;border-radius:22px;background:#111820e8;box-shadow:0 8px 22px #0009;z-index:4}
-.chip{width:clamp(30px,8.8vw,46px);aspect-ratio:1;flex:0 1 auto;min-width:0;border-radius:50%;border:3px dashed #f5f5f5a8;box-shadow:inset 0 0 0 2px #ffffff55,0 3px 8px #0009;display:grid;place-items:center;font-weight:900;font-size:clamp(9px,2.5vw,12px);color:#fff}
-.chip:nth-child(1){background:#d52d35}.chip:nth-child(2){background:#236bd3}.chip:nth-child(3){background:#15974d}.chip:nth-child(4){background:#7b2cbd}.chip:nth-child(5){background:#e65b24}.chip:nth-child(6){background:#252a35}.chip:nth-child(7){background:#c69a35;color:#17120a}
+.chip-picker{position:absolute;left:50%;bottom:4%;transform:translateX(-50%);z-index:6;display:flex;align-items:center;justify-content:center;gap:clamp(12px,4vw,24px);width:min(92%,390px);padding:12px 14px;border:1px solid #ffffff24;border-radius:24px;background:#111820ed;box-shadow:0 8px 22px #0009}
+.chip{width:clamp(38px,10vw,50px);aspect-ratio:1;flex:none;border-radius:50%;border:3px dashed #f5f5f5a8;box-shadow:inset 0 0 0 2px #ffffff55,0 3px 8px #0009;display:grid;place-items:center;font-weight:900;font-size:clamp(10px,2.8vw,13px);color:#fff}
+.chip.c5{background:#d52d35}.chip.c25{background:#236bd3}.chip.c100{background:#15974d}.chip.c500{background:#7b2cbd}.chip.c1k{background:#e65b24}.chip.c5k{background:#252a35}.chip.c10k{background:#c69a35;color:#17120a}
+.chip-neighbor{width:clamp(34px,8.5vw,43px);border-width:2px;opacity:.88;cursor:pointer}
+.chip-current{width:clamp(52px,14vw,66px);border-width:4px;cursor:pointer;box-shadow:inset 0 0 0 2px #ffffff75,0 0 0 3px #e6c16e66,0 5px 14px #000b}
+.chip-current:after{content:"▼";position:absolute;transform:translateY(39px);font-size:9px;color:#e6c16e}
+.chip-choice-panel{position:absolute;left:50%;bottom:calc(4% + 88px);transform:translateX(-50%);z-index:9;width:min(92%,360px);padding:14px;border:1px solid #d9ad5e99;border-radius:20px;background:#101820f5;box-shadow:0 12px 32px #000c;display:none}
+.chip-choice-panel.open{display:block}
+.chip-choice-title{text-align:center;color:#f4d58c;font-size:11px;font-weight:900;letter-spacing:.12em;margin-bottom:12px}
+.chip-choice-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px 8px;justify-items:center}
+.chip-choice{border:0;background:transparent;padding:3px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:5px;color:#fff;font-size:10px;font-weight:850}
+.chip-choice .chip{width:clamp(39px,10vw,48px)}
+.chip-choice.active .chip{outline:2px solid #f5d88d;outline-offset:3px}
+.chip-choice-panel .chip-choice-close{display:block;margin:12px auto 0;border:1px solid #e6c16e99;background:#18231f;color:#fff;border-radius:14px;padding:7px 18px;font-size:10px;font-weight:850}
 .camera-hint{display:none!important}
 .scene-controls{position:absolute;left:50%;bottom:calc(4% + 76px);transform:translateX(-50%);z-index:5;display:flex;gap:7px;white-space:nowrap}
 .scene-controls button{border:1px solid #e6c16e99;background:#101b19eF;color:#fff;border-radius:18px;padding:9px 13px;font-size:10px;font-weight:850;box-shadow:0 3px 12px #0008}
 .scene-controls button.primary{background:linear-gradient(135deg,#e8c978,#a9772f);color:#15110a;border-color:#ffe7a1}
 .status{position:absolute;top:45%;left:50%;transform:translate(-50%,-50%);z-index:5;color:#f7e5b0;font-size:11px;text-shadow:0 2px 5px #001a11;pointer-events:none;opacity:0;transition:opacity .25s}
 .status.show{opacity:1}
-@media(max-height:760px){.shell{padding-bottom:calc(104px + env(safe-area-inset-bottom))}.chip-tray{bottom:3%;padding:6px}.spot{width:68px}.spot.side{width:52px}.scene-controls{bottom:calc(3% + 62px)}}
+@media(max-height:760px){.shell{padding-bottom:calc(104px + env(safe-area-inset-bottom))}.chip-picker{bottom:3%;padding:8px 10px}.chip-choice-panel{bottom:calc(3% + 78px)}.spot{width:68px}.spot.side{width:52px}.scene-controls{bottom:calc(3% + 62px)}}
 </style>
 </head>
 <body>
@@ -49,7 +60,16 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;padding:10px 0 16px}
 <div class="bet-spots"><div class="spot side">PP</div><div class="spot">BET</div><div class="spot side">21+3</div></div>
 <div id="status" class="status">カードを配っています…</div>
 <div class="scene-controls"><button id="deal" class="primary">DEAL CARDS</button><button id="draw">DRAW CARD</button></div>
-<div class="chip-tray" aria-label="Chip denominations"><div class="chip">5</div><div class="chip">25</div><div class="chip">100</div><div class="chip">500</div><div class="chip">1k</div><div class="chip">5k</div><div class="chip">10k</div></div>
+<div class="chip-picker" aria-label="Selected chip">
+<button class="chip chip-neighbor c10k" id="chipPrev" type="button" aria-label="Select previous chip">10k</button>
+<button class="chip chip-current c5" id="chipCurrent" type="button" aria-label="Open chip selection" aria-expanded="false">5</button>
+<button class="chip chip-neighbor c25" id="chipNext" type="button" aria-label="Select next chip">25</button>
+</div>
+<div class="chip-choice-panel" id="chipChoicePanel" role="dialog" aria-label="Choose chip">
+<div class="chip-choice-title">SELECT CHIP</div>
+<div class="chip-choice-grid" id="chipChoiceGrid"></div>
+<button class="chip-choice-close" id="chipChoiceClose" type="button">CLOSE</button>
+</div>
 </section>
 </div>
 </main>
@@ -174,6 +194,30 @@ function showStatus(t){statusEl.textContent=t;statusEl.classList.add('show');cle
 function deal(){cardMeshes.forEach(m=>scene.remove(m));cardMeshes=[];cardVelocities=[];const deck=[...ranks.flatMap(r=>suits.map(s=>[r,s]))];for(let i=0;i<4;i++){const idx=Math.floor(Math.random()*deck.length),[r,s]=deck.splice(idx,1);const side=i%2===0?-1:1;const z=i<2?-3.0:3.0;const x=(i<2?-.38:.38)+(i%2)*.55;makeCard(r,s,0,-4.2,{x:(Math.random()-.5)*.55,y:-.03,z:i<2?2.7:5.7});}triggerDealerDeal();showStatus('カードを配っています');}
 function draw(){const r=ranks[Math.floor(Math.random()*ranks.length)],s=suits[Math.floor(Math.random()*4)];makeCard(r,s,0,-4.2,{x:(Math.random()-.5)*.65,y:-.02,z:6.2});triggerDealerDeal();showStatus('カードを追加しました');}
 document.querySelector('#deal').addEventListener('click',deal);document.querySelector('#draw').addEventListener('click',draw);
+const chipValues=[{label:'5',cls:'c5'},{label:'25',cls:'c25'},{label:'100',cls:'c100'},{label:'500',cls:'c500'},{label:'1k',cls:'c1k'},{label:'5k',cls:'c5k'},{label:'10k',cls:'c10k'}];
+let selectedChipIndex=0;
+const chipPrev=document.querySelector('#chipPrev'),chipCurrent=document.querySelector('#chipCurrent'),chipNext=document.querySelector('#chipNext'),chipPanel=document.querySelector('#chipChoicePanel'),chipGrid=document.querySelector('#chipChoiceGrid');
+function paintChipButton(el,item,extra=''){el.className='chip '+extra+' '+item.cls;el.textContent=item.label;}
+function renderChipPicker(){
+ const prev=(selectedChipIndex+chipValues.length-1)%chipValues.length,next=(selectedChipIndex+1)%chipValues.length;
+ paintChipButton(chipPrev,chipValues[prev],'chip-neighbor');
+ paintChipButton(chipCurrent,chipValues[selectedChipIndex],'chip-current');
+ paintChipButton(chipNext,chipValues[next],'chip-neighbor');
+ [...chipGrid.children].forEach((button,i)=>button.classList.toggle('active',i===selectedChipIndex));
+}
+chipValues.forEach((item,index)=>{
+ const button=document.createElement('button');button.type='button';button.className='chip-choice';
+ button.innerHTML='<span class="chip '+item.cls+'">'+item.label+'</span><span>'+item.label+'</span>';
+ button.addEventListener('click',()=>{selectedChipIndex=index;renderChipPicker();closeChipPicker();});
+ chipGrid.appendChild(button);
+});
+function closeChipPicker(){chipPanel.classList.remove('open');chipCurrent.setAttribute('aria-expanded','false');}
+chipCurrent.addEventListener('click',()=>{const open=!chipPanel.classList.contains('open');chipPanel.classList.toggle('open',open);chipCurrent.setAttribute('aria-expanded',String(open));});
+chipPrev.addEventListener('click',()=>{selectedChipIndex=(selectedChipIndex+chipValues.length-1)%chipValues.length;renderChipPicker();});
+chipNext.addEventListener('click',()=>{selectedChipIndex=(selectedChipIndex+1)%chipValues.length;renderChipPicker();});
+document.querySelector('#chipChoiceClose').addEventListener('click',closeChipPicker);
+renderChipPicker();
+
 function resize(){const r=table.getBoundingClientRect();renderer.setSize(r.width,r.height,false);camera.aspect=r.width/r.height;camera.updateProjectionMatrix();}
 new ResizeObserver(resize).observe(table);resize();
 // Keep the table clear on first load; status appears only after player actions.

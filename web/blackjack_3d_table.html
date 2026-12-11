@@ -484,8 +484,8 @@ function chipTier(total){
  return 'c5';
 }
 function formatChipTotal(total){
- if(total>=1000000)return String(Number((total/1000000).toFixed(2)))+'m';
- if(total>=1000)return String(Number((total/1000).toFixed(2)))+'k';
+ if(total>=1000000)return String(Math.floor(total/1000000))+'m';
+ if(total>=1000)return String(Math.floor(total/1000))+'k';
  return String(total);
 }
 

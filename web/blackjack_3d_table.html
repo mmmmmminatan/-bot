@@ -73,21 +73,62 @@ const railMat=new THREE.MeshStandardMaterial({color:0x9c7039,metalness:.72,rough
 for(const [x,z,w,d] of [[0,-6.55,9.4,.18],[0,6.55,9.4,.18],[-4.6,0,.18,13.2],[4.6,0,.18,13.2]]){const m=new THREE.Mesh(new THREE.BoxGeometry(w,.18,d),railMat);m.position.set(x,.02,z);m.castShadow=true;m.receiveShadow=true;scene.add(m);}
 const goldLine=new THREE.Mesh(new THREE.BoxGeometry(8.4,.012,.018),new THREE.MeshStandardMaterial({color:0xd9bd73,metalness:.55,roughness:.4}));goldLine.position.set(0,.015,0);scene.add(goldLine);
 const dealerGroup=new THREE.Group();dealerGroup.position.set(0,0,-4.55);scene.add(dealerGroup);
-const skin=new THREE.MeshStandardMaterial({color:0xc99472,roughness:.78}),shirt=new THREE.MeshStandardMaterial({color:0xe5e9e9,roughness:.8}),vest=new THREE.MeshStandardMaterial({color:0x111820,roughness:.72}),hair=new THREE.MeshStandardMaterial({color:0x151719,roughness:.95}),eyeWhite=new THREE.MeshStandardMaterial({color:0xf4f1e9,roughness:.35}),iris=new THREE.MeshStandardMaterial({color:0x30251d,roughness:.3}),detailDark=new THREE.MeshStandardMaterial({color:0x38231e,roughness:.8}),tieMat=new THREE.MeshStandardMaterial({color:0x8d2635,roughness:.4});
-function part(parent,geo,mat,pos,scale){const m=new THREE.Mesh(geo,mat);m.position.set(...pos);if(scale)m.scale.set(...scale);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m;}
-part(dealerGroup,new THREE.CylinderGeometry(.82,1.08,1.75,24),vest,[0,1.1,0],[1,1,.48]);
-part(dealerGroup,new THREE.SphereGeometry(.48,24,20),skin,[0,2.35,0],[.78,1.08,.68]);
-part(dealerGroup,new THREE.SphereGeometry(.5,24,16),hair,[0,2.77,0],[.86,.24,.74]);
-// Facial features face the fixed table camera (+Z).
-for(const side of [-1,1]){part(dealerGroup,new THREE.SphereGeometry(.055,16,12),eyeWhite,[side*.19,2.42,.455],[1,.78,.55]);part(dealerGroup,new THREE.SphereGeometry(.027,14,10),iris,[side*.19,2.415,.49],[1,1,.55]);part(dealerGroup,new THREE.SphereGeometry(.065,14,8),detailDark,[side*.19,2.54,.445],[1,.28,.45]);part(dealerGroup,new THREE.SphereGeometry(.105,16,12),skin,[side*.39,2.28,.02],[.5,.8,.5]);}
-part(dealerGroup,new THREE.SphereGeometry(.085,16,12),skin,[0,2.29,.49],[.72,1.45,.75]);
-part(dealerGroup,new THREE.SphereGeometry(.12,16,10),detailDark,[0,2.12,.475],[1.25,.34,.4]);
-part(dealerGroup,new THREE.CylinderGeometry(.18,.2,.42,16),skin,[0,1.82,0]);
-// White shirt collar and a narrow tie add a more finished dealer uniform.
-part(dealerGroup,new THREE.ConeGeometry(.25,.28,4),shirt,[0,1.91,.31],[1,.7,.5]).rotation.y=Math.PI/4;
-part(dealerGroup,new THREE.ConeGeometry(.105,.62,4),tieMat,[0,1.38,.43],[1,.8,.42]);
+// A seated cartoon dealer inspired by the supplied reference: green sweater,
+// white collar, large eyes and swept spiky hair. The table hides the lower body.
+const skin=new THREE.MeshStandardMaterial({color:0xf0bd91,roughness:.78});
+const sweater=new THREE.MeshStandardMaterial({color:0x20a879,roughness:.82});
+const sweaterShade=new THREE.MeshStandardMaterial({color:0x137b59,roughness:.85});
+const shirt=new THREE.MeshStandardMaterial({color:0xf5f3ed,roughness:.8});
+const hair=new THREE.MeshStandardMaterial({color:0x101b19,roughness:.96});
+const eyeWhite=new THREE.MeshStandardMaterial({color:0xfffdf6,roughness:.32});
+const pupil=new THREE.MeshStandardMaterial({color:0x111416,roughness:.25});
+const highlight=new THREE.MeshBasicMaterial({color:0xffffff});
+const mouthMat=new THREE.MeshStandardMaterial({color:0x8d4a3b,roughness:.7});
+function part(parent,geo,mat,pos,scale,rot){const m=new THREE.Mesh(geo,mat);m.position.set(...pos);if(scale)m.scale.set(...scale);if(rot)m.rotation.set(...rot);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m;}
+// Chair back and seat establish that the dealer is seated behind the felt.
+const chairMat=new THREE.MeshStandardMaterial({color:0x17252a,metalness:.18,roughness:.55});
+part(dealerGroup,new THREE.BoxGeometry(1.9,1.65,.18),chairMat,[0,1.45,-.48],[1,1,1]);
+part(dealerGroup,new THREE.BoxGeometry(1.55,.16,.85),chairMat,[0,.48,-.12]);
+// Rounded shoulders and sweater torso; the bottom is naturally hidden by the table edge.
+part(dealerGroup,new THREE.CapsuleGeometry(.67,.82,8,18),sweater,[0,1.08,0],[1.2,1.0,.64]);
+part(dealerGroup,new THREE.SphereGeometry(.68,24,18),sweater,[0,1.53,0],[1.12,.72,.62]);
+// White shirt collar and green sweater neckline.
+part(dealerGroup,new THREE.CylinderGeometry(.22,.24,.34,20),skin,[0,1.92,0]);
+part(dealerGroup,new THREE.SphereGeometry(.25,20,14),shirt,[0,1.83,.25],[1.35,.52,.68]);
+const collarL=part(dealerGroup,new THREE.BoxGeometry(.28,.07,.38),shirt,[-.16,1.78,.39],[1,1,1],[.2,0,-.52]);
+const collarR=part(dealerGroup,new THREE.BoxGeometry(.28,.07,.38),shirt,[.16,1.78,.39],[1,1,1],[.2,0,.52]);
+// Head, ears and cheeks.
+part(dealerGroup,new THREE.SphereGeometry(.48,32,24),skin,[0,2.42,.06],[.91,1.06,.78]);
+for(const side of [-1,1]){
+  part(dealerGroup,new THREE.SphereGeometry(.12,18,14),skin,[side*.43,2.34,.03],[.58,.82,.48]);
+  // Oversized oval eyes facing the fixed player camera.
+  part(dealerGroup,new THREE.SphereGeometry(.145,24,18),eyeWhite,[side*.19,2.48,.665],[.88,1.16,.36]);
+  part(dealerGroup,new THREE.SphereGeometry(.055,20,16),pupil,[side*.17,2.46,.711],[.9,1.18,.42]);
+  part(dealerGroup,new THREE.SphereGeometry(.018,12,10),highlight,[side*.185-.018,2.49,.733]);
+}
+// Small rounded nose and a subtle curved smile.
+part(dealerGroup,new THREE.SphereGeometry(.075,18,14),skin,[0,2.31,.73],[.8,.68,.8]);
+const smileCurve=new THREE.QuadraticBezierCurve3(new THREE.Vector3(-.22,2.19,.69),new THREE.Vector3(0,2.11,.76),new THREE.Vector3(.23,2.19,.69));
+const smile=new THREE.Mesh(new THREE.TubeGeometry(smileCurve,20,.012,8,false),mouthMat);dealerGroup.add(smile);
+// Distinctive swept, spiky dark hair silhouette.
+part(dealerGroup,new THREE.SphereGeometry(.49,28,18),hair,[0,2.91,.02],[1.08,.43,.88]);
+for(const spike of [
+  [-.38,3.02,.04,.23,.42,.18,-.22],[-.12,3.15,.02,.20,.48,.18,-.08],
+  [.16,3.13,-.01,.22,.43,.18,.12],[.39,3.03,-.02,.22,.35,.17,.28],
+  [-.55,2.88,.10,.18,.30,.18,-.72],[-.65,2.75,.16,.16,.27,.16,-.95],
+  [.55,2.86,.04,.16,.26,.16,.65]
+]){
+  const [x,y,z,sx,sy,sz,rz]=spike;
+  part(dealerGroup,new THREE.ConeGeometry(1,1,5),hair,[x,y,z],[sx,sy,sz],[0,0,rz]);
+}
+// Sleeves rest over the felt. The pivots animate gently when cards are dealt.
 const armPivots=[];
-for(const side of [-1,1]){const pivot=new THREE.Group();pivot.position.set(side*.62,1.72,.02);dealerGroup.add(pivot);part(pivot,new THREE.CapsuleGeometry(.19,.82,6,12),shirt,[side*.48,-.12,.42],[1,1,1]).rotation.z=side*.68;armPivots.push({pivot,side});}
+for(const side of [-1,1]){
+  const pivot=new THREE.Group();pivot.position.set(side*.53,1.47,.16);dealerGroup.add(pivot);
+  part(pivot,new THREE.CapsuleGeometry(.19,.72,8,16),sweater,[side*.20,-.17,.37],[1,1,1],[Math.PI/2,0,side*.22]);
+  part(pivot,new THREE.SphereGeometry(.18,18,14),skin,[side*.23,-.38,.79],[1.05,.62,.72]);
+  armPivots.push({pivot,side});
+}
 const shoe=new THREE.Mesh(new THREE.BoxGeometry(.75,.32,.9),new THREE.MeshStandardMaterial({color:0x26333b,metalness:.25,roughness:.4}));shoe.position.set(1.25,.25,-3.8);shoe.castShadow=true;scene.add(shoe);
 const floor=new THREE.Mesh(new THREE.PlaneGeometry(200,200),new THREE.MeshStandardMaterial({color:0x070a09,roughness:1}));floor.rotation.x=-Math.PI/2;floor.position.y=-.28;scene.add(floor);
 let world,groundBody,cardBodies=[],cardMeshes=[],cardSerial=0;

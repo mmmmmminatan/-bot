@@ -508,7 +508,8 @@ async function deal(){
   await new Promise(resolve=>setTimeout(resolve,300));
   const [rank,suit]=drawFromShoe();
   const dealtCard=makeCard(rank,suit,item.x,item.z,!!item.faceDown);
-  if(item.role==="player"){playerCardAnchors.push(dealtCard);playerHand.push(rank);renderPlayerHandTotal();}\n  else{dealerHand.push({rank,suit,hidden:!!item.faceDown});renderDealerMini();}
+  if(item.role==="player"){playerCardAnchors.push(dealtCard);playerHand.push(rank);renderPlayerHandTotal();}
+  else{dealerHand.push({rank,suit,hidden:!!item.faceDown});renderDealerMini();}
   await new Promise(resolve=>setTimeout(resolve,900));
  }
  await new Promise(resolve=>setTimeout(resolve,520));
@@ -778,7 +779,10 @@ function addSeatAmount(spot,kind){
 // The highlighted center circle (seat 4) is this player's betting position.
 // Clicking BET / side-bet areas places the selected chip stack on that white circle.
 const ownSeat=document.querySelector('.seat-spot[data-seat="4"]');
-const playerHand=[];\nconst dealerHand=[];\nconst dealerMiniCards=document.querySelector("#dealerMiniCards"),dealerMiniTotal=document.querySelector("#dealerMiniTotal");\nfunction renderDealerMini(){if(!dealerMiniCards||!dealerMiniTotal)return;dealerMiniCards.replaceChildren();let visible=[];dealerHand.forEach(card=>{const el=document.createElement("span");el.className="dealer-mini-card"+("♥♦".includes(card.suit)?" red":"")+(card.hidden?" down":"");el.textContent=card.hidden?"":card.rank+card.suit;dealerMiniCards.appendChild(el);if(!card.hidden)visible.push(card.rank);});dealerMiniTotal.textContent=visible.length?blackjackHandText(visible):"—";}
+const playerHand=[];
+const dealerHand=[];
+const dealerMiniCards=document.querySelector("#dealerMiniCards"),dealerMiniTotal=document.querySelector("#dealerMiniTotal");
+function renderDealerMini(){if(!dealerMiniCards||!dealerMiniTotal)return;dealerMiniCards.replaceChildren();let visible=[];dealerHand.forEach(card=>{const el=document.createElement("span");el.className="dealer-mini-card"+("♥♦".includes(card.suit)?" red":"")+(card.hidden?" down":"");el.textContent=card.hidden?"":card.rank+card.suit;dealerMiniCards.appendChild(el);if(!card.hidden)visible.push(card.rank);});dealerMiniTotal.textContent=visible.length?blackjackHandText(visible):"—";}
 const handTotalBadge=document.createElement("span");handTotalBadge.className="player-hand-total";handTotalBadge.setAttribute("aria-live","polite");if(ownSeat)ownSeat.appendChild(handTotalBadge);
 function blackjackHandText(cards){
  let total=0,aces=0;

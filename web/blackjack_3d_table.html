@@ -307,7 +307,10 @@ function updateCardOverlay(){
   const el=anchor.userData.domCard;if(!el)continue;
   const p=anchor.position.clone().project(camera);
   const x=(p.x*.5+.5)*rect.width,y=(-p.y*.5+.5)*rect.height;
-  const scale=.435,angle=anchor.userData.physics?.angle||0;
+  // DOM cards are projected from their 3D anchors. Scale by camera distance
+  // so cards farther up-table are naturally smaller (perspective).
+  const distance=camera.position.distanceTo(anchor.position);
+  const scale=.261*(13/distance),angle=anchor.userData.physics?.angle||0;
   el.style.left=x+'px';el.style.top=y+'px';
   el.style.transform='translate(-50%,-50%) scale('+scale+') rotate('+angle+'rad)';
  }
@@ -350,13 +353,14 @@ async function deal(){
  if(!bettingClosed&&!finishBetting())return;
  dealingNow=true;
  cardMeshes.forEach(m=>{scene.remove(m);m.userData.domCard?.remove();});cardMeshes=[];cardMotions=[];cardSerial=0;cardOverlay.replaceChildren();
- // Dealer pair: keep both cards together on the far felt, over the MR logo.
- // Player pair: place both cards side-by-side on the highlighted center seat circle.
+ // Keep the player's two cards tightly grouped over the center seat only,
+ // leaving the neighboring seat markers clear for other players.
+ // Dealer cards sit farther up-table, directly over the MR logo.
  const positions=[
-  {role:'player',x:-.48,z:-1.42},
-  {role:'dealer',x:-.48,z:-4.35},
-  {role:'player',x:.48,z:-1.42},
-  {role:'dealer',x:.48,z:-4.35}
+  {role:'player',x:-.22,z:-1.42},
+  {role:'dealer',x:-.28,z:-5.05},
+  {role:'player',x:.22,z:-1.42},
+  {role:'dealer',x:.28,z:-5.05}
  ];
  const ranks=['A','2','3','4','5','6','7','8','9','10','J','Q','K'];
   const suits=['♠','♣','♥','♦'];

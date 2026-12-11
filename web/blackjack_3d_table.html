@@ -418,7 +418,8 @@ async function deal(){
   {role:'player',x:-.70,z:-2.62},
   // Shift only the dealt cards slightly left; keep the dealer figure and shoe fixed.
   {role:'dealer',x:-.85,z:-6.18,faceDown:false},
-  {role:'player',x:-.28,z:-2.30},
+  // Second player card sits slightly farther up-table and to the right, overlapping the first diagonally.
+  {role:'player',x:-.35,z:-2.98},
   {role:'dealer',x:-.35,z:-6.18,faceDown:true}
  ];
  showStatus('ディーラーがシューから配っています');

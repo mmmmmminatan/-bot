@@ -134,6 +134,7 @@ body.betting-finished .bet-controls,body.betting-finished .deal-now,body.betting
 .player-actions.choice-made{grid-template-columns:repeat(4,minmax(0,1fr));width:min(92%,520px);padding:12px 12px 25px;gap:9px}
 .player-actions.choice-made .player-action{pointer-events:none}
 .player-actions.choice-made .player-action.chosen{z-index:3;pointer-events:none}
+@media(max-width:420px){.player-actions.choice-made{width:min(92%,520px)}}
 .action-timer{position:absolute;left:12px;right:12px;bottom:8px;height:8px;border-radius:99px;background:#ffffff25;overflow:visible;box-shadow:inset 0 1px 3px #0008}
 .action-timer-fill{position:absolute;left:0;right:0;top:0;height:100%;width:100%;border-radius:inherit;background:#18d65b;transform-origin:center center;transform:scaleX(1);transition:transform .08s linear,background-color .12s linear}
 .action-timer-seconds{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:3;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:#171b1d;border:3px solid #18d65b;color:#fff;font-size:13px;font-weight:950;line-height:1;text-shadow:0 1px 3px #000;box-shadow:0 2px 7px #000a;pointer-events:none}
@@ -465,23 +466,39 @@ async function deal(){
 }
 let actionTimerId=null,actionStartedAt=0,actionDuration=15,playerTurnFinished=false;
 const playerActions=document.querySelector('#playerActions'),actionTimerFill=document.querySelector('#actionTimerFill'),actionTimerSeconds=document.querySelector('#actionTimerSeconds');
-function selectPlayerAction(button){
+async function selectPlayerAction(button){
  if(playerTurnFinished||playerActions.classList.contains('choice-made'))return;
- const panelRect=playerActions.getBoundingClientRect();
- const centerX=panelRect.left+panelRect.width/2;
- const centerY=panelRect.top+panelRect.height/2;
- const buttons=[...playerActions.querySelectorAll('.player-action')];
- const rects=buttons.map(el=>el.getBoundingClientRect());
  playerActions.classList.add('choice-made');
- buttons.forEach((el,i)=>{
+ const buttons=[...playerActions.querySelectorAll('.player-action')];
+ const panelWidth=playerActions.clientWidth;
+ const centerX=panelWidth/2;
+ const motions=buttons.map(el=>{
+  const dx=centerX-(el.offsetLeft+el.offsetWidth/2);
+  return {el,dx};
+ });
+ buttons.forEach(({el,dx})=>{
   el.classList.toggle('chosen',el===button);
-  const r=rects[i],dx=centerX-(r.left+r.width/2);
+  el.style.willChange='transform,opacity';
   if(el===button){
-   el.animate([{transform:'translateX(0) scale(1)'},{transform:'translateX('+dx+'px) scale(1.04)'}],{duration:460,easing:'cubic-bezier(.2,.8,.2,1)',fill:'forwards'});
+   el.animate(
+    [{transform:'translate3d(0,0,0) scale(1)'},{transform:'translate3d('+dx+'px,0,0) scale(1.04)'}],
+    {duration:460,easing:'cubic-bezier(.2,.8,.2,1)',fill:'forwards'}
+   );
   }else{
-   el.animate([{opacity:1,transform:'translateX(0) scale(1)'},{opacity:0,transform:'translateX('+dx+'px) scale(.08)'}],{duration:360,easing:'cubic-bezier(.4,0,.8,.2)',fill:'forwards'});
+   el.animate(
+    [{opacity:1,transform:'translate3d(0,0,0) scale(1)'},{opacity:0,transform:'translate3d('+dx+'px,0,0) scale(.08)'}],
+    {duration:420,easing:'cubic-bezier(.4,0,.8,.2)',delay:460,fill:'forwards'}
+   );
   }
  });
+ // Keep the chosen action centered for half a second before the whole choice UI exits.
+ await new Promise(resolve=>setTimeout(resolve,960));
+ button.animate(
+  [{opacity:1,transform:'translate3d('+motions.find(m=>m.el===button).dx+'px,0,0) scale(1.04)'},{opacity:0,transform:'translate3d('+motions.find(m=>m.el===button).dx+'px,0,0) scale(.08)'}],
+  {duration:320,easing:'ease-in',fill:'forwards'}
+ );
+ await new Promise(resolve=>setTimeout(resolve,330));
+ playerActions.classList.remove('visible');
 }
 function endPlayerTurn(message='STAND'){
  if(playerTurnFinished)return;playerTurnFinished=true;if(actionTimerId){clearInterval(actionTimerId);actionTimerId=null;}

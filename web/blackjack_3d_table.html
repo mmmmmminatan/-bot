@@ -27,6 +27,8 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;padding:10px 0 16px}
 #cardOverlay .card{position:relative;width:90px;height:126px;aspect-ratio:2.5/3.5;background:#fff;border:1px solid #d0d0d0;border-radius:10px;box-sizing:border-box;color:#111;box-shadow:0 4px 8px rgba(0,0,0,.35);overflow:hidden}
 #cardOverlay .card{position:relative;width:90px;height:126px;aspect-ratio:2.5/3.5;background:#fff;border:1px solid #d0d0d0;border-radius:10px;box-sizing:border-box;box-shadow:0 4px 8px rgba(0,0,0,.35);overflow:hidden}
 #cardOverlay .card .rank{position:absolute;top:10px;left:12px;font-size:22px;font-weight:800;line-height:1;color:#111}
+#cardOverlay .card .suit{position:absolute;top:10px;right:12px;font-size:22px;font-weight:800;line-height:1;color:#111}
+#cardOverlay .card .suit-bottom{position:absolute;bottom:10px;left:12px;font-size:22px;font-weight:800;line-height:1;color:#111;transform:rotate(180deg);transform-origin:center}
 .legacy-card.dealing{animation:legacyDeal .28s ease-out both}
 @keyframes legacyDeal{from{opacity:0;transform:translate(-50%,-50%) scale(.38)}to{opacity:1;transform:translate(-50%,-50%) scale(.48)}}
 .bet-spots{position:absolute;left:0;right:0;top:67%;display:flex;justify-content:center;gap:0;align-items:center;z-index:6;pointer-events:auto;scale:.75}
@@ -245,7 +247,7 @@ function animateDealer(dt,t){
 const floor=new THREE.Mesh(new THREE.PlaneGeometry(200,200),new THREE.MeshStandardMaterial({color:0x070a09,roughness:1}));floor.rotation.x=-Math.PI/2;floor.position.y=-.28;scene.add(floor);
 let cardMeshes=[],cardMotions=[],cardSerial=0,dealingNow=false;
 const cardOverlay=document.querySelector('#cardOverlay');
-function makeCard(rank,targetX,targetZ){
+function makeCard(rank,suit,targetX,targetZ){
  const anchor=new THREE.Object3D();
  const start=new THREE.Vector3(0,1.55,-5.35);
  const target=new THREE.Vector3(targetX,.045,targetZ);
@@ -260,7 +262,7 @@ function makeCard(rank,targetX,targetZ){
  scene.add(anchor);
  const element=document.createElement('div');
  element.className='legacy-card dealing';
- element.innerHTML='<div class="card"><span class="rank">'+rank+'</span></div>';
+ element.innerHTML='<div class="card"><span class="rank">'+rank+'</span><span class="suit">'+suit+'</span><span class="suit-bottom">'+suit+'</span></div>';
  cardOverlay.appendChild(element);
  anchor.userData.domCard=element;
  cardMeshes.push(anchor);
@@ -345,10 +347,11 @@ async function deal(){
   {x:.62,z:-4.05}
  ];
  const ranks=['A','2','3','4','5','6','7','8','9','10','J','Q','K'];
+  const suits=['♠','♣','♥','♦'];
  showStatus('カードを配っています');
  for(const item of positions){
   const rank=ranks[Math.floor(Math.random()*ranks.length)];
-  makeCard(rank,item.x,item.z);
+  makeCard(rank,suits[Math.floor(Math.random()*suits.length)],item.x,item.z);
   await new Promise(resolve=>setTimeout(resolve,430));
  }
  await new Promise(resolve=>setTimeout(resolve,520));
@@ -360,7 +363,7 @@ async function draw(){
  if(!deck.length){showStatus('デッキが残っていません');return;}
  const idx=Math.floor(Math.random()*deck.length),[r,s]=deck.splice(idx,1);
  const x=Math.min(.48+cardSerial*.18,1.25),z=-2.15;cardSerial++;
- makeCard(r,x,z);showStatus('カードを配っています');
+ makeCard(r,s,x,z);showStatus('カードを配っています');
  await new Promise(resolve=>setTimeout(resolve,760));dealingNow=false;showStatus('カードを追加しました');
 }
 

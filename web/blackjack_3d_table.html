@@ -29,10 +29,10 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;padding:10px 0 16px}
 .seat-spot:nth-child(3),.seat-spot:nth-child(5){transform:translateY(-7px)}
 .seat-spot:nth-child(4){transform:translateY(3px)}
 .seat-chip-stack{position:absolute;inset:0;pointer-events:none}
-.seat-spot .placed-chip{position:absolute;top:50%;left:50%;width:58%;height:58%;max-width:none;aspect-ratio:1;border-width:3px;font-size:clamp(6px,1.9vw,9px);animation:chip-arrive .3s ease-out both}
+.seat-spot .placed-chip{position:absolute;top:50%;left:50%;width:50%;height:50%;max-width:none;aspect-ratio:1;border-width:3px;font-size:clamp(6px,1.9vw,9px);animation:chip-arrive .3s ease-out both}
 .seat-spot .placed-chip.seat-chip-1{left:50%;transform:translate(-50%,-50%)}
-.seat-spot .placed-chip.seat-chip-2{left:27%;transform:translate(-50%,-50%)}
-.seat-spot .placed-chip.seat-chip-3{left:73%;transform:translate(-50%,-50%)}
+.seat-spot .placed-chip.seat-chip-2{left:18%;transform:translate(-50%,-50%)}
+.seat-spot .placed-chip.seat-chip-3{left:82%;transform:translate(-50%,-50%)}
 .seat-spot:focus-visible{outline:2px solid #f4d58b;outline-offset:3px}
 
 .spot{position:relative;width:clamp(88px,24vw,112px);aspect-ratio:1;border:4px solid #d9a94e;border-radius:50%;display:grid;place-items:center;background:#2c3038;color:#fff;font-size:17px;font-weight:950;letter-spacing:.08em;cursor:pointer;touch-action:manipulation;overflow:visible;box-shadow:0 4px 12px #0009,inset 0 0 0 2px #f8e4aa88;z-index:2}.spot-label{position:relative;z-index:1}.spot.has-chips .spot-label{opacity:0}.spot-chips{position:absolute;inset:0;transform:none;display:block;width:100%;height:100%;pointer-events:none}.placed-chip{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:3;width:78%;max-width:78px;aspect-ratio:1;height:auto;margin:0;border:7px solid transparent;border-radius:50%;background:linear-gradient(var(--chip-color),var(--chip-color)) padding-box,repeating-conic-gradient(from -22.5deg,#fff 0deg 20deg,var(--chip-color) 20deg 45deg) border-box;box-shadow:0 3px 9px #000b,inset 0 0 0 1px #ffffff65;color:#fff;font-size:clamp(15px,4.8vw,22px);font-weight:950;display:grid;place-items:center;white-space:nowrap;animation:chip-arrive .42s cubic-bezier(.18,.85,.25,1.2) both;pointer-events:none}
@@ -56,7 +56,7 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;padding:10px 0 16px}
 .chip-current{position:relative;z-index:3;width:clamp(62px,17vw,78px);border-width:7px;margin-left:clamp(-18px,-4vw,-14px);margin-right:clamp(-18px,-4vw,-14px);cursor:pointer;box-shadow:inset 0 0 0 1px #ffffff65,0 5px 14px #000b}
 .chip-current:after{content:none}
 .chip-choice-panel{position:absolute;left:50%;bottom:calc(4% + 88px);transform:translateX(-50%);z-index:9;width:min(92%,360px);padding:14px;border:1px solid #d9ad5e99;border-radius:20px;background:#101820f5;box-shadow:0 12px 32px #000c;display:none}
-.bet-controls{position:absolute;left:50%;top:49%;transform:translate(-50%,-50%);z-index:8;display:flex;align-items:center;justify-content:center;width:max-content;max-width:92%;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .18s ease}
+.bet-controls{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);z-index:8;display:flex;align-items:center;justify-content:center;width:max-content;max-width:92%;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .18s ease}
 .bet-controls.active{opacity:1;visibility:visible}
 .deal-now{position:absolute;left:50%;bottom:calc(4% + 92px);transform:translateX(-50%);z-index:8;width:clamp(70px,18vw,107px);height:26px;padding:0 5px;border:1px solid #85858b;border-radius:999px;background:linear-gradient(180deg,#77777d,#4c4c53);color:#f5f5f6;font-size:9px;font-weight:1000;letter-spacing:.08em;white-space:nowrap;box-shadow:0 3px 9px #0008,inset 0 1px 0 #ffffff30;cursor:pointer;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .18s ease}
 .deal-now.active{opacity:1;visibility:visible;pointer-events:auto}

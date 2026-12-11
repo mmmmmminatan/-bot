@@ -10,7 +10,7 @@ html,body{margin:0;width:100%;height:100%;min-height:0;overflow:hidden;overscrol
 body{position:fixed;inset:0;height:100svh;min-height:0;overflow:hidden;touch-action:pan-x}button,a{font:inherit;touch-action:manipulation}
 .shell{height:100svh;max-height:100svh;min-height:0;overflow:hidden;max-width:900px;margin:auto;display:flex;flex-direction:column;padding:0 10px calc(118px + env(safe-area-inset-bottom))}
 header{height:62px;flex:none;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #292929}
-.brand{display:flex;align-items:center;width:190px;height:58px;flex:none}.brand img{display:block;width:100%;height:100%;object-fit:contain;object-position:left center}.back{color:#fff;text-decoration:none;background:#202228;border:1px solid #3a3b40;border-radius:20px;padding:9px 14px;font-size:12px;font-weight:850}
+.brand{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;width:190px;height:58px;flex:none;text-decoration:none;line-height:1}.brand-mark{display:block;color:#f5f5f5;font-size:43px;font-weight:1000;font-style:italic;letter-spacing:-5px;line-height:.78;text-shadow:0 1px 0 #999,0 2px 4px #000}.brand-sub{display:block;margin:5px 0 0 18px;color:#f2f2f2;font-size:9px;font-weight:900;font-style:italic;letter-spacing:3px;white-space:nowrap}.back{color:#fff;text-decoration:none;background:#202228;border:1px solid #3a3b40;border-radius:20px;padding:9px 14px;font-size:12px;font-weight:850}
 main{flex:1;min-height:0;display:flex;flex-direction:column;padding:10px 0 16px}
 .heading{display:flex;align-items:center;justify-content:space-between;padding:0 4px 10px}.heading strong{font-size:13px;letter-spacing:.12em}.heading span{font-size:10px;color:#b9b9b9}
 .table-wrap{position:relative;flex:1;min-height:0;display:grid;place-items:center;overflow:hidden}
@@ -116,7 +116,7 @@ body.betting-finished .bet-controls,body.betting-finished .deal-now,body.betting
 </head>
 <body>
 <div class="shell">
-<header><a class="brand" href="/" aria-label="MBOT ROYAL"><img src="/assets/mbot-royal-logo.svg" alt="MR MBOT ROYAL"></a><a class="back" href="/blackjack/tables">← TABLES</a></header>
+<header><a class="brand" href="/" aria-label="MBOT ROYAL"><span class="brand-mark">MR</span><span class="brand-sub">MBOT ROYAL</span></a><a class="back" href="/blackjack/tables">← TABLES</a></header>
 <main>
 <div class="heading"><strong>3D BLACKJACK TABLE</strong><span>GAME IN-GAME SCORE ONLY</span></div>
 <div class="table-wrap">

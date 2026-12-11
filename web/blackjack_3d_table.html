@@ -47,9 +47,10 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;padding:10px 0 16px}
 .deal-now{position:absolute;left:50%;bottom:calc(4% + 92px);transform:translateX(-50%);z-index:8;width:clamp(70px,18vw,107px);height:26px;padding:0 5px;border:1px solid #85858b;border-radius:999px;background:linear-gradient(180deg,#77777d,#4c4c53);color:#f5f5f6;font-size:9px;font-weight:1000;letter-spacing:.08em;white-space:nowrap;box-shadow:0 3px 9px #0008,inset 0 1px 0 #ffffff30;cursor:pointer;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .18s ease}
 .deal-now.active{opacity:1;visibility:visible;pointer-events:auto}
 .deal-now:disabled{opacity:.78;filter:none;cursor:not-allowed}
-.bet-countdown{--progress:100;--timer-hue:120;position:relative;width:120px;height:120px;flex:none;border-radius:50%;display:grid;place-items:center;background:conic-gradient(hsl(var(--timer-hue) 88% 48%) calc(var(--progress)*1%),#ffffff26 0);box-shadow:0 4px 16px #0009,0 0 0 3px #ffffff16}
-.bet-countdown:before{content:"";position:absolute;inset:9px;border-radius:50%;background:#17221d;border:2px solid #ffffff35}
-.bet-countdown span{position:relative;z-index:1;color:#fff2c8;font-size:34px;font-weight:950;font-variant-numeric:tabular-nums}
+.bet-countdown{--progress:100;--timer-hue:120;position:relative;width:96px;height:96px;flex:none;border-radius:50%;display:grid;place-items:center;background:conic-gradient(hsl(var(--timer-hue) 88% 48%) calc(var(--progress)*1%),#ffffff26 0);box-shadow:0 4px 16px #0009,0 0 0 3px #ffffff16}
+.bet-countdown:before{content:"";position:absolute;inset:7px;border-radius:50%;background:#17221d;border:2px solid #ffffff35}
+.bet-countdown span{position:relative;z-index:1;color:#fff2c8;font-size:27px;font-weight:950;font-variant-numeric:tabular-nums}
+body.betting-finished .bet-controls,body.betting-finished .deal-now,body.betting-finished .bet-spots,body.betting-finished .chip-picker,body.betting-finished .chip-choice-panel{display:none!important}
 .bet-countdown.waiting{opacity:.4}
 .bet-controls.done .deal-now{background:linear-gradient(180deg,#77777d,#4c4c53);color:#eee}
 
@@ -240,6 +241,7 @@ function finishBetting(){
  if(!betStarted){showStatus('先にベットしてください');return false;}
  bettingClosed=true;
  if(betTimerId){clearInterval(betTimerId);betTimerId=null;}
+ document.body.classList.add('betting-finished');
  dealButton.disabled=true;dealButton.textContent='DEALING…';
  betControls.classList.add('done');
  document.querySelectorAll('.spot').forEach(spot=>{spot.style.pointerEvents='none';spot.setAttribute('aria-disabled','true');});

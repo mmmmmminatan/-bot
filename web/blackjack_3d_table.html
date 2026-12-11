@@ -503,11 +503,11 @@ async function deal(){
  // Player cards stay above the center seat; dealer cards land over the MR logo.
  const positions=[
   // Player pair: shift the whole hand left while keeping the cards slightly overlapped.
-  {role:'player',x:-.48,z:-1.82},
+  {role:'player',x:-.48,z:-1.70},
   // Shift only the dealt cards slightly left; keep the dealer figure and shoe fixed.
   {role:'dealer',x:-.40,z:-5.68,faceDown:false},
   // Second player card sits slightly farther up-table and to the right, overlapping the first diagonally.
-  {role:'player',x:-.13,z:-2.38},
+  {role:'player',x:-.13,z:-2.26},
   {role:'dealer',x:.30,z:-5.68,faceDown:true}
  ];
  showStatus('ディーラーがシューから配っています');
@@ -849,7 +849,7 @@ async function draw(){
  const [r,s]=drawFromShoe();
  playerHand.push(r);renderPlayerHandTotal();
  const previous=playerCardAnchors[playerCardAnchors.length-1];
- const previousTarget=previous?.userData.physics?.target||new THREE.Vector3(-.13,.018,-2.38);
+ const previousTarget=previous?.userData.physics?.target||new THREE.Vector3(-.13,.018,-2.26);
  // Each hit card is offset diagonally to the upper-right of the previous card,
  // so the previous card's upper-right corner meets the new card's lower-left corner.
  const x=previousTarget.x+.35,z=previousTarget.z-.56;cardSerial++;

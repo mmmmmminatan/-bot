@@ -354,7 +354,7 @@ function updateCardOverlay(){
   // DOM cards are projected from their 3D anchors. Scale by camera distance
   // so cards farther up-table are naturally smaller (perspective).
   const distance=camera.position.distanceTo(anchor.position);
-  const scale=.39*(13/distance),angle=anchor.userData.physics?.angle||0;
+  const scale=.46*(15/distance),angle=anchor.userData.physics?.angle||0;
   el.style.left=x+'px';el.style.top=y+'px';
   el.style.transform='translate(-50%,-50%) scale('+scale+') rotate('+angle+'rad)';
  }
@@ -400,10 +400,10 @@ async function deal(){
  // The dealer takes cards one at a time from the 3D shoe.
  // Player cards stay above the center seat; dealer cards land over the MR logo.
  const positions=[
-  {role:'player',x:-.34,z:-2.65},
-  {role:'dealer',x:-.34,z:-6.95},
-  {role:'player',x:.34,z:-2.65},
-  {role:'dealer',x:.34,z:-6.95}
+  {role:'player',x:-1.12,z:-1.85},
+  {role:'dealer',x:-1.12,z:-4.15},
+  {role:'player',x:-.42,z:-1.85},
+  {role:'dealer',x:-.42,z:-4.15}
  ];
  showStatus('ディーラーがシューから配っています');
  for(const item of positions){

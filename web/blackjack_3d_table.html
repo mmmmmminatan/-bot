@@ -538,14 +538,14 @@ function addSeatAmount(spot,kind){
  renderSeat(spot);
  startBetCountdown();
 }
-// White seat circles are visual player positions only; chips cannot be placed there.
-const ownSeat=null;
-// Chips are placed only on the labeled BET / side-bet zones.
+// The highlighted center circle (seat 4) is this player's betting position.
+// Clicking BET / side-bet areas places the selected chip stack on that white circle.
+const ownSeat=document.querySelector('.seat-spot[data-seat="4"]');
 document.querySelectorAll('.spot').forEach(spot=>{
  const place=()=>{
-  if(bettingClosed)return;
-  addBetSpotAmount(spot);
-  startBetCountdown();
+  if(bettingClosed||!ownSeat)return;
+  const kind=spot.dataset.spot==='BET'?'main':spot.dataset.spot==='PP'?'pp':'twentyone';
+  addSeatAmount(ownSeat,kind);
  };
  spot.addEventListener('click',place);
  spot.addEventListener('keydown',event=>{

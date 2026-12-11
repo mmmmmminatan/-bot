@@ -136,7 +136,7 @@ function makeArtworkBackgroundTransparent(image){
 const ruleArtworkImage=new Image();
 ruleArtworkImage.onload=()=>makeArtworkBackgroundTransparent(ruleArtworkImage);
 ruleArtworkImage.onerror=()=>console.error('Registered 3D Blackjack rule artwork failed to load');
-ruleArtworkImage.src='/無題120_20261211114046.png';
+ruleArtworkImage.src='/blackjack_rule_artwork.png';
 
 const dealerGroup=new THREE.Group();dealerGroup.position.set(0,0,-5.55);dealerGroup.scale.setScalar(1.65);scene.add(dealerGroup);
 // Minimal seated dealer: rounded white figure based on the user's reference icon.

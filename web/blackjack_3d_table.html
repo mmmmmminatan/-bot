@@ -152,19 +152,33 @@ function renderBrandArtwork(){
  const bandStart=-Math.PI/2-bandHalfSpan;
  const bandEnd=-Math.PI/2+bandHalfSpan;
 
- // The curved beige strip is sized to the actual sentence width plus a small margin.
+ // Beige band: keep its projected vertical thickness even across the arc.
+ // The center is slightly closer to the camera, so taper its canvas width
+ // just enough for the center to visually match the two ends.
  brandCtx.save();
- brandCtx.beginPath();
- for(let i=0;i<=160;i++){
-  const angle=bandStart+(bandEnd-bandStart)*i/160;
-  const x=brandCanvas.width/2+Math.cos(angle)*bandRadius;
-  const y=bandCenterY-Math.sin(angle)*bandRadius;
-  if(i===0)brandCtx.moveTo(x,y);else brandCtx.lineTo(x,y);
+ const bandSamples=160;
+ const outer=[],inner=[];
+ for(let i=0;i<=bandSamples;i++){
+  const t=(i/bandSamples)*2-1;
+  const angle=bandStart+(bandEnd-bandStart)*(i/bandSamples);
+  const width=86*(0.90+0.10*Math.abs(t));
+  const outerRadius=bandRadius+width/2;
+  const innerRadius=bandRadius-width/2;
+  outer.push([
+   brandCanvas.width/2+Math.cos(angle)*outerRadius,
+   bandCenterY-Math.sin(angle)*outerRadius
+  ]);
+  inner.push([
+   brandCanvas.width/2+Math.cos(angle)*innerRadius,
+   bandCenterY-Math.sin(angle)*innerRadius
+  ]);
  }
- brandCtx.strokeStyle='#e5b89b';
- brandCtx.lineWidth=86;
- brandCtx.lineCap='butt';
- brandCtx.stroke();
+ brandCtx.beginPath();
+ outer.forEach(([x,y],i)=>{if(i===0)brandCtx.moveTo(x,y);else brandCtx.lineTo(x,y);});
+ for(let i=inner.length-1;i>=0;i--)brandCtx.lineTo(inner[i][0],inner[i][1]);
+ brandCtx.closePath();
+ brandCtx.fillStyle='#e5b89b';
+ brandCtx.fill();
  brandCtx.restore();
 
  drawTextOnArc('BLACKJACK PAYS 3 TO 2',mainRadius,mainStyle);

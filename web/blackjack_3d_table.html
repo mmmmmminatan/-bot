@@ -22,20 +22,20 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;padding:10px 0 16px}
 .dealer-label{top:33%}.player-label{top:70%}
 .bet-spots{position:absolute;left:0;right:0;top:67%;display:flex;justify-content:center;gap:0;align-items:center;z-index:6;pointer-events:auto;scale:.75}
 .seat-spots{position:absolute;left:8%;right:8%;top:calc(49.5% + clamp(20px,5.5vw,32px));display:grid;grid-template-columns:repeat(7,minmax(0,1fr));align-items:center;justify-items:center;gap:0;z-index:4;pointer-events:auto}
-.seat-spot{position:relative;width:clamp(25.5px,6.9vw,43.5px);aspect-ratio:1;border-radius:50%;background:rgba(255,255,255,.48);border:1px solid rgba(255,255,255,.34);box-shadow:inset 0 1px 5px #ffffff45,0 2px 7px #0018;display:grid;place-items:center;cursor:pointer;touch-action:manipulation;overflow:visible;backdrop-filter:blur(1px)}
-/* Align the seven spot centers directly on the deeper curved guide line. */
+.seat-spot{position:relative;width:clamp(29px,7.4vw,46px);aspect-ratio:1;border-radius:50%;background:rgba(255,255,255,.48);border:1px solid rgba(255,255,255,.34);box-shadow:inset 0 1px 5px #ffffff45,0 2px 7px #0018;display:grid;place-items:center;cursor:pointer;touch-action:manipulation;overflow:visible;backdrop-filter:blur(1px)}
+/* Keep the seven seats separated while making each pale seat marker slightly larger. */
 .seat-spot:nth-child(1){transform:translateY(-25px)}
 .seat-spot:nth-child(2),.seat-spot:nth-child(6){transform:translateY(-1px)}
 .seat-spot:nth-child(3),.seat-spot:nth-child(5){transform:translateY(17px)}
 .seat-spot:nth-child(4){transform:translateY(25px)}
 .seat-spot:nth-child(7){transform:translateY(-16px)}
-.seat-chip-stack{position:absolute;inset:0;pointer-events:none}
+.seat-chip-stack{position:absolute;inset:0;overflow:visible;pointer-events:none}
 .seat-spot[data-seat="4"]{border:2px solid #e6c16e;background:rgba(255,255,255,.38);box-shadow:inset 0 0 0 1px #fff7,0 0 0 2px #d6a64c88,0 2px 8px #0019}
 .seat-chip{position:absolute;aspect-ratio:1;border:2px solid transparent;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:950;line-height:1;background:linear-gradient(var(--chip-color),var(--chip-color)) padding-box,repeating-conic-gradient(from -22.5deg,#fff 0deg 20deg,var(--chip-color) 20deg 45deg) border-box;box-shadow:0 2px 5px #0009,inset 0 0 0 1px #ffffff70;white-space:nowrap;overflow:hidden;z-index:2}
-.seat-chip.main{width:60%;height:60%;left:50%;top:50%;transform:translate(-50%,-50%);font-size:clamp(7px,1.8vw,10px)}
-.seat-chip.side{width:31%;height:31%;top:50%;transform:translateY(-50%);font-size:clamp(5px,1.35vw,7px);z-index:3}
-.seat-chip.side.pp{left:1%}
-.seat-chip.side.twentyone{right:1%}
+.seat-chip.main{width:68%;height:68%;left:50%;top:50%;transform:translate(-50%,-50%);font-size:clamp(7px,1.95vw,11px)}
+.seat-chip.side{width:30%;height:30%;top:50%;transform:translateY(-50%);font-size:clamp(5px,1.3vw,7px);z-index:3}
+.seat-chip.side.pp{left:0}
+.seat-chip.side.twentyone{right:0}
 .seat-chip.c5{--chip-color:#d52d35}.seat-chip.c25{--chip-color:#236bd3}.seat-chip.c100{--chip-color:#15974d}.seat-chip.c500{--chip-color:#7b2cbd}.seat-chip.c1k{--chip-color:#e65b24}.seat-chip.c5k{--chip-color:#252a35}.seat-chip.c10k{--chip-color:#c69a35}
 
 .spot{position:relative;width:clamp(88px,24vw,112px);aspect-ratio:1;border:4px solid #d9a94e;border-radius:50%;display:grid;place-items:center;background:#2c3038;color:#fff;font-size:17px;font-weight:950;letter-spacing:.08em;cursor:pointer;touch-action:manipulation;overflow:visible;box-shadow:0 4px 12px #0009,inset 0 0 0 2px #f8e4aa88;z-index:2}.spot-label{position:relative;z-index:1}.spot.has-chips .spot-label{opacity:0}.spot-chips{position:absolute;inset:0;transform:none;display:block;width:100%;height:100%;pointer-events:none}.placed-chip{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:3;width:78%;max-width:78px;aspect-ratio:1;height:auto;margin:0;border:7px solid transparent;border-radius:50%;background:linear-gradient(var(--chip-color),var(--chip-color)) padding-box,repeating-conic-gradient(from -22.5deg,#fff 0deg 20deg,var(--chip-color) 20deg 45deg) border-box;box-shadow:0 3px 9px #000b,inset 0 0 0 1px #ffffff65;color:#fff;font-size:clamp(15px,4.8vw,22px);font-weight:950;display:grid;place-items:center;white-space:nowrap;animation:chip-arrive .42s cubic-bezier(.18,.85,.25,1.2) both;pointer-events:none}

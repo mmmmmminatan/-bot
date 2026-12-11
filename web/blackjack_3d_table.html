@@ -504,7 +504,28 @@ function endPlayerTurn(message='STAND'){
  if(playerTurnFinished)return;playerTurnFinished=true;if(actionTimerId){clearInterval(actionTimerId);actionTimerId=null;}
  playerActions.classList.remove('visible');showStatus(message);
 }
-function startPlayerActions(){
+let uiChimeContext=null;
+function unlockUIChime(){
+ try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;if(!uiChimeContext)uiChimeContext=new AC();if(uiChimeContext.state==="suspended")uiChimeContext.resume();}catch(e){}
+}
+document.addEventListener('pointerdown',unlockUIChime,{once:true,passive:true});
+function playActionPanelChime(){
+ try{
+  const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
+  if(!uiChimeContext)uiChimeContext=new AC();
+  const ctx=uiChimeContext;if(ctx.state==="suspended")ctx.resume();
+  const now=ctx.currentTime,master=ctx.createGain();
+  master.gain.setValueAtTime(.0001,now);master.gain.exponentialRampToValueAtTime(.13,now+.16);master.gain.exponentialRampToValueAtTime(.0001,now+1.02);master.connect(ctx.destination);
+  // Airy, rising public-address-style "faan" chime.
+  [[440,0,.76],[554.37,.13,.72],[659.25,.26,.56]].forEach(([hz,delay,duration],i)=>{
+   const osc=ctx.createOscillator(),gain=ctx.createGain();osc.type=i===2?'sine':'triangle';
+   osc.frequency.setValueAtTime(hz,now+delay);osc.frequency.exponentialRampToValueAtTime(hz*.985,now+delay+duration);
+   gain.gain.setValueAtTime(.0001,now+delay);gain.gain.exponentialRampToValueAtTime(i===2?.22:.15,now+delay+.13);gain.gain.exponentialRampToValueAtTime(.0001,now+delay+duration);
+   osc.connect(gain);gain.connect(master);osc.start(now+delay);osc.stop(now+delay+duration+.03);
+  });
+ }catch(e){}
+}
+function startPlayerActions(){\n playActionPanelChime();
  playerTurnFinished=false;playerActions.classList.remove('choice-made');playerActions.querySelectorAll('.player-action').forEach(el=>{el.classList.remove('chosen');el.getAnimations().forEach(a=>a.cancel());el.style.opacity='';el.style.transform='';});playerActions.classList.add('visible');requestAnimationFrame(()=>{const panelRect=playerActions.getBoundingClientRect(),centerX=panelRect.left+panelRect.width/2;[...playerActions.querySelectorAll('.player-action')].forEach((el,i)=>{const r=el.getBoundingClientRect(),dx=centerX-(r.left+r.width/2);el.animate([{opacity:0,transform:'translateX('+dx+'px) scale(.82)'},{opacity:1,transform:'translateX(0) scale(1)'}],{duration:420,easing:'cubic-bezier(.2,.8,.2,1)',delay:Math.abs(i-1.5)*75,fill:'both'});});});
  const split=document.querySelector('#actionSplit');
  split.disabled=playerHand.length!==2||playerHand[0]!==playerHand[1];

@@ -121,6 +121,7 @@ body.betting-finished .bet-controls,body.betting-finished .deal-now,body.betting
 .seat-spots,.seat-spots .seat-spot{pointer-events:none!important}
 
 /* Player decision panel: four compact actions, with no seat/header strip. */
+#playerActions{pointer-events:auto!important;z-index:10000!important;touch-action:manipulation!important}#playerActions .player-action{pointer-events:auto!important;touch-action:manipulation!important;position:relative;z-index:10001!important}
 .player-actions{position:absolute;left:50%;top:76%;pointer-events:auto;touch-action:manipulation;transform:translate(-50%,-50%);z-index:999;width:min(92%,520px);padding:12px 12px 25px;border:1px solid #777a80;border-radius:20px;background:linear-gradient(180deg,#34363bfa,#202226fa);box-shadow:0 10px 28px #0009;display:none;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;overflow:visible}
 .player-actions.visible{display:grid}
 .player-action{position:relative;z-index:2;pointer-events:auto;touch-action:manipulation;-webkit-tap-highlight-color:transparent;min-width:0;height:76px;border:2px solid #ffffff35;border-radius:13px;color:#fff;font-weight:950;font-size:clamp(12px,3.5vw,17px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;box-shadow:inset 0 1px 0 #ffffff35,0 3px 8px #0008;transition:opacity .28s ease,transform .32s ease,width .32s ease}
@@ -590,32 +591,51 @@ function startPlayerActions(){
  const tick=()=>{const left=Math.max(0,actionDuration-(performance.now()-actionStartedAt)/1000);actionTimerFill.style.transform='scaleX('+left/actionDuration+')';actionTimerSeconds.textContent=String(Math.ceil(left));const hue=Math.round(120*left/actionDuration);actionTimerFill.style.backgroundColor='hsl('+hue+',90%,48%)';actionTimerSeconds.style.borderColor='hsl('+hue+',90%,48%)';if(left<=0)endPlayerTurn('TIME');};
  tick();if(actionTimerId)clearInterval(actionTimerId);actionTimerId=setInterval(tick,60);
 }
-// One delegated listener keeps all four action buttons reliably tappable on mobile.
-playerActions.addEventListener('click',async(event)=>{
- const button=event.target.closest('.player-action');
+// Handle touch and mouse input at pointer level. iOS Safari can occasionally
+// suppress the synthesized click after the action panel's entrance animation.
+let actionInputLocked=false,lastActionPointerAt=0;
+async function runPlayerAction(button){
  if(!button||!playerActions.contains(button))return;
- event.preventDefault();
- if(button.disabled||playerTurnFinished||dealingNow||playerActions.classList.contains('choice-made'))return;
+ if(button.disabled||playerTurnFinished||dealingNow||actionInputLocked)return;
+ actionInputLocked=true;
  const action=button.id;
- await selectPlayerAction(button);
- if(action==='actionStand'){endPlayerTurn('STAND');return;}
- if(action==='actionSplit'){showStatus('SPLIT');endPlayerTurn('SPLIT');return;}
- if(action==='actionDouble'){
-  const own=ownSeat;
-  if(own){
-   const state=seatState(own);
-   state.main+=lastMainChip.value;
-   state.doubleChips=state.doubleChips||[];
-   state.doubleChips.push({...lastMainChip});
-   renderSeat(own);
+ try{
+  await selectPlayerAction(button);
+  if(action==='actionStand'){endPlayerTurn('STAND');return;}
+  if(action==='actionSplit'){showStatus('SPLIT');endPlayerTurn('SPLIT');return;}
+  if(action==='actionDouble'){
+   const own=ownSeat;
+   if(own){
+    const state=seatState(own);
+    state.main+=lastMainChip.value;
+    state.doubleChips=state.doubleChips||[];
+    state.doubleChips.push({...lastMainChip});
+    renderSeat(own);
+   }
+   await draw();endPlayerTurn('DOUBLE');return;
   }
-  await draw();endPlayerTurn('DOUBLE');return;
- }
- if(action==='actionHit'){
-  await draw();
-  if(!playerTurnFinished&&blackjackHandText(playerHand)==='21')endPlayerTurn('21');
- }
-});
+  if(action==='actionHit'){
+   await draw();
+   if(!playerTurnFinished&&blackjackHandText(playerHand)==='21')endPlayerTurn('21');
+  }
+ }catch(error){console.error('Blackjack action failed:',error);showStatus('操作に失敗しました');}
+ finally{actionInputLocked=false;}
+}
+playerActions.addEventListener('pointerup',event=>{
+ const button=event.target.closest('.player-action');
+ if(!button)return;
+ event.preventDefault();event.stopPropagation();
+ lastActionPointerAt=performance.now();
+ runPlayerAction(button);
+},{capture:true});
+playerActions.addEventListener('click',event=>{
+ const button=event.target.closest('.player-action');
+ if(!button)return;
+ event.preventDefault();event.stopPropagation();
+ if(performance.now()-lastActionPointerAt<800)return;
+ runPlayerAction(button);
+},{capture:true});
+playerActions.style.pointerEvents='auto';
 
 async function draw(){
  if(dealingNow||playerTurnFinished)return;

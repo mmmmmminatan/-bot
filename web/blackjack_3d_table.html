@@ -240,11 +240,11 @@ function chipTier(total){
 function formatChipTotal(total){
  if(total>=1000000){
   const value=total/1000000;
-  return value.toFixed(value%1===0?0:2).replace(/\\.?0+$/,'')+'m';
+  return String(Number(value.toFixed(2)))+'m';
  }
  if(total>=1000){
   const value=total/1000;
-  return value.toFixed(value%1===0?0:2).replace(/\\.?0+$/,'')+'k';
+  return String(Number(value.toFixed(2)))+'k';
  }
  return String(total);
 }

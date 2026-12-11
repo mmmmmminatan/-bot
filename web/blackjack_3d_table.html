@@ -262,15 +262,15 @@ const floor=new THREE.Mesh(new THREE.PlaneGeometry(200,200),new THREE.MeshStanda
 let cardMeshes=[],cardMotions=[],cardSerial=0,dealingNow=false;
 const cardOverlay=document.querySelector('#cardOverlay');
 const suits=['♠','♥','♦','♣'],ranks=['A','2','3','4','5','6','7','8','9','10','J','Q','K'];
-function legacyCardHTML(rank,suit,back=false){if(back)return '<div class="card back"></div>';const red=['♥','♦'].includes(suit);return '<div class="card '+(red?'red ':'')+(rank==='10'?'ten':'')+'"><div class="face"><span class="corner top-left">'+rank+'</span><span class="corner top-right">'+suit+'</span><span class="corner bottom-right">'+rank+'</span><span class="corner bottom-left">'+suit+'</span></div></div>';}
-function makeCard(rank,suit,targetX,targetZ,back=false){
+function legacyCardHTML(rank,suit){const red=['♥','♦'].includes(suit);return '<div class="card '+(red?'red ':'')+(rank==='10'?'ten':'')+'"><div class="face"><span class="corner top-left">'+rank+'</span><span class="corner top-right">'+suit+'</span><span class="corner bottom-right">'+rank+'</span><span class="corner bottom-left">'+suit+'</span></div></div>';}
+function makeCard(rank,suit,targetX,targetZ){
  const anchor=new THREE.Object3D();
  anchor.position.set(targetX,.04,targetZ);
  anchor.userData.rank=rank;anchor.userData.suit=suit;
  scene.add(anchor);
  const element=document.createElement('div');
  element.className='legacy-card dealing';
- element.innerHTML=legacyCardHTML(rank,suit,back);
+ element.innerHTML=legacyCardHTML(rank,suit);
  cardOverlay.appendChild(element);
  anchor.userData.domCard=element;
  anchor.userData.cardPosition=new THREE.Vector3(targetX,.04,targetZ);
@@ -331,18 +331,18 @@ async function deal(){
   {hand:'player',x:-.39,z:-2.15,back:false},
   {hand:'dealer',x:-.39,z:-3.35,back:false},
   {hand:'player',x:.39,z:-2.15,back:false},
-  {hand:'dealer',x:.39,z:-3.35,back:true}
+  {hand:'dealer',x:.39,z:-3.35}
  ];
  showStatus('カードを配っています');
  for(let i=0;i<sequence.length;i++){
   const item=sequence[i],idx=Math.floor(Math.random()*deck.length),[rank,suit]=deck.splice(idx,1);
-  const card=makeCard(rank,suit,item.x,item.z,item.back);
+  const card=makeCard(rank,suit,item.x,item.z);
   card.userData.hand=item.hand;
   await new Promise(resolve=>setTimeout(resolve,430));
  }
  await new Promise(resolve=>setTimeout(resolve,520));
  const holeCard=cardMeshes[3];
- if(holeCard){holeCard.userData.domCard.innerHTML=legacyCardHTML(holeCard.userData.rank,holeCard.userData.suit,false);}
+ if(holeCard){holeCard.userData.domCard.innerHTML=legacyCardHTML(holeCard.userData.rank,holeCard.userData.suit);}
  cardSerial=2;dealingNow=false;showStatus('カードが配られました');
 }
 async function draw(){

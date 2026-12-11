@@ -10,7 +10,7 @@ html,body{margin:0;width:100%;height:100%;min-height:0;overflow:hidden;overscrol
 body{position:fixed;inset:0;height:100svh;min-height:0;overflow:hidden;touch-action:pan-x}button,a{font:inherit;touch-action:manipulation}
 .shell{height:100svh;max-height:100svh;min-height:0;overflow:hidden;max-width:900px;margin:auto;display:flex;flex-direction:column;padding:0 10px calc(118px + env(safe-area-inset-bottom))}
 header{height:62px;flex:none;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #292929}
-.brand{font-size:17px;font-weight:1000;letter-spacing:.14em}.back{color:#fff;text-decoration:none;background:#202228;border:1px solid #3a3b40;border-radius:20px;padding:9px 14px;font-size:12px;font-weight:850}
+.brand{display:flex;align-items:center;width:190px;height:58px;flex:none}.brand img{display:block;width:100%;height:100%;object-fit:contain;object-position:left center}.back{color:#fff;text-decoration:none;background:#202228;border:1px solid #3a3b40;border-radius:20px;padding:9px 14px;font-size:12px;font-weight:850}
 main{flex:1;min-height:0;display:flex;flex-direction:column;padding:10px 0 16px}
 .heading{display:flex;align-items:center;justify-content:space-between;padding:0 4px 10px}.heading strong{font-size:13px;letter-spacing:.12em}.heading span{font-size:10px;color:#b9b9b9}
 .table-wrap{position:relative;flex:1;min-height:0;display:grid;place-items:center;overflow:hidden}
@@ -101,11 +101,17 @@ body.betting-finished .bet-controls,body.betting-finished .deal-now,body.betting
 .seat-spots{position:absolute!important;z-index:20!important}
 .seat-spots .seat-spot{position:relative!important;z-index:21!important}
 .seat-spots .seat-chip-stack{z-index:22!important}
+.bet-spots{z-index:30!important}
+.bet-spots .spot{isolation:isolate}
+.bet-spots .spot-chips{z-index:8!important}
+.bet-spots .placed-chip{opacity:1!important;visibility:visible!important;filter:none!important}
+.bet-spots .spot.has-chips .spot-label{opacity:0!important;visibility:hidden!important}
+.seat-spots,.seat-spots .seat-spot{pointer-events:none!important}
 </style>
 </head>
 <body>
 <div class="shell">
-<header><div class="brand">MBOT ROYAL</div><a class="back" href="/blackjack/tables">← TABLES</a></header>
+<header><a class="brand" href="/" aria-label="MBOT ROYAL"><img src="/assets/mbot-royal-logo.svg" alt="MR MBOT ROYAL"></a><a class="back" href="/blackjack/tables">← TABLES</a></header>
 <main>
 <div class="heading"><strong>3D BLACKJACK TABLE</strong><span>GAME IN-GAME SCORE ONLY</span></div>
 <div class="table-wrap">

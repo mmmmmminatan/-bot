@@ -310,7 +310,7 @@ function updateCardOverlay(){
   // DOM cards are projected from their 3D anchors. Scale by camera distance
   // so cards farther up-table are naturally smaller (perspective).
   const distance=camera.position.distanceTo(anchor.position);
-  const scale=.261*(13/distance),angle=anchor.userData.physics?.angle||0;
+  const scale=.31*(13/distance),angle=anchor.userData.physics?.angle||0;
   el.style.left=x+'px';el.style.top=y+'px';
   el.style.transform='translate(-50%,-50%) scale('+scale+') rotate('+angle+'rad)';
  }

@@ -779,9 +779,9 @@ async function runPlayerAction(button){
  actionInputLocked=true;
  const action=button.id;
  try{
-  // Hit also performs the same center-and-collapse animation before the card is dealt.
-  if(action==='actionHit')await selectPlayerAction(button);
-  else selectPlayerAction(button);
+  // Every action, including STAND, must finish the center-and-collapse animation
+  // before its game logic starts.
+  await selectPlayerAction(button);
   if(action==='actionStand'){endPlayerTurn('STAND');await playDealerTurn();return;}
   if(action==='actionSplit'){showStatus('SPLIT');endPlayerTurn('SPLIT');return;}
   if(action==='actionDouble'){

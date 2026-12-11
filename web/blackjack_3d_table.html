@@ -112,6 +112,12 @@ body.betting-finished .bet-controls,body.betting-finished .deal-now,body.betting
 
 .status{position:absolute;top:45%;left:50%;transform:translate(-50%,-50%);z-index:5;color:#f7e5b0;font-size:11px;text-shadow:0 2px 5px #001a11;pointer-events:none;opacity:0;transition:opacity .25s}
 .status.show{opacity:1}
+.win-toast{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) scale(.82);z-index:12000;min-width:min(78%,290px);padding:18px 24px;border:2px solid #d9ad4d;border-radius:17px;background:linear-gradient(180deg,#55585d,#303238);box-shadow:0 8px 28px #000b,inset 0 1px 0 #ffffff35;text-align:center;color:#fff;opacity:0;visibility:hidden;pointer-events:none}
+.win-toast.show{visibility:visible;animation:winToastIn .28s cubic-bezier(.2,.85,.25,1.2) forwards}
+.win-toast-title{font-size:clamp(20px,6vw,27px);font-weight:1000;letter-spacing:.1em;color:#ffe08a;text-shadow:0 2px 5px #0009}
+.win-toast-amount{margin-top:7px;font-size:clamp(16px,4.6vw,21px);font-weight:950;color:#fff}
+@keyframes winToastIn{to{opacity:1;transform:translate(-50%,-50%) scale(1)}}
+
 @media(max-height:760px){.shell{padding-bottom:calc(104px + env(safe-area-inset-bottom))}.chip-picker{bottom:3%;padding:0;width:100%;left:0;right:0}.chip-choice-panel{bottom:calc(3% + 78px)}.spot{width:68px}.spot.side{width:88.4px;height:99px}}
 
 /* FINAL LAYER FIX: every dealt card stays beneath the translucent white seat circles. */
@@ -171,7 +177,7 @@ body.betting-finished .bet-controls,body.betting-finished .deal-now,body.betting
  <div class="seat-spot" data-seat="6" role="button" tabindex="0" aria-label="Place selected chip in position 6"><span class="seat-chip-stack"></span></div>
  <div class="seat-spot" data-seat="7" role="button" tabindex="0" aria-label="Place selected chip in position 7"><span class="seat-chip-stack"></span></div>
 </div>
-<div id="status" class="status"></div>
+<div id="status" class="status"></div><div id="winToast" class="win-toast" role="status" aria-live="polite"><div class="win-toast-title">YOU WON</div><div id="winToastAmount" class="win-toast-amount"></div></div>
 <div class="player-actions" id="playerActions" aria-label="Player actions">
  <button class="player-action double" id="actionDouble" type="button"><span class="action-symbol">2×</span><small>DOUBLE</small></button>
  <button class="player-action hit" id="actionHit" type="button"><span class="action-symbol">＋</span><small>HIT</small></button>
@@ -566,6 +572,27 @@ async function selectPlayerAction(button){
   el.style.visibility='';el.style.pointerEvents='';el.style.zIndex='';
  });
 }
+function showWinToast(amount){
+ const toast=document.querySelector('#winToast'),label=document.querySelector('#winToastAmount');
+ if(!toast||!label)return;
+ label.textContent='+'+formatChipTotal(amount)+' OWO/MTC';
+ toast.classList.remove('show');void toast.offsetWidth;toast.classList.add('show');
+ clearTimeout(showWinToast.timer);showWinToast.timer=setTimeout(()=>toast.classList.remove('show'),3000);
+}
+function settleBlackjackResult(){
+ const playerTotal=Number(blackjackHandText(playerHand).split('/')[0]);
+ const dealerTotal=Number(blackjackHandText(dealerHand.map(card=>card.rank)).split('/')[0]);
+ const wager=ownSeat?seatState(ownSeat).main:0;
+ const playerBust=playerTotal>21,dealerBust=dealerTotal>21;
+ if(!wager)return;
+ if(!playerBust&&(dealerBust||playerTotal>dealerTotal)){
+  showWinToast(wager);
+ }else if(!playerBust&&playerTotal===dealerTotal){
+  showStatus('PUSH'); 
+ }else{
+  showStatus('DEALER WINS');
+ }
+}
 async function playDealerTurn(){
  if(dealingNow)return;
  dealingNow=true;
@@ -601,6 +628,7 @@ async function playDealerTurn(){
    total=Number(blackjackHandText(dealerHand.map(card=>card.rank)).split('/')[0]);
   }
   showStatus(total>21?'ディーラー バースト':'ディーラー '+total+' でスタンド');
+  settleBlackjackResult();
  }catch(error){console.error('Dealer turn failed:',error);showStatus('ディーラーの処理に失敗しました');}
  finally{dealingNow=false;}
 }

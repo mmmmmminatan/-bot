@@ -581,19 +581,69 @@ function showWinToast(amount){
  toast.classList.remove('show');void toast.offsetWidth;toast.classList.add('show');
  clearTimeout(showWinToast.timer);showWinToast.timer=setTimeout(()=>toast.classList.remove('show'),3000);
 }
-function settleBlackjackResult(){
- const playerTotal=Number(blackjackHandText(playerHand).split('/')[0]);
- const dealerTotal=Number(blackjackHandText(dealerHand.map(card=>card.rank)).split('/')[0]);
- const wager=ownSeat?seatState(ownSeat).main:0;
- const playerBust=playerTotal>21,dealerBust=dealerTotal>21;
- if(!wager)return;
- if(!playerBust&&(dealerBust||playerTotal>dealerTotal)){
-  showWinToast(wager);
- }else if(!playerBust&&playerTotal===dealerTotal){
-  showStatus('PUSH'); 
- }else{
-  showStatus('DEALER WINS');
- }
+let roundSettling=false;
+function animateMainChipsTo(result){
+ return new Promise(resolve=>{
+  const state=ownSeat?seatState(ownSeat):null;
+  const stack=ownSeat?.querySelector('.seat-chip-stack');
+  const chip=stack?.querySelector('.seat-chip.main');
+  if(!state||!chip){resolve();return;}
+  const from=chip.getBoundingClientRect(),tableRect=table.getBoundingClientRect();
+  const clone=chip.cloneNode(true);
+  clone.style.cssText='position:fixed;left:'+from.left+'px;top:'+from.top+'px;width:'+from.width+'px;height:'+from.height+'px;margin:0;z-index:20000;pointer-events:none;transform:none;';
+  document.body.appendChild(clone);
+  const targetY=result==='dealer'?tableRect.top+tableRect.height*.24:Math.min(window.innerHeight-170,from.top+tableRect.height*.19);
+  const targetX=from.left+(result==='dealer'?-12:12);
+  const animation=clone.animate([
+   {transform:'translate3d(0,0,0) scale(1)',opacity:1},
+   {transform:'translate3d('+(targetX-from.left)+'px,'+(targetY-from.top)+'px,0) scale(.82)',opacity:.15}
+  ],{duration:850,easing:'cubic-bezier(.2,.75,.25,1)',fill:'forwards'});
+  animation.finished.catch(()=>{}).finally(()=>{clone.remove();resolve();});
+ });
+}
+function clearRoundCards(){
+ cardMeshes.forEach(mesh=>{scene.remove(mesh);mesh.userData.domCard?.remove();});
+ cardMeshes=[];cardMotions=[];playerCardAnchors=[];dealerCardAnchors=[];cardSerial=0;
+ playerHand.length=0;dealerHand.length=0;cardOverlay.replaceChildren();
+ renderPlayerHandTotal();renderDealerMini();
+}
+async function prepareNextBet(){
+ clearRoundCards();doubleUsedThisHand=false;playerTurnFinished=false;
+ betStarted=false;bettingClosed=false;betTimeLeft=10;
+ if(betTimerId){clearInterval(betTimerId);betTimerId=null;}
+ document.body.classList.remove('betting-finished');
+ betControls.classList.remove('active','done');dealButton.classList.remove('active');
+ dealButton.disabled=true;dealButton.textContent='DEAL NOW';
+ betCountdown.classList.add('waiting');betSeconds.textContent='10';
+ document.querySelectorAll('.spot').forEach(spot=>{spot.style.pointerEvents='';spot.removeAttribute('aria-disabled');});
+ playerActions.classList.remove('visible','choice-made');
+ closeChipPicker();
+ showStatus('次のBETを選んでください');
+}
+async function settleBlackjackResult(){
+ if(roundSettling)return;roundSettling=true;
+ try{
+  const playerTotal=Number(blackjackHandText(playerHand).split('/')[0]);
+  const dealerTotal=Number(blackjackHandText(dealerHand.map(card=>card.rank)).split('/')[0]);
+  const wager=ownSeat?seatState(ownSeat).main:0;
+  const playerBust=playerTotal>21,dealerBust=dealerTotal>21;
+  let result='dealer';
+  if(!wager){showStatus('BETがありません');}
+  else if(!playerBust&&(dealerBust||playerTotal>dealerTotal)){
+   result='player';showWinToast(wager);showStatus('YOU WIN');
+  }else if(!playerBust&&playerTotal===dealerTotal){
+   result='push';showStatus('PUSH');
+  }else{showStatus('DEALER WINS');}
+  if(result==='player'){
+   await animateMainChipsTo('player');
+   const state=seatState(ownSeat);state.main+=wager;state.doubleChips=[];renderSeat(ownSeat);
+  }else if(result==='dealer'){
+   await animateMainChipsTo('dealer');
+   const state=seatState(ownSeat);state.main=0;state.doubleChips=[];renderSeat(ownSeat);
+  }
+  await new Promise(resolve=>setTimeout(resolve,650));
+  await prepareNextBet();
+ }finally{roundSettling=false;}
 }
 async function playDealerTurn(){
  if(dealingNow)return;
@@ -645,7 +695,7 @@ async function playDealerTurn(){
    total=Number(blackjackHandText(dealerHand.map(card=>card.rank)).split('/')[0]);
   }
   showStatus(total>21?'ディーラー バースト':'ディーラー '+total+' でスタンド');
-  settleBlackjackResult();
+  await settleBlackjackResult();
  }catch(error){console.error('Dealer turn failed:',error);showStatus('ディーラーの処理に失敗しました');}
  finally{dealingNow=false;}
 }

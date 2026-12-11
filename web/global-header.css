@@ -125,3 +125,13 @@
     flex:0 0 158px!important;
   }
 }
+
+/* Shared bottom navigation matching the lobby tabs, injected on every game page. */
+.mbot-global-nav{position:fixed;z-index:100000;left:0;right:0;bottom:0;height:calc(76px + env(safe-area-inset-bottom));padding:0 3px env(safe-area-inset-bottom);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:center;background:#121117;border-top:1px solid #302d35;color:#918b98;box-sizing:border-box;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+.mbot-global-nav a,.mbot-global-nav button{min-width:0;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:0;border-radius:0;padding:4px 0;background:transparent;color:#918b98;text-decoration:none;font:800 11px/1.1 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;-webkit-tap-highlight-color:transparent}
+.mbot-global-nav a.active,.mbot-global-nav button:active{color:#13ef82}
+.mbot-global-nav .mbot-nav-icon{height:27px;display:flex;align-items:center;justify-content:center;font-size:25px;line-height:1}
+.mbot-global-nav .mbot-nav-home{font-size:31px;font-weight:400}.mbot-global-nav .mbot-nav-spade{font-size:30px}.mbot-global-nav .mbot-nav-search{font-size:31px;font-weight:500}.mbot-global-nav .mbot-nav-more{font-size:28px;font-weight:300}
+body.mbot-has-global-nav{padding-bottom:calc(76px + env(safe-area-inset-bottom))!important}
+@media(min-width:601px){.mbot-global-nav{height:76px;padding-bottom:0}body.mbot-has-global-nav{padding-bottom:76px!important}}
+body.mbot-has-global-nav:has(.table-wrap) .shell{height:calc(100dvh - 76px - env(safe-area-inset-bottom))}

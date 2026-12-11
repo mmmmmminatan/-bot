@@ -119,6 +119,21 @@ body.betting-finished .bet-controls,body.betting-finished .deal-now,body.betting
 .bet-spots .placed-chip{opacity:1!important;visibility:visible!important;filter:none!important}
 .bet-spots .spot.has-chips .spot-label{opacity:0!important;visibility:hidden!important}
 .seat-spots,.seat-spots .seat-spot{pointer-events:none!important}
+
+/* Player decision panel: four compact actions, with no seat/header strip. */
+.player-actions{position:absolute;left:50%;top:47%;transform:translate(-50%,-50%);z-index:30;width:min(92%,520px);padding:12px 12px 13px;border:1px solid #777a80;border-radius:20px;background:linear-gradient(180deg,#34363bfa,#202226fa);box-shadow:0 10px 28px #0009;display:none;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;}
+.player-actions.visible{display:grid;}
+.player-action{min-width:0;height:76px;border:2px solid #ffffff35;border-radius:13px;color:#fff;font-weight:950;font-size:clamp(12px,3.5vw,17px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;box-shadow:inset 0 1px 0 #ffffff35,0 3px 8px #0008;}
+.player-action .action-symbol{font-size:clamp(27px,7vw,39px);line-height:1;font-weight:900;}
+.player-action small{font-size:clamp(9px,2.5vw,12px);letter-spacing:.04em;}
+.player-action.double{background:linear-gradient(145deg,#ff8b26,#e85b13);border-color:#ffb15b;}
+.player-action.hit{background:linear-gradient(145deg,#10bd4b,#087d35);border-color:#43e879;}
+.player-action.stand{background:linear-gradient(145deg,#f02b2b,#a90e19);border-color:#ff6666;}
+.player-action.split{background:linear-gradient(145deg,#28516c,#18354b);border-color:#4c7188;}
+.player-action:disabled{opacity:.38;filter:grayscale(.8);}
+.action-timer{grid-column:1/-1;height:9px;margin:1px 3px 0;border-radius:99px;background:#ffffff25;overflow:hidden;box-shadow:inset 0 1px 3px #0008;}
+.action-timer-fill{height:100%;width:100%;border-radius:inherit;background:linear-gradient(90deg,#18d65b 0%,#b5dc28 48%,#ff342e 100%);transform-origin:left center;transform:scaleX(1);transition:transform .08s linear;}
+@media(max-width:420px){.player-actions{top:47%;padding:9px;gap:6px}.player-action{height:66px;border-radius:11px}}
 </style>
 </head>
 <body>
@@ -144,6 +159,13 @@ body.betting-finished .bet-controls,body.betting-finished .deal-now,body.betting
  <div class="seat-spot" data-seat="7" role="button" tabindex="0" aria-label="Place selected chip in position 7"><span class="seat-chip-stack"></span></div>
 </div>
 <div id="status" class="status"></div>
+<div class="player-actions" id="playerActions" aria-label="Player actions">
+ <button class="player-action double" id="actionDouble" type="button"><span class="action-symbol">2×</span><small>DOUBLE</small></button>
+ <button class="player-action hit" id="actionHit" type="button"><span class="action-symbol">＋</span><small>HIT</small></button>
+ <button class="player-action stand" id="actionStand" type="button"><span class="action-symbol">−</span><small>STAND</small></button>
+ <button class="player-action split" id="actionSplit" type="button" disabled><span class="action-symbol">◀▶</span><small>SPLIT</small></button>
+ <div class="action-timer" aria-label="Action timer"><div class="action-timer-fill" id="actionTimerFill"></div></div>
+</div>
 <div class="bet-controls" id="betControls">
  <div class="bet-countdown waiting" id="betCountdown" aria-label="Bet timer"><span id="betSeconds">10</span></div>
 </div>
@@ -435,8 +457,27 @@ async function deal(){
   await new Promise(resolve=>setTimeout(resolve,900));
  }
  await new Promise(resolve=>setTimeout(resolve,520));
- cardSerial=2;dealingNow=false;showStatus('カードが配られました');
+ cardSerial=2;dealingNow=false;showStatus('カードが配られました');startPlayerActions();
 }
+let actionTimerId=null,actionStartedAt=0,actionDuration=11,playerTurnFinished=false;
+const playerActions=document.querySelector('#playerActions'),actionTimerFill=document.querySelector('#actionTimerFill');
+function endPlayerTurn(message='STAND'){
+ if(playerTurnFinished)return;playerTurnFinished=true;if(actionTimerId){clearInterval(actionTimerId);actionTimerId=null;}
+ playerActions.classList.remove('visible');showStatus(message);
+}
+function startPlayerActions(){
+ playerTurnFinished=false;playerActions.classList.add('visible');
+ const split=document.querySelector('#actionSplit');
+ split.disabled=playerHand.length!==2||playerHand[0]!==playerHand[1];
+ actionStartedAt=performance.now();
+ const tick=()=>{const left=Math.max(0,actionDuration-(performance.now()-actionStartedAt)/1000);actionTimerFill.style.transform='scaleX('+left/actionDuration+')';if(left<=0)endPlayerTurn('TIME');};
+ tick();if(actionTimerId)clearInterval(actionTimerId);actionTimerId=setInterval(tick,60);
+}
+document.querySelector('#actionHit').addEventListener('click',async()=>{if(playerTurnFinished||dealingNow)return;await draw();if(!playerTurnFinished&&blackjackHandText(playerHand)==='21')endPlayerTurn('21');});
+document.querySelector('#actionStand').addEventListener('click',()=>endPlayerTurn('STAND'));
+document.querySelector('#actionDouble').addEventListener('click',async()=>{if(playerTurnFinished||dealingNow)return;const own=ownSeat;if(own){const state=seatState(own);state.main*=2;renderSeat(own);}await draw();endPlayerTurn('DOUBLE');});
+document.querySelector('#actionSplit').addEventListener('click',()=>{if(!document.querySelector('#actionSplit').disabled)showStatus('SPLIT');});
+
 async function draw(){
  if(dealingNow||bettingClosed)return;
  dealingNow=true;

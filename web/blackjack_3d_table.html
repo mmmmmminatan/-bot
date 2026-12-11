@@ -350,11 +350,13 @@ async function deal(){
  if(!bettingClosed&&!finishBetting())return;
  dealingNow=true;
  cardMeshes.forEach(m=>{scene.remove(m);m.userData.domCard?.remove();});cardMeshes=[];cardMotions=[];cardSerial=0;cardOverlay.replaceChildren();
+ // Dealer pair: keep both cards together on the far felt, over the MR logo.
+ // Player pair: place both cards side-by-side on the highlighted center seat circle.
  const positions=[
-  {x:-.62,z:-1.35},
-  {x:-.62,z:-4.05},
-  {x:.62,z:-1.35},
-  {x:.62,z:-4.05}
+  {role:'player',x:-.48,z:-1.42},
+  {role:'dealer',x:-.48,z:-4.35},
+  {role:'player',x:.48,z:-1.42},
+  {role:'dealer',x:.48,z:-4.35}
  ];
  const ranks=['A','2','3','4','5','6','7','8','9','10','J','Q','K'];
   const suits=['♠','♣','♥','♦'];

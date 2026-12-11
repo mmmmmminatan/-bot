@@ -21,17 +21,20 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;padding:10px 0 16px}
 .dealer-label,.player-label{position:absolute;left:0;right:0;text-align:center;color:#f7e5b0;font-size:10px;letter-spacing:.14em;font-weight:800;z-index:2;pointer-events:none;text-shadow:0 2px 5px #001a11}
 .dealer-label{top:33%}.player-label{top:70%}
 #cardOverlay{position:absolute;inset:0;z-index:3;pointer-events:none;overflow:visible}
+.seat-spots{z-index:5}
+.bet-spots{z-index:7}
 #cardOverlay .legacy-card{position:absolute;left:0;top:0;width:90px;height:135px;transform:translate(-50%,-50%) scale(.48);transform-origin:center center;pointer-events:none}
 #cardOverlay .card{width:90px;height:135px;background:#fff;border:1px solid #bbb;border-radius:7px;position:relative;color:#111;display:flex;align-items:center;justify-content:center;box-shadow:0 5px 12px #0008}
 #cardOverlay .card.red{color:#d32235}
 #cardOverlay .card .face{position:absolute;inset:6px;display:block;font-weight:900;line-height:1;overflow:hidden}
 #cardOverlay .card .face span{position:absolute;display:block}
-#cardOverlay .card .face span:nth-child(1){top:0;left:0;font-size:43px}
-#cardOverlay .card .face span:nth-child(2){top:2px;right:0;font-size:36px}
-#cardOverlay .card .face span:nth-child(3),#cardOverlay .card .face span:nth-child(4){display:none}
-#cardOverlay .card .face span:nth-child(5){right:0;bottom:0;font-size:43px;transform:rotate(180deg)}
-#cardOverlay .card .face span:nth-child(6){left:0;bottom:2px;font-size:36px;transform:rotate(180deg)}
-#cardOverlay .card.ten .face span:nth-child(2),#cardOverlay .card.ten .face span:nth-child(6){font-size:28px}
+#cardOverlay .card .face .corner{position:absolute;display:block;font-weight:900;line-height:1}
+#cardOverlay .card .face .top-left{top:0;left:0;font-size:34px}
+#cardOverlay .card .face .top-right{top:2px;right:0;font-size:29px}
+#cardOverlay .card .face .bottom-right{right:0;bottom:0;font-size:34px;transform:rotate(180deg)}
+#cardOverlay .card .face .bottom-left{left:0;bottom:2px;font-size:29px;transform:rotate(180deg)}
+#cardOverlay .card.ten .face .top-left,#cardOverlay .card.ten .face .bottom-right{font-size:28px}
+#cardOverlay .card.ten .face .top-right,#cardOverlay .card.ten .face .bottom-left{font-size:25px}
 #cardOverlay .card.back{background:repeating-linear-gradient(45deg,#202020,#202020 5px,#555 6px,#555 7px);border:3px solid #ddd}
 #cardOverlay .legacy-card.dealing{animation:legacyDeal .28s ease-out both}
 @keyframes legacyDeal{from{opacity:0;transform:translate(-50%,-50%) scale(.38)}to{opacity:1;transform:translate(-50%,-50%) scale(.48)}}
@@ -230,12 +233,8 @@ function createSimpleArm(side){
  return {shoulder,elbow,wrist,side};
 }
 const leftArm=createSimpleArm(-1),rightArm=createSimpleArm(1);
-const dealerCard=new THREE.Group();
-part(dealerCard,new THREE.BoxGeometry(.09,.004,.13),new THREE.MeshStandardMaterial({color:0xffffff,roughness:.5}),[0,0,0]);
-part(dealerCard,new THREE.BoxGeometry(.025,.006,.025),new THREE.MeshStandardMaterial({color:0xc5233a}),[0,.002,0]);
-dealerCard.position.set(0,.015,.13);rightArm.wrist.add(dealerCard);
 let dealerDealMotion=0;
-function triggerDealerDeal(){dealerDealMotion=1;dealerCard.visible=true;}
+function triggerDealerDeal(){dealerDealMotion=1;}
 function animateDealer(dt,t){
  torso.position.y=.83+Math.sin(t*1.8)*.009;
  headGroup.rotation.y=Math.sin(t*.8)*.055;
@@ -249,14 +248,14 @@ function animateDealer(dt,t){
  leftArm.shoulder.rotation.x=-.88-.16*reach;
  leftArm.shoulder.rotation.z=.10;
  leftArm.elbow.rotation.x=-.25-.12*reach;
- dealerCard.visible=dealerDealMotion>.12;
+
 }
 
 const floor=new THREE.Mesh(new THREE.PlaneGeometry(200,200),new THREE.MeshStandardMaterial({color:0x070a09,roughness:1}));floor.rotation.x=-Math.PI/2;floor.position.y=-.28;scene.add(floor);
 let cardMeshes=[],cardMotions=[],cardSerial=0,dealingNow=false;
 const cardOverlay=document.querySelector('#cardOverlay');
 const suits=['♠','♥','♦','♣'],ranks=['A','2','3','4','5','6','7','8','9','10','J','Q','K'];
-function legacyCardHTML(rank,suit,back=false){if(back)return '<div class="card back"></div>';const red=['♥','♦'].includes(suit);return '<div class="card '+(red?'red ':'')+(rank==='10'?'ten':'')+'"><div class="face"><span class="rank">'+rank+'</span><span class="suit">'+suit+'</span><span></span><span></span><span class="rank">'+rank+'</span><span class="suit">'+suit+'</span></div></div>';}
+function legacyCardHTML(rank,suit,back=false){if(back)return '<div class="card back"></div>';const red=['♥','♦'].includes(suit);return '<div class="card '+(red?'red ':'')+(rank==='10'?'ten':'')+'"><div class="face"><span class="corner top-left">'+rank+'</span><span class="corner top-right">'+suit+'</span><span class="corner bottom-right">'+rank+'</span><span class="corner bottom-left">'+suit+'</span></div></div>';}
 function makeCard(rank,suit,targetX,targetZ,back=false){
  const anchor=new THREE.Object3D();
  anchor.position.set(targetX,.04,targetZ);
@@ -414,6 +413,25 @@ function renderSeat(spot){
  if(pp)stack.appendChild(pp);
  if(twentyone)stack.appendChild(twentyone);
 }
+const betSpotTotals=new Map();
+function renderBetSpot(spot){
+ const stack=spot.querySelector('.spot-chips');
+ if(!stack)return;
+ const total=betSpotTotals.get(spot.dataset.spot)||0;
+ stack.replaceChildren();
+ if(!total)return;
+ const chip=document.createElement('span');
+ chip.className='placed-chip '+chipTier(total);
+ chip.textContent=formatChipTotal(total);
+ stack.appendChild(chip);
+ spot.classList.add('has-chips');
+}
+function addBetSpotAmount(spot){
+ if(bettingClosed)return;
+ const key=spot.dataset.spot;
+ betSpotTotals.set(key,(betSpotTotals.get(key)||0)+chipDenominations[selectedChipIndex]);
+ renderBetSpot(spot);
+}
 function addSeatAmount(spot,kind){
  if(bettingClosed)return;
  const state=seatState(spot);
@@ -434,6 +452,7 @@ document.querySelectorAll('.spot').forEach(spot=>{
   if(!target||bettingClosed)return;
   const kind=spot.dataset.spot==='PP'?'pp':spot.dataset.spot==='21+3'?'twentyone':'main';
   addSeatAmount(target,kind);
+  addBetSpotAmount(spot);
  };
  spot.addEventListener('click',place);
  spot.addEventListener('keydown',event=>{

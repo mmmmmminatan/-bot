@@ -26,7 +26,7 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;padding:10px 0 16px}
 .chip-picker{position:absolute;left:50%;bottom:4%;transform:translateX(-50%);z-index:6;display:flex;align-items:center;justify-content:center;gap:0;width:auto;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none}
 .chip{width:clamp(38px,10vw,50px);aspect-ratio:1;flex:none;border-radius:50%;border:7px solid transparent;background:linear-gradient(var(--chip-color),var(--chip-color)) padding-box,repeating-conic-gradient(from -22.5deg,#fff 0deg 20deg,var(--chip-color) 20deg 45deg) border-box;box-shadow:inset 0 0 0 1px #ffffff45,0 3px 8px #0009;display:grid;place-items:center;font-weight:950;font-size:clamp(15px,4.2vw,20px);color:#fff}
 .chip.c5{--chip-color:#d52d35}.chip.c25{--chip-color:#236bd3}.chip.c100{--chip-color:#15974d}.chip.c500{--chip-color:#7b2cbd}.chip.c1k{--chip-color:#e65b24}.chip.c5k{--chip-color:#252a35}.chip.c10k{--chip-color:#c69a35;color:#fff}
-.chip-neighbor{position:relative;z-index:1;width:clamp(42px,11vw,54px);border-width:6px;opacity:1;cursor:pointer;box-shadow:inset 0 0 0 1px #ffffff45,0 3px 8px #000b}
+.chip-neighbor{position:relative;z-index:1;width:clamp(42px,11vw,54px);border-width:6px;opacity:1;cursor:default;box-shadow:inset 0 0 0 1px #ffffff45,0 3px 8px #000b}
 .chip-current{position:relative;z-index:3;width:clamp(62px,17vw,78px);border-width:7px;margin-left:clamp(-18px,-4vw,-14px);margin-right:clamp(-18px,-4vw,-14px);cursor:pointer;box-shadow:inset 0 0 0 1px #ffffff65,0 5px 14px #000b}
 .chip-current:after{content:none}
 .chip-choice-panel{position:absolute;left:50%;bottom:calc(4% + 88px);transform:translateX(-50%);z-index:9;width:min(92%,360px);padding:14px;border:1px solid #d9ad5e99;border-radius:20px;background:#101820f5;box-shadow:0 12px 32px #000c;display:none}
@@ -61,9 +61,9 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;padding:10px 0 16px}
 <div id="status" class="status">カードを配っています…</div>
 <div class="scene-controls"><button id="deal" class="primary">DEAL CARDS</button><button id="draw">DRAW CARD</button></div>
 <div class="chip-picker" aria-label="Selected chip">
-<button class="chip chip-neighbor c10k" id="chipPrev" type="button" aria-label="Select previous chip">10k</button>
+<div class="chip chip-neighbor c10k" id="chipPrev" aria-hidden="true">10k</div>
 <button class="chip chip-current c5" id="chipCurrent" type="button" aria-label="Open chip selection" aria-expanded="false">5</button>
-<button class="chip chip-neighbor c25" id="chipNext" type="button" aria-label="Select next chip">25</button>
+<div class="chip chip-neighbor c25" id="chipNext" aria-hidden="true">25</div>
 </div>
 <div class="chip-choice-panel" id="chipChoicePanel" role="dialog" aria-label="Choose chip">
 <div class="chip-choice-title">SELECT CHIP</div>
@@ -213,8 +213,6 @@ chipValues.forEach((item,index)=>{
 });
 function closeChipPicker(){chipPanel.classList.remove('open');chipCurrent.setAttribute('aria-expanded','false');}
 chipCurrent.addEventListener('click',()=>{const open=!chipPanel.classList.contains('open');chipPanel.classList.toggle('open',open);chipCurrent.setAttribute('aria-expanded',String(open));});
-chipPrev.addEventListener('click',()=>{selectedChipIndex=(selectedChipIndex+chipValues.length-1)%chipValues.length;renderChipPicker();});
-chipNext.addEventListener('click',()=>{selectedChipIndex=(selectedChipIndex+1)%chipValues.length;renderChipPicker();});
 document.querySelector('#chipChoiceClose').addEventListener('click',closeChipPicker);
 renderChipPicker();
 

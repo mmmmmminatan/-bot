@@ -894,8 +894,8 @@ async function initBlackjackWallet(){
  if(!data.authenticated||!data.csrf_token)throw new Error('ログイン状態を確認できません');
  blackjackCsrfToken=data.csrf_token;
  blackjackBalance=Number(data.balance);
- blackjackCurrencyLabel=String(data.currency||'
- if(!Number.isFinite(blackjackBalance))throw new Error('残高を取得できません');
+ blackjackCurrencyLabel=String(data.currency||'')==='OWO'?'OWO':'MTC';
+  if(!Number.isFinite(blackjackBalance))throw new Error('残高を取得できません');
  window.parent.postMessage({type:'mbot:balance-updated',balance:blackjackBalance},location.origin);
 }
 async function chargeBlackjackWager(amount){
@@ -1028,8 +1028,7 @@ function resize(){const r=table.getBoundingClientRect();renderer.setSize(r.width
 new ResizeObserver(resize).observe(table);resize();
 // Keep the table clear on first load; status appears only after player actions.
 let last=performance.now();function animate(now){requestAnimationFrame(animate);const dt=Math.min((now-last)/1000,.033);last=now;animateDealer(dt,now/1000);stepCardPhysics(dt);for(let i=0;i<cardMeshes.length;i++){cardMeshes[i].rotation.set(0,0,0);}updateCardOverlay();renderer.render(scene,camera);}requestAnimationFrame(animate);
-</script>
-</body></html>)==='OWO'?'OWO':'MTC';
+
  if(!Number.isFinite(blackjackBalance))throw new Error('残高を取得できません');
  window.parent.postMessage({type:'mbot:balance-updated',balance:blackjackBalance},location.origin);
 }

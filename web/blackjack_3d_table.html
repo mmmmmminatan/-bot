@@ -70,7 +70,40 @@ const key=new THREE.DirectionalLight(0xffe3b0,3.1);key.position.set(-4,9,5);key.
 const rimLight=new THREE.PointLight(0x6eb9ff,30,18);rimLight.position.set(0,4,-5);scene.add(rimLight);
 const felt=new THREE.Mesh(new THREE.PlaneGeometry(9.2,13.2),new THREE.MeshStandardMaterial({color:0x07583c,roughness:.82,metalness:0}));felt.rotation.x=-Math.PI/2;felt.position.y=-.04;felt.receiveShadow=true;scene.add(felt);
 const railMat=new THREE.MeshStandardMaterial({color:0x9c7039,metalness:.72,roughness:.28});
+
 for(const [x,z,w,d] of [[-4.6,0,.18,13.2],[4.6,0,.18,13.2]]){const m=new THREE.Mesh(new THREE.BoxGeometry(w,.18,d),railMat);m.position.set(x,.02,z);m.castShadow=true;m.receiveShadow=true;scene.add(m);}
+
+// Printed casino branding: curved lettering and the real MBOT ROYAL mark.
+// The decal lies directly on the felt, so it follows the fixed camera perspective.
+function drawArcText(ctx,text,cx,cy,radius,startAngle,endAngle,font,color){
+ ctx.save();ctx.font=font;ctx.fillStyle=color;ctx.textAlign='center';ctx.textBaseline='middle';
+ const chars=[...text],total=chars.reduce((n,ch)=>n+ctx.measureText(ch).width,0);
+ let angle=startAngle;
+ for(const ch of chars){
+  const advance=ctx.measureText(ch).width;
+  const step=(advance/Math.max(total,1))*(endAngle-startAngle);
+  const a=angle+step*.5;
+  ctx.save();ctx.translate(cx+Math.cos(a)*radius,cy+Math.sin(a)*radius);
+  ctx.rotate(a+Math.PI/2);ctx.fillText(ch,0,0);ctx.restore();angle+=step;
+ }
+ ctx.restore();
+}
+const brandCanvas=document.createElement('canvas');brandCanvas.width=1200;brandCanvas.height=500;
+const brandCtx=brandCanvas.getContext('2d');
+brandCtx.clearRect(0,0,1200,500);
+brandCtx.strokeStyle='rgba(230,193,110,.82)';brandCtx.lineWidth=3;
+brandCtx.beginPath();brandCtx.ellipse(600,250,520,218,0,Math.PI*1.08,Math.PI*1.92);brandCtx.stroke();
+brandCtx.beginPath();brandCtx.ellipse(600,250,520,218,0,Math.PI*.08,Math.PI*.92);brandCtx.stroke();
+drawArcText(brandCtx,'MBOT ROYAL  •  BLACKJACK',600,250,205,Math.PI*1.16,Math.PI*1.84,'800 37px Arial, sans-serif','#f4dfaa');
+drawArcText(brandCtx,'DEALER MUST DRAW TO 16  •  STAND ON ALL 17',600,250,205,Math.PI*.16,Math.PI*.84,'700 25px Arial, sans-serif','#f4dfaa');
+const brandTexture=new THREE.CanvasTexture(brandCanvas);brandTexture.colorSpace=THREE.SRGBColorSpace;
+const brandDecal=new THREE.Mesh(new THREE.PlaneGeometry(4.9,2.05),new THREE.MeshBasicMaterial({map:brandTexture,transparent:true,depthWrite:false,side:THREE.DoubleSide}));
+brandDecal.rotation.x=-Math.PI/2;brandDecal.position.set(0,.006,-4.15);brandDecal.renderOrder=2;scene.add(brandDecal);
+const mrLogoImage=new Image();mrLogoImage.onload=()=>{
+ brandCtx.drawImage(mrLogoImage,390,155,420,150);
+ brandTexture.needsUpdate=true;
+};mrLogoImage.onerror=()=>console.warn('MBOT ROYAL table logo could not be loaded');
+mrLogoImage.src='/assets/mbot-royal-logo.svg';
 
 const dealerGroup=new THREE.Group();dealerGroup.position.set(0,0,-5.55);dealerGroup.scale.setScalar(1.65);scene.add(dealerGroup);
 // Minimal seated dealer: rounded white figure based on the user's reference icon.

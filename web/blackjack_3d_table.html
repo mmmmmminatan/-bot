@@ -270,7 +270,7 @@ function makeCard(rank,suit,targetX,targetZ,back=false){
  cardMeshes.push(mesh);cardMotions.push({from,to,elapsed:0,duration:.72,done:false});
  return mesh;
 }
-cardMeshes.push(mesh);cardVelocities.push({x:velocity?.x??0,y:velocity?.y??-.08,z:velocity?.z??4.4,rx:(Math.random()-.5)*.18,ry:(Math.random()-.5)*.12,rz:(Math.random()-.5)*.2});return mesh;}
+
 function showStatus(t){statusEl.textContent=t;statusEl.classList.add('show');clearTimeout(showStatus.timer);showStatus.timer=setTimeout(()=>statusEl.classList.remove('show'),950);}
 let betStarted=false,bettingClosed=false,betTimeLeft=10,betTimerId=null;
 const dealButton=document.querySelector('#dealNow'),betCountdown=document.querySelector('#betCountdown'),betSeconds=document.querySelector('#betSeconds'),betControls=document.querySelector('#betControls');

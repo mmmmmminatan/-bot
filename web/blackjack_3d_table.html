@@ -193,7 +193,7 @@ const railMat=new THREE.MeshStandardMaterial({color:0x9c7039,metalness:.72,rough
 // 3D card shoe: the dealer draws each card from this visible shoe on the
 // dealer side of the felt. The deck stack sits inside the open-top housing.
 const shoeGroup=new THREE.Group();
-shoeGroup.position.set(-2.72,.035,-4.62);
+shoeGroup.position.set(2.72,.035,-4.62);
 shoeGroup.rotation.y=.10;
 scene.add(shoeGroup);
 const shoeBodyMat=new THREE.MeshStandardMaterial({color:0x171b20,metalness:.48,roughness:.34});
@@ -313,7 +313,7 @@ function drawFromShoe(){
 const cardOverlay=document.querySelector('#cardOverlay');
 function makeCard(rank,suit,targetX,targetZ){
  const anchor=new THREE.Object3D();
- const start=new THREE.Vector3(-2.72,.52,-4.05);
+ const start=new THREE.Vector3(2.72,.52,-4.05);
  const target=new THREE.Vector3(targetX,.045,targetZ);
  const flight=.72;
  anchor.position.copy(start);
@@ -401,9 +401,9 @@ async function deal(){
  // Player cards stay above the center seat; dealer cards land over the MR logo.
  const positions=[
   {role:'player',x:-.22,z:-1.42},
-  {role:'dealer',x:-.28,z:-5.05},
+  {role:'dealer',x:-.28,z:-5.48},
   {role:'player',x:.22,z:-1.42},
-  {role:'dealer',x:.28,z:-5.05}
+  {role:'dealer',x:.28,z:-5.48}
  ];
  showStatus('ディーラーがシューから配っています');
  for(const item of positions){

@@ -72,7 +72,7 @@ const felt=new THREE.Mesh(new THREE.PlaneGeometry(9.2,13.2),new THREE.MeshStanda
 const railMat=new THREE.MeshStandardMaterial({color:0x9c7039,metalness:.72,roughness:.28});
 for(const [x,z,w,d] of [[0,-6.55,9.4,.18],[0,6.55,9.4,.18],[-4.6,0,.18,13.2],[4.6,0,.18,13.2]]){const m=new THREE.Mesh(new THREE.BoxGeometry(w,.18,d),railMat);m.position.set(x,.02,z);m.castShadow=true;m.receiveShadow=true;scene.add(m);}
 const goldLine=new THREE.Mesh(new THREE.BoxGeometry(8.4,.012,.018),new THREE.MeshStandardMaterial({color:0xd9bd73,metalness:.55,roughness:.4}));goldLine.position.set(0,.015,0);scene.add(goldLine);
-const dealerGroup=new THREE.Group();dealerGroup.position.set(0,0,-4.55);scene.add(dealerGroup);
+const dealerGroup=new THREE.Group();dealerGroup.position.set(0,0,-5.7);scene.add(dealerGroup);
 // Seated Suneo-inspired dealer model adapted from the user's supplied Three.js source.
 // The chair and table hide the lower body so the character reads as seated behind the felt.
 const chairMat=new THREE.MeshStandardMaterial({color:0x17252a,metalness:.18,roughness:.55});

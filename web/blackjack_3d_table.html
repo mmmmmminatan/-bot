@@ -22,7 +22,7 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;padding:10px 0 16px}
 
 /* Remove the player label that was peeking out from behind the BET circle. */
 .player-label{display:none!important}
-.dealer-label{top:33%}.player-label{top:70%}
+.dealer-label{top:31%;left:18%;right:auto;width:34%}.player-label{top:70%}
 #cardOverlay{position:absolute;inset:0;z-index:3;pointer-events:none;overflow:visible}
 .seat-spots{z-index:5}
 .bet-spots{z-index:7}
@@ -228,7 +228,7 @@ for(const [x,z,w,d] of [[-4.6,0,.18,13.2],[4.6,0,.18,13.2],[0,-6.55,9.2,.22]]){c
 
 // Rule artwork removed: keep the felt clear behind the BET area.
 
-const dealerGroup=new THREE.Group();dealerGroup.position.set(0,0,-5.55);dealerGroup.scale.setScalar(1.65);scene.add(dealerGroup);
+const dealerGroup=new THREE.Group();dealerGroup.position.set(-1.35,0,-6.05);dealerGroup.scale.setScalar(1.52);scene.add(dealerGroup);
 // Minimal seated dealer: rounded white figure based on the user's reference icon.
 // No chair-box, Suneo parts, or oversized black geometry; the lower body stays behind the table edge.
 const whiteMat=new THREE.MeshStandardMaterial({color:0xf8f8f5,roughness:.72});

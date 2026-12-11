@@ -42,6 +42,15 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;padding:10px 0 16px}
 .chip-current{position:relative;z-index:3;width:clamp(62px,17vw,78px);border-width:7px;margin-left:clamp(-18px,-4vw,-14px);margin-right:clamp(-18px,-4vw,-14px);cursor:pointer;box-shadow:inset 0 0 0 1px #ffffff65,0 5px 14px #000b}
 .chip-current:after{content:none}
 .chip-choice-panel{position:absolute;left:50%;bottom:calc(4% + 88px);transform:translateX(-50%);z-index:9;width:min(92%,360px);padding:14px;border:1px solid #d9ad5e99;border-radius:20px;background:#101820f5;box-shadow:0 12px 32px #000c;display:none}
+.bet-controls{position:absolute;left:50%;bottom:calc(4% + 72px);transform:translateX(-50%);z-index:8;display:flex;align-items:center;justify-content:center;gap:12px;width:max-content;max-width:92%}
+.deal-now{min-width:148px;height:44px;padding:0 20px;border:1px solid #ffe39a;border-radius:999px;background:linear-gradient(180deg,#f2d17d,#b9822d);color:#17120a;font-size:13px;font-weight:1000;letter-spacing:.12em;box-shadow:0 4px 14px #0009,inset 0 1px 0 #fff9;cursor:pointer}
+.deal-now:disabled{opacity:.42;filter:grayscale(.7);cursor:not-allowed}
+.bet-countdown{--progress:100;position:relative;width:48px;height:48px;flex:none;border-radius:50%;display:grid;place-items:center;background:conic-gradient(#f2d17d calc(var(--progress)*1%),#ffffff26 0);box-shadow:0 3px 12px #0008}
+.bet-countdown:before{content:"";position:absolute;inset:4px;border-radius:50%;background:#17221d;border:1px solid #f2d17d66}
+.bet-countdown span{position:relative;z-index:1;color:#fff2c8;font-size:16px;font-weight:950;font-variant-numeric:tabular-nums}
+.bet-countdown.waiting{opacity:.35}
+.bet-controls.done .deal-now{background:linear-gradient(180deg,#777,#454545);color:#eee}
+
 .chip-choice-panel.open{display:block}
 .chip-choice-title{text-align:center;color:#f4d58c;font-size:11px;font-weight:900;letter-spacing:.12em;margin-bottom:12px}
 .chip-choice-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px 8px;justify-items:center}
@@ -69,6 +78,10 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;padding:10px 0 16px}
 <div class="dealer-label">DEALER</div><div class="player-label">YOUR HAND</div>
 <div class="bet-spots" aria-label="Chip placement areas"><div class="spot side" data-spot="PP" role="button" tabindex="0" aria-label="Place selected chip on PP"><span class="spot-label">PP</span><span class="spot-chips"></span></div><div class="spot" data-spot="BET" role="button" tabindex="0" aria-label="Place selected chip on BET"><span class="spot-label">BET</span><span class="spot-chips"></span></div><div class="spot side" data-spot="21+3" role="button" tabindex="0" aria-label="Place selected chip on 21 plus 3"><span class="spot-label">21+3</span><span class="spot-chips"></span></div></div>
 <div id="status" class="status"></div>
+<div class="bet-controls" id="betControls">
+ <div class="bet-countdown waiting" id="betCountdown" aria-label="Bet timer"><span id="betSeconds">10</span></div>
+ <button class="deal-now" id="dealNow" type="button" disabled>DEAL NOW</button>
+</div>
 <div class="chip-picker" aria-label="Selected chip">
 <div class="chip chip-neighbor c10k" id="chipPrev" aria-hidden="true">10k</div>
 <button class="chip chip-current c5" id="chipCurrent" type="button" aria-label="Open chip selection" aria-expanded="false">5</button>
@@ -201,7 +214,34 @@ function cardTexture(rank,suit){const c=document.createElement('canvas');c.width
 function makeCard(rank,suit,x,z,velocity){const material=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.42,metalness:0});const mesh=new THREE.Mesh(new THREE.BoxGeometry(.78,.025,1.08),material);mesh.castShadow=true;mesh.receiveShadow=true;mesh.position.set(x,1.25,z);scene.add(mesh);const face=new THREE.Mesh(new THREE.PlaneGeometry(.75,1.05),new THREE.MeshStandardMaterial({map:cardTexture(rank,suit),roughness:.62,side:THREE.DoubleSide}));face.rotation.x=-Math.PI/2;face.position.y=.014;mesh.add(face);const back=new THREE.Mesh(new THREE.PlaneGeometry(.75,1.05),new THREE.MeshStandardMaterial({color:0x18385a,roughness:.55,side:THREE.DoubleSide}));back.rotation.x=Math.PI/2;back.position.y=-.014;mesh.add(back);
 cardMeshes.push(mesh);cardVelocities.push({x:velocity?.x??0,y:velocity?.y??-.08,z:velocity?.z??4.4,rx:(Math.random()-.5)*.18,ry:(Math.random()-.5)*.12,rz:(Math.random()-.5)*.2});return mesh;}
 function showStatus(t){statusEl.textContent=t;statusEl.classList.add('show');clearTimeout(showStatus.timer);showStatus.timer=setTimeout(()=>statusEl.classList.remove('show'),950);}
-function deal(){cardMeshes.forEach(m=>scene.remove(m));cardMeshes=[];cardVelocities=[];const deck=[...ranks.flatMap(r=>suits.map(s=>[r,s]))];for(let i=0;i<4;i++){const idx=Math.floor(Math.random()*deck.length),[r,s]=deck.splice(idx,1);const side=i%2===0?-1:1;const z=i<2?-3.0:3.0;const x=(i<2?-.38:.38)+(i%2)*.55;makeCard(r,s,0,-4.2,{x:(Math.random()-.5)*.55,y:-.03,z:i<2?2.7:5.7});}triggerDealerDeal();showStatus('カードを配っています');}
+let betStarted=false,bettingClosed=false,betTimeLeft=10,betTimerId=null;
+const dealButton=document.querySelector('#dealNow'),betCountdown=document.querySelector('#betCountdown'),betSeconds=document.querySelector('#betSeconds'),betControls=document.querySelector('#betControls');
+function startBetCountdown(){
+ if(betStarted||bettingClosed)return;
+ betStarted=true;betTimeLeft=10;
+ dealButton.disabled=false;betCountdown.classList.remove('waiting');
+ const startedAt=performance.now();
+ const tick=()=>{
+  const elapsed=(performance.now()-startedAt)/1000;
+  betTimeLeft=Math.max(0,10-elapsed);
+  betSeconds.textContent=String(Math.ceil(betTimeLeft));
+  betCountdown.style.setProperty('--progress',String((betTimeLeft/10)*100));
+  if(betTimeLeft<=0){clearInterval(betTimerId);betTimerId=null;deal();}
+ };
+ tick();betTimerId=setInterval(tick,80);
+}
+function finishBetting(){
+ if(bettingClosed)return false;
+ if(!betStarted){showStatus('先にベットしてください');return false;}
+ bettingClosed=true;
+ if(betTimerId){clearInterval(betTimerId);betTimerId=null;}
+ dealButton.disabled=true;dealButton.textContent='DEALING…';
+ betControls.classList.add('done');
+ document.querySelectorAll('.spot').forEach(spot=>{spot.style.pointerEvents='none';spot.setAttribute('aria-disabled','true');});
+ return true;
+}
+dealButton.addEventListener('click',()=>{if(finishBetting())deal();});
+function deal(){if(!finishBetting())return;cardMeshes.forEach(m=>scene.remove(m));cardMeshes=[];cardVelocities=[];const deck=[...ranks.flatMap(r=>suits.map(s=>[r,s]))];for(let i=0;i<4;i++){const idx=Math.floor(Math.random()*deck.length),[r,s]=deck.splice(idx,1);const side=i%2===0?-1:1;const z=i<2?-3.0:3.0;const x=(i<2?-.38:.38)+(i%2)*.55;makeCard(r,s,0,-4.2,{x:(Math.random()-.5)*.55,y:-.03,z:i<2?2.7:5.7});}triggerDealerDeal();showStatus('カードを配っています');}
 function draw(){const r=ranks[Math.floor(Math.random()*ranks.length)],s=suits[Math.floor(Math.random()*4)];makeCard(r,s,0,-4.2,{x:(Math.random()-.5)*.65,y:-.02,z:6.2});triggerDealerDeal();showStatus('カードを追加しました');}
 
 const chipValues=[{label:'5',cls:'c5'},{label:'25',cls:'c25'},{label:'100',cls:'c100'},{label:'500',cls:'c500'},{label:'1k',cls:'c1k'},{label:'5k',cls:'c5k'},{label:'10k',cls:'c10k'}];
@@ -253,7 +293,9 @@ document.querySelectorAll('.spot').forEach(spot=>{
  let total=0;
  let chip=null;
  const place=()=>{
+  if(bettingClosed)return;
   total+=chipDenominations[selectedChipIndex];
+  startBetCountdown();
   const stack=spot.querySelector('.spot-chips');
   if(!chip){
    chip=document.createElement('span');

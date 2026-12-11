@@ -545,6 +545,8 @@ document.querySelectorAll('.spot').forEach(spot=>{
  const place=()=>{
   if(bettingClosed||!ownSeat)return;
   const kind=spot.dataset.spot==='BET'?'main':spot.dataset.spot==='PP'?'pp':'twentyone';
+  // Show the wager on the selected BET / side-bet control and on the player's seat.
+  addBetSpotAmount(spot);
   addSeatAmount(ownSeat,kind);
  };
  spot.addEventListener('click',place);

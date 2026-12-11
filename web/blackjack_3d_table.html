@@ -621,20 +621,30 @@ async function runPlayerAction(button){
  }catch(error){console.error('Blackjack action failed:',error);showStatus('操作に失敗しました');}
  finally{actionInputLocked=false;}
 }
-playerActions.addEventListener('pointerup',event=>{
- const button=event.target.closest('.player-action');
+// Document-level capture: still detects taps if a canvas/overlay sits above the panel.
+let lastActionTapAt=0;
+function actionButtonAtPoint(x,y){
+ const stack=document.elementsFromPoint(x,y);
+ for(const node of stack){
+  const button=node.closest?.('.player-action');
+  if(button&&playerActions.contains(button))return button;
+ }
+ return null;
+}
+document.addEventListener('pointerup',event=>{
+ const button=actionButtonAtPoint(event.clientX,event.clientY);
  if(!button)return;
- event.preventDefault();event.stopPropagation();
- lastActionPointerAt=performance.now();
+ event.preventDefault();event.stopImmediatePropagation();
+ lastActionTapAt=performance.now();
  runPlayerAction(button);
-},{capture:true});
-playerActions.addEventListener('click',event=>{
- const button=event.target.closest('.player-action');
- if(!button)return;
- event.preventDefault();event.stopPropagation();
- if(performance.now()-lastActionPointerAt<800)return;
+},true);
+document.addEventListener('click',event=>{
+ const button=event.target.closest?.('.player-action')||actionButtonAtPoint(event.clientX,event.clientY);
+ if(!button||!playerActions.contains(button))return;
+ event.preventDefault();event.stopImmediatePropagation();
+ if(performance.now()-lastActionTapAt<900)return;
  runPlayerAction(button);
-},{capture:true});
+},true);
 playerActions.style.pointerEvents='auto';
 
 async function draw(){

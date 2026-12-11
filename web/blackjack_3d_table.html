@@ -72,105 +72,78 @@ const felt=new THREE.Mesh(new THREE.PlaneGeometry(9.2,13.2),new THREE.MeshStanda
 const railMat=new THREE.MeshStandardMaterial({color:0x9c7039,metalness:.72,roughness:.28});
 for(const [x,z,w,d] of [[0,-6.55,9.4,.18],[0,6.55,9.4,.18],[-4.6,0,.18,13.2],[4.6,0,.18,13.2]]){const m=new THREE.Mesh(new THREE.BoxGeometry(w,.18,d),railMat);m.position.set(x,.02,z);m.castShadow=true;m.receiveShadow=true;scene.add(m);}
 const goldLine=new THREE.Mesh(new THREE.BoxGeometry(8.4,.012,.018),new THREE.MeshStandardMaterial({color:0xd9bd73,metalness:.55,roughness:.4}));goldLine.position.set(0,.015,0);scene.add(goldLine);
-const dealerGroup=new THREE.Group();dealerGroup.position.set(0,0,-5.7);scene.add(dealerGroup);
-// Seated Suneo-inspired dealer model adapted from the user's supplied Three.js source.
-// The chair and table hide the lower body so the character reads as seated behind the felt.
-const chairMat=new THREE.MeshStandardMaterial({color:0x17252a,metalness:.18,roughness:.55});
-part(dealerGroup,new THREE.BoxGeometry(1.85,1.65,.18),chairMat,[0,1.42,-.48]);
-part(dealerGroup,new THREE.BoxGeometry(1.55,.16,.85),chairMat,[0,.48,-.12]);
-const skinMat=new THREE.MeshStandardMaterial({color:0xf7cfa0,roughness:.65});
-const hairMat=new THREE.MeshStandardMaterial({color:0x171b1d,roughness:.78});
-const tuxMat=new THREE.MeshStandardMaterial({color:0x141518,roughness:.45,metalness:.1});
-const lapelMat=new THREE.MeshStandardMaterial({color:0x292b30,roughness:.3,metalness:.18});
-const shirtMat=new THREE.MeshStandardMaterial({color:0xf8f9fa,roughness:.5});
-const eyeWhiteMat=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.3});
-const pupilMat=new THREE.MeshStandardMaterial({color:0x111111,roughness:.2});
-const mouthMat=new THREE.MeshStandardMaterial({color:0x6d3c32,roughness:.7});
-function part(parent,geo,mat,pos,scale,rot){const m=new THREE.Mesh(geo,mat);m.position.set(...pos);if(scale)m.scale.set(...scale);if(rot)m.rotation.set(...rot);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m;}
+const dealerGroup=new THREE.Group();dealerGroup.position.set(0,0,-5.72);scene.add(dealerGroup);
+// Minimal seated dealer: rounded white figure based on the user's reference icon.
+// No chair-box, Suneo parts, or oversized black geometry; the lower body stays behind the table edge.
+const whiteMat=new THREE.MeshStandardMaterial({color:0xf8f8f5,roughness:.72});
+const outlineMat=new THREE.MeshStandardMaterial({color:0x777a78,roughness:.9});
+const faceDarkMat=new THREE.MeshStandardMaterial({color:0x202321,roughness:.85});
+const noseMat=new THREE.MeshStandardMaterial({color:0xf1d4bd,roughness:.8});
 const character=new THREE.Group();dealerGroup.add(character);
-const torsoGroup=new THREE.Group();torsoGroup.position.set(0,.85,0);character.add(torsoGroup);
-part(torsoGroup,new THREE.CylinderGeometry(.28,.32,.78,28),shirtMat,[0,.35,0]);
-const jacketLeft=part(torsoGroup,new THREE.BoxGeometry(.18,.76,.56),tuxMat,[-.21,.34,0],null,[0,0,-.05]);
-part(torsoGroup,new THREE.BoxGeometry(.18,.76,.56),tuxMat,[.21,.34,0],null,[0,0,.05]);
-part(torsoGroup,new THREE.CylinderGeometry(.30,.34,.76,28,1,false,Math.PI*.65,Math.PI*.7),tuxMat,[0,.34,0],null,[0,Math.PI,0]);
-part(torsoGroup,new THREE.BoxGeometry(.08,.36,.04),lapelMat,[-.13,.56,.27],null,[0,0,-.22]);
-part(torsoGroup,new THREE.BoxGeometry(.08,.36,.04),lapelMat,[.13,.56,.27],null,[0,0,.22]);
-const bowGroup=new THREE.Group();bowGroup.position.set(0,.68,.29);torsoGroup.add(bowGroup);
-const bowGeo=new THREE.ConeGeometry(.06,.11,4);bowGeo.rotateZ(Math.PI/2);
-part(bowGroup,bowGeo,tuxMat,[-.055,0,0]);
-const bowRight=part(bowGroup,bowGeo,tuxMat,[.055,0,0]);bowRight.rotation.y=Math.PI;
-part(bowGroup,new THREE.BoxGeometry(.035,.035,.035),tuxMat,[0,0,0]);
-const headGroup=new THREE.Group();headGroup.position.set(0,1.66,.02);character.add(headGroup);
-part(headGroup,new THREE.SphereGeometry(.36,32,32),skinMat,[0,0,0],[.96,1.02,1.02]);
-part(headGroup,new THREE.ConeGeometry(.18,.34,24),skinMat,[0,-.14,.28],null,[Math.PI/2.25,0,0]);
-part(headGroup,new THREE.CapsuleGeometry(.035,.05,8,12),skinMat,[0,-.03,.36],null,[.25,0,0]);
-const smileCurve=new THREE.CatmullRomCurve3([new THREE.Vector3(-.11,-.11,.31),new THREE.Vector3(0,-.15,.43),new THREE.Vector3(.11,-.11,.31)]);
-headGroup.add(new THREE.Mesh(new THREE.TubeGeometry(smileCurve,16,.01,8,false),mouthMat));
-const earGeo=new THREE.SphereGeometry(.08,16,16);earGeo.scale(.45,1.1,.85);
-part(headGroup,earGeo,skinMat,[-.34,-.02,.02]);part(headGroup,earGeo,skinMat,[.34,-.02,.02]);
-const hairCap=new THREE.Mesh(new THREE.SphereGeometry(.375,32,32,0,Math.PI*2,0,Math.PI*.62),hairMat);
-hairCap.position.set(0,.02,-.02);hairCap.rotation.x=-.12;hairCap.castShadow=true;headGroup.add(hairCap);
-const spikeGeo=new THREE.ConeGeometry(.085,.32,6);
-[
- {p:[-.22,.26,.24],r:[.65,.2,.55],s:[1,1.25,.7]},
- {p:[-.28,.16,.18],r:[.4,.1,.85],s:[.9,1.1,.7]},
- {p:[-.12,.32,.22],r:[.75,0,.25],s:[.85,1,.7]},
- {p:[.14,.28,.22],r:[.7,0,-.25],s:[.8,.9,.7]},
- {p:[.29,.17,.16],r:[.45,0,-.65],s:[.8,.95,.7]}
-].forEach(c=>part(headGroup,spikeGeo,hairMat,c.p,c.s,c.r));
+const torso=new THREE.Group();torso.position.set(0,.83,0);character.add(torso);
+part(torso,new THREE.CapsuleGeometry(.30,.48,8,18),whiteMat,[0,0,0],[1,.95,.78]);
+part(torso,new THREE.SphereGeometry(.31,24,20),whiteMat,[0,.25,.015],[1,.58,.78]);
+const headGroup=new THREE.Group();headGroup.position.set(0,1.63,.06);character.add(headGroup);
+part(headGroup,new THREE.SphereGeometry(.34,32,28),whiteMat,[0,0,0],[.92,1.02,.82]);
+// Simple dot eyes, small nose and a clear friendly smile, all facing the player.
+part(headGroup,new THREE.SphereGeometry(.034,16,12),faceDarkMat,[-.115,.035,.268]);
+part(headGroup,new THREE.SphereGeometry(.034,16,12),faceDarkMat,[.115,.035,.268]);
+part(headGroup,new THREE.SphereGeometry(.043,16,12),noseMat,[0,-.075,.292],[.82,.9,.72]);
+const smileCurve=new THREE.CatmullRomCurve3([
+ new THREE.Vector3(-.105,-.145,.265),
+ new THREE.Vector3(-.055,-.19,.286),
+ new THREE.Vector3(0,-.198,.292),
+ new THREE.Vector3(.055,-.19,.286),
+ new THREE.Vector3(.105,-.145,.265)
+]);
+headGroup.add(new THREE.Mesh(new THREE.TubeGeometry(smileCurve,24,.012,8,false),faceDarkMat));
 const eyelids=[];
-function createEye(x,rotY){
- const eyeGroup=new THREE.Group();eyeGroup.position.set(x,.08,.29);eyeGroup.rotation.y=rotY;headGroup.add(eyeGroup);
- const sclera=part(eyeGroup,new THREE.SphereGeometry(.105,24,24),eyeWhiteMat,[0,0,0],[.9,1.25,.55]);
- part(eyeGroup,new THREE.SphereGeometry(.036,16,16),pupilMat,[0,-.015,.045],[.85,1.25,.5]);
- const lid=part(eyeGroup,new THREE.SphereGeometry(.112,24,16,0,Math.PI*2,0,Math.PI*.52),skinMat,[0,0,0],[.93,1.28,.62],[-Math.PI*.52,0,0]);
+for(const x of [-.115,.115]){
+ const lid=part(headGroup,new THREE.SphereGeometry(.039,16,12),whiteMat,[x,.035,.274],[1,.18,.75]);
  eyelids.push(lid);
 }
-createEye(-.11,-.22);createEye(.11,.22);
-function createDealerArm(side){
- const shoulder=new THREE.Group();shoulder.position.set(side*.34,1.48,0);character.add(shoulder);
- part(shoulder,new THREE.CylinderGeometry(.075,.068,.34,18),tuxMat,[0,-.17,0]);
- const elbow=new THREE.Group();elbow.position.set(0,-.34,0);shoulder.add(elbow);
- part(elbow,new THREE.CylinderGeometry(.065,.058,.30,18),tuxMat,[0,-.15,0]);
- part(elbow,new THREE.CylinderGeometry(.06,.06,.05,18),shirtMat,[0,-.31,0]);
- const wrist=new THREE.Group();wrist.position.set(0,-.34,0);elbow.add(wrist);
- part(wrist,new THREE.BoxGeometry(.11,.04,.12),skinMat,[0,-.02,.03]);
- const fingers=[];
- for(let i=0;i<4;i++){const f=part(wrist,new THREE.CapsuleGeometry(.013,.055,6,8),skinMat,[-.036+i*.024,-.02,.11],null,[Math.PI/2,0,0]);fingers.push(f);}
- const thumb=part(wrist,new THREE.CapsuleGeometry(.014,.045,6,8),skinMat,[-side*.06,-.015,.06],null,[Math.PI/2.4,0,side*.7]);
- return {shoulder,elbow,wrist,fingers,thumb,side};
+function makeCapsuleLimb(parent,radius,length,position,material=whiteMat){
+ return part(parent,new THREE.CapsuleGeometry(radius,length,8,16),material,position);
 }
-const leftArm=createDealerArm(-1),rightArm=createDealerArm(1);
+function createSimpleArm(side){
+ const shoulder=new THREE.Group();shoulder.position.set(side*.29,1.05,.015);character.add(shoulder);
+ makeCapsuleLimb(shoulder,.105,.34,[0,-.22,0]);
+ const elbow=new THREE.Group();elbow.position.set(0,-.43,.10);shoulder.add(elbow);
+ makeCapsuleLimb(elbow,.095,.34,[0,-.19,0]);
+ const wrist=new THREE.Group();wrist.position.set(0,-.38,.025);elbow.add(wrist);
+ part(wrist,new THREE.SphereGeometry(.105,18,14),whiteMat,[0,-.015,.04],[1,.72,1.18]);
+ for(let i=0;i<4;i++)part(wrist,new THREE.CapsuleGeometry(.022,.065,5,8),whiteMat,[-.06+i*.04,-.025,.115],[1,1,1],[Math.PI/2,0,0]);
+ return {shoulder,elbow,wrist,side};
+}
+const leftArm=createSimpleArm(-1),rightArm=createSimpleArm(1);
 const dealerCard=new THREE.Group();
-part(dealerCard,new THREE.BoxGeometry(.09,.004,.13),shirtMat,[0,0,0]);
-part(dealerCard,new THREE.BoxGeometry(.025,.006,.025),new THREE.MeshStandardMaterial({color:0xd90429}),[0,.002,0]);
-dealerCard.position.set(0,-.01,.08);rightArm.wrist.add(dealerCard);
+part(dealerCard,new THREE.BoxGeometry(.09,.004,.13),new THREE.MeshStandardMaterial({color:0xffffff,roughness:.5}),[0,0,0]);
+part(dealerCard,new THREE.BoxGeometry(.025,.006,.025),new THREE.MeshStandardMaterial({color:0xc5233a}),[0,.002,0]);
+dealerCard.position.set(0,.015,.13);rightArm.wrist.add(dealerCard);
 let dealerBlinkTimer=2.2,dealerBlinkProgress=0,dealerBlinking=false,dealerDealMotion=0;
 function triggerDealerBlink(){dealerBlinking=true;dealerBlinkProgress=0;}
 function triggerDealerDeal(){dealerDealMotion=1;dealerCard.visible=true;}
 function animateDealer(dt,t){
- torsoGroup.position.y=.85+Math.sin(t*2)*.012;
- headGroup.rotation.y=Math.sin(t*1.1)*.09;
- headGroup.rotation.x=Math.sin(t*1.7)*.025;
- dealerDealMotion=Math.max(0,dealerDealMotion-dt*1.45);
+ torso.position.y=.83+Math.sin(t*1.8)*.009;
+ headGroup.rotation.y=Math.sin(t*.8)*.055;
+ headGroup.rotation.x=Math.sin(t*1.4)*.018;
+ dealerDealMotion=Math.max(0,dealerDealMotion-dt*1.35);
  const reach=Math.sin((1-dealerDealMotion)*Math.PI);
- rightArm.shoulder.rotation.x=-.12-.78*reach;
- rightArm.shoulder.rotation.z=-.12-.18*reach;
- rightArm.elbow.rotation.x=-.12-.72*reach;
- rightArm.wrist.rotation.x=.08+.18*reach;
- leftArm.shoulder.rotation.x=-.08-.28*reach;
- leftArm.shoulder.rotation.z=.12+.10*reach;
- leftArm.elbow.rotation.x=-.12-.24*reach;
- [leftArm,rightArm].forEach((arm,idx)=>arm.fingers.forEach((f,i)=>{f.rotation.x=Math.PI/2+.12+Math.sin(t*4+idx+i*.5)*.045;}));
- dealerCard.visible=dealerDealMotion>.18;
+ rightArm.shoulder.rotation.x=-.92-.5*reach;
+ rightArm.shoulder.rotation.z=-.10-.10*reach;
+ rightArm.elbow.rotation.x=-.28-.35*reach;
+ rightArm.wrist.rotation.x=.08+.12*reach;
+ leftArm.shoulder.rotation.x=-.88-.16*reach;
+ leftArm.shoulder.rotation.z=.10;
+ leftArm.elbow.rotation.x=-.25-.12*reach;
+ dealerCard.visible=dealerDealMotion>.12;
  dealerBlinkTimer-=dt;
- if(!dealerBlinking&&dealerBlinkTimer<=0){triggerDealerBlink();dealerBlinkTimer=2.4+Math.random()*2.5;}
+ if(!dealerBlinking&&dealerBlinkTimer<=0){triggerDealerBlink();dealerBlinkTimer=2.8+Math.random()*2.8;}
  if(dealerBlinking){
   dealerBlinkProgress+=dt*7.5;
   const close=Math.sin(Math.min(dealerBlinkProgress,1)*Math.PI);
-  const angle=THREE.MathUtils.lerp(-Math.PI*.52,0,close);
-  eyelids.forEach(l=>l.rotation.x=angle);
-  if(dealerBlinkProgress>=1){dealerBlinking=false;eyelids.forEach(l=>l.rotation.x=-Math.PI*.52);}
+  eyelids.forEach(lid=>{lid.scale.y=THREE.MathUtils.lerp(.18,1.15,close);});
+  if(dealerBlinkProgress>=1){dealerBlinking=false;eyelids.forEach(lid=>{lid.scale.y=.18;});}
  }
 }
 const shoe=new THREE.Mesh(new THREE.BoxGeometry(.75,.32,.9),new THREE.MeshStandardMaterial({color:0x26333b,metalness:.25,roughness:.4}));shoe.position.set(1.25,.25,-3.8);shoe.castShadow=true;scene.add(shoe);

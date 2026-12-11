@@ -25,9 +25,10 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;padding:10px 0 16px}
 .seat-spot{position:relative;width:clamp(25.5px,6.9vw,43.5px);aspect-ratio:1;border-radius:50%;background:rgba(255,255,255,.48);border:1px solid rgba(255,255,255,.34);box-shadow:inset 0 1px 5px #ffffff45,0 2px 7px #0018;display:grid;place-items:center;cursor:pointer;touch-action:manipulation;overflow:visible;backdrop-filter:blur(1px)}
 /* Follow the table's curved ribbon: outer circles higher, center lower. */
 .seat-spot:nth-child(1),.seat-spot:nth-child(7){transform:translateY(-25px)}
-.seat-spot:nth-child(2),.seat-spot:nth-child(6){transform:translateY(-16px)}
-.seat-spot:nth-child(3),.seat-spot:nth-child(5){transform:translateY(-7px)}
-.seat-spot:nth-child(4){transform:translateY(3px)}
+/* Move the second pair 2px down, the nearest pair 3px down, and center 5px down. */
+.seat-spot:nth-child(2),.seat-spot:nth-child(6){transform:translateY(-14px)}
+.seat-spot:nth-child(3),.seat-spot:nth-child(5){transform:translateY(-4px)}
+.seat-spot:nth-child(4){transform:translateY(8px)}
 .seat-chip-stack{position:absolute;inset:0;pointer-events:none}
 .seat-spot .placed-chip{position:absolute;top:50%;left:50%;width:50%;height:50%;max-width:none;aspect-ratio:1;border-width:3px;font-size:clamp(6px,1.9vw,9px);animation:chip-arrive .3s ease-out both}
 .seat-spot .placed-chip.seat-chip-1{left:50%;transform:translate(-50%,-50%)}

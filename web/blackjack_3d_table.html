@@ -262,27 +262,58 @@ const suits=['♠','♥','♦','♣'],ranks=['A','2','3','4','5','6','7','8','9'
 function legacyCardHTML(rank,suit){const red=['♥','♦'].includes(suit);return '<div class="card '+(red?'red ':'')+(rank==='10'?'ten':'')+'"><div class="face"><span class="corner top-left">'+rank+'</span><span class="corner top-right">'+suit+'</span><span class="corner bottom-right">'+rank+'</span><span class="corner bottom-left">'+suit+'</span></div></div>';}
 function makeCard(rank,suit,targetX,targetZ){
  const anchor=new THREE.Object3D();
- anchor.position.set(targetX,.04,targetZ);
+ const start=new THREE.Vector3(0,1.55,-5.35);
+ const target=new THREE.Vector3(targetX,.045,targetZ);
+ const flight=.72;
+ anchor.position.copy(start);
  anchor.userData.rank=rank;anchor.userData.suit=suit;
+ anchor.userData.physics={
+  target:target.clone(),elapsed:0,flight,
+  velocity:new THREE.Vector3((target.x-start.x)/flight,(target.y-start.y+4.9*flight*flight)/flight,(target.z-start.z)/flight),
+  angularVelocity:(Math.random()-.5)*2.8,
+  angle:(Math.random()-.5)*.34,bounce:0,landed:false
+ };
  scene.add(anchor);
  const element=document.createElement('div');
  element.className='legacy-card dealing';
  element.innerHTML=legacyCardHTML(rank,suit);
  cardOverlay.appendChild(element);
  anchor.userData.domCard=element;
- anchor.userData.cardPosition=new THREE.Vector3(targetX,.04,targetZ);
  cardMeshes.push(anchor);
  return anchor;
+}
+function stepCardPhysics(dt){
+ for(const anchor of cardMeshes){
+  const p=anchor.userData.physics;if(!p||p.landed)continue;
+  anchor.position.x+=p.velocity.x*dt;
+  anchor.position.z+=p.velocity.z*dt;
+  anchor.position.y+=p.velocity.y*dt;
+  p.velocity.y-=9.8*dt;
+  p.angle+=p.angularVelocity*dt;
+  p.angularVelocity*=Math.max(0,1-dt*1.7);
+  if(anchor.position.y<=p.target.y){
+   anchor.position.y=p.target.y;
+   if(p.bounce<1&&Math.abs(p.velocity.y)>.55){
+    p.velocity.y=Math.abs(p.velocity.y)*.22;
+    p.velocity.x*=.82;p.velocity.z*=.82;
+    p.angularVelocity*=.28;p.bounce++;
+   }else{
+    anchor.position.x=p.target.x;anchor.position.z=p.target.z;
+    p.landed=true;p.angle=0;p.angularVelocity=0;
+    anchor.userData.domCard?.classList.remove('dealing');
+   }
+  }
+ }
 }
 function updateCardOverlay(){
  const rect=table.getBoundingClientRect();
  for(const anchor of cardMeshes){
   const el=anchor.userData.domCard;if(!el)continue;
-  const p=anchor.userData.cardPosition.clone().project(camera);
+  const p=anchor.position.clone().project(camera);
   const x=(p.x*.5+.5)*rect.width,y=(-p.y*.5+.5)*rect.height;
-  const scale=.58;
+  const scale=.58,angle=anchor.userData.physics?.angle||0;
   el.style.left=x+'px';el.style.top=y+'px';
-  el.style.transform='translate(-50%,-50%) scale('+scale+')';
+  el.style.transform='translate(-50%,-50%) scale('+scale+') rotate('+angle+'rad)';
  }
 }
 
@@ -468,6 +499,6 @@ document.querySelectorAll('.spot').forEach(spot=>{
 function resize(){const r=table.getBoundingClientRect();renderer.setSize(r.width,r.height,false);camera.aspect=r.width/r.height;camera.updateProjectionMatrix();}
 new ResizeObserver(resize).observe(table);resize();
 // Keep the table clear on first load; status appears only after player actions.
-let last=performance.now();function animate(now){requestAnimationFrame(animate);const dt=Math.min((now-last)/1000,.033);last=now;animateDealer(dt,now/1000);for(let i=0;i<cardMeshes.length;i++){const mesh=cardMeshes[i];mesh.rotation.set(0,0,0);}updateCardOverlay();renderer.render(scene,camera);}requestAnimationFrame(animate);
+let last=performance.now();function animate(now){requestAnimationFrame(animate);const dt=Math.min((now-last)/1000,.033);last=now;animateDealer(dt,now/1000);stepCardPhysics(dt);for(let i=0;i<cardMeshes.length;i++){cardMeshes[i].rotation.set(0,0,0);}updateCardOverlay();renderer.render(scene,camera);}requestAnimationFrame(animate);
 </script>
 </body></html>

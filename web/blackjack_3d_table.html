@@ -31,8 +31,8 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;padding:10px 0 16px}
 #cardOverlay .card{position:relative;width:90px;height:126px;aspect-ratio:2.5/3.5;background:#fff;border:1px solid #d0d0d0;border-radius:10px;box-sizing:border-box;box-shadow:0 4px 8px rgba(0,0,0,.35);overflow:hidden}
 #cardOverlay .card .rank{position:absolute;top:10px;left:12px;font-size:22px;font-weight:800;line-height:1;color:#111}
 #cardOverlay .card .suit{position:absolute;top:10px;right:12px;font-size:22px;font-weight:800;line-height:1;color:#111}
-#cardOverlay .card .suit-bottom{position:absolute;bottom:10px;left:12px;font-size:22px;font-weight:800;line-height:1;color:#111;transform:rotate(180deg);transform-origin:center}
-#cardOverlay .card.red .rank,#cardOverlay .card.red .suit,#cardOverlay .card.red .suit-bottom{color:#d90429}
+#cardOverlay .card .suit-bottom{position:absolute;bottom:10px;left:12px;font-size:22px;font-weight:800;line-height:1;color:#111;transform:rotate(180deg);transform-origin:center}\n#cardOverlay .card .rank-bottom{position:absolute;bottom:10px;right:12px;font-size:22px;font-weight:800;line-height:1;color:#111;transform:rotate(180deg);transform-origin:center}
+#cardOverlay .card.red .rank,#cardOverlay .card.red .suit,#cardOverlay .card.red .suit-bottom,#cardOverlay .card.red .rank-bottom{color:#d90429}
 .legacy-card.dealing{animation:legacyDeal .28s ease-out both}
 @keyframes legacyDeal{from{opacity:0;transform:translate(-50%,-50%) scale(.285)}to{opacity:1;transform:translate(-50%,-50%) scale(.36)}}
 .bet-spots{position:absolute;left:0;right:0;top:67%;display:flex;justify-content:center;gap:0;align-items:center;z-index:6;pointer-events:auto;scale:.75}
@@ -282,7 +282,7 @@ function makeCard(rank,suit,targetX,targetZ){
  const element=document.createElement('div');
  element.className='legacy-card dealing';
  const redSuit=(suit==='♥'||suit==='♦');
- element.innerHTML='<div class="card'+(redSuit?' red':'')+'"><span class="rank">'+rank+'</span><span class="suit">'+suit+'</span><span class="suit-bottom">'+suit+'</span></div>';
+ element.innerHTML='<div class="card'+(redSuit?' red':'')+'"><span class="rank">'+rank+'</span><span class="suit">'+suit+'</span><span class="suit-bottom">'+suit+'</span><span class="rank-bottom">'+rank+'</span></div>';
  cardOverlay.appendChild(element);
  anchor.userData.domCard=element;
  cardMeshes.push(anchor);

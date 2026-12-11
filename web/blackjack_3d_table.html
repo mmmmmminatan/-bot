@@ -228,7 +228,7 @@ for(const [x,z,w,d] of [[-4.6,0,.18,13.2],[4.6,0,.18,13.2],[0,-6.55,9.2,.22]]){c
 
 // Rule artwork removed: keep the felt clear behind the BET area.
 
-const dealerGroup=new THREE.Group();dealerGroup.position.set(-1.35,0,-6.05);dealerGroup.scale.setScalar(1.52);scene.add(dealerGroup);
+const dealerGroup=new THREE.Group();dealerGroup.position.set(0,0,-5.55);dealerGroup.scale.setScalar(1.65);scene.add(dealerGroup);
 // Minimal seated dealer: rounded white figure based on the user's reference icon.
 // No chair-box, Suneo parts, or oversized black geometry; the lower body stays behind the table edge.
 const whiteMat=new THREE.MeshStandardMaterial({color:0xf8f8f5,roughness:.72});
@@ -417,9 +417,9 @@ async function deal(){
   // Only the player's two cards overlap diagonally; the lower/right card
   // meets the upper/left card at their corners. Dealer cards stay separate.
   {role:'player',x:-.34,z:-2.62},
-  {role:'dealer',x:-.22,z:-4.62,faceDown:false},
+  {role:'dealer',x:-1.25,z:-4.62,faceDown:false},
   {role:'player',x:.34,z:-2.12},
-  {role:'dealer',x:.22,z:-4.62,faceDown:true}
+  {role:'dealer',x:-.75,z:-4.62,faceDown:true}
  ];
  showStatus('ディーラーがシューから配っています');
  for(const item of positions){

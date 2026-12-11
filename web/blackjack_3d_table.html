@@ -19,6 +19,8 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;padding:10px 0 16px}
 #scene{position:absolute;inset:0;width:100%;height:100%;z-index:1;display:block;touch-action:none}
 .dealer-stage,.cards{display:none!important}
 .dealer-label,.player-label{position:absolute;left:0;right:0;text-align:center;color:#f7e5b0;font-size:10px;letter-spacing:.14em;font-weight:800;z-index:2;pointer-events:none;text-shadow:0 2px 5px #001a11}
+/* Remove the player label that was peeking out from behind the BET circle. */
+.player-label{display:none!important}
 .dealer-label{top:33%}.player-label{top:70%}
 #cardOverlay{position:absolute;inset:0;z-index:3;pointer-events:none;overflow:visible}
 .seat-spots{z-index:5}

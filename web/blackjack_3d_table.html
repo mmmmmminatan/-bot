@@ -94,15 +94,34 @@ ruleArtworkDecal.renderOrder=8;
 scene.add(ruleArtworkDecal);
 const ruleArtworkLoader=new THREE.TextureLoader();
 ruleArtworkLoader.load(
- '/blackjack_rule_artwork.png?v=20261211-2',
- texture=>{
+ '/blackjack_rule_artwork.png?v=20261211-3',
+ sourceTexture=>{
+  // The registered artwork is a white-background JPEG converted to PNG,
+  // not a transparent PNG. Remove only the near-white paper in a canvas
+  // while retaining the pale silver outlines, peach ribbon and dark lettering.
+  const sourceImage=sourceTexture.image;
+  const artworkCanvas=document.createElement('canvas');
+  artworkCanvas.width=sourceImage.naturalWidth||sourceImage.width;
+  artworkCanvas.height=sourceImage.naturalHeight||sourceImage.height;
+  const artworkContext=artworkCanvas.getContext('2d',{willReadFrequently:true});
+  artworkContext.drawImage(sourceImage,0,0,artworkCanvas.width,artworkCanvas.height);
+  const pixels=artworkContext.getImageData(0,0,artworkCanvas.width,artworkCanvas.height);
+  const data=pixels.data;
+  for(let i=0;i<data.length;i+=4){
+   const whiteDistance=255-Math.min(data[i],data[i+1],data[i+2]);
+   const strength=Math.max(0,Math.min(1,(whiteDistance-5)/55));
+   data[i+3]=Math.round(255*Math.pow(strength,.65));
+  }
+  artworkContext.putImageData(pixels,0,0);
+  const texture=new THREE.CanvasTexture(artworkCanvas);
   texture.colorSpace=THREE.SRGBColorSpace;
   texture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(),8);
   texture.needsUpdate=true;
+  sourceTexture.dispose();
   ruleArtworkMaterial.map=texture;
   ruleArtworkMaterial.needsUpdate=true;
   ruleArtworkDecal.visible=true;
-  console.info('3D Blackjack rule artwork loaded');
+  console.info('3D Blackjack rule artwork loaded with white background removed');
  },
  undefined,
  error=>{

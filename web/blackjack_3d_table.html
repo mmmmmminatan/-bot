@@ -49,7 +49,7 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;padding:10px 0 16px}
 #cardOverlay .card.flip-reveal{transform-origin:center center;backface-visibility:hidden}
 #cardOverlay .legacy-card.revealing{z-index:12!important}
 .bet-spots{position:absolute;left:0;right:0;top:67%;display:flex;justify-content:center;gap:0;align-items:center;z-index:6;pointer-events:auto;scale:.75}
-.seat-spots{position:absolute;left:5%;right:5%;top:calc(49.5% + clamp(20px,5.5vw,32px));display:grid;grid-template-columns:repeat(7,minmax(0,1fr));align-items:center;justify-items:center;column-gap:clamp(3px,1.2vw,10px);row-gap:0;z-index:4;pointer-events:none}
+.seat-spots{position:absolute;left:5%;right:5%;top:calc(49.5% + clamp(20px,5.5vw,32px));display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:center;justify-items:center;column-gap:clamp(3px,1.2vw,10px);row-gap:0;z-index:4;pointer-events:none}
 .seat-spot{position:relative;width:clamp(36px,9vw,60px);aspect-ratio:1;border-radius:50%;background:rgba(255,255,255,.48);border:1px solid rgba(255,255,255,.34);box-shadow:inset 0 1px 5px #ffffff45,0 2px 7px #0018;display:grid;place-items:center;cursor:pointer;touch-action:manipulation;overflow:visible;backdrop-filter:blur(1px)}
 /* Larger seat markers; side chips may intentionally overflow the circle,
    while the seven-column grid keeps neighboring seats separated. */
@@ -170,15 +170,11 @@ body.betting-finished .bet-controls,body.betting-finished .deal-now,body.betting
 
 <div class="dealer-mini-panel" id="dealerMiniPanel" aria-live="polite"><div class="dealer-mini-title">DEALER</div><div class="dealer-mini-cards" id="dealerMiniCards"></div><div class="dealer-mini-total">TOTAL <b id="dealerMiniTotal">—</b></div></div><div class="dealer-label">DEALER</div><div class="player-label">YOUR HAND</div>
 <div class="bet-spots" aria-label="Chip placement areas"><div class="spot side" data-spot="PP" role="button" tabindex="0" aria-label="Place selected chip on PP"><span class="spot-label">PP</span><span class="spot-chips"></span></div><div class="spot" data-spot="BET" role="button" tabindex="0" aria-label="Place selected chip on BET"><span class="spot-label">BET</span><span class="spot-chips"></span></div><div class="spot side" data-spot="21+3" role="button" tabindex="0" aria-label="Place selected chip on 21 plus 3"><span class="spot-label">21+3</span><span class="spot-chips"></span></div></div>
-<div class="seat-spots" aria-label="Seven chip placement circles">
- <div class="seat-spot" data-seat="1" role="button" tabindex="0" aria-label="Place selected chip in position 1"><span class="seat-chip-stack"></span></div>
- <div class="seat-spot" data-seat="2" role="button" tabindex="0" aria-label="Place selected chip in position 2"><span class="seat-chip-stack"></span></div>
- <div class="seat-spot" data-seat="3" role="button" tabindex="0" aria-label="Place selected chip in position 3"><span class="seat-chip-stack"></span></div>
- <div class="seat-spot" data-seat="4" role="button" tabindex="0" aria-label="Place selected chip in position 4"><span class="seat-chip-stack"></span></div>
- <div class="seat-spot" data-seat="5" role="button" tabindex="0" aria-label="Place selected chip in position 5"><span class="seat-chip-stack"></span></div>
- <div class="seat-spot" data-seat="6" role="button" tabindex="0" aria-label="Place selected chip in position 6"><span class="seat-chip-stack"></span></div>
- <div class="seat-spot" data-seat="7" role="button" tabindex="0" aria-label="Place selected chip in position 7"><span class="seat-chip-stack"></span></div>
-</div>
+<div class="seat-spots" aria-label="Three chip placement circles">
+  <div class="seat-spot" data-seat="1" role="button" tabindex="0" aria-label="Left position"><span class="seat-chip-stack"></span></div>
+  <div class="seat-spot" data-seat="4" role="button" tabindex="0" aria-label="Center position"><span class="seat-chip-stack"></span></div>
+  <div class="seat-spot" data-seat="7" role="button" tabindex="0" aria-label="Right position"><span class="seat-chip-stack"></span></div>
+ </div>
 <div id="status" class="status"></div><div id="winToast" class="win-toast" role="status" aria-live="polite"><div class="win-toast-title">YOU WON</div><div id="winToastAmount" class="win-toast-amount"></div></div>
 <div class="player-actions" id="playerActions" aria-label="Player actions">
  <button class="player-action double" id="actionDouble" type="button"><span class="action-symbol">2×</span><small>DOUBLE</small></button>

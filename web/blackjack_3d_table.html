@@ -924,7 +924,8 @@ function renderSeat(spot){
  if(main)stack.appendChild(main);
  (state.doubleChips||[]).forEach((piece,index)=>{
   const extra=makeSeatChip('main double-chip '+piece.cls,piece.label);
-  extra.style.left='50%';extra.style.top=(50+index*9)+'%';extra.style.transform='translate(-50%,-50%) scale(.72)';
+  // Double chip sits just above the original round chip, without changing its circular shape.
+  extra.style.left='50%';extra.style.top=(38-index*2)+'%';extra.style.transform='translate(-50%,-50%) scale(.72)';
   stack.appendChild(extra);
  });
  if(pp)stack.appendChild(pp);

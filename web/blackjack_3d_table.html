@@ -607,10 +607,14 @@ async function runPlayerAction(button){
  actionInputLocked=true;
  const action=button.id;
  try{
-  await selectPlayerAction(button);
+  // Apply the action on the first tap; the UI collapse runs independently.
+  selectPlayerAction(button);
   if(action==='actionStand'){endPlayerTurn('STAND');return;}
   if(action==='actionSplit'){showStatus('SPLIT');endPlayerTurn('SPLIT');return;}
   if(action==='actionDouble'){
+   if(doubleUsedThisHand||playerHand.length!==2){showStatus('DOUBLEは最初の2枚の時だけ選べます');endPlayerTurn('DOUBLE不可');return;}
+   doubleUsedThisHand=true;
+   const doubleButton=document.querySelector('#actionDouble');if(doubleButton)doubleButton.disabled=true;
    const own=ownSeat;
    if(own){
     const state=seatState(own);
@@ -622,6 +626,7 @@ async function runPlayerAction(button){
    await draw();endPlayerTurn('DOUBLE');return;
   }
   if(action==='actionHit'){
+   doubleUsedThisHand=true;const doubleButton=document.querySelector('#actionDouble');if(doubleButton)doubleButton.disabled=true;
    await draw();
    if(!playerTurnFinished&&blackjackHandText(playerHand)==='21')endPlayerTurn('21');
   }

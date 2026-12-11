@@ -121,19 +121,23 @@ body.betting-finished .bet-controls,body.betting-finished .deal-now,body.betting
 .seat-spots,.seat-spots .seat-spot{pointer-events:none!important}
 
 /* Player decision panel: four compact actions, with no seat/header strip. */
-.player-actions{position:absolute;left:50%;top:63%;transform:translate(-50%,-50%);z-index:30;width:min(92%,520px);padding:12px 12px 13px;border:1px solid #777a80;border-radius:20px;background:linear-gradient(180deg,#34363bfa,#202226fa);box-shadow:0 10px 28px #0009;display:none;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;}
-.player-actions.visible{display:grid;}
-.player-action{min-width:0;height:76px;border:2px solid #ffffff35;border-radius:13px;color:#fff;font-weight:950;font-size:clamp(12px,3.5vw,17px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;box-shadow:inset 0 1px 0 #ffffff35,0 3px 8px #0008;}
-.player-action .action-symbol{font-size:clamp(27px,7vw,39px);line-height:1;font-weight:900;}
-.player-action small{font-size:clamp(9px,2.5vw,12px);letter-spacing:.04em;}
-.player-action.double{background:linear-gradient(145deg,#ff8b26,#e85b13);border-color:#ffb15b;}
-.player-action.hit{background:linear-gradient(145deg,#10bd4b,#087d35);border-color:#43e879;}
-.player-action.stand{background:linear-gradient(145deg,#f02b2b,#a90e19);border-color:#ff6666;}
-.player-action.split{background:linear-gradient(145deg,#28516c,#18354b);border-color:#4c7188;}
-.player-action:disabled{opacity:.38;filter:grayscale(.8);}
-.action-timer{position:relative;grid-column:1/-1;height:13px;margin:3px 3px 0;border-radius:99px;background:#ffffff25;overflow:hidden;box-shadow:inset 0 1px 3px #0008;display:flex;align-items:center;justify-content:center;}
-.action-timer-fill{position:absolute;inset:0;height:100%;width:100%;border-radius:inherit;background:linear-gradient(90deg,#18d65b 0%,#b5dc28 48%,#ff342e 100%);transform-origin:center center;transform:scaleX(1);transition:transform .08s linear;}.action-timer-seconds{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:2;color:#fff;font-size:10px;font-weight:950;line-height:1;text-shadow:0 1px 3px #000;pointer-events:none;}
-@media(max-width:420px){.player-actions{top:63%;padding:9px;gap:6px}.player-action{height:66px;border-radius:11px}}
+.player-actions{position:absolute;left:50%;top:69%;transform:translate(-50%,-50%);z-index:30;width:min(92%,520px);padding:12px 12px 25px;border:1px solid #777a80;border-radius:20px;background:linear-gradient(180deg,#34363bfa,#202226fa);box-shadow:0 10px 28px #0009;display:none;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;overflow:hidden}
+.player-actions.visible{display:grid}
+.player-action{min-width:0;height:76px;border:2px solid #ffffff35;border-radius:13px;color:#fff;font-weight:950;font-size:clamp(12px,3.5vw,17px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;box-shadow:inset 0 1px 0 #ffffff35,0 3px 8px #0008;transition:opacity .28s ease,transform .32s ease,width .32s ease}
+.player-action .action-symbol{font-size:clamp(27px,7vw,39px);line-height:1;font-weight:900}
+.player-action small{font-size:clamp(9px,2.5vw,12px);letter-spacing:.04em}
+.player-action.double{background:linear-gradient(145deg,#ff8b26,#e85b13);border-color:#ffb15b}
+.player-action.hit{background:linear-gradient(145deg,#10bd4b,#087d35);border-color:#43e879}
+.player-action.stand{background:linear-gradient(145deg,#f02b2b,#a90e19);border-color:#ff6666}
+.player-action.split{background:linear-gradient(145deg,#28516c,#18354b);border-color:#4c7188}
+.player-action:disabled{opacity:.38;filter:grayscale(.8)}
+.player-actions.choice-made{grid-template-columns:minmax(0,1fr);width:min(68%,360px);padding:10px 12px 28px;gap:0}
+.player-actions.choice-made .player-action:not(.chosen){opacity:0;transform:scaleX(.01);width:0;height:0;padding:0;margin:0;border-width:0;overflow:hidden;pointer-events:none}
+.player-actions.choice-made .player-action.chosen{grid-column:1;grid-row:1;opacity:1;transform:scale(1);width:100%;height:70px}
+.action-timer{position:absolute;left:12px;right:12px;bottom:8px;height:8px;border-radius:99px;background:#ffffff25;overflow:visible;box-shadow:inset 0 1px 3px #0008}
+.action-timer-fill{position:absolute;left:0;right:0;top:0;height:100%;width:100%;border-radius:inherit;background:#18d65b;transform-origin:center center;transform:scaleX(1);transition:transform .08s linear,background-color .12s linear}
+.action-timer-seconds{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:3;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:#171b1d;border:3px solid #18d65b;color:#fff;font-size:13px;font-weight:950;line-height:1;text-shadow:0 1px 3px #000;box-shadow:0 2px 7px #000a;pointer-events:none}
+@media(max-width:420px){.player-actions{top:69%;padding:9px 9px 21px;gap:6px}.player-action{height:66px;border-radius:11px}.player-actions.choice-made{width:min(68%,300px)}.player-actions.choice-made .player-action.chosen{height:62px}}
 </style>
 </head>
 <body>
@@ -461,22 +465,23 @@ async function deal(){
 }
 let actionTimerId=null,actionStartedAt=0,actionDuration=15,playerTurnFinished=false;
 const playerActions=document.querySelector('#playerActions'),actionTimerFill=document.querySelector('#actionTimerFill'),actionTimerSeconds=document.querySelector('#actionTimerSeconds');
+function selectPlayerAction(button){if(playerTurnFinished)return;playerActions.classList.add('choice-made');playerActions.querySelectorAll('.player-action').forEach(el=>el.classList.toggle('chosen',el===button));}
 function endPlayerTurn(message='STAND'){
  if(playerTurnFinished)return;playerTurnFinished=true;if(actionTimerId){clearInterval(actionTimerId);actionTimerId=null;}
  playerActions.classList.remove('visible');showStatus(message);
 }
 function startPlayerActions(){
- playerTurnFinished=false;playerActions.classList.add('visible');
+ playerTurnFinished=false;playerActions.classList.remove('choice-made');playerActions.querySelectorAll('.player-action').forEach(el=>el.classList.remove('chosen'));playerActions.classList.add('visible');
  const split=document.querySelector('#actionSplit');
  split.disabled=playerHand.length!==2||playerHand[0]!==playerHand[1];
  actionStartedAt=performance.now();
- const tick=()=>{const left=Math.max(0,actionDuration-(performance.now()-actionStartedAt)/1000);actionTimerFill.style.transform='scaleX('+left/actionDuration+')';actionTimerSeconds.textContent=String(Math.ceil(left));if(left<=0)endPlayerTurn('TIME');};
+ const tick=()=>{const left=Math.max(0,actionDuration-(performance.now()-actionStartedAt)/1000);actionTimerFill.style.transform='scaleX('+left/actionDuration+')';actionTimerSeconds.textContent=String(Math.ceil(left));const hue=Math.round(120*left/actionDuration);actionTimerFill.style.backgroundColor='hsl('+hue+',90%,48%)';actionTimerSeconds.style.borderColor='hsl('+hue+',90%,48%)';if(left<=0)endPlayerTurn('TIME');};
  tick();if(actionTimerId)clearInterval(actionTimerId);actionTimerId=setInterval(tick,60);
 }
-document.querySelector('#actionHit').addEventListener('click',async()=>{if(playerTurnFinished||dealingNow)return;await draw();if(!playerTurnFinished&&blackjackHandText(playerHand)==='21')endPlayerTurn('21');});
-document.querySelector('#actionStand').addEventListener('click',()=>endPlayerTurn('STAND'));
-document.querySelector('#actionDouble').addEventListener('click',async()=>{if(playerTurnFinished||dealingNow)return;const own=ownSeat;if(own){const state=seatState(own);state.main*=2;renderSeat(own);}await draw();endPlayerTurn('DOUBLE');});
-document.querySelector('#actionSplit').addEventListener('click',()=>{if(!document.querySelector('#actionSplit').disabled)showStatus('SPLIT');});
+document.querySelector('#actionHit').addEventListener('click',async()=>{if(playerTurnFinished||dealingNow)return;selectPlayerAction(document.querySelector('#actionHit'));await draw();if(!playerTurnFinished&&blackjackHandText(playerHand)==='21')endPlayerTurn('21');});
+document.querySelector('#actionStand').addEventListener('click',()=>{selectPlayerAction(document.querySelector('#actionStand'));endPlayerTurn('STAND');});
+document.querySelector('#actionDouble').addEventListener('click',async()=>{if(playerTurnFinished||dealingNow)return;selectPlayerAction(document.querySelector('#actionDouble'));const own=ownSeat;if(own){const state=seatState(own);state.main*=2;renderSeat(own);}await draw();endPlayerTurn('DOUBLE');});
+document.querySelector('#actionSplit').addEventListener('click',()=>{if(!document.querySelector('#actionSplit').disabled){selectPlayerAction(document.querySelector('#actionSplit'));showStatus('SPLIT');}});
 
 async function draw(){
  if(dealingNow||playerTurnFinished)return;

@@ -133,36 +133,25 @@ function renderBrandArtwork(){
  // Reuse the exact MBOT ROYAL logo from the existing 2D Blackjack page.
  brandCtx.drawImage(mrLogoImage,760,12,528,190);
 
- // Extend the middle rule and the lower beige band to the white guide-line ends.
- // A very large radius keeps the arc shallow while reaching almost the full canvas width.
- const guideRadius=5000;
- const guideHalfSpan=Math.asin(1000/guideRadius);
- const guideCenterY=-4460;
+ // Keep the upper headline unchanged. Shorten only the middle sentence and
+ // lower beige band so both read as compact curved arcs instead of long flat lines.
+ const guideRadius=1100;
+ const guideHalfSpan=0.64;
+ const guideCenterY=-500;
  const mainRadius=620;
  const mainStyle={size:82,weight:'800',color:'#f5f5f5',tracking:2,centerY:-240};
  const dealerStyle={size:52,weight:'600',color:'#f0f0f0',tracking:1,centerY:guideCenterY};
- const bandStyle={size:44,weight:'800',color:'#141414',tracking:1,centerY:-220};
+ const bandStyle={size:44,weight:'800',color:'#141414',tracking:1,centerY:-420};
 
- // Spread the existing middle sentence across the same arc as the guide lines.
- // Font size and wording stay unchanged; only character spacing is adjusted.
  const middleText='Dealer must draw to 16 and stand on all 17s';
- const middleWidths=[...middleText].map(char=>{
-  brandCtx.save();
-  brandCtx.font=dealerStyle.weight+' '+dealerStyle.size+'px '+(dealerStyle.font||'Arial, sans-serif');
-  const width=brandCtx.measureText(char).width;
-  brandCtx.restore();
-  return width;
- });
- const middleBaseWidth=middleWidths.reduce((sum,width)=>sum+width,0);
- const middleTargetWidth=guideRadius*guideHalfSpan*2;
- dealerStyle.tracking=Math.max(1,(middleTargetWidth-middleBaseWidth)/(middleText.length-1));
 
- // Beige band reaches the guide-line ends. Keep its thickness identical
- // from both ends through the center (no taper or center thinning).
+ // Use natural character spacing; do not stretch the sentence to the full table width.
+
+ // Keep the beige band uniformly thick from end to end.
  const bandRadius=guideRadius;
  const bandStart=-Math.PI/2-guideHalfSpan;
  const bandEnd=-Math.PI/2+guideHalfSpan;
- const bandCenterY=guideCenterY;
+ const bandCenterY=-420;
  const bandThickness=86;
  brandCtx.save();
  const bandSamples=200,outer=[],inner=[];

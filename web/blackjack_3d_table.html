@@ -21,14 +21,17 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;padding:10px 0 16px}
 .dealer-label,.player-label{position:absolute;left:0;right:0;text-align:center;color:#f7e5b0;font-size:10px;letter-spacing:.14em;font-weight:800;z-index:2;pointer-events:none;text-shadow:0 2px 5px #001a11}
 .dealer-label{top:33%}.player-label{top:70%}
 .bet-spots{position:absolute;left:0;right:0;top:54%;display:flex;justify-content:center;gap:0;align-items:center;z-index:4;pointer-events:auto;scale:.75}
-.seat-spots{position:absolute;left:2.5%;right:2.5%;top:46%;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));align-items:center;justify-items:center;gap:clamp(3px,1.4vw,10px);z-index:5;pointer-events:auto}
-.seat-spot{width:clamp(25.5px,6.9vw,43.5px);aspect-ratio:1;border-radius:50%;background:rgba(255,255,255,.48);border:1px solid rgba(255,255,255,.34);box-shadow:inset 0 1px 5px #ffffff45,0 2px 7px #0018;display:grid;place-items:center;cursor:pointer;touch-action:manipulation;overflow:visible;backdrop-filter:blur(1px)}
-.seat-spot:nth-child(1),.seat-spot:nth-child(7){transform:translateY(-18px)}
-.seat-spot:nth-child(2),.seat-spot:nth-child(6){transform:translateY(-9px)}
-.seat-spot:nth-child(3),.seat-spot:nth-child(5){transform:translateY(-2px)}
+.seat-spots{position:absolute;left:2.5%;right:2.5%;top:49%;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));align-items:center;justify-items:center;gap:clamp(3px,1.4vw,10px);z-index:5;pointer-events:auto}
+.seat-spot{position:relative;width:clamp(25.5px,6.9vw,43.5px);aspect-ratio:1;border-radius:50%;background:rgba(255,255,255,.48);border:1px solid rgba(255,255,255,.34);box-shadow:inset 0 1px 5px #ffffff45,0 2px 7px #0018;display:grid;place-items:center;cursor:pointer;touch-action:manipulation;overflow:visible;backdrop-filter:blur(1px)}
+.seat-spot:nth-child(1),.seat-spot:nth-child(7){transform:translateY(-10px)}
+.seat-spot:nth-child(2),.seat-spot:nth-child(6){transform:translateY(-5px)}
+.seat-spot:nth-child(3),.seat-spot:nth-child(5){transform:translateY(-1px)}
 .seat-spot:nth-child(4){transform:translateY(2px)}
-.seat-chip-stack{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none}
-.seat-spot .placed-chip{width:88%;height:88%;max-width:none;border-width:5px;font-size:clamp(11px,3.2vw,17px)}
+.seat-chip-stack{position:absolute;inset:0;pointer-events:none}
+.seat-spot .placed-chip{position:absolute;top:50%;left:50%;width:58%;height:58%;max-width:none;aspect-ratio:1;border-width:3px;font-size:clamp(6px,1.9vw,9px);animation:chip-arrive .3s ease-out both}
+.seat-spot .placed-chip.seat-chip-1{left:50%;transform:translate(-50%,-50%)}
+.seat-spot .placed-chip.seat-chip-2{left:27%;transform:translate(-50%,-50%)}
+.seat-spot .placed-chip.seat-chip-3{left:73%;transform:translate(-50%,-50%)}
 .seat-spot:focus-visible{outline:2px solid #f4d58b;outline-offset:3px}
 
 .spot{position:relative;width:clamp(88px,24vw,112px);aspect-ratio:1;border:4px solid #d9a94e;border-radius:50%;display:grid;place-items:center;background:#2c3038;color:#fff;font-size:17px;font-weight:950;letter-spacing:.08em;cursor:pointer;touch-action:manipulation;overflow:visible;box-shadow:0 4px 12px #0009,inset 0 0 0 2px #f8e4aa88;z-index:2}.spot-label{position:relative;z-index:1}.spot.has-chips .spot-label{opacity:0}.spot-chips{position:absolute;inset:0;transform:none;display:block;width:100%;height:100%;pointer-events:none}.placed-chip{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:3;width:78%;max-width:78px;aspect-ratio:1;height:auto;margin:0;border:7px solid transparent;border-radius:50%;background:linear-gradient(var(--chip-color),var(--chip-color)) padding-box,repeating-conic-gradient(from -22.5deg,#fff 0deg 20deg,var(--chip-color) 20deg 45deg) border-box;box-shadow:0 3px 9px #000b,inset 0 0 0 1px #ffffff65;color:#fff;font-size:clamp(15px,4.8vw,22px);font-weight:950;display:grid;place-items:center;white-space:nowrap;animation:chip-arrive .42s cubic-bezier(.18,.85,.25,1.2) both;pointer-events:none}
@@ -264,22 +267,6 @@ function finishBetting(){
  document.body.classList.add('betting-finished');
  dealButton.disabled=true;dealButton.textContent='DEALING…';
  betControls.classList.add('done');
- document.querySelectorAll('.seat-spot').forEach(spot=>{
- let total=0,chip=null;
- const place=()=>{
-  if(bettingClosed)return;
-  total+=chipDenominations[selectedChipIndex];
-  startBetCountdown();
-  const stack=spot.querySelector('.seat-chip-stack');
-  if(!chip){chip=document.createElement('span');stack.appendChild(chip);}
-  chip.className='chip placed-chip '+chipTier(total)+' bump';
-  chip.textContent=formatChipTotal(total);
-  chip.setAttribute('aria-label',formatChipTotal(total)+' chip');
- };
- spot.addEventListener('click',place);
- spot.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();place();}});
-});
-
 document.querySelectorAll('.spot').forEach(spot=>{spot.style.pointerEvents='none';spot.setAttribute('aria-disabled','true');});
  return true;
 }
@@ -308,6 +295,26 @@ function closeChipPicker(){chipPanel.classList.remove('open');chipCurrent.setAtt
 chipCurrent.addEventListener('click',()=>{const open=!chipPanel.classList.contains('open');chipPanel.classList.toggle('open',open);chipCurrent.setAttribute('aria-expanded',String(open));});
 document.querySelector('#chipChoiceClose').addEventListener('click',closeChipPicker);
 renderChipPicker();
+
+// Each of the seven curved circles accepts up to three visible chips.
+// One chip is centered; two sit left/right; three sit left/center/right.
+document.querySelectorAll('.seat-spot').forEach(spot=>{
+ const stack=spot.querySelector('.seat-chip-stack');
+ const place=()=>{
+  if(bettingClosed)return;
+  const count=stack.children.length;
+  if(count>=3){showStatus('この場所には3枚まで置けます');return;}
+  const denomination=chipDenominations[selectedChipIndex];
+  const chip=document.createElement('span');
+  chip.className='chip placed-chip '+chipTier(denomination)+' seat-chip-'+(count+1);
+  chip.textContent=chipValues[selectedChipIndex].label;
+  chip.setAttribute('aria-label',chipValues[selectedChipIndex].label+' chip');
+  stack.appendChild(chip);
+  startBetCountdown();
+ };
+ spot.addEventListener('click',place);
+ spot.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();place();}});
+});
 
 // Each betting spot holds one compact chip. Every tap adds the selected
 // denomination to that spot's running total and upgrades its displayed tier.

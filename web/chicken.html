@@ -10,7 +10,7 @@
 let balance=0,bet=100,round=false,steps=0,mult=1,roundId=null,busy=false;
 const $=id=>document.getElementById(id);
 async function api(path,data){const r=await fetch(path,{method:data?'POST':'GET',headers:data?{'Content-Type':'application/json'}:{},body:data?JSON.stringify(data):undefined});const j=await r.json();if(!r.ok)throw Error(j.message||j.error||'通信エラー');return j}
-function paint(){ $('balance').textContent=balance.toLocaleString();$('stepNo').textContent=steps;$('mult').textContent=mult.toFixed(2)+'×';$('stepBtn').disabled=busy||round;$('cashBtn').disabled=busy||!round;$('bet').disabled=round}
+function paint(){ $('balance').textContent=balance.toLocaleString();$('stepNo').textContent=steps;$('mult').textContent=mult.toFixed(2)+'×';$('stepBtn').disabled=busy;$('cashBtn').disabled=busy||!round;$('bet').disabled=round}
 function resetView(){ $('over').classList.remove('show');$('chicken').style.bottom='16px';$('message').textContent='BETを選択してゲーム開始！';round=false;steps=0;mult=1;roundId=null;paint()}
 function lanes(){const road=$('road');road.querySelectorAll('.lane').forEach(x=>x.remove());for(let n=0;n<7;n++){const el=document.createElement('div');el.className='lane'+(n===Math.min(steps,6)?' current':'');el.innerHTML=n<steps?'✅':(n===steps?'🐔':'');if(n>0&&n<=steps+2&&Math.random()<.55){const car=document.createElement('span');car.className='car';car.textContent=['🚗','🚙','🚕'][Math.floor(Math.random()*3)];el.append(car)}road.insertBefore(el,$('chicken'))}}
 async function refresh(){try{const s=await api('/api/chicken/state');balance=s.balance;paint()}catch(e){$('message').textContent=e.message==='login_required'?'Discordログインが必要だよ':e.message}}

@@ -175,7 +175,7 @@ const rimLight=new THREE.PointLight(0x6eb9ff,30,18);rimLight.position.set(0,4,-5
 const felt=new THREE.Mesh(new THREE.PlaneGeometry(9.2,13.2),new THREE.MeshStandardMaterial({color:0x07583c,roughness:.82,metalness:0}));felt.rotation.x=-Math.PI/2;felt.position.y=-.04;felt.receiveShadow=true;scene.add(felt);
 // Put the existing rule artwork directly onto the 3D felt.
 const ruleTextureLoader=new THREE.TextureLoader();
-ruleTextureLoader.load('/%E7%84%A1%E9%A1%8C120_20261211114046.png',texture=>{
+ruleTextureLoader.load('/blackjack-assets/%E7%84%A1%E9%A1%8C120_20261211114046.png',texture=>{
  texture.colorSpace=THREE.SRGBColorSpace;
  texture.anisotropy=renderer.capabilities.getMaxAnisotropy();
  const ruleMaterial=new THREE.MeshBasicMaterial({map:texture,side:THREE.DoubleSide});

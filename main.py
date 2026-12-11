@@ -9211,6 +9211,11 @@ def web_blackjack_page():
 def web_blackjack_3d_page():
     return send_from_directory(str(WEB_DIR), "blackjack_3d_table.html", max_age=0)
 
+@app.route("/blackjack-assets/<path:filename>")
+def web_blackjack_asset(filename):
+    # Serve artwork stored in the web directory for the 3D blackjack scene.
+    return send_from_directory(str(WEB_DIR), filename, conditional=True, max_age=3600)
+
 
 @app.route("/poker")
 @app.route("/poker.html")

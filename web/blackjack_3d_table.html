@@ -489,7 +489,7 @@ async function deal(){
  if(dealingNow)return;
  if(!bettingClosed&&!finishBetting())return;
  dealingNow=true;
- cardMeshes.forEach(m=>{scene.remove(m);m.userData.domCard?.remove();});cardMeshes=[];cardMotions=[];playerCardAnchors=[];cardSerial=0;playerHand.length=0;dealerHand.length=0;renderPlayerHandTotal();renderDealerMini();cardOverlay.replaceChildren();
+ cardMeshes.forEach(m=>{scene.remove(m);m.userData.domCard?.remove();});cardMeshes=[];cardMotions=[];playerCardAnchors=[];cardSerial=0;playerHand.length=0;dealerHand.length=0;doubleUsedThisHand=false;renderPlayerHandTotal();renderDealerMini();cardOverlay.replaceChildren();
  // The dealer takes cards one at a time from the 3D shoe.
  // Player cards stay above the center seat; dealer cards land over the MR logo.
  const positions=[
@@ -514,7 +514,7 @@ async function deal(){
  await new Promise(resolve=>setTimeout(resolve,520));
  cardSerial=2;dealingNow=false;showStatus('カードが配られました');startPlayerActions();
 }
-let actionTimerId=null,actionStartedAt=0,actionDuration=15,playerTurnFinished=false;
+let actionTimerId=null,actionStartedAt=0,actionDuration=15,playerTurnFinished=false,doubleUsedThisHand=false;
 const playerActions=document.querySelector('#playerActions'),actionTimerFill=document.querySelector('#actionTimerFill'),actionTimerSeconds=document.querySelector('#actionTimerSeconds');
 async function selectPlayerAction(button){
  if(playerTurnFinished||playerActions.classList.contains('choice-made'))return;
@@ -664,7 +664,7 @@ async function draw(){
  const previousTarget=previous?.userData.physics?.target||new THREE.Vector3(-.35,.018,-3.18);
  // Each hit card is offset diagonally to the upper-right of the previous card,
  // so the previous card's upper-right corner meets the new card's lower-left corner.
- const x=previousTarget.x+.42,z=previousTarget.z+.38;cardSerial++;
+ const x=previousTarget.x+.25,z=previousTarget.z+.20;cardSerial++;
  triggerDealerDeal();
  await new Promise(resolve=>setTimeout(resolve,300));
  const newCard=makeCard(r,s,x,z);playerCardAnchors.push(newCard);showStatus('シューからカードを配っています');

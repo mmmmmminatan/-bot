@@ -144,8 +144,10 @@ function renderBrandArtwork(){
  const dealerStyle={size:52,weight:'600',color:'#f0f0f0',tracking:1,centerY:-230};
  const bandStyle={size:44,weight:'800',color:'#141414',tracking:1,centerY:-220};
  const bandTextWidth=measureArcText('MAKE DECISION WHEN YOU ARE READY',bandStyle);
- // Extend the pale strip beyond both ends of its sentence.
- const bandHalfSpan=(bandTextWidth+180)/(2*bandRadius);
+ const dealerTextWidth=measureArcText('Dealer must draw to 16 and stand on all 17s',dealerStyle);
+ // Extend only the beige strip to roughly the width of the middle rule line.
+ // The lettering itself keeps its existing size, radius, and placement.
+ const bandHalfSpan=(dealerTextWidth+100)/(2*bandRadius);
  const bandCenterY=-220;
  const bandStart=-Math.PI/2-bandHalfSpan;
  const bandEnd=-Math.PI/2+bandHalfSpan;

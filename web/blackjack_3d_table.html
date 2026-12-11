@@ -278,36 +278,58 @@ function part(parent,geometry,material,position=[0,0,0],scale=[1,1,1],rotation=[
 }
 const character=new THREE.Group();dealerGroup.add(character);
 const torso=new THREE.Group();torso.position.set(0,.83,0);character.add(torso);
-part(torso,new THREE.CapsuleGeometry(.30,.48,8,18),whiteMat,[0,0,0],[1,.95,.78]);
-// Tailored tuxedo front: fitted vest follows the torso silhouette instead of
-// floating as a round black blob. Flat shaped panels sit just above the curved body.
-const tuxMat=new THREE.MeshStandardMaterial({color:0x11151c,roughness:.48,metalness:.12,side:THREE.DoubleSide});
-const shirtMat=new THREE.MeshStandardMaterial({color:0xfafafa,roughness:.7,side:THREE.DoubleSide});
-const bowMat=new THREE.MeshStandardMaterial({color:0x080a0e,roughness:.34,metalness:.12});
-function tailorPanel(points,material,z=.265){
- const shape=new THREE.Shape();
- shape.moveTo(points[0][0],points[0][1]);
- for(let i=1;i<points.length;i++)shape.lineTo(points[i][0],points[i][1]);
- shape.closePath();
- const mesh=new THREE.Mesh(new THREE.ShapeGeometry(shape),material);
- mesh.position.z=z;mesh.castShadow=true;mesh.receiveShadow=true;torso.add(mesh);return mesh;
+// Rebuild the upper body as one sculpted, tapered silhouette. Avoid the old
+// capsule + flat floating panels + sphere decorations that read as stacked primitives.
+const skinBodyMat=new THREE.MeshStandardMaterial({color:0xf4f3ed,roughness:.78});
+const tuxMat=new THREE.MeshStandardMaterial({color:0x111820,roughness:.62,metalness:.04,side:THREE.DoubleSide});
+const shirtMat=new THREE.MeshStandardMaterial({color:0xfafafa,roughness:.72,side:THREE.DoubleSide});
+const bowMat=new THREE.MeshStandardMaterial({color:0x101216,roughness:.42});
+part(torso,new THREE.SphereGeometry(1,40,32),skinBodyMat,[0,-.015,0],[.335,.535,.265]);
+// Surface patch follows the rounded body instead of floating as a flat plate.
+// Rows taper naturally from broad shoulders to a fitted waist and pointed hem.
+function fittedClothPatch(parent,rows,material,frontOffset=.012){
+ const vertices=[],indices=[],cols=18;
+ for(let r=0;r<rows.length;r++){
+  const [y,halfWidth]=rows[r];
+  for(let c=0;c<=cols;c++){
+   const u=(c/cols)*2-1,x=u*halfWidth;
+   const body=Math.max(.02,1-(x*x/(.335*.335))-((y+.015)**2/(.535*.535)));
+   const z=.265*Math.sqrt(body)+frontOffset;
+   vertices.push(x,y,z);
+  }
+ }
+ for(let r=0;r<rows.length-1;r++)for(let c=0;c<cols;c++){
+  const i=r*(cols+1)+c;indices.push(i,i+1,i+cols+1,i+1,i+cols+2,i+cols+1);
+ }
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));g.setIndex(indices);g.computeVertexNormals();
+ const mesh=new THREE.Mesh(g,material);mesh.castShadow=true;mesh.receiveShadow=true;parent.add(mesh);return mesh;
 }
-// White shirt bib and fitted dark waistcoat with curved shoulders and a tapered hem.
-tailorPanel([[-.145,.285],[.145,.285],[.105,.12],[.075,-.31],[0,-.37],[-.075,-.31],[-.105,.12]],shirtMat,.255);
-tailorPanel([[-.285,.22],[-.19,.34],[-.105,.30],[-.075,.10],[-.12,-.31],[0,-.43],[.12,-.31],[.075,.10],[.105,.30],[.19,.34],[.285,.22],[.22,-.34],[0,-.48],[-.22,-.34]],tuxMat,.275);
-// Crisp shirt collar and two tailored lapels.
-tailorPanel([[-.16,.34],[0,.22],[-.065,.10],[-.20,.29]],shirtMat,.292);
-tailorPanel([[.16,.34],[0,.22],[.065,.10],[.20,.29]],shirtMat,.292);
-tailorPanel([[-.19,.34],[-.105,.30],[-.035,.12],[-.12,.19]],tuxMat,.305);
-tailorPanel([[.19,.34],[.105,.30],[.035,.12],[.12,.19]],tuxMat,.305);
-// Bow tie: two soft satin wings and a compact centre knot.
-part(torso,new THREE.SphereGeometry(.075,20,16),bowMat,[-.075,.345,.34],[1.35,.68,.48],[0,0,-.35]);
-part(torso,new THREE.SphereGeometry(.075,20,16),bowMat,[.075,.345,.34],[1.35,.68,.48],[0,0,.35]);
-part(torso,new THREE.SphereGeometry(.038,16,12),bowMat,[0,.345,.36],[.9,1,.6]);
-// Small polished buttons down the waistcoat.
-const buttonMat=new THREE.MeshStandardMaterial({color:0xb9b9b2,metalness:.72,roughness:.28});
-for(const y of [-.015,-.145,-.265])part(torso,new THREE.SphereGeometry(.018,14,10),buttonMat,[0,y,.315],[1,1,.45]);
-
+const vestRows=[[-.49,.018],[-.42,.105],[-.29,.17],[-.12,.205],[.08,.245],[.25,.29],[.34,.255]];
+fittedClothPatch(torso,vestRows,tuxMat,.018);
+// White shirt front is inset into the vest, also curved to the chest.
+fittedClothPatch(torso,[[-.31,.035],[-.18,.052],[.02,.065],[.19,.082],[.29,.09]],shirtMat,.031);
+// Two narrow lapels follow the curved chest surface and frame the shirt.
+function lapel(side){
+ const points=side<0?[[-.245,.285],[-.105,.315],[-.015,.12],[-.105,.015]]:[[.245,.285],[.105,.315],[.015,.12],[.105,.015]];
+ const shape=new THREE.Shape();shape.moveTo(points[0][0],points[0][1]);for(let i=1;i<points.length;i++)shape.lineTo(points[i][0],points[i][1]);shape.closePath();
+ const g=new THREE.ShapeGeometry(shape,12);
+ const pos=g.attributes.position;
+ for(let i=0;i<pos.count;i++){const x=pos.getX(i),y=pos.getY(i);const body=Math.max(.02,1-(x*x/(.335*.335))-((y+.015)**2/(.535*.535)));pos.setZ(i,.265*Math.sqrt(body)+.044);}
+ g.computeVertexNormals();const m=new THREE.Mesh(g,tuxMat);m.castShadow=true;m.receiveShadow=true;torso.add(m);
+}
+lapel(-1);lapel(1);
+// A compact fabric bow tie: two tapered diamond wings, not round balls.
+function bowWing(side){
+ const shape=new THREE.Shape();shape.moveTo(0,.325);shape.lineTo(side*.115,.385);shape.lineTo(side*.14,.325);shape.lineTo(side*.115,.265);shape.closePath();
+ const g=new THREE.ShapeGeometry(shape,8);const p=g.attributes.position;
+ for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i);p.setZ(i,.315);}
+ const m=new THREE.Mesh(g,bowMat);m.castShadow=true;torso.add(m);
+}
+bowWing(-1);bowWing(1);
+part(torso,new THREE.BoxGeometry(.055,.075,.035),bowMat,[0,.325,.325]);
+// Small understated vest buttons.
+const buttonMat=new THREE.MeshStandardMaterial({color:0xc5c5bf,metalness:.45,roughness:.38});
+for(const y of [-.055,-.17,-.285]){const z=.265*Math.sqrt(Math.max(.02,1-(y+.015)**2/(.535*.535)))+.045;part(torso,new THREE.SphereGeometry(.012,12,10),buttonMat,[0,y,z],[1,1,.45]);}
 const headGroup=new THREE.Group();headGroup.position.set(0,1.63,.06);character.add(headGroup);
 part(headGroup,new THREE.SphereGeometry(.34,32,28),whiteMat,[0,0,0],[.92,1.02,.82]);
 // Simple dot eyes, small nose and a clear friendly smile, all facing the player.

@@ -45,7 +45,7 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;padding:10px 0 16px}
 <div class="table-wrap">
 <section class="table" aria-label="3D Blackjack camera table">
 <canvas id="scene" aria-label="Interactive 3D blackjack table"></canvas>
-<img class="table-rules-art" src="/%E7%84%A1%E9%A1%8C120_20261211114046.png?v=20261211-5" alt="MBOT ROYAL Blackjack table rules">
+<img class="table-rules-art" src="/bj-rules-transparent.png?v=20261211-6" alt="MBOT ROYAL Blackjack table rules">
 
 <div class="dealer-label">DEALER</div><div class="player-label">YOUR HAND</div>
 <div class="bet-spots"><div class="spot side">PP</div><div class="spot">BET</div><div class="spot side">21+3</div></div>
@@ -74,7 +74,7 @@ const rimLight=new THREE.PointLight(0x6eb9ff,30,18);rimLight.position.set(0,4,-5
 const felt=new THREE.Mesh(new THREE.PlaneGeometry(9.2,13.2),new THREE.MeshStandardMaterial({color:0x07583c,roughness:.82,metalness:0}));felt.rotation.x=-Math.PI/2;felt.position.y=-.04;felt.receiveShadow=true;scene.add(felt);
 const railMat=new THREE.MeshStandardMaterial({color:0x9c7039,metalness:.72,roughness:.28});
 
-for(const [x,z,w,d] of [[-4.6,0,.18,13.2],[4.6,0,.18,13.2]]){const m=new THREE.Mesh(new THREE.BoxGeometry(w,.18,d),railMat);m.position.set(x,.02,z);m.castShadow=true;m.receiveShadow=true;scene.add(m);}
+for(const [x,z,w,d] of [[-4.6,0,.18,13.2],[4.6,0,.18,13.2],[0,-6.55,9.2,.22]]){const m=new THREE.Mesh(new THREE.BoxGeometry(w,.18,d),railMat);m.position.set(x,.02,z);m.castShadow=true;m.receiveShadow=true;scene.add(m);}
 
 // Rule artwork is rendered as a transparent HTML overlay on the felt.
 // This avoids a large opaque-looking 3D plane covering the dealer area.
@@ -165,7 +165,7 @@ function draw(){const r=ranks[Math.floor(Math.random()*ranks.length)],s=suits[Ma
 document.querySelector('#deal').addEventListener('click',deal);document.querySelector('#draw').addEventListener('click',draw);
 function resize(){const r=table.getBoundingClientRect();renderer.setSize(r.width,r.height,false);camera.aspect=r.width/r.height;camera.updateProjectionMatrix();}
 new ResizeObserver(resize).observe(table);resize();
-showStatus('3D TABLE READY');
+// Keep the table clear on first load; status appears only after player actions.
 let last=performance.now();function animate(now){requestAnimationFrame(animate);const dt=Math.min((now-last)/1000,.033);last=now;animateDealer(dt,now/1000);for(let i=0;i<cardMeshes.length;i++){const m=cardMeshes[i],v=cardVelocities[i];v.y-=9.81*dt;m.position.x+=v.x*dt;m.position.y+=v.y*dt;m.position.z+=v.z*dt;m.rotation.x+=v.rx*dt;m.rotation.y+=v.ry*dt;m.rotation.z+=v.rz*dt;if(m.position.y<.12){m.position.y=.12;v.y=Math.abs(v.y)*.12;v.x*=.88;v.z*=.88;v.rx*=.65;v.ry*=.65;v.rz*=.65;}if(m.position.x< -4.05||m.position.x>4.05)v.x*=-.35;if(m.position.z< -6.0||m.position.z>6.0)v.z*=-.35;}renderer.render(scene,camera);}requestAnimationFrame(animate);
 </script>
 </body></html>

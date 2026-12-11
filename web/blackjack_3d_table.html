@@ -22,14 +22,17 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;padding:10px 0 16px}
 .dealer-label{top:33%}.player-label{top:70%}
 .bet-spots{position:absolute;left:0;right:0;top:54%;display:flex;justify-content:center;gap:0;align-items:center;z-index:4;pointer-events:auto;scale:.75}
 .spot{position:relative;width:clamp(88px,24vw,112px);aspect-ratio:1;border:4px solid #d9a94e;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 35% 25%,#14513d,#062b20 72%);color:#fff;font-size:17px;font-weight:950;letter-spacing:.08em;cursor:pointer;touch-action:manipulation;overflow:visible;box-shadow:0 4px 12px #0009,inset 0 0 0 2px #f8e4aa88;z-index:2}.spot-label{position:relative;z-index:1}.spot.has-chips .spot-label{transform:translateY(-23%)}.spot-chips{position:absolute;left:50%;top:60%;transform:translate(-50%,-50%);display:flex;align-items:center;justify-content:center;min-width:100%;pointer-events:none}.placed-chip{width:clamp(28px,7vw,36px);height:clamp(28px,7vw,36px);margin-left:-9px;border:5px solid transparent;border-radius:50%;background:linear-gradient(var(--chip-color),var(--chip-color)) padding-box,repeating-conic-gradient(from -22.5deg,#fff 0deg 20deg,var(--chip-color) 20deg 45deg) border-box;box-shadow:0 2px 6px #000a,inset 0 0 0 1px #ffffff55;color:#fff;font-size:10px;font-weight:950;display:grid;place-items:center}.placed-chip:first-child{margin-left:0}
-.spot.side{width:clamp(58px,17vw,82px);height:clamp(104px,29vw,128px);aspect-ratio:auto;flex:none;border:0;border-radius:0;background:#d9a94e;display:grid;place-items:center;overflow:visible;color:#fff;box-shadow:0 5px 12px #0009;z-index:1}
-.spot.side::before{content:"";position:absolute;inset:3px;background:linear-gradient(145deg,#24262b,#111317);z-index:0}
-.spot.side:first-child{border-radius:18px 42px 42px 18px;transform:skewY(-5deg)}
-.spot.side:first-child::before{border-radius:15px 39px 39px 15px}
-.spot.side:last-child{border-radius:42px 18px 18px 42px;transform:skewY(5deg)}
-.spot.side:last-child::before{border-radius:39px 15px 15px 39px}
-.spot.side .spot-label{writing-mode:vertical-rl;font-size:15px;letter-spacing:.06em}.spot.side.has-chips .spot-label{transform:translateY(-25%)}
+.spot.side{width:40px;height:110px;aspect-ratio:auto;flex:none;position:relative;border:0;border-radius:0;background:#2c3038;display:grid;place-items:center;overflow:visible;color:#fff;box-shadow:none;z-index:1;clip-path:path("M 26 105 A 82 82 0 0 1 26 5 L 40 22 A 54 54 0 0 0 40 88 Z")}
+.spot.side::before{content:none}
+.spot.side:first-child{transform:none}
+.spot.side:last-child{transform:scaleX(-1)}
+.spot.side .spot-label{writing-mode:vertical-rl;font-size:15px;letter-spacing:.06em;z-index:2}
+.spot.side:first-child .spot-label{transform:none}
+.spot.side:last-child .spot-label{transform:scaleX(-1)}
+.spot.side.has-chips .spot-label{transform:translateY(-25%)}
+.spot.side:last-child.has-chips .spot-label{transform:scaleX(-1) translateY(-25%)}
 .spot.side .spot-chips{top:50%;z-index:1}
+.spot.side:last-child .spot-chips{transform:translate(-50%,-50%) scaleX(-1)}
 .chip-picker{position:absolute;left:0;right:0;bottom:4%;transform:none;z-index:6;display:flex;align-items:center;justify-content:center;gap:0;width:100%;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;scale:.75}
 .chip{width:clamp(38px,10vw,50px);aspect-ratio:1;flex:none;border-radius:50%;border:7px solid transparent;background:linear-gradient(var(--chip-color),var(--chip-color)) padding-box,repeating-conic-gradient(from -22.5deg,#fff 0deg 20deg,var(--chip-color) 20deg 45deg) border-box;box-shadow:inset 0 0 0 1px #ffffff45,0 3px 8px #0009;display:grid;place-items:center;font-weight:950;font-size:clamp(15px,4.2vw,20px);color:#fff}
 .chip.c5{--chip-color:#d52d35}.chip.c25{--chip-color:#236bd3}.chip.c100{--chip-color:#15974d}.chip.c500{--chip-color:#7b2cbd}.chip.c1k{--chip-color:#e65b24}.chip.c5k{--chip-color:#252a35}.chip.c10k{--chip-color:#c69a35;color:#fff}
@@ -102,7 +105,7 @@ for(const [x,z,w,d] of [[-4.6,0,.18,13.2],[4.6,0,.18,13.2],[0,-6.55,9.2,.22]]){c
 // Place the transparent rule artwork directly on the 3D felt.
 // The image is a horizontal plane in world space, so the table camera
 // naturally foreshortens it with the same perspective as the felt.
-const rulesTexture=new THREE.TextureLoader().load('/static/bj-rules-transparent.png?v=20261211-8');
+const rulesTexture=new THREE.TextureLoader().load('/static/bj-rules-transparent.png?v=20261211-9');
 rulesTexture.colorSpace=THREE.SRGBColorSpace;
 rulesTexture.anisotropy=renderer.capabilities.getMaxAnisotropy();
 const rulesMaterial=new THREE.MeshBasicMaterial({

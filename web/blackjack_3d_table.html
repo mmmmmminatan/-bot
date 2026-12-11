@@ -178,8 +178,9 @@ const ruleTextureLoader=new THREE.TextureLoader();
 ruleTextureLoader.load('/blackjack-assets/%E7%84%A1%E9%A1%8C120_20261211114046.png',texture=>{
  texture.colorSpace=THREE.SRGBColorSpace;
  texture.anisotropy=renderer.capabilities.getMaxAnisotropy();
- const ruleMaterial=new THREE.MeshBasicMaterial({map:texture,side:THREE.DoubleSide});
- const rulePlane=new THREE.Mesh(new THREE.PlaneGeometry(2.7,3.35),ruleMaterial);
+ const ruleMaterial=new THREE.MeshBasicMaterial({map:texture,transparent:true,alphaTest:0.015,depthWrite:false,side:THREE.DoubleSide});
+ // Keep the PNG's original landscape aspect ratio and let its transparent pixels show the felt.
+ const rulePlane=new THREE.Mesh(new THREE.PlaneGeometry(3.8,2.67),ruleMaterial);
  rulePlane.rotation.x=-Math.PI/2;
  rulePlane.position.set(0,.006,-2.8);
  rulePlane.renderOrder=1;

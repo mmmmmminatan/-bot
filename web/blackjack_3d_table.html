@@ -8,13 +8,13 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;min-height:100%;background:#070809;color:#fff;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
 body{min-height:100dvh;overflow:hidden}button,a{font:inherit;touch-action:manipulation}
-.shell{height:100dvh;max-width:900px;margin:auto;display:flex;flex-direction:column;padding:0 10px}
+.shell{height:100dvh;max-width:900px;margin:auto;display:flex;flex-direction:column;padding:0 10px calc(118px + env(safe-area-inset-bottom))}
 header{height:62px;flex:none;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #292929}
 .brand{font-size:17px;font-weight:1000;letter-spacing:.14em}.back{color:#fff;text-decoration:none;background:#202228;border:1px solid #3a3b40;border-radius:20px;padding:9px 14px;font-size:12px;font-weight:850}
 main{flex:1;min-height:0;display:flex;flex-direction:column;padding:10px 0 16px}
 .heading{display:flex;align-items:center;justify-content:space-between;padding:0 4px 10px}.heading strong{font-size:13px;letter-spacing:.12em}.heading span{font-size:10px;color:#b9b9b9}
 .table-wrap{position:relative;flex:1;min-height:0;display:grid;place-items:center;overflow:hidden}
-.table{position:relative;width:100%;height:100%;max-height:850px;border:7px solid #9c7039;border-radius:48% / 16%;background:radial-gradient(ellipse at 50% 45%,#0b714a 0%,var(--felt) 50%,var(--felt2) 100%);box-shadow:inset 0 0 0 3px #f0cf7d,inset 0 0 0 8px #50361f,0 12px 30px #000b;isolation:isolate;overflow:hidden}
+.table{position:relative;width:100%;height:100%;max-height:850px;border:7px solid #9c7039;border-radius:18px;background:radial-gradient(ellipse at 50% 45%,#0b714a 0%,var(--felt) 50%,var(--felt2) 100%);box-shadow:inset 0 0 0 3px #f0cf7d,inset 0 0 0 8px #50361f,0 12px 30px #000b;isolation:isolate;overflow:hidden}
 .table:before{content:"";position:absolute;inset:9px;border:1px solid #e9c87588;border-radius:inherit;pointer-events:none;z-index:3}
 #scene{position:absolute;inset:0;width:100%;height:100%;z-index:1;display:block;touch-action:none}
 .dealer-stage,.cards{display:none!important}
@@ -24,16 +24,16 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;padding:10px 0 16px}
 .bet-spots{position:absolute;left:0;right:0;top:54%;display:flex;justify-content:center;gap:12px;align-items:center;z-index:2;pointer-events:none}
 .spot{width:clamp(74px,22vw,112px);aspect-ratio:1;border:2px dashed #f3d77d;border-radius:50%;display:grid;place-items:center;background:#032d21a8;color:#ffe7a6;font-size:10px;font-weight:900;letter-spacing:.12em}
 .spot.side{width:clamp(58px,17vw,82px);border-style:solid;border-color:#d9a94e;border-radius:24px;writing-mode:vertical-rl}
-.chip-tray{position:absolute;left:50%;bottom:3%;transform:translateX(-50%);display:flex;align-items:center;justify-content:center;gap:8px;width:94%;padding:10px 8px;border:1px solid #ffffff24;border-radius:22px;background:#111820e8;box-shadow:0 8px 22px #0009;z-index:4}
+.chip-tray{position:absolute;left:50%;bottom:4%;transform:translateX(-50%);display:flex;align-items:center;justify-content:center;gap:8px;width:94%;padding:10px 8px;border:1px solid #ffffff24;border-radius:22px;background:#111820e8;box-shadow:0 8px 22px #0009;z-index:4}
 .chip{width:clamp(38px,10vw,54px);aspect-ratio:1;border-radius:50%;border:4px dashed #f5f5f5a8;box-shadow:inset 0 0 0 3px #ffffff55,0 3px 8px #0009;display:grid;place-items:center;font-weight:900;font-size:12px;color:#fff}
 .chip:nth-child(1){background:#d52d35}.chip:nth-child(2){background:#e65b24}.chip:nth-child(3){background:#7b2cbd}.chip:nth-child(4){background:#15974d}.chip:nth-child(5){background:#236bd3}
-.camera-hint{position:absolute;top:12px;right:14px;z-index:5;padding:6px 9px;border-radius:20px;background:#06131dcc;border:1px solid #d9bd7355;color:#f6dda0;font-size:9px;letter-spacing:.08em;pointer-events:none}
-.scene-controls{position:absolute;left:50%;bottom:calc(3% + 72px);transform:translateX(-50%);z-index:5;display:flex;gap:7px;white-space:nowrap}
+.camera-hint{display:none!important}
+.scene-controls{position:absolute;left:50%;bottom:calc(4% + 76px);transform:translateX(-50%);z-index:5;display:flex;gap:7px;white-space:nowrap}
 .scene-controls button{border:1px solid #e6c16e99;background:#101b19eF;color:#fff;border-radius:18px;padding:9px 13px;font-size:10px;font-weight:850;box-shadow:0 3px 12px #0008}
 .scene-controls button.primary{background:linear-gradient(135deg,#e8c978,#a9772f);color:#15110a;border-color:#ffe7a1}
 .status{position:absolute;top:45%;left:50%;transform:translate(-50%,-50%);z-index:5;color:#f7e5b0;font-size:11px;text-shadow:0 2px 5px #001a11;pointer-events:none;opacity:0;transition:opacity .25s}
 .status.show{opacity:1}
-@media(max-height:650px){.chip-tray{bottom:2%;padding:6px}.spot{width:68px}.spot.side{width:52px}.scene-controls{bottom:calc(2% + 60px)}.camera-hint{top:7px}}
+@media(max-height:760px){.shell{padding-bottom:calc(104px + env(safe-area-inset-bottom))}.chip-tray{bottom:3%;padding:6px}.spot{width:68px}.spot.side{width:52px}.scene-controls{bottom:calc(3% + 62px)}}
 </style>
 </head>
 <body>
@@ -44,11 +44,11 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;padding:10px 0 16px}
 <div class="table-wrap">
 <section class="table" aria-label="3D Blackjack camera table">
 <canvas id="scene" aria-label="Interactive 3D blackjack table"></canvas>
-<div class="camera-hint">DRAG TO LOOK · PINCH TO ZOOM</div>
+
 <div class="divider"></div><div class="dealer-label">DEALER</div><div class="player-label">YOUR HAND</div>
 <div class="bet-spots"><div class="spot side">PP</div><div class="spot">BET</div><div class="spot side">21+3</div></div>
 <div id="status" class="status">カードを配っています…</div>
-<div class="scene-controls"><button id="deal" class="primary">DEAL CARDS</button><button id="draw">DRAW CARD</button><button id="reset">RESET VIEW</button></div>
+<div class="scene-controls"><button id="deal" class="primary">DEAL CARDS</button><button id="draw">DRAW CARD</button></div>
 <div class="chip-tray" aria-label="Chip preview"><div class="chip">5</div><div class="chip">10</div><div class="chip">25</div><div class="chip">50</div><div class="chip">100</div></div>
 </section>
 </div>
@@ -63,9 +63,8 @@ const renderer=new THREE.WebGLRenderer({canvas,alpha:true,antialias:true,powerPr
 renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.7));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;
 const scene=new THREE.Scene();
 const camera=new THREE.PerspectiveCamera(43,1,.1,80);
-const target=new THREE.Vector3(0,.1,0);let azimuth=0,polar=0.78,distance=11.8;
-function updateCamera(){polar=Math.max(.42,Math.min(1.12,polar));distance=Math.max(8,Math.min(16,distance));camera.position.set(target.x+distance*Math.sin(polar)*Math.sin(azimuth),target.y+distance*Math.cos(polar),target.z+distance*Math.sin(polar)*Math.cos(azimuth));camera.lookAt(target);}
-updateCamera();
+const target=new THREE.Vector3(0,.1,0);
+camera.position.set(0,8.6,10.8);camera.lookAt(target);
 scene.add(new THREE.HemisphereLight(0xd9e8ff,0x193324,2.0));
 const key=new THREE.DirectionalLight(0xffe3b0,3.1);key.position.set(-4,9,5);key.castShadow=true;key.shadow.mapSize.set(1024,1024);scene.add(key);
 const rimLight=new THREE.PointLight(0x6eb9ff,30,18);rimLight.position.set(0,4,-5);scene.add(rimLight);
@@ -74,12 +73,19 @@ const railMat=new THREE.MeshStandardMaterial({color:0x9c7039,metalness:.72,rough
 for(const [x,z,w,d] of [[0,-6.55,9.4,.18],[0,6.55,9.4,.18],[-4.6,0,.18,13.2],[4.6,0,.18,13.2]]){const m=new THREE.Mesh(new THREE.BoxGeometry(w,.18,d),railMat);m.position.set(x,.02,z);m.castShadow=true;m.receiveShadow=true;scene.add(m);}
 const goldLine=new THREE.Mesh(new THREE.BoxGeometry(8.4,.012,.018),new THREE.MeshStandardMaterial({color:0xd9bd73,metalness:.55,roughness:.4}));goldLine.position.set(0,.015,0);scene.add(goldLine);
 const dealerGroup=new THREE.Group();dealerGroup.position.set(0,0,-4.55);scene.add(dealerGroup);
-const skin=new THREE.MeshStandardMaterial({color:0xc99472,roughness:.78}),shirt=new THREE.MeshStandardMaterial({color:0xe5e9e9,roughness:.8}),vest=new THREE.MeshStandardMaterial({color:0x111820,roughness:.72}),hair=new THREE.MeshStandardMaterial({color:0x151719,roughness:.95});
+const skin=new THREE.MeshStandardMaterial({color:0xc99472,roughness:.78}),shirt=new THREE.MeshStandardMaterial({color:0xe5e9e9,roughness:.8}),vest=new THREE.MeshStandardMaterial({color:0x111820,roughness:.72}),hair=new THREE.MeshStandardMaterial({color:0x151719,roughness:.95}),eyeWhite=new THREE.MeshStandardMaterial({color:0xf4f1e9,roughness:.35}),iris=new THREE.MeshStandardMaterial({color:0x30251d,roughness:.3}),detailDark=new THREE.MeshStandardMaterial({color:0x38231e,roughness:.8}),tieMat=new THREE.MeshStandardMaterial({color:0x8d2635,roughness:.4});
 function part(parent,geo,mat,pos,scale){const m=new THREE.Mesh(geo,mat);m.position.set(...pos);if(scale)m.scale.set(...scale);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m;}
 part(dealerGroup,new THREE.CylinderGeometry(.82,1.08,1.75,24),vest,[0,1.1,0],[1,1,.48]);
 part(dealerGroup,new THREE.SphereGeometry(.48,24,20),skin,[0,2.35,0],[.78,1.08,.68]);
 part(dealerGroup,new THREE.SphereGeometry(.5,24,16),hair,[0,2.77,0],[.86,.24,.74]);
+// Facial features face the fixed table camera (+Z).
+for(const side of [-1,1]){part(dealerGroup,new THREE.SphereGeometry(.055,16,12),eyeWhite,[side*.19,2.42,.455],[1,.78,.55]);part(dealerGroup,new THREE.SphereGeometry(.027,14,10),iris,[side*.19,2.415,.49],[1,1,.55]);part(dealerGroup,new THREE.SphereGeometry(.065,14,8),detailDark,[side*.19,2.54,.445],[1,.28,.45]);part(dealerGroup,new THREE.SphereGeometry(.105,16,12),skin,[side*.39,2.28,.02],[.5,.8,.5]);}
+part(dealerGroup,new THREE.SphereGeometry(.085,16,12),skin,[0,2.29,.49],[.72,1.45,.75]);
+part(dealerGroup,new THREE.SphereGeometry(.12,16,10),detailDark,[0,2.12,.475],[1.25,.34,.4]);
 part(dealerGroup,new THREE.CylinderGeometry(.18,.2,.42,16),skin,[0,1.82,0]);
+// White shirt collar and a narrow tie add a more finished dealer uniform.
+part(dealerGroup,new THREE.ConeGeometry(.25,.28,4),shirt,[0,1.91,.31],[1,.7,.5]).rotation.y=Math.PI/4;
+part(dealerGroup,new THREE.ConeGeometry(.105,.62,4),tieMat,[0,1.38,.43],[1,.8,.42]);
 const armPivots=[];
 for(const side of [-1,1]){const pivot=new THREE.Group();pivot.position.set(side*.62,1.72,.02);dealerGroup.add(pivot);part(pivot,new THREE.CapsuleGeometry(.19,.82,6,12),shirt,[side*.48,-.12,.42],[1,1,1]).rotation.z=side*.68;armPivots.push({pivot,side});}
 const shoe=new THREE.Mesh(new THREE.BoxGeometry(.75,.32,.9),new THREE.MeshStandardMaterial({color:0x26333b,metalness:.25,roughness:.4}));shoe.position.set(1.25,.25,-3.8);shoe.castShadow=true;scene.add(shoe);
@@ -92,14 +98,7 @@ const body=world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(x
 function showStatus(t){statusEl.textContent=t;statusEl.classList.add('show');clearTimeout(showStatus.timer);showStatus.timer=setTimeout(()=>statusEl.classList.remove('show'),950);}
 function deal(){if(!world)return;const deck=[...ranks.flatMap(r=>suits.map(s=>[r,s]))];for(let i=0;i<4;i++){const idx=Math.floor(Math.random()*deck.length),[r,s]=deck.splice(idx,1);const side=i%2===0?-1:1;const z=i<2?-3.0:3.0;const x=(i<2?-.38:.38)+(i%2)*.55;makeCard(r,s,0,-4.2,{x:(Math.random()-.5)*.55,y:-.03,z:i<2?2.7:5.7});}armPivots.forEach(a=>{a.pivot.rotation.x=-.85;a.pivot.rotation.z=a.side*.16;});setTimeout(()=>armPivots.forEach(a=>{a.pivot.rotation.x=0;a.pivot.rotation.z=0;}),520);showStatus('カードを配っています');}
 function draw(){if(!world)return;const r=ranks[Math.floor(Math.random()*ranks.length)],s=suits[Math.floor(Math.random()*4)];makeCard(r,s,0,-4.2,{x:(Math.random()-.5)*.65,y:-.02,z:6.2});armPivots.forEach(a=>a.pivot.rotation.x=-.65);setTimeout(()=>armPivots.forEach(a=>a.pivot.rotation.x=0),450);showStatus('カードを追加しました');}
-let dragging=false,lastX=0,lastY=0,pinchStart=0;
-canvas.addEventListener('pointerdown',e=>{dragging=true;lastX=e.clientX;lastY=e.clientY;canvas.setPointerCapture(e.pointerId);});
-canvas.addEventListener('pointermove',e=>{if(!dragging)return;const dx=e.clientX-lastX,dy=e.clientY-lastY;lastX=e.clientX;lastY=e.clientY;azimuth-=dx*.006;polar+=dy*.004;updateCamera();});
-canvas.addEventListener('pointerup',()=>dragging=false);canvas.addEventListener('pointercancel',()=>dragging=false);
-let pointers=new Map();canvas.addEventListener('pointerdown',e=>{pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});if(pointers.size===2){const a=[...pointers.values()];pinchStart=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y);}});
-canvas.addEventListener('pointermove',e=>{if(!pointers.has(e.pointerId))return;pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});if(pointers.size===2){const a=[...pointers.values()],d=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y);if(pinchStart){distance=Math.max(8,Math.min(16,distance-(d-pinchStart)*.018));updateCamera();}pinchStart=d;}});
-canvas.addEventListener('pointerup',e=>{pointers.delete(e.pointerId);if(pointers.size<2)pinchStart=0;});canvas.addEventListener('pointercancel',e=>{pointers.delete(e.pointerId);if(pointers.size<2)pinchStart=0;});
-document.querySelector('#deal').addEventListener('click',deal);document.querySelector('#draw').addEventListener('click',draw);document.querySelector('#reset').addEventListener('click',()=>{azimuth=0;polar=.78;distance=11.8;updateCamera();});
+document.querySelector('#deal').addEventListener('click',deal);document.querySelector('#draw').addEventListener('click',draw);
 function resize(){const r=table.getBoundingClientRect();renderer.setSize(r.width,r.height,false);camera.aspect=r.width/r.height;camera.updateProjectionMatrix();}
 new ResizeObserver(resize).observe(table);resize();
 (async()=>{try{await RAPIER.init();world=new RAPIER.World({x:0,y:-9.81,z:0});world.timestep=1/60;groundBody=world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0,-.01,0));world.createCollider(RAPIER.ColliderDesc.cuboid(4.55,.08,6.55).setFriction(.9).setRestitution(.08),groundBody);const wallMat=new THREE.MeshStandardMaterial({color:0x9b703d,metalness:.55,roughness:.35});for(const [x,z,sx,sz] of [[-4.48,0,.08,6.5],[4.48,0,.08,6.5],[0,-6.45,4.5,.08],[0,6.45,4.5,.08]]){const b=world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(x,.18,z));world.createCollider(RAPIER.ColliderDesc.cuboid(sx,.24,sz).setFriction(.8),b);}showStatus('3D TABLE READY');deal();}catch(err){console.error('3D physics init failed',err);showStatus('3Dエンジンの読み込みに失敗しました');}})();

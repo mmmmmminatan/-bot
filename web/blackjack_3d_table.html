@@ -18,7 +18,7 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;padding:10px 0 16px}
 .table:before{content:"";position:absolute;inset:9px;border:1px solid #e9c87588;border-radius:inherit;pointer-events:none;z-index:3}
 #scene{position:absolute;inset:0;width:100%;height:100%;z-index:1;display:block;touch-action:none}
 .dealer-stage,.cards{display:none!important}
-.divider{position:absolute;top:47%;left:4%;right:4%;height:1px;background:#ddc57a88;z-index:2;pointer-events:none}
+
 .dealer-label,.player-label{position:absolute;left:0;right:0;text-align:center;color:#f7e5b0;font-size:10px;letter-spacing:.14em;font-weight:800;z-index:2;pointer-events:none;text-shadow:0 2px 5px #001a11}
 .dealer-label{top:33%}.player-label{top:70%}
 .bet-spots{position:absolute;left:0;right:0;top:54%;display:flex;justify-content:center;gap:12px;align-items:center;z-index:2;pointer-events:none}
@@ -45,7 +45,7 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;padding:10px 0 16px}
 <section class="table" aria-label="3D Blackjack camera table">
 <canvas id="scene" aria-label="Interactive 3D blackjack table"></canvas>
 
-<div class="divider"></div><div class="dealer-label">DEALER</div><div class="player-label">YOUR HAND</div>
+<div class="dealer-label">DEALER</div><div class="player-label">YOUR HAND</div>
 <div class="bet-spots"><div class="spot side">PP</div><div class="spot">BET</div><div class="spot side">21+3</div></div>
 <div id="status" class="status">カードを配っています…</div>
 <div class="scene-controls"><button id="deal" class="primary">DEAL CARDS</button><button id="draw">DRAW CARD</button></div>
@@ -64,14 +64,14 @@ renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.7));renderer.shadowMap.ena
 const scene=new THREE.Scene();
 const camera=new THREE.PerspectiveCamera(39,1,.1,80);
 const target=new THREE.Vector3(0,.15,-.9);
-camera.position.set(0,7.6,8.8);camera.lookAt(target);
+camera.position.set(0,8.35,8.8);target.set(0,.35,-.75);camera.lookAt(target);
 scene.add(new THREE.HemisphereLight(0xd9e8ff,0x193324,2.0));
 const key=new THREE.DirectionalLight(0xffe3b0,3.1);key.position.set(-4,9,5);key.castShadow=true;key.shadow.mapSize.set(1024,1024);scene.add(key);
 const rimLight=new THREE.PointLight(0x6eb9ff,30,18);rimLight.position.set(0,4,-5);scene.add(rimLight);
 const felt=new THREE.Mesh(new THREE.PlaneGeometry(9.2,13.2),new THREE.MeshStandardMaterial({color:0x07583c,roughness:.82,metalness:0}));felt.rotation.x=-Math.PI/2;felt.position.y=-.04;felt.receiveShadow=true;scene.add(felt);
 const railMat=new THREE.MeshStandardMaterial({color:0x9c7039,metalness:.72,roughness:.28});
 for(const [x,z,w,d] of [[0,-6.55,9.4,.18],[0,6.55,9.4,.18],[-4.6,0,.18,13.2],[4.6,0,.18,13.2]]){const m=new THREE.Mesh(new THREE.BoxGeometry(w,.18,d),railMat);m.position.set(x,.02,z);m.castShadow=true;m.receiveShadow=true;scene.add(m);}
-const goldLine=new THREE.Mesh(new THREE.BoxGeometry(8.4,.012,.018),new THREE.MeshStandardMaterial({color:0xd9bd73,metalness:.55,roughness:.4}));goldLine.position.set(0,.015,0);scene.add(goldLine);
+
 const dealerGroup=new THREE.Group();dealerGroup.position.set(0,0,-5.55);dealerGroup.scale.setScalar(1.65);scene.add(dealerGroup);
 // Minimal seated dealer: rounded white figure based on the user's reference icon.
 // No chair-box, Suneo parts, or oversized black geometry; the lower body stays behind the table edge.
@@ -94,7 +94,7 @@ function part(parent,geometry,material,position=[0,0,0],scale=[1,1,1],rotation=[
 const character=new THREE.Group();dealerGroup.add(character);
 const torso=new THREE.Group();torso.position.set(0,.83,0);character.add(torso);
 part(torso,new THREE.CapsuleGeometry(.30,.48,8,18),whiteMat,[0,0,0],[1,.95,.78]);
-part(torso,new THREE.SphereGeometry(.31,24,20),whiteMat,[0,.25,.015],[1,.58,.78]);
+
 const headGroup=new THREE.Group();headGroup.position.set(0,1.63,.06);character.add(headGroup);
 part(headGroup,new THREE.SphereGeometry(.34,32,28),whiteMat,[0,0,0],[.92,1.02,.82]);
 // Simple dot eyes, small nose and a clear friendly smile, all facing the player.
@@ -109,11 +109,7 @@ const smileCurve=new THREE.CatmullRomCurve3([
  new THREE.Vector3(.105,-.145,.265)
 ]);
 headGroup.add(new THREE.Mesh(new THREE.TubeGeometry(smileCurve,24,.012,8,false),faceDarkMat));
-const eyelids=[];
-for(const x of [-.115,.115]){
- const lid=part(headGroup,new THREE.SphereGeometry(.039,16,12),whiteMat,[x,.035,.274],[1,.18,.75]);
- eyelids.push(lid);
-}
+
 function makeCapsuleLimb(parent,radius,length,position,material=whiteMat){
  return part(parent,new THREE.CapsuleGeometry(radius,length,8,16),material,position);
 }
@@ -132,8 +128,7 @@ const dealerCard=new THREE.Group();
 part(dealerCard,new THREE.BoxGeometry(.09,.004,.13),new THREE.MeshStandardMaterial({color:0xffffff,roughness:.5}),[0,0,0]);
 part(dealerCard,new THREE.BoxGeometry(.025,.006,.025),new THREE.MeshStandardMaterial({color:0xc5233a}),[0,.002,0]);
 dealerCard.position.set(0,.015,.13);rightArm.wrist.add(dealerCard);
-let dealerBlinkTimer=2.2,dealerBlinkProgress=0,dealerBlinking=false,dealerDealMotion=0;
-function triggerDealerBlink(){dealerBlinking=true;dealerBlinkProgress=0;}
+let dealerDealMotion=0;
 function triggerDealerDeal(){dealerDealMotion=1;dealerCard.visible=true;}
 function animateDealer(dt,t){
  torso.position.y=.83+Math.sin(t*1.8)*.009;
@@ -149,16 +144,8 @@ function animateDealer(dt,t){
  leftArm.shoulder.rotation.z=.10;
  leftArm.elbow.rotation.x=-.25-.12*reach;
  dealerCard.visible=dealerDealMotion>.12;
- dealerBlinkTimer-=dt;
- if(!dealerBlinking&&dealerBlinkTimer<=0){triggerDealerBlink();dealerBlinkTimer=2.8+Math.random()*2.8;}
- if(dealerBlinking){
-  dealerBlinkProgress+=dt*7.5;
-  const close=Math.sin(Math.min(dealerBlinkProgress,1)*Math.PI);
-  eyelids.forEach(lid=>{lid.scale.y=THREE.MathUtils.lerp(.18,1.15,close);});
-  if(dealerBlinkProgress>=1){dealerBlinking=false;eyelids.forEach(lid=>{lid.scale.y=.18;});}
- }
 }
-const shoe=new THREE.Mesh(new THREE.BoxGeometry(.75,.32,.9),new THREE.MeshStandardMaterial({color:0x26333b,metalness:.25,roughness:.4}));shoe.position.set(1.25,.25,-3.8);shoe.castShadow=true;scene.add(shoe);
+
 const floor=new THREE.Mesh(new THREE.PlaneGeometry(200,200),new THREE.MeshStandardMaterial({color:0x070a09,roughness:1}));floor.rotation.x=-Math.PI/2;floor.position.y=-.28;scene.add(floor);
 let world,groundBody,cardBodies=[],cardMeshes=[],cardSerial=0;
 const suits=['♠','♥','♦','♣'],ranks=['A','2','3','4','5','6','7','8','9','10','J','Q','K'];

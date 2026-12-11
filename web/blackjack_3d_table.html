@@ -63,9 +63,11 @@ const canvas=document.querySelector('#scene'), table=document.querySelector('.ta
 const renderer=new THREE.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:'high-performance'});
 renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.7));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;
 const scene=new THREE.Scene();
-const camera=new THREE.PerspectiveCamera(39,1,.1,80);
-const target=new THREE.Vector3(0,.15,-.9);
-camera.position.set(0,8.35,8.8);target.set(0,.35,-.75);camera.lookAt(target);
+// Low front-seat camera: show the felt in perspective and let the far
+// end of the table run out of frame instead of looking straight down.
+const camera=new THREE.PerspectiveCamera(43,1,.1,80);
+const target=new THREE.Vector3(0,.2,-1.25);
+camera.position.set(0,5.35,10.9);target.set(0,.2,-1.25);camera.lookAt(target);
 scene.add(new THREE.HemisphereLight(0xd9e8ff,0x193324,2.0));
 const key=new THREE.DirectionalLight(0xffe3b0,3.1);key.position.set(-4,9,5);key.castShadow=true;key.shadow.mapSize.set(1024,1024);scene.add(key);
 const rimLight=new THREE.PointLight(0x6eb9ff,30,18);rimLight.position.set(0,4,-5);scene.add(rimLight);

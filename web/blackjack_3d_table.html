@@ -171,6 +171,16 @@ scene.add(new THREE.HemisphereLight(0xd9e8ff,0x193324,2.0));
 const key=new THREE.DirectionalLight(0xffe3b0,3.1);key.position.set(-4,9,5);key.castShadow=true;key.shadow.mapSize.set(1024,1024);scene.add(key);
 const rimLight=new THREE.PointLight(0x6eb9ff,30,18);rimLight.position.set(0,4,-5);scene.add(rimLight);
 const felt=new THREE.Mesh(new THREE.PlaneGeometry(9.2,13.2),new THREE.MeshStandardMaterial({color:0x07583c,roughness:.82,metalness:0}));felt.rotation.x=-Math.PI/2;felt.position.y=-.04;felt.receiveShadow=true;scene.add(felt);
+// MBOT ROYAL emblem printed on the felt, facing upward toward the player.
+new THREE.TextureLoader().load('/assets/mbot-royal-logo.svg',texture=>{
+ texture.colorSpace=THREE.SRGBColorSpace;
+ const logoMaterial=new THREE.MeshBasicMaterial({map:texture,transparent:true,depthWrite:false,side:THREE.DoubleSide});
+ const logo=new THREE.Mesh(new THREE.PlaneGeometry(4.25,1.52),logoMaterial);
+ logo.rotation.x=-Math.PI/2;
+ logo.position.set(0,.018,-3.05);
+ logo.renderOrder=2;
+ scene.add(logo);
+});
 const railMat=new THREE.MeshStandardMaterial({color:0x9c7039,metalness:.72,roughness:.28});
 
 for(const [x,z,w,d] of [[-4.6,0,.18,13.2],[4.6,0,.18,13.2],[0,-6.55,9.2,.22]]){const m=new THREE.Mesh(new THREE.BoxGeometry(w,.18,d),railMat);m.position.set(x,.02,z);m.castShadow=true;m.receiveShadow=true;scene.add(m);}

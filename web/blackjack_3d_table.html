@@ -527,34 +527,28 @@ async function selectPlayerAction(button){
   const rect=el.getBoundingClientRect();
   return {el,dx:centerX-(rect.left+rect.width/2)};
  });
- // Move every action horizontally toward the exact center of the panel.
- // The selected action remains visible; the other three fade as they converge.
+ // On the first tap, immediately remove the three unselected choices.
+ // Only the selected button travels horizontally to the exact panel center.
  buttons.forEach(({el,dx})=>{
-  el.classList.toggle('chosen',el===button);
+  const chosen=el===button;
+  el.classList.toggle('chosen',chosen);
   el.style.willChange='transform,opacity';
   el.animate(
-   [
-    {opacity:1,transform:'translate3d(0,0,0) scale(1)'},
-    {opacity:el===button?1:0,transform:'translate3d('+dx+'px,0,0) scale('+(el===button?'1.04':'.08')+')'}
-   ],
-   {duration:460,easing:'cubic-bezier(.2,.8,.2,1)',fill:'forwards'}
+   chosen
+    ? [{opacity:1,transform:'translate3d(0,0,0) scale(1)'},{opacity:1,transform:'translate3d('+dx+'px,0,0) scale(1.04)'}]
+    : [{opacity:1,transform:'translate3d(0,0,0) scale(1)'},{opacity:0,transform:'translate3d(0,0,0) scale(.72)'}],
+   {duration:chosen?420:110,easing:chosen?'cubic-bezier(.2,.8,.2,1)':'ease-out',fill:'forwards'}
   );
  });
- // Wait until the chosen button has reached center, then hold it for 0.5 sec.
- await new Promise(resolve=>setTimeout(resolve,960));
- // Collapse the unchanged-size gray panel from both sides toward its center.
+ // Wait for the selected button to reach center, then hold for 0.5 seconds.
+ await new Promise(resolve=>setTimeout(resolve,920));
+ const dx=motions.find(m=>m.el===button)?.dx||0;
  const panelMotion=playerActions.animate(
-  [
-   {clipPath:'inset(0 0 0 0 round 20px)',opacity:1},
-   {clipPath:'inset(0 50% 0 50% round 20px)',opacity:0}
-  ],
+  [{clipPath:'inset(0 0 0 0 round 20px)',opacity:1},{clipPath:'inset(0 50% 0 50% round 20px)',opacity:0}],
   {duration:360,easing:'cubic-bezier(.65,0,.85,.35)',fill:'forwards'}
  );
  const chosenMotion=button.animate(
-  [
-   {opacity:1,transform:'translate3d('+motions.find(m=>m.el===button).dx+'px,0,0) scale(1.04)'},
-   {opacity:0,transform:'translate3d('+motions.find(m=>m.el===button).dx+'px,0,0) scale(.08)'}
-  ],
+  [{opacity:1,transform:'translate3d('+dx+'px,0,0) scale(1.04)'},{opacity:0,transform:'translate3d('+dx+'px,0,0) scale(.08)'}],
   {duration:340,easing:'ease-in',fill:'forwards'}
  );
  await Promise.all([panelMotion.finished.catch(()=>{}),chosenMotion.finished.catch(()=>{})]);
@@ -670,7 +664,7 @@ async function draw(){
  const previousTarget=previous?.userData.physics?.target||new THREE.Vector3(-.35,.018,-3.18);
  // Each hit card is offset diagonally to the upper-right of the previous card,
  // so the previous card's upper-right corner meets the new card's lower-left corner.
- const x=previousTarget.x+.25,z=previousTarget.z+.20;cardSerial++;
+ const x=previousTarget.x+.25,z=previousTarget.z-.20;cardSerial++;
  triggerDealerDeal();
  await new Promise(resolve=>setTimeout(resolve,300));
  const newCard=makeCard(r,s,x,z);playerCardAnchors.push(newCard);showStatus('シューからカードを配っています');

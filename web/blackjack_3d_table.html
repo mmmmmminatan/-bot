@@ -233,7 +233,7 @@ const railMat=new THREE.MeshStandardMaterial({color:0x9c7039,metalness:.72,rough
 // 3D card shoe: the dealer draws each card from this visible shoe on the
 // dealer side of the felt. The deck stack sits inside the open-top housing.
 const shoeGroup=new THREE.Group();
-shoeGroup.position.set(1.58,.035,-4.62);
+shoeGroup.position.set(2.02,.035,-4.62);
 shoeGroup.rotation.y=.10;
 scene.add(shoeGroup);
 const shoeBodyMat=new THREE.MeshStandardMaterial({color:0x171b20,metalness:.48,roughness:.34});
@@ -385,7 +385,7 @@ function animateDealer(dt,t){
  dealerParts.leftArm.shoulderPivot.rotation.z=-.15;
 }
 const floor=new THREE.Mesh(new THREE.PlaneGeometry(200,200),new THREE.MeshStandardMaterial({color:0x070a09,roughness:1}));floor.rotation.x=-Math.PI/2;floor.position.y=-.28;scene.add(floor);
-let cardMeshes=[],cardMotions=[],cardSerial=0,dealingNow=false,playerCardAnchors=[];
+let cardMeshes=[],cardMotions=[],cardSerial=0,dealingNow=false,playerCardAnchors=[],dealerCardAnchors=[];
 const deck=[];
 function shuffleDeck(){
  deck.length=0;
@@ -402,7 +402,7 @@ function drawFromShoe(){
 const cardOverlay=document.querySelector('#cardOverlay');
 function makeCard(rank,suit,targetX,targetZ,faceDown=false){
  const anchor=new THREE.Object3D();
- const start=new THREE.Vector3(1.58,.24,-4.48);
+ const start=new THREE.Vector3(shoeGroup.position.x,.24,shoeGroup.position.z+.14);
  const target=new THREE.Vector3(targetX,.018,targetZ);
  const flight=.82;
  anchor.position.copy(start);
@@ -417,6 +417,7 @@ function makeCard(rank,suit,targetX,targetZ,faceDown=false){
  cardOverlay.appendChild(element);
  anchor.userData.domCard=element;
  anchor.userData.faceDown=faceDown;
+ anchor.userData.cardRank=rank;anchor.userData.cardSuit=suit;
  cardMeshes.push(anchor);
  return anchor;
 }
@@ -489,7 +490,7 @@ async function deal(){
  if(dealingNow)return;
  if(!bettingClosed&&!finishBetting())return;
  dealingNow=true;
- cardMeshes.forEach(m=>{scene.remove(m);m.userData.domCard?.remove();});cardMeshes=[];cardMotions=[];playerCardAnchors=[];cardSerial=0;playerHand.length=0;dealerHand.length=0;doubleUsedThisHand=false;renderPlayerHandTotal();renderDealerMini();cardOverlay.replaceChildren();
+ cardMeshes.forEach(m=>{scene.remove(m);m.userData.domCard?.remove();});cardMeshes=[];cardMotions=[];playerCardAnchors=[];dealerCardAnchors=[];cardSerial=0;playerHand.length=0;dealerHand.length=0;doubleUsedThisHand=false;renderPlayerHandTotal();renderDealerMini();cardOverlay.replaceChildren();
  // The dealer takes cards one at a time from the 3D shoe.
  // Player cards stay above the center seat; dealer cards land over the MR logo.
  const positions=[
@@ -509,7 +510,7 @@ async function deal(){
   const [rank,suit]=drawFromShoe();
   const dealtCard=makeCard(rank,suit,item.x,item.z,!!item.faceDown);
   if(item.role==="player"){playerCardAnchors.push(dealtCard);playerHand.push(rank);renderPlayerHandTotal();}
-  else{dealerHand.push({rank,suit,hidden:!!item.faceDown});renderDealerMini();}
+  else{dealerHand.push({rank,suit,hidden:!!item.faceDown});dealerCardAnchors.push(dealtCard);renderDealerMini();}
   await new Promise(resolve=>setTimeout(resolve,900));
  }
  await new Promise(resolve=>setTimeout(resolve,520));
@@ -565,6 +566,44 @@ async function selectPlayerAction(button){
   el.style.visibility='';el.style.pointerEvents='';el.style.zIndex='';
  });
 }
+async function playDealerTurn(){
+ if(dealingNow)return;
+ dealingNow=true;
+ try{
+  // Reveal the dealer's second card before drawing.
+  const hiddenIndex=dealerHand.findIndex(card=>card.hidden);
+  if(hiddenIndex>=0){
+   const card=dealerHand[hiddenIndex],anchor=dealerCardAnchors[hiddenIndex];
+   card.hidden=false;
+   if(anchor?.userData.domCard){
+    const red=card.suit==='♥'||card.suit==='♦';
+    anchor.userData.domCard.innerHTML='<div class="card'+(red?' red':'')+'"><span class="rank">'+card.rank+'</span><span class="suit">'+card.suit+'</span><span class="suit-bottom">'+card.suit+'</span><span class="rank-bottom">'+card.rank+'</span></div>';
+    anchor.userData.faceDown=false;
+   }
+   renderDealerMini();
+   showStatus('ディーラーの2枚目を公開');
+   await new Promise(resolve=>setTimeout(resolve,850));
+  }
+  let total=Number(blackjackHandText(dealerHand.map(card=>card.rank)).split('/')[0]);
+  while(total<17){
+   if(!deck.length)shuffleDeck();
+   const [rank,suit]=drawFromShoe();
+   const index=dealerCardAnchors.length;
+   const x=-.35+index*.48;
+   const z=-6.18-(index>2?(index-2)*.12:0);
+   triggerDealerDeal();
+   await new Promise(resolve=>setTimeout(resolve,280));
+   const anchor=makeCard(rank,suit,x,z,false);
+   dealerCardAnchors.push(anchor);
+   dealerHand.push({rank,suit,hidden:false});
+   renderDealerMini();
+   await new Promise(resolve=>setTimeout(resolve,850));
+   total=Number(blackjackHandText(dealerHand.map(card=>card.rank)).split('/')[0]);
+  }
+  showStatus(total>21?'ディーラー バースト':'ディーラー '+total+' でスタンド');
+ }catch(error){console.error('Dealer turn failed:',error);showStatus('ディーラーの処理に失敗しました');}
+ finally{dealingNow=false;}
+}
 function endPlayerTurn(message='STAND'){
  if(playerTurnFinished)return;playerTurnFinished=true;if(actionTimerId){clearInterval(actionTimerId);actionTimerId=null;}
  playerActions.classList.remove('visible');showStatus(message);
@@ -610,7 +649,7 @@ async function runPlayerAction(button){
  try{
   // Apply the action on the first tap; the UI collapse runs independently.
   selectPlayerAction(button);
-  if(action==='actionStand'){endPlayerTurn('STAND');return;}
+  if(action==='actionStand'){endPlayerTurn('STAND');await playDealerTurn();return;}
   if(action==='actionSplit'){showStatus('SPLIT');endPlayerTurn('SPLIT');return;}
   if(action==='actionDouble'){
    if(doubleUsedThisHand||playerHand.length!==2){showStatus('DOUBLEは最初の2枚の時だけ選べます');endPlayerTurn('DOUBLE不可');return;}

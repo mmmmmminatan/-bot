@@ -18,6 +18,7 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;padding:10px 0 16px}
 .table:before{content:"";position:absolute;inset:9px;border:1px solid #e9c87588;border-radius:inherit;pointer-events:none;z-index:3}
 #scene{position:absolute;inset:0;width:100%;height:100%;z-index:1;display:block;touch-action:none}
 .dealer-stage,.cards{display:none!important}
+.table-rules-art{position:absolute;z-index:2;left:4%;top:28%;width:92%;height:auto;max-height:30%;object-fit:contain;pointer-events:none;transform:perspective(900px) rotateX(12deg);transform-origin:center top;filter:drop-shadow(0 2px 3px #0005)}
 
 .dealer-label,.player-label{position:absolute;left:0;right:0;text-align:center;color:#f7e5b0;font-size:10px;letter-spacing:.14em;font-weight:800;z-index:2;pointer-events:none;text-shadow:0 2px 5px #001a11}
 .dealer-label{top:33%}.player-label{top:70%}
@@ -44,6 +45,7 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;padding:10px 0 16px}
 <div class="table-wrap">
 <section class="table" aria-label="3D Blackjack camera table">
 <canvas id="scene" aria-label="Interactive 3D blackjack table"></canvas>
+<img class="table-rules-art" src="/%E7%84%A1%E9%A1%8C120_20261211114046.png?v=20261211-5" alt="MBOT ROYAL Blackjack table rules">
 
 <div class="dealer-label">DEALER</div><div class="player-label">YOUR HAND</div>
 <div class="bet-spots"><div class="spot side">PP</div><div class="spot">BET</div><div class="spot side">21+3</div></div>
@@ -72,45 +74,8 @@ const railMat=new THREE.MeshStandardMaterial({color:0x9c7039,metalness:.72,rough
 
 for(const [x,z,w,d] of [[-4.6,0,.18,13.2],[4.6,0,.18,13.2]]){const m=new THREE.Mesh(new THREE.BoxGeometry(w,.18,d),railMat);m.position.set(x,.02,z);m.castShadow=true;m.receiveShadow=true;scene.add(m);}
 
-// Table print: load the registered transparent MBOT ROYAL rule artwork directly.
-// The source PNG already has a transparent background, so do not run a white-key
-// flood fill here (that can erase the pale lettering and logo).
-const ruleArtworkMaterial=new THREE.MeshBasicMaterial({
- transparent:true,
- alphaTest:0.015,
- depthWrite:false,
- side:THREE.DoubleSide,
- polygonOffset:true,
- polygonOffsetFactor:-1,
- polygonOffsetUnits:-1
-});
-const ruleArtworkDecal=new THREE.Mesh(
- new THREE.PlaneGeometry(7.7,5.38),
- ruleArtworkMaterial
-);
-ruleArtworkDecal.rotation.x=-Math.PI/2;
-ruleArtworkDecal.position.set(0,.035,-3.35);
-ruleArtworkDecal.renderOrder=8;
-scene.add(ruleArtworkDecal);
-const ruleArtworkLoader=new THREE.TextureLoader();
-ruleArtworkLoader.setCrossOrigin('anonymous');
-ruleArtworkLoader.load(
- '/%E7%84%A1%E9%A1%8C120_20261211114046.png?v=20261211-4',
- texture=>{
-  texture.colorSpace=THREE.SRGBColorSpace;
-  texture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(),8);
-  texture.needsUpdate=true;
-  ruleArtworkMaterial.map=texture;
-  ruleArtworkMaterial.needsUpdate=true;
-  ruleArtworkDecal.visible=true;
-  console.info('3D Blackjack transparent rule artwork loaded:',texture.image?.width,texture.image?.height);
- },
- undefined,
- error=>{
-  console.error('3D Blackjack transparent rule artwork failed to load',error);
-  showStatus('RULE ARTWORK NOT FOUND');
- }
-);
+// Rule artwork is rendered as a transparent HTML overlay on the felt.
+// This avoids a large opaque-looking 3D plane covering the dealer area.
 
 const dealerGroup=new THREE.Group();dealerGroup.position.set(0,0,-5.55);dealerGroup.scale.setScalar(1.65);scene.add(dealerGroup);
 // Minimal seated dealer: rounded white figure based on the user's reference icon.
@@ -198,7 +163,7 @@ function draw(){const r=ranks[Math.floor(Math.random()*ranks.length)],s=suits[Ma
 document.querySelector('#deal').addEventListener('click',deal);document.querySelector('#draw').addEventListener('click',draw);
 function resize(){const r=table.getBoundingClientRect();renderer.setSize(r.width,r.height,false);camera.aspect=r.width/r.height;camera.updateProjectionMatrix();}
 new ResizeObserver(resize).observe(table);resize();
-showStatus('3D TABLE READY');deal();
+showStatus('3D TABLE READY');
 let last=performance.now();function animate(now){requestAnimationFrame(animate);const dt=Math.min((now-last)/1000,.033);last=now;animateDealer(dt,now/1000);for(let i=0;i<cardMeshes.length;i++){const m=cardMeshes[i],v=cardVelocities[i];v.y-=9.81*dt;m.position.x+=v.x*dt;m.position.y+=v.y*dt;m.position.z+=v.z*dt;m.rotation.x+=v.rx*dt;m.rotation.y+=v.ry*dt;m.rotation.z+=v.rz*dt;if(m.position.y<.12){m.position.y=.12;v.y=Math.abs(v.y)*.12;v.x*=.88;v.z*=.88;v.rx*=.65;v.ry*=.65;v.rz*=.65;}if(m.position.x< -4.05||m.position.x>4.05)v.x*=-.35;if(m.position.z< -6.0||m.position.z>6.0)v.z*=-.35;}renderer.render(scene,camera);}requestAnimationFrame(animate);
 </script>
 </body></html>

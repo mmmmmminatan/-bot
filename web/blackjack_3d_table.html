@@ -103,7 +103,7 @@ function drawTextOnArc(text,radius,startAngle,endAngle,style){
  chars.forEach((char,i)=>{
   const angle=startAngle+step*i;
   const x=brandCanvas.width/2+Math.cos(angle)*radius;
-  const y=brandCanvas.height*1.45+Math.sin(angle)*radius;
+  const y=brandCanvas.height*1.45-Math.sin(angle)*radius; // Flip arc vertically: ends rise, center dips like the reference.
   brandCtx.save();
   brandCtx.translate(x,y);
   brandCtx.rotate(angle+Math.PI/2);
@@ -123,8 +123,14 @@ function renderBrandArtwork(){
   {size:54,weight:'600',color:'#f0f0f0'});
  const bandRadius=835;
  brandCtx.save();
+ const bandStart=-Math.PI/2-.48,bandEnd=-Math.PI/2+.48;
  brandCtx.beginPath();
- brandCtx.arc(brandCanvas.width/2,brandCanvas.height*1.45,bandRadius,-Math.PI/2-.48,-Math.PI/2+.48);
+ for(let i=0;i<=100;i++){
+  const angle=bandStart+(bandEnd-bandStart)*i/100;
+  const x=brandCanvas.width/2+Math.cos(angle)*bandRadius;
+  const y=brandCanvas.height*1.45-Math.sin(angle)*bandRadius;
+  if(i===0)brandCtx.moveTo(x,y);else brandCtx.lineTo(x,y);
+ }
  brandCtx.strokeStyle='#e5b89b';
  brandCtx.lineWidth=86;
  brandCtx.lineCap='butt';

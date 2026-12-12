@@ -9383,6 +9383,14 @@ def record_web_game_activity(cursor, user, game, currency, bet, win_amount, net_
     cursor.execute("INSERT INTO web_game_activity (user_id,display_name,game_name,currency,bet,win_amount,net_result) VALUES (%s,%s,%s,%s,%s,%s,%s)", (str(user.get('id') or ''),str(user.get('display_name') or user.get('username') or 'Player')[:80],game,currency,max(0,int(bet)),max(0,int(win_amount)),int(net_result)))
     cursor.execute("NOTIFY mbot_win_feed, 'new'")
 
+@app.get("/chicken")
+@app.get("/chicken.html")
+def chicken_page():
+    response = send_from_directory(str(WEB_DIR), "chicken.html", max_age=0)
+    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+    return response
+
+
 @app.get("/mine")
 @app.get("/mine.html")
 def mine_page():
@@ -10202,6 +10210,135 @@ def web_api_win_feed_stream():
                     headers={"Cache-Control": "no-cache",
                              "X-Accel-Buffering": "no",
                              "Connection": "keep-alive"})
+
+
+
+# ==================================================
+# CHICKEN ROAD — Mbot Web virtual-score game
+# ==================================================
+def chicken_ensure_table(cursor):
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS web_chicken_rounds (
+            round_id BIGSERIAL PRIMARY KEY, user_id TEXT NOT NULL,
+            currency TEXT NOT NULL, bet BIGINT NOT NULL, steps INTEGER NOT NULL DEFAULT 0,
+            status TEXT NOT NULL DEFAULT 'active', created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            finished_at TIMESTAMPTZ
+        )
+    """)
+    cursor.execute("""CREATE UNIQUE INDEX IF NOT EXISTS web_chicken_one_active
+        ON web_chicken_rounds(user_id,currency) WHERE status='active'""")
+
+def chicken_currency(user):
+    prefs = web_get_preferences(str(user["id"]))
+    return prefs.get("currency", "$") if prefs.get("currency") in ("$", "OWO") else "$"
+
+@app.get("/api/chicken/state")
+def api_chicken_state():
+    user = session.get("user")
+    if not isinstance(user, dict) or not user.get("id"):
+        return jsonify({"error":"login_required"}), 401
+    currency = chicken_currency(user)
+    try:
+        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+            with connection.cursor() as cursor:
+                chicken_ensure_table(cursor)
+                balance = excavation_read_balance(cursor, str(user["id"]), currency)
+                cursor.execute("SELECT round_id,bet,steps FROM web_chicken_rounds WHERE user_id=%s AND currency=%s AND status='active' ORDER BY round_id DESC LIMIT 1",
+                    (str(user["id"]),currency))
+                row = cursor.fetchone()
+            connection.commit()
+        active = {"round_id":int(row[0]),"bet":int(row[1]),"steps":int(row[2]),
+                  "multiplier":round(1+int(row[2])*.22,2)} if row else None
+        return jsonify({"balance":balance,"currency":currency,"active":active})
+    except Exception:
+        app.logger.exception("Chicken state failed")
+        return jsonify({"error":"state_unavailable"}),503
+
+@app.post("/api/chicken/start")
+def api_chicken_start():
+    user = session.get("user")
+    if not isinstance(user,dict) or not user.get("id"):
+        return jsonify({"error":"login_required"}),401
+    data=request.get_json(silent=True) or {}
+    try: bet=int(data.get("bet"))
+    except (TypeError,ValueError): return jsonify({"error":"invalid_bet","message":"BETを確認してね。"}),400
+    if bet<1 or bet>1000000: return jsonify({"error":"invalid_bet","message":"BETは1〜1,000,000で指定してね。"}),400
+    uid=str(user["id"]); currency=chicken_currency(user)
+    try:
+        with psycopg2.connect(DATABASE_URL,connect_timeout=8) as connection:
+            with connection.cursor() as cursor:
+                chicken_ensure_table(cursor)
+                balance=excavation_read_balance(cursor,uid,currency,lock=True)
+                if balance<bet:
+                    connection.rollback()
+                    return jsonify({"error":"insufficient_balance","message":"残高が足りないよ。"}),400
+                excavation_write_balance(cursor,uid,currency,balance-bet)
+                cursor.execute("INSERT INTO web_chicken_rounds(user_id,currency,bet) VALUES(%s,%s,%s) RETURNING round_id",(uid,currency,bet))
+                rid=int(cursor.fetchone()[0])
+            connection.commit()
+        schedule_web_coin_log(user,"CHICKEN ROAD","BET",-bet,balance,balance-bet,f"BET: {bet:,}",0)
+        return jsonify({"ok":True,"round_id":rid,"balance":balance-bet,"currency":currency})
+    except psycopg2.errors.UniqueViolation:
+        return jsonify({"error":"active_round","message":"進行中のゲームがあるよ。"}),409
+    except Exception:
+        app.logger.exception("Chicken start failed")
+        return jsonify({"error":"start_failed","message":"ゲームを開始できなかったよ。"}),503
+
+@app.post("/api/chicken/step")
+def api_chicken_step():
+    import random
+    user=session.get("user")
+    if not isinstance(user,dict) or not user.get("id"):
+        return jsonify({"error":"login_required"}),401
+    uid=str(user["id"]); currency=chicken_currency(user)
+    try:
+        with psycopg2.connect(DATABASE_URL,connect_timeout=8) as connection:
+            with connection.cursor() as cursor:
+                chicken_ensure_table(cursor)
+                cursor.execute("SELECT round_id,bet,steps FROM web_chicken_rounds WHERE user_id=%s AND currency=%s AND status='active' ORDER BY round_id DESC LIMIT 1 FOR UPDATE",(uid,currency))
+                row=cursor.fetchone()
+                if not row:
+                    connection.rollback()
+                    return jsonify({"error":"no_round","message":"先にBETしてスタートしてね。"}),409
+                rid,bet,steps=int(row[0]),int(row[1]),int(row[2])+1
+                crashed=random.random()<min(.10+(steps-1)*.055,.72)
+                cursor.execute("UPDATE web_chicken_rounds SET steps=%s,status=%s,finished_at=CASE WHEN %s THEN NOW() ELSE NULL END WHERE round_id=%s",(steps,"lost" if crashed else "active",crashed,rid))
+                balance=excavation_read_balance(cursor,uid,currency)
+            connection.commit()
+        if crashed:
+            record_web_game_activity(cursor,user,"CHICKEN ROAD",currency,bet,0,-bet)
+        return jsonify({"ok":True,"balance":balance,"steps":steps,"multiplier":round(1+steps*.22,2),"crashed":crashed})
+    except Exception:
+        app.logger.exception("Chicken step failed")
+        return jsonify({"error":"step_failed","message":"進行に失敗したよ。"}),503
+
+@app.post("/api/chicken/cashout")
+def api_chicken_cashout():
+    user=session.get("user")
+    if not isinstance(user,dict) or not user.get("id"):
+        return jsonify({"error":"login_required"}),401
+    uid=str(user["id"]); currency=chicken_currency(user)
+    try:
+        with psycopg2.connect(DATABASE_URL,connect_timeout=8) as connection:
+            with connection.cursor() as cursor:
+                chicken_ensure_table(cursor)
+                cursor.execute("SELECT round_id,bet,steps FROM web_chicken_rounds WHERE user_id=%s AND currency=%s AND status='active' ORDER BY round_id DESC LIMIT 1 FOR UPDATE",(uid,currency))
+                row=cursor.fetchone()
+                if not row:
+                    connection.rollback()
+                    return jsonify({"error":"no_round","message":"キャッシュアウトできるゲームがないよ。"}),409
+                rid,bet,steps=int(row[0]),int(row[1]),int(row[2])
+                payout=int(bet*(1+steps*.22))
+                balance=excavation_read_balance(cursor,uid,currency,lock=True)
+                excavation_write_balance(cursor,uid,currency,balance+payout)
+                cursor.execute("UPDATE web_chicken_rounds SET status='cashed_out',finished_at=NOW() WHERE round_id=%s",(rid,))
+                record_web_game_activity(cursor,user,"CHICKEN ROAD",currency,bet,payout,payout-bet)
+            connection.commit()
+        schedule_web_coin_log(user,"CHICKEN ROAD","CASH OUT",payout,balance,balance+payout,f"BET: {bet:,} / STEP: {steps} / MULTIPLIER: {1+steps*.22:.2f}x",payout)
+        return jsonify({"ok":True,"balance":balance+payout,"payout":payout})
+    except Exception:
+        app.logger.exception("Chicken cashout failed")
+        return jsonify({"error":"cashout_failed","message":"精算に失敗したよ。"}),503
 
 
 def run_web():

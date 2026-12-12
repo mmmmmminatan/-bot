@@ -519,6 +519,20 @@ function makeCard(rank,suit,targetX,targetZ,faceDown=false,targetY=.018){
   anchor.add(cardMesh);anchor.userData.faceDown=faceDown;anchor.userData.cardRank=rank;anchor.userData.cardSuit=suit;
   scene.add(anchor);cardMeshes.push(anchor);return anchor;
 }
+function updatePhysicalCardFace(anchor,rank,suit){
+ const mesh=anchor?.children?.find(child=>child.isMesh);if(!mesh)return false;
+ const canvas=document.createElement('canvas');canvas.width=750;canvas.height=1050;
+ const ctx=canvas.getContext('2d'),radius=66;
+ function path(){ctx.beginPath();ctx.moveTo(radius,0);ctx.lineTo(684,0);ctx.quadraticCurveTo(750,0,750,66);ctx.lineTo(750,984);ctx.quadraticCurveTo(750,1050,684,1050);ctx.lineTo(66,1050);ctx.quadraticCurveTo(0,1050,0,984);ctx.lineTo(0,66);ctx.quadraticCurveTo(0,0,66,0);ctx.closePath();}
+ path();ctx.fillStyle='#fff';ctx.fill();ctx.save();path();ctx.clip();
+ const ink=(suit==='♥'||suit==='♦')?'#d90429':'#111';
+ function corners(){ctx.fillStyle=ink;ctx.textBaseline='top';ctx.textAlign='left';ctx.font='900 440px Arial,sans-serif';ctx.fillText(rank,45,30);ctx.font='900 384px Arial,sans-serif';ctx.textAlign='right';ctx.fillText(suit,705,12);}
+ corners();ctx.save();ctx.translate(750,1050);ctx.rotate(Math.PI);corners();ctx.restore();ctx.restore();
+ ctx.strokeStyle='#d7dce2';ctx.lineWidth=9;path();ctx.stroke();
+ const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=renderer.capabilities.getMaxAnisotropy();
+ if(mesh.material.map)mesh.material.map.dispose();mesh.material.map=texture;mesh.material.needsUpdate=true;
+ anchor.userData.faceDown=false;anchor.userData.cardRank=rank;anchor.userData.cardSuit=suit;return true;
+}
 function stepCardPhysics(dt){
  for(const anchor of cardMeshes){
   const p=anchor.userData.physics;if(!p||p.landed)continue;
@@ -585,10 +599,10 @@ async function deal(){
   // Player pair: shift the whole hand left while keeping the cards slightly overlapped.
   {role:'player',x:-.48,z:-1.70},
   // Shift only the dealt cards slightly left; keep the dealer figure and shoe fixed.
-  {role:'dealer',x:-.62,z:-5.68,faceDown:false},
+  {role:'dealer',x:-.21,z:-5.68,faceDown:false},
   // Second player card sits slightly farther up-table and to the right, overlapping the first diagonally.
   {role:'player',x:-.13,z:-2.26},
-  {role:'dealer',x:.62,z:-5.68,faceDown:true}
+  {role:'dealer',x:.21,z:-5.68,faceDown:true}
  ];
  showStatus('ディーラーがシューから配っています');
  for(const item of positions){
@@ -735,43 +749,22 @@ async function playDealerTurn(){
  if(dealingNow)return;
  dealingNow=true;
  try{
-  // Reveal the dealer's second card before drawing.
+  // Reveal the already-dealt hidden second card in place; do not draw a replacement.
   const hiddenIndex=dealerHand.findIndex(card=>card.hidden);
   if(hiddenIndex>=0){
    const card=dealerHand[hiddenIndex],anchor=dealerCardAnchors[hiddenIndex];
-   const cardEl=anchor?.userData.domCard?.querySelector('.card');
    showStatus('ディーラーの2枚目を公開');
-   if(cardEl){
-    cardEl.classList.add('flip-reveal');
-    // Keep the card's dimensions fixed during reveal: fade the back out,
-    // replace its face, then fade the face in without any scale/shape change.
-    const fadeOut=cardEl.animate(
-     [{opacity:1},{opacity:0}],
-     {duration:120,easing:'ease-out',fill:'forwards'}
-    );
-    await fadeOut.finished.catch(()=>{});
-    const red=card.suit==='♥'||card.suit==='♦';
-    anchor.userData.domCard.innerHTML='<div class="card'+(red?' red':'')+'"><span class="rank">'+card.rank+'</span><span class="suit">'+card.suit+'</span><span class="suit-bottom">'+card.suit+'</span><span class="rank-bottom">'+card.rank+'</span></div>';
-    anchor.userData.domCard.classList.add('revealing');
-    const face=anchor.userData.domCard.querySelector('.card');
-    face.animate(
-     [{opacity:0},{opacity:1}],
-     {duration:160,easing:'ease-out',fill:'forwards'}
-    );
-    anchor.userData.faceDown=false;
-    card.hidden=false;
-    await new Promise(resolve=>setTimeout(resolve,380));
-    anchor.userData.domCard.classList.remove('revealing');
-   }else{card.hidden=false;}
+   updatePhysicalCardFace(anchor,card.rank,card.suit);
+   card.hidden=false;
    renderDealerMini();
-   await new Promise(resolve=>setTimeout(resolve,300));
+   await new Promise(resolve=>setTimeout(resolve,480));
   }
   let total=Number(blackjackHandText(dealerHand.map(card=>card.rank)).split('/')[0]);
   while(total<17){
    if(!deck.length)shuffleDeck();
    const [rank,suit]=drawFromShoe();
    const index=dealerCardAnchors.length;
-   const x=(index-.5)*1.12;
+   const x=(index-.5)*.42;
    const z=-5.68;
    triggerDealerDeal();
    await new Promise(resolve=>setTimeout(resolve,280));

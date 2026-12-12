@@ -9386,7 +9386,7 @@ def record_web_game_activity(cursor, user, game, currency, bet, win_amount, net_
 @app.get("/chicken")
 @app.get("/chicken.html")
 def chicken_page():
-    response = send_from_directory(str(WEB_DIR), "chicken.html", max_age=0)
+    response = send_from_directory(str(WEB_DIR / "static" / "chicken-road"), "index.html", max_age=0)
     response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
     return response
 
@@ -10228,9 +10228,11 @@ def chicken_ensure_table(cursor):
     cursor.execute("""CREATE UNIQUE INDEX IF NOT EXISTS web_chicken_one_active
         ON web_chicken_rounds(user_id,currency) WHERE status='active'""")
 
-def chicken_currency(user):
+def chicken_currency(user, requested=None):
+    if requested in ("MTC", "OWO"):
+        return requested
     prefs = web_get_preferences(str(user["id"]))
-    return prefs.get("currency", "$") if prefs.get("currency") in ("$", "OWO") else "$"
+    return "OWO" if prefs.get("currency") == "OWO" else "MTC"
 
 @app.get("/api/chicken/state")
 def api_chicken_state():

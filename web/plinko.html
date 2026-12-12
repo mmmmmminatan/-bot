@@ -146,7 +146,7 @@ button:disabled{opacity:.55;cursor:wait}
  function animatePhysics(visual){
   return new Promise(resolve=>{
    const move=visual.move;
-   const ballRadius=18,gravity=1750,restitution=.64;
+   const ballRadius=18,gravity=1850,restitution=.42;
    const firstPocketX=center-rows*spacing/2;
    const minX=firstPocketX-2+ballRadius,maxX=firstPocketX+rows*spacing+2-ballRadius;
    let x=visual.startX,y=visual.startY,vx=(Math.random()-.5)*150,vy=0;
@@ -221,7 +221,7 @@ button:disabled{opacity:.55;cursor:wait}
 
   const animationDone=(async()=>{
    const pocket=await animatePhysics(visual);
-   // ポケットに到達した瞬間に払い出しを先行表示。サーバー確定値で直後に同期する。
+   // ポケット到達直後にサーバー精算APIを呼び出し、確定した倍率・払戻額・残高を即時反映する。
    const landedSlot=document.querySelectorAll('#slots .slot')[pocket];
    const landedMultiplier=Number((landedSlot?.textContent||'0').replace('x',''));
    const previewPayout=Math.round(stake*landedMultiplier);

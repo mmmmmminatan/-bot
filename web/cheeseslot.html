@@ -22,7 +22,7 @@ h1{text-align:center;font-size:clamp(27px,6vw,38px);font-weight:1000;letter-spac
 .reel-track{position:absolute;top:0;left:0;width:100%;display:flex;flex-direction:column;gap:3px;will-change:transform;transform:translate3d(0,0,0)}
 .cell{flex:0 0 auto;width:100%;display:grid;place-items:center;overflow:hidden;background:linear-gradient(145deg,#fff5d9,#d7bd8a);border:1px solid #9e7848}
 .cell img{display:block;width:84%;height:84%;object-fit:contain;user-select:none;-webkit-user-drag:none}
-.reel-track.moving{transition:transform 3.35s cubic-bezier(.10,.72,.12,1)}
+.reel-track.moving{transition:transform 2.6s cubic-bezier(.15,.72,.18,1)}
 @media(prefers-reduced-motion:reduce){.reel-track.moving{transition-duration:1.2s}}
 .controls{display:flex;justify-content:center;margin-top:22px}
 button{min-width:200px;padding:16px 38px;border:1px solid #ffe29a;border-radius:999px;background:linear-gradient(#ffd66d,#e88c20 65%,#b44d0d);color:#351605;font-size:19px;font-weight:1000;letter-spacing:.13em;box-shadow:0 5px 0 #78300c,0 10px 24px #0009;cursor:pointer}
@@ -71,57 +71,72 @@ button:disabled{opacity:.58;cursor:wait}
   cell.appendChild(img);return cell;
  };
  const gapOf=reel=>parseFloat(getComputedStyle(reel.querySelector('.reel-track')).rowGap)||3;
- const build=(reel,visible,initialIndex,finalResults=null)=>{
+ const build=(reel,visible,finalResults=null)=>{
   const track=reel.querySelector('.reel-track');
   const gap=gapOf(reel);
   const cellHeight=(reel.clientHeight-gap*2)/3;
   const sequence=Array.from({length:42},()=>pick());
-  sequence.splice(initialIndex,3,...visible);
-  if(finalResults)sequence.splice(34,3,...finalResults);
+  // Downward motion: begin with the previous symbols near the bottom,
+  // then travel upward through the strip's coordinates to the new symbols at the top.
+  sequence.splice(34,3,...visible);
+  if(finalResults)sequence.splice(4,3,...finalResults);
   track.replaceChildren(...sequence.map(src=>makeCell(src,cellHeight)));
   track.classList.remove('moving');
   track.style.transition='none';
+  track.style.transitionDelay='0s';
   const step=cellHeight+gap;
-  track.style.transform='translate3d(0,'+(-initialIndex*step)+'px,0)';
+  track.style.transform='translate3d(0,'+(-(finalResults?34:4)*step)+'px,0)';
   track.offsetHeight;
   return {track,step};
  };
  let lastResults=reels.map(()=>[pick(),pick(),pick()]);
  function showInitial(){
-  reels.forEach((reel,i)=>build(reel,lastResults[i],4));
+  reels.forEach((reel,i)=>{
+   const {track}=build(reel,lastResults[i]);
+   track.style.transform='translate3d(0,'+(-4*(reel.clientHeight/3+gapOf(reel)) )+'px,0)';
+  });
  }
  showInitial();
  let busy=false;
  button.addEventListener('click',()=>{
   if(busy)return;
-  busy=true;button.disabled=true;status.textContent='SPINNING…';
+  busy=true;
+  button.disabled=true;
+  status.textContent='SPINNING…';
   const results=reels.map(()=>[pick(),pick(),pick()]);
   const jobs=reels.map((reel,index)=>new Promise(resolve=>{
-   const {track,step}=build(reel,lastResults[index],4,results[index]);
-   track.offsetHeight;
-   requestAnimationFrame(()=>{
-    requestAnimationFrame(()=>{
-     track.style.transition='';
-     track.classList.add('moving');
-     track.style.transform='translate3d(0,'+(-34*step)+'px,0)';
-    });
-   });
-   const finish=()=>{
+   const {track,step}=build(reel,lastResults[index],results[index]);
+   const onEnd=e=>{
+    if(e.propertyName!=='transform')return;
     track.removeEventListener('transitionend',onEnd);
+    track.style.transitionDelay='0s';
     lastResults[index]=results[index];
     resolve();
    };
-   const onEnd=e=>{if(e.propertyName==='transform')finish();};
    track.addEventListener('transitionend',onEnd);
-   setTimeout(()=>{if(track.classList.contains('moving'))finish();},4100+index*300);
+   requestAnimationFrame(()=>requestAnimationFrame(()=>{
+    track.style.transitionDelay=(index*100)+'ms';
+    track.classList.add('moving');
+    // Positive Y translation makes the symbols travel down the window.
+    track.style.transform='translate3d(0,'+(-4*step)+'px,0)';
+   }));
+   setTimeout(()=>{
+    if(track.classList.contains('moving')){
+     track.removeEventListener('transitionend',onEnd);
+     track.style.transitionDelay='0s';
+     lastResults[index]=results[index];
+     resolve();
+    }
+   },3100+index*100);
   }));
-  // Each lane receives its own result position, with a small left-to-right stop delay.
-  jobs.forEach((job,index)=>{});
   Promise.all(jobs).then(()=>{
-   // Rebuild the stopped reels at their visible result without any visual jump.
-   reels.forEach((reel,index)=>build(reel,results[index],4));
+   reels.forEach((reel,index)=>{
+    const {track,step}=build(reel,results[index]);
+    track.style.transform='translate3d(0,'+(-4*step)+'px,0)';
+   });
    status.textContent='STOP!';
-   button.disabled=false;busy=false;
+   button.disabled=false;
+   busy=false;
   });
  });
 })();

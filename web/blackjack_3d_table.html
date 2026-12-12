@@ -512,12 +512,8 @@ function stepCardPhysics(dt){
  }
 }
 function updateCardOverlay(){
- const rect=table.getBoundingClientRect();
- // Cancel the responsive table's CSS scale so cards stay the same screen size.
- const scaleX=rect.width/(table.offsetWidth||rect.width);
- const scaleY=rect.height/(table.offsetHeight||rect.height);
- const inverseX=1/Math.max(scaleX,.001);
- const inverseY=1/Math.max(scaleY,.001);
+ // Card dimensions are fixed in CSS pixels; only their table position follows
+ // the responsive 3D projection. Never scale the card with the table.
  for(const anchor of cardMeshes){
   const el=anchor.userData.domCard;if(!el)continue;
   if(anchor.userData.physics?.hidden){el.style.display='none';continue;}else{el.style.display='block';}
@@ -526,7 +522,7 @@ function updateCardOverlay(){
   const y=(-p.y*.5+.5)*table.clientHeight;
   const angle=anchor.userData.physics?.angle||0;
   el.style.left=x+'px';el.style.top=y+'px';
-  el.style.transform='translate(-50%,-50%) scale('+inverseX+','+inverseY+') perspective(420px) rotateX(36deg) rotate('+angle+'rad)';
+  el.style.transform='translate(-50%,-50%) perspective(420px) rotateX(36deg) rotate('+angle+'rad)';
   el.style.filter='drop-shadow(0 3px 2px rgba(0,0,0,.42))';
  }
 }

@@ -526,6 +526,33 @@ body {
   padding: 9px 10px 10px;
   gap: 7px;
 }
+/* Keep every control visible on short landscape screens (console / phone rotation). */
+@media (orientation: landscape) and (max-height: 600px) {
+  .app-container {
+    height: calc(100dvh - 72px);
+    min-height: 0;
+    overflow: hidden;
+  }
+  .game-wrapper {
+    min-height: 0;
+    flex: 1 1 0;
+  }
+  .control-panel {
+    flex: 0 0 auto;
+    padding: 4px 8px 5px;
+    gap: 4px;
+  }
+  .bet-input-box { height: 30px; }
+  .bet-adjust-btn { min-height: 24px; padding: 3px 10px; }
+  .quick-bets { gap: 5px; }
+  .quick-btn { min-height: 25px; padding: 3px 0; font-size: 11px; }
+  .diff-row { padding: 2px; gap: 2px; }
+  .diff-btn { min-height: 25px; padding: 3px 2px; font-size: 11px; }
+  .action-row { height: 38px; min-height: 38px; gap: 5px; }
+  .btn-play { min-height: 34px; font-size: 15px; border-radius: 9px; }
+  .btn-cashout, .btn-go { min-height: 34px; }
+}
+
 @media (max-width: 680px) {
   #mbot-global-header {
     height: 64px;

@@ -9261,6 +9261,16 @@ def web_videoslot_page():
     return send_from_directory(str(WEB_DIR), "videoslot.html")
 
 
+@app.route("/cheeseslot")
+@app.route("/cheeseslot.html")
+def web_cheeseslot_page():
+    response = send_from_directory(str(WEB_DIR), "cheeseslot.html", max_age=0, conditional=False)
+    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+    response.headers["Pragma"] = "no-cache"
+    response.headers["Expires"] = "0"
+    return response
+
+
 @app.route("/api/videoslot/assets/<asset_key>")
 def web_videoslot_asset_from_neon(asset_key):
     # 公開URLは.png、Neonの既存保存キーは.webpのまま参照する。

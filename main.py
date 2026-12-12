@@ -3391,6 +3391,105 @@ class AllCashView(discord.ui.View):
         await interaction.response.edit_message(embed=self.make_embed(), view=self)
 
 
+# /code use show — Web報酬コードの利用履歴（Botオーナー専用）
+code_group = app_commands.Group(name="code", description="報酬コード管理")
+code_use_group = app_commands.Group(name="use", description="コード利用履歴", parent=code_group)
+
+
+class CodeUseHistoryView(discord.ui.View):
+    def __init__(self, rows, author_id, page=0):
+        super().__init__(timeout=180)
+        self.rows = rows
+        self.author_id = int(author_id)
+        self.page = page
+        self.page_size = 10
+        self.update_buttons()
+
+    def update_buttons(self):
+        self.previous_button.disabled = self.page <= 0
+        self.next_button.disabled = (self.page + 1) * self.page_size >= len(self.rows)
+
+    def make_embed(self):
+        start = self.page * self.page_size
+        page_rows = self.rows[start:start + self.page_size]
+        embed = discord.Embed(
+            title="🎟️ 報酬コード利用履歴",
+            description="誰がどのコードを使用したかの記録だよ。",
+            color=discord.Color.gold(),
+        )
+        if not page_rows:
+            embed.description = "まだコードの利用履歴はないよ。"
+        for code, user_id, currency, reward, used_at in page_rows:
+            timestamp = int(used_at.timestamp()) if used_at else 0
+            embed.add_field(
+                name=f"{str(code)} — {int(reward):,} {currency}",
+                value=f"ユーザー：<@{user_id}> (`{user_id}`)\n使用日時：<t:{timestamp}:F>" if timestamp else f"ユーザー：<@{user_id}> (`{user_id}`)",
+                inline=False,
+            )
+        total_pages = max(1, (len(self.rows) + self.page_size - 1) // self.page_size)
+        embed.set_footer(text=f"{self.page + 1} / {total_pages} ページ • 全 {len(self.rows)} 件")
+        return embed
+
+    async def interaction_check(self, interaction):
+        if interaction.user.id != self.author_id:
+            await interaction.response.send_message("この履歴を操作できるのは実行した本人だけだよ。", ephemeral=True)
+            return False
+        return True
+
+    @discord.ui.button(label="前へ", emoji="◀️", style=discord.ButtonStyle.secondary)
+    async def previous_button(self, interaction, button):
+        self.page -= 1
+        self.update_buttons()
+        await interaction.response.edit_message(embed=self.make_embed(), view=self)
+
+    @discord.ui.button(label="次へ", emoji="▶️", style=discord.ButtonStyle.secondary)
+    async def next_button(self, interaction, button):
+        self.page += 1
+        self.update_buttons()
+        await interaction.response.edit_message(embed=self.make_embed(), view=self)
+
+
+@code_use_group.command(name="show", description="誰がどの報酬コードを使ったか表示（オーナー専用）")
+async def code_use_show_command(interaction: discord.Interaction):
+    if not await require_owner(interaction):
+        return
+    await interaction.response.defer(ephemeral=True, thinking=True)
+    try:
+        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+            with connection.cursor() as cursor:
+                cursor.execute("""
+                    CREATE TABLE IF NOT EXISTS web_reward_codes (
+                        code TEXT PRIMARY KEY, currency TEXT NOT NULL CHECK (currency IN ('OWO','MTC')),
+                        reward BIGINT NOT NULL CHECK (reward > 0), conditions JSONB NOT NULL DEFAULT '{}'::jsonb,
+                        max_uses BIGINT, used_count BIGINT NOT NULL DEFAULT 0, active BOOLEAN NOT NULL DEFAULT TRUE,
+                        created_by TEXT NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                    )
+                """)
+                cursor.execute("""
+                    CREATE TABLE IF NOT EXISTS web_reward_code_uses (
+                        code TEXT NOT NULL REFERENCES web_reward_codes(code), user_id TEXT NOT NULL,
+                        currency TEXT NOT NULL, reward BIGINT NOT NULL, used_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                        PRIMARY KEY (code,user_id)
+                    )
+                """)
+                cursor.execute("""
+                    SELECT code,user_id,currency,reward,used_at
+                    FROM web_reward_code_uses
+                    ORDER BY used_at DESC
+                    LIMIT 500
+                """)
+                rows = cursor.fetchall()
+        view = CodeUseHistoryView(rows, interaction.user.id)
+        await interaction.followup.send(embed=view.make_embed(), view=view, ephemeral=True)
+    except Exception:
+        traceback.print_exc()
+        await interaction.followup.send("コード利用履歴の取得に失敗したよ。Neonの接続を確認してね。", ephemeral=True)
+
+
+code_group.add_command(code_use_group)
+bot.tree.add_command(code_group)
+
+
 @bot.tree.command(name="code_setup", description="Web版Moreで使える報酬コードを作成（オーナー専用）")
 @app_commands.describe(
     code="引き換えコード（英数字・最大32文字）",

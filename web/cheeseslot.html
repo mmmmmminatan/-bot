@@ -17,10 +17,10 @@ h1{text-align:center;font-size:clamp(27px,6vw,38px);font-weight:1000;letter-spac
 .sub{text-align:center;color:#d4b58a;font-size:11px;letter-spacing:.2em;font-weight:800;margin:7px 0 25px}
 .machine{position:relative;padding:clamp(10px,2.5vw,18px);border:4px solid #e9ad42;border-radius:22px;background:linear-gradient(145deg,#773d1c,#2c170d 46%,#51260f);box-shadow:0 0 30px #ff9d2738,inset 0 0 0 2px #ffe1a044,inset 0 -12px 24px #140800}
 .machine:before{content:"";position:absolute;inset:7px;border:1px solid #ffdf8a55;border-radius:13px;pointer-events:none}
-.reels{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:minmax(0,1fr);aspect-ratio:1/1;height:auto;gap:3px;padding:5px;border-radius:11px;background:#160c07;border:2px solid #b77a32;box-shadow:inset 0 0 14px #000}
+.reels{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:minmax(0,1fr);aspect-ratio:25/16;height:auto;gap:3px;padding:5px;border-radius:11px;background:#160c07;border:2px solid #b77a32;box-shadow:inset 0 0 14px #000}
 .reel{position:relative;display:block;height:100%;min-height:0;min-width:0;overflow:hidden;contain:strict}
 .reel-track{position:absolute;top:0;left:0;width:100%;display:flex;flex-direction:column;gap:3px;will-change:transform;transform:translate3d(0,0,0)}
-.cell{flex:0 0 auto;width:100%;aspect-ratio:4/5;display:grid;place-items:center;overflow:hidden;background:linear-gradient(145deg,#fff5d9,#d7bd8a);border:1px solid #9e7848}
+.cell{flex:0 0 auto;width:100%;aspect-ratio:5/4;display:grid;place-items:center;overflow:hidden;background:linear-gradient(145deg,#fff5d9,#d7bd8a);border:1px solid #9e7848}
 .cell img{display:block;width:84%;height:84%;object-fit:contain;user-select:none;-webkit-user-drag:none}
 .reel-track.moving{transition:transform 2.6s cubic-bezier(.15,.72,.18,1)}
 @media(prefers-reduced-motion:reduce){.reel-track.moving{transition-duration:1.2s}}
@@ -76,7 +76,7 @@ button:disabled{opacity:.58;cursor:wait}
   const track=reel.querySelector('.reel-track');
   const gap=gapOf(reel);
   const cellWidth=reel.clientWidth;
-  const cellHeight=cellWidth*5/4;
+  const cellHeight=cellWidth*4/5;
   const sequence=Array.from({length:42},()=>pick());
   sequence.splice(finalResults?34:4,4,...visible);
   if(finalResults)sequence.splice(4,4,...finalResults);

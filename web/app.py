@@ -129,6 +129,7 @@ GAME_MAINTENANCE = {
     "treasurehunt": {"label": "トレジャーハント", "message": "トレジャーハントはメンテナンス中です。"},
     "excavation": {"label": "発掘スロット", "message": "発掘スロットはメンテナンス中です。"},
     "chicken": {"label": "チキンロード", "message": "チキンロードはメンテナンス中です。"},
+    "crash": {"label": "クラッシュ", "message": "クラッシュはメンテナンス中です。"},
 }
 GAME_PAGE_PATHS = {
     "/plinko": "plinko", "/plinko.html": "plinko",

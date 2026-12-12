@@ -1062,7 +1062,6 @@ body {
     setBetAmount(v);
     // Reflect the selected bet immediately when START is pressed.
     // The server remains authoritative and atomically debits the shared ledger.
-    const balanceBeforeStart = balance;
     balance = Math.max(0, balance - v);
     updateBalanceUI();
     setControlsDisabled(true);

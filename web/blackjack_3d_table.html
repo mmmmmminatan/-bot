@@ -1032,4 +1032,4 @@ new ResizeObserver(resize).observe(table);resize();
 let last=performance.now();function animate(now){requestAnimationFrame(animate);const dt=Math.min((now-last)/1000,.033);last=now;animateDealer(dt,now/1000);stepCardPhysics(dt);for(let i=0;i<cardMeshes.length;i++){cardMeshes[i].rotation.set(0,0,0);}updateCardOverlay();renderer.render(scene,camera);}requestAnimationFrame(animate);
 
 </script>
-</body></html>
+<script src="/mbot-win-overlay.js" defer></script>\n</body></html>

@@ -10237,6 +10237,13 @@ CHICKEN_ROAD_DIFFICULTIES = {
     "hardcore": {"fail_prob": 0.40, "multipliers": [1.60,2.65,4.50,7.80,13.80,25.00,46.50,89.00,176.00,360.00,765.00,1700.00,4000.00,10000.00]},
 }
 
+def chicken_multiplier_for_round(difficulty, steps):
+    steps = max(0, int(steps))
+    config = CHICKEN_ROAD_DIFFICULTIES.get(difficulty)
+    if config and steps:
+        return config["multipliers"][min(steps, len(config["multipliers"])) - 1]
+    return round(1 + steps * .22, 2)
+
 def chicken_ensure_table(cursor):
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS web_chicken_rounds (
@@ -10274,9 +10281,7 @@ def api_chicken_state():
             connection.commit()
         active = {"round_id":int(row[0]),"bet":int(row[1]),"steps":int(row[2]),
                   "currency":row[3],"difficulty":row[4],
-                  "multiplier":(CHICKEN_ROAD_DIFFICULTIES.get(row[4],{}).get("multipliers",[1+int(row[2])*.22])[int(row[2])-1]
-                               if row[2] > 0 and row[4] in CHICKEN_ROAD_DIFFICULTIES
-                               else round(1+int(row[2])*.22,2))} if row else None
+                  "multiplier":chicken_multiplier_for_round(row[4],row[2])} if row else None
         return jsonify({"balance":balance,"currency":currency,"active":active})
     except Exception:
         app.logger.exception("Chicken state failed")
@@ -10347,7 +10352,7 @@ def api_chicken_step():
                 balance = excavation_read_balance(cursor,uid,currency)
                 if crashed:
                     record_web_game_activity(cursor,user,"CHICKEN ROAD",currency,bet,0,-bet)
-                multiplier = (config["multipliers"][steps-1] if config and steps <= len(config["multipliers"]) else round(1+steps*.22,2))
+                multiplier = chicken_multiplier_for_round(difficulty,steps)
             connection.commit()
         return jsonify({"ok":True,"balance":balance,"steps":steps,"multiplier":multiplier,"crashed":crashed,"currency":currency})
     except Exception:
@@ -10374,14 +10379,14 @@ def api_chicken_cashout():
                 if steps < 1:
                     connection.rollback()
                     return jsonify({"error":"no_safe_step","message":"まだ進んでいないよ。"}),409
-                multiplier = (config["multipliers"][steps-1] if config and steps <= len(config["multipliers"]) else 1+steps*.22)
+                multiplier = chicken_multiplier_for_round(difficulty,steps)
                 payout = int(round(bet*multiplier))
                 balance = excavation_read_balance(cursor,uid,currency,lock=True)
                 excavation_write_balance(cursor,uid,currency,balance+payout)
                 cursor.execute("UPDATE web_chicken_rounds SET status='cashed_out',finished_at=NOW() WHERE round_id=%s",(rid,))
                 record_web_game_activity(cursor,user,"CHICKEN ROAD",currency,bet,payout,payout-bet)
             connection.commit()
-        schedule_web_coin_log(user,"CHICKEN ROAD","CASH OUT",payout,balance,balance+payout,f"Currency: {currency} / BET: {bet:,} / STEP: {steps} / MULTIPLIER: {1+steps*.22:.2f}x",payout)
+        schedule_web_coin_log(user,"CHICKEN ROAD","CASH OUT",payout,balance,balance+payout,f"Currency: {currency} / BET: {bet:,} / STEP: {steps} / MULTIPLIER: {multiplier:.2f}x",payout)
         return jsonify({"ok":True,"balance":balance+payout,"payout":payout,"multiplier":multiplier,"currency":currency})
     except Exception:
         app.logger.exception("Chicken cashout failed")

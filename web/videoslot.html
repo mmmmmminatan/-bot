@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#101010">
+<title>VIDEO SLOT | MBOT WEB</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse at top,#292929 0,#101010 62%);color:#f7f7f7;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+.wrap{width:min(760px,calc(100% - 24px));margin:auto;padding:18px 0 40px}
+header{display:flex;align-items:center;justify-content:space-between;margin-bottom:28px}
+.brand{font-size:13px;font-weight:950;letter-spacing:.16em}
+.back{color:#ddd;text-decoration:none;border:1px solid #444;border-radius:99px;padding:8px 13px;font-size:12px}
+h1{text-align:center;font-size:clamp(24px,5vw,34px);margin:0 0 6px;font-weight:950;letter-spacing:.04em}
+.sub{text-align:center;color:#999;font-size:12px;margin:0 0 24px}
+.machine{padding:clamp(10px,2.5vw,18px);border:4px solid #d7a83c;border-radius:18px;background:linear-gradient(145deg,#33200e,#15110e 45%,#26180d);box-shadow:0 0 24px #d99a1833,inset 0 0 0 2px #ffe59a44}
+.reels{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px;padding:5px;border-radius:9px;background:#090909;border:2px solid #8b6829}
+.reel{display:grid;grid-template-rows:repeat(3,minmax(0,1fr));gap:3px;min-width:0;overflow:hidden}
+.cell{aspect-ratio:1/1;display:grid;place-items:center;overflow:hidden;background:linear-gradient(145deg,#f8f3e7,#c8bda5);border:1px solid #9b8c70}
+.cell img{display:block;width:78%;height:78%;object-fit:contain;user-select:none;-webkit-user-drag:none}
+.reel.spinning .cell img{animation:blur .11s linear infinite}
+@keyframes blur{0%{transform:translateY(-8px);filter:blur(1px)}50%{transform:translateY(8px);filter:blur(2px)}100%{transform:translateY(-8px);filter:blur(1px)}}
+.controls{display:flex;justify-content:center;margin-top:20px}
+button{min-width:190px;padding:15px 36px;border:0;border-radius:999px;background:linear-gradient(#ff4354,#c90018);color:white;font-size:19px;font-weight:950;letter-spacing:.1em;box-shadow:0 5px 0 #76000e,0 9px 22px #0008;cursor:pointer}
+button:active{transform:translateY(3px);box-shadow:0 2px 0 #76000e}
+button:disabled{opacity:.55;cursor:wait}
+.status{text-align:center;min-height:20px;margin-top:14px;color:#e9d18a;font-size:12px;font-weight:800}
+@media(max-width:420px){.machine{padding:8px;border-width:3px}.reels{gap:2px;padding:3px}.reel{gap:2px}.cell img{width:86%;height:86%}button{width:72%;min-width:0}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><div class="brand">MBOT WEB</div><a class="back" href="/">← HOME</a></header>
+<h1>VIDEO SLOT</h1>
+<p class="sub">5 REELS · 3 ROWS</p>
+<section class="machine" aria-label="5レーン3段スロット">
+<div class="reels" id="reels">
+<div class="reel" data-reel="0"><div class="cell"><img alt="slot symbol" draggable="false"></div><div class="cell"><img alt="slot symbol" draggable="false"></div><div class="cell"><img alt="slot symbol" draggable="false"></div></div><div class="reel" data-reel="1"><div class="cell"><img alt="slot symbol" draggable="false"></div><div class="cell"><img alt="slot symbol" draggable="false"></div><div class="cell"><img alt="slot symbol" draggable="false"></div></div><div class="reel" data-reel="2"><div class="cell"><img alt="slot symbol" draggable="false"></div><div class="cell"><img alt="slot symbol" draggable="false"></div><div class="cell"><img alt="slot symbol" draggable="false"></div></div><div class="reel" data-reel="3"><div class="cell"><img alt="slot symbol" draggable="false"></div><div class="cell"><img alt="slot symbol" draggable="false"></div><div class="cell"><img alt="slot symbol" draggable="false"></div></div><div class="reel" data-reel="4"><div class="cell"><img alt="slot symbol" draggable="false"></div><div class="cell"><img alt="slot symbol" draggable="false"></div><div class="cell"><img alt="slot symbol" draggable="false"></div></div>
+</div>
+</section>
+<div class="controls"><button id="spin" type="button">SPIN</button></div>
+<div class="status" id="status" aria-live="polite">SPINを押してスタート</div>
+</div>
+<script>
+(()=>{
+ const symbols=[
+  '/assets/videoslot/symbol_7_red_topping.png',
+  '/assets/videoslot/symbol_8_eggs.png',
+  '/assets/videoslot/symbol_2_cheese.png',
+  '/assets/videoslot/symbol_1_cow.png',
+  '/assets/videoslot/symbol_4_glasses_woman.png',
+  '/assets/videoslot/symbol_5_glasses_man.png',
+  '/assets/videoslot/symbol_3_cheese_bowl.png'
+ ];
+ const reels=[...document.querySelectorAll('.reel')];
+ const button=document.getElementById('spin');
+ const status=document.getElementById('status');
+ const pick=()=>symbols[Math.floor(Math.random()*symbols.length)];
+ function paint(reel,values){
+  [...reel.querySelectorAll('img')].forEach((img,i)=>{img.src=values[i];});
+ }
+ reels.forEach(reel=>paint(reel,[pick(),pick(),pick()]));
+ let busy=false;
+ button.addEventListener('click',async()=>{
+  if(busy)return;
+  busy=true;button.disabled=true;status.textContent='回転中…';
+  const results=reels.map(()=>[pick(),pick(),pick()]);
+  const jobs=reels.map((reel,index)=>new Promise(resolve=>{
+   reel.classList.add('spinning');
+   const interval=setInterval(()=>paint(reel,[pick(),pick(),pick()]),65);
+   setTimeout(()=>{
+    clearInterval(interval);
+    paint(reel,results[index]);
+    reel.classList.remove('spinning');
+    resolve();
+   },850+index*260);
+  }));
+  await Promise.all(jobs);
+  status.textContent='STOP!';
+  button.disabled=false;busy=false;
+ });
+})();
+</script>
+</body>
+</html>

@@ -378,7 +378,7 @@ def inject_global_game_header(response):
             response.direct_passthrough = False
             html = response.get_data(as_text=True)
             if "</head>" in html and "global-header.js" not in html:
-                assets = '<link rel="stylesheet" href="/global-header.css?v=8"><script defer src="/global-header.js?v=8"></script><script defer src="/mbot-win-overlay.js?v=20261213-2"></script>'
+                assets = '<link rel="stylesheet" href="/global-header.css?v=8"><script defer src="/global-header.js?v=8"></script><script defer src="/mbot-win-overlay.js?v=20261213-3"></script>'
                 html = html.replace("</head>", assets + "</head>", 1)
                 response.set_data(html)
         except Exception:
@@ -478,6 +478,14 @@ def cheeseslot_page():
 def videoslot_page():
     response = send_from_directory(BASE_DIR, "videoslot.html")
     response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+    return response
+
+
+@app.get("/mbot-win-overlay.js")
+def mbot_win_overlay_asset():
+    response = send_from_directory(BASE_DIR, "mbot-win-overlay.js")
+    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+    response.headers["Pragma"] = "no-cache"
     return response
 
 

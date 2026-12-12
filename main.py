@@ -1597,7 +1597,7 @@ def record_shared_win_feed(user, game, currency, bet, win_amount, net_result):
         return
     user = user if isinstance(user, dict) else {}
     user_id = str(user.get("id") or "")
-    if not user_id:
+    if not user_id or int(net_result or 0) <= 0:
         return
     display_name = str(
         user.get("display_name") or user.get("global_name") or

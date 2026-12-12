@@ -20,7 +20,7 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 # Web source files are stored in grouped ZIP archives in the repository.
 # Extract them on startup so existing URLs and relative asset paths keep working.
 def extract_web_bundles():
-    for archive_name in ("games.zip", "sounds.zip", "all-game-icons.zip"):
+    for archive_name in ("sounds.zip", "all-game-icons.zip"):
         archive_path = os.path.join(BASE_DIR, archive_name)
         if not os.path.isfile(archive_path):
             continue

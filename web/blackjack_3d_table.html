@@ -86,11 +86,27 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;padding:10px 0 16px}
 .spot.side:last-child .spot-chips{transform:none}
 .chip-picker{position:absolute;left:0;right:0;bottom:4%;transform:none;z-index:6;display:flex;align-items:center;justify-content:center;gap:0;width:100%;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;scale:.75}
 .chip{width:clamp(38px,10vw,50px);aspect-ratio:1;flex:none;border-radius:50%;border:7px solid transparent;background:linear-gradient(var(--chip-color),var(--chip-color)) padding-box,repeating-conic-gradient(from -22.5deg,#fff 0deg 20deg,var(--chip-color) 20deg 45deg) border-box;box-shadow:inset 0 0 0 1px #ffffff45,0 3px 8px #0009;display:grid;place-items:center;font-weight:950;font-size:clamp(15px,4.2vw,20px);color:#fff}
-.chip.c5{--chip-color:#d52d35}.chip.c25{--chip-color:#236bd3}.chip.c100{--chip-color:#15974d}.chip.c500{--chip-color:#7b2cbd}.chip.c1k{--chip-color:#e65b24}.chip.c5k{--chip-color:#252a35}.chip.c10k{--chip-color:#c69a35;color:#fff}
+.chip.c5{--chip-color:#d52d35}.chip.c10{--chip-color:#e65b24}.chip.c25{--chip-color:#a51bd1}.chip.c50{--chip-color:#15974d}.chip.c100{--chip-color:#252a35}.chip.c250{--chip-color:#236bd3}.chip.c500{--chip-color:#d12b91}.chip.c1k{--chip-color:#a77a35}
 .chip-neighbor{position:relative;z-index:1;width:clamp(42px,11vw,54px);border-width:6px;opacity:1;cursor:default;box-shadow:inset 0 0 0 1px #ffffff45,0 3px 8px #000b}
 .chip-current{position:relative;z-index:3;width:clamp(62px,17vw,78px);border-width:7px;margin-left:clamp(-18px,-4vw,-14px);margin-right:clamp(-18px,-4vw,-14px);cursor:pointer;box-shadow:inset 0 0 0 1px #ffffff65,0 5px 14px #000b}
 .chip-current:after{content:none}
-.chip-choice-panel{position:absolute;left:50%;bottom:calc(4% + 88px);transform:translateX(-50%);z-index:1000!important;width:min(92%,360px);padding:14px;border:1px solid #d9ad5e99;border-radius:20px;background:#101820f5;box-shadow:0 12px 32px #000c;display:none}
+.chip-choice-panel{position:fixed;left:0;right:0;bottom:0;transform:none;z-index:20000!important;width:100%;height:min(67vh,520px);padding:26px 14px max(18px,env(safe-area-inset-bottom));border:1px solid #737783;border-bottom:0;border-radius:48% 48% 0 0 / 10% 10% 0 0;background:radial-gradient(ellipse at 50% 100%,#292a32 0%,#171920 68%);box-shadow:0 -14px 45px #000b;display:none;overflow:visible}
+.chip-choice-panel.open{display:block}
+.chip-choice-title{display:none}
+.chip-choice-grid{position:absolute;inset:0;display:block}
+.chip-choice{position:absolute;width:clamp(64px,12vw,86px);height:clamp(64px,12vw,86px);padding:0;border:0;background:transparent;display:grid;place-items:center;transform:translate(-50%,-50%);color:#fff}
+.chip-choice .chip{width:100%;height:100%;font-size:clamp(19px,4.5vw,27px);border-width:9px;box-shadow:inset 0 0 0 2px #ffffff42,0 7px 16px #000b}
+.chip-choice.active .chip{outline:4px solid #f3d34b;outline-offset:3px}
+.chip-choice:nth-child(1){left:18%;top:43%}
+.chip-choice:nth-child(2){left:18%;top:67%}
+.chip-choice:nth-child(3){left:29%;top:27%}
+.chip-choice:nth-child(4){left:42%;top:16%}
+.chip-choice:nth-child(5){left:57%;top:16%}
+.chip-choice:nth-child(6){left:73%;top:27%}
+.chip-choice:nth-child(7){left:83%;top:47%}
+.chip-choice:nth-child(8){left:82%;top:68%}
+.chip-wheel-current{position:absolute;left:50%;top:68%;transform:translate(-50%,-50%);width:clamp(112px,23vw,150px);height:clamp(112px,23vw,150px);border-radius:50%;border:10px solid #d7dbe4;background:radial-gradient(circle,#df222b 0 60%,#a70d17 61% 100%);color:white;font-size:clamp(28px,7vw,42px);font-weight:950;box-shadow:0 0 0 9px #ffffff13,0 10px 28px #000c;z-index:3}
+.chip-choice-close{display:none!important}
 .bet-controls{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);z-index:8;display:flex;align-items:center;justify-content:center;width:max-content;max-width:92%;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .18s ease}
 .bet-controls.active{opacity:1;visibility:visible}
 .deal-now{position:absolute;left:50%;top:80%;bottom:auto;transform:translateX(-50%);z-index:8;width:clamp(70px,18vw,107px);height:26px;padding:0 5px;border:1px solid #85858b;border-radius:999px;background:linear-gradient(180deg,#77777d,#4c4c53);color:#f5f5f6;font-size:9px;font-weight:1000;letter-spacing:.08em;white-space:nowrap;box-shadow:0 3px 9px #0008,inset 0 1px 0 #ffffff30;cursor:pointer;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .18s ease}
@@ -199,9 +215,8 @@ body.betting-finished .bet-controls,body.betting-finished .deal-now,body.betting
 <div class="chip chip-neighbor c25" id="chipNext" aria-hidden="true">25</div>
 </div>
 <div class="chip-choice-panel" id="chipChoicePanel" role="dialog" aria-label="Choose chip">
-<div class="chip-choice-title">SELECT CHIP</div>
 <div class="chip-choice-grid" id="chipChoiceGrid"></div>
-<button class="chip-choice-close" id="chipChoiceClose" type="button">CLOSE</button>
+<button class="chip-wheel-current" id="chipWheelCurrent" type="button" aria-label="Selected chip">5</button>
 </div>
 </section>
 </div>
@@ -861,9 +876,9 @@ async function draw(){
  await new Promise(resolve=>setTimeout(resolve,900));dealingNow=false;showStatus('カードを追加しました');
 }
 
-const chipValues=[{label:'5',cls:'c5'},{label:'25',cls:'c25'},{label:'100',cls:'c100'},{label:'500',cls:'c500'},{label:'1k',cls:'c1k'},{label:'5k',cls:'c5k'},{label:'10k',cls:'c10k'}];
+const chipValues=[{label:'5',cls:'c5'},{label:'10',cls:'c10'},{label:'25',cls:'c25'},{label:'50',cls:'c50'},{label:'100',cls:'c100'},{label:'250',cls:'c250'},{label:'500',cls:'c500'},{label:'1k',cls:'c1k'}];
 let selectedChipIndex=0;
-const chipPrev=document.querySelector('#chipPrev'),chipCurrent=document.querySelector('#chipCurrent'),chipNext=document.querySelector('#chipNext'),chipPanel=document.querySelector('#chipChoicePanel'),chipGrid=document.querySelector('#chipChoiceGrid');
+const chipPrev=document.querySelector('#chipPrev'),chipCurrent=document.querySelector('#chipCurrent'),chipNext=document.querySelector('#chipNext'),chipPanel=document.querySelector('#chipChoicePanel'),chipGrid=document.querySelector('#chipChoiceGrid'),chipWheelCurrent=document.querySelector('#chipWheelCurrent');
 function paintChipButton(el,item,extra=''){el.className='chip '+extra+' '+item.cls;el.textContent=item.label;}
 function renderChipPicker(){
  const prev=(selectedChipIndex+chipValues.length-1)%chipValues.length,next=(selectedChipIndex+1)%chipValues.length;
@@ -871,6 +886,7 @@ function renderChipPicker(){
  paintChipButton(chipCurrent,chipValues[selectedChipIndex],'chip-current');
  paintChipButton(chipNext,chipValues[next],'chip-neighbor');
  [...chipGrid.children].forEach((button,i)=>button.classList.toggle('active',i===selectedChipIndex));
+ chipWheelCurrent.textContent=chipValues[selectedChipIndex].label;
 }
 chipValues.forEach((item,index)=>{
  const button=document.createElement('button');button.type='button';button.className='chip-choice';
@@ -880,11 +896,11 @@ chipValues.forEach((item,index)=>{
 });
 function closeChipPicker(){chipPanel.classList.remove('open');chipCurrent.setAttribute('aria-expanded','false');}
 chipCurrent.addEventListener('click',()=>{const open=!chipPanel.classList.contains('open');chipPanel.classList.toggle('open',open);chipCurrent.setAttribute('aria-expanded',String(open));});
-document.querySelector('#chipChoiceClose').addEventListener('click',closeChipPicker);
+chipWheelCurrent.addEventListener('click',closeChipPicker);
 renderChipPicker();
 
 // Chip values and display helpers used by both the picker and live seat rendering.
-const chipDenominations=[5,25,100,500,1000,5000,10000];
+const chipDenominations=[5,10,25,50,100,250,500,1000];
 let blackjackCsrfToken=null;
 let blackjackBalance=null;
 let wagerRequestBusy=false;

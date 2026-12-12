@@ -3531,6 +3531,46 @@ async def code_use_show_command(interaction: discord.Interaction):
 bot.tree.add_command(code_group)
 
 
+# /vip plus setting — VIP+配当ボーナス・キャッシュバック設定（Botオーナー専用）
+vip_group = app_commands.Group(name="vip", description="VIP特典設定")
+vip_plus_group = app_commands.Group(name="plus", description="VIP+特典設定", parent=vip_group)
+
+
+@vip_plus_group.command(name="setting", description="VIP+の配当ボーナスとキャッシュバック率を設定")
+@app_commands.describe(
+    payout_bonus_percent="勝利時の純利益に追加する配当ボーナス（0〜1000%）",
+    cashback_percent="負けた場合にBET額から戻す割合（0〜100%）",
+)
+async def vip_plus_setting_command(
+    interaction: discord.Interaction,
+    payout_bonus_percent: app_commands.Range[int, 0, 1000],
+    cashback_percent: app_commands.Range[int, 0, 100],
+):
+    if not await require_owner(interaction):
+        return
+    settings = get_vip_plus_settings()
+    settings.update({
+        "role_id": MBOT_VIP_PLUS_ROLE_ID,
+        "payout_bonus_percent": int(payout_bonus_percent),
+        "cashback_percent": int(cashback_percent),
+    })
+    try:
+        save_json(VIP_PLUS_SETTINGS_KEY, settings)
+    except Exception:
+        await interaction.response.send_message("❌ VIP+設定をNeonに保存できなかったよ。", ephemeral=True)
+        return
+    await interaction.response.send_message(
+        "✅ **VIP+設定を保存したよ！**\\n"
+        f"対象ロール：<@&{MBOT_VIP_PLUS_ROLE_ID}>\\n"
+        f"配当ボーナス：+{int(payout_bonus_percent)}%\\n"
+        f"負け時キャッシュバック：{int(cashback_percent)}%",
+        ephemeral=True,
+    )
+
+
+bot.tree.add_command(vip_group)
+
+
 @bot.tree.command(name="code_setup", description="Web版Moreで使える報酬コードを作成（オーナー専用）")
 @app_commands.describe(
     code="引き換えコード（英数字・最大32文字）",
@@ -6674,6 +6714,7 @@ def mbot_is_vip_member(member):
 
 
 VIP_PLUS_SETTINGS_KEY = "vip_plus_settings"
+MBOT_VIP_PLUS_ROLE_ID = "1581299956147552376"
 
 
 def get_vip_plus_settings():
@@ -6682,7 +6723,7 @@ def get_vip_plus_settings():
 
 
 def vip_plus_role_id():
-    return str(get_vip_plus_settings().get("role_id") or "")
+    return MBOT_VIP_PLUS_ROLE_ID
 
 
 def web_member_has_vip_plus(user_id):

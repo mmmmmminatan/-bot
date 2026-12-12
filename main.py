@@ -3486,7 +3486,6 @@ async def code_use_show_command(interaction: discord.Interaction):
         await interaction.followup.send("コード利用履歴の取得に失敗したよ。Neonの接続を確認してね。", ephemeral=True)
 
 
-code_group.add_command(code_use_group)
 bot.tree.add_command(code_group)
 
 

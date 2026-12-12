@@ -36,7 +36,7 @@ BIG_WIN_LOG_CHANNEL_ID = 1579623047365791804
 BIG_WIN_PAYOUT_THRESHOLD = 100000
 DISCORD_BOT_TOKEN = os.environ.get("DISCORD_TOKEN", "")
 
-def send_th_final_win_log(user, profit):
+def send_th_final_win_log(user, profit, currency="MTC"):
     profit = int(profit)
     if profit <= 0 or not DISCORD_BOT_TOKEN:
         return
@@ -64,7 +64,7 @@ def send_th_final_win_log(user, profit):
                 app.logger.error("TH win log channel guild mismatch: %s", channel_id)
                 continue
             payload = {"embeds": [{
-                "description": f"**TREASURE HUNT**　+{profit:,}",
+                "description": f"**TREASURE HUNT**　+{profit:,} {currency}",
                 "color": 0x2ECC71,
                 "author": {"name": str(user.get("display_name") or user.get("username") or user.get("id"))},
             }]}
@@ -445,9 +445,11 @@ def th_ensure_tables(cursor):
             state JSONB NOT NULL,
             finished BOOLEAN NOT NULL DEFAULT FALSE,
             created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-            finished_at TIMESTAMPTZ
+            finished_at TIMESTAMPTZ,
+            currency TEXT NOT NULL DEFAULT 'MTC'
         )
     """)
+    cursor.execute("ALTER TABLE web_th_rounds ADD COLUMN IF NOT EXISTS currency TEXT NOT NULL DEFAULT 'MTC'")
     cursor.execute("""
         CREATE INDEX IF NOT EXISTS web_th_active_user_idx
         ON web_th_rounds(user_id) WHERE finished = FALSE
@@ -543,22 +545,25 @@ def api_th_state():
     user_id = th_require_user()
     if not user_id:
         return jsonify({"error": "login_required"}), 401
+    requested_currency = request.args.get("currency", "MTC")
+    requested_currency = "OWO" if requested_currency == "OWO" else "MTC"
     try:
         with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
             with connection.cursor() as cursor:
                 th_ensure_tables(cursor)
-                balance = read_balance(user_id)
                 cursor.execute("""
-                    SELECT round_id, bet, state, finished FROM web_th_rounds
+                    SELECT round_id, bet, state, finished, currency FROM web_th_rounds
                     WHERE user_id=%s AND finished=FALSE ORDER BY round_id DESC LIMIT 1
                 """, (user_id,))
                 row = cursor.fetchone()
+                currency = row[4] if row else requested_currency
+                balance = excavation_read_balance(cursor, user_id, currency)
         active = None
         if row:
             raw = row[2]
             state = raw if isinstance(raw, dict) else json.loads(raw)
             active = {"round_id": int(row[0]), "bet": int(row[1]), **th_public_state(state)}
-        return jsonify({"balance": balance, "active": active})
+        return jsonify({"balance": balance, "currency": currency, "active": active})
     except Exception:
         app.logger.exception("TH state failed")
         return jsonify({"error": "state_unavailable"}), 503
@@ -569,6 +574,10 @@ def api_th_start():
     if not user_id:
         return jsonify({"error": "login_required"}), 401
     data = request.get_json(silent=True) or {}
+    currency = data.get("currency", "MTC")
+    currency = "OWO" if currency == "OWO" else ("MTC" if currency in ("$", "MTC") else None)
+    if currency is None:
+        return jsonify({"error": "invalid_currency"}), 400
     try:
         bet = int(data.get("bet"))
         lane = int(data.get("lane"))
@@ -584,7 +593,7 @@ def api_th_start():
                 if cursor.fetchone():
                     connection.rollback()
                     return jsonify({"error": "active_round", "message": "進行中のTHを先に終了してね。"}), 409
-                balance = th_read_balance_for_update(cursor, user_id)
+                balance = excavation_read_balance(cursor, user_id, currency, lock=True)
                 # Recheck after taking the shared-balance row lock to prevent parallel starts.
                 cursor.execute("SELECT round_id FROM web_th_rounds WHERE user_id=%s AND finished=FALSE FOR UPDATE", (user_id,))
                 if cursor.fetchone():
@@ -595,12 +604,12 @@ def api_th_start():
                     return jsonify({"error": "insufficient_balance", "message": "残高が足りないよ。"}), 400
                 state = th_make_state(lane - 1)
                 cursor.execute(
-                    "INSERT INTO web_th_rounds(user_id,bet,state) VALUES(%s,%s,%s::jsonb) RETURNING round_id",
-                    (user_id, bet, json.dumps(state, ensure_ascii=False)),
+                    "INSERT INTO web_th_rounds(user_id,bet,state,currency) VALUES(%s,%s,%s::jsonb,%s) RETURNING round_id",
+                    (user_id, bet, json.dumps(state, ensure_ascii=False), currency),
                 )
                 round_id = int(cursor.fetchone()[0])
             connection.commit()
-        return jsonify({"ok": True, "round_id": round_id, "bet": bet,
+        return jsonify({"ok": True, "round_id": round_id, "bet": bet, "currency": currency,
                         "balance": balance, **th_public_state(state)})
     except Exception:
         app.logger.exception("TH start failed")
@@ -620,7 +629,7 @@ def api_th_action():
             with connection.cursor() as cursor:
                 th_ensure_tables(cursor)
                 cursor.execute("""
-                    SELECT round_id, bet, state FROM web_th_rounds
+                    SELECT round_id, bet, state, currency FROM web_th_rounds
                     WHERE user_id=%s AND finished=FALSE ORDER BY round_id DESC
                     LIMIT 1 FOR UPDATE
                 """, (user_id,))
@@ -628,9 +637,9 @@ def api_th_action():
                 if not row:
                     connection.rollback()
                     return jsonify({"error": "no_active_round"}), 404
-                round_id, bet, raw = int(row[0]), int(row[1]), row[2]
+                round_id, bet, raw, currency = int(row[0]), int(row[1]), row[2], row[3]
                 state = raw if isinstance(raw, dict) else json.loads(raw)
-                balance = th_read_balance_for_update(cursor, user_id)
+                balance = excavation_read_balance(cursor, user_id, currency, lock=True)
                 if action == "fin":
                     cursor.execute("UPDATE web_th_rounds SET finished=TRUE, finished_at=NOW() WHERE round_id=%s", (round_id,))
                     connection.commit()
@@ -692,7 +701,7 @@ def api_th_action():
                     if result:
                         state["found"].append(result)
                         results.append(result)
-                th_write_balance(cursor, user_id, balance)
+                excavation_write_balance(cursor, user_id, currency, balance)
                 finished = state["depth"] >= TH_TOTAL_DEPTH
                 cursor.execute("""
                     UPDATE web_th_rounds SET state=%s::jsonb, finished=%s,
@@ -703,12 +712,12 @@ def api_th_action():
             action_net = action_win - total_cost
             record_web_game_activity(
                 cursor, session.get('user') or {'id':user_id},
-                'TREASURE HUNT', 'MTC', bet, action_win, action_net
+                'TREASURE HUNT', currency, bet, action_win, action_net
             )
             connection.commit()
         if finished:
-            send_th_final_win_log(session.get("user") or {}, int(state.get("profit", 0)))
-        return jsonify({"ok": True, "round_id": round_id, "bet": bet, "balance": balance,
+            send_th_final_win_log(session.get("user") or {}, int(state.get("profit", 0)), currency)
+        return jsonify({"ok": True, "round_id": round_id, "bet": bet, "currency": currency, "balance": balance,
                         "results": results, **th_public_state(state, finished=finished)})
     except Exception:
         app.logger.exception("TH action failed")

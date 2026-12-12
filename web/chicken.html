@@ -137,13 +137,18 @@ async function start(){
 }
 async function step(){
  if(busy)return;
- if(!round){await start();if(!round)return}
+ // 画面更新直後はサーバー上の進行中ラウンドを先に復元する。
+ if(!round){
+  busy=true;paint();
+  try{await refresh()}finally{busy=false;paint()}
+  if(!round){await start();if(!round)return}
+ }
  busy=true;paint();$('chicken').classList.remove('walking');void $('chicken').offsetWidth;$('chicken').classList.add('walking');
  try{
-  const r=await api('/api/chicken/step',{});balance=r.balance;steps=r.steps;mult=r.multiplier;const path=$('manholePath');$('chicken').style.left=(6+steps*11)+'%';
+  const r=await api('/api/chicken/step',{});balance=r.balance;steps=r.steps;mult=r.multiplier;$('chicken').style.left=(6+steps*11)+'%';
   if(r.crashed){showCollisionCar(Math.max(0,steps-1));$('chicken').style.left=(6+steps*11)+'%';round=false;saveRound();$('chicken').classList.remove('walking');$('overTitle').textContent='GAME OVER';$('overText').textContent='今回の獲得スコアは 0';setTimeout(()=>$('over').classList.add('show'),850);$('message').textContent='車にぶつかった！'}
   else{saveRound();$('message').textContent='このレーンは安全！もう1歩進む？'}
- }catch(e){$('message').textContent=e.message;round=false}
+ }catch(e){$('message').textContent=e.message;try{await refresh()}catch(_){}}
  finally{busy=false;if(!round)$('chicken').classList.remove('walking');paint()}
 }
 async function cashout(){

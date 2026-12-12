@@ -513,16 +513,20 @@ function stepCardPhysics(dt){
 }
 function updateCardOverlay(){
  const rect=table.getBoundingClientRect();
+ // Cancel the responsive table's CSS scale so cards stay the same screen size.
+ const scaleX=rect.width/(table.offsetWidth||rect.width);
+ const scaleY=rect.height/(table.offsetHeight||rect.height);
+ const inverseX=1/Math.max(scaleX,.001);
+ const inverseY=1/Math.max(scaleY,.001);
  for(const anchor of cardMeshes){
   const el=anchor.userData.domCard;if(!el)continue;
+  if(anchor.userData.physics?.hidden){el.style.display='none';continue;}else{el.style.display='block';}
   const p=anchor.position.clone().project(camera);
-  const x=(p.x*.5+.5)*rect.width,y=(-p.y*.5+.5)*rect.height;
-  // DOM cards are projected from their 3D anchors. Scale by camera distance
-  // so cards farther up-table are naturally smaller (perspective).
-  const distance=camera.position.distanceTo(anchor.position);
-  const scale=1,angle=anchor.userData.physics?.angle||0;
+  const x=(p.x*.5+.5)*table.clientWidth;
+  const y=(-p.y*.5+.5)*table.clientHeight;
+  const angle=anchor.userData.physics?.angle||0;
   el.style.left=x+'px';el.style.top=y+'px';
-  el.style.transform='translate(-50%,-50%) scale('+scale+') perspective(420px) rotateX(36deg) rotate('+angle+'rad)';
+  el.style.transform='translate(-50%,-50%) scale('+inverseX+','+inverseY+') perspective(420px) rotateX(36deg) rotate('+angle+'rad)';
   el.style.filter='drop-shadow(0 3px 2px rgba(0,0,0,.42))';
  }
 }

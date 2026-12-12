@@ -1597,7 +1597,7 @@ def record_shared_win_feed(user, game, currency, bet, win_amount, net_result):
         return
     user = user if isinstance(user, dict) else {}
     user_id = str(user.get("id") or "")
-    if not user_id or int(net_result or 0) <= 0:
+    if not user_id or str(currency or "").upper() != "OWO" or int(net_result or 0) <= 0:
         return
     display_name = str(
         user.get("display_name") or user.get("global_name") or
@@ -1645,7 +1645,9 @@ def record_shared_win_feed(user, game, currency, bet, win_amount, net_result):
 
 
 async def send_win_log(guild, user, game, profit, payout, bet=None, details=""):
-    """勝利したゲームだけを共有設定チャンネルへ記録する。"""
+    """OWO以外のDiscordゲーム勝利ログは送信しない。"""
+    # このDiscordコマンド経由のログはMTC専用のため、OWO ONLY設定では表示しない。
+    return
     if int(profit) <= 0:
         return
     record_shared_win_feed(
@@ -1694,6 +1696,9 @@ def send_web_coin_log_sync(user, game, event, change, before, after, details="",
 
     user_id = str(user.get("id") or "不明")
     currency = str(user.get("currency") or "$").upper()
+    # Discord / Web のゲームログはOWOだけを対象にする。
+    if currency != "OWO":
+        return
     change = int(change)
     before = int(before)
     after = int(after)

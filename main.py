@@ -6714,7 +6714,9 @@ def get_vip_plus_settings():
 
 
 def vip_plus_role_id():
-    return MBOT_VIP_PLUS_ROLE_ID
+    settings = get_vip_plus_settings()
+    configured = str(settings.get("role_id") or MBOT_VIP_PLUS_ROLE_ID).strip()
+    return configured if configured.isdigit() else MBOT_VIP_PLUS_ROLE_ID
 
 
 def web_member_has_vip_plus(user_id):
@@ -7140,8 +7142,14 @@ def web_th_action_api():
                         except Exception:
                             app.logger.exception("VIP+ role lookup failed for Treasure Hunt")
                             is_vip = False
-                        vip_cashback = mbot_vip_cashback(int(state.get("total_cost",0)), is_vip, int(state.get("profit",0)) >= 0)
-                        after += vip_cashback
+                        total_cost = int(state.get("total_cost", 0))
+                        net_profit = int(state.get("profit", 0))
+                        gross_payout = max(0, total_cost + net_profit)
+                        adjusted_payout = mbot_vip_payout(gross_payout, is_vip, total_cost)
+                        vip_bonus = max(0, adjusted_payout - gross_payout)
+                        vip_cashback = mbot_vip_cashback(total_cost, is_vip, net_profit < 0)
+                        after += vip_bonus + vip_cashback
+                        state["vip_bonus"] = vip_bonus
                         state["vip_cashback"] = vip_cashback
                         state["vip_cashback_applied"] = True
                     web_hl_set_balance(cur,uid,after,currency)
@@ -8798,7 +8806,6 @@ def web_api_blackjack_action():
                         if len(hand) != 2:
                             return jsonify({"error":"double_unavailable","message":"DOUBLEは各手札の最初の2枚のときだけ使えるよ。"}), 400
                         extra = bets[active]
-                        payout, vip_cashback, is_vip = web_vip_adjust_settlement(uid, sum(bets), payout)
                         cursor.execute("SELECT payload ->> %s FROM bot_json_data WHERE data_key=%s FOR UPDATE", (uid, str(BALANCES_FILE)))
                         row = cursor.fetchone()
                         balance = int(row[0]) if row and row[0] is not None else 0
@@ -8840,6 +8847,7 @@ def web_api_blackjack_action():
                                 outcome, hand_payout = "lose", 0
                             outcomes.append({"outcome":outcome,"payout":hand_payout,"bet":hand_bet})
                             payout += hand_payout
+                        payout, vip_cashback, is_vip = web_vip_adjust_settlement(uid, sum(bets), payout)
                         cursor.execute("SELECT payload ->> %s FROM bot_json_data WHERE data_key=%s FOR UPDATE", (uid, str(BALANCES_FILE)))
                         row = cursor.fetchone()
                         balance = int(row[0]) if row and row[0] is not None else 0

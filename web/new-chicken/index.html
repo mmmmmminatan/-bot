@@ -6,1291 +6,1296 @@
 <title>CHICKEN ROAD 2.0</title>
 <style>
 * {
-box-sizing: border-box;
-margin: 0;
-padding: 0;
-user-select: none;
--webkit-user-select: none;
-font-family: 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  user-select: none;
+  -webkit-user-select: none;
+  font-family: 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
 }
 html, body {
-width: 100%;
-height: 100%;
-min-height: 100%;
-margin: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 100%;
+  margin: 0;
 }
 body {
-background-color: #141722;
-color: #ffffff;
-display: flex;
-justify-content: stretch;
-align-items: stretch;
-min-height: 100vh;
-min-height: 100dvh;
-overflow: hidden;
+  background-color: #141722;
+  color: #ffffff;
+  display: flex;
+  justify-content: stretch;
+  align-items: stretch;
+  min-height: 100vh;
+  min-height: 100dvh;
+  overflow: hidden;
 }
 .app-container {
-width: 100%;
-max-width: none;
-height: 100vh;
-height: 100dvh;
-min-height: 100%;
-max-height: none;
-background-color: #1c202e;
-display: flex;
-flex-direction: column;
-position: relative;
-box-shadow: 0 12px 40px rgba(0, 0, 0, 0.7);
+  width: 100%;
+  max-width: none;
+  height: 100vh;
+  height: 100dvh;
+  min-height: 100%;
+  max-height: none;
+  background-color: #1c202e;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.7);
 }
 /* Header */
 .top-header {
-display: flex;
-justify-content: space-between;
-align-items: center;
-padding: 10px 14px;
-background-color: #212636;
-border-bottom: 1px solid #2d344a;
-z-index: 10;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 14px;
+  background-color: #212636;
+  border-bottom: 1px solid #2d344a;
+  z-index: 10;
 }
 .logo {
-font-weight: 900;
-font-size: 18px;
-letter-spacing: 0.5px;
-display: flex;
-align-items: center;
-gap: 5px;
+  font-weight: 900;
+  font-size: 18px;
+  letter-spacing: 0.5px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
 }
 .logo span.chicken {
-color: #ffffff;
+  color: #ffffff;
 }
 .logo span.road {
-color: #f6b93b;
+  color: #f6b93b;
 }
 .logo span.ver {
-background: #e55039;
-color: #fff;
-font-size: 10px;
-padding: 2px 5px;
-border-radius: 4px;
-font-weight: 800;
+  background: #e55039;
+  color: #fff;
+  font-size: 10px;
+  padding: 2px 5px;
+  border-radius: 4px;
+  font-weight: 800;
 }
 .header-right {
-display: flex;
-align-items: center;
-gap: 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 .balance-pill {
-background: #141824;
-border: 1px solid #323a52;
-padding: 5px 10px;
-border-radius: 20px;
-font-weight: 800;
-font-size: 13px;
-color: #4cd137;
-display: flex;
-align-items: center;
-gap: 4px;
+  background: #141824;
+  border: 1px solid #323a52;
+  padding: 5px 10px;
+  border-radius: 20px;
+  font-weight: 800;
+  font-size: 13px;
+  color: #4cd137;
+  display: flex;
+  align-items: center;
+  gap: 4px;
 }
 .menu-btn {
-background: #2b3247;
-border: none;
-color: #fff;
-width: 30px;
-height: 30px;
-border-radius: 8px;
-font-size: 16px;
-cursor: pointer;
-display: flex;
-align-items: center;
-justify-content: center;
+  background: #2b3247;
+  border: none;
+  color: #fff;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  font-size: 16px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 /* Live Wins Ticker */
 .live-bar {
-background-color: #181c28;
-padding: 5px 12px;
-display: flex;
-justify-content: space-between;
-align-items: center;
-font-size: 11px;
-color: #a4b0be;
-border-bottom: 1px solid #262c3f;
+  background-color: #181c28;
+  padding: 5px 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 11px;
+  color: #a4b0be;
+  border-bottom: 1px solid #262c3f;
 }
 .online-badge {
-display: flex;
-align-items: center;
-gap: 5px;
-font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 600;
 }
 .online-dot {
-width: 7px;
-height: 7px;
-background-color: #2ed573;
-border-radius: 50%;
-box-shadow: 0 0 6px #2ed573;
+  width: 7px;
+  height: 7px;
+  background-color: #2ed573;
+  border-radius: 50%;
+  box-shadow: 0 0 6px #2ed573;
 }
 .live-win-item {
-display: flex;
-align-items: center;
-gap: 5px;
-background: #222738;
-padding: 2px 8px;
-border-radius: 12px;
-transition: opacity 0.3s ease;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  background: #222738;
+  padding: 2px 8px;
+  border-radius: 12px;
+  transition: opacity 0.3s ease;
 }
 .live-win-amount {
-color: #2ed573;
-font-weight: 800;
+  color: #2ed573;
+  font-weight: 800;
 }
 /* Game Area */
 .game-wrapper {
-flex: 1 1 0;
-min-height: 180px;
-min-width: 0;
-width: 100%;
-position: relative;
-overflow: hidden;
-background-color: #262b38;
-contain: layout paint;
+  flex: 1 1 0;
+  min-height: 220px;
+  min-width: 0;
+  width: 100%;
+  position: relative;
+  overflow: hidden;
+  background-color: #262b38;
+  contain: layout paint;
 }
 #gameCanvas {
-position: absolute;
-inset: 0;
-display: block;
-width: 100%;
-height: 100%;
-min-width: 1px;
-min-height: 1px;
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-width: 1px;
+  min-height: 1px;
 }
 /* Win Popup Overlay */
 .win-banner {
-position: absolute;
-top: 24%;
-left: 50%;
-transform: translate(-50%, -50%) scale(0.8);
-background: linear-gradient(180deg, #ffd32a 0%, #ffa801 100%);
-color: #1e272e;
-padding: 14px 28px;
-border-radius: 18px;
-border: 4px solid #ffffff;
-box-shadow: 0 10px 30px rgba(0, 0, 0, 0.65);
-text-align: center;
-opacity: 0;
-pointer-events: none;
-transition: all 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-z-index: 20;
+  position: absolute;
+  top: 24%;
+  left: 50%;
+  transform: translate(-50%, -50%) scale(0.8);
+  background: linear-gradient(180deg, #ffd32a 0%, #ffa801 100%);
+  color: #1e272e;
+  padding: 14px 28px;
+  border-radius: 18px;
+  border: 4px solid #ffffff;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.65);
+  text-align: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: all 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  z-index: 20;
 }
 .win-banner.show {
-opacity: 1;
-transform: translate(-50%, -50%) scale(1);
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(1);
 }
 .win-banner .title {
-font-size: 14px;
-font-weight: 900;
-letter-spacing: 1px;
-text-transform: uppercase;
+  font-size: 14px;
+  font-weight: 900;
+  letter-spacing: 1px;
+  text-transform: uppercase;
 }
 .win-banner .amount {
-font-size: 28px;
-font-weight: 900;
-margin-top: 2px;
+  font-size: 28px;
+  font-weight: 900;
+  margin-top: 2px;
 }
 /* Control Panel */
 .control-panel {
-background-color: #212636;
-padding: 12px 14px 16px;
-border-top: 1px solid #2f364d;
-display: flex;
-flex-direction: column;
-gap: 10px;
-z-index: 10;
+  background-color: #212636;
+  padding: 12px 14px 16px;
+  border-top: 1px solid #2f364d;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  z-index: 10;
 }
 .bet-row {
-display: flex;
-align-items: center;
-gap: 6px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 .bet-input-box {
-flex: 1;
-background: #141824;
-border: 1px solid #323a52;
-border-radius: 10px;
-display: flex;
-align-items: center;
-padding: 4px 8px;
-height: 40px;
+  flex: 1;
+  background: #141824;
+  border: 1px solid #323a52;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  padding: 4px 8px;
+  height: 40px;
 }
 .bet-btn-small {
-background: #2b3247;
-border: none;
-color: #fff;
-font-weight: 800;
-font-size: 11px;
-padding: 5px 8px;
-border-radius: 6px;
-cursor: pointer;
+  background: #2b3247;
+  border: none;
+  color: #fff;
+  font-weight: 800;
+  font-size: 11px;
+  padding: 5px 8px;
+  border-radius: 6px;
+  cursor: pointer;
 }
 .bet-btn-small:active {
-transform: scale(0.95);
+  transform: scale(0.95);
 }
 .bet-btn-small:disabled {
-opacity: 0.45;
-cursor: not-allowed;
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 .bet-value-wrap {
-flex: 1;
-display: flex;
-align-items: center;
-justify-content: center;
-font-weight: 900;
-font-size: 15px;
-color: #fff;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 900;
+  font-size: 15px;
+  color: #fff;
 }
 .bet-value-wrap input {
-width: 64px;
-background: transparent;
-border: none;
-color: #fff;
-font-weight: 900;
-font-size: 15px;
-text-align: center;
-outline: none;
+  width: 64px;
+  background: transparent;
+  border: none;
+  color: #fff;
+  font-weight: 900;
+  font-size: 15px;
+  text-align: center;
+  outline: none;
 }
 .quick-bets {
-display: grid;
-grid-template-columns: repeat(4, 1fr);
-gap: 6px;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
 }
 .quick-btn {
-background: #2b3247;
-border: 1px solid #38415c;
-color: #dfe4ea;
-font-weight: 800;
-font-size: 12px;
-padding: 7px 0;
-border-radius: 8px;
-cursor: pointer;
-transition: background 0.15s;
+  background: #2b3247;
+  border: 1px solid #38415c;
+  color: #dfe4ea;
+  font-weight: 800;
+  font-size: 12px;
+  padding: 7px 0;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 0.15s;
 }
 .quick-btn:hover:not(:disabled) {
-background: #363f59;
+  background: #363f59;
 }
 .quick-btn:disabled {
-opacity: 0.45;
-cursor: not-allowed;
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 /* Difficulty Selector */
 .diff-row {
-display: flex;
-align-items: center;
-justify-content: space-between;
-background: #141824;
-border: 1px solid #323a52;
-border-radius: 10px;
-padding: 4px;
-gap: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #141824;
+  border: 1px solid #323a52;
+  border-radius: 10px;
+  padding: 4px;
+  gap: 4px;
 }
 .diff-btn {
-flex: 1;
-background: transparent;
-border: none;
-color: #8395a7;
-font-weight: 800;
-font-size: 12px;
-padding: 7px 4px;
-border-radius: 7px;
-cursor: pointer;
-transition: all 0.15s;
+  flex: 1;
+  background: transparent;
+  border: none;
+  color: #8395a7;
+  font-weight: 800;
+  font-size: 12px;
+  padding: 7px 4px;
+  border-radius: 7px;
+  cursor: pointer;
+  transition: all 0.15s;
 }
 .diff-btn.active {
-background: #2f374f;
-color: #ffffff;
-box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+  background: #2f374f;
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.3);
 }
 .diff-btn:disabled {
-opacity: 0.5;
-cursor: not-allowed;
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 /* Action Buttons */
 .action-row {
-display: flex;
-gap: 8px;
-height: 52px;
+  display: flex;
+  gap: 8px;
+  height: 52px;
 }
 .btn-play {
-flex: 1;
-background: linear-gradient(180deg, #2ed573 0%, #20bf6b 100%);
-border: none;
-border-bottom: 4px solid #168f4e;
-border-radius: 12px;
-color: #ffffff;
-font-size: 18px;
-font-weight: 900;
-letter-spacing: 1px;
-cursor: pointer;
-box-shadow: 0 4px 15px rgba(46, 213, 115, 0.35);
-transition: transform 0.08s;
+  flex: 1;
+  background: linear-gradient(180deg, #2ed573 0%, #20bf6b 100%);
+  border: none;
+  border-bottom: 4px solid #168f4e;
+  border-radius: 12px;
+  color: #ffffff;
+  font-size: 18px;
+  font-weight: 900;
+  letter-spacing: 1px;
+  cursor: pointer;
+  box-shadow: 0 4px 15px rgba(46, 213, 115, 0.35);
+  transition: transform 0.08s;
 }
 .btn-play:active {
-transform: translateY(2px);
-border-bottom-width: 2px;
+  transform: translateY(2px);
+  border-bottom-width: 2px;
 }
 .btn-cashout {
-flex: 1;
-background: linear-gradient(180deg, #ffdd59 0%, #ffa801 100%);
-border: none;
-border-bottom: 4px solid #cc8400;
-border-radius: 12px;
-color: #1e272e;
-font-size: 14px;
-font-weight: 900;
-cursor: pointer;
-display: flex;
-flex-direction: column;
-align-items: center;
-justify-content: center;
-line-height: 1.15;
-box-shadow: 0 4px 15px rgba(255, 168, 1, 0.35);
+  flex: 1;
+  background: linear-gradient(180deg, #ffdd59 0%, #ffa801 100%);
+  border: none;
+  border-bottom: 4px solid #cc8400;
+  border-radius: 12px;
+  color: #1e272e;
+  font-size: 14px;
+  font-weight: 900;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.15;
+  box-shadow: 0 4px 15px rgba(255, 168, 1, 0.35);
 }
 .btn-cashout span.sub {
-font-size: 13px;
-font-weight: 900;
+  font-size: 13px;
+  font-weight: 900;
 }
 .btn-cashout:disabled {
-opacity: 0.5;
-cursor: not-allowed;
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 .btn-go {
-flex: 1;
-background: linear-gradient(180deg, #2ed573 0%, #20bf6b 100%);
-border: none;
-border-bottom: 4px solid #168f4e;
-border-radius: 12px;
-color: #ffffff;
-font-size: 20px;
-font-weight: 900;
-letter-spacing: 1px;
-cursor: pointer;
-box-shadow: 0 4px 15px rgba(46, 213, 115, 0.35);
+  flex: 1;
+  background: linear-gradient(180deg, #2ed573 0%, #20bf6b 100%);
+  border: none;
+  border-bottom: 4px solid #168f4e;
+  border-radius: 12px;
+  color: #ffffff;
+  font-size: 20px;
+  font-weight: 900;
+  letter-spacing: 1px;
+  cursor: pointer;
+  box-shadow: 0 4px 15px rgba(46, 213, 115, 0.35);
 }
 .btn-go:active:not(:disabled), .btn-cashout:active:not(:disabled) {
-transform: translateY(2px);
-border-bottom-width: 2px;
+  transform: translateY(2px);
+  border-bottom-width: 2px;
 }
 .btn-go:disabled {
-opacity: 0.5;
-cursor: not-allowed;
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 </style>
 </head>
 <body>
 <div class="app-container">
-<!-- Top Header -->
-<div class="top-header">
-<div class="logo">
-<span class="chicken">CHICKEN</span>
-<span class="road">ROAD</span>
-<span class="ver">2.0</span>
-</div>
-<div class="header-right">
-<div class="balance-pill">PRACTICE <span id="balanceDisplay">1,000.00</span> PTS</div>
-<button class="menu-btn" id="resetBalanceBtn" title="残高リセット">↻</button>
-</div>
-</div>
-<!-- Live Ticker -->
-<div class="live-bar">
-<div class="online-badge">
-<span class="online-dot"></span>
-<span>Online: <strong id="onlineCount" style="color:#fff;">14,820</strong></span>
-</div>
-<div class="live-win-item" id="liveTicker">
-<span>🐔 FREE PLAY</span>
-<span class="live-win-amount">PRACTICE MODE</span>
-</div>
-</div>
-<!-- Canvas Game Area -->
-<div class="game-wrapper" id="gameWrapper">
-<canvas id="gameCanvas"></canvas>
-<div class="win-banner" id="winBanner">
-<div class="title">RUN COMPLETE</div>
-<div class="amount" id="winAmountText">+$0.00</div>
-</div>
-</div>
-<!-- Bottom Control Panel -->
-<div class="control-panel">
-<div class="bet-row">
-<div class="bet-input-box">
-<button class="bet-btn-small" id="minBtn">MIN</button>
-<div class="bet-value-wrap">
-<span>PTS</span>
-<input type="number" id="betInput" value="5.00" min="1" max="500" step="1">
-</div>
-<button class="bet-btn-small" id="maxBtn">MAX</button>
-</div>
-</div>
-<div class="quick-bets">
-<button class="quick-btn" data-val="2">2 PTS</button>
-<button class="quick-btn" data-val="5">5 PTS</button>
-<button class="quick-btn" data-val="10">10 PTS</button>
-<button class="quick-btn" data-val="20">20 PTS</button>
-</div>
-<div class="diff-row" id="diffRow">
-<button class="diff-btn active" data-diff="easy">Easy</button>
-<button class="diff-btn" data-diff="medium">Medium</button>
-<button class="diff-btn" data-diff="hard">Hard</button>
-<button class="diff-btn" data-diff="hardcore">Hardcore</button>
-</div>
-<div class="action-row" id="actionRow">
-<button class="btn-play" id="playBtn">PLAY</button>
-</div>
-</div>
+  <!-- Top Header -->
+  <div class="top-header">
+    <div class="logo">
+      <span class="chicken">CHICKEN</span>
+      <span class="road">ROAD</span>
+      <span class="ver">2.0</span>
+    </div>
+    <div class="header-right">
+      <div class="balance-pill">PRACTICE <span id="balanceDisplay">1,000.00</span> PTS</div>
+      <button class="menu-btn" id="resetBalanceBtn" title="残高リセット">↻</button>
+    </div>
+  </div>
+  <!-- Live Ticker -->
+  <div class="live-bar">
+    <div class="online-badge">
+      <span class="online-dot"></span>
+      <span>Online: <strong id="onlineCount" style="color:#fff;">14,820</strong></span>
+    </div>
+    <div class="live-win-item" id="liveTicker">
+      <span>🐔 FREE PLAY</span>
+      <span class="live-win-amount">PRACTICE MODE</span>
+    </div>
+  </div>
+  <!-- Canvas Game Area -->
+  <div class="game-wrapper" id="gameWrapper">
+    <canvas id="gameCanvas"></canvas>
+    <div class="win-banner" id="winBanner">
+      <div class="title">RUN COMPLETE</div>
+      <div class="amount" id="winAmountText">+$0.00</div>
+    </div>
+  </div>
+  <!-- Bottom Control Panel -->
+  <div class="control-panel">
+    <div class="bet-row">
+      <div class="bet-input-box">
+        <button class="bet-btn-small" id="minBtn">MIN</button>
+        <div class="bet-value-wrap">
+          <span>PTS</span>
+          <input type="number" id="betInput" value="5.00" min="1" max="500" step="1">
+        </div>
+        <button class="bet-btn-small" id="maxBtn">MAX</button>
+      </div>
+    </div>
+    <div class="quick-bets">
+      <button class="quick-btn" data-val="2">2 PTS</button>
+      <button class="quick-btn" data-val="5">5 PTS</button>
+      <button class="quick-btn" data-val="10">10 PTS</button>
+      <button class="quick-btn" data-val="20">20 PTS</button>
+    </div>
+    <div class="diff-row" id="diffRow">
+      <button class="diff-btn active" data-diff="easy">Easy</button>
+      <button class="diff-btn" data-diff="medium">Medium</button>
+      <button class="diff-btn" data-diff="hard">Hard</button>
+      <button class="diff-btn" data-diff="hardcore">Hardcore</button>
+    </div>
+    <div class="action-row" id="actionRow">
+      <button class="btn-play" id="playBtn">PLAY</button>
+    </div>
+  </div>
 </div>
 <script>
 (() => {
-const canvas = document.getElementById('gameCanvas');
-const ctx = canvas.getContext('2d');
-const wrapper = document.getElementById('gameWrapper');
-// UI Elements
-const balanceDisplay = document.getElementById('balanceDisplay');
-const betInput = document.getElementById('betInput');
-const minBtn = document.getElementById('minBtn');
-const maxBtn = document.getElementById('maxBtn');
-const quickBtns = document.querySelectorAll('.quick-btn');
-const diffBtns = document.querySelectorAll('.diff-btn');
-const actionRow = document.getElementById('actionRow');
-const winBanner = document.getElementById('winBanner');
-const winAmountText = document.getElementById('winAmountText');
-const resetBalanceBtn = document.getElementById('resetBalanceBtn');
-const onlineCountEl = document.getElementById('onlineCount');
-const liveTickerEl = document.getElementById('liveTicker');
-// Game Config per Difficulty
-const DIFFICULTIES = {
-easy: {
-failProb: 0.08,
-multipliers: [1.03, 1.07, 1.12, 1.17, 1.23, 1.29, 1.36, 1.44, 1.53, 1.63, 1.75, 1.88, 2.04, 2.22, 2.45, 2.72, 3.06, 3.50, 4.08, 4.90]
-},
-medium: {
-failProb: 0.16,
-multipliers: [1.12, 1.28, 1.47, 1.70, 1.98, 2.33, 2.76, 3.31, 4.03, 4.98, 6.26, 8.05, 10.60, 14.40, 20.30, 30.10, 47.50, 81.00, 152.00, 320.00]
-},
-hard: {
-failProb: 0.25,
-multipliers: [1.25, 1.62, 2.12, 2.82, 3.80, 5.20, 7.25, 10.30, 14.90, 22.10, 33.80, 53.50, 88.00, 152.00, 278.00, 540.00, 1140.00, 2650.00]
-},
-hardcore: {
-failProb: 0.40,
-multipliers: [1.60, 2.65, 4.50, 7.80, 13.80, 25.00, 46.50, 89.00, 176.00, 360.00, 765.00, 1700.00, 4000.00, 10000.00]
-}
-};
-// Game State
-let balance = 1000.00;
-let currentBet = 5.00;
-let difficulty = 'easy';
-let gameState = 'IDLE'; // IDLE, PLAYING, JUMPING, CRASHED, WON
-let currentStep = 0; // 0 = sidewalk, 1..N = road lanes
-let cameraX = 0;
-let targetCameraX = 0;
-// Chicken State
-let chicken = {
-x: 0,
-y: 0,
-startX: 0,
-targetX: 0,
-jumpProgress: 0,
-jumpHeight: 0,
-squashed: false,
-squashTimer: 0,
-flapTimer: 0,
-blinkTimer: 0,
-isBlinking: false,
-scaredTimer: 0
-};
-// Entities
-let trafficCars = [];
-let killerCar = null;
-let feathers = [];
-let dustParticles = [];
-let barricades = {}; // laneIndex -> dropProgress (0..1)
-// Layout metrics
-let W = 0, H = 0;
-const SIDEWALK_WIDTH = 95;
-const LANE_WIDTH = 92;
-function resize() {
-const rect = wrapper.getBoundingClientRect();
-const dpr = Math.max(1, Math.min(window.devicePixelRatio || 1, 2));
-const measuredWidth = rect.width || wrapper.clientWidth || document.documentElement.clientWidth;
-const measuredHeight = rect.height || wrapper.clientHeight || Math.max(240, Math.floor(window.innerHeight * 0.42));
-if (!measuredWidth || !measuredHeight) {
-  requestAnimationFrame(resize);
-  return;
-}
-W = measuredWidth;
-H = measuredHeight;
-const pixelWidth = Math.max(1, Math.round(W * dpr));
-const pixelHeight = Math.max(1, Math.round(H * dpr));
-if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
-  canvas.width = pixelWidth;
-  canvas.height = pixelHeight;
-}
-ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-chicken.y = H * 0.54;
-if (gameState === 'IDLE') chicken.x = getLaneCenterX(0);
-render();
-}
-// The game can be embedded in the MR page. Its iframe/container may receive
-// its final dimensions after this script runs, so observe the wrapper itself.
-window.addEventListener('resize', resize, { passive: true });
-window.addEventListener('orientationchange', () => requestAnimationFrame(resize), { passive: true });
-if ('ResizeObserver' in window) {
-  const gameResizeObserver = new ResizeObserver(() => resize());
-  gameResizeObserver.observe(wrapper);
-}
-window.addEventListener('load', () => requestAnimationFrame(() => requestAnimationFrame(resize)), { once: true });
-if (window.visualViewport) {
-  window.visualViewport.addEventListener('resize', resize, { passive: true });
-}
-requestAnimationFrame(() => requestAnimationFrame(resize));
-function getLaneCenterX(stepIndex) {
-if (stepIndex === 0) return SIDEWALK_WIDTH * 0.52;
-return SIDEWALK_WIDTH + (stepIndex - 0.5) * LANE_WIDTH;
-}
-// Practice mode: no real balance or external wallet is read or changed.
-onlineCountEl.textContent = 'FREE';
-liveTickerEl.innerHTML = '<span>🐔 FREE PLAY</span><span class="live-win-amount">NO REWARDS</span>';
-// Controls
-function updateBalanceUI() {
-balanceDisplay.textContent = balance.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-}
-function setControlsDisabled(disabled) {
-betInput.disabled = disabled;
-minBtn.disabled = disabled;
-maxBtn.disabled = disabled;
-quickBtns.forEach(b => b.disabled = disabled);
-diffBtns.forEach(b => b.disabled = disabled);
-}
-function renderActionButtons() {
-if (gameState === 'IDLE' || gameState === 'CRASHED' || gameState === 'WON') {
-actionRow.innerHTML = `<button class="btn-play" id="playBtn">PLAY</button>`;
-document.getElementById('playBtn').addEventListener('click', startGame);
-} else {
-const mults = DIFFICULTIES[difficulty].multipliers;
-const curMult = currentStep > 0 ? mults[currentStep - 1] : 1.00;
-const winVal = (currentBet * curMult).toFixed(2);
-const canCashout = currentStep > 0 && gameState === 'PLAYING';
-const canGo = gameState === 'PLAYING';
-actionRow.innerHTML = `<button class="btn-cashout" id="cashoutBtn" ${canCashout ? '' : 'disabled'}> <span>FINISH RUN</span> <span class="sub">SCORE ${winVal} PTS</span> </button> <button class="btn-go" id="goBtn" ${canGo ? '' : 'disabled'}>GO</button>`;
-if (canCashout) {
-document.getElementById('cashoutBtn').addEventListener('click', cashOut);
-}
-if (canGo) {
-document.getElementById('goBtn').addEventListener('click', stepForward);
-}
-}
-}
-minBtn.addEventListener('click', () => {
-betInput.value = '1.00';
-currentBet = 1.00;
-});
-maxBtn.addEventListener('click', () => {
-const maxVal = Math.min(500, Math.floor(balance * 100) / 100);
-betInput.value = maxVal.toFixed(2);
-currentBet = maxVal;
-});
-quickBtns.forEach(btn => {
-btn.addEventListener('click', () => {
-const val = parseFloat(btn.dataset.val);
-betInput.value = val.toFixed(2);
-currentBet = val;
-});
-});
-betInput.addEventListener('change', () => {
-let v = parseFloat(betInput.value);
-if (isNaN(v) || v < 0.1) v = 1.00;
-if (v > balance) v = balance;
-betInput.value = v.toFixed(2);
-currentBet = v;
-});
-diffBtns.forEach(btn => {
-btn.addEventListener('click', () => {
-if (gameState === 'PLAYING' || gameState === 'JUMPING') return;
-diffBtns.forEach(b => b.classList.remove('active'));
-btn.classList.add('active');
-difficulty = btn.dataset.diff;
-resetField();
-});
-});
-resetBalanceBtn.addEventListener('click', () => {
-if (gameState === 'PLAYING' || gameState === 'JUMPING') return;
-balance = 1000.00;
-updateBalanceUI();
-resetField();
-});
-function resetField() {
-currentStep = 0;
-cameraX = 0;
-targetCameraX = 0;
-chicken.x = getLaneCenterX(0);
-chicken.y = H * 0.54;
-chicken.jumpProgress = 0;
-chicken.jumpHeight = 0;
-chicken.squashed = false;
-chicken.squashTimer = 0;
-chicken.scaredTimer = 0;
-killerCar = null;
-feathers = [];
-dustParticles = [];
-barricades = {};
-winBanner.classList.remove('show');
-initAmbientTraffic();
-renderActionButtons();
-}
-function initAmbientTraffic() {
-trafficCars = [];
-const totalLanes = DIFFICULTIES[difficulty].multipliers.length;
-for (let lane = 1; lane <= totalLanes; lane++) {
-if (Math.random() < 0.55) {
-spawnTrafficCar(lane, Math.random() * H);
-}
-}
-}
-const CAR_STYLES = [
-{ type: 'icecream', body: '#fff5e6', stripe: '#ff6b81', roof: '#70a1ff', len: 105 },
-{ type: 'taxi', body: '#fbc531', stripe: '#2f3640', roof: '#ffeaa7', len: 84 },
-{ type: 'sport', body: '#ff4757', stripe: '#ffffff', roof: '#ff6b81', len: 80 },
-{ type: 'truck', body: '#5352ed', stripe: '#a4b0be', roof: '#dfe4ea', len: 118 },
-{ type: 'van', body: '#2ed573', stripe: '#ffffff', roof: '#7bed9f', len: 94 }
-];
-function spawnTrafficCar(lane, startY = -140) {
-const style = CAR_STYLES[Math.floor(Math.random() * CAR_STYLES.length)];
-trafficCars.push({
-lane,
-y: startY,
-speed: 3.6 + Math.random() * 2.4,
-style
-});
-}
-function startGame() {
-let v = parseFloat(betInput.value);
-if (isNaN(v) || v <= 0) v = 1.00;
-if (v > 500) v = 500;
-currentBet = v;
-resetField();
-gameState = 'PLAYING';
-setControlsDisabled(true);
-stepForward();
-}
-function stepForward() {
-if (gameState !== 'PLAYING') return;
-const mults = DIFFICULTIES[difficulty].multipliers;
-if (currentStep >= mults.length) return;
-const nextStep = currentStep + 1;
-trafficCars = trafficCars.filter(c => c.lane !== nextStep || c.y > chicken.y + 70);
-chicken.startX = chicken.x;
-chicken.targetX = getLaneCenterX(nextStep);
-chicken.jumpProgress = 0;
-chicken.flapTimer = 18;
-gameState = 'JUMPING';
-renderActionButtons();
-const isFail = Math.random() < DIFFICULTIES[difficulty].failProb;
-chicken.pendingStep = nextStep;
-chicken.pendingFail = isFail;
-}
-function onLanded() {
-const step = chicken.pendingStep;
-const isFail = chicken.pendingFail;
-currentStep = step;
-for (let i = 0; i < 8; i++) {
-dustParticles.push({
-x: chicken.x + (Math.random() - 0.5) * 24,
-y: chicken.y + 18,
-vx: (Math.random() - 0.5) * 2.2,
-vy: -Math.random() * 1.2,
-r: 3 + Math.random() * 4,
-alpha: 0.75
-});
-}
-const desiredScreenX = W * 0.40;
-if (chicken.x - targetCameraX > desiredScreenX) {
-targetCameraX = chicken.x - desiredScreenX;
-}
-if (isFail) {
-gameState = 'CRASHED';
-chicken.scaredTimer = 25;
-const style = CAR_STYLES[Math.floor(Math.random() * CAR_STYLES.length)];
-killerCar = {
-lane: step,
-x: getLaneCenterX(step),
-y: -150,
-speed: 19,
-style,
-hitDone: false
-};
-renderActionButtons();
-} else {
-if (step >= 1) {
-barricades[step] = 0.01;
-}
-const mults = DIFFICULTIES[difficulty].multipliers;
-if (step >= mults.length) {
-cashOut();
-} else {
-gameState = 'PLAYING';
-renderActionButtons();
-}
-}
-}
-function triggerSquash() {
-chicken.squashed = true;
-chicken.squashTimer = 1;
-for (let i = 0; i < 24; i++) {
-const angle = Math.random() * Math.PI * 2;
-const spd = 1.5 + Math.random() * 5.5;
-feathers.push({
-x: chicken.x,
-y: chicken.y,
-vx: Math.cos(angle) * spd,
-vy: Math.sin(angle) * spd - 2,
-rot: Math.random() * Math.PI * 2,
-vRot: (Math.random() - 0.5) * 0.25,
-size: 6 + Math.random() * 6,
-alpha: 1
-});
-}
-setTimeout(() => {
-setControlsDisabled(false);
-renderActionButtons();
-}, 950);
-}
-function cashOut() {
-if (currentStep <= 0) return;
-const mults = DIFFICULTIES[difficulty].multipliers;
-const mult = mults[currentStep - 1];
-const runScore = currentBet * mult;
-gameState = 'WON';
-winAmountText.textContent = `SCORE ${runScore.toFixed(2)} PTS`;
-winBanner.classList.add('show');
-setControlsDisabled(false);
-renderActionButtons();
-}
-function update() {
-cameraX += (targetCameraX - cameraX) * 0.12;
-chicken.blinkTimer++;
-if (chicken.blinkTimer > 160) {
-chicken.isBlinking = true;
-if (chicken.blinkTimer > 168) {
-chicken.isBlinking = false;
-chicken.blinkTimer = 0;
-}
-}
-if (chicken.flapTimer > 0) chicken.flapTimer--;
-if (chicken.scaredTimer > 0) chicken.scaredTimer--;
-if (chicken.squashed) chicken.squashTimer++;
-if (gameState === 'JUMPING') {
-chicken.jumpProgress += 0.085;
-if (chicken.jumpProgress >= 1) {
-chicken.jumpProgress = 1;
-chicken.x = chicken.targetX;
-chicken.jumpHeight = 0;
-onLanded();
-} else {
-chicken.x = chicken.startX + (chicken.targetX - chicken.startX) * chicken.jumpProgress;
-chicken.jumpHeight = Math.sin(chicken.jumpProgress * Math.PI) * 28;
-}
-}
-for (const key in barricades) {
-if (barricades[key] < 1) {
-barricades[key] = Math.min(1, barricades[key] + 0.09);
-}
-}
-const totalLanes = DIFFICULTIES[difficulty].multipliers.length;
-for (let i = trafficCars.length - 1; i >= 0; i--) {
-const c = trafficCars[i];
-c.y += c.speed;
-const carX = getLaneCenterX(c.lane);
-if (!chicken.squashed && Math.abs(carX - chicken.x) < LANE_WIDTH * 1.2 && Math.abs(c.y - chicken.y) < 70) {
-chicken.scaredTimer = 10;
-}
-if (c.y > H + 160) {
-trafficCars.splice(i, 1);
-}
-}
-if (Math.random() < 0.045) {
-const lane = 1 + Math.floor(Math.random() * totalLanes);
-const isOccupiedByChicken = (lane === currentStep || (gameState === 'JUMPING' && lane === chicken.pendingStep));
-const hasBarricade = barricades[lane] !== undefined;
-const laneBusy = trafficCars.some(c => c.lane === lane && c.y < 140);
-if (!isOccupiedByChicken && !hasBarricade && !laneBusy) {
-spawnTrafficCar(lane, -140);
-}
-}
-if (killerCar) {
-killerCar.y += killerCar.speed;
-if (!killerCar.hitDone && killerCar.y >= chicken.y - 18) {
-killerCar.hitDone = true;
-triggerSquash();
-}
-if (killerCar.y > H + 220) {
-killerCar = null;
-}
-}
-for (let i = feathers.length - 1; i >= 0; i--) {
-const f = feathers[i];
-f.x += f.vx;
-f.y += f.vy;
-f.vy += 0.14;
-f.vx *= 0.97;
-f.rot += f.vRot;
-f.alpha -= 0.015;
-if (f.alpha <= 0) feathers.splice(i, 1);
-}
-for (let i = dustParticles.length - 1; i >= 0; i--) {
-const d = dustParticles[i];
-d.x += d.vx;
-d.y += d.vy;
-d.alpha -= 0.035;
-if (d.alpha <= 0) dustParticles.splice(i, 1);
-}
-}
-function drawRoundRect(x, y, w, h, r) {
-ctx.beginPath();
-ctx.moveTo(x + r, y);
-ctx.lineTo(x + w - r, y);
-ctx.quadraticCurveTo(x + w, y, x + w, y + r);
-ctx.lineTo(x + w, y + h - r);
-ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
-ctx.lineTo(x + r, y + h);
-ctx.quadraticCurveTo(x, y + h, x, y + h - r);
-ctx.lineTo(x, y + r);
-ctx.quadraticCurveTo(x, y, x + r, y);
-ctx.closePath();
-}
-function drawSidewalk(startX, width, isFinish = false) {
-ctx.fillStyle = isFinish ? '#f6e58d' : '#7f8fa6';
-ctx.fillRect(startX, 0, width, H);
-const tileH = 44;
-const cols = 2;
-const tileW = (width - 10) / cols;
-for (let y = -10; y < H + tileH; y += tileH) {
-for (let c = 0; c < cols; c++) {
-const tx = startX + 3 + c * tileW + ((Math.floor(y / tileH) % 2) * 3);
-ctx.fillStyle = isFinish ? '#f9ca24' : '#8c9bae';
-drawRoundRect(tx + 2, y + 2, tileW - 5, tileH - 5, 6);
-ctx.fill();
-ctx.strokeStyle = isFinish ? '#e1b12c' : '#636e72';
-ctx.lineWidth = 1.5;
-ctx.stroke();
-}
-}
-const curbX = isFinish ? startX : startX + width - 8;
-ctx.fillStyle = '#dcdde1';
-ctx.fillRect(curbX, 0, 8, H);
-ctx.fillStyle = '#353b48';
-for (let y = 0; y < H; y += 36) {
-ctx.fillRect(curbX, y, 8, 18);
-}
-const bushYs = [H * 0.16, H * 0.84];
-bushYs.forEach(by => {
-const bx = startX + width * 0.48;
-ctx.fillStyle = '#1e824c';
-ctx.beginPath();
-ctx.arc(bx - 10, by + 4, 14, 0, Math.PI * 2);
-ctx.arc(bx + 10, by + 4, 14, 0, Math.PI * 2);
-ctx.arc(bx, by - 5, 16, 0, Math.PI * 2);
-ctx.fill();
-ctx.fillStyle = '#2ecc71';
-ctx.beginPath();
-ctx.arc(bx - 8, by + 1, 10, 0, Math.PI * 2);
-ctx.arc(bx + 8, by + 1, 10, 0, Math.PI * 2);
-ctx.arc(bx, by - 7, 12, 0, Math.PI * 2);
-ctx.fill();
-});
-}
-function drawManhole(cx, cy, mult, state) {
-const r = 34;
-if (state === 'active' || state === 'passed') {
-ctx.save();
-ctx.beginPath();
-ctx.arc(cx, cy, r + 5, 0, Math.PI * 2);
-ctx.fillStyle = state === 'active' ? 'rgba(46, 213, 115, 0.28)' : 'rgba(255, 211, 42, 0.22)';
-ctx.fill();
-ctx.restore();
-}
-ctx.beginPath();
-ctx.arc(cx, cy, r, 0, Math.PI * 2);
-if (state === 'passed') {
-ctx.fillStyle = '#218c53';
-ctx.strokeStyle = '#ffd32a';
-} else if (state === 'active') {
-ctx.fillStyle = '#27ae60';
-ctx.strokeStyle = '#2ed573';
-} else {
-ctx.fillStyle = '#353b48';
-ctx.strokeStyle = '#57606f';
-}
-ctx.lineWidth = 3.5;
-ctx.fill();
-ctx.stroke();
-ctx.beginPath();
-ctx.arc(cx, cy, r - 6, 0, Math.PI * 2);
-ctx.strokeStyle = state === 'upcoming' ? '#2f3542' : 'rgba(255,255,255,0.25)';
-ctx.lineWidth = 1.5;
-ctx.stroke();
-ctx.strokeStyle = 'rgba(0,0,0,0.28)';
-ctx.lineWidth = 2;
-for (let dx = -14; dx <= 14; dx += 7) {
-ctx.beginPath();
-ctx.moveTo(cx + dx, cy - 12);
-ctx.lineTo(cx + dx, cy + 12);
-ctx.stroke();
-}
-if (state !== 'active') {
-ctx.fillStyle = state === 'passed' ? '#ffeaa7' : '#ffffff';
-ctx.font = '900 13px "Segoe UI", Arial, sans-serif';
-ctx.textAlign = 'center';
-ctx.textBaseline = 'middle';
-ctx.fillText(`${mult.toFixed(2)}x`, cx, cy);
-}
-}
-function drawBarricade(cx, cy, progress) {
-const dropOffset = (1 - progress) * -65;
-const y = cy - 48 + dropOffset;
-const w = 64;
-const h = 24;
-ctx.save();
-ctx.translate(cx, y);
-ctx.fillStyle = '#dfe4ea';
-ctx.strokeStyle = '#1e272e';
-ctx.lineWidth = 2.5;
-ctx.fillRect(-w * 0.34, h * 0.4, 6, 14);
-ctx.strokeRect(-w * 0.34, h * 0.4, 6, 14);
-ctx.fillRect(w * 0.34 - 6, h * 0.4, 6, 14);
-ctx.strokeRect(w * 0.34 - 6, h * 0.4, 6, 14);
-drawRoundRect(-w / 2, -h / 2, w, h, 5);
-ctx.fillStyle = '#ffd32a';
-ctx.fill();
-ctx.clip();
-ctx.fillStyle = '#1e272e';
-for (let sx = -w; sx < w; sx += 16) {
-ctx.beginPath();
-ctx.moveTo(sx, -h / 2);
-ctx.lineTo(sx + 8, -h / 2);
-ctx.lineTo(sx - 2, h / 2);
-ctx.lineTo(sx - 10, h / 2);
-ctx.closePath();
-ctx.fill();
-}
-ctx.restore();
-ctx.save();
-ctx.translate(cx, y);
-drawRoundRect(-w / 2, -h / 2, w, h, 5);
-ctx.strokeStyle = '#1e272e';
-ctx.lineWidth = 3;
-ctx.stroke();
-[-w * 0.3, w * 0.3].forEach(lx => {
-ctx.beginPath();
-ctx.arc(lx, -h / 2 - 3, 4.5, 0, Math.PI * 2);
-ctx.fillStyle = '#ff6b35';
-ctx.fill();
-ctx.strokeStyle = '#1e272e';
-ctx.lineWidth = 2;
-ctx.stroke();
-});
-ctx.restore();
-}
-function drawCar(cx, cy, style) {
-const w = 54;
-const h = style.len;
-ctx.save();
-ctx.translate(cx, cy);
-ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
-drawRoundRect(-w / 2 + 5, -h / 2 + 7, w, h, 12);
-ctx.fill();
-ctx.fillStyle = '#1e272e';
-[[-w/2 - 3, -h0.3], [w/2 - 3, -h0.3], [-w/2 - 3, h0.22], [w/2 - 3, h0.22]].forEach(([tx, ty]) => {
-drawRoundRect(tx, ty, 6, 16, 3);
-ctx.fill();
-});
-drawRoundRect(-w / 2, -h / 2, w, h, 12);
-ctx.fillStyle = style.body;
-ctx.fill();
-ctx.strokeStyle = '#1e272e';
-ctx.lineWidth = 3;
-ctx.stroke();
-ctx.fillStyle = style.stripe;
-ctx.fillRect(-7, -h / 2 + 3, 14, h - 6);
-drawRoundRect(-w * 0.38, -h * 0.24, w * 0.76, h * 0.44, 8);
-ctx.fillStyle = style.roof;
-ctx.fill();
-ctx.strokeStyle = '#1e272e';
-ctx.lineWidth = 2;
-ctx.stroke();
-ctx.fillStyle = '#2f3542';
-drawRoundRect(-w * 0.34, h * 0.14, w * 0.68, 13, 4);
-ctx.fill();
-ctx.fillStyle = '#fff200';
-ctx.beginPath();
-ctx.arc(-w * 0.3, h / 2 - 4, 4, 0, Math.PI * 2);
-ctx.arc(w * 0.3, h / 2 - 4, 4, 0, Math.PI * 2);
-ctx.fill();
-ctx.restore();
-}
-function drawChicken(cx, cy) {
-const OUTLINE = '#1e2229';
-if (chicken.squashed) {
-ctx.save();
-ctx.translate(cx, cy + 8);
-ctx.fillStyle = 'rgba(15, 18, 24, 0.45)';
-ctx.fillRect(-18, -38, 8, 76);
-ctx.fillRect(10, -38, 8, 76);
-ctx.beginPath();
-ctx.ellipse(0, 0, 34, 15, 0, 0, Math.PI * 2);
-ctx.fillStyle = '#ffffff';
-ctx.fill();
-ctx.strokeStyle = OUTLINE;
-ctx.lineWidth = 3.5;
-ctx.stroke();
-ctx.beginPath();
-ctx.arc(26, -4, 6, 0, Math.PI * 2);
-ctx.fillStyle = '#eb3b5a';
-ctx.fill();
-ctx.stroke();
-ctx.beginPath();
-ctx.moveTo(30, 2);
-ctx.lineTo(40, 5);
-ctx.lineTo(30, 8);
-ctx.closePath();
-ctx.fillStyle = '#fed330';
-ctx.fill();
-ctx.stroke();
-[-8, 8].forEach(ex => {
-ctx.beginPath();
-ctx.arc(ex, -2, 6, 0, Math.PI * 2);
-ctx.fillStyle = '#ffffff';
-ctx.fill();
-ctx.strokeStyle = OUTLINE;
-ctx.lineWidth = 2.5;
-ctx.stroke();
-ctx.beginPath();
-ctx.moveTo(ex - 2.5, -4.5);
-ctx.lineTo(ex + 2.5, 0.5);
-ctx.moveTo(ex + 2.5, -4.5);
-ctx.lineTo(ex - 2.5, 0.5);
-ctx.stroke();
-});
-ctx.restore();
-return;
-}
-const time = Date.now() * 0.008;
-const idleBob = gameState === 'IDLE' || gameState === 'PLAYING' ? Math.sin(time) * 2.2 : 0;
-const drawY = cy - chicken.jumpHeight + idleBob;
-ctx.save();
-ctx.translate(cx, drawY);
-if (gameState === 'JUMPING') {
-ctx.rotate(Math.sin(chicken.jumpProgress * Math.PI) * 0.14);
-}
-const legSwing = gameState === 'JUMPING' ? Math.sin(chicken.jumpProgress * Math.PI * 2) * 5 : 0;
-ctx.strokeStyle = OUTLINE;
-ctx.lineWidth = 3;
-ctx.lineCap = 'round';
-ctx.lineJoin = 'round';
-[-6, 6].forEach((lx, idx) => {
-const footX = lx + (idx === 0 ? -legSwing : legSwing);
-const footY = 23;
-ctx.fillStyle = '#f7b731';
-ctx.fillRect(lx - 2.5, 11, 5, 12);
-ctx.strokeRect(lx - 2.5, 11, 5, 12);
-ctx.beginPath();
-ctx.ellipse(footX + 2, footY, 7, 3.5, 0, 0, Math.PI * 2);
-ctx.fillStyle = '#f7b731';
-ctx.fill();
-ctx.stroke();
-});
-ctx.fillStyle = '#ffffff';
-[[-21, -2, 6], [-23, 4, 6.5], [-20, 10, 5.5]].forEach(([tx, ty, tr]) => {
-ctx.beginPath();
-ctx.arc(tx, ty, tr, 0, Math.PI * 2);
-ctx.fill();
-ctx.strokeStyle = OUTLINE;
-ctx.lineWidth = 3.5;
-ctx.stroke();
-});
-ctx.beginPath();
-ctx.moveTo(0, -23);
-ctx.bezierCurveTo(15, -23, 21, -6, 20, 7);
-ctx.bezierCurveTo(19, 17, 10, 20, 0, 20);
-ctx.bezierCurveTo(-12, 20, -20, 16, -20, 6);
-ctx.bezierCurveTo(-20, -7, -13, -23, 0, -23);
-ctx.closePath();
-ctx.fillStyle = '#ffffff';
-ctx.fill();
-ctx.save();
-ctx.clip();
-ctx.beginPath();
-ctx.ellipse(0, 16, 22, 9, 0, 0, Math.PI * 2);
-ctx.fillStyle = '#d1d8e0';
-ctx.fill();
-ctx.restore();
-ctx.beginPath();
-ctx.moveTo(0, -23);
-ctx.bezierCurveTo(15, -23, 21, -6, 20, 7);
-ctx.bezierCurveTo(19, 17, 10, 20, 0, 20);
-ctx.bezierCurveTo(-12, 20, -20, 16, -20, 6);
-ctx.bezierCurveTo(-20, -7, -13, -23, 0, -23);
-ctx.closePath();
-ctx.strokeStyle = OUTLINE;
-ctx.lineWidth = 3.8;
-ctx.stroke();
-ctx.beginPath();
-ctx.ellipse(15, 2, 5.5, 7, 0.15, 0, Math.PI * 2);
-ctx.fillStyle = '#eb3b5a';
-ctx.fill();
-ctx.strokeStyle = OUTLINE;
-ctx.lineWidth = 3.2;
-ctx.stroke();
-ctx.beginPath();
-ctx.ellipse(20, -1, 7, 3.8, 0.08, 0, Math.PI * 2);
-ctx.fillStyle = '#fa8231';
-ctx.fill();
-ctx.strokeStyle = OUTLINE;
-ctx.lineWidth = 3;
-ctx.stroke();
-ctx.beginPath();
-ctx.ellipse(21, -5.5, 8.5, 4.5, -0.05, 0, Math.PI * 2);
-ctx.fillStyle = '#fed330';
-ctx.fill();
-ctx.strokeStyle = OUTLINE;
-ctx.lineWidth = 3.2;
-ctx.stroke();
-ctx.fillStyle = '#eb3b5a';
-ctx.strokeStyle = OUTLINE;
-ctx.lineWidth = 3.2;
-ctx.beginPath();
-ctx.arc(-5, -24, 5.2, Math.PI * 0.7, Math.PI * 1.95);
-ctx.arc(2, -26, 6, Math.PI * 0.95, Math.PI * 2.05);
-ctx.arc(9, -23, 5, Math.PI * 1.1, Math.PI * 0.35);
-ctx.closePath();
-ctx.fill();
-ctx.stroke();
-const scaredScale = chicken.scaredTimer > 0 ? 1.22 : 1.0;
-const eyes = [
-{ x: 5, y: -12, r: 6.8 * scaredScale, px: 6.5, py: -12 },
-{ x: 15, y: -12.5, r: 5.4 * scaredScale, px: 16.2, py: -12.5 }
-];
-eyes.forEach(e => {
-ctx.beginPath();
-ctx.arc(e.x, e.y, e.r, 0, Math.PI * 2);
-ctx.fillStyle = '#ffffff';
-ctx.fill();
-ctx.strokeStyle = OUTLINE;
-ctx.lineWidth = 3;
-ctx.stroke();
-if (chicken.isBlinking && chicken.scaredTimer <= 0) {
-ctx.beginPath();
-ctx.moveTo(e.x - e.r * 0.6, e.y);
-ctx.lineTo(e.x + e.r * 0.6, e.y);
-ctx.strokeStyle = OUTLINE;
-ctx.lineWidth = 2.5;
-ctx.stroke();
-} else {
-ctx.beginPath();
-ctx.arc(e.px, e.py, e.r * 0.44, 0, Math.PI * 2);
-ctx.fillStyle = OUTLINE;
-ctx.fill();
-ctx.beginPath();
-ctx.arc(e.px - 1.2, e.py - 1.4, e.r * 0.17, 0, Math.PI * 2);
-ctx.fillStyle = '#ffffff';
-ctx.fill();
-}
-});
-const flapAngle = chicken.flapTimer > 0
-? Math.sin(chicken.flapTimer * 0.9) * 0.75
-: Math.sin(time * 1.3) * 0.12;
-ctx.save();
-ctx.translate(-3, 2);
-ctx.rotate(flapAngle);
-ctx.beginPath();
-ctx.ellipse(-3, 4, 9.5, 6.5, -0.35, 0, Math.PI * 2);
-ctx.fillStyle = '#ffffff';
-ctx.fill();
-ctx.strokeStyle = OUTLINE;
-ctx.lineWidth = 3.4;
-ctx.stroke();
-ctx.restore();
-ctx.restore();
-}
-function render() {
-ctx.clearRect(0, 0, W, H);
-ctx.save();
-ctx.translate(-cameraX, 0);
-const mults = DIFFICULTIES[difficulty].multipliers;
-const totalLanes = mults.length;
-const roadTotalWidth = totalLanes * LANE_WIDTH;
-ctx.fillStyle = '#252a37';
-ctx.fillRect(SIDEWALK_WIDTH, 0, roadTotalWidth, H);
-drawSidewalk(0, SIDEWALK_WIDTH, false);
-for (let lane = 1; lane <= totalLanes; lane++) {
-const laneLeft = SIDEWALK_WIDTH + (lane - 1) * LANE_WIDTH;
-const laneCenter = getLaneCenterX(lane);
-if (lane % 2 === 0) {
-ctx.fillStyle = 'rgba(255, 255, 255, 0.015)';
-ctx.fillRect(laneLeft, 0, LANE_WIDTH, H);
-}
-if (lane < totalLanes) {
-ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
-ctx.lineWidth = 2.5;
-ctx.setLineDash([16, 16]);
-ctx.beginPath();
-ctx.moveTo(laneLeft + LANE_WIDTH, 0);
-ctx.lineTo(laneLeft + LANE_WIDTH, H);
-ctx.stroke();
-ctx.setLineDash([]);
-}
-let manholeState = 'upcoming';
-if (lane < currentStep) manholeState = 'passed';
-else if (lane === currentStep && !chicken.squashed) manholeState = 'active';
-drawManhole(laneCenter, H * 0.54, mults[lane - 1], manholeState);
-}
-drawSidewalk(SIDEWALK_WIDTH + roadTotalWidth, 140, true);
-dustParticles.forEach(d => {
-ctx.fillStyle = `rgba(220, 225, 235, ${d.alpha})`;
-ctx.beginPath();
-ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
-ctx.fill();
-});
-drawChicken(chicken.x, chicken.y);
-for (const laneStr in barricades) {
-const lane = parseInt(laneStr, 10);
-drawBarricade(getLaneCenterX(lane), H * 0.54, barricades[lane]);
-}
-trafficCars.forEach(c => {
-drawCar(getLaneCenterX(c.lane), c.y, c.style);
-});
-if (killerCar) {
-drawCar(killerCar.x, killerCar.y, killerCar.style);
-}
-feathers.forEach(f => {
-ctx.save();
-ctx.translate(f.x, f.y);
-ctx.rotate(f.rot);
-ctx.globalAlpha = Math.max(0, f.alpha);
-ctx.beginPath();
-ctx.ellipse(0, 0, f.size, f.size * 0.45, 0, 0, Math.PI * 2);
-ctx.fillStyle = '#ffffff';
-ctx.fill();
-ctx.strokeStyle = '#1e2229';
-ctx.lineWidth = 1.5;
-ctx.stroke();
-ctx.restore();
-});
-ctx.restore();
-}
-function loop() {
-update();
-render();
-requestAnimationFrame(loop);
-}
-resetField();
-updateBalanceUI();
-loop();
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+  const wrapper = document.getElementById('gameWrapper');
+
+  // UI Elements
+  const balanceDisplay = document.getElementById('balanceDisplay');
+  const betInput = document.getElementById('betInput');
+  const minBtn = document.getElementById('minBtn');
+  const maxBtn = document.getElementById('maxBtn');
+  const quickBtns = document.querySelectorAll('.quick-btn');
+  const diffBtns = document.querySelectorAll('.diff-btn');
+  const actionRow = document.getElementById('actionRow');
+  const winBanner = document.getElementById('winBanner');
+  const winAmountText = document.getElementById('winAmountText');
+  const resetBalanceBtn = document.getElementById('resetBalanceBtn');
+  const onlineCountEl = document.getElementById('onlineCount');
+  const liveTickerEl = document.getElementById('liveTicker');
+
+  // Game Config per Difficulty
+  const DIFFICULTIES = {
+    easy: {
+      failProb: 0.08,
+      multipliers: [1.03, 1.07, 1.12, 1.17, 1.23, 1.29, 1.36, 1.44, 1.53, 1.63, 1.75, 1.88, 2.04, 2.22, 2.45, 2.72, 3.06, 3.50, 4.08, 4.90]
+    },
+    medium: {
+      failProb: 0.16,
+      multipliers: [1.12, 1.28, 1.47, 1.70, 1.98, 2.33, 2.76, 3.31, 4.03, 4.98, 6.26, 8.05, 10.60, 14.40, 20.30, 30.10, 47.50, 81.00, 152.00, 320.00]
+    },
+    hard: {
+      failProb: 0.25,
+      multipliers: [1.25, 1.62, 2.12, 2.82, 3.80, 5.20, 7.25, 10.30, 14.90, 22.10, 33.80, 53.50, 88.00, 152.00, 278.00, 540.00, 1140.00, 2650.00]
+    },
+    hardcore: {
+      failProb: 0.40,
+      multipliers: [1.60, 2.65, 4.50, 7.80, 13.80, 25.00, 46.50, 89.00, 176.00, 360.00, 765.00, 1700.00, 4000.00, 10000.00]
+    }
+  };
+
+  // Game State
+  let balance = 1000.00;
+  let currentBet = 5.00;
+  let difficulty = 'easy';
+  let gameState = 'IDLE'; // IDLE, PLAYING, JUMPING, CRASHED, WON
+  let currentStep = 0; // 0 = sidewalk, 1..N = road lanes
+  let cameraX = 0;
+  let targetCameraX = 0;
+
+  // Chicken State
+  let chicken = {
+    x: 0,
+    y: 0,
+    startX: 0,
+    targetX: 0,
+    jumpProgress: 0,
+    jumpHeight: 0,
+    squashed: false,
+    squashTimer: 0,
+    flapTimer: 0,
+    blinkTimer: 0,
+    isBlinking: false,
+    scaredTimer: 0
+  };
+
+  // Entities
+  let trafficCars = [];
+  let killerCar = null;
+  let feathers = [];
+  let dustParticles = [];
+  let barricades = {}; // laneIndex -> dropProgress (0..1)
+
+  // Layout metrics
+  let W = 360, H = 300;
+  const SIDEWALK_WIDTH = 95;
+  const LANE_WIDTH = 92;
+
+  function resize() {
+    const rect = wrapper.getBoundingClientRect();
+    const dpr = Math.max(1, Math.min(window.devicePixelRatio || 1, 2));
+    const measuredWidth = rect.width || wrapper.clientWidth || document.documentElement.clientWidth || 360;
+    const measuredHeight = rect.height || wrapper.clientHeight || Math.max(240, Math.floor((window.innerHeight || 640) * 0.42));
+    W = measuredWidth;
+    H = measuredHeight;
+    const pixelWidth = Math.max(1, Math.round(W * dpr));
+    const pixelHeight = Math.max(1, Math.round(H * dpr));
+    if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
+      canvas.width = pixelWidth;
+      canvas.height = pixelHeight;
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    chicken.y = H * 0.54;
+    if (gameState === 'IDLE') chicken.x = getLaneCenterX(0);
+    render();
+  }
+
+  window.addEventListener('resize', resize, { passive: true });
+  window.addEventListener('orientationchange', () => requestAnimationFrame(resize), { passive: true });
+  if ('ResizeObserver' in window) {
+    const gameResizeObserver = new ResizeObserver(() => resize());
+    gameResizeObserver.observe(wrapper);
+  }
+  window.addEventListener('load', () => requestAnimationFrame(() => requestAnimationFrame(resize)), { once: true });
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', resize, { passive: true });
+  }
+  requestAnimationFrame(() => requestAnimationFrame(resize));
+
+  function getLaneCenterX(stepIndex) {
+    if (stepIndex === 0) return SIDEWALK_WIDTH * 0.52;
+    return SIDEWALK_WIDTH + (stepIndex - 0.5) * LANE_WIDTH;
+  }
+
+  // Practice mode: no real balance or external wallet is read or changed.
+  onlineCountEl.textContent = 'FREE';
+  liveTickerEl.innerHTML = '<span>🐔 FREE PLAY</span><span class="live-win-amount">NO REWARDS</span>';
+
+  // Controls
+  function updateBalanceUI() {
+    balanceDisplay.textContent = balance.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+  function setControlsDisabled(disabled) {
+    betInput.disabled = disabled;
+    minBtn.disabled = disabled;
+    maxBtn.disabled = disabled;
+    quickBtns.forEach(b => b.disabled = disabled);
+    diffBtns.forEach(b => b.disabled = disabled);
+  }
+  function renderActionButtons() {
+    if (gameState === 'IDLE' || gameState === 'CRASHED' || gameState === 'WON') {
+      actionRow.innerHTML = `<button class="btn-play" id="playBtn">PLAY</button>`;
+      document.getElementById('playBtn').addEventListener('click', startGame);
+    } else {
+      const mults = DIFFICULTIES[difficulty].multipliers;
+      const curMult = currentStep > 0 ? mults[currentStep - 1] : 1.00;
+      const winVal = (currentBet * curMult).toFixed(2);
+      const canCashout = currentStep > 0 && gameState === 'PLAYING';
+      const canGo = gameState === 'PLAYING';
+      actionRow.innerHTML = `<button class="btn-cashout" id="cashoutBtn" ${canCashout ? '' : 'disabled'}> <span>FINISH RUN</span> <span class="sub">SCORE ${winVal} PTS</span> </button> <button class="btn-go" id="goBtn" ${canGo ? '' : 'disabled'}>GO</button>`;
+      if (canCashout) {
+        document.getElementById('cashoutBtn').addEventListener('click', cashOut);
+      }
+      if (canGo) {
+        document.getElementById('goBtn').addEventListener('click', stepForward);
+      }
+    }
+  }
+  minBtn.addEventListener('click', () => {
+    betInput.value = '1.00';
+    currentBet = 1.00;
+  });
+  maxBtn.addEventListener('click', () => {
+    const maxVal = Math.min(500, Math.floor(balance * 100) / 100);
+    betInput.value = maxVal.toFixed(2);
+    currentBet = maxVal;
+  });
+  quickBtns.forEach(btn => {
+    btn.addEventListener('click', () => {
+      const val = parseFloat(btn.dataset.val);
+      betInput.value = val.toFixed(2);
+      currentBet = val;
+    });
+  });
+  betInput.addEventListener('change', () => {
+    let v = parseFloat(betInput.value);
+    if (isNaN(v) || v < 0.1) v = 1.00;
+    if (v > balance) v = balance;
+    betInput.value = v.toFixed(2);
+    currentBet = v;
+  });
+  diffBtns.forEach(btn => {
+    btn.addEventListener('click', () => {
+      if (gameState === 'PLAYING' || gameState === 'JUMPING') return;
+      diffBtns.forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      difficulty = btn.dataset.diff;
+      resetField();
+    });
+  });
+  resetBalanceBtn.addEventListener('click', () => {
+    if (gameState === 'PLAYING' || gameState === 'JUMPING') return;
+    balance = 1000.00;
+    updateBalanceUI();
+    resetField();
+  });
+  function resetField() {
+    currentStep = 0;
+    cameraX = 0;
+    targetCameraX = 0;
+    chicken.x = getLaneCenterX(0);
+    chicken.y = H * 0.54;
+    chicken.jumpProgress = 0;
+    chicken.jumpHeight = 0;
+    chicken.squashed = false;
+    chicken.squashTimer = 0;
+    chicken.scaredTimer = 0;
+    killerCar = null;
+    feathers = [];
+    dustParticles = [];
+    barricades = {};
+    winBanner.classList.remove('show');
+    initAmbientTraffic();
+    renderActionButtons();
+  }
+  function initAmbientTraffic() {
+    trafficCars = [];
+    const totalLanes = DIFFICULTIES[difficulty].multipliers.length;
+    for (let lane = 1; lane <= totalLanes; lane++) {
+      if (Math.random() < 0.55) {
+        spawnTrafficCar(lane, Math.random() * H);
+      }
+    }
+  }
+  const CAR_STYLES = [
+    { type: 'icecream', body: '#fff5e6', stripe: '#ff6b81', roof: '#70a1ff', len: 105 },
+    { type: 'taxi', body: '#fbc531', stripe: '#2f3640', roof: '#ffeaa7', len: 84 },
+    { type: 'sport', body: '#ff4757', stripe: '#ffffff', roof: '#ff6b81', len: 80 },
+    { type: 'truck', body: '#5352ed', stripe: '#a4b0be', roof: '#dfe4ea', len: 118 },
+    { type: 'van', body: '#2ed573', stripe: '#ffffff', roof: '#7bed9f', len: 94 }
+  ];
+  function spawnTrafficCar(lane, startY = -140) {
+    const style = CAR_STYLES[Math.floor(Math.random() * CAR_STYLES.length)];
+    trafficCars.push({
+      lane,
+      y: startY,
+      speed: 3.6 + Math.random() * 2.4,
+      style
+    });
+  }
+  function startGame() {
+    let v = parseFloat(betInput.value);
+    if (isNaN(v) || v <= 0) v = 1.00;
+    if (v > 500) v = 500;
+    currentBet = v;
+    resetField();
+    gameState = 'PLAYING';
+    setControlsDisabled(true);
+    stepForward();
+  }
+  function stepForward() {
+    if (gameState !== 'PLAYING') return;
+    const mults = DIFFICULTIES[difficulty].multipliers;
+    if (currentStep >= mults.length) return;
+    const nextStep = currentStep + 1;
+    trafficCars = trafficCars.filter(c => c.lane !== nextStep || c.y > chicken.y + 70);
+    chicken.startX = chicken.x;
+    chicken.targetX = getLaneCenterX(nextStep);
+    chicken.jumpProgress = 0;
+    chicken.flapTimer = 18;
+    gameState = 'JUMPING';
+    renderActionButtons();
+    const isFail = Math.random() < DIFFICULTIES[difficulty].failProb;
+    chicken.pendingStep = nextStep;
+    chicken.pendingFail = isFail;
+  }
+  function onLanded() {
+    const step = chicken.pendingStep;
+    const isFail = chicken.pendingFail;
+    currentStep = step;
+    for (let i = 0; i < 8; i++) {
+      dustParticles.push({
+        x: chicken.x + (Math.random() - 0.5) * 24,
+        y: chicken.y + 18,
+        vx: (Math.random() - 0.5) * 2.2,
+        vy: -Math.random() * 1.2,
+        r: 3 + Math.random() * 4,
+        alpha: 0.75
+      });
+    }
+    const desiredScreenX = W * 0.40;
+    if (chicken.x - targetCameraX > desiredScreenX) {
+      targetCameraX = chicken.x - desiredScreenX;
+    }
+    if (isFail) {
+      gameState = 'CRASHED';
+      chicken.scaredTimer = 25;
+      const style = CAR_STYLES[Math.floor(Math.random() * CAR_STYLES.length)];
+      killerCar = {
+        lane: step,
+        x: getLaneCenterX(step),
+        y: -150,
+        speed: 19,
+        style,
+        hitDone: false
+      };
+      renderActionButtons();
+    } else {
+      if (step >= 1) {
+        barricades[step] = 0.01;
+      }
+      const mults = DIFFICULTIES[difficulty].multipliers;
+      if (step >= mults.length) {
+        cashOut();
+      } else {
+        gameState = 'PLAYING';
+        renderActionButtons();
+      }
+    }
+  }
+  function triggerSquash() {
+    chicken.squashed = true;
+    chicken.squashTimer = 1;
+    for (let i = 0; i < 24; i++) {
+      const angle = Math.random() * Math.PI * 2;
+      const spd = 1.5 + Math.random() * 5.5;
+      feathers.push({
+        x: chicken.x,
+        y: chicken.y,
+        vx: Math.cos(angle) * spd,
+        vy: Math.sin(angle) * spd - 2,
+        rot: Math.random() * Math.PI * 2,
+        vRot: (Math.random() - 0.5) * 0.25,
+        size: 6 + Math.random() * 6,
+        alpha: 1
+      });
+    }
+    setTimeout(() => {
+      setControlsDisabled(false);
+      renderActionButtons();
+    }, 950);
+  }
+  function cashOut() {
+    if (currentStep <= 0) return;
+    const mults = DIFFICULTIES[difficulty].multipliers;
+    const mult = mults[currentStep - 1];
+    const runScore = currentBet * mult;
+    gameState = 'WON';
+    winAmountText.textContent = `SCORE ${runScore.toFixed(2)} PTS`;
+    winBanner.classList.add('show');
+    setControlsDisabled(false);
+    renderActionButtons();
+  }
+  function update() {
+    cameraX += (targetCameraX - cameraX) * 0.12;
+    chicken.blinkTimer++;
+    if (chicken.blinkTimer > 160) {
+      chicken.isBlinking = true;
+      if (chicken.blinkTimer > 168) {
+        chicken.isBlinking = false;
+        chicken.blinkTimer = 0;
+      }
+    }
+    if (chicken.flapTimer > 0) chicken.flapTimer--;
+    if (chicken.scaredTimer > 0) chicken.scaredTimer--;
+    if (chicken.squashed) chicken.squashTimer++;
+    if (gameState === 'JUMPING') {
+      chicken.jumpProgress += 0.085;
+      if (chicken.jumpProgress >= 1) {
+        chicken.jumpProgress = 1;
+        chicken.x = chicken.targetX;
+        chicken.jumpHeight = 0;
+        onLanded();
+      } else {
+        chicken.x = chicken.startX + (chicken.targetX - chicken.startX) * chicken.jumpProgress;
+        chicken.jumpHeight = Math.sin(chicken.jumpProgress * Math.PI) * 28;
+      }
+    }
+    for (const key in barricades) {
+      if (barricades[key] < 1) {
+        barricades[key] = Math.min(1, barricades[key] + 0.09);
+      }
+    }
+    const totalLanes = DIFFICULTIES[difficulty].multipliers.length;
+    for (let i = trafficCars.length - 1; i >= 0; i--) {
+      const c = trafficCars[i];
+      c.y += c.speed;
+      const carX = getLaneCenterX(c.lane);
+      if (!chicken.squashed && Math.abs(carX - chicken.x) < LANE_WIDTH * 1.2 && Math.abs(c.y - chicken.y) < 70) {
+        chicken.scaredTimer = 10;
+      }
+      if (c.y > H + 160) {
+        trafficCars.splice(i, 1);
+      }
+    }
+    if (Math.random() < 0.045) {
+      const lane = 1 + Math.floor(Math.random() * totalLanes);
+      const isOccupiedByChicken = (lane === currentStep || (gameState === 'JUMPING' && lane === chicken.pendingStep));
+      const hasBarricade = barricades[lane] !== undefined;
+      const laneBusy = trafficCars.some(c => c.lane === lane && c.y < 140);
+      if (!isOccupiedByChicken && !hasBarricade && !laneBusy) {
+        spawnTrafficCar(lane, -140);
+      }
+    }
+    if (killerCar) {
+      killerCar.y += killerCar.speed;
+      if (!killerCar.hitDone && killerCar.y >= chicken.y - 18) {
+        killerCar.hitDone = true;
+        triggerSquash();
+      }
+      if (killerCar.y > H + 220) {
+        killerCar = null;
+      }
+    }
+    for (let i = feathers.length - 1; i >= 0; i--) {
+      const f = feathers[i];
+      f.x += f.vx;
+      f.y += f.vy;
+      f.vy += 0.14;
+      f.vx *= 0.97;
+      f.rot += f.vRot;
+      f.alpha -= 0.015;
+      if (f.alpha <= 0) feathers.splice(i, 1);
+    }
+    for (let i = dustParticles.length - 1; i >= 0; i--) {
+      const d = dustParticles[i];
+      d.x += d.vx;
+      d.y += d.vy;
+      d.alpha -= 0.035;
+      if (d.alpha <= 0) dustParticles.splice(i, 1);
+    }
+  }
+  function drawRoundRect(x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - r);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    ctx.lineTo(x + r, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    ctx.lineTo(x, y + r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+  }
+  function drawSidewalk(startX, width, isFinish = false) {
+    ctx.fillStyle = isFinish ? '#f6e58d' : '#7f8fa6';
+    ctx.fillRect(startX, 0, width, H);
+    const tileH = 44;
+    const cols = 2;
+    const tileW = (width - 10) / cols;
+    for (let y = -10; y < H + tileH; y += tileH) {
+      for (let c = 0; c < cols; c++) {
+        const tx = startX + 3 + c * tileW + ((Math.floor(y / tileH) % 2) * 3);
+        ctx.fillStyle = isFinish ? '#f9ca24' : '#8c9bae';
+        drawRoundRect(tx + 2, y + 2, tileW - 5, tileH - 5, 6);
+        ctx.fill();
+        ctx.strokeStyle = isFinish ? '#e1b12c' : '#636e72';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
+    }
+    const curbX = isFinish ? startX : startX + width - 8;
+    ctx.fillStyle = '#dcdde1';
+    ctx.fillRect(curbX, 0, 8, H);
+    ctx.fillStyle = '#353b48';
+    for (let y = 0; y < H; y += 36) {
+      ctx.fillRect(curbX, y, 8, 18);
+    }
+    const bushYs = [H * 0.16, H * 0.84];
+    bushYs.forEach(by => {
+      const bx = startX + width * 0.48;
+      ctx.fillStyle = '#1e824c';
+      ctx.beginPath();
+      ctx.arc(bx - 10, by + 4, 14, 0, Math.PI * 2);
+      ctx.arc(bx + 10, by + 4, 14, 0, Math.PI * 2);
+      ctx.arc(bx, by - 5, 16, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#2ecc71';
+      ctx.beginPath();
+      ctx.arc(bx - 8, by + 1, 10, 0, Math.PI * 2);
+      ctx.arc(bx + 8, by + 1, 10, 0, Math.PI * 2);
+      ctx.arc(bx, by - 7, 12, 0, Math.PI * 2);
+      ctx.fill();
+    });
+  }
+  function drawManhole(cx, cy, mult, state) {
+    const r = 34;
+    if (state === 'active' || state === 'passed') {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, r + 5, 0, Math.PI * 2);
+      ctx.fillStyle = state === 'active' ? 'rgba(46, 213, 115, 0.28)' : 'rgba(255, 211, 42, 0.22)';
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    if (state === 'passed') {
+      ctx.fillStyle = '#218c53';
+      ctx.strokeStyle = '#ffd32a';
+    } else if (state === 'active') {
+      ctx.fillStyle = '#27ae60';
+      ctx.strokeStyle = '#2ed573';
+    } else {
+      ctx.fillStyle = '#353b48';
+      ctx.strokeStyle = '#57606f';
+    }
+    ctx.lineWidth = 3.5;
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(cx, cy, r - 6, 0, Math.PI * 2);
+    ctx.strokeStyle = state === 'upcoming' ? '#2f3542' : 'rgba(255,255,255,0.25)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(0,0,0,0.28)';
+    ctx.lineWidth = 2;
+    for (let dx = -14; dx <= 14; dx += 7) {
+      ctx.beginPath();
+      ctx.moveTo(cx + dx, cy - 12);
+      ctx.lineTo(cx + dx, cy + 12);
+      ctx.stroke();
+    }
+    if (state !== 'active') {
+      ctx.fillStyle = state === 'passed' ? '#ffeaa7' : '#ffffff';
+      ctx.font = '900 13px "Segoe UI", Arial, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(`${mult.toFixed(2)}x`, cx, cy);
+    }
+  }
+  function drawBarricade(cx, cy, progress) {
+    const dropOffset = (1 - progress) * -65;
+    const y = cy - 48 + dropOffset;
+    const w = 64;
+    const h = 24;
+    ctx.save();
+    ctx.translate(cx, y);
+    ctx.fillStyle = '#dfe4ea';
+    ctx.strokeStyle = '#1e272e';
+    ctx.lineWidth = 2.5;
+    ctx.fillRect(-w * 0.34, h * 0.4, 6, 14);
+    ctx.strokeRect(-w * 0.34, h * 0.4, 6, 14);
+    ctx.fillRect(w * 0.34 - 6, h * 0.4, 6, 14);
+    ctx.strokeRect(w * 0.34 - 6, h * 0.4, 6, 14);
+    drawRoundRect(-w / 2, -h / 2, w, h, 5);
+    ctx.fillStyle = '#ffd32a';
+    ctx.fill();
+    ctx.clip();
+    ctx.fillStyle = '#1e272e';
+    for (let sx = -w; sx < w; sx += 16) {
+      ctx.beginPath();
+      ctx.moveTo(sx, -h / 2);
+      ctx.lineTo(sx + 8, -h / 2);
+      ctx.lineTo(sx - 2, h / 2);
+      ctx.lineTo(sx - 10, h / 2);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+    ctx.save();
+    ctx.translate(cx, y);
+    drawRoundRect(-w / 2, -h / 2, w, h, 5);
+    ctx.strokeStyle = '#1e272e';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    [-w * 0.3, w * 0.3].forEach(lx => {
+      ctx.beginPath();
+      ctx.arc(lx, -h / 2 - 3, 4.5, 0, Math.PI * 2);
+      ctx.fillStyle = '#ff6b35';
+      ctx.fill();
+      ctx.strokeStyle = '#1e272e';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    });
+    ctx.restore();
+  }
+  function drawCar(cx, cy, style) {
+    const w = 54;
+    const h = style.len;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+    drawRoundRect(-w / 2 + 5, -h / 2 + 7, w, h, 12);
+    ctx.fill();
+    ctx.fillStyle = '#1e272e';
+    [[-w/2 - 3, -h * 0.3], [w/2 - 3, -h * 0.3], [-w/2 - 3, h * 0.22], [w/2 - 3, h * 0.22]].forEach(([tx, ty]) => {
+      drawRoundRect(tx, ty, 6, 16, 3);
+      ctx.fill();
+    });
+    drawRoundRect(-w / 2, -h / 2, w, h, 12);
+    ctx.fillStyle = style.body;
+    ctx.fill();
+    ctx.strokeStyle = '#1e272e';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.fillStyle = style.stripe;
+    ctx.fillRect(-7, -h / 2 + 3, 14, h - 6);
+    drawRoundRect(-w * 0.38, -h * 0.24, w * 0.76, h * 0.44, 8);
+    ctx.fillStyle = style.roof;
+    ctx.fill();
+    ctx.strokeStyle = '#1e272e';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.fillStyle = '#2f3542';
+    drawRoundRect(-w * 0.34, h * 0.14, w * 0.68, 13, 4);
+    ctx.fill();
+    ctx.fillStyle = '#fff200';
+    ctx.beginPath();
+    ctx.arc(-w * 0.3, h / 2 - 4, 4, 0, Math.PI * 2);
+    ctx.arc(w * 0.3, h / 2 - 4, 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+  function drawChicken(cx, cy) {
+    const OUTLINE = '#1e2229';
+    if (chicken.squashed) {
+      ctx.save();
+      ctx.translate(cx, cy + 8);
+      ctx.fillStyle = 'rgba(15, 18, 24, 0.45)';
+      ctx.fillRect(-18, -38, 8, 76);
+      ctx.fillRect(10, -38, 8, 76);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 34, 15, 0, 0, Math.PI * 2);
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+      ctx.strokeStyle = OUTLINE;
+      ctx.lineWidth = 3.5;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(26, -4, 6, 0, Math.PI * 2);
+      ctx.fillStyle = '#eb3b5a';
+      ctx.fill();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(30, 2);
+      ctx.lineTo(40, 5);
+      ctx.lineTo(30, 8);
+      ctx.closePath();
+      ctx.fillStyle = '#fed330';
+      ctx.fill();
+      ctx.stroke();
+      [-8, 8].forEach(ex => {
+        ctx.beginPath();
+        ctx.arc(ex, -2, 6, 0, Math.PI * 2);
+        ctx.fillStyle = '#ffffff';
+        ctx.fill();
+        ctx.strokeStyle = OUTLINE;
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(ex - 2.5, -4.5);
+        ctx.lineTo(ex + 2.5, 0.5);
+        ctx.moveTo(ex + 2.5, -4.5);
+        ctx.lineTo(ex - 2.5, 0.5);
+        ctx.stroke();
+      });
+      ctx.restore();
+      return;
+    }
+    const time = Date.now() * 0.008;
+    const idleBob = gameState === 'IDLE' || gameState === 'PLAYING' ? Math.sin(time) * 2.2 : 0;
+    const drawY = cy - chicken.jumpHeight + idleBob;
+    ctx.save();
+    ctx.translate(cx, drawY);
+    if (gameState === 'JUMPING') {
+      ctx.rotate(Math.sin(chicken.jumpProgress * Math.PI) * 0.14);
+    }
+    const legSwing = gameState === 'JUMPING' ? Math.sin(chicken.jumpProgress * Math.PI * 2) * 5 : 0;
+    ctx.strokeStyle = OUTLINE;
+    ctx.lineWidth = 3;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    [-6, 6].forEach((lx, idx) => {
+      const footX = lx + (idx === 0 ? -legSwing : legSwing);
+      const footY = 23;
+      ctx.fillStyle = '#f7b731';
+      ctx.fillRect(lx - 2.5, 11, 5, 12);
+      ctx.strokeRect(lx - 2.5, 11, 5, 12);
+      ctx.beginPath();
+      ctx.ellipse(footX + 2, footY, 7, 3.5, 0, 0, Math.PI * 2);
+      ctx.fillStyle = '#f7b731';
+      ctx.fill();
+      ctx.stroke();
+    });
+    ctx.fillStyle = '#ffffff';
+    [[-21, -2, 6], [-23, 4, 6.5], [-20, 10, 5.5]].forEach(([tx, ty, tr]) => {
+      ctx.beginPath();
+      ctx.arc(tx, ty, tr, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = OUTLINE;
+      ctx.lineWidth = 3.5;
+      ctx.stroke();
+    });
+    ctx.beginPath();
+    ctx.moveTo(0, -23);
+    ctx.bezierCurveTo(15, -23, 21, -6, 20, 7);
+    ctx.bezierCurveTo(19, 17, 10, 20, 0, 20);
+    ctx.bezierCurveTo(-12, 20, -20, 16, -20, 6);
+    ctx.bezierCurveTo(-20, -7, -13, -23, 0, -23);
+    ctx.closePath();
+    ctx.fillStyle = '#ffffff';
+    ctx.fill();
+    ctx.save();
+    ctx.clip();
+    ctx.beginPath();
+    ctx.ellipse(0, 16, 22, 9, 0, 0, Math.PI * 2);
+    ctx.fillStyle = '#d1d8e0';
+    ctx.fill();
+    ctx.restore();
+    ctx.beginPath();
+    ctx.moveTo(0, -23);
+    ctx.bezierCurveTo(15, -23, 21, -6, 20, 7);
+    ctx.bezierCurveTo(19, 17, 10, 20, 0, 20);
+    ctx.bezierCurveTo(-12, 20, -20, 16, -20, 6);
+    ctx.bezierCurveTo(-20, -7, -13, -23, 0, -23);
+    ctx.closePath();
+    ctx.strokeStyle = OUTLINE;
+    ctx.lineWidth = 3.8;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.ellipse(15, 2, 5.5, 7, 0.15, 0, Math.PI * 2);
+    ctx.fillStyle = '#eb3b5a';
+    ctx.fill();
+    ctx.strokeStyle = OUTLINE;
+    ctx.lineWidth = 3.2;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.ellipse(20, -1, 7, 3.8, 0.08, 0, Math.PI * 2);
+    ctx.fillStyle = '#fa8231';
+    ctx.fill();
+    ctx.strokeStyle = OUTLINE;
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.ellipse(21, -5.5, 8.5, 4.5, -0.05, 0, Math.PI * 2);
+    ctx.fillStyle = '#fed330';
+    ctx.fill();
+    ctx.strokeStyle = OUTLINE;
+    ctx.lineWidth = 3.2;
+    ctx.stroke();
+    ctx.fillStyle = '#eb3b5a';
+    ctx.strokeStyle = OUTLINE;
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.arc(-5, -24, 5.2, Math.PI * 0.7, Math.PI * 1.95);
+    ctx.arc(2, -26, 6, Math.PI * 0.95, Math.PI * 2.05);
+    ctx.arc(9, -23, 5, Math.PI * 1.1, Math.PI * 0.35);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    const scaredScale = chicken.scaredTimer > 0 ? 1.22 : 1.0;
+    const eyes = [
+      { x: 5, y: -12, r: 6.8 * scaredScale, px: 6.5, py: -12 },
+      { x: 15, y: -12.5, r: 5.4 * scaredScale, px: 16.2, py: -12.5 }
+    ];
+    eyes.forEach(e => {
+      ctx.beginPath();
+      ctx.arc(e.x, e.y, e.r, 0, Math.PI * 2);
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+      ctx.strokeStyle = OUTLINE;
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      if (chicken.isBlinking && chicken.scaredTimer <= 0) {
+        ctx.beginPath();
+        ctx.moveTo(e.x - e.r * 0.6, e.y);
+        ctx.lineTo(e.x + e.r * 0.6, e.y);
+        ctx.strokeStyle = OUTLINE;
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+      } else {
+        ctx.beginPath();
+        ctx.arc(e.px, e.py, e.r * 0.44, 0, Math.PI * 2);
+        ctx.fillStyle = OUTLINE;
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(e.px - 1.2, e.py - 1.4, e.r * 0.17, 0, Math.PI * 2);
+        ctx.fillStyle = '#ffffff';
+        ctx.fill();
+      }
+    });
+    const flapAngle = chicken.flapTimer > 0
+      ? Math.sin(chicken.flapTimer * 0.9) * 0.75
+      : Math.sin(time * 1.3) * 0.12;
+    ctx.save();
+    ctx.translate(-3, 2);
+    ctx.rotate(flapAngle);
+    ctx.beginPath();
+    ctx.ellipse(-3, 4, 9.5, 6.5, -0.35, 0, Math.PI * 2);
+    ctx.fillStyle = '#ffffff';
+    ctx.fill();
+    ctx.strokeStyle = OUTLINE;
+    ctx.lineWidth = 3.4;
+    ctx.stroke();
+    ctx.restore();
+    ctx.restore();
+  }
+  function render() {
+    ctx.clearRect(0, 0, W, H);
+    ctx.save();
+    ctx.translate(-cameraX, 0);
+    const mults = DIFFICULTIES[difficulty].multipliers;
+    const totalLanes = mults.length;
+    const roadTotalWidth = totalLanes * LANE_WIDTH;
+    ctx.fillStyle = '#252a37';
+    ctx.fillRect(SIDEWALK_WIDTH, 0, roadTotalWidth, H);
+    drawSidewalk(0, SIDEWALK_WIDTH, false);
+    for (let lane = 1; lane <= totalLanes; lane++) {
+      const laneLeft = SIDEWALK_WIDTH + (lane - 1) * LANE_WIDTH;
+      const laneCenter = getLaneCenterX(lane);
+      if (lane % 2 === 0) {
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.015)';
+        ctx.fillRect(laneLeft, 0, LANE_WIDTH, H);
+      }
+      if (lane < totalLanes) {
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+        ctx.lineWidth = 2.5;
+        ctx.setLineDash([16, 16]);
+        ctx.beginPath();
+        ctx.moveTo(laneLeft + LANE_WIDTH, 0);
+        ctx.lineTo(laneLeft + LANE_WIDTH, H);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      let manholeState = 'upcoming';
+      if (lane < currentStep) manholeState = 'passed';
+      else if (lane === currentStep && !chicken.squashed) manholeState = 'active';
+      drawManhole(laneCenter, H * 0.54, mults[lane - 1], manholeState);
+    }
+    drawSidewalk(SIDEWALK_WIDTH + roadTotalWidth, 140, true);
+    dustParticles.forEach(d => {
+      ctx.fillStyle = `rgba(220, 225, 235, ${d.alpha})`;
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
+      ctx.fill();
+    });
+    drawChicken(chicken.x, chicken.y);
+    for (const laneStr in barricades) {
+      const lane = parseInt(laneStr, 10);
+      drawBarricade(getLaneCenterX(lane), H * 0.54, barricades[lane]);
+    }
+    trafficCars.forEach(c => {
+      drawCar(getLaneCenterX(c.lane), c.y, c.style);
+    });
+    if (killerCar) {
+      drawCar(killerCar.x, killerCar.y, killerCar.style);
+    }
+    feathers.forEach(f => {
+      ctx.save();
+      ctx.translate(f.x, f.y);
+      ctx.rotate(f.rot);
+      ctx.globalAlpha = Math.max(0, f.alpha);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, f.size, f.size * 0.45, 0, 0, Math.PI * 2);
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+      ctx.strokeStyle = '#1e2229';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.restore();
+    });
+    ctx.restore();
+  }
+  function loop() {
+    update();
+    render();
+    requestAnimationFrame(loop);
+  }
+  resetField();
+  updateBalanceUI();
+  loop();
 })();
 </script>
 </body>

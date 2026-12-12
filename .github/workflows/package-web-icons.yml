@@ -1,0 +1,43 @@
+name: Package MR Web Icons
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/package-web-icons.yml"
+      - "scripts/package_web_icons.py"
+      - "web/*.png"
+      - "web/assets/**"
+      - "web/es-assets/**"
+      - "web/reels/**"
+      - "web/static/**"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Build ZIP
+        run: python scripts/package_web_icons.py
+      - name: Upload ZIP artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MR-all-game-icons
+          path: web/all-game-icons.zip
+          if-no-files-found: error
+          retention-days: 30
+      - name: Commit ZIP to repository
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add web/all-game-icons.zip
+          if git diff --cached --quiet; then
+            echo "ZIP is already up to date."
+          else
+            git commit -m "Package all MR web icons into one ZIP"
+            git push
+          fi

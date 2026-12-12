@@ -104,19 +104,20 @@ button:disabled{opacity:.58;cursor:wait}
   try{
    await Promise.all(reels.map(async(reel,index)=>{
     const {track,step,startY,endY}=build(reel,lastResults[index],results[index]);
-    const overshootY=endY+step*0.18;
+    // Each reel moves down at a steady speed, then stops a little past
+    // its target. No easing/braking and no bounce-back animation.
+    const stopY=endY+step*0.07;
     const animation=track.animate([
-     {transform:'translate3d(0,'+startY+'px,0)',offset:0,easing:'cubic-bezier(.12,.72,.18,1)'},
-     {transform:'translate3d(0,'+endY+'px,0)',offset:.94,easing:'steps(1,end)'},
-     {transform:'translate3d(0,'+overshootY+'px,0)',offset:.97,easing:'steps(1,end)'},
-     {transform:'translate3d(0,'+endY+'px,0)',offset:1}
+     {transform:'translate3d(0,'+startY+'px,0)'},
+     {transform:'translate3d(0,'+stopY+'px,0)'}
     ],{
-     duration:2350,
-     delay:index*130,
+     duration:2200,
+     delay:index*150,
+     easing:'linear',
      fill:'forwards'
     });
     await animation.finished;
-    track.style.transform='translate3d(0,'+endY+'px,0)';
+    track.style.transform='translate3d(0,'+stopY+'px,0)';
     animation.cancel();
     lastResults[index]=results[index];
    }));

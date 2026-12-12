@@ -3429,7 +3429,6 @@ async def vip_plus_setting(
     )
 
 
-vip_group.add_command(vip_plus_group)
 bot.tree.add_command(vip_group)
 
 

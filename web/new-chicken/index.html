@@ -631,7 +631,7 @@ body {
         <span class="bet-label">BET</span>
         <div class="bet-value-wrap">
           <span id="betCurrencyLabel">MTC</span>
-          <input type="number" id="betInput" value="500.00" min="1" max="1000000" step="0.01" inputmode="decimal" aria-label="BET amount">
+          <input type="number" id="betInput" value="5.00" min="1" max="1000000" step="0.01" inputmode="decimal" aria-label="BET amount">
         </div>
         <div class="bet-adjust-buttons">
           <button class="bet-adjust-btn" id="halfBtn" type="button">1/2</button>
@@ -720,7 +720,17 @@ body {
 
   // Game State
   let balance = 1000.00;
-  let currentBet = 5.00;
+  const BET_STORAGE_KEY = 'mbot-new-chicken-bet-v1';
+  function loadSavedBet() {
+    try {
+      const saved = Number(localStorage.getItem(BET_STORAGE_KEY));
+      return Number.isFinite(saved) && saved >= 1 ? Math.min(1000000, Math.round(saved * 100) / 100) : 5.00;
+    } catch (_) {
+      return 5.00;
+    }
+  }
+  let currentBet = loadSavedBet();
+  betInput.value = currentBet.toFixed(2);
   let difficulty = 'easy';
   let gameState = 'IDLE'; // IDLE, PLAYING, JUMPING, CRASHED, WON
   let currentStep = 0; // 0 = sidewalk, 1..N = road lanes
@@ -830,6 +840,7 @@ body {
     const safeValue = Math.max(1, Math.min(1000000, Math.round(Number(value) * 100) / 100));
     betInput.value = safeValue.toFixed(2);
     currentBet = safeValue;
+    try { localStorage.setItem(BET_STORAGE_KEY, String(safeValue)); } catch (_) {}
   }
   halfBtn.addEventListener('click', () => {
     if (gameState !== 'IDLE' && gameState !== 'CRASHED' && gameState !== 'WON') return;
@@ -844,8 +855,7 @@ body {
   quickBtns.forEach(btn => {
     btn.addEventListener('click', () => {
       const val = parseFloat(btn.dataset.val);
-      betInput.value = val.toFixed(2);
-      currentBet = val;
+      setBetAmount(val);
     });
   });
   betInput.addEventListener('change', () => {
@@ -917,7 +927,7 @@ body {
     let v = parseFloat(betInput.value);
     if (isNaN(v) || v <= 0) v = 1.00;
     if (v > 1000000) v = 1000000;
-    currentBet = v;
+    setBetAmount(v);
     resetField();
     gameState = 'PLAYING';
     setControlsDisabled(true);

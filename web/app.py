@@ -121,7 +121,6 @@ MAINTENANCE_SETTING_KEY = "web_game_maintenance_config"
 GAME_MAINTENANCE = {
     "plinko": {"label": "プリンコ", "message": "プリンコはメンテナンス中です。"},
     "roulette": {"label": "ルーレット", "message": "ルーレットはメンテナンス中です。"},
-    "videoslot": {"label": "ビデオスロット", "message": "ビデオスロットはメンテナンス中です。"},
     "poker": {"label": "ポーカー", "message": "ポーカーはメンテナンス中です。"},
     "blackjack": {"label": "ブラックジャック", "message": "ブラックジャックはメンテナンス中です。"},
     "highlow": {"label": "ハイ＆ロー", "message": "ハイ＆ローはメンテナンス中です。"},
@@ -134,7 +133,6 @@ GAME_MAINTENANCE = {
 GAME_PAGE_PATHS = {
     "/plinko": "plinko", "/plinko.html": "plinko",
     "/roulette": "roulette", "/roulette.html": "roulette",
-    "/videoslot": "videoslot", "/videoslot.html": "videoslot",
     "/poker": "poker", "/poker.html": "poker",
     "/blackjack": "blackjack", "/blackjack.html": "blackjack",
     "/blackjack_3d_table.html": "blackjack", "/blackjack_tables.html": "blackjack",
@@ -147,7 +145,7 @@ GAME_PAGE_PATHS = {
 }
 GAME_API_PREFIXES = {
     "/api/plinko/": "plinko", "/api/roulette/": "roulette",
-    "/api/videoslot/": "videoslot", "/api/poker/": "poker",
+    "/api/poker/": "poker",
     "/api/blackjack/": "blackjack", "/api/bj/": "blackjack",
     "/api/highlow/": "highlow", "/api/coinflip/": "coinflip",
     "/api/th/": "treasurehunt", "/api/treasurehunt/": "treasurehunt",
@@ -389,11 +387,6 @@ def global_header_css():
 def home():
     return send_from_directory(BASE_DIR, "index.html")
 
-
-@app.get("/videoslot")
-@app.get("/videoslot.html")
-def videoslot_page():
-    return send_from_directory(BASE_DIR, "videoslot.html")
 
 
 @app.get("/blackjack/3d")

@@ -43,6 +43,68 @@ footer{display:flex;justify-content:space-between;gap:8px;color:var(--muted);fon
 @keyframes pulse{to{box-shadow:0 8px 30px #34d399b8}}
 @media(max-width:760px){body{min-height:100dvh}.app{height:calc(100dvh - 88px - env(safe-area-inset-bottom));min-height:0;padding:6px 10px 4px;gap:6px;grid-template-rows:auto minmax(130px,.8fr)}.layout{grid-template-columns:1fr;grid-template-rows:minmax(130px,.8fr) auto;gap:6px;min-height:0}.stage,canvas{min-height:130px}.hud{padding:8px 10px}.readout{top:46%}.controls{padding:8px 10px;gap:7px}.field{gap:3px}.input-row{padding:3px 5px}.action{min-height:43px}.est{padding:6px 9px}footer{display:none}}
 @media(max-height:680px) and (min-width:761px){.app{gap:5px}.controls{padding:8px;gap:6px}.stage,canvas{min-height:240px}}
+
+/* Responsive full-width crash layout */
+@media (max-width: 900px) {
+  html, body {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: hidden;
+  }
+  body {
+    display: block;
+    min-height: 100dvh;
+    padding: 0 0 76px !important;
+  }
+  .app {
+    display: grid;
+    width: 100%;
+    max-width: none;
+    min-height: calc(100dvh - 76px);
+    height: auto;
+    margin: 0;
+    padding: max(8px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) 10px max(10px, env(safe-area-inset-left));
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 8px;
+  }
+  .history {
+    width: 100%;
+    min-width: 0;
+  }
+  .layout {
+    display: grid;
+    width: 100%;
+    min-width: 0;
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-template-rows: minmax(230px, 36dvh) auto !important;
+    gap: 8px;
+    align-content: start;
+  }
+  .stage {
+    width: 100%;
+    min-width: 0;
+    min-height: 230px;
+  }
+  canvas {
+    width: 100%;
+    height: 100%;
+    min-height: 230px;
+  }
+  .controls {
+    width: 100%;
+    min-width: 0;
+    min-height: 0;
+    padding: 12px;
+    gap: 10px;
+  }
+  .action { min-height: 52px; }
+}
+@media (min-width: 901px) {
+  .app { width: min(1200px, 100%); margin-inline: auto; }
+  .layout { grid-template-columns: minmax(0, 1.45fr) minmax(300px, .9fr); }
+}
+
 </style>
 <link rel="stylesheet" href="/global-header.css?v=7"><script defer src="/global-header.js?v=7"></script>
 </head>

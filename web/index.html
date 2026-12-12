@@ -350,6 +350,48 @@
       const root = document.documentElement;
       const button = document.getElementById('themeToggle');
       let language = 'en', csrfToken = '';
+      // Reward-code redemption: delegated early so the button remains functional
+      // even if other More-panel handlers are initialized later.
+      document.addEventListener('click', async (event) => {
+        const redeemButton = event.target.closest('#moreRedeemButton');
+        if (!redeemButton) return;
+        event.preventDefault();
+        event.stopPropagation();
+        const input = document.getElementById('moreRedeemInput');
+        const status = document.getElementById('moreRedeemStatus');
+        if (!input || !status) return;
+        const code = (input.value || '').trim();
+        if (!code) { status.textContent = 'コードを入力してね。'; return; }
+        redeemButton.disabled = true;
+        status.textContent = 'ログイン情報を確認中…';
+        try {
+          const meResponse = await fetch('/api/me', {credentials:'same-origin', cache:'no-store'});
+          const me = await meResponse.json();
+          const token = me.csrf_token || csrfToken;
+          if (!me.authenticated || !token) {
+            status.textContent = 'ログイン情報を確認できないよ。再ログインしてね。';
+            return;
+          }
+          csrfToken = token;
+          status.textContent = 'コードを確認中…';
+          const response = await fetch('/api/redeem-code', {
+            method:'POST', credentials:'same-origin',
+            headers:{'Content-Type':'application/json','X-CSRF-Token':token},
+            body:JSON.stringify({code})
+          });
+          const data = await response.json().catch(() => ({}));
+          status.textContent = data.message || (response.ok ? '引き換えが完了したよ。' : '引き換えに失敗したよ。');
+          if (response.ok && data.ok) {
+            input.value = '';
+            window.dispatchEvent(new CustomEvent('mbot:balance-updated'));
+          }
+        } catch (error) {
+          status.textContent = '通信エラーが発生したよ。もう一度試してね。';
+          console.error('[REDEEM CODE]', error);
+        } finally {
+          redeemButton.disabled = false;
+        }
+      }, true);
       let selectedTheme = localStorage.getItem('mbot-theme') || 'dark';
       let selectedCurrency = localStorage.getItem('mbot-default-currency') || 'OWO';
       if (localStorage.getItem('mbot-currency-default-version') !== 'owo-default-v1') { localStorage.setItem('mbot-default-currency', 'OWO'); localStorage.setItem('mbot-currency-default-version', 'owo-default-v1'); selectedCurrency = 'OWO'; }
@@ -617,7 +659,6 @@
       const msg={purchase:'購入機能',new:'新着',holdwin:'ホールド＆ウィン',jackpot:'ジャックポット',crash:'クラッシュ',megaways:'メガウェイズ'}[key]+'の一覧は現在準備中です。';show('info',b.innerText.trim());document.getElementById('moreInfoText').textContent=msg;
     }));
     document.getElementById('openBonus').addEventListener('click',()=>{show('info','ボーナス');document.getElementById('moreInfoText').hidden=true;document.getElementById('moreRedeemPanel').style.display='block';document.getElementById('moreRedeemInput').focus();});
-    document.getElementById('moreRedeemButton').addEventListener('click',async()=>{const input=document.getElementById('moreRedeemInput');const status=document.getElementById('moreRedeemStatus');const code=input.value.trim();if(!code){status.textContent='コードを入力してね。';return;}if(!csrfToken){status.textContent='ログイン情報を確認できないよ。ページを再読み込みしてね。';return;}const button=document.getElementById('moreRedeemButton');button.disabled=true;status.textContent='引き換え中…';try{const response=await fetch('/api/redeem-code',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':csrfToken},body:JSON.stringify({code})});const data=await response.json();status.textContent=data.message||(response.ok?'引き換えが完了したよ。':'引き換えに失敗したよ。');if(response.ok){input.value='';if(typeof loadAccount==='function')await loadAccount();}}catch(error){status.textContent='通信に失敗したよ。もう一度試してね。';}finally{button.disabled=false;}});
     document.getElementById('openVip').addEventListener('click',()=>{show('info','VIPプログラム');document.getElementById('moreInfoText').textContent='VIPプログラムは現在準備中です。';});
     document.getElementById('openLanguage').addEventListener('click',()=>{close();document.getElementById('mbotSettings')?.click();});
     document.getElementById('openSupport').addEventListener('click',()=>{show('info','サポート');document.getElementById('moreInfoText').textContent='サポート窓口の案内は現在準備中です。';});

@@ -68,7 +68,7 @@ let balance=0,bet=100,round=false,steps=0,mult=1,roundId=null,busy=false,currenc
 const $=id=>document.getElementById(id);
 async function api(path,data){const r=await fetch(path,{method:data?'POST':'GET',headers:data?{'Content-Type':'application/json'}:{},body:data?JSON.stringify(data):undefined});const j=await r.json();if(!r.ok)throw Error(j.message||j.error||'通信エラー');return j}
 function saveRound(){
- if(round){sessionStorage.setItem('mbotChickenRound',JSON.stringify({round:true,steps,mult,bet,roundId}));}
+ if(round){sessionStorage.setItem('mbotChickenRound',JSON.stringify({round:true,steps,mult,bet,roundId,currency}));}
  else{sessionStorage.removeItem('mbotChickenRound');}
 }
 function restoreRound(){
@@ -77,7 +77,7 @@ function restoreRound(){
   if(!saved||saved.round!==true)return false;
   round=true;steps=Math.max(0,Math.min(7,Number(saved.steps)||0));mult=Math.max(1,Number(saved.mult)||1);
   bet=Math.max(1,Number(saved.bet)||100);roundId=saved.roundId??null;currency=saved.currency==='OWO'?'OWO':'MTC';
-  $('bet').value=bet;spawnCars();$('message').textContent='進行中のゲームを復元したよ！続きから遊べるよ';
+  $('bet').value=bet;document.querySelectorAll('[data-currency]').forEach(b=>b.classList.toggle('active',b.dataset.currency===currency));spawnCars();$('message').textContent='進行中のゲームを復元したよ！続きから遊べるよ';
   paint();return true;
  }catch(e){sessionStorage.removeItem('mbotChickenRound');return false;}
 }
@@ -114,7 +114,9 @@ function showCollisionCar(stepIndex){
 }
 async function refresh(){
  try{
-  const s=await api('/api/chicken/state');balance=s.balance;
+  let s=await api('/api/chicken/state?currency='+encodeURIComponent(currency));
+  if(s.active && s.active.currency!==currency){currency=s.active.currency;document.querySelectorAll('[data-currency]').forEach(b=>b.classList.toggle('active',b.dataset.currency===currency));s=await api('/api/chicken/state?currency='+encodeURIComponent(currency));}
+  balance=s.balance;
   if(s.active){
    round=true;roundId=s.active.round_id;steps=Number(s.active.steps)||0;
    bet=Number(s.active.bet)||100;mult=Number(s.active.multiplier)||1;

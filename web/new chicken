@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>CHICKEN ROAD 2.0</title>
 <style>
-￼ {
+* {
 box-sizing: border-box;
 margin: 0;
 padding: 0;
@@ -375,7 +375,7 @@ cursor: not-allowed;
 <span class="ver">2.0</span>
 </div>
 <div class="header-right">
-<div class="balance-pill">$ <span id="balanceDisplay">1,000.00</span></div>
+<div class="balance-pill">PRACTICE <span id="balanceDisplay">1,000.00</span> PTS</div>
 <button class="menu-btn" id="resetBalanceBtn" title="残高リセット">↻</button>
 </div>
 </div>
@@ -386,15 +386,15 @@ cursor: not-allowed;
 <span>Online: <strong id="onlineCount" style="color:#fff;">14,820</strong></span>
 </div>
 <div class="live-win-item" id="liveTicker">
-<span>🐔 User842</span>
-<span class="live-win-amount">+$124.50</span>
+<span>🐔 FREE PLAY</span>
+<span class="live-win-amount">PRACTICE MODE</span>
 </div>
 </div>
 <!-- Canvas Game Area -->
 <div class="game-wrapper" id="gameWrapper">
 <canvas id="gameCanvas"></canvas>
 <div class="win-banner" id="winBanner">
-<div class="title">YOU WIN!</div>
+<div class="title">RUN COMPLETE</div>
 <div class="amount" id="winAmountText">+$0.00</div>
 </div>
 </div>
@@ -404,17 +404,17 @@ cursor: not-allowed;
 <div class="bet-input-box">
 <button class="bet-btn-small" id="minBtn">MIN</button>
 <div class="bet-value-wrap">
-<span>$</span>
+<span>PTS</span>
 <input type="number" id="betInput" value="5.00" min="1" max="500" step="1">
 </div>
 <button class="bet-btn-small" id="maxBtn">MAX</button>
 </div>
 </div>
 <div class="quick-bets">
-<button class="quick-btn" data-val="2">2 $</button>
-<button class="quick-btn" data-val="5">5 $</button>
-<button class="quick-btn" data-val="10">10 $</button>
-<button class="quick-btn" data-val="20">20 $</button>
+<button class="quick-btn" data-val="2">2 PTS</button>
+<button class="quick-btn" data-val="5">5 PTS</button>
+<button class="quick-btn" data-val="10">10 PTS</button>
+<button class="quick-btn" data-val="20">20 PTS</button>
 </div>
 <div class="diff-row" id="diffRow">
 <button class="diff-btn active" data-diff="easy">Easy</button>
@@ -516,15 +516,9 @@ function getLaneCenterX(stepIndex) {
 if (stepIndex === 0) return SIDEWALK_WIDTH * 0.52;
 return SIDEWALK_WIDTH + (stepIndex - 0.5) * LANE_WIDTH;
 }
-// Live Ticker Simulation
-const sampleNames = ['Alex99', 'Kenta_JP', 'Lucky777', 'Mina_W', 'CryptoFox', 'Sora2026', 'GoldEgg', 'Taro_X'];
-setInterval(() => {
-const currentOnline = 14500 + Math.floor(Math.random() * 650);
-onlineCountEl.textContent = currentOnline.toLocaleString();
-const name = sampleNames[Math.floor(Math.random() * sampleNames.length)];
-const winVal = (Math.random() * 180 + 4.5).toFixed(2);
-liveTickerEl.innerHTML = ⁠<span>🐔 ${name}</span><span class="live-win-amount">+$${winVal}</span>⁠;
-}, 3200);
+// Practice mode: no real balance or external wallet is read or changed.
+onlineCountEl.textContent = 'FREE';
+liveTickerEl.innerHTML = '<span>🐔 FREE PLAY</span><span class="live-win-amount">NO REWARDS</span>';
 // Controls
 function updateBalanceUI() {
 balanceDisplay.textContent = balance.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -538,7 +532,7 @@ diffBtns.forEach(b => b.disabled = disabled);
 }
 function renderActionButtons() {
 if (gameState === 'IDLE' || gameState === 'CRASHED' || gameState === 'WON') {
-actionRow.innerHTML = ⁠<button class="btn-play" id="playBtn">PLAY</button>⁠;
+actionRow.innerHTML = `<button class="btn-play" id="playBtn">PLAY</button>`;
 document.getElementById('playBtn').addEventListener('click', startGame);
 } else {
 const mults = DIFFICULTIES[difficulty].multipliers;
@@ -546,7 +540,7 @@ const curMult = currentStep > 0 ? mults[currentStep - 1] : 1.00;
 const winVal = (currentBet * curMult).toFixed(2);
 const canCashout = currentStep > 0 && gameState === 'PLAYING';
 const canGo = gameState === 'PLAYING';
-actionRow.innerHTML = ⁠<button class="btn-cashout" id="cashoutBtn" ${canCashout ? '' : 'disabled'}> <span>CASH OUT</span> <span class="sub">$${winVal}</span> </button> <button class="btn-go" id="goBtn" ${canGo ? '' : 'disabled'}>GO</button>⁠;
+actionRow.innerHTML = `<button class="btn-cashout" id="cashoutBtn" ${canCashout ? '' : 'disabled'}> <span>FINISH RUN</span> <span class="sub">SCORE ${winVal} PTS</span> </button> <button class="btn-go" id="goBtn" ${canGo ? '' : 'disabled'}>GO</button>`;
 if (canCashout) {
 document.getElementById('cashoutBtn').addEventListener('click', cashOut);
 }
@@ -640,13 +634,8 @@ style
 function startGame() {
 let v = parseFloat(betInput.value);
 if (isNaN(v) || v <= 0) v = 1.00;
-if (v > balance) {
-alert('残高が不足しています');
-return;
-}
+if (v > 500) v = 500;
 currentBet = v;
-balance -= currentBet;
-updateBalanceUI();
 resetField();
 gameState = 'PLAYING';
 setControlsDisabled(true);
@@ -738,11 +727,9 @@ function cashOut() {
 if (currentStep <= 0) return;
 const mults = DIFFICULTIES[difficulty].multipliers;
 const mult = mults[currentStep - 1];
-const payout = currentBet * mult;
-balance += payout;
-updateBalanceUI();
+const runScore = currentBet * mult;
 gameState = 'WON';
-winAmountText.textContent = ⁠+$${payout.toFixed(2)}⁠;
+winAmountText.textContent = `SCORE ${runScore.toFixed(2)} PTS`;
 winBanner.classList.add('show');
 setControlsDisabled(false);
 renderActionButtons();
@@ -923,7 +910,7 @@ ctx.fillStyle = state === 'passed' ? '#ffeaa7' : '#ffffff';
 ctx.font = '900 13px "Segoe UI", Arial, sans-serif';
 ctx.textAlign = 'center';
 ctx.textBaseline = 'middle';
-ctx.fillText(⁠${mult.toFixed(2)}x⁠, cx, cy);
+ctx.fillText(`${mult.toFixed(2)}x`, cx, cy);
 }
 }
 function drawBarricade(cx, cy, progress) {
@@ -1227,7 +1214,7 @@ drawManhole(laneCenter, H * 0.54, mults[lane - 1], manholeState);
 }
 drawSidewalk(SIDEWALK_WIDTH + roadTotalWidth, 140, true);
 dustParticles.forEach(d => {
-ctx.fillStyle = ⁠rgba(220, 225, 235, ${d.alpha})⁠;
+ctx.fillStyle = `rgba(220, 225, 235, ${d.alpha})`;
 ctx.beginPath();
 ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
 ctx.fill();

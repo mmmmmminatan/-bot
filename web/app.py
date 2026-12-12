@@ -2534,11 +2534,20 @@ def api_chicken_start():
                 if cursor.fetchone(): connection.rollback(); return jsonify({"error":"active_round","message":"進行中のゲームを先に終了してね。"}),409
                 balance=excavation_read_balance(cursor,str(user_id),currency,lock=True)
                 if balance<bet: connection.rollback(); return jsonify({"error":"insufficient_balance","message":"残高が足りないよ。"}),400
-                excavation_write_balance(cursor,str(user_id),currency,balance-bet)
+                new_balance=balance-bet
+                excavation_write_balance(cursor,str(user_id),currency,new_balance)
+                # Read the ledger back inside the same transaction so the API only
+                # reports a successful start when the shared balance was actually updated.
+                verified_balance=excavation_read_balance(cursor,str(user_id),currency,lock=True)
+                if verified_balance != new_balance:
+                    connection.rollback()
+                    app.logger.error("Chicken bet debit mismatch user=%s currency=%s expected=%s actual=%s",
+                                     user_id,currency,new_balance,verified_balance)
+                    return jsonify({"error":"bet_debit_failed","message":"BETの引き落としを確認できなかったよ。残高は変更していないよ。"}),503
                 cursor.execute("INSERT INTO web_chicken_rounds(user_id,currency,bet) VALUES(%s,%s,%s) RETURNING round_id",(str(user_id),currency,bet))
                 rid=int(cursor.fetchone()[0])
             connection.commit()
-        return jsonify({"ok":True,"round_id":rid,"balance":balance-bet,"currency":currency})
+        return jsonify({"ok":True,"round_id":rid,"balance":verified_balance,"currency":currency,"bet":bet})
     except Exception:
         app.logger.exception("Chicken start failed"); return jsonify({"error":"start_failed"}),503
 

@@ -18,6 +18,12 @@
 @media (max-width:899px) and (orientation:portrait){
  .game-layout{display:block}
 }
+
+/* Unified Mbot Royal victory panel */
+.roulette-stage .win-banner{background:linear-gradient(180deg,#c9cbd0 0%,#777a80 48%,#34363b 100%);border:2px solid #fff;border-radius:16px;padding:24px 24px 17px;box-shadow:0 12px 32px #0009,inset 0 1px 0 #ffffff70}
+.roulette-stage .win-banner span{position:absolute;left:50%;top:0;transform:translate(-50%,-58%);white-space:nowrap;padding:0 12px;background:linear-gradient(180deg,#c9cbd0,#b2b4b9);color:#fff;font-size:clamp(17px,5vw,22px);font-weight:1000;text-shadow:0 2px 5px #0008}
+.roulette-stage .win-banner strong{margin-top:4px;background:linear-gradient(180deg,#fff4a6 0%,#ffe45b 45%,#ffb900 100%);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;text-shadow:none;filter:drop-shadow(0 2px 2px #0006)}
+
 </style><link rel="stylesheet" href="/global-header.css?v=2"><script defer src="/global-header.js?v=2"></script></head><body><div class="wrap">
 <header><a class="back" href="/">← MBOT WEB</a><div style="display:flex;align-items:center;gap:10px"><select id="languageSelect" aria-label="Language"><option value="en">English</option><option value="ja">日本語</option></select><span class="muted">ARCADE GAME</span></div></header><h1 id="pageTitle">🎡 Roulette</h1><div class="sub" id="pageSub">Choose your chips, place your bets, and spin.</div>
 <div class="game-layout"><div class="wheel-column"><section class="panel"><div class="top"><div><div class="muted">通貨選択</div><div id="currencyPicker" style="display:flex;gap:6px;margin:5px 0 8px"><button type="button" data-currency="OWO" class="currency-choice">OWO</button></div><div class="muted">YOUR BALANCE</div><div class="balance" id="balance">読み込み中…</div></div><div class="muted">SINGLE ZERO · 0–36</div></div>

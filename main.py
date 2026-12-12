@@ -9396,6 +9396,179 @@ def record_web_game_activity(cursor, user, game, currency, bet, win_amount, net_
     cursor.execute("INSERT INTO web_game_activity (user_id,display_name,game_name,currency,bet,win_amount,net_result) VALUES (%s,%s,%s,%s,%s,%s,%s)", (str(user.get('id') or ''),str(user.get('display_name') or user.get('username') or 'Player')[:80],game,currency,max(0,int(bet)),max(0,int(win_amount)),int(net_result)))
     cursor.execute("NOTIFY mbot_win_feed, 'new'")
 
+
+# ==================================================
+# CRASH GAME — routes registered on Railway's live Flask app (main.py)
+# ==================================================
+def crash_ensure_table(cursor):
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS web_crash_rounds (
+            round_id BIGSERIAL PRIMARY KEY,
+            user_id TEXT NOT NULL,
+            currency TEXT NOT NULL,
+            bet BIGINT NOT NULL,
+            crash_multiplier NUMERIC(10,2) NOT NULL,
+            crash_after_seconds NUMERIC(12,5) NOT NULL,
+            started_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            finished BOOLEAN NOT NULL DEFAULT FALSE,
+            cashed_out BOOLEAN NOT NULL DEFAULT FALSE,
+            payout BIGINT NOT NULL DEFAULT 0
+        )
+    """)
+    cursor.execute("CREATE INDEX IF NOT EXISTS web_crash_active_idx ON web_crash_rounds(user_id) WHERE finished=FALSE")
+
+def crash_currency(data):
+    currency = data.get("currency", "OWO")
+    return currency if currency in ("MTC", "OWO") else None
+
+def crash_multiplier_at(elapsed):
+    elapsed = max(0.0, float(elapsed))
+    return math.exp(min(12.0, .085 * elapsed + .0042 * (elapsed ** 1.65)))
+
+def crash_seconds_for_multiplier(multiplier):
+    lo, hi = 0.0, 180.0
+    for _ in range(48):
+        mid = (lo + hi) / 2
+        if crash_multiplier_at(mid) < multiplier:
+            lo = mid
+        else:
+            hi = mid
+    return hi
+
+@app.get("/api/crash/state")
+def api_crash_state():
+    user = session.get("user")
+    if not user:
+        return jsonify({"error": "login_required"}), 401
+    currency = crash_currency(request.args)
+    if not currency:
+        return jsonify({"error": "invalid_currency"}), 400
+    try:
+        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+            with connection.cursor() as cursor:
+                crash_ensure_table(cursor)
+                cursor.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (str(user["id"]),))
+                balance = excavation_read_balance(cursor, str(user["id"]), currency)
+                cursor.execute("""
+                    SELECT round_id, bet, currency, crash_after_seconds,
+                           EXTRACT(EPOCH FROM (NOW()-started_at)), cashed_out, payout
+                    FROM web_crash_rounds
+                    WHERE user_id=%s AND finished=FALSE
+                    ORDER BY round_id DESC LIMIT 1 FOR UPDATE
+                """, (str(user["id"]),))
+                row = cursor.fetchone()
+                active = None
+                if row:
+                    rid, bet, round_currency, crash_after, elapsed, cashed, payout = row
+                    elapsed = float(elapsed or 0)
+                    crash_after = float(crash_after)
+                    if elapsed >= crash_after:
+                        cursor.execute("UPDATE web_crash_rounds SET finished=TRUE WHERE round_id=%s", (rid,))
+                        if not cashed:
+                            record_web_game_activity(cursor, user, "CRASH", round_currency, bet, 0, -bet)
+                    else:
+                        active = {
+                            "round_id": int(rid), "bet": int(bet), "currency": round_currency,
+                            "elapsed": elapsed, "multiplier": round(float(crash_multiplier_at(elapsed)), 2),
+                            "cashed_out": bool(cashed), "payout": int(payout or 0)
+                        }
+            connection.commit()
+        return jsonify({"ok": True, "balance": balance, "currency": currency, "active": active})
+    except Exception:
+        app.logger.exception("Crash state failed")
+        return jsonify({"error": "state_unavailable"}), 503
+
+@app.post("/api/crash/start")
+def api_crash_start():
+    user = session.get("user")
+    if not user:
+        return jsonify({"error": "login_required"}), 401
+    data = request.get_json(silent=True) or {}
+    currency = crash_currency(data)
+    if not currency:
+        return jsonify({"error": "invalid_currency"}), 400
+    try:
+        bet = int(data.get("bet"))
+    except (TypeError, ValueError):
+        return jsonify({"error": "invalid_bet"}), 400
+    if bet < 10 or bet > 1000000:
+        return jsonify({"error": "invalid_bet", "message": "BETは10〜1,000,000で指定してね。"}), 400
+    try:
+        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+            with connection.cursor() as cursor:
+                crash_ensure_table(cursor)
+                cursor.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (str(user["id"]),))
+                cursor.execute("SELECT round_id FROM web_crash_rounds WHERE user_id=%s AND finished=FALSE LIMIT 1 FOR UPDATE", (str(user["id"]),))
+                if cursor.fetchone():
+                    connection.rollback()
+                    return jsonify({"error": "active_round", "message": "進行中のラウンドがあるよ。"}), 409
+                balance = excavation_read_balance(cursor, str(user["id"]), currency, lock=True)
+                if balance < bet:
+                    connection.rollback()
+                    return jsonify({"error": "insufficient_balance", "balance": balance,
+                                    "message": "選択中のスコア残高が足りないよ。"}), 400
+                excavation_write_balance(cursor, str(user["id"]), currency, balance - bet)
+                crash_mult = 1.00 if secrets.randbelow(1000) < 30 else min(
+                    120.0, max(1.01, .97 / max(.0001, 1 - secrets.randbelow(999900) / 1000000)))
+                crash_mult = math.floor(crash_mult * 100) / 100
+                crash_after = crash_seconds_for_multiplier(crash_mult)
+                cursor.execute("""
+                    INSERT INTO web_crash_rounds
+                    (user_id,currency,bet,crash_multiplier,crash_after_seconds)
+                    VALUES(%s,%s,%s,%s,%s) RETURNING round_id
+                """, (str(user["id"]), currency, bet, crash_mult, crash_after))
+                round_id = int(cursor.fetchone()[0])
+            connection.commit()
+        return jsonify({"ok": True, "round_id": round_id, "balance": balance - bet,
+                        "bet": bet, "currency": currency})
+    except Exception:
+        app.logger.exception("Crash start failed")
+        return jsonify({"error": "start_failed"}), 503
+
+@app.post("/api/crash/cashout")
+def api_crash_cashout():
+    user = session.get("user")
+    if not user:
+        return jsonify({"error": "login_required"}), 401
+    try:
+        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+            with connection.cursor() as cursor:
+                crash_ensure_table(cursor)
+                cursor.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (str(user["id"]),))
+                cursor.execute("""
+                    SELECT round_id, bet, currency, crash_after_seconds,
+                           EXTRACT(EPOCH FROM (NOW()-started_at))
+                    FROM web_crash_rounds
+                    WHERE user_id=%s AND finished=FALSE
+                    ORDER BY round_id DESC LIMIT 1 FOR UPDATE
+                """, (str(user["id"]),))
+                row = cursor.fetchone()
+                if not row:
+                    connection.rollback()
+                    return jsonify({"error": "no_round", "message": "利確できるラウンドがないよ。"}), 409
+                rid, bet, currency, crash_after, elapsed = row
+                if float(elapsed or 0) >= float(crash_after):
+                    cursor.execute("UPDATE web_crash_rounds SET finished=TRUE WHERE round_id=%s", (rid,))
+                    record_web_game_activity(cursor, user, "CRASH", currency, bet, 0, -bet)
+                    connection.commit()
+                    balance = excavation_read_balance(cursor, str(user["id"]), currency)
+                    return jsonify({"error": "crashed", "balance": balance}), 409
+                multiplier = round(crash_multiplier_at(float(elapsed or 0)), 2)
+                payout = int(int(bet) * multiplier)
+                balance = excavation_read_balance(cursor, str(user["id"]), currency, lock=True)
+                excavation_write_balance(cursor, str(user["id"]), currency, balance + payout)
+                cursor.execute("""
+                    UPDATE web_crash_rounds SET finished=TRUE, cashed_out=TRUE, payout=%s
+                    WHERE round_id=%s
+                """, (payout, rid))
+                record_web_game_activity(cursor, user, "CRASH", currency, bet, payout, payout - int(bet))
+            connection.commit()
+        return jsonify({"ok": True, "balance": balance + payout, "payout": payout,
+                        "multiplier": multiplier, "currency": currency})
+    except Exception:
+        app.logger.exception("Crash cashout failed")
+        return jsonify({"error": "cashout_failed"}), 503
+
 @app.get("/chicken")
 @app.get("/chicken.html")
 def chicken_page():

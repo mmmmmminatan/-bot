@@ -6200,6 +6200,37 @@ DISCORD_REDIRECT_URI = os.environ.get("DISCORD_REDIRECT_URI", "")
 BALANCE_DATA_KEY = os.environ.get("BALANCE_DATA_KEY", "balances.json")
 
 WEB_DIR = Path(__file__).resolve().parent / "web"
+
+def extract_web_archives():
+    """Restore bundled web assets before Flask starts serving requests."""
+    from zipfile import ZipFile
+    import shutil
+
+    WEB_DIR.mkdir(parents=True, exist_ok=True)
+    for archive_name in ("all-game-icons.zip", "games.zip", "sounds.zip"):
+        archive_path = WEB_DIR / archive_name
+        if not archive_path.is_file():
+            continue
+        with ZipFile(archive_path) as archive:
+            base = WEB_DIR.resolve()
+            for member in archive.infolist():
+                target = (WEB_DIR / member.filename).resolve()
+                if target != base and base not in target.parents:
+                    raise RuntimeError(f"Unsafe path in {archive_name}: {member.filename}")
+            archive.extractall(WEB_DIR)
+
+    # Legacy repository-wide image bundle stores paths relative to repo root.
+    root_image_archive = WEB_DIR.parent / "images.zip"
+    if root_image_archive.is_file():
+        with ZipFile(root_image_archive) as archive:
+            base = WEB_DIR.parent.resolve()
+            for member in archive.infolist():
+                target = (WEB_DIR.parent / member.filename).resolve()
+                if target != base and base not in target.parents:
+                    raise RuntimeError(f"Unsafe path in images.zip: {member.filename}")
+            archive.extractall(WEB_DIR.parent)
+
+extract_web_archives()
 WEB_OWNER_DISCORD_ID = str(OWNER_USER_ID)
 
 

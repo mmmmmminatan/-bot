@@ -3391,45 +3391,9 @@ class AllCashView(discord.ui.View):
         await interaction.response.edit_message(embed=self.make_embed(), view=self)
 
 
-# /vip plus setting — VIP+ロールと特典率の設定（Botオーナー専用）
-vip_group = app_commands.Group(name="vip", description="VIP特典管理")
-vip_plus_group = app_commands.Group(name="plus", description="VIP+特典管理", parent=vip_group)
+# VIP+コマンド定義は下の1か所に集約
 
 
-@vip_plus_group.command(name="setting", description="VIP+ロール・配当ボーナス・キャッシュバック率を設定")
-@app_commands.describe(
-    role="特典を適用するVIP+ロール",
-    payout_bonus_percent="配当ボーナス（0〜1000％）",
-    cashback_percent="負けたときのキャッシュバック（0〜100％）",
-)
-async def vip_plus_setting(
-    interaction: discord.Interaction,
-    role: discord.Role,
-    payout_bonus_percent: app_commands.Range[int, 0, 1000],
-    cashback_percent: app_commands.Range[int, 0, 100],
-):
-    if not await require_owner(interaction):
-        return
-    try:
-        save_json(VIP_PLUS_SETTINGS_KEY, {
-            "role_id": str(role.id),
-            "role_name": role.name,
-            "payout_bonus_percent": int(payout_bonus_percent),
-            "cashback_percent": int(cashback_percent),
-        })
-    except Exception:
-        await interaction.response.send_message("❌ VIP+設定をNeonに保存できなかったよ。", ephemeral=True)
-        return
-    await interaction.response.send_message(
-        f"✅ **VIP+設定を保存したよ！**\n"
-        f"ロール：{role.mention}\n"
-        f"配当ボーナス：+{int(payout_bonus_percent)}％\n"
-        f"負け時キャッシュバック：{int(cashback_percent)}％",
-        ephemeral=True,
-    )
-
-
-bot.tree.add_command(vip_group)
 
 
 # /code use show — Web報酬コードの利用履歴（Botオーナー専用）

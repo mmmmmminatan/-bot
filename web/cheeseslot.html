@@ -75,7 +75,8 @@ button:disabled{opacity:.58;cursor:wait}
  const build=(reel,visible,finalResults=null)=>{
   const track=reel.querySelector('.reel-track');
   const gap=gapOf(reel);
-  const cellWidth=reel.clientWidth;\n  const cellHeight=cellWidth*5/4;
+  const cellWidth=reel.clientWidth;
+  const cellHeight=cellWidth*5/4;
   const sequence=Array.from({length:42},()=>pick());
   sequence.splice(finalResults?34:4,4,...visible);
   if(finalResults)sequence.splice(4,4,...finalResults);

@@ -20,7 +20,7 @@
 }
 </style><link rel="stylesheet" href="/global-header.css?v=2"><script defer src="/global-header.js?v=2"></script></head><body><div class="wrap">
 <header><a class="back" href="/">← MBOT WEB</a><div style="display:flex;align-items:center;gap:10px"><select id="languageSelect" aria-label="Language"><option value="en">English</option><option value="ja">日本語</option></select><span class="muted">ARCADE GAME</span></div></header><h1 id="pageTitle">🎡 Roulette</h1><div class="sub" id="pageSub">Choose your chips, place your bets, and spin.</div>
-<div class="game-layout"><div class="wheel-column"><section class="panel"><div class="top"><div><div class="muted">通貨選択</div><div id="currencyPicker" style="display:flex;gap:6px;margin:5px 0 8px"><button type="button" data-currency="$" class="currency-choice active">MTC SCORE</button><button type="button" data-currency="OWO" class="currency-choice">OWO</button></div><div class="muted">YOUR BALANCE</div><div class="balance" id="balance">読み込み中…</div></div><div class="muted">SINGLE ZERO · 0–36</div></div>
+<div class="game-layout"><div class="wheel-column"><section class="panel"><div class="top"><div><div class="muted">通貨選択</div><div id="currencyPicker" style="display:flex;gap:6px;margin:5px 0 8px"><button type="button" data-currency="OWO" class="currency-choice">OWO</button></div><div class="muted">YOUR BALANCE</div><div class="balance" id="balance">読み込み中…</div></div><div class="muted">SINGLE ZERO · 0–36</div></div>
 <div class="wheel-wrap"><div class="roulette-stage"><canvas id="rouletteCanvas" aria-label="3Dルーレットと物理ボール"></canvas><canvas id="rouletteFallback" aria-label="ルーレット"></canvas><div class="ball-follow-camera"><span class="ball-follow-label">BALL TRACK</span><canvas id="ballFollowCanvas"></canvas></div><div class="win-banner" id="rouletteWinBanner" hidden><span>YOU WON</span><strong id="rouletteWinAmount"></strong></div><div class="camera-controls" aria-label="カメラ視点調整"><input id="cameraHorizontal" class="camera-slider horizontal" type="range" min="-180" max="180" value="0" aria-label="左右のカメラ角度"><input id="cameraVertical" class="camera-slider vertical" type="range" min="45" max="85" value="55" aria-label="上下のカメラ角度"></div><div class="wheel-caption">ROULETTE · CHROME BALL</div></div></div></section></div><div class="bet-column">
 <section class="panel spin-area"><button id="spin">SPIN!</button></section>
 <section class="panel"><div class="muted" id="bettingTitle">BETTING TABLE · Select a chip and tap where you want to bet</div>
@@ -32,7 +32,7 @@
 <script>
 (()=>{
 const $=id=>document.getElementById(id),order=[0,27,2,14,35,23,4,16,33,21,6,18,31,19,8,12,29,25,10,1,13,36,24,3,15,34,22,5,17,32,20,7,11,30,26,9,28],reds=new Set([1,3,5,7,9,12,14,16,18,19,21,23,25,27,30,32,34,36]);
-let selected=1,bets=[],balance=0,csrf='',busy=false,language='en',currency=localStorage.getItem('mbot-default-currency')==='OWO'?'OWO':'$';
+let selected=1,bets=[],balance=0,csrf='',busy=false,language='en',currency='OWO';
 document.querySelectorAll('[data-currency]').forEach(btn=>btn.classList.toggle('active',btn.dataset.currency===currency));
 const L={
 en:{title:'🎡 Roulette',sub:'Choose your chips, place your bets, and spin.',betting:'BETTING TABLE · Select a chip and tap where you want to bet',total:'Total bet',count:' chips placed',selected:'Selected chip:',undo:'Undo',clear:'Clear all',spin:'SPIN!',spinning:'Spinning…',need:'Place your chips before spinning.',limit:'The total bet per spin is limited to 1,000,000 MTC.',rules:'Payout: Straight 35:1 / Split 17:1 / Corner 8:1 / Red-Black, Odd-Even, Low-High 1:1 / Dozens and columns 2:1. Single zero is green.',error:'Could not load balance',stake:'Stake: ',payout:' · Payout: ',net:' · Net: ',balance:' · Balance: ',red:'RED',black:'BLACK',green:'GREEN'},
@@ -41,7 +41,7 @@ ja:{title:'🎡 ルーレット',sub:'チップを選んでテーブルに置き
 function applyLanguage(){const t=L[language];document.documentElement.lang=language;$('pageTitle').textContent=t.title;$('pageSub').textContent=t.sub;$('bettingTitle').textContent=t.betting;$('totalLabel').textContent=t.total;$('betCount').textContent=bets.length+t.count;$('selectedLabel').textContent=t.selected;$('undo').textContent=t.undo;$('clear').textContent=t.clear;$('spin').textContent=busy?t.spinning:t.spin;$('payoutRules').textContent=t.rules;document.querySelectorAll('.cell.outside[data-bet]').forEach(el=>{const type=el.dataset.bet.split(':')[0];const labels=language==='ja'?{dozen1:'1st 12',dozen2:'2nd 12',dozen3:'3rd 12',low:'1–18',even:'偶数',red:'赤',black:'黒',odd:'奇数',high:'19–36'}:{dozen1:'1st 12',dozen2:'2nd 12',dozen3:'3rd 12',low:'1–18',even:'EVEN',red:'RED',black:'BLACK',odd:'ODD',high:'19–36'};if(labels[type])el.textContent=labels[type]})}
 
 function total(){return bets.reduce((s,b)=>s+b.amount,0)}
-function renderBets(){document.querySelectorAll('[data-bet]').forEach(el=>{const [type,value]=el.dataset.bet.split(':');const amount=bets.filter(b=>b.type===type&&String(b.value||0)===value).reduce((s,b)=>s+b.amount,0);let mark=el.querySelector('.chip-mark');if(mark)mark.remove();if(amount){mark=document.createElement('span');mark.className='chip-mark';mark.textContent=amount>=1000?(amount/1000)+'k':amount;el.appendChild(mark)}});$('total').textContent=(currency==='OWO'?'OWO ':'MTC ')+total().toLocaleString(language==='ja'?'ja-JP':'en-US');$('betCount').textContent=bets.length+L[language].count;$('selectedChip').textContent=(currency==='OWO'?'OWO ':'MTC ')+selected}
+function renderBets(){document.querySelectorAll('[data-bet]').forEach(el=>{const [type,value]=el.dataset.bet.split(':');const amount=bets.filter(b=>b.type===type&&String(b.value||0)===value).reduce((s,b)=>s+b.amount,0);let mark=el.querySelector('.chip-mark');if(mark)mark.remove();if(amount){mark=document.createElement('span');mark.className='chip-mark';mark.textContent=amount>=1000?(amount/1000)+'k':amount;el.appendChild(mark)}});$('total').textContent=('OWO ')+total().toLocaleString(language==='ja'?'ja-JP':'en-US');$('betCount').textContent=bets.length+L[language].count;$('selectedChip').textContent=('OWO ')+selected}
 function addBet(type,value=0){if(!busy){bets.push({type,value,amount:selected});renderBets();const sound=document.getElementById("chipSound").cloneNode();sound.play().catch(()=>{})}}
 function cell(type,value,label,cls){const el=document.createElement('button');el.className='cell '+cls;el.type='button';el.dataset.bet=type+':'+value;el.textContent=label;el.addEventListener('click',()=>addBet(type,value));return el}
 const table=$('numberTable');table.appendChild(cell('number',0,'0','green'));const zero=table.firstChild;zero.style.gridColumn='1';zero.style.gridRow='1 / 4';
@@ -77,8 +77,8 @@ chipTray.addEventListener('pointerup',event=>{
  renderBets();
 },{passive:false});
 $('undo').addEventListener('click',()=>{if(!busy){bets.pop();renderBets()}});$('clear').addEventListener('click',()=>{if(!busy){bets=[];renderBets()}});
-function updateChipCurrencyLabels(){document.querySelectorAll('#chips .chip').forEach(chip=>{chip.textContent=(currency==='OWO'?'OWO ':'MTC ')+Number(chip.dataset.value).toLocaleString()})}
-async function init(){try{const r=await fetch('/api/me',{credentials:'same-origin'}),d=await r.json();if(!d.authenticated){location.href='/login';return}if(d.error)throw Error('balance');balance=Number(currency==='OWO'?d.owo_balance:d.balance)||0;csrf=d.csrf_token;language=d.language||'en';$('languageSelect').value=language;updateChipCurrencyLabels();applyLanguage();$('balance').textContent=(currency==='OWO'?'OWO ':'MTC ')+balance.toLocaleString(language==='ja'?'ja-JP':'en-US')}catch(e){$('balance').textContent=L[language].error}}init();
+function updateChipCurrencyLabels(){document.querySelectorAll('#chips .chip').forEach(chip=>{chip.textContent=('OWO ')+Number(chip.dataset.value).toLocaleString()})}
+async function init(){try{const r=await fetch('/api/me',{credentials:'same-origin'}),d=await r.json();if(!d.authenticated){location.href='/login';return}if(d.error)throw Error('balance');balance=Number(currency==='OWO'?d.owo_balance:d.balance)||0;csrf=d.csrf_token;language=d.language||'en';$('languageSelect').value=language;updateChipCurrencyLabels();applyLanguage();$('balance').textContent=('OWO ')+balance.toLocaleString(language==='ja'?'ja-JP':'en-US')}catch(e){$('balance').textContent=L[language].error}}init();
 $('languageSelect').addEventListener('change',async()=>{const next=$('languageSelect').value;try{const r=await fetch('/api/preferences/language',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':csrf},body:JSON.stringify({language:next})});if(!r.ok)throw Error();language=next;applyLanguage();renderBets()}catch(e){$('languageSelect').value=language}});
 // モバイル環境で click が取りこぼされた場合に備え、押下終了イベントからも同じ処理を起動する。
 let spinPointerTriggeredAt=0;
@@ -118,12 +118,12 @@ $('spin').addEventListener('click',async()=>{
    const d=await response.json().catch(()=>({message:'サーバーから正しい応答がありません。'}));
    if(!response.ok)throw Error(d.message||(language==='ja'?'スピンできませんでした':'Spin failed'));
    balance=Number(d.balance);
-   $('balance').textContent=(currency==='OWO'?'OWO ':'MTC ')+balance.toLocaleString(language==='ja'?'ja-JP':'en-US');
+   $('balance').textContent=('OWO ')+balance.toLocaleString(language==='ja'?'ja-JP':'en-US');
    window.highlightWinningPocket?.(d.number);
    const cc=d.color==='red'?'red-text':d.color==='black'?'black-text':'green-text';
    if(Number(d.total_payout)>0){
      const wb=$('rouletteWinBanner');
-     $('rouletteWinAmount').textContent='+'+Number(d.total_payout).toLocaleString(language==='ja'?'ja-JP':'en-US')+(currency==='OWO'?'OWO':'MTC');
+     $('rouletteWinAmount').textContent='+'+Number(d.total_payout).toLocaleString(language==='ja'?'ja-JP':'en-US')+('OWO');
      wb.hidden=false;wb.classList.remove('hide','show');
      requestAnimationFrame(()=>requestAnimationFrame(()=>wb.classList.add('show')));
      setTimeout(()=>{wb.classList.remove('show');wb.classList.add('hide');setTimeout(()=>{wb.hidden=true;wb.classList.remove('hide');},560)},2600);
@@ -140,7 +140,7 @@ $('spin').addEventListener('click',async()=>{
    $('spin').textContent=L[language].spin;
  }
 });
-document.querySelectorAll('[data-currency]').forEach(btn=>btn.addEventListener('click',()=>{if(busy||bets.length)return;currency=btn.dataset.currency;document.querySelectorAll('[data-currency]').forEach(x=>x.classList.toggle('active',x===btn));fetch('/api/me',{credentials:'same-origin'}).then(r=>r.json()).then(d=>{balance=Number(currency==='OWO'?d.owo_balance:d.balance)||0;$('balance').textContent=(currency==='OWO'?'OWO ':'MTC ')+balance.toLocaleString(language==='ja'?'ja-JP':'en-US')}).catch(()=>{});renderBets()}));applyLanguage();renderBets();
+document.querySelectorAll('[data-currency]').forEach(btn=>btn.addEventListener('click',()=>{if(busy||bets.length)return;currency='OWO';document.querySelectorAll('[data-currency]').forEach(x=>x.classList.toggle('active',x===btn));fetch('/api/me',{credentials:'same-origin'}).then(r=>r.json()).then(d=>{balance=Number(currency==='OWO'?d.owo_balance:d.balance)||0;$('balance').textContent=('OWO ')+balance.toLocaleString(language==='ja'?'ja-JP':'en-US')}).catch(()=>{});renderBets()}));applyLanguage();renderBets();
   async function sendPresence(){try{await fetch('/api/presence',{method:'POST',credentials:'same-origin'})}catch(e){}}
   sendPresence();setInterval(sendPresence,30000);
 })();

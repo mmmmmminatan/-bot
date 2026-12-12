@@ -1610,36 +1610,46 @@ body {
       const sink = p * 48;
       const holeX = chicken.x;
       const holeY = H * 0.54 + 8;
-      // Deep shaft and raised metal rim.
+      // True top-down manhole: concentric circular rim and a flat circular opening.
       ctx.save();
       ctx.translate(holeX, holeY);
-      ctx.fillStyle = 'rgba(0,0,0,.32)';
-      ctx.beginPath(); ctx.ellipse(5, 12, 51, 29, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#687386';
-      ctx.beginPath(); ctx.ellipse(0, 0, 49, 31, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#252d3b';
-      ctx.beginPath(); ctx.ellipse(0, -1, 42, 25, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(0,0,0,.28)';
+      ctx.beginPath(); ctx.arc(3, 4, 52, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#8996a8';
+      ctx.beginPath(); ctx.arc(0, 0, 49, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#c3ccd8'; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.arc(0, 0, 45, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = '#343d4d';
+      ctx.beginPath(); ctx.arc(0, 0, 39, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#05070d';
-      ctx.beginPath(); ctx.ellipse(0, 1, 36, 20, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = 'rgba(150,170,195,.28)'; ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.ellipse(0, 1, 29, 15, 0, Math.PI * 1.08, Math.PI * 1.92); ctx.stroke();
-      // Lid visibly swung open beside the hole.
-      ctx.save(); ctx.translate(44 - p * 4, -24 - p * 3); ctx.rotate(-0.48);
-      ctx.fillStyle = '#414b5c'; ctx.strokeStyle = '#aeb8c7'; ctx.lineWidth = 4;
-      ctx.beginPath(); ctx.ellipse(0, 0, 34, 15, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      ctx.strokeStyle = '#202735'; ctx.lineWidth = 2;
-      for (let k = -2; k <= 2; k++) { ctx.beginPath(); ctx.moveTo(k * 11, -8); ctx.lineTo(k * 11, 8); ctx.stroke(); }
-      ctx.restore(); ctx.restore();
-      // Clip the chicken to the opening so it sinks below the rim.
-      ctx.save(); ctx.beginPath(); ctx.ellipse(holeX, holeY, 39, 23, 0, 0, Math.PI * 2); ctx.clip();
+      ctx.beginPath(); ctx.arc(0, 0, 34, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = 'rgba(135,155,180,.35)'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(0, 0, 27, 0, Math.PI * 2); ctx.stroke();
+      // Circular lid lying flat beside the opening, viewed directly from above.
+      ctx.save(); ctx.translate(43 - p * 4, -34 - p * 2);
+      ctx.fillStyle = '#4b5668'; ctx.strokeStyle = '#c1cad7'; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.arc(0, 0, 23, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = '#202735'; ctx.lineWidth = 2.5;
+      for (let k = -2; k <= 2; k++) {
+        ctx.beginPath(); ctx.moveTo(-12, k * 7); ctx.lineTo(12, k * 7); ctx.stroke();
+      }
+      ctx.restore();
+      ctx.restore();
+      // Clip the chicken to the circular opening as it sinks.
+      ctx.save(); ctx.beginPath(); ctx.arc(holeX, holeY, 36, 0, Math.PI * 2); ctx.clip();
       ctx.globalAlpha = Math.max(0, 1 - p * 0.9);
       ctx.translate(holeX, chicken.y - sink + 8); ctx.scale(1 - p * .58, 1 - p * .58);
       drawChicken(0, 0); ctx.restore();
-      // Near edge of the rim overlaps the falling character.
-      ctx.save(); ctx.translate(holeX, holeY); ctx.strokeStyle = '#aeb8c7'; ctx.lineWidth = 5;
-      ctx.beginPath(); ctx.ellipse(0, 0, 48, 30, 0, 0.04, Math.PI - 0.04); ctx.stroke(); ctx.restore();
-      if (p > .12) { ctx.save(); ctx.globalAlpha = Math.min(1, p * 1.5); ctx.fillStyle = '#fff';
-        ctx.font = '900 13px Segoe UI, Arial'; ctx.textAlign = 'center'; ctx.fillText('FALLING!', holeX, holeY - 48); ctx.restore(); }
+      // Circular foreground rim overlaps the falling character.
+      ctx.save(); ctx.translate(holeX, holeY);
+      ctx.strokeStyle = '#c3ccd8'; ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.arc(0, 0, 47, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+      if (p > .12) {
+        ctx.save(); ctx.globalAlpha = Math.min(1, p * 1.5); ctx.fillStyle = '#fff';
+        ctx.font = '900 13px Segoe UI, Arial'; ctx.textAlign = 'center';
+        ctx.fillText('FALLING!', holeX, holeY - 58); ctx.restore();
+      }
     } else {
       drawChicken(chicken.x, chicken.y);
     }

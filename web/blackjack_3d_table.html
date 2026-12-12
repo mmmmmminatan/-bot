@@ -513,7 +513,9 @@ function makeCard(rank,suit,targetX,targetZ,faceDown=false,targetY=.018){
   texture.anisotropy=renderer.capabilities.getMaxAnisotropy();
   const material=new THREE.MeshStandardMaterial({map:texture,roughness:.78,metalness:0,side:THREE.DoubleSide,transparent:true,alphaTest:.08});
   const cardMesh=new THREE.Mesh(new THREE.PlaneGeometry(.88,1.22),material);
-  cardMesh.rotation.x=-Math.PI/2;cardMesh.position.y=.022;cardMesh.castShadow=true;cardMesh.receiveShadow=true;
+  // Keep the original table positions and physical card dimensions. Raise each newly dealt card by a tiny fixed layer offset so it renders above earlier cards in an overlapping hand.
+  const layer=cardSerial++;
+  cardMesh.rotation.x=-Math.PI/2;cardMesh.position.y=.022+layer*.0015;cardMesh.renderOrder=layer+1;cardMesh.castShadow=true;cardMesh.receiveShadow=true;
   anchor.add(cardMesh);anchor.userData.faceDown=faceDown;anchor.userData.cardRank=rank;anchor.userData.cardSuit=suit;
   scene.add(anchor);cardMeshes.push(anchor);return anchor;
 }
@@ -583,10 +585,10 @@ async function deal(){
   // Player pair: shift the whole hand left while keeping the cards slightly overlapped.
   {role:'player',x:-.48,z:-1.70},
   // Shift only the dealt cards slightly left; keep the dealer figure and shoe fixed.
-  {role:'dealer',x:-.46,z:-5.68,faceDown:false},
+  {role:'dealer',x:-.62,z:-5.68,faceDown:false},
   // Second player card sits slightly farther up-table and to the right, overlapping the first diagonally.
-  {role:'player',x:-.13,z:-1.15},
-  {role:'dealer',x:.46,z:-5.68,faceDown:true}
+  {role:'player',x:-.13,z:-2.26},
+  {role:'dealer',x:.62,z:-5.68,faceDown:true}
  ];
  showStatus('ディーラーがシューから配っています');
  for(const item of positions){
@@ -769,7 +771,7 @@ async function playDealerTurn(){
    if(!deck.length)shuffleDeck();
    const [rank,suit]=drawFromShoe();
    const index=dealerCardAnchors.length;
-   const x=(index-.5)*.94;
+   const x=(index-.5)*1.12;
    const z=-5.68;
    triggerDealerDeal();
    await new Promise(resolve=>setTimeout(resolve,280));

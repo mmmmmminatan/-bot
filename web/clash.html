@@ -137,13 +137,13 @@ body { background-color: #000 !important; }
 <script>
 (()=>{
 const $=id=>document.getElementById(id),MIN=10;
-const s={phase:"IDLE",balance:0,round:1,mult:1,bet:0,cashed:false,payout:0,auto:false,target:2,currency:"OWO",active:false,elapsed:0,lastSync:performance.now(),trail:[],particles:[],polling:false,finishing:false,authenticated:false};
+const s={phase:"IDLE",balance:0,round:1,mult:1,bet:0,cashed:false,payout:0,auto:false,target:2,currency:"OWO",active:false,elapsed:0,lastSync:performance.now(),trail:[],particles:[],polling:false,finishing:false,authenticated:false,sound:true};
 const canvas=$("chart"),ctx=canvas.getContext("2d");let dpr=1,audio=null,lastPoll=0;
 function fmt(n){return Math.floor(Number(n)||0).toLocaleString("ja-JP")}
 function selectedCurrency(){const v=localStorage.getItem("mbot-default-currency");return v==="¥"||v==="MTC"?"MTC":"OWO"}
 function bet(){const n=parseInt($("bet").value,10);return Math.max(MIN,Number.isFinite(n)?n:MIN)}
 function target(){const n=parseFloat($("target").value);return Math.min(100,Math.max(1.05,Number.isFinite(n)?n:2))}
-function tone(f,d,type="sine",g=.07,end=null){try{const AC=window.AudioContext||window.webkitAudioContext;if(!audio)audio=new AC();if(audio.state==="suspended")audio.resume();const o=audio.createOscillator(),v=audio.createGain(),t=audio.currentTime;o.type=type;o.frequency.setValueAtTime(f,t);if(end)o.frequency.exponentialRampToValueAtTime(Math.max(20,end),t+d);v.gain.setValueAtTime(g,t);v.gain.exponentialRampToValueAtTime(.0008,t+d);o.connect(v);v.connect(audio.destination);o.start();o.stop(t+d)}catch(e){}}
+function tone(f,d,type="sine",g=.07,end=null){if(!s.sound)return;try{const AC=window.AudioContext||window.webkitAudioContext;if(!audio)audio=new AC();if(audio.state==="suspended")audio.resume();const o=audio.createOscillator(),v=audio.createGain(),t=audio.currentTime;o.type=type;o.frequency.setValueAtTime(f,t);if(end)o.frequency.exponentialRampToValueAtTime(Math.max(20,end),t+d);v.gain.setValueAtTime(g,t);v.gain.exponentialRampToValueAtTime(.0008,t+d);o.connect(v);v.connect(audio.destination);o.start();o.stop(t+d)}catch(e){}}
 async function api(path,body){const opt={method:body?"POST":"GET",credentials:"same-origin",cache:"no-store",headers:{}};if(body){opt.headers["Content-Type"]="application/json";opt.body=JSON.stringify(body)}const r=await fetch(path,opt);let d={};try{d=await r.json()}catch(e){}if(!r.ok){const err=new Error(d.message||(r.status===401?"Discordログインが必要です。":r.status===409?"ラウンドの状態を確認してね。":"通信に失敗しました。"));err.status=r.status;err.data=d;throw err}return d}
 function setBalance(n){s.balance=Number(n)||0;$("balance").textContent=fmt(s.balance);window.dispatchEvent(new Event("mbot:balance-updated"))}
 function history(){/* Crash history is server-fed; recent results are added after each completed round. */}

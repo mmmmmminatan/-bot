@@ -21,14 +21,14 @@
 .car svg{width:100%;height:100%;overflow:visible}.car.reverse{animation-name:drive-up}
 @keyframes drive-down{from{transform:translateY(-110px)}to{transform:translateY(540px)}}
 @keyframes drive-up{from{transform:translateY(540px)}to{transform:translateY(-110px)}}
-.chicken{position:absolute;left:50%;bottom:43%;width:58px;height:66px;z-index:5;transform:translate(-50%,50%) rotate(-90deg);filter:drop-shadow(0 5px 3px #1118)}
+.chicken{position:absolute;left:50%;bottom:43%;width:58px;height:66px;z-index:5;transform:translate(-50%,50%);filter:drop-shadow(0 5px 3px #1118)}
 .chicken svg{width:100%;height:100%;overflow:visible}
 .chicken.walking .leg-a{animation:leg .16s ease-in-out infinite alternate;transform-origin:50% 0}.chicken.walking .leg-b{animation:leg .16s ease-in-out infinite alternate-reverse;transform-origin:50% 0}
 .chicken.walking .wing{animation:wing .3s ease-in-out infinite alternate;transform-origin:50% 50%}
 .chicken.walking{animation:bob .22s ease-in-out infinite alternate}
 @keyframes leg{to{transform:rotate(24deg)}}@keyframes wing{to{transform:rotate(-13deg)}}@keyframes bob{to{translate:0 -3px}}
-.manhole-path{position:absolute;left:50%;top:50%;width:78px;height:100%;transform:translate(-50%,-50%);z-index:2;pointer-events:none;transition:transform .42s cubic-bezier(.2,.8,.2,1)}
-.manhole{position:absolute;left:50%;width:70px;height:70px;transform:translate(-50%,-50%);filter:drop-shadow(0 4px 3px #1119)}
+.manhole-path{position:absolute;left:0;top:50%;width:100%;height:78px;transform:translateY(-50%);z-index:2;pointer-events:none;transition:transform .42s cubic-bezier(.2,.8,.2,1)}
+.manhole{position:absolute;top:50%;width:70px;height:70px;transform:translate(-50%,-50%);filter:drop-shadow(0 4px 3px #1119)}
 .manhole svg{width:100%;height:100%}
 .hud{position:absolute;top:11px;left:11px;right:11px;display:flex;justify-content:space-between;z-index:8;font-size:11px;font-weight:950;pointer-events:none}.pill{background:#101923dc;border:1px solid #ffffff1c;padding:7px 10px;border-radius:9px}
 .finish-line{position:absolute;left:50%;top:0;bottom:0;width:2px;background:repeating-linear-gradient(180deg,#fff7 0 12px,transparent 12px 24px);opacity:.16}
@@ -86,17 +86,17 @@ function manholeSvg(){
 }
 function spawnCars(){
  const scene=$('scene');scene.innerHTML='';
- const colors=[['#e45d4f','#ffd9b5'],['#4d91d2','#c9e8ff'],['#e5b54e','#fff0c2'],['#8d6acb','#e2d6ff'],['#56ae83','#d4f5e3']];
- const lanes=[19,35,65,81];
- for(let i=0;i<9;i++){
-  const [c,w]=colors[i%colors.length],el=document.createElement('div');
-  el.className='car'+(i%3===1?' reverse':'');el.style.left=lanes[i%4]+'%';
-  el.style.setProperty('--speed',(3.8+(i%4)*.9)+'s');el.style.setProperty('--delay',(-i*1.27)+'s');
-  el.innerHTML=carSvg(c,w);scene.append(el);
- }
  const path=document.createElement('div');path.className='manhole-path';path.id='manholePath';
- for(let i=0;i<12;i++){const m=document.createElement('div');m.className='manhole';m.style.top=(i*72-330)+'px';m.innerHTML=manholeSvg();path.append(m)}
+ for(let i=0;i<8;i++){const m=document.createElement('div');m.className='manhole';m.style.left=(8+i*12)+'%';m.innerHTML=manholeSvg();path.append(m)}
  scene.append(path);
+}
+function showCollisionCar(stepIndex){
+ const scene=$('scene');
+ scene.querySelectorAll('.car').forEach(el=>el.remove());
+ const colors=[['#e45d4f','#ffd9b5'],['#4d91d2','#c9e8ff'],['#e5b54e','#fff0c2'],['#8d6acb','#e2d6ff'],['#56ae83','#d4f5e3']];
+ const [color,glass]=colors[stepIndex%colors.length];
+ const car=document.createElement('div');car.className='car';car.style.left=(8+stepIndex*12)+'%';
+ car.style.setProperty('--speed','1.05s');car.style.setProperty('--delay','0s');car.innerHTML=carSvg(color,glass);scene.append(car);
 }
 async function refresh(){try{const s=await api('/api/chicken/state');balance=s.balance;paint()}catch(e){$('message').textContent=e.message==='login_required'?'Discordログインが必要だよ':e.message}}
 async function start(){
@@ -111,9 +111,9 @@ async function step(){
  if(busy)return;if(!round){await start();return}
  busy=true;paint();$('chicken').classList.add('walking');
  try{
-  const r=await api('/api/chicken/step',{});balance=r.balance;steps=r.steps;mult=r.multiplier;const path=$('manholePath');if(path)path.style.transform='translate(-50%,calc(-50% + '+(steps*72)+'px))';paint();
-  if(r.crashed){round=false;$('chicken').classList.remove('walking');$('overTitle').textContent='GAME OVER';$('overText').textContent='今回の獲得スコアは 0';$('over').classList.add('show');$('message').textContent='車にぶつかった！'}
-  else{$('message').textContent='いい感じ！もう1歩進む？'}
+  const r=await api('/api/chicken/step',{});balance=r.balance;steps=r.steps;mult=r.multiplier;const path=$('manholePath');if(path)path.style.transform='translateX('+(steps*12)+'%) translateY(-50%)';
+  if(r.crashed){showCollisionCar(Math.max(0,steps-1));round=false;$('chicken').classList.remove('walking');$('overTitle').textContent='GAME OVER';$('overText').textContent='今回の獲得スコアは 0';$('over').classList.add('show');$('message').textContent='車にぶつかった！'}
+  else{$('message').textContent='このレーンは安全！もう1歩進む？'}
  }catch(e){$('message').textContent=e.message;round=false}
  finally{busy=false;if(!round)$('chicken').classList.remove('walking');paint()}
 }

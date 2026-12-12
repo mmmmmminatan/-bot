@@ -535,6 +535,21 @@ body {
   .btn-play { min-height: 44px; }
 }
 
+
+.currency-select {
+  appearance: none;
+  border: 1px solid #3b4560;
+  border-radius: 8px;
+  background: #30394f;
+  color: #fff;
+  font-weight: 900;
+  font-size: 12px;
+  padding: 6px 22px 6px 8px;
+  margin-left: 4px;
+  min-width: 62px;
+}
+.balance-pill { display:flex; align-items:center; gap:4px; }
+
 </style>
 </head>
 <body>
@@ -547,7 +562,7 @@ body {
       <span class="ver">2.0</span>
     </div>
     <div class="header-right">
-      <div class="balance-pill">PRACTICE <span id="balanceDisplay">1,000.00</span> PTS</div>
+      <div class="balance-pill">PRACTICE <span id="balanceDisplay">1,000.00</span> <select id="currencySelect" class="currency-select" aria-label="表示通貨"><option value="MTC">MTC</option><option value="OWO">OWO</option></select></div>
       <button class="menu-btn" id="resetBalanceBtn" title="残高リセット">↻</button>
     </div>
   </div>
@@ -576,17 +591,17 @@ body {
       <div class="bet-input-box">
         <button class="bet-btn-small" id="minBtn">MIN</button>
         <div class="bet-value-wrap">
-          <span>PTS</span>
+          <span id="betCurrencyLabel">MTC</span>
           <input type="number" id="betInput" value="5.00" min="1" max="500" step="1">
         </div>
         <button class="bet-btn-small" id="maxBtn">MAX</button>
       </div>
     </div>
     <div class="quick-bets">
-      <button class="quick-btn" data-val="2">2 PTS</button>
-      <button class="quick-btn" data-val="5">5 PTS</button>
-      <button class="quick-btn" data-val="10">10 PTS</button>
-      <button class="quick-btn" data-val="20">20 PTS</button>
+      <button class="quick-btn" data-val="2">2 <span class="currency-label">MTC</span></button>
+      <button class="quick-btn" data-val="5">5 <span class="currency-label">MTC</span></button>
+      <button class="quick-btn" data-val="10">10 <span class="currency-label">MTC</span></button>
+      <button class="quick-btn" data-val="20">20 <span class="currency-label">MTC</span></button>
     </div>
     <div class="diff-row" id="diffRow">
       <button class="diff-btn active" data-diff="easy">Easy</button>
@@ -607,6 +622,28 @@ body {
 
   // UI Elements
   const balanceDisplay = document.getElementById('balanceDisplay');
+  const currencySelect = document.getElementById('currencySelect');
+  const betCurrencyLabel = document.getElementById('betCurrencyLabel');
+  const currencyName = () => currencySelect.value;
+  function syncCurrencyLabels() {
+    const selected = localStorage.getItem('mbot-default-currency') || 'OWO';
+    currencySelect.value = selected === 'OWO' ? 'OWO' : 'MTC';
+    const name = currencyName();
+    betCurrencyLabel.textContent = name;
+    document.querySelectorAll('.currency-label').forEach(el => el.textContent = name);
+  }
+  syncCurrencyLabels();
+  currencySelect.addEventListener('change', () => {
+    localStorage.setItem('mbot-default-currency', currencySelect.value === 'OWO' ? 'OWO' : '¥');
+    syncCurrencyLabels();
+    renderActionButtons();
+  });
+  window.addEventListener('storage', event => {
+    if (event.key === 'mbot-default-currency') {
+      syncCurrencyLabels();
+      renderActionButtons();
+    }
+  });
   const betInput = document.getElementById('betInput');
   const minBtn = document.getElementById('minBtn');
   const maxBtn = document.getElementById('maxBtn');
@@ -737,7 +774,7 @@ body {
       const winVal = (currentBet * curMult).toFixed(2);
       const canCashout = currentStep > 0 && gameState === 'PLAYING';
       const canGo = gameState === 'PLAYING';
-      actionRow.innerHTML = `<button class="btn-cashout" id="cashoutBtn" ${canCashout ? '' : 'disabled'}> <span>FINISH RUN</span> <span class="sub">SCORE ${winVal} PTS</span> </button> <button class="btn-go" id="goBtn" ${canGo ? '' : 'disabled'}>GO</button>`;
+      actionRow.innerHTML = `<button class="btn-cashout" id="cashoutBtn" ${canCashout ? '' : 'disabled'}> <span>FINISH RUN</span> <span class="sub">SCORE ${winVal} ${currencyName()}</span> </button> <button class="btn-go" id="goBtn" ${canGo ? '' : 'disabled'}>GO</button>`;
       if (canCashout) {
         document.getElementById('cashoutBtn').addEventListener('click', cashOut);
       }
@@ -926,7 +963,7 @@ body {
     const mult = mults[currentStep - 1];
     const runScore = currentBet * mult;
     gameState = 'WON';
-    winAmountText.textContent = `SCORE ${runScore.toFixed(2)} PTS`;
+    winAmountText.textContent = `PRACTICE SCORE ${runScore.toFixed(2)} ${currencyName()}`;
     winBanner.classList.add('show');
     setControlsDisabled(false);
     renderActionButtons();

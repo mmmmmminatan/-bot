@@ -474,11 +474,11 @@ function drawFromShoe(){
  return deck.pop();
 }
 const cardOverlay=document.querySelector('#cardOverlay');
-function makeCard(rank,suit,targetX,targetZ,faceDown=false){
+function makeCard(rank,suit,targetX,targetZ,faceDown=false,targetY=.018){
   // Fixed-size physical card mesh; the rounded silhouette is part of its texture.
   const anchor=new THREE.Group();
   const start=new THREE.Vector3(shoeGroup.position.x,.24,shoeGroup.position.z+.14);
-  const target=new THREE.Vector3(targetX,.018,targetZ);
+  const target=new THREE.Vector3(targetX,targetY,targetZ);
   const flight=.82;
   anchor.position.copy(start);
   anchor.userData.physics={start:start.clone(),target:target.clone(),elapsed:0,flight,angle:(Math.random()-.5)*.22,landed:false};
@@ -502,9 +502,9 @@ function makeCard(rank,suit,targetX,targetZ,faceDown=false){
     const redSuit=(suit==='♥'||suit==='♦');const ink=redSuit?'#d90429':'#111';
     function cornerPair(){
       ctx.fillStyle=ink;ctx.textBaseline='top';ctx.textAlign='left';
-      ctx.font='900 660px Arial,sans-serif';ctx.fillText(rank,24,18,700);
+      ctx.font='900 220px Arial,sans-serif';ctx.fillText(rank,45,30);
       // Upper-right suit is lifted above the mirrored lower-right rank.
-      ctx.font='900 576px Arial,sans-serif';ctx.textAlign='right';ctx.fillText(suit,726,8,700);
+      ctx.font='900 192px Arial,sans-serif';ctx.textAlign='right';ctx.fillText(suit,705,12);
     }
     cornerPair();ctx.save();ctx.translate(750,1050);ctx.rotate(Math.PI);cornerPair();ctx.restore();
   }
@@ -594,7 +594,7 @@ async function deal(){
   // Let the dealer visibly reach into the shoe before the card leaves it.
   await new Promise(resolve=>setTimeout(resolve,300));
   const [rank,suit]=drawFromShoe();
-  const dealtCard=makeCard(rank,suit,item.x,item.z,!!item.faceDown);
+  const dealtCard=makeCard(rank,suit,item.x,item.z,!!item.faceDown,item.role==='player'?.035:.018);
   if(item.role==="player"){playerCardAnchors.push(dealtCard);playerHand.push(rank);renderPlayerHandTotal();}
   else{dealerHand.push({rank,suit,hidden:!!item.faceDown});dealerCardAnchors.push(dealtCard);renderDealerMini();}
   await new Promise(resolve=>setTimeout(resolve,900));

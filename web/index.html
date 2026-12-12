@@ -215,7 +215,7 @@
       <div class="online-dialog-head"><h2 id="settingsTitle">Settings</h2><button type="button" id="closeSettings">×</button></div>
       <div class="setting-row"><div><label for="themeSetting" id="themeLabel">Appearance</label><small id="themeHint">Choose dark or light mode</small></div><select id="themeSetting"><option value="dark">Dark</option><option value="light">Light</option></select></div>
       <div class="setting-row"><div><label for="languageSetting" id="languageLabel">Language</label><small id="languageHint">Interface language</small></div><select id="languageSetting"><option value="ja">日本語</option><option value="en">English</option></select></div>
-      <div class="setting-row"><div><label for="currencySetting" id="currencyLabel">Default game score</label><small id="currencyHint">Preselect this score when a game opens</small></div><select id="currencySetting"><option value="$">MTC SCORE</option><option value="OWO">OWO</option></select></div>
+      <div class="setting-row"><div><label for="currencySetting" id="currencyLabel">Default game score</label><small id="currencyHint">Preselect this score when a game opens</small></div><select id="currencySetting"><option value="OWO">OWO</option></select></div>
       <div class="settings-actions"><button class="primary" id="saveSettings" type="button">Save settings</button><button id="showWinHistory" type="button">Win history</button></div>
       <p class="muted" id="settingsStatus" aria-live="polite"></p>
     </dialog>
@@ -225,7 +225,7 @@
     </dialog>
     <dialog class="wallet-dialog" id="walletDialog">
       <div class="online-dialog-head"><h2>Wallet</h2><button type="button" id="closeWallet">閉じる</button></div>
-      <div class="wallet-row"><div><div class="muted">共有残高</div><strong id="balanceValue">読み込み中…</strong></div><span class="muted">MTC</span></div>
+      <div class="wallet-row"><div><div class="muted">共有残高</div><strong id="balanceValue">読み込み中…</strong></div><span class="muted">OWO</span></div>
       <div class="wallet-row"><div><div class="muted">Web OWOスコア</div><strong id="owoBalanceValue">読み込み中…</strong></div><span class="muted">OWO</span></div>
       <div class="muted">各通貨・スコアは別々に管理されています。</div>
     </dialog>
@@ -257,7 +257,7 @@
           <a class="game" data-category="other" href="/th" aria-label="TREASURE HUNTをプレイ"><div class="game-icon"><img data-game-icon="treasure_hunter" alt="TREASURE HUNTER" loading="lazy"></div><div><div class="game-name">TREASURE HUNT</div><div class="game-meta">9 LANES · 9 DEPTHS</div><span class="status">SCORE GAME</span></div></a>
           <a class="game" data-category="other" href="/coinflip" aria-label="コインフリップをプレイ"><div class="game-icon"><img data-game-icon="coin_flip" alt="COIN FLIP" loading="lazy"></div><div><div class="game-name">COIN FLIP</div><div class="game-meta">3D PHYSICS</div><span class="status">SCORE GAME · 1.95×</span></div></a>
         
-          <a class="game" data-category="slots" href="/excavation" aria-label="EXCAVATIONをプレイ"><div class="game-icon"><img data-game-icon="excavation" alt="EXCAVATION" loading="lazy"></div><div><div class="game-name">EXCAVATION</div><div class="game-meta">3×7 REELS · 7×7 FIELD</div><span class="status">MTC / OWO SCORE GAME</span></div></a>
+          <a class="game" data-category="slots" href="/excavation" aria-label="EXCAVATIONをプレイ"><div class="game-icon"><img data-game-icon="excavation" alt="EXCAVATION" loading="lazy"></div><div><div class="game-name">EXCAVATION</div><div class="game-meta">3×7 REELS · 7×7 FIELD</div><span class="status">OWO SCORE GAME</span></div></a>
           <a class="game" data-category="arcade" href="/clash" aria-label="CRASHをプレイ"><div class="game-icon"><img src="/game-icon/crash.png?v=20261212-crash-rocket-v2" alt="CRASH" loading="eager" style="display:block;width:100%;height:100%;object-fit:cover"></div><div><div class="game-name">CRASH</div><div class="game-meta">MULTIPLIER FLIGHT</div><span class="status">SCORE GAME</span></div></a>
         </div>
       </section>
@@ -275,15 +275,15 @@
           <a class="game" data-category="slots" href="/cheeseslot" aria-label="CHEESE SLOTをプレイ"><div class="game-icon"><img src="/assets/videoslot/cheese_god.png" alt="CHEESE SLOT" loading="lazy"></div><div><div class="game-name">CHEESE SLOT</div><div class="game-meta">5 REELS · 3 ROWS</div><span class="status">SPIN ONLY</span></div></a>
     <a class="game" data-category="slots" href="/videoslot" aria-label="ビデオスロットをプレイ"><div class="game-icon icon-videoslot"><img data-game-icon="cheegyu_slot" alt="CHEEGYU SLOT" loading="lazy"></div><div><div class="game-name">CHEEGYU SLOT</div><div class="game-meta">VIDEO SLOT</div><span class="status">5 REELS · 3 ROWS</span></div></a>
         
-          <a class="game" data-category="slots" href="/excavation" aria-label="EXCAVATIONをプレイ"><div class="game-icon"><img data-game-icon="excavation" alt="EXCAVATION" loading="lazy"></div><div><div class="game-name">EXCAVATION</div><div class="game-meta">3×7 REELS · 7×7 FIELD</div><span class="status">MTC / OWO SCORE GAME</span></div></a>
+          <a class="game" data-category="slots" href="/excavation" aria-label="EXCAVATIONをプレイ"><div class="game-icon"><img data-game-icon="excavation" alt="EXCAVATION" loading="lazy"></div><div><div class="game-name">EXCAVATION</div><div class="game-meta">3×7 REELS · 7×7 FIELD</div><span class="status">OWO SCORE GAME</span></div></a>
         </div>
       </section>
 
       <section class="game-category" aria-labelledby="otherGamesTitle">
         <div class="section-head"><h2 id="otherGamesTitle">✦　その他</h2><span class="section-more">横にスワイプ　›</span></div>
         <div class="games horizontal-games">
-          <a class="game" data-category="arcade" href="/chicken" aria-label="CHICKEN ROADをプレイ"><div class="game-icon"><img data-game-icon="chicken_road" alt="CHICKEN ROAD" loading="lazy"></div><div><div class="game-name">CHICKEN ROAD</div><div class="game-meta">STEP · MULTIPLIER · CASH OUT</div><span class="status">MTC / OWO SCORE GAME</span></div></a>
-          <a class="game" data-category="arcade" href="/mine" aria-label="MINEをプレイ"><div class="game-icon icon-mine"><img data-game-icon="mine" alt="MINE" loading="lazy"></div><div><div class="game-name">MINE</div><div class="game-meta">3×3 · 4×4 · 5×5</div><span class="status">MTC / OWO SCORE GAME</span></div></a>
+          <a class="game" data-category="arcade" href="/chicken" aria-label="CHICKEN ROADをプレイ"><div class="game-icon"><img data-game-icon="chicken_road" alt="CHICKEN ROAD" loading="lazy"></div><div><div class="game-name">CHICKEN ROAD</div><div class="game-meta">STEP · MULTIPLIER · CASH OUT</div><span class="status">OWO SCORE GAME</span></div></a>
+          <a class="game" data-category="arcade" href="/mine" aria-label="MINEをプレイ"><div class="game-icon icon-mine"><img data-game-icon="mine" alt="MINE" loading="lazy"></div><div><div class="game-name">MINE</div><div class="game-meta">3×3 · 4×4 · 5×5</div><span class="status">OWO SCORE GAME</span></div></a>
           <a class="game" data-category="arcade" href="/plinko" aria-label="Play Plinko"><div class="game-icon icon-plinko"><img data-game-icon="plinko" alt="PLINKO" loading="lazy"></div><div><div class="game-name">PLINKO</div><div class="game-meta">PLINKO</div><span class="status" id="plinkoStatus">Discord連携必須</span></div></a>
           <a class="game" data-category="slots" href="/roulette" aria-label="ルーレットをプレイ"><div class="game-icon icon-roulette"><img data-game-icon="roulette" alt="ROULETTE" loading="lazy"></div><div><div class="game-name">ROULETTE</div><div class="game-meta">ROULETTE</div><span class="status">SCORE GAME</span></div></a>
           <a class="game" data-category="other" href="/th" aria-label="TREASURE HUNTをプレイ"><div class="game-icon"><img data-game-icon="treasure_hunter" alt="TREASURE HUNTER" loading="lazy"></div><div><div class="game-name">TREASURE HUNT</div><div class="game-meta">9 LANES · 9 DEPTHS</div><span class="status">SCORE GAME</span></div></a>
@@ -467,9 +467,9 @@
           document.getElementById('walletButton').hidden = false;
           document.getElementById('logoutButton').hidden = false;
           document.getElementById('discordTag').textContent = 'Discord ID: ' + data.user.id;
-          csrfToken=data.csrf_token||'';language=data.language||'en';selectedTheme=data.theme||selectedTheme;selectedCurrency=data.currency||selectedCurrency;
-          localStorage.setItem('mbot-theme',selectedTheme);localStorage.setItem('mbot-default-currency',selectedCurrency);
-          document.getElementById('languageSelect').value=language;document.getElementById('themeSetting').value=selectedTheme;document.getElementById('languageSetting').value=language;document.getElementById('currencySetting').value=selectedCurrency;
+          csrfToken=data.csrf_token||'';language=data.language||'en';selectedTheme=data.theme||selectedTheme;selectedCurrency='OWO';
+          localStorage.setItem('mbot-theme',selectedTheme);localStorage.setItem('mbot-default-currency','OWO');
+          document.getElementById('languageSelect').value=language;document.getElementById('themeSetting').value=selectedTheme;document.getElementById('languageSetting').value=language;document.getElementById('currencySetting').value='OWO';
           document.getElementById('settingsButton').hidden=false;document.getElementById('accountCard').classList.add('visible');applyTheme(selectedTheme);applyLanguage();
           if(data.is_owner){document.getElementById('ownerControl').hidden=false;onlineCountButton.classList.add('owner-clickable');onlineCountButton.title='オンラインユーザーを表示';}
           document.getElementById('balanceValue').textContent = data.error ? translations[language].unavailable : Number(data.balance).toLocaleString('en-US');
@@ -485,7 +485,7 @@
       document.getElementById('saveSettings').addEventListener('click',async()=>{
         const nextLanguage=document.getElementById('languageSetting').value;
         const nextTheme=document.getElementById('themeSetting').value;
-        const nextCurrency=document.getElementById('currencySetting').value;
+        const nextCurrency='OWO';
         const status=document.getElementById('settingsStatus');
         status.textContent=language==='ja'?'保存中…':'Saving…';
         try{
@@ -511,7 +511,7 @@
             const item=document.createElement('div');item.className='history-item';
             const left=document.createElement('div');const name=document.createElement('strong');name.textContent=win.game;
             const date=document.createElement('small');date.textContent=new Date(win.created_at).toLocaleString(language==='ja'?'ja-JP':'en-US');left.append(name,date);
-            const amount=document.createElement('div');amount.className='history-win';amount.textContent='+'+(win.currency==='OWO'?'OWO ':'MTC ')+Number(win.net_win).toLocaleString(language==='ja'?'ja-JP':'en-US');
+            const amount=document.createElement('div');amount.className='history-win';amount.textContent='+'+('OWO ')+Number(win.net_win).toLocaleString(language==='ja'?'ja-JP':'en-US');
             item.append(left,amount);list.appendChild(item);
           });
         }catch(error){list.textContent=language==='ja'?'履歴を読み込めませんでした。':'Could not load win history.';}

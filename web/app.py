@@ -4,6 +4,7 @@ import os
 import secrets
 import select
 import time
+import zipfile
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
@@ -12,6 +13,23 @@ import psycopg2
 from flask import Flask, Response, jsonify, redirect, request, session, send_from_directory, stream_with_context
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+
+# Web source files are stored in grouped ZIP archives in the repository.
+# Extract them on startup so existing URLs and relative asset paths keep working.
+def extract_web_bundles():
+    for archive_name in ("games.zip", "sounds.zip", "images.zip"):
+        archive_path = os.path.join(BASE_DIR, archive_name)
+        if not os.path.isfile(archive_path):
+            continue
+        with zipfile.ZipFile(archive_path) as archive:
+            base = os.path.realpath(BASE_DIR)
+            for member in archive.infolist():
+                target = os.path.realpath(os.path.join(BASE_DIR, member.filename))
+                if target != base and not target.startswith(base + os.sep):
+                    raise RuntimeError(f"Unsafe path in {archive_name}: {member.filename}")
+            archive.extractall(BASE_DIR)
+
+extract_web_bundles()
 app = Flask(__name__, static_folder=BASE_DIR, static_url_path="")
 app.secret_key = os.environ.get("WEB_SESSION_SECRET", "")
 app.config.update(

@@ -519,6 +519,11 @@ function makeCard(rank,suit,targetX,targetZ,faceDown=false,targetY=.018){
   anchor.add(cardMesh);anchor.userData.faceDown=faceDown;anchor.userData.cardRank=rank;anchor.userData.cardSuit=suit;
   scene.add(anchor);cardMeshes.push(anchor);return anchor;
 }
+function keepDealerCardOnTop(anchor,index=0){
+ const mesh=anchor?.children?.find(child=>child.isMesh);if(!mesh)return;
+ mesh.renderOrder=10000+index;
+ mesh.position.y=.055+index*.001;
+}
 function updatePhysicalCardFace(anchor,rank,suit){
  const mesh=anchor?.children?.find(child=>child.isMesh);if(!mesh)return false;
  const canvas=document.createElement('canvas');canvas.width=750;canvas.height=1050;
@@ -612,7 +617,7 @@ async function deal(){
   const [rank,suit]=drawFromShoe();
   const dealtCard=makeCard(rank,suit,item.x,item.z,!!item.faceDown,item.role==='player'?.035:.018);
   if(item.role==="player"){playerCardAnchors.push(dealtCard);playerHand.push(rank);renderPlayerHandTotal();}
-  else{dealerHand.push({rank,suit,hidden:!!item.faceDown});dealerCardAnchors.push(dealtCard);renderDealerMini();}
+  else{dealerHand.push({rank,suit,hidden:!!item.faceDown});dealerCardAnchors.push(dealtCard);keepDealerCardOnTop(dealtCard,dealerCardAnchors.length-1);renderDealerMini();}
   await new Promise(resolve=>setTimeout(resolve,900));
  }
  await new Promise(resolve=>setTimeout(resolve,520));
@@ -770,6 +775,7 @@ async function playDealerTurn(){
    await new Promise(resolve=>setTimeout(resolve,280));
    const anchor=makeCard(rank,suit,x,z,false);
    dealerCardAnchors.push(anchor);
+   keepDealerCardOnTop(anchor,dealerCardAnchors.length-1);
    dealerHand.push({rank,suit,hidden:false});
    renderDealerMini();
    await new Promise(resolve=>setTimeout(resolve,850));

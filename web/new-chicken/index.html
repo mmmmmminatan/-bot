@@ -757,14 +757,17 @@ body {
     document.querySelectorAll('.currency-label').forEach(el => el.textContent = name);
   }
   syncCurrencyLabels();
-  currencySelect.addEventListener('change', () => {
-    localStorage.setItem('mbot-default-currency', currencySelect.value === 'OWO' ? 'OWO' : '¥');
+  currencySelect.addEventListener('change', async () => {
+    if (gameState === 'PLAYING' || gameState === 'JUMPING' || gameState === 'SETTLING') return;
+    localStorage.setItem('mbot-default-currency', currencySelect.value === 'OWO' ? 'OWO' : 'MTC');
     syncCurrencyLabels();
+    await loadChickenBalance();
     renderActionButtons();
   });
   window.addEventListener('storage', event => {
-    if (event.key === 'mbot-default-currency') {
+    if (event.key === 'mbot-default-currency' && gameState !== 'PLAYING' && gameState !== 'JUMPING') {
       syncCurrencyLabels();
+      loadChickenBalance();
       renderActionButtons();
     }
   });
@@ -801,7 +804,7 @@ body {
   };
 
   // Game State
-  let balance = 1000.00;
+  let balance = 0;
   const BET_STORAGE_KEY = 'mbot-new-chicken-bet-v1';
   function loadSavedBet() {
     try {
@@ -884,9 +887,51 @@ body {
     return SIDEWALK_WIDTH + (stepIndex - 0.5) * LANE_WIDTH;
   }
 
-  // Practice mode: no real balance or external wallet is read or changed.
-  onlineCountEl.textContent = 'FREE';
-  liveTickerEl.innerHTML = '<span>🐔 FREE PLAY</span><span class="live-win-amount">NO REWARDS</span>';
+  // Shared MTC / OWO score balance is loaded and updated by the server.
+  onlineCountEl.textContent = 'ONLINE';
+  liveTickerEl.innerHTML = '<span>🐔 CHICKEN ROAD</span><span class="live-win-amount">MTC / OWO SCORE</span>';
+  async function chickenApi(path, data) {
+    const response = await fetch(path, {
+      method: data ? 'POST' : 'GET',
+      credentials: 'same-origin',
+      headers: data ? {'Content-Type':'application/json'} : {},
+      body: data ? JSON.stringify(data) : undefined
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.message || result.error || '通信に失敗したよ');
+    return result;
+  }
+  function showChickenNotice(message) {
+    liveTickerEl.textContent = message;
+  }
+  async function loadChickenBalance() {
+    try {
+      const result = await chickenApi('/api/chicken/state?currency=' + encodeURIComponent(currencyName()));
+      balance = Number(result.balance) || 0;
+      if (result.currency && result.currency !== currencyName()) {
+        currencySelect.value = result.currency;
+        localStorage.setItem('mbot-default-currency', result.currency);
+        syncCurrencyLabels();
+      }
+      updateBalanceUI();
+      if (result.active) {
+        difficulty = DIFFICULTIES[result.active.difficulty] ? result.active.difficulty : 'easy';
+        setBetAmount(Number(result.active.bet) || 1);
+        resetField();
+        currentStep = Math.max(0, Number(result.active.steps) || 0);
+        chicken.x = getLaneCenterX(currentStep);
+        targetCameraX = Math.max(0, chicken.x - W * 0.40);
+        cameraX = targetCameraX;
+        for (let lane = 1; lane <= currentStep; lane++) barricades[lane] = 1;
+        gameState = 'PLAYING';
+        setControlsDisabled(true);
+        renderActionButtons();
+        showChickenNotice('進行中のゲームを復元したよ');
+      }
+    } catch (error) {
+      showChickenNotice(error.message === 'login_required' ? 'Discordログインが必要だよ' : error.message);
+    }
+  }
 
   // Controls
   function updateBalanceUI() {
@@ -898,6 +943,7 @@ body {
     doubleBtn.disabled = disabled;
     quickBtns.forEach(b => b.disabled = disabled);
     diffBtns.forEach(b => b.disabled = disabled);
+    currencySelect.disabled = disabled;
   }
   function renderActionButtons() {
     if (gameState === 'IDLE' || gameState === 'CRASHED' || gameState === 'WON') {
@@ -919,7 +965,7 @@ body {
     }
   }
   function setBetAmount(value) {
-    const safeValue = Math.max(1, Math.min(1000000, Math.round(Number(value) * 100) / 100));
+    const safeValue = Math.max(1, Math.min(1000000, Math.round(Number(value)));
     betInput.value = safeValue.toFixed(2);
     currentBet = safeValue;
     try { localStorage.setItem(BET_STORAGE_KEY, String(safeValue)); } catch (_) {}
@@ -954,11 +1000,10 @@ body {
       resetField();
     });
   });
-  resetBalanceBtn.addEventListener('click', () => {
-    if (gameState === 'PLAYING' || gameState === 'JUMPING') return;
-    balance = 1000.00;
-    updateBalanceUI();
+  resetBalanceBtn.addEventListener('click', async () => {
+    if (gameState === 'PLAYING' || gameState === 'JUMPING' || gameState === 'SETTLING') return;
     resetField();
+    await loadChickenBalance();
   });
   function resetField() {
     currentStep = 0;
@@ -1005,31 +1050,57 @@ body {
       style
     });
   }
-  function startGame() {
+  async function startGame() {
+    if (gameState === 'PLAYING' || gameState === 'JUMPING' || gameState === 'SETTLING') return;
     let v = parseFloat(betInput.value);
-    if (isNaN(v) || v <= 0) v = 1.00;
-    if (v > 1000000) v = 1000000;
+    if (!Number.isFinite(v) || v <= 0) v = 1;
+    v = Math.max(1, Math.min(1000000, Math.round(v)));
     setBetAmount(v);
-    resetField();
-    gameState = 'PLAYING';
     setControlsDisabled(true);
-    stepForward();
+    try {
+      const result = await chickenApi('/api/chicken/start', {
+        bet: v, currency: currencyName(), difficulty
+      });
+      balance = Number(result.balance) || 0;
+      updateBalanceUI();
+      resetField();
+      gameState = 'PLAYING';
+      setControlsDisabled(true);
+      showChickenNotice('BET ' + v.toLocaleString() + ' ' + currencyName() + ' を反映したよ');
+      await stepForward();
+    } catch (error) {
+      gameState = 'IDLE';
+      setControlsDisabled(false);
+      renderActionButtons();
+      showChickenNotice(error.message);
+    }
   }
-  function stepForward() {
+  async function stepForward() {
     if (gameState !== 'PLAYING') return;
     const mults = DIFFICULTIES[difficulty].multipliers;
     if (currentStep >= mults.length) return;
     const nextStep = currentStep + 1;
-    trafficCars = trafficCars.filter(c => c.lane !== nextStep || c.y > chicken.y + 70);
-    chicken.startX = chicken.x;
-    chicken.targetX = getLaneCenterX(nextStep);
-    chicken.jumpProgress = 0;
-    chicken.flapTimer = 18;
-    gameState = 'JUMPING';
+    gameState = 'SETTLING';
     renderActionButtons();
-    const isFail = Math.random() < DIFFICULTIES[difficulty].failProb;
-    chicken.pendingStep = nextStep;
-    chicken.pendingFail = isFail;
+    try {
+      const result = await chickenApi('/api/chicken/step', {});
+      balance = Number(result.balance) || 0;
+      updateBalanceUI();
+      trafficCars = trafficCars.filter(c => c.lane !== nextStep || c.y > chicken.y + 70);
+      chicken.startX = chicken.x;
+      chicken.targetX = getLaneCenterX(nextStep);
+      chicken.jumpProgress = 0;
+      chicken.flapTimer = 18;
+      chicken.pendingStep = Number(result.steps) || nextStep;
+      chicken.pendingFail = Boolean(result.crashed);
+      gameState = 'JUMPING';
+      renderActionButtons();
+    } catch (error) {
+      gameState = 'PLAYING';
+      setControlsDisabled(true);
+      renderActionButtons();
+      showChickenNotice(error.message);
+    }
   }
   function onLanded() {
     const step = chicken.pendingStep;
@@ -1106,16 +1177,27 @@ body {
       renderActionButtons();
     }, 950);
   }
-  function cashOut() {
-    if (currentStep <= 0) return;
-    const mults = DIFFICULTIES[difficulty].multipliers;
-    const mult = mults[currentStep - 1];
-    const runScore = currentBet * mult;
-    gameState = 'WON';
-    winAmountText.textContent = `PRACTICE SCORE ${runScore.toFixed(2)} ${currencyName()}`;
-    winBanner.classList.add('show');
-    setControlsDisabled(false);
+  async function cashOut() {
+    if (currentStep <= 0 || gameState !== 'PLAYING') return;
+    gameState = 'SETTLING';
+    setControlsDisabled(true);
     renderActionButtons();
+    try {
+      const result = await chickenApi('/api/chicken/cashout', {});
+      balance = Number(result.balance) || 0;
+      updateBalanceUI();
+      gameState = 'WON';
+      winAmountText.textContent = '+' + Number(result.payout || 0).toLocaleString() + ' ' + currencyName();
+      winBanner.classList.add('show');
+      setControlsDisabled(false);
+      renderActionButtons();
+      showChickenNotice('払い戻しを残高に反映したよ');
+    } catch (error) {
+      gameState = 'PLAYING';
+      setControlsDisabled(true);
+      renderActionButtons();
+      showChickenNotice(error.message);
+    }
   }
   function update() {
     cameraX += (targetCameraX - cameraX) * 0.12;
@@ -1709,6 +1791,7 @@ body {
   }
   resetField();
   updateBalanceUI();
+  loadChickenBalance();
   loop();
 })();
 </script>

@@ -15,6 +15,8 @@ export default defineConfig(({mode}) => {
         '@': path.resolve(__dirname, '.'),
       },
     },
+    base: '/static/chicken-road/',
+    build: { outDir: '../static/chicken-road', emptyOutDir: true },
     server: {
       // HMR is disabled in AI Studio via DISABLE_HMR env var.
       // Do not modifyâfile watching is disabled to prevent flickering during agent edits.

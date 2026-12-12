@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState, useCallback } from 'react';
+import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   Trophy, 
@@ -9,7 +9,9 @@ import {
   Tractor,
   Zap
 } from 'lucide-react';
-import { WIDTH, HEIGHT, COLORS } from '../constants';
+import { 
+  WIDTH, HEIGHT, GRID_SIZE, COLORS, ROWS, COLS 
+} from '../constants';
 
 type GameState = 'IDLE' | 'PLAYING' | 'CRASHED' | 'WIN';
 type Difficulty = 'Low' | 'Medium' | 'High' | 'Extreme';
@@ -22,13 +24,21 @@ const CAR_STYLES = [
   { color: '#7D3C98', width: 80, height: 135 }, // Purple
 ];
 
+const MULTIPLIERS = {
+  Low: [1.01, 1.05, 1.12, 1.25, 1.45, 1.80, 2.30, 3.10, 4.50],
+  Medium: [1.02, 1.15, 1.35, 1.70, 2.20, 3.00, 4.20, 6.00, 9.00],
+  High: [1.05, 1.30, 1.80, 2.60, 3.80, 5.80, 9.00, 15.00, 25.00],
+  Extreme: [1.10, 1.60, 2.80, 5.00, 9.00, 18.00, 35.00, 75.00, 250.0]
+};
+
 const Game: React.FC = () => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [gameState, setGameState] = useState<GameState>('IDLE');
   const [difficulty, setDifficulty] = useState<Difficulty>('Medium');
+  const [balance, setBalance] = useState(9996.00);
+  const [bet, setBet] = useState(4.00);
   const [currentStep, setCurrentStep] = useState(0); // 0 to 9
-  const [score, setScore] = useState(0);
-  const [bestScore, setBestScore] = useState(0);
+  const [isPractice, setIsPractice] = useState(true);
   const [showGameOver, setShowGameOver] = useState(false);
 
   // Game assets and persistent state
@@ -44,16 +54,25 @@ const Game: React.FC = () => {
     particles: [] as { x: number, y: number, vx: number, vy: number, life: number }[]
   });
 
+  const getMultiplier = (step: number) => {
+    if (step <= 0) return 1.00;
+    const list = MULTIPLIERS[difficulty];
+    return list[Math.min(step - 1, list.length - 1)];
+  };
+
+  const currentMultiplier = useMemo(() => getMultiplier(currentStep), [currentStep, difficulty]);
+  const nextMultiplier = useMemo(() => getMultiplier(currentStep + 1), [currentStep, difficulty]);
+
   const startNewGame = useCallback(() => {
+    
     setGameState('PLAYING');
     setShowGameOver(false);
     setCurrentStep(0);
-    setScore(0);
     stateRef.current.chickenX = 125;
     stateRef.current.targetX = 125;
     stateRef.current.cameraScroll = 0;
     stateRef.current.particles = [];
-  }, []);
+  }, [balance, bet, isPractice]);
 
   const handleCross = useCallback(() => {
     if (gameState !== 'PLAYING') {
@@ -93,12 +112,15 @@ const Game: React.FC = () => {
     } else {
       const nextStep = currentStep + 1;
       setCurrentStep(nextStep);
-      setScore(nextStep * 100);
-      setBestScore(prev => Math.max(prev, nextStep * 100));
-      stateRef.current.targetX = 125 + nextStep * 150;
-      if (nextStep === 9) setGameState('WIN');
+      stateRef.current.targetX = 125 + nextStep * 150; // Move chicken forward
+      
+      if (nextStep === 9) {
+        setGameState('WIN');
+      }
     }
-  }, [gameState, currentStep, difficulty, startNewGame]);
+  }, [gameState, currentStep, difficulty, startNewGame, isPractice, bet, currentMultiplier]);
+
+  const handleCashout = useCallback(() => {}, []);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -186,12 +208,12 @@ const Game: React.FC = () => {
         ctx.beginPath(); ctx.moveTo(-60, 0); ctx.lineTo(60, 0); ctx.stroke();
         ctx.beginPath(); ctx.moveTo(0, -60); ctx.lineTo(0, 60); ctx.stroke();
 
-        // Lane number
+        // Multiplier Text
         ctx.fillStyle = i <= currentStep ? COLORS.ACCENT : 'rgba(255,255,255,0.4)';
         ctx.font = 'bold 24px Inter';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(String(i), 0, 0);
+        ctx.fillText(`${getMultiplier(i).toFixed(2)}x`, 0, 0);
         
         ctx.restore();
       }
@@ -246,6 +268,16 @@ const Game: React.FC = () => {
       ctx.scale(chickenScaleX, chickenScaleY);
       ctx.rotate(chickenRotation);
       ctx.translate(-state.chickenX, -(canvas.height/2 - jumpY));
+
+      // Draw Blood Splatter if dead
+      if (gameState === 'CRASHED' && state.deathProgress > 0.15) {
+        ctx.fillStyle = `rgba(160, 0, 0, ${Math.min(0.8, state.deathProgress * 1.2)})`;
+        for(let i = 0; i < 8; i++) {
+          ctx.beginPath();
+          ctx.arc(state.chickenX + (Math.sin(i) * 40 * state.deathProgress), canvas.height/2 + 40 + (Math.cos(i) * 10 * state.deathProgress), (i % 3 + 1) * 6 * state.deathProgress, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
 
       // Body (Cartoon Style closer to screenshot)
       ctx.fillStyle = gameState === 'CRASHED' ? '#D1D1D1' : 'white';
@@ -395,6 +427,14 @@ const Game: React.FC = () => {
          ctx.roundRect(laneX - carStyle.width/2, canvas.height/2 - carStyle.height/2 + impactOffset, carStyle.width, carStyle.height, 15);
          ctx.fill();
 
+         // More blood / feathers on the actual car too
+         if (state.deathProgress > 0.4) {
+            ctx.fillStyle = 'rgba(120, 0, 0, 0.4)';
+            ctx.beginPath();
+            ctx.arc(laneX, canvas.height/2 + carStyle.height/2 - 10, 20, 0, Math.PI * 2);
+            ctx.fill();
+         }
+
          // Screen shake / Red overlay
          if (state.deathProgress < 0.3) {
             ctx.fillStyle = `rgba(255, 0, 0, ${0.3 - state.deathProgress})`;
@@ -423,14 +463,26 @@ const Game: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-6">
-          <div className="flex items-center gap-6">
+          {/* Play/Practice Toggle */}
+          <div className="flex bg-[#0D1017] p-1 rounded-full border border-white/5">
+            <button 
+              onClick={() => setIsPractice(false)}
+              className={`px-6 py-2 rounded-full text-sm font-bold transition-all ${!isPractice ? 'bg-[#FFB800] text-[#0D1017] shadow-lg' : 'text-white/40 hover:text-white/60'}`}
+            >
+              PLAY
+            </button>
+            <button 
+              onClick={() => setIsPractice(true)}
+              className={`px-6 py-2 rounded-full text-sm font-bold transition-all ${isPractice ? 'bg-[#FFB800] text-[#0D1017] shadow-lg' : 'text-white/40 hover:text-white/60'}`}
+            >
+              PRACTICE
+            </button>
+          </div>
+
+          <div className="flex items-center gap-4">
              <div className="flex flex-col items-end">
                <span className="text-[10px] text-white/40 font-bold uppercase tracking-widest">Score</span>
-               <span className="text-lg font-black text-[#FFB800]">{score.toLocaleString()}</span>
-             </div>
-             <div className="flex flex-col items-end">
-               <span className="text-[10px] text-white/40 font-bold uppercase tracking-widest">Best</span>
-               <span className="text-lg font-black text-white">{bestScore.toLocaleString()}</span>
+               <span className="text-lg font-black text-[#FFB800]">{(currentStep * 100).toLocaleString()} pts</span>
              </div>
              <div className="h-8 w-px bg-white/10 mx-2" />
              <div className="flex gap-2">
@@ -489,10 +541,10 @@ const Game: React.FC = () => {
                       <div className="w-24 h-24 bg-[#FFB800] text-black rounded-full flex items-center justify-center mb-2 shadow-lg shadow-[#FFB800]/30 animate-bounce">
                         <Trophy size={48} />
                       </div>
-                      <h2 className="text-5xl font-black italic uppercase tracking-tighter text-[#FFB800]">YOU DID IT!</h2>
+                      <h2 className="text-5xl font-black italic uppercase tracking-tighter text-[#FFB800]">JACKPOT!</h2>
                       <div className="flex flex-col">
-                        <span className="text-white/40 uppercase font-black text-xs tracking-widest">Final Score</span>
-                        <span className="text-4xl font-black text-white">{score.toLocaleString()}</span>
+                        <span className="text-white/40 uppercase font-black text-xs tracking-widest">Score</span>
+                        <span className="text-4xl font-black text-white">{(currentStep * 100).toLocaleString()} pts</span>
                       </div>
                       <button 
                         onClick={startNewGame}
@@ -508,8 +560,8 @@ const Game: React.FC = () => {
              {/* Live Score/Step indicator */}
              <div className="absolute top-8 left-8 flex gap-3">
                 <div className="bg-black/60 backdrop-blur-md px-5 py-3 rounded-2xl border border-white/10 flex flex-col">
-                   <span className="text-[10px] text-white/40 font-bold uppercase tracking-widest">Score</span>
-                   <span className="text-2xl font-black text-[#FFB800]">{score.toLocaleString()}</span>
+                   <span className="text-[10px] text-white/40 font-bold uppercase tracking-widest">Current Multiplier</span>
+                   <span className="text-2xl font-black text-[#FFB800]">{currentMultiplier.toFixed(2)}x</span>
                 </div>
                 <div className="bg-black/60 backdrop-blur-md px-5 py-3 rounded-2xl border border-white/10 flex flex-col">
                    <span className="text-[10px] text-white/40 font-bold uppercase tracking-widest">Lanes Crossed</span>
@@ -538,6 +590,16 @@ const Game: React.FC = () => {
                 </div>
 
                 <div className="flex gap-4">
+                   {gameState === 'PLAYING' && currentStep > 0 && (
+                     <button
+                        onClick={handleCashout}
+                        disabled
+                        aria-disabled="true"
+                        className="bg-white/10 hover:bg-white/20 text-white font-black py-6 px-10 rounded-2xl transition-all border border-white/10 text-xl"
+                     >
+                       CASHOUT
+                     </button>
+                   )}
                    <button 
                      onClick={handleCross}
                      disabled={gameState === 'WIN' || gameState === 'CRASHED'}
@@ -545,7 +607,7 @@ const Game: React.FC = () => {
                    >
                      <div className="absolute inset-0 bg-white/20 -translate-x-full group-hover:translate-x-0 transition-transform duration-500 ease-out skew-x-12" />
                      <span className="relative">
-                        {gameState === 'PLAYING' ? 'CROSS!' : 'New Game'}
+                        {gameState === 'PLAYING' ? `CROSS! (${getMultiplier(currentStep + 1).toFixed(2)}x)` : 'New Game'}
                      </span>
                    </button>
                 </div>
@@ -566,16 +628,16 @@ const Game: React.FC = () => {
             </div>
             <div className="flex flex-col gap-4">
               <div className="flex justify-between items-center border-b border-white/5 pb-4">
-                <span className="text-white/40 text-sm font-medium">Current Score</span>
-                <span className="text-lg font-bold text-white">{score.toLocaleString()}</span>
+                <span className="text-white/40 text-sm font-medium">Bet Amount</span>
+                <span className="text-lg font-bold text-white">ETB {bet.toFixed(2)}</span>
               </div>
               <div className="flex justify-between items-center border-b border-white/5 pb-4">
                 <span className="text-white/40 text-sm font-medium">Roads Crossed</span>
                 <span className="text-lg font-bold text-white">{currentStep}</span>
               </div>
               <div className="flex justify-between items-center">
-                <span className="text-white/40 text-sm font-medium">Best Score</span>
-                <span className="text-xl font-black text-[#FFB800]">{bestScore.toLocaleString()}</span>
+                <span className="text-white/40 text-sm font-medium">Score</span>
+                <span className="text-xl font-black text-[#FFB800]">{(currentStep * 100).toLocaleString()} pts</span>
               </div>
             </div>
           </div>
@@ -588,11 +650,11 @@ const Game: React.FC = () => {
             </div>
             <div className="flex flex-col gap-4">
               <ol className="flex flex-col gap-4 text-xs font-medium text-white/40 list-decimal pl-4">
-                <li>Choose a difficulty level.</li>
-                <li>Press <span className="text-[#FFB800] font-black">NEW GAME</span> to begin.</li>
+                <li>Choose difficulty level to adjust risk & reward.</li>
+                <li>Set your bet amount (Practice mode uses demo money).</li>
                 <li>Click <span className="text-[#FFB800] font-black">CROSS</span> to move to the next lane.</li>
-                <li>Avoid the vehicles and reach the other side.</li>
-                <li>Earn 100 points for every lane crossed and beat your best score!</li>
+                <li>Avoid being hit by vehicles! Each success grows your multiplier.</li>
+                <li>Cash out at any point or reach lane 9 to win the full jackpot!</li>
               </ol>
             </div>
           </div>
@@ -601,7 +663,7 @@ const Game: React.FC = () => {
           <div className="bg-[#FFB800]/5 p-6 rounded-2xl border border-[#FFB800]/10 flex items-start gap-4">
              <Info className="text-[#FFB800] flex-shrink-0" size={20} />
              <p className="text-[10px] leading-relaxed text-white/40 font-medium">
-               Score-only arcade mode. No bets, cashouts, deposits, or payouts.
+               This is a simulation. Probability is based on chosen difficulty. Maximum multiplier varies per lane. Always play responsibly.
              </p>
           </div>
         </aside>

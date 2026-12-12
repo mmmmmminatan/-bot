@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="theme-color" content="#080808">
 <title>3D BLACKJACK | MBOT ROYAL</title>
 <style>
-:root{color-scheme:dark;--gold:#e6c16e;--felt:#07583c;--felt2:#043321}
+:root{color-scheme:dark;--gold:#e6c16e;--felt:#343b4b;--felt2:#252c3a}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;width:100%;height:100%;min-height:0;overflow:hidden;overscroll-behavior:none;background:#070809;color:#fff;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
 body{position:fixed;inset:0;height:100svh;min-height:0;overflow:hidden;touch-action:pan-x}button,a{font:inherit;touch-action:manipulation}
@@ -15,7 +15,7 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;padding:10px 0 16px}
 .heading{display:flex;align-items:center;justify-content:space-between;padding:0 4px 10px}.heading strong{font-size:13px;letter-spacing:.12em}.heading span{font-size:10px;color:#b9b9b9}
 .table-wrap{position:relative;flex:1;min-height:0;display:grid;place-items:center;overflow:hidden}
 /* Fill the available game viewport while preserving the table camera aspect ratio. */
-.table{position:relative;width:100%;height:auto;aspect-ratio:9/10;max-height:100%;border:7px solid #9c7039;border-radius:18px;background:#26231b;box-shadow:inset 0 0 0 3px #f0cf7d,inset 0 0 0 8px #50361f,0 12px 30px #000b;isolation:isolate;overflow:hidden}
+.table{position:relative;width:100%;height:auto;aspect-ratio:9/10;max-height:100%;border:7px solid #9c7039;border-radius:18px;background:#292f3b;box-shadow:inset 0 0 0 3px #f0cf7d,inset 0 0 0 8px #50361f,0 12px 30px #000b;isolation:isolate;overflow:hidden}
 .table:before{content:"";position:absolute;inset:9px;border:1px solid #e9c87588;border-radius:inherit;pointer-events:none;z-index:3}
 #scene{position:absolute;inset:0;width:100%;height:100%;z-index:1;display:block;touch-action:none}
 .dealer-stage,.cards{display:none!important}
@@ -284,10 +284,10 @@ scene.background=null;
 const camera=new THREE.PerspectiveCamera(43,1,.1,80);
 const target=new THREE.Vector3(0,.2,-1.25);
 camera.position.set(0,5.35,10.9);target.set(0,.2,-1.25);camera.lookAt(target);
-scene.add(new THREE.HemisphereLight(0xd9e8ff,0x193324,2.0));
+scene.add(new THREE.HemisphereLight(0xd9e8ff,0x252c3a,2.0));
 const key=new THREE.DirectionalLight(0xffe3b0,3.1);key.position.set(-4,9,5);key.castShadow=true;key.shadow.mapSize.set(1024,1024);scene.add(key);
 const rimLight=new THREE.PointLight(0x6eb9ff,30,18);rimLight.position.set(0,4,-5);scene.add(rimLight);
-const felt=new THREE.Mesh(new THREE.PlaneGeometry(9.2,13.2),new THREE.MeshStandardMaterial({color:0x07583c,roughness:.82,metalness:0}));felt.rotation.x=-Math.PI/2;felt.position.y=-.04;felt.receiveShadow=true;scene.add(felt);
+const felt=new THREE.Mesh(new THREE.PlaneGeometry(9.2,13.2),new THREE.MeshStandardMaterial({color:0x343b4b,roughness:.82,metalness:0}));felt.rotation.x=-Math.PI/2;felt.position.y=-.04;felt.receiveShadow=true;scene.add(felt);
 // Put the existing rule artwork directly onto the 3D felt.
 const ruleTextureLoader=new THREE.TextureLoader();
 ruleTextureLoader.load('/blackjack-assets/%E7%84%A1%E9%A1%8C120_20261211114046.png',texture=>{

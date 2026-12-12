@@ -13,7 +13,8 @@ files = sorted(
     if p.is_file() and p != OUT and p.suffix.lower() in EXTENSIONS
 )
 if not files:
-    raise SystemExit("No icon/image files found under web/")
+    print("No loose icon/image files under web/; keeping existing archive unchanged.")
+    raise SystemExit(0)
 
 readme = [
     "MR Web - Icon & Image Asset Bundle",

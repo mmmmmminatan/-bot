@@ -47,7 +47,7 @@ button{border:1px solid #655331;background:linear-gradient(180deg,#d5b66d,#9d793
     </section>
     <section id="setup" class="panel">
       <div class="controls">
-        <div class="field"><label for="currency">CURRENCY</label><select id="currency"><option value="$">MTC</option><option value="OWO">OWO</option></select></div>
+        <div class="field"><label for="currency">CURRENCY</label><select id="currency"><option value="OWO">OWO</option></select></div>
         <div class="field"><label for="bet">BET PER DIG</label><input id="bet" type="number" min="1" max="1000000" step="1" value="100" inputmode="numeric"></div>
         <div class="field"><label for="lane">LANE SELECT</label><select id="lane"><option value="1">① LANE</option><option value="2">② LANE</option><option value="3">③ LANE</option><option value="4">④ LANE</option><option value="5">⑤ LANE</option><option value="6">⑥ LANE</option><option value="7">⑦ LANE</option><option value="8">⑧ LANE</option><option value="9">⑨ LANE</option></select></div>
       </div>
@@ -76,10 +76,10 @@ button{border:1px solid #655331;background:linear-gradient(180deg,#d5b66d,#9d793
 <script>
 const $=id=>document.getElementById(id);
 const savedBet=Number(localStorage.getItem("mbot-bet-treasure"))||100;$("bet").value=savedBet;$("bet").addEventListener("input",()=>{const n=Number($("bet").value);if(Number.isSafeInteger(n)&&n>=1&&n<=1000000)localStorage.setItem("mbot-bet-treasure",String(n));});
-let active=false,round=null,betAmount=0,csrfToken="",currency=localStorage.getItem("mbot-default-currency")==="OWO"?"OWO":"$";
+let active=false,round=null,betAmount=0,csrfToken="",currency="OWO";
  $("currency").value=currency;
  $("currency").addEventListener("change",()=>{if(active&&round&&!round.finished){$("currency").value=currency;return;}currency=$("currency").value;localStorage.setItem("mbot-default-currency",currency);refresh();});
- const unit=()=>currency==="OWO"?"OWO":"MTC";
+ const unit=()=>"OWO";
 const amountText=n=>currency==="OWO"?fmt(n)+"OwO":unit()+" "+fmt(n);
 const labels=["①","②","③","④","⑤","⑥","⑦","⑧","⑨"];
 const fmt=n=>Number(n||0).toLocaleString("en-US");
@@ -106,7 +106,7 @@ function render(data){
 }
 async function refresh(){
  try{
-  const d=await api("/api/th/state?currency="+encodeURIComponent(currency));currency=d.currency||currency;$("currency").value=currency;window.currentBalance=d.balance;
+  const d=await api("/api/th/state?currency="+encodeURIComponent(currency));currency="OWO";$("currency").value=currency;window.currentBalance=d.balance;
   $("balance").textContent=amountText(d.balance);$("game").classList.remove("hidden");
   if(d.active){betAmount=d.active.bet;render(d.active);$("setup").classList.add("hidden");setStatus("進行中のゲームを再開しました。");}
   else{round=null;active=false;$("setup").classList.remove("hidden");$("betView").textContent="—";$("profit").textContent="0";drawEmpty();setStatus("BETとレーンを選んでSTART GAME。");}

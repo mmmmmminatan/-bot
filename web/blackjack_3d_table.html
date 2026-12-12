@@ -502,9 +502,9 @@ function makeCard(rank,suit,targetX,targetZ,faceDown=false,targetY=.018){
     const redSuit=(suit==='♥'||suit==='♦');const ink=redSuit?'#d90429':'#111';
     function cornerPair(){
       ctx.fillStyle=ink;ctx.textBaseline='top';ctx.textAlign='left';
-      ctx.font='900 220px Arial,sans-serif';ctx.fillText(rank,45,30);
+      ctx.font='900 440px Arial,sans-serif';ctx.fillText(rank,45,30);
       // Upper-right suit is lifted above the mirrored lower-right rank.
-      ctx.font='900 192px Arial,sans-serif';ctx.textAlign='right';ctx.fillText(suit,705,12);
+      ctx.font='900 384px Arial,sans-serif';ctx.textAlign='right';ctx.fillText(suit,705,12);
     }
     cornerPair();ctx.save();ctx.translate(750,1050);ctx.rotate(Math.PI);cornerPair();ctx.restore();
   }
@@ -512,7 +512,7 @@ function makeCard(rank,suit,targetX,targetZ,faceDown=false,targetY=.018){
   const texture=new THREE.CanvasTexture(cardCanvas);texture.colorSpace=THREE.SRGBColorSpace;
   texture.anisotropy=renderer.capabilities.getMaxAnisotropy();
   const material=new THREE.MeshStandardMaterial({map:texture,roughness:.78,metalness:0,side:THREE.DoubleSide,transparent:true,alphaTest:.08});
-  const cardMesh=new THREE.Mesh(new THREE.PlaneGeometry(.91,1.22),material);
+  const cardMesh=new THREE.Mesh(new THREE.PlaneGeometry(.88,1.22),material);
   cardMesh.rotation.x=-Math.PI/2;cardMesh.position.y=.022;cardMesh.castShadow=true;cardMesh.receiveShadow=true;
   anchor.add(cardMesh);anchor.userData.faceDown=faceDown;anchor.userData.cardRank=rank;anchor.userData.cardSuit=suit;
   scene.add(anchor);cardMeshes.push(anchor);return anchor;

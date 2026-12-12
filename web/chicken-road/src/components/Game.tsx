@@ -1,149 +1,625 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
-import { CircleHelp, Tractor, Trophy, Zap } from 'lucide-react';
+import React, { useEffect, useRef, useState, useCallback } from 'react';
+import { motion, AnimatePresence } from 'motion/react';
+import { 
+  Trophy, 
+  Maximize2, 
+  ChevronDown, 
+  Info,
+  CircleHelp,
+  Tractor,
+  Zap
+} from 'lucide-react';
+import { WIDTH, HEIGHT, COLORS } from '../constants';
 
-type Phase = 'READY' | 'PLAYING' | 'CRASHED' | 'CLEAR';
-const LANES = 9;
+type GameState = 'IDLE' | 'PLAYING' | 'CRASHED' | 'WIN';
+type Difficulty = 'Low' | 'Medium' | 'High' | 'Extreme';
 
-export default function Game() {
+const CAR_STYLES = [
+  { color: '#D68910', width: 80, height: 140 }, // Orange
+  { color: '#D35400', width: 90, height: 160 }, // Burnt Orange (Truck-ish)
+  { color: '#2E86C1', width: 75, height: 130 }, // Blue
+  { color: '#C0392B', width: 85, height: 145 }, // Red
+  { color: '#7D3C98', width: 80, height: 135 }, // Purple
+];
+
+const Game: React.FC = () => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [phase, setPhase] = useState<Phase>('READY');
-  const [step, setStep] = useState(0);
+  const [gameState, setGameState] = useState<GameState>('IDLE');
+  const [difficulty, setDifficulty] = useState<Difficulty>('Medium');
+  const [currentStep, setCurrentStep] = useState(0); // 0 to 9
   const [score, setScore] = useState(0);
-  const [best, setBest] = useState(0);
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState('STARTを押して道路を渡ろう！');
-  const [difficulty, setDifficulty] = useState<'Easy'|'Normal'|'Hard'>('Normal');
-  const world = useRef({ chickenX: 65, targetX: 65, scroll: 0, tick: 0, cars: [] as {lane:number,phase:number,speed:number,color:string}[] });
+  const [bestScore, setBestScore] = useState(0);
+  const [showGameOver, setShowGameOver] = useState(false);
 
-  const start = () => {
-    world.current = {
-      chickenX: 65, targetX: 65, scroll: 0, tick: 0,
-      cars: Array.from({length: 9}, (_, lane) => ({
-        lane,
-        phase: Math.random() * Math.PI * 2,
-        speed: 0.018 + Math.random() * 0.014,
-        color: ['#d68910','#2e86c1','#c0392b','#7d3c98'][lane % 4],
-      })),
-    };
-    setStep(0);
+  // Game assets and persistent state
+  const stateRef = useRef({
+    chickenX: 125, // Sidewalk center
+    targetX: 125,
+    cameraScroll: 0,
+    startTime: 0,
+    cars: [] as any[],
+    deathProgress: 0,
+    lastHornTime: 0,
+    legPhase: 0,
+    particles: [] as { x: number, y: number, vx: number, vy: number, life: number }[]
+  });
+
+  const startNewGame = useCallback(() => {
+    setGameState('PLAYING');
+    setShowGameOver(false);
+    setCurrentStep(0);
     setScore(0);
-    setPhase('PLAYING');
-    setMessage('車の動きを見て、タイミングよく1歩進もう！');
-  };
+    stateRef.current.chickenX = 125;
+    stateRef.current.targetX = 125;
+    stateRef.current.cameraScroll = 0;
+    stateRef.current.particles = [];
+  }, []);
 
-  const move = () => {
-    if (phase !== 'PLAYING' || busy) return;
-    setBusy(true);
-    const next = step + 1;
-    const car = world.current.cars[step];
-    const t = world.current.tick;
-    const carY = Math.sin(t * car.speed + car.phase) * 240 + 337;
-    const hit = Math.abs(carY - 337) < (difficulty === 'Easy' ? 34 : difficulty === 'Hard' ? 86 : 58);
-    if (hit) {
-      setPhase('CRASHED');
-      setMessage('車が通過中だった！タイミングを見て再挑戦しよう。');
-      setBest(v => Math.max(v, score));
-    } else {
-      const gained = 10;
-      setStep(next);
-      setScore(v => v + gained);
-      world.current.targetX = 65 + next * 120;
-      if (next >= LANES) {
-        setPhase('CLEAR');
-        setScore(v => v + 100);
-        setBest(v => Math.max(v, score + 100 + gained));
-        setMessage('ゴール！道路を渡りきったよ！');
-      } else {
-        setMessage('セーフ！次のレーンへ進もう。');
-      }
+  const handleCross = useCallback(() => {
+    if (gameState !== 'PLAYING') {
+      startNewGame();
+      return;
     }
-    window.setTimeout(() => setBusy(false), 180);
-  };
+
+    if (currentStep >= 9) return;
+
+    // Simulation logic for crashing
+    const crashProbability = {
+      Low: 0.05,
+      Medium: 0.12,
+      High: 0.22,
+      Extreme: 0.35
+    }[difficulty];
+
+    const didCrash = Math.random() < crashProbability;
+
+    if (didCrash) {
+      setGameState('CRASHED');
+      stateRef.current.deathProgress = 0;
+      
+      // Create feather particles
+      const laneX = 250 + currentStep * 150 + 75;
+      for(let i = 0; i < 15; i++) {
+        stateRef.current.particles.push({
+          x: laneX + (Math.random() - 0.5) * 50,
+          y: HEIGHT/2 + (Math.random() - 0.5) * 50,
+          vx: (Math.random() - 0.5) * 10,
+          vy: (Math.random() - 0.5) * 10 - 5,
+          life: 1.0
+        });
+      }
+
+      setTimeout(() => setShowGameOver(true), 1200);
+    } else {
+      const nextStep = currentStep + 1;
+      setCurrentStep(nextStep);
+      setScore(nextStep * 100);
+      setBestScore(prev => Math.max(prev, nextStep * 100));
+      stateRef.current.targetX = 125 + nextStep * 150;
+      if (nextStep === 9) setGameState('WIN');
+    }
+  }, [gameState, currentStep, difficulty, startNewGame]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
-    const ctx = canvas?.getContext('2d');
-    if (!canvas || !ctx) return;
-    let raf = 0;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    let animationFrameId: number;
+
     const draw = () => {
-      const state = world.current;
-      state.tick += 1;
-      state.chickenX += (state.targetX - state.chickenX) * 0.14;
-      state.scroll += (Math.max(0, state.chickenX - 310) - state.scroll) * 0.1;
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      const state = stateRef.current;
+      
+      // Update target camera scroll to follow chicken
+      const targetScroll = Math.max(0, state.chickenX - 300);
+      state.cameraScroll += (targetScroll - state.cameraScroll) * 0.1;
+      
+      // Update chicken position
+      state.chickenX += (state.targetX - state.chickenX) * 0.15;
+
       ctx.save();
-      ctx.translate(-state.scroll, 0);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.translate(-state.cameraScroll, 0);
 
-      ctx.fillStyle = '#454c3f'; ctx.fillRect(-900, 0, 1150, 675);
-      ctx.fillStyle = '#59634c';
-      for (let x = -850; x < 260; x += 70) for (let y = 15; y < 675; y += 85) ctx.fillRect(x, y, 45, 55);
-      for (const [x,y] of [[-40,90],[70,220],[-20,390],[70,560]] as number[][]) {
-        ctx.fillStyle = '#28372c'; ctx.beginPath(); ctx.arc(x,y,38,0,Math.PI*2); ctx.fill();
-        ctx.fillStyle = '#526b46'; ctx.beginPath(); ctx.arc(x-8,y-8,25,0,Math.PI*2); ctx.fill();
+      // 1. Draw Background (Sidewalk + Road)
+      // Sidewalk
+      ctx.fillStyle = COLORS.GRASS[0];
+      ctx.fillRect(-WIDTH, 0, WIDTH + 250, canvas.height);
+      
+      // Tiles/Details on sidewalk
+      ctx.fillStyle = COLORS.GRASS[1];
+      for(let i = -10; i < 4; i++) {
+        for(let j = 0; j < 10; j++) {
+           ctx.fillRect(i * 60 + 10, j * 70 + 10, 40, 50);
+        }
       }
-      ctx.fillStyle = '#2a2e35'; ctx.fillRect(250,0,1900,675);
-      ctx.strokeStyle = 'rgba(255,255,255,.2)'; ctx.lineWidth = 4; ctx.setLineDash([28,28]);
-      for (let i=0;i<=12;i++){ctx.beginPath();ctx.moveTo(250+i*150,0);ctx.lineTo(250+i*150,675);ctx.stroke();}
+
+      // Trees on sidewalk
+      const treePositions = [[-20, 50], [50, 150], [-10, 280], [60, 400], [0, 520]];
+      treePositions.forEach(([tx, ty]) => {
+         ctx.fillStyle = '#2D3328';
+         ctx.beginPath(); ctx.arc(tx + 60, ty, 30, 0, Math.PI * 2); ctx.fill();
+         ctx.fillStyle = '#454C3F';
+         ctx.beginPath(); ctx.arc(tx + 60, ty - 5, 20, 0, Math.PI * 2); ctx.fill();
+      });
+
+      // Road Area
+      ctx.fillStyle = COLORS.ROAD;
+      ctx.fillRect(250, 0, WIDTH * 10, canvas.height);
+
+      // Road Lines
+      ctx.setLineDash([30, 30]);
+      ctx.strokeStyle = 'rgba(255,255,255,0.2)';
+      ctx.lineWidth = 4;
+      for (let i = 1; i < 20; i++) {
+        ctx.beginPath();
+        ctx.moveTo(250 + i * 150 - 75, 0);
+        ctx.lineTo(250 + i * 150 - 75, canvas.height);
+        ctx.stroke();
+      }
       ctx.setLineDash([]);
-      ctx.strokeStyle='rgba(255,255,255,.4)';ctx.lineWidth=7;ctx.beginPath();ctx.moveTo(250,0);ctx.lineTo(250,675);ctx.stroke();
 
-      for(let i=0;i<LANES;i++){
-        const x=325+i*150;
-        ctx.strokeStyle=i<step?'#ffb800':'rgba(255,255,255,.16)';ctx.lineWidth=3;
-        ctx.beginPath();ctx.arc(x,337,50,0,Math.PI*2);ctx.stroke();
-        ctx.fillStyle=i<step?'#ffb800':'rgba(255,255,255,.65)';
-        ctx.font='bold 22px Inter,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
-        ctx.fillText(String(i+1),x,337);
-        const car=state.cars[i] || {phase:i*1.3,speed:.02,color:'#d68910'};
-        const y=Math.sin(state.tick*car.speed+car.phase)*240+337;
-        ctx.fillStyle=car.color;ctx.beginPath();ctx.roundRect(x-34,y-58,68,116,13);ctx.fill();
-        ctx.fillStyle='#a9cce3';ctx.fillRect(x-24,y-43,48,22);ctx.fillRect(x-24,y+22,48,16);
-        ctx.fillStyle='#f4f4f4';ctx.fillRect(x-26,y+49,11,5);ctx.fillRect(x+15,y+49,11,5);
+      // Lane Borders
+      ctx.strokeStyle = 'rgba(255,255,255,0.4)';
+      ctx.lineWidth = 8;
+      ctx.beginPath();
+      ctx.moveTo(250, 0);
+      ctx.lineTo(250, canvas.height);
+      ctx.stroke();
+
+      // Multiplier Indicators UI on the road
+      for(let i = 1; i <= 9; i++) {
+        // Lane center: Sidewalk end (250) + (i-1)*150 + offset (75) = 250 + 75 + (i-1)*150 = 325 + (i-1)*150
+        const laneX = 250 + (i-1) * 150 + 75;
+        
+        ctx.save();
+        ctx.translate(laneX, canvas.height/2);
+        
+        // Target Circle
+        ctx.strokeStyle = i <= currentStep ? COLORS.ACCENT : 'rgba(255,255,255,0.1)';
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(0, 0, 60, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.arc(0, 0, 50, 0, Math.PI * 2); ctx.stroke();
+        
+        // Crosshair lines
+        ctx.beginPath(); ctx.moveTo(-60, 0); ctx.lineTo(60, 0); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0, -60); ctx.lineTo(0, 60); ctx.stroke();
+
+        // Lane number
+        ctx.fillStyle = i <= currentStep ? COLORS.ACCENT : 'rgba(255,255,255,0.4)';
+        ctx.font = 'bold 24px Inter';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(String(i), 0, 0);
+        
+        ctx.restore();
       }
 
-      const x=state.chickenX, y=337-Math.abs(Math.sin(state.tick*.13))*5;
-      ctx.fillStyle='rgba(0,0,0,.25)';ctx.beginPath();ctx.ellipse(x,400,36,13,0,0,Math.PI*2);ctx.fill();
-      ctx.fillStyle='#fff';ctx.beginPath();ctx.ellipse(x,y,43,38,0,0,Math.PI*2);ctx.fill();
-      ctx.beginPath();ctx.arc(x+31,y-23,24,0,Math.PI*2);ctx.fill();
-      ctx.fillStyle='#ff4d4d';ctx.beginPath();ctx.arc(x+23,y-51,9,0,Math.PI*2);ctx.arc(x+36,y-48,7,0,Math.PI*2);ctx.fill();
-      ctx.fillStyle='#111';ctx.beginPath();ctx.arc(x+43,y-27,4,0,Math.PI*2);ctx.fill();
-      ctx.fillStyle='#ff9900';ctx.beginPath();ctx.moveTo(x+53,y-22);ctx.lineTo(x+72,y-16);ctx.lineTo(x+53,y-10);ctx.closePath();ctx.fill();
-      ctx.strokeStyle='#ff9900';ctx.lineWidth=6;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(x-10,y+31);ctx.lineTo(x-13,y+61);ctx.moveTo(x+13,y+31);ctx.lineTo(x+17,y+61);ctx.stroke();
+      // Draw Particles (Feathers)
+      state.particles.forEach((p, idx) => {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.2; // gravity
+        p.life -= 0.01;
+        
+        ctx.fillStyle = `rgba(255, 255, 255, ${p.life})`;
+        ctx.beginPath();
+        ctx.ellipse(p.x, p.y, 4, 1, Math.atan2(p.vy, p.vx), 0, Math.PI * 2);
+        ctx.fill();
+      });
+      state.particles = state.particles.filter(p => p.life > 0);
+
+      // 2. Draw Chicken
+      let jumpY = Math.abs(Math.sin((state.chickenX - 125) * 0.02) * 20);
+      let chickenRotation = 0;
+      let chickenScaleX = 1;
+      let chickenScaleY = 1;
+      let chickenAlpha = 1;
+
+      // Animation params based on movement
+      const isMoving = Math.abs(state.targetX - state.chickenX) > 0.5;
+      if (isMoving) {
+        state.legPhase += 0.2;
+      }
+
+      if (gameState === 'CRASHED') {
+        state.deathProgress += 0.03;
+        if (state.deathProgress > 1) state.deathProgress = 1;
+        
+        // "Run over" animation: Flat on the ground
+        jumpY = 0;
+        chickenScaleY = Math.max(0.1, 1 - state.deathProgress * 2.5); // More squashed
+        chickenScaleX = 1 + state.deathProgress * 0.8; // Wider
+        chickenRotation = state.deathProgress * 0.4; // More tilt
+      }
+      
+      // Shadow
+      ctx.globalAlpha = chickenAlpha;
+      ctx.fillStyle = 'rgba(0,0,0,0.3)';
+      ctx.beginPath();
+      ctx.ellipse(state.chickenX, canvas.height/2 + 60, 30 * chickenScaleX, 15 * chickenScaleY, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.save();
+      ctx.translate(state.chickenX, canvas.height/2 - jumpY);
+      ctx.scale(chickenScaleX, chickenScaleY);
+      ctx.rotate(chickenRotation);
+      ctx.translate(-state.chickenX, -(canvas.height/2 - jumpY));
+
+      // Body (Cartoon Style closer to screenshot)
+      ctx.fillStyle = gameState === 'CRASHED' ? '#D1D1D1' : 'white';
+      ctx.beginPath();
+      ctx.ellipse(state.chickenX, canvas.height/2 - jumpY, 45, 40, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Feathers (Crooked if dead)
+      if (gameState === 'CRASHED') {
+        ctx.strokeStyle = '#888';
+        ctx.lineWidth = 1.5;
+        for(let i = 0; i < 6; i++) {
+          ctx.beginPath();
+          ctx.moveTo(state.chickenX - 30 + (i * 10 - 25), canvas.height/2 - 10 + (i % 3) * 12);
+          ctx.lineTo(state.chickenX - 50 - Math.random() * 30, canvas.height/2 - 40 + i * 15);
+          ctx.stroke();
+        }
+      }
+
+      // Head
+      ctx.beginPath();
+      ctx.arc(state.chickenX + 35, canvas.height/2 - 25 - jumpY, 25, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Comb (Red part)
+      ctx.fillStyle = gameState === 'CRASHED' ? '#8B0000' : '#FF4D4D';
+      ctx.beginPath();
+      ctx.arc(state.chickenX + 35, canvas.height/2 - 55 - jumpY, 10, 0, Math.PI * 2);
+      ctx.arc(state.chickenX + 45, canvas.height/2 - 50 - jumpY, 8, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Eye
+      if (gameState === 'CRASHED') {
+        // "X" eyes for dead chicken
+        ctx.strokeStyle = 'black';
+        ctx.lineWidth = 3;
+        const xOffset = state.chickenX + 48;
+        const yOffset = canvas.height/2 - 30 - jumpY;
+        ctx.beginPath(); ctx.moveTo(xOffset - 5, yOffset - 5); ctx.lineTo(xOffset + 5, yOffset + 5); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(xOffset + 5, yOffset - 5); ctx.lineTo(xOffset - 5, yOffset + 5); ctx.stroke();
+      } else {
+        ctx.fillStyle = 'black';
+        ctx.beginPath();
+        ctx.arc(state.chickenX + 48, canvas.height/2 - 30 - jumpY, 5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = 'white';
+        ctx.beginPath();
+        ctx.arc(state.chickenX + 50, canvas.height/2 - 32 - jumpY, 2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Beak
+      ctx.fillStyle = '#FF9900';
+      ctx.beginPath();
+      ctx.moveTo(state.chickenX + 58, canvas.height/2 - 25 - jumpY);
+      ctx.lineTo(state.chickenX + 75, canvas.height/2 - 20 - jumpY);
+      ctx.lineTo(state.chickenX + 58, canvas.height/2 - 15 - jumpY);
+      ctx.closePath();
+      ctx.fill();
+
+      // Wing (Animated or crooked)
+      ctx.strokeStyle = 'rgba(0,0,0,0.1)';
+      ctx.lineWidth = 2;
+      ctx.fillStyle = gameState === 'CRASHED' ? '#D3D3D3' : '#F8F8F8';
+      
+      const wingWiggle = isMoving ? Math.sin(state.legPhase) * 5 : 0;
+      ctx.save();
+      ctx.translate(state.chickenX - 10, canvas.height/2 + 5 - jumpY);
+      if (gameState === 'CRASHED') ctx.rotate(0.5);
+      else ctx.rotate(0.2);
+      ctx.beginPath();
+      ctx.ellipse(0, wingWiggle, 30, 20, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
       ctx.restore();
-      raf=requestAnimationFrame(draw);
+
+      // Legs (Animated while moving)
+      ctx.strokeStyle = '#FF9900';
+      ctx.lineWidth = 6;
+      ctx.lineCap = 'round';
+      
+      const leg1Y = isMoving ? Math.abs(Math.sin(state.legPhase)) * 10 : 0;
+      const leg2Y = isMoving ? Math.abs(Math.cos(state.legPhase)) * 10 : 0;
+
+      ctx.beginPath(); 
+      ctx.moveTo(state.chickenX - 10, canvas.height/2 + 35 - jumpY); 
+      ctx.lineTo(state.chickenX - 10, canvas.height/2 + 65 - jumpY - (gameState === 'CRASHED' ? 30 : leg1Y)); 
+      ctx.stroke();
+      
+      ctx.beginPath(); 
+      ctx.moveTo(state.chickenX + 15, canvas.height/2 + 35 - jumpY); 
+      ctx.lineTo(state.chickenX + 15, canvas.height/2 + 65 - jumpY - (gameState === 'CRASHED' ? 30 : leg2Y)); 
+      ctx.stroke();
+      
+      // Feet
+      ctx.beginPath(); ctx.moveTo(state.chickenX - 25, canvas.height/2 + 65 - jumpY); ctx.lineTo(state.chickenX + 5, canvas.height/2 + 65 - jumpY); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(state.chickenX, canvas.height/2 + 65 - jumpY); ctx.lineTo(state.chickenX + 30, canvas.height/2 + 65 - jumpY); ctx.stroke();
+
+      ctx.restore();
+      ctx.globalAlpha = 1;
+
+      // 3. Draw Cars (Simulation of danger)
+      if (gameState === 'PLAYING') {
+         // Subtle car passing by in next lane to visually suggest danger
+         const nextLaneIdx = currentStep + 1;
+         const nextLaneX = 250 + (nextLaneIdx - 1) * 150 + 75;
+         
+         // SLOWER SPEED: Change from 0.005 to 0.002
+         const time = performance.now() * 0.002;
+         const carY = (time % 1) * (canvas.height + 200) - 100;
+
+         // Random horn
+         if (carY > canvas.height/2 - 20 && carY < canvas.height/2 + 20) {
+           if (performance.now() - state.lastHornTime > 3000 && Math.random() < 0.3) {
+             state.lastHornTime = performance.now();
+           }
+         }
+         
+         // Pick a car style based on lane (different kinds of cars)
+         const carStyle = CAR_STYLES[nextLaneIdx % CAR_STYLES.length];
+         
+         ctx.fillStyle = carStyle.color;
+         ctx.beginPath();
+         ctx.roundRect(nextLaneX - carStyle.width/2, carY, carStyle.width, carStyle.height, 15);
+         ctx.fill();
+         // Windows
+         ctx.fillStyle = '#A9CCE3';
+         ctx.fillRect(nextLaneX - carStyle.width*0.375, carY + 20, carStyle.width*0.75, 30);
+         ctx.fillRect(nextLaneX - carStyle.width*0.375, carY + carStyle.height - 50, carStyle.width*0.75, 20);
+
+         // Add some detail like headlights
+         ctx.fillStyle = 'white';
+         ctx.fillRect(nextLaneX - carStyle.width/2 + 10, carY + carStyle.height - 10, 10, 5);
+         ctx.fillRect(nextLaneX + carStyle.width/2 - 20, carY + carStyle.height - 10, 10, 5);
+      }
+
+      if (gameState === 'CRASHED') {
+         // Draw the car that hit
+         const laneX = 250 + currentStep * 150 + 75;
+         const carStyle = CAR_STYLES[(currentStep + 1) % CAR_STYLES.length];
+         
+         // Animate the car hitting
+         const impactOffset = Math.sin(state.deathProgress * Math.PI) * 10;
+         
+         ctx.fillStyle = carStyle.color;
+         ctx.beginPath();
+         ctx.roundRect(laneX - carStyle.width/2, canvas.height/2 - carStyle.height/2 + impactOffset, carStyle.width, carStyle.height, 15);
+         ctx.fill();
+
+         // Screen shake / Red overlay
+         if (state.deathProgress < 0.3) {
+            ctx.fillStyle = `rgba(255, 0, 0, ${0.3 - state.deathProgress})`;
+            ctx.fillRect(state.cameraScroll, 0, canvas.width, canvas.height);
+         }
+      }
+
+      ctx.restore();
+      animationFrameId = requestAnimationFrame(draw);
     };
-    draw();
-    return ()=>cancelAnimationFrame(raf);
-  }, [step, phase]);
+
+    animationFrameId = requestAnimationFrame(draw);
+    return () => cancelAnimationFrame(animationFrameId);
+  }, [currentStep, gameState, difficulty]);
 
   return (
-    <div className="min-h-screen w-full bg-[#0D1017] px-3 py-4 text-white md:px-8 md:py-8">
-      <div className="mx-auto flex w-full max-w-6xl flex-col gap-5">
-        <header className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-white/10 bg-[#151921] p-4 shadow-lg">
-          <div className="flex items-center gap-3"><div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#FFB800] text-black"><Tractor size={25}/></div><div><div className="text-xl font-black tracking-tight">CHICKEN ROAD</div><div className="text-[10px] font-bold tracking-widest text-white/40">MR · ARCADE GAME</div></div></div>
-          <div className="flex gap-5 text-right"><div><div className="text-[10px] font-bold text-white/40">SCORE</div><div className="text-xl font-black text-[#FFB800]">{score.toLocaleString()}</div></div><div><div className="text-[10px] font-bold text-white/40">BEST</div><div className="text-xl font-black">{best.toLocaleString()}</div></div></div>
-        </header>
-        <main className="grid grid-cols-1 gap-5 lg:grid-cols-[1fr_300px]">
-          <section className="flex min-w-0 flex-col gap-4">
-            <div className="relative overflow-hidden rounded-3xl border border-white/10 bg-[#151921] shadow-2xl">
-              <canvas ref={canvasRef} width={1200} height={675} className="block aspect-video w-full"/>
-              <div className="absolute left-3 top-3 flex gap-2 sm:left-6 sm:top-6"><div className="rounded-xl border border-white/10 bg-black/65 px-3 py-2"><div className="text-[9px] text-white/50">LANES</div><b className="text-xl text-[#FFB800]">{step}/{LANES}</b></div><div className="rounded-xl border border-white/10 bg-black/65 px-3 py-2"><div className="text-[9px] text-white/50">SCORE</div><b className="text-xl">{score}</b></div></div>
-              <AnimatePresence>{(phase==='CRASHED'||phase==='CLEAR')&&<motion.div initial={{opacity:0}} animate={{opacity:1}} className="absolute inset-0 flex flex-col items-center justify-center bg-black/65 p-4 text-center backdrop-blur-sm">{phase==='CLEAR'?<Trophy size={54} className="text-[#FFB800]"/>:<Zap size={54} className="text-red-400"/>}<b className={'mt-3 text-3xl font-black sm:text-5xl '+(phase==='CLEAR'?'text-[#FFB800]':'text-red-300')}>{phase==='CLEAR'?'GOAL!':'GAME OVER'}</b><span className="mt-2 text-sm text-white/70">{phase==='CLEAR'?'道路を渡りきったよ！':'車が通り過ぎるタイミングを見てね。'}</span><button onClick={start} className="mt-5 rounded-xl bg-[#FFB800] px-8 py-3 font-black text-black">もう一度プレイ</button></motion.div>}</AnimatePresence>
+    <div className="flex flex-col gap-6 w-full max-w-6xl mx-auto font-sans text-white p-6 md:p-10 min-h-screen bg-[#0D1017]">
+      
+      {/* Top Navbar */}
+      <header className="flex items-center justify-between bg-[#151921] p-4 rounded-2xl border border-white/5 shadow-lg">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 bg-[#FFB800] rounded-xl flex items-center justify-center text-[#151921]">
+            <Tractor size={24} weight="fill" />
+          </div>
+          <h1 className="text-2xl font-black tracking-tight uppercase">Chicken Road</h1>
+        </div>
+
+        <div className="flex items-center gap-6">
+          <div className="flex items-center gap-6">
+             <div className="flex flex-col items-end">
+               <span className="text-[10px] text-white/40 font-bold uppercase tracking-widest">Score</span>
+               <span className="text-lg font-black text-[#FFB800]">{score.toLocaleString()}</span>
+             </div>
+             <div className="flex flex-col items-end">
+               <span className="text-[10px] text-white/40 font-bold uppercase tracking-widest">Best</span>
+               <span className="text-lg font-black text-white">{bestScore.toLocaleString()}</span>
+             </div>
+             <div className="h-8 w-px bg-white/10 mx-2" />
+             <div className="flex gap-2">
+               <button className="p-2 hover:bg-white/5 rounded-lg text-white/60 transition-colors">
+                 <Maximize2 size={20} />
+               </button>
+             </div>
+          </div>
+        </div>
+      </header>
+
+      {/* Main Game Area */}
+      <main className="grid grid-cols-1 lg:grid-cols-[1fr_320px] gap-6 flex-1">
+        
+        {/* Canvas & Controls Container */}
+        <section className="flex flex-col gap-6">
+          <div className="relative aspect-[16/9] bg-[#151921] rounded-[2.5rem] overflow-hidden border border-white/5 shadow-2xl group">
+             <canvas 
+               ref={canvasRef}
+               width={1200}
+               height={675}
+               className="w-full h-full object-cover"
+             />
+
+             {/* Status Overlay */}
+             <AnimatePresence>
+               {showGameOver && (
+                 <motion.div 
+                   initial={{ opacity: 0 }}
+                   animate={{ opacity: 1 }}
+                   className="absolute inset-0 bg-red-950/40 backdrop-blur-sm flex flex-col items-center justify-center z-30"
+                 >
+                   <div className="bg-black/60 p-10 rounded-[3rem] border border-red-500/30 flex flex-col items-center gap-4 text-center">
+                      <div className="w-20 h-20 bg-red-500/20 text-red-500 rounded-full flex items-center justify-center mb-2">
+                        <Zap size={40} />
+                      </div>
+                      <h2 className="text-4xl font-black italic uppercase tracking-tighter text-red-500">WASTED</h2>
+                      <p className="text-white/60 font-medium">You got hit by a car in lane {currentStep + 1}!</p>
+                      <button 
+                        onClick={startNewGame}
+                        className="mt-4 bg-white text-black px-10 py-4 rounded-2xl font-black text-lg hover:scale-105 active:scale-95 transition-transform"
+                      >
+                        RETRY
+                      </button>
+                   </div>
+                 </motion.div>
+               )}
+
+               {gameState === 'WIN' && (
+                 <motion.div 
+                   initial={{ opacity: 0 }}
+                   animate={{ opacity: 1 }}
+                   className="absolute inset-0 bg-[#FFB800]/20 backdrop-blur-sm flex flex-col items-center justify-center z-30"
+                 >
+                   <div className="bg-black/80 p-12 rounded-[3.5rem] border border-[#FFB800]/50 flex flex-col items-center gap-4 text-center shadow-[0_0_50px_rgba(255,184,0,0.2)]">
+                      <div className="w-24 h-24 bg-[#FFB800] text-black rounded-full flex items-center justify-center mb-2 shadow-lg shadow-[#FFB800]/30 animate-bounce">
+                        <Trophy size={48} />
+                      </div>
+                      <h2 className="text-5xl font-black italic uppercase tracking-tighter text-[#FFB800]">YOU DID IT!</h2>
+                      <div className="flex flex-col">
+                        <span className="text-white/40 uppercase font-black text-xs tracking-widest">Final Score</span>
+                        <span className="text-4xl font-black text-white">{score.toLocaleString()}</span>
+                      </div>
+                      <button 
+                        onClick={startNewGame}
+                        className="mt-6 bg-[#FFB800] text-black px-12 py-5 rounded-2xl font-black text-xl hover:scale-105 active:scale-95 transition-transform"
+                      >
+                        PLAY AGAIN
+                      </button>
+                   </div>
+                 </motion.div>
+               )}
+             </AnimatePresence>
+
+             {/* Live Score/Step indicator */}
+             <div className="absolute top-8 left-8 flex gap-3">
+                <div className="bg-black/60 backdrop-blur-md px-5 py-3 rounded-2xl border border-white/10 flex flex-col">
+                   <span className="text-[10px] text-white/40 font-bold uppercase tracking-widest">Score</span>
+                   <span className="text-2xl font-black text-[#FFB800]">{score.toLocaleString()}</span>
+                </div>
+                <div className="bg-black/60 backdrop-blur-md px-5 py-3 rounded-2xl border border-white/10 flex flex-col">
+                   <span className="text-[10px] text-white/40 font-bold uppercase tracking-widest">Lanes Crossed</span>
+                   <span className="text-2xl font-black text-white">{currentStep}/9</span>
+                </div>
+             </div>
+          </div>
+
+          <div className="flex flex-col gap-4">
+             <div className="grid grid-cols-1 md:grid-cols-[1fr_auto] gap-4 items-end">
+                <div className="flex flex-col gap-2">
+                   <label className="text-xs font-black text-white/40 uppercase tracking-widest px-2">Difficulty</label>
+                   <div className="relative">
+                      <select 
+                        value={difficulty}
+                        onChange={(e) => setDifficulty(e.target.value as Difficulty)}
+                        className="w-full bg-[#151921] border border-white/5 p-4 rounded-2xl text-lg font-bold appearance-none cursor-pointer hover:border-white/20 transition-colors focus:ring-2 focus:ring-[#FFB800]/50 outline-none"
+                      >
+                        <option>Low</option>
+                        <option>Medium</option>
+                        <option>High</option>
+                        <option>Extreme</option>
+                      </select>
+                      <ChevronDown className="absolute right-5 top-1/2 -translate-y-1/2 text-white/40 pointer-events-none" />
+                   </div>
+                </div>
+
+                <div className="flex gap-4">
+                   <button 
+                     onClick={handleCross}
+                     disabled={gameState === 'WIN' || gameState === 'CRASHED'}
+                     className={`relative overflow-hidden ${gameState === 'PLAYING' ? 'bg-[#FFB800] shadow-[0_0_30px_rgba(255,184,0,0.3)] hover:bg-[#FFD443]' : 'bg-white text-black hover:bg-gray-100'} font-black py-6 px-16 rounded-2xl transition-all transform active:scale-95 text-2xl uppercase group`}
+                   >
+                     <div className="absolute inset-0 bg-white/20 -translate-x-full group-hover:translate-x-0 transition-transform duration-500 ease-out skew-x-12" />
+                     <span className="relative">
+                        {gameState === 'PLAYING' ? 'CROSS!' : 'New Game'}
+                     </span>
+                   </button>
+                </div>
+             </div>
+          </div>
+        </section>
+
+        {/* Sidebar panels */}
+        <aside className="flex flex-col gap-6">
+          {/* Game Active Card */}
+          <div className="bg-gradient-to-br from-[#151921] to-[#1a1f29] p-8 rounded-[2rem] border border-white/5 flex flex-col gap-6 shadow-xl relative overflow-hidden group">
+            <div className="absolute top-0 right-0 p-4 opacity-5 group-hover:opacity-10 transition-opacity">
+               <Zap size={80} />
             </div>
-            <div className="rounded-2xl border border-white/10 bg-[#151921] p-4 sm:p-5">
-              <div className="mb-4"><label className="mb-2 block text-xs font-black tracking-widest text-white/45">DIFFICULTY</label><select value={difficulty} onChange={e=>setDifficulty(e.target.value as typeof difficulty)} disabled={phase==='PLAYING'} className="w-full rounded-xl border border-white/10 bg-[#0D1017] p-3 font-bold text-white outline-none"><option value="Easy">Easy</option><option value="Normal">Normal</option><option value="Hard">Hard</option></select></div>
-              {phase==='PLAYING'?<button onClick={move} disabled={busy} className="w-full rounded-xl bg-gradient-to-r from-[#FFB800] to-[#f19b28] py-4 text-lg font-black text-black">{busy?'WAIT…':'1歩進む'}</button>:<button onClick={start} className="w-full rounded-xl bg-gradient-to-r from-[#FFB800] to-[#f19b28] py-4 text-lg font-black text-black">START GAME</button>}
-              <p className="mt-3 min-h-5 text-center text-sm text-white/60">{message}</p>
+            <div className="flex items-center gap-3 text-[#FFB800]">
+              <div className="w-2 h-2 rounded-full bg-[#FFB800] animate-pulse" />
+              <h3 className="text-sm font-black uppercase tracking-widest">Game Active</h3>
             </div>
-          </section>
-          <aside className="flex flex-col gap-4">
-            <div className="rounded-3xl border border-white/10 bg-gradient-to-br from-[#151921] to-[#1a1f29] p-6"><h2 className="mb-5 text-xs font-black tracking-widest text-[#FFB800]">GAME STATUS</h2><div className="space-y-4 text-sm"><div className="flex justify-between"><span className="text-white/45">SCORE</span><b>{score}</b></div><div className="flex justify-between"><span className="text-white/45">LANES</span><b>{step}/{LANES}</b></div><div className="flex justify-between"><span className="text-white/45">BEST</span><b className="text-[#FFB800]">{best}</b></div></div></div>
-            <div className="rounded-3xl border border-white/10 bg-[#151921] p-6"><div className="mb-4 flex items-center gap-2 text-white/70"><CircleHelp size={18}/><b className="text-xs tracking-widest">HOW TO PLAY</b></div><ol className="list-decimal space-y-3 pl-4 text-xs leading-relaxed text-white/50"><li>START GAMEでゲーム開始。</li><li>道路を走る車の動きをよく見よう。</li><li>安全なタイミングで「1歩進む」を押す。</li><li>1レーン進むごとに10点獲得。</li><li>9レーン渡りきるとボーナス100点！</li></ol></div>
-            <div className="rounded-2xl border border-[#FFB800]/15 bg-[#FFB800]/5 p-4 text-xs leading-relaxed text-white/45">スコアだけで遊ぶアーケード版です。BET・通貨・キャッシュアウト機能はありません。</div>
-          </aside>
-        </main>
-      </div>
+            <div className="flex flex-col gap-4">
+              <div className="flex justify-between items-center border-b border-white/5 pb-4">
+                <span className="text-white/40 text-sm font-medium">Current Score</span>
+                <span className="text-lg font-bold text-white">{score.toLocaleString()}</span>
+              </div>
+              <div className="flex justify-between items-center border-b border-white/5 pb-4">
+                <span className="text-white/40 text-sm font-medium">Roads Crossed</span>
+                <span className="text-lg font-bold text-white">{currentStep}</span>
+              </div>
+              <div className="flex justify-between items-center">
+                <span className="text-white/40 text-sm font-medium">Best Score</span>
+                <span className="text-xl font-black text-[#FFB800]">{bestScore.toLocaleString()}</span>
+              </div>
+            </div>
+          </div>
+
+          {/* How to Play Card */}
+          <div className="bg-[#151921]/50 p-8 rounded-[2rem] border border-white/5 flex flex-col gap-6">
+            <div className="flex items-center gap-3 text-white/60">
+              <CircleHelp size={20} />
+              <h3 className="text-sm font-black uppercase tracking-widest">How to Play</h3>
+            </div>
+            <div className="flex flex-col gap-4">
+              <ol className="flex flex-col gap-4 text-xs font-medium text-white/40 list-decimal pl-4">
+                <li>Choose a difficulty level.</li>
+                <li>Press <span className="text-[#FFB800] font-black">NEW GAME</span> to begin.</li>
+                <li>Click <span className="text-[#FFB800] font-black">CROSS</span> to move to the next lane.</li>
+                <li>Avoid the vehicles and reach the other side.</li>
+                <li>Earn 100 points for every lane crossed and beat your best score!</li>
+              </ol>
+            </div>
+          </div>
+
+          {/* Info Banner */}
+          <div className="bg-[#FFB800]/5 p-6 rounded-2xl border border-[#FFB800]/10 flex items-start gap-4">
+             <Info className="text-[#FFB800] flex-shrink-0" size={20} />
+             <p className="text-[10px] leading-relaxed text-white/40 font-medium">
+               Score-only arcade mode. No bets, cashouts, deposits, or payouts.
+             </p>
+          </div>
+        </aside>
+
+      </main>
+
+      {/* Footer */}
+      <footer className="mt-auto pt-10 pb-6 flex items-center justify-between text-white/20 text-[10px] font-black uppercase tracking-[0.4em]">
+        <span>&copy; 2026 Chicken Road Inc.</span>
+        <div className="flex gap-10">
+          <a href="#" className="hover:text-white transition-colors">Terms of Service</a>
+          <a href="#" className="hover:text-white transition-colors">Privacy Policy</a>
+          <a href="#" className="hover:text-white transition-colors">Fairness Policy</a>
+        </div>
+      </footer>
+
     </div>
   );
-}
+};
+
+export default Game;

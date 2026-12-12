@@ -512,7 +512,7 @@ function makeCard(rank,suit,targetX,targetZ,faceDown=false,targetY=.018){
   const texture=new THREE.CanvasTexture(cardCanvas);texture.colorSpace=THREE.SRGBColorSpace;
   texture.anisotropy=renderer.capabilities.getMaxAnisotropy();
   const material=new THREE.MeshStandardMaterial({map:texture,roughness:.78,metalness:0,side:THREE.DoubleSide,transparent:true,alphaTest:.08});
-  const cardMesh=new THREE.Mesh(new THREE.PlaneGeometry(.82,1.16),material);
+  const cardMesh=new THREE.Mesh(new THREE.PlaneGeometry(.79,1.12),material);
   // Keep the original table positions and physical card dimensions. Raise each newly dealt card by a tiny fixed layer offset so it renders above earlier cards in an overlapping hand.
   const layer=cardSerial++;
   cardMesh.rotation.x=-Math.PI/2;cardMesh.position.y=.022+layer*.0015;cardMesh.renderOrder=layer+1;cardMesh.castShadow=true;cardMesh.receiveShadow=true;

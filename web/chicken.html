@@ -113,7 +113,20 @@ function showCollisionCar(stepIndex){
  const car=document.createElement('div');car.className='car';car.style.left=(17+stepIndex*10.8)+'%';
  car.style.setProperty('--speed','1.05s');car.style.setProperty('--delay','0s');car.innerHTML=carSvg(color,glass);scene.append(car);
 }
-async function refresh(){try{const s=await api('/api/chicken/state');balance=s.balance;paint()}catch(e){$('message').textContent=e.message==='login_required'?'Discordログインが必要だよ':e.message}}
+async function refresh(){
+ try{
+  const s=await api('/api/chicken/state');balance=s.balance;
+  if(s.active){
+   round=true;roundId=s.active.round_id;steps=Number(s.active.steps)||0;
+   bet=Number(s.active.bet)||100;mult=Number(s.active.multiplier)||1;
+   $('bet').value=bet;spawnCars();saveRound();
+   $('message').textContent='進行中のゲームを復元したよ！続きから進めるよ';
+  }else if(round){
+   round=false;roundId=null;steps=0;mult=1;saveRound();
+  }
+  paint();
+ }catch(e){$('message').textContent=e.message==='login_required'?'Discordログインが必要だよ':e.message}
+}
 async function start(){
  if(round||busy)return;bet=Math.floor(Number($('bet').value));
  if(!Number.isFinite(bet)||bet<1){$('message').textContent='BETは1以上で入力してね';return}
@@ -123,7 +136,8 @@ async function start(){
  finally{busy=false;paint()}
 }
 async function step(){
- if(busy)return;if(!round){await start();return}
+ if(busy)return;
+ if(!round){await start();if(!round)return}
  busy=true;paint();$('chicken').classList.remove('walking');void $('chicken').offsetWidth;$('chicken').classList.add('walking');
  try{
   const r=await api('/api/chicken/step',{});balance=r.balance;steps=r.steps;mult=r.multiplier;const path=$('manholePath');$('chicken').style.left=(6+steps*11)+'%';

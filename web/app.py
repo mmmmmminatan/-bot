@@ -30,7 +30,10 @@ def extract_web_bundles():
                 target = os.path.realpath(os.path.join(BASE_DIR, member.filename))
                 if target != base and not target.startswith(base + os.sep):
                     raise RuntimeError(f"Unsafe path in {archive_name}: {member.filename}")
-            archive.extractall(BASE_DIR)
+                # Keep the checked-in blackjack page as an override of the bundled copy.
+                if os.path.basename(member.filename) == "blackjack_3d_table.html" and os.path.isfile(os.path.join(BASE_DIR, "blackjack_3d_table.html")):
+                    continue
+                archive.extract(member, BASE_DIR)
 
     # Some older bundles contain an extra "web/" directory prefix.
     # Merge that layer back into the actual Flask static root.

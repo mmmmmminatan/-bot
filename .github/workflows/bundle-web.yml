@@ -18,6 +18,14 @@ on:
       - "web/**/*.webp"
       - "web/**/*.svg"
       - "web/**/*.gif"
+      - "cards/**"
+      - "static/**"
+      - "*.png"
+      - "*.jpg"
+      - "*.jpeg"
+      - "*.webp"
+      - "*.svg"
+      - "*.gif"
       - ".github/workflows/bundle-web.yml"
       - "web/app.py"
 
@@ -39,45 +47,37 @@ jobs:
           from pathlib import Path
           from zipfile import ZipFile, ZIP_DEFLATED
 
-          root = Path("web")
-          groups = {
-              "games.zip": [],
-              "sounds.zip": [],
-              "images.zip": [],
-          }
-          for p in root.rglob("*"):
-              if not p.is_file():
-                  continue
-              rel = p.relative_to(root).as_posix()
-              suffix = p.suffix.lower()
-              if (suffix == ".html" and rel != "index.html") or rel == "new chicken":
-                  groups["games.zip"].append(p)
-              elif suffix in {".mp3", ".wav", ".ogg", ".m4a", ".b64"}:
-                  groups["sounds.zip"].append(p)
-              elif suffix in {".png", ".jpg", ".jpeg", ".webp", ".svg", ".gif"}:
-                  groups["images.zip"].append(p)
+          repo = Path(".")
+          web = repo / "web"
+          image_exts = {".png", ".jpg", ".jpeg", ".webp", ".svg", ".gif", ".avif", ".ico"}
+          image_files = [p for p in repo.rglob("*") if p.is_file() and p.suffix.lower() in image_exts and ".git" not in p.parts]
+          archive_path = repo / "images.zip"
+          previous = web / "images.zip"
+          temp = repo / "images.zip.tmp"
 
-          for archive_name, files in groups.items():
-              if not files:
-                  print(f"{archive_name}: no new source files; keeping existing archive")
-                  continue
-              archive_path = root / archive_name
-              with ZipFile(archive_path, "w", ZIP_DEFLATED, compresslevel=6) as z:
-                  for p in sorted(files):
-                      z.write(p, p.relative_to(root).as_posix())
-              print(f"{archive_name}: packed {len(files)} files")
-
-          # Remove only files that were successfully placed in an archive.
-          for files in groups.values():
-              for p in files:
+          with ZipFile(temp, "w", ZIP_DEFLATED, compresslevel=6) as z:
+              if previous.exists():
+                  with ZipFile(previous) as old:
+                      for item in old.infolist():
+                          if not item.is_dir():
+                              z.writestr(item, old.read(item.filename))
+              for p in sorted(image_files):
+                  if p == archive_path or p == temp:
+                      continue
+                  z.write(p, p.relative_to(repo).as_posix())
+          temp.replace(archive_path)
+          for p in image_files:
+              if p.exists() and p != archive_path:
                   p.unlink()
-          # Remove now-empty directories, preserving web/ itself.
-          for p in sorted(root.rglob("*"), reverse=True):
-              if p.is_dir():
+          if previous.exists():
+              previous.unlink()
+          for p in sorted(repo.rglob("*"), reverse=True):
+              if p.is_dir() and ".git" not in p.parts:
                   try:
                       p.rmdir()
                   except OSError:
                       pass
+          print(f"images.zip: packed {len(image_files)} loose image files plus previous web/images.zip")
           PY
       - name: Commit archives
         run: |

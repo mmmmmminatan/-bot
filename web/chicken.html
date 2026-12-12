@@ -110,10 +110,10 @@ async function start(){
 }
 async function step(){
  if(busy)return;if(!round){await start();return}
- busy=true;paint();$('chicken').classList.add('walking');
+ busy=true;paint();$('chicken').classList.remove('walking');void $('chicken').offsetWidth;$('chicken').classList.add('walking');
  try{
   const r=await api('/api/chicken/step',{});balance=r.balance;steps=r.steps;mult=r.multiplier;const path=$('manholePath');$('chicken').style.left=(6+steps*11)+'%';
-  if(r.crashed){showCollisionCar(Math.max(0,steps-1));$('chicken').style.left=(6+steps*11)+'%';round=false;$('chicken').classList.remove('walking');$('overTitle').textContent='GAME OVER';$('overText').textContent='今回の獲得スコアは 0';$('over').classList.add('show');$('message').textContent='車にぶつかった！'}
+  if(r.crashed){showCollisionCar(Math.max(0,steps-1));$('chicken').style.left=(6+steps*11)+'%';round=false;$('chicken').classList.remove('walking');$('overTitle').textContent='GAME OVER';$('overText').textContent='今回の獲得スコアは 0';setTimeout(()=>$('over').classList.add('show'),850);$('message').textContent='車にぶつかった！'}
   else{$('message').textContent='このレーンは安全！もう1歩進む？'}
  }catch(e){$('message').textContent=e.message;round=false}
  finally{busy=false;if(!round)$('chicken').classList.remove('walking');paint()}

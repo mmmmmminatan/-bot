@@ -21,7 +21,7 @@
 .car svg{width:100%;height:100%;overflow:visible}.car.reverse{animation-name:drive-up}
 @keyframes drive-down{from{transform:translateY(-110px)}to{transform:translateY(540px)}}
 @keyframes drive-up{from{transform:translateY(540px)}to{transform:translateY(-110px)}}
-.chicken{position:absolute;left:6%;top:50%;width:58px;height:66px;z-index:5;transform:translate(-50%,-50%);filter:drop-shadow(0 5px 3px #1118);transition:left .38s ease}
+.chicken{position:absolute;left:6%;top:50%;width:76px;height:86px;z-index:5;transform:translate(-50%,-50%);filter:drop-shadow(0 5px 3px #1118);transition:left .38s ease}
 .chicken svg{width:100%;height:100%;overflow:visible}
 .chicken.walking .leg-a{animation:leg .16s ease-in-out infinite alternate;transform-origin:50% 0}.chicken.walking .leg-b{animation:leg .16s ease-in-out infinite alternate-reverse;transform-origin:50% 0}
 .chicken.walking .wing{animation:wing .3s ease-in-out infinite alternate;transform-origin:50% 50%}
@@ -36,7 +36,7 @@
 .over{display:none;position:absolute;inset:0;background:#101923df;backdrop-filter:blur(4px);z-index:10;align-items:center;justify-content:center;flex-direction:column;text-align:center;padding:20px}.over.show{display:flex}.over strong{font-size:30px;color:var(--gold)}.over div{margin-top:8px;color:#d8e0e8;font-weight:800}
 .controls{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:13px}.controls button{border:0;border-radius:13px;padding:16px 8px;font-size:16px;font-weight:950;cursor:pointer}.step{background:linear-gradient(135deg,#ffd45a,#f19b28);color:#241807}.cash{background:linear-gradient(135deg,#35c98d,#208d65);color:white}.controls button:disabled{opacity:.4;cursor:not-allowed}
 .message{text-align:center;color:#aebdca;font-size:13px;min-height:20px;margin-top:11px}.restart{margin-top:14px;background:var(--gold);color:#241807;border:0;padding:12px 22px;border-radius:12px;font-weight:950}
-@media(max-width:420px){.road{height:420px}.chicken{width:52px;height:60px}.car{width:38px;height:66px}.brand{font-size:16px}}
+@media(max-width:420px){.road{height:420px}.chicken{width:70px;height:80px}.car{width:38px;height:66px}.brand{font-size:16px}}
 </style>
 </head>
 <body><main class="wrap">
@@ -49,12 +49,12 @@
 <div class="scene" id="scene"></div>
 <div class="chicken" id="chicken" aria-label="2D chicken character">
 <svg viewBox="0 0 100 110" role="img" aria-label="2D chicken">
-<ellipse cx="48" cy="69" rx="31" ry="27" fill="#f6d66f" stroke="#b98432" stroke-width="3"/>
-<ellipse class="wing" cx="55" cy="72" rx="17" ry="12" fill="#ffe99a" stroke="#d4a94b" stroke-width="2"/>
-<path d="M24 47 Q12 30 25 22 Q30 36 37 39 Q35 19 48 16 Q52 31 47 43" fill="#ed6651" stroke="#a94339" stroke-width="2"/>
-<circle cx="52" cy="37" r="20" fill="#ffe28a" stroke="#b98432" stroke-width="3"/>
-<circle cx="60" cy="34" r="3.8" fill="#20252b"/><circle cx="61" cy="33" r="1.2" fill="#fff"/>
-<path d="M70 40 L91 47 L70 53 Q75 46 70 40" fill="#ef8b35" stroke="#b65d27" stroke-width="2"/>
+<ellipse cx="48" cy="70" rx="33" ry="29" fill="#f6d66f" stroke="#b98432" stroke-width="3"/>
+<ellipse class="wing" cx="56" cy="73" rx="18" ry="13" fill="#ffe99a" stroke="#d4a94b" stroke-width="2"/>
+<path d="M24 48 Q10 32 23 20 Q29 31 35 39 Q32 17 46 12 Q53 26 49 42 Q59 22 68 30 Q66 41 57 49" fill="#ed6651" stroke="#a94339" stroke-width="2.5" stroke-linejoin="round"/>
+<circle cx="54" cy="38" r="22" fill="#ffe28a" stroke="#b98432" stroke-width="3"/>
+<circle cx="62" cy="34" r="4.2" fill="#20252b"/><circle cx="63" cy="32.5" r="1.5" fill="#fff"/>
+<path d="M74 40 L96 47 L73 55 Q79 47 74 40" fill="#ef8b35" stroke="#b65d27" stroke-width="2.3" stroke-linejoin="round"/>
 <path d="M32 89 L29 101 M53 91 L52 102" stroke="#d77d2c" stroke-width="4" stroke-linecap="round"/>
 <g class="leg-a"><path d="M27 100 L19 105 M27 100 L35 105" stroke="#d77d2c" stroke-width="3.5" stroke-linecap="round"/></g>
 <g class="leg-b"><path d="M52 101 L44 106 M52 101 L60 106" stroke="#d77d2c" stroke-width="3.5" stroke-linecap="round"/></g>

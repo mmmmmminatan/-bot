@@ -28,13 +28,10 @@ jobs:
           python - <<'PY'
           import zipfile
           z=zipfile.ZipFile("web/games.zip")
-          n="blackjack_3d_table.html"
-          s=z.read(n).decode("utf-8","ignore").splitlines()
-          keys=("legacy-card","cardOverlay","style.transform","style.width","style.height","scale(","cardScale","card-size","dealer-mini-card")
-          for i,line in enumerate(s,1):
-              low=line.lower()
-              if any(k.lower() in low for k in keys):
-                  print(f"{i}: {line[:1800]}")
+          s=z.read("blackjack_3d_table.html").decode("utf-8","ignore").splitlines()
+          for lo,hi in ((1,85),(440,480)):
+              print(f"\\n--- LINES {lo}-{hi} ---")
+              for i in range(lo,min(hi,len(s))+1): print(f"{i}: {s[i-1]}")
           PY
       - name: Upload ZIP artifact
         uses: actions/upload-artifact@v4

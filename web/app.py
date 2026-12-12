@@ -1,5 +1,6 @@
 import json
 import math
+import mimetypes
 import os
 import secrets
 import select
@@ -9,9 +10,10 @@ import zipfile
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
+from io import BytesIO
 
 import psycopg2
-from flask import Flask, Response, jsonify, redirect, request, session, send_from_directory, stream_with_context
+from flask import Flask, Response, jsonify, redirect, request, session, send_from_directory, send_file, stream_with_context
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -417,8 +419,26 @@ def game_icon_file(filename):
     # CHICKEN ROAD artwork is stored in the web root; expose it through the icon route.
     if filename == "chicken_road.png":
         return send_from_directory(BASE_DIR, "4F0100EA-1040-4D0F-836D-BF9BA47AECB9.png")
-    # Serve lobby artwork from its dedicated directory with an explicit route.
-    return send_from_directory(os.path.join(BASE_DIR, "assets", "game-icons"), filename)
+    # First serve an extracted icon when present.
+    icon_dir = os.path.join(BASE_DIR, "assets", "game-icons")
+    icon_path = os.path.join(icon_dir, os.path.basename(filename))
+    if os.path.isfile(icon_path):
+        return send_from_directory(icon_dir, os.path.basename(filename))
+
+    # The icon pack may remain bundled in all-game-icons.zip. Serve directly
+    # from the archive so the lobby does not depend on extraction layout.
+    archive_path = os.path.join(BASE_DIR, "all-game-icons.zip")
+    if os.path.isfile(archive_path):
+        requested = os.path.basename(filename)
+        with zipfile.ZipFile(archive_path) as archive:
+            matches = [name for name in archive.namelist()
+                       if not name.endswith("/") and os.path.basename(name) == requested]
+            if matches:
+                data = archive.read(matches[0])
+                mime = mimetypes.guess_type(requested)[0] or "application/octet-stream"
+                return send_file(BytesIO(data), mimetype=mime, download_name=requested,
+                                 max_age=3600)
+    return ("Game icon not found", 404)
 
 
 @app.get("/bj-rules-transparent.png")

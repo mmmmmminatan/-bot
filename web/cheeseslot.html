@@ -76,8 +76,6 @@ button:disabled{opacity:.58;cursor:wait}
   const gap=gapOf(reel);
   const cellHeight=(reel.clientHeight-gap*2)/3;
   const sequence=Array.from({length:42},()=>pick());
-  // Downward motion: begin with the previous symbols near the bottom,
-  // then travel upward through the strip's coordinates to the new symbols at the top.
   sequence.splice(finalResults?34:4,3,...visible);
   if(finalResults)sequence.splice(4,3,...finalResults);
   track.replaceChildren(...sequence.map(src=>makeCell(src,cellHeight)));
@@ -85,62 +83,48 @@ button:disabled{opacity:.58;cursor:wait}
   track.style.transition='none';
   track.style.transitionDelay='0s';
   const step=cellHeight+gap;
-  track.style.transform='translate3d(0,'+(-(finalResults?34:4)*step)+'px,0)';
+  const startIndex=finalResults?34:4;
+  track.style.transform='translate3d(0,'+(-startIndex*step)+'px,0)';
   track.offsetHeight;
-  return {track,step};
+  return {track,step,startY:-startIndex*step,endY:-4*step};
  };
  let lastResults=reels.map(()=>[pick(),pick(),pick()]);
  function showInitial(){
-  reels.forEach((reel,i)=>{
-   const {track}=build(reel,lastResults[i]);
-   track.style.transform='translate3d(0,'+(-4*(reel.clientHeight/3+gapOf(reel)) )+'px,0)';
-  });
+  reels.forEach((reel,i)=>build(reel,lastResults[i]));
  }
  showInitial();
  let busy=false;
- button.addEventListener('click',()=>{
+ button.addEventListener('click',async()=>{
   if(busy)return;
   busy=true;
   button.disabled=true;
   status.textContent='SPINNING…';
   const results=reels.map(()=>[pick(),pick(),pick()]);
-  const jobs=reels.map((reel,index)=>new Promise(resolve=>{
-   const {track,step}=build(reel,lastResults[index],results[index]);
-   const onEnd=e=>{
-    if(e.propertyName!=='transform')return;
-    track.removeEventListener('transitionend',onEnd);
-    track.style.transitionDelay='0s';
-    track.style.transition='none';
+  try{
+   await Promise.all(reels.map(async(reel,index)=>{
+    const {track,step,startY,endY}=build(reel,lastResults[index],results[index]);
+    const overshootY=endY+step*0.18;
+    const animation=track.animate([
+     {transform:'translate3d(0,'+startY+'px,0)',offset:0,easing:'cubic-bezier(.12,.72,.18,1)'},
+     {transform:'translate3d(0,'+overshootY+'px,0)',offset:.88,easing:'cubic-bezier(.2,.8,.25,1)'},
+     {transform:'translate3d(0,'+endY+'px,0)',offset:1}
+    ],{
+     duration:2350,
+     delay:index*130,
+     fill:'forwards'
+    });
+    await animation.finished;
+    track.style.transform='translate3d(0,'+endY+'px,0)';
+    animation.cancel();
     lastResults[index]=results[index];
-    resolve();
-   };
-   track.addEventListener('transitionend',onEnd);
-   requestAnimationFrame(()=>requestAnimationFrame(()=>{
-    // build() disables transitions while rebuilding; explicitly re-enable it here.
-    track.style.transition='transform 2.6s cubic-bezier(.15,.72,.18,1)';
-    track.style.transitionDelay=(index*100)+'ms';
-    track.classList.add('moving');
-    // Move the strip downward; stagger each lane from left to right.
-    track.style.transform='translate3d(0,'+(-4*step)+'px,0)';
    }));
-   setTimeout(()=>{
-    if(track.classList.contains('moving')){
-     track.removeEventListener('transitionend',onEnd);
-     track.style.transitionDelay='0s';
-     lastResults[index]=results[index];
-     resolve();
-    }
-   },3150);
-  }));
-  Promise.all(jobs).then(()=>{
-   reels.forEach((reel,index)=>{
-    const {track,step}=build(reel,results[index]);
-    track.style.transform='translate3d(0,'+(-4*step)+'px,0)';
-   });
    status.textContent='STOP!';
+  }catch(error){
+   status.textContent='STOP!';
+  }finally{
    button.disabled=false;
    busy=false;
-  });
+  }
  });
 })();
 </script>

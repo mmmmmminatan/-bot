@@ -9,19 +9,19 @@
 .wrap{width:min(620px,100%);margin:auto;padding:16px 14px 28px}.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}.brand{font-weight:1000;letter-spacing:1.5px;color:var(--gold);font-size:18px}.balance{background:#202a37;border:1px solid #354456;padding:9px 13px;border-radius:12px;font-size:12px;color:#aebdca}.balance b{color:#fff;margin-left:5px}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:14px;margin-bottom:13px;box-shadow:0 8px 24px #0002}.label{font-size:11px;letter-spacing:1.4px;color:#9eafc1;font-weight:900}.betrow{display:flex;gap:8px;margin-top:9px}.betrow button{flex:1;background:#293746;color:#fff;border:1px solid #405367;border-radius:10px;padding:10px 3px;font-weight:850}.betrow button.active{background:var(--gold);color:#201707;border-color:#ffe08a}.custom{display:flex;margin-top:9px}.custom input{width:100%;background:#101923;border:1px solid #405367;color:white;border-radius:10px;padding:11px;font-size:16px}
 .game-head{display:flex;justify-content:space-between;align-items:center;margin:4px 2px 9px}.game-head small{font-size:10px;color:#9eafc1;font-weight:900;letter-spacing:1px}.mult{font-size:25px;color:#ffdb72;font-weight:1000}
-.road{height:420px;position:relative;overflow:hidden;border-radius:18px;border:3px solid #53616b;background:linear-gradient(180deg,#41484e,#30373d 48%,#41484e);isolation:isolate;box-shadow:inset 0 0 35px #0007}
-.roadside{position:absolute;left:0;top:0;bottom:0;width:14%;background:repeating-linear-gradient(0deg,#315a3b 0 28px,#376b43 29px 58px);border-right:4px solid #b4a36a;z-index:-1}
+.road{height:520px;position:relative;overflow:hidden;border-radius:18px;border:3px solid #53616b;background:linear-gradient(180deg,#41484e,#30373d 48%,#41484e);isolation:isolate;box-shadow:inset 0 0 35px #0007}
+.roadside{position:absolute;left:0;top:33.333%;height:33.334%;width:14%;background:repeating-linear-gradient(0deg,#315a3b 0 28px,#376b43 29px 58px);border-right:4px solid #b4a36a;z-index:-1}
 .road-surface{position:absolute;left:14%;right:0;top:0;bottom:0;background:linear-gradient(180deg,#41484e,#30373d 48%,#41484e);z-index:-2}
 .road-surface:before,.road-surface:after{content:"";position:absolute;left:0;right:0;height:5px;background:repeating-linear-gradient(90deg,#e5c85b 0 34px,transparent 34px 58px);opacity:.9}
 .road-surface:before{top:0}.road-surface:after{bottom:0}
 .lane-mark{position:absolute;left:14%;right:0;height:2px;background:repeating-linear-gradient(90deg,#dce0dfaa 0 24px,transparent 24px 45px)}
-.lane-mark.one{top:38%}.lane-mark.two{top:62%}
+.lane-mark.one{top:33.333%;height:3px;background:#dce0dfb8}.lane-mark.two{top:66.667%;height:3px;background:#dce0dfb8}
 .scene{position:absolute;inset:0;overflow:hidden}
 .car{position:absolute;width:43px;height:76px;top:-100px;filter:drop-shadow(0 4px 2px #1119);animation:drive-down var(--speed,5s) linear infinite;animation-delay:var(--delay,0s);z-index:3}
 .car svg{width:100%;height:100%;overflow:visible}.car.reverse{animation-name:drive-up}
 @keyframes drive-down{from{transform:translateY(-110px)}to{transform:translateY(540px)}}
 @keyframes drive-up{from{transform:translateY(540px)}to{transform:translateY(-110px)}}
-.chicken{position:absolute;left:6%;top:50%;width:76px;height:86px;z-index:5;transform:translate(-50%,-50%);filter:drop-shadow(0 5px 3px #1118);transition:left .38s ease}
+.chicken{position:absolute;left:6%;top:50%;width:104px;height:118px;z-index:5;transform:translate(-50%,-50%);filter:drop-shadow(0 5px 3px #1118);transition:left .38s ease}
 .chicken svg{width:100%;height:100%;overflow:visible}
 .chicken.walking .leg-a{animation:leg .16s ease-in-out infinite alternate;transform-origin:50% 0}.chicken.walking .leg-b{animation:leg .16s ease-in-out infinite alternate-reverse;transform-origin:50% 0}
 .chicken.walking .wing{animation:wing .3s ease-in-out infinite alternate;transform-origin:50% 50%}
@@ -29,14 +29,14 @@
 @keyframes jump{0%{translate:0 0}45%{translate:0 -52px}100%{translate:0 0}}
 @keyframes leg{to{transform:rotate(24deg)}}@keyframes wing{to{transform:rotate(-13deg)}}@keyframes bob{to{translate:0 -3px}}
 .manhole-path{position:absolute;left:0;top:50%;width:100%;height:78px;transform:translateY(-50%);z-index:2;pointer-events:none}
-.manhole{position:absolute;top:50%;width:56px;height:56px;transform:translate(-50%,-50%);filter:drop-shadow(0 4px 3px #1119)}
+.manhole{position:absolute;top:50%;width:82px;height:82px;transform:translate(-50%,-50%);filter:drop-shadow(0 4px 3px #1119)}
 .manhole svg{width:100%;height:100%}
 .hud{position:absolute;top:11px;left:11px;right:11px;display:flex;justify-content:space-between;z-index:8;font-size:11px;font-weight:950;pointer-events:none}.pill{background:#101923dc;border:1px solid #ffffff1c;padding:7px 10px;border-radius:9px}
 .finish-line{position:absolute;left:86%;top:0;bottom:0;width:2px;background:repeating-linear-gradient(180deg,#fff7 0 12px,transparent 12px 24px);opacity:.16}
 .over{display:none;position:absolute;inset:0;background:#101923df;backdrop-filter:blur(4px);z-index:10;align-items:center;justify-content:center;flex-direction:column;text-align:center;padding:20px}.over.show{display:flex}.over strong{font-size:30px;color:var(--gold)}.over div{margin-top:8px;color:#d8e0e8;font-weight:800}
 .controls{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:13px}.controls button{border:0;border-radius:13px;padding:16px 8px;font-size:16px;font-weight:950;cursor:pointer}.step{background:linear-gradient(135deg,#ffd45a,#f19b28);color:#241807}.cash{background:linear-gradient(135deg,#35c98d,#208d65);color:white}.controls button:disabled{opacity:.4;cursor:not-allowed}
 .message{text-align:center;color:#aebdca;font-size:13px;min-height:20px;margin-top:11px}.restart{margin-top:14px;background:var(--gold);color:#241807;border:0;padding:12px 22px;border-radius:12px;font-weight:950}
-@media(max-width:420px){.road{height:420px}.chicken{width:70px;height:80px}.car{width:38px;height:66px}.brand{font-size:16px}}
+@media(max-width:420px){.road{height:520px}.chicken{width:96px;height:110px}.manhole{width:76px;height:76px}.car{width:38px;height:66px}.brand{font-size:16px}}
 </style>
 </head>
 <body><main class="wrap">

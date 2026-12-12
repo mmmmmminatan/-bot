@@ -177,6 +177,54 @@ body.betting-finished .bet-controls,body.betting-finished .deal-now,body.betting
 .win-toast-title{position:absolute;left:50%;top:0;transform:translate(-50%,-58%);white-space:nowrap;padding:0 12px;background:linear-gradient(180deg,#c9cbd0,#b2b4b9);color:#fff;font-size:clamp(18px,5.5vw,24px);font-weight:1000;letter-spacing:.1em;text-shadow:0 2px 5px #0008}
 .win-toast-amount{margin-top:5px;background:linear-gradient(180deg,#fff4a6 0%,#ffe45b 45%,#ffb900 100%);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;font-weight:1000;filter:drop-shadow(0 2px 2px #0006)}
 
+
+/* FINAL CHIP WHEEL OVERRIDE — bottom semicircle selector */
+.chip-choice-panel{
+ position:fixed!important;left:50%!important;right:auto!important;bottom:0!important;
+ transform:translateX(-50%)!important;width:min(100vw,720px)!important;
+ height:min(58vh,560px)!important;min-height:390px!important;
+ padding:0!important;border:1px solid #626873!important;border-bottom:0!important;
+ border-radius:50% 50% 0 0 / 18% 18% 0 0!important;
+ background:radial-gradient(ellipse at 50% 100%,#30323b 0%,#191b22 68%,#111319 100%)!important;
+ box-shadow:0 -12px 38px #000b!important;overflow:visible!important;
+ display:none!important;z-index:20000!important;
+}
+.chip-choice-panel.open{display:block!important}
+.chip-choice-grid{position:absolute!important;inset:0!important;display:block!important}
+.chip-choice{
+ position:absolute!important;width:clamp(58px,12vw,78px)!important;
+ height:clamp(58px,12vw,78px)!important;padding:0!important;
+ border:0!important;background:transparent!important;display:grid!important;
+ place-items:center!important;transform:translate(-50%,-50%)!important;
+ color:#fff!important;cursor:pointer!important;
+}
+.chip-choice>span:last-child{display:none!important}
+.chip-choice .chip{
+ width:100%!important;height:100%!important;font-size:clamp(17px,4.6vw,24px)!important;
+ border-width:8px!important;box-shadow:inset 0 0 0 2px #ffffff42,0 6px 15px #000b!important;
+}
+.chip-choice.active .chip{outline:3px solid #f4d36a!important;outline-offset:3px!important}
+.chip-choice:nth-child(1){left:14%!important;top:68%!important}
+.chip-choice:nth-child(2){left:20%!important;top:48%!important}
+.chip-choice:nth-child(3){left:31%!important;top:31%!important}
+.chip-choice:nth-child(4){left:43%!important;top:23%!important}
+.chip-choice:nth-child(5){left:57%!important;top:23%!important}
+.chip-choice:nth-child(6){left:69%!important;top:31%!important}
+.chip-choice:nth-child(7){left:80%!important;top:48%!important}
+.chip-choice:nth-child(8){left:86%!important;top:68%!important}
+.chip-wheel-current{
+ position:absolute!important;left:50%!important;top:76%!important;
+ transform:translate(-50%,-50%)!important;width:clamp(108px,24vw,144px)!important;
+ height:clamp(108px,24vw,144px)!important;border-radius:50%!important;
+ border:10px solid #d7dbe4!important;
+ background:radial-gradient(circle,#df222b 0 60%,#a70d17 61% 100%)!important;
+ color:#fff!important;font-size:clamp(28px,7vw,40px)!important;font-weight:950!important;
+ box-shadow:0 0 0 8px #ffffff13,0 10px 28px #000c!important;z-index:3!important;
+}
+.chip-picker{z-index:5}
+@media(max-height:760px){
+ .chip-choice-panel{height:min(62vh,470px)!important;min-height:340px!important}
+}
 </style>
 </head>
 <body>

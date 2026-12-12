@@ -475,25 +475,34 @@ function drawFromShoe(){
 }
 const cardOverlay=document.querySelector('#cardOverlay');
 function makeCard(rank,suit,targetX,targetZ,faceDown=false){
- const anchor=new THREE.Object3D();
- const start=new THREE.Vector3(shoeGroup.position.x,.24,shoeGroup.position.z+.14);
- const target=new THREE.Vector3(targetX,.018,targetZ);
- const flight=.82;
- anchor.position.copy(start);
- anchor.userData.physics={start:start.clone(),target:target.clone(),elapsed:0,flight,angle:(Math.random()-.5)*.22,landed:false};
- scene.add(anchor);
- const element=document.createElement('div');
- element.className='legacy-card dealing';
- const redSuit=(suit==='♥'||suit==='♦');
- element.innerHTML=faceDown
-  ? '<div class="card face-down"><div class="card-back-pattern"></div></div>'
-  : '<div class="card'+(redSuit?' red':'')+'"><span class="rank">'+rank+'</span><span class="suit">'+suit+'</span><span class="suit-bottom">'+suit+'</span><span class="rank-bottom">'+rank+'</span></div>';
- cardOverlay.appendChild(element);
- anchor.userData.domCard=element;
- anchor.userData.faceDown=faceDown;
- anchor.userData.cardRank=rank;anchor.userData.cardSuit=suit;
- cardMeshes.push(anchor);
- return anchor;
+  // Cards are physical 3D objects on the table, with fixed world dimensions.
+  const anchor=new THREE.Group();
+  const start=new THREE.Vector3(shoeGroup.position.x,.24,shoeGroup.position.z+.14);
+  const target=new THREE.Vector3(targetX,.018,targetZ);
+  const flight=.82;
+  anchor.position.copy(start);
+  anchor.userData.physics={start:start.clone(),target:target.clone(),elapsed:0,flight,angle:(Math.random()-.5)*.22,landed:false};
+  const cardCanvas=document.createElement('canvas');cardCanvas.width=250;cardCanvas.height=350;
+  const ctx=cardCanvas.getContext('2d');
+  ctx.fillStyle=faceDown?'#173b63':'#fff';ctx.fillRect(0,0,250,350);
+  if(faceDown){
+    ctx.strokeStyle='#d7bd79';ctx.lineWidth=9;ctx.strokeRect(13,13,224,324);
+    ctx.strokeStyle='#7d9abb';ctx.lineWidth=2;
+    for(let x=-350;x<350;x+=22){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x+350,350);ctx.stroke();}
+    ctx.fillStyle='#e6d49b';ctx.font='900 58px Arial,sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('MR',125,175);
+  }else{
+    const redSuit=(suit==='♥'||suit==='♦');ctx.fillStyle=redSuit?'#d90429':'#111';
+    ctx.font='900 58px Arial,sans-serif';ctx.textAlign='left';ctx.textBaseline='top';ctx.fillText(rank,18,14);
+    ctx.font='900 54px Arial,sans-serif';ctx.fillText(suit,18,78);
+    ctx.save();ctx.translate(250,350);ctx.rotate(Math.PI);ctx.font='900 58px Arial,sans-serif';ctx.fillText(rank,18,14);ctx.font='900 54px Arial,sans-serif';ctx.fillText(suit,18,78);ctx.restore();
+  }
+  const texture=new THREE.CanvasTexture(cardCanvas);texture.colorSpace=THREE.SRGBColorSpace;
+  texture.anisotropy=renderer.capabilities.getMaxAnisotropy();
+  const material=new THREE.MeshStandardMaterial({map:texture,roughness:.78,metalness:0,side:THREE.DoubleSide});
+  const cardMesh=new THREE.Mesh(new THREE.PlaneGeometry(.91,1.22),material);
+  cardMesh.rotation.x=-Math.PI/2;cardMesh.position.y=.022;cardMesh.castShadow=true;cardMesh.receiveShadow=true;
+  anchor.add(cardMesh);anchor.userData.faceDown=faceDown;anchor.userData.cardRank=rank;anchor.userData.cardSuit=suit;
+  scene.add(anchor);cardMeshes.push(anchor);return anchor;
 }
 function stepCardPhysics(dt){
  for(const anchor of cardMeshes){
@@ -505,6 +514,7 @@ function stepCardPhysics(dt){
   anchor.position.z=THREE.MathUtils.lerp(p.start.z,p.target.z,eased);
   anchor.position.y=THREE.MathUtils.lerp(p.start.y,p.target.y,eased)+Math.sin(Math.PI*t)*.13;
   p.angle=(1-eased)*p.angle;
+  anchor.rotation.y=p.angle;
   if(t>=1){
    anchor.position.copy(p.target);
    p.landed=true;p.angle=0;
@@ -513,19 +523,8 @@ function stepCardPhysics(dt){
  }
 }
 function updateCardOverlay(){
- // Card dimensions are fixed in CSS pixels; only their table position follows
- // the responsive 3D projection. Never scale the card with the table.
- for(const anchor of cardMeshes){
-  const el=anchor.userData.domCard;if(!el)continue;
-  if(anchor.userData.physics?.hidden){el.style.display='none';continue;}else{el.style.display='block';}
-  const p=anchor.position.clone().project(camera);
-  const x=(p.x*.5+.5)*table.clientWidth;
-  const y=(-p.y*.5+.5)*table.clientHeight;
-  const angle=anchor.userData.physics?.angle||0;
-  el.style.left=x+'px';el.style.top=y+'px';
-  el.style.transform='translate(-50%,-50%) rotate('+angle+'rad)';
-  el.style.filter='drop-shadow(0 3px 2px rgba(0,0,0,.42))';
- }
+ // Card meshes are rendered directly in Three.js at fixed world dimensions.
+ // Their geometry is never projected into screen-space HTML.
 }
 
 function showStatus(t){statusEl.textContent=t;statusEl.classList.add('show');clearTimeout(showStatus.timer);showStatus.timer=setTimeout(()=>statusEl.classList.remove('show'),950);}

@@ -3391,6 +3391,48 @@ class AllCashView(discord.ui.View):
         await interaction.response.edit_message(embed=self.make_embed(), view=self)
 
 
+# /vip plus setting — VIP+ロールと特典率の設定（Botオーナー専用）
+vip_group = app_commands.Group(name="vip", description="VIP特典管理")
+vip_plus_group = app_commands.Group(name="plus", description="VIP+特典管理", parent=vip_group)
+
+
+@vip_plus_group.command(name="setting", description="VIP+ロール・配当ボーナス・キャッシュバック率を設定")
+@app_commands.describe(
+    role="特典を適用するVIP+ロール",
+    payout_bonus_percent="配当ボーナス（0〜1000％）",
+    cashback_percent="負けたときのキャッシュバック（0〜100％）",
+)
+async def vip_plus_setting(
+    interaction: discord.Interaction,
+    role: discord.Role,
+    payout_bonus_percent: app_commands.Range[int, 0, 1000],
+    cashback_percent: app_commands.Range[int, 0, 100],
+):
+    if not await require_owner(interaction):
+        return
+    try:
+        save_json(VIP_PLUS_SETTINGS_KEY, {
+            "role_id": str(role.id),
+            "role_name": role.name,
+            "payout_bonus_percent": int(payout_bonus_percent),
+            "cashback_percent": int(cashback_percent),
+        })
+    except Exception:
+        await interaction.response.send_message("❌ VIP+設定をNeonに保存できなかったよ。", ephemeral=True)
+        return
+    await interaction.response.send_message(
+        f"✅ **VIP+設定を保存したよ！**\n"
+        f"ロール：{role.mention}\n"
+        f"配当ボーナス：+{int(payout_bonus_percent)}％\n"
+        f"負け時キャッシュバック：{int(cashback_percent)}％",
+        ephemeral=True,
+    )
+
+
+vip_group.add_command(vip_plus_group)
+bot.tree.add_command(vip_group)
+
+
 # /code use show — Web報酬コードの利用履歴（Botオーナー専用）
 code_group = app_commands.Group(name="code", description="報酬コード管理")
 code_use_group = app_commands.Group(name="use", description="コード利用履歴", parent=code_group)
@@ -6631,27 +6673,69 @@ def mbot_is_vip_member(member):
     return any(str(getattr(role, "id", "")) == MBOT_VIP_ROLE_ID for role in getattr(member, "roles", []))
 
 
+VIP_PLUS_SETTINGS_KEY = "vip_plus_settings"
+
+
+def get_vip_plus_settings():
+    data = load_json(VIP_PLUS_SETTINGS_KEY, {})
+    return data if isinstance(data, dict) else {}
+
+
+def vip_plus_role_id():
+    return str(get_vip_plus_settings().get("role_id") or "")
+
+
+def web_member_has_vip_plus(user_id):
+    """Check the separately configured VIP+ role, without changing ordinary VIP access."""
+    role_id = vip_plus_role_id()
+    if not role_id or not TOKEN:
+        return False
+    headers = {"Authorization": f"Bot {TOKEN}", "User-Agent": "MBOT-Web/1.0"}
+    member_req = Request(
+        f"https://discord.com/api/guilds/{BLACKJACK_VIP_GUILD_ID}/members/{user_id}",
+        headers=headers,
+    )
+    try:
+        with urlopen(member_req, timeout=10) as response:
+            member = json.loads(response.read().decode("utf-8"))
+    except HTTPError as exc:
+        if exc.code == 404:
+            return False
+        raise
+    return role_id in {str(value) for value in member.get("roles", [])}
+
+
+def mbot_is_vip_plus_member(member):
+    role_id = vip_plus_role_id()
+    return bool(role_id and member is not None and any(
+        str(getattr(role, "id", "")) == role_id
+        for role in getattr(member, "roles", [])
+    ))
+
+
 def mbot_vip_payout(base_payout, is_vip, stake=0):
-    """Add 10% only to net winnings; returned stake is not multiplied."""
+    """Increase only net winnings by the configured VIP+ percentage."""
     amount, wager = max(0, int(base_payout)), max(0, int(stake))
-    if not is_vip or amount <= wager:
+    percent = max(0, min(1000, int(get_vip_plus_settings().get("payout_bonus_percent", 10))))
+    if not is_vip or amount <= wager or percent == 0:
         return amount
-    return amount + ((amount - wager) * 10 + 99) // 100
+    return amount + ((amount - wager) * percent + 99) // 100
 
 
 def mbot_vip_cashback(bet, is_vip, won):
-    """Return 5% of the stake only when the completed round is a net loss."""
+    """Return configured cashback only on a completed net loss."""
     amount = max(0, int(bet))
-    return (amount * 5 + 99) // 100 if is_vip and not won and amount else 0
+    percent = max(0, min(100, int(get_vip_plus_settings().get("cashback_percent", 5))))
+    return (amount * percent + 99) // 100 if is_vip and not won and amount and percent else 0
 
 
 def web_vip_adjust_settlement(user_id, stake, payout):
-    """Apply role-ID VIP benefits to a completed Web-game settlement."""
+    """Apply separately configured VIP+ benefits to a completed Web-game settlement."""
     wager, gross = max(0, int(stake)), max(0, int(payout))
     try:
-        is_vip = web_member_has_blackjack_vip(str(user_id))
+        is_vip = web_member_has_vip_plus(str(user_id))
     except Exception:
-        app.logger.exception("VIP role lookup failed; settling without VIP benefits")
+        app.logger.exception("VIP+ role lookup failed; settling without VIP+ benefits")
         is_vip = False
     adjusted = mbot_vip_payout(gross, is_vip, wager)
     cashback = mbot_vip_cashback(wager, is_vip, adjusted >= wager)
@@ -7020,9 +7104,9 @@ def web_th_action_api():
                     if state["depths"][lane]>=9: state["finished"]=True
                     if state.get("finished") and not state.get("vip_cashback_applied"):
                         try:
-                            is_vip = web_member_has_blackjack_vip(uid)
+                            is_vip = web_member_has_vip_plus(uid)
                         except Exception:
-                            app.logger.exception("VIP role lookup failed for Treasure Hunt")
+                            app.logger.exception("VIP+ role lookup failed for Treasure Hunt")
                             is_vip = False
                         vip_cashback = mbot_vip_cashback(int(state.get("total_cost",0)), is_vip, int(state.get("profit",0)) >= 0)
                         after += vip_cashback

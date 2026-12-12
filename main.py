@@ -5979,7 +5979,7 @@ def web_public_asset(filename):
 def web_inject_shared_header(response):
     # This is the actual Flask app launched by Railway (main.py).
     if (response.mimetype == "text/html"
-            and request.path not in ("/", "/login", "/callback")
+            and request.path not in ("/", "/login", "/callback", "/cheeseslot", "/cheeseslot.html")
             and not request.path.startswith(("/api/", "/logout"))
             and response.status_code == 200):
         try:

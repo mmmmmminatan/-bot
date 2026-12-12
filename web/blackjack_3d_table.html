@@ -1,0 +1,1037 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="theme-color" content="#080808">
+<title>3D BLACKJACK | MBOT ROYAL</title>
+<style>
+:root{color-scheme:dark;--gold:#e6c16e;--felt:#07583c;--felt2:#043321}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;width:100%;height:100%;min-height:0;overflow:hidden;overscroll-behavior:none;background:#070809;color:#fff;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+body{position:fixed;inset:0;height:100svh;min-height:0;overflow:hidden;touch-action:pan-x}button,a{font:inherit;touch-action:manipulation}
+.shell{height:100svh;max-height:100svh;min-height:0;overflow:hidden;max-width:900px;margin:auto;display:flex;flex-direction:column;padding:0 10px calc(118px + env(safe-area-inset-bottom))}
+header{height:62px;flex:none;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #292929}
+.brand{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;width:190px;height:58px;flex:none;text-decoration:none;line-height:1}.brand-mark{display:block;color:#f5f5f5;font-size:43px;font-weight:1000;font-style:italic;letter-spacing:-5px;line-height:.78;text-shadow:0 1px 0 #999,0 2px 4px #000}.brand-sub{display:block;margin:5px 0 0 18px;color:#f2f2f2;font-size:9px;font-weight:900;font-style:italic;letter-spacing:3px;white-space:nowrap}.back{color:#fff;text-decoration:none;background:#202228;border:1px solid #3a3b40;border-radius:20px;padding:9px 14px;font-size:12px;font-weight:850}
+main{flex:1;min-height:0;display:flex;flex-direction:column;padding:10px 0 16px}
+.heading{display:flex;align-items:center;justify-content:space-between;padding:0 4px 10px}.heading strong{font-size:13px;letter-spacing:.12em}.heading span{font-size:10px;color:#b9b9b9}
+.table-wrap{position:relative;flex:1;min-height:0;display:grid;place-items:center;overflow:hidden}
+.table{position:relative;width:100%;height:100%;max-height:850px;border:7px solid #9c7039;border-radius:18px;background:#26231b;box-shadow:inset 0 0 0 3px #f0cf7d,inset 0 0 0 8px #50361f,0 12px 30px #000b;isolation:isolate;overflow:hidden}
+.table:before{content:"";position:absolute;inset:9px;border:1px solid #e9c87588;border-radius:inherit;pointer-events:none;z-index:3}
+#scene{position:absolute;inset:0;width:100%;height:100%;z-index:1;display:block;touch-action:none}
+.dealer-stage,.cards{display:none!important}
+.dealer-mini-panel{position:absolute;top:16px;left:16px;z-index:8;display:flex;flex-direction:column;gap:5px;padding:8px 10px;border:1px solid #d6b66e;border-radius:10px;background:rgba(16,19,18,.88);box-shadow:0 3px 12px #0008;color:#fff;pointer-events:none;min-width:104px}
+.dealer-mini-title{font-size:9px;font-weight:900;letter-spacing:.14em;color:#f4d88e}
+.dealer-mini-cards{display:flex;gap:4px;align-items:center;min-height:35px}
+.dealer-mini-card{width:22px;height:31px;border-radius:3px;background:#fff;color:#111;display:grid;place-items:center;font-size:11px;font-weight:950;box-shadow:0 1px 4px #0008}
+.dealer-mini-card.red{color:#d90429}.dealer-mini-card.down{background:repeating-linear-gradient(45deg,#244d75 0 3px,#173354 3px 6px);border:1px solid #d8bd79;box-sizing:border-box}
+.dealer-mini-total{font-size:11px;font-weight:850;color:#f5f5f5}.dealer-mini-total b{color:#f4d88e;font-size:14px;margin-left:4px}
+@media(max-width:520px){.dealer-mini-panel{top:14px;left:13px;padding:6px 8px;min-width:88px}.dealer-mini-card{width:19px;height:27px;font-size:10px}}
+.dealer-label,.player-label{position:absolute;left:0;right:0;text-align:center;color:#f7e5b0;font-size:10px;letter-spacing:.14em;font-weight:800;z-index:2;pointer-events:none;text-shadow:0 2px 5px #001a11}
+
+/* Remove the player label that was peeking out from behind the BET circle. */
+.player-label{display:none!important}
+.dealer-label{display:none!important}.player-label{top:70%}
+#cardOverlay{position:absolute;inset:0;z-index:3;pointer-events:none;overflow:visible}
+.seat-spots{z-index:5}
+.bet-spots{z-index:7}
+#cardOverlay .legacy-card{position:absolute;left:0;top:0;width:90px;height:126px;transform:translate(-50%,-50%) scale(.33);transform-origin:center center;pointer-events:none}
+#cardOverlay .card{position:relative;width:90px;height:126px;aspect-ratio:2.5/3.5;background:#fff;border:1px solid #d0d0d0;border-radius:10px;box-sizing:border-box;color:#111;box-shadow:0 4px 8px rgba(0,0,0,.35);overflow:hidden}
+#cardOverlay .card{position:relative;width:90px;height:126px;aspect-ratio:2.5/3.5;background:#fff;border:1px solid #d0d0d0;border-radius:10px;box-sizing:border-box;box-shadow:0 4px 8px rgba(0,0,0,.35);overflow:hidden}
+#cardOverlay .card .rank{position:absolute;top:10px;left:12px;font-size: 32px;font-weight:800;line-height:1;color:#111}
+#cardOverlay .card .suit{position:absolute;top:10px;right:12px;font-size: 32px;font-weight:800;line-height:1;color:#111}
+#cardOverlay .card .suit-bottom{position:absolute;bottom:10px;left:12px;font-size: 32px;font-weight:800;line-height:1;color:#111;transform:rotate(180deg);transform-origin:center}
+#cardOverlay .card .rank-bottom{position:absolute;bottom:10px;right:12px;font-size: 32px;font-weight:800;line-height:1;color:#111;transform:rotate(180deg);transform-origin:center}
+#cardOverlay .card.red .rank,#cardOverlay .card.red .suit,#cardOverlay .card.red .suit-bottom,#cardOverlay .card.red .rank-bottom{color:#d90429}
+#cardOverlay .card.face-down{background:#173b63;border:3px solid #d7bd79;box-shadow:inset 0 0 0 3px #102947,inset 0 0 0 5px #d7bd79}
+#cardOverlay .card-back-pattern{position:absolute;inset:7px;border:1px solid #e6d49b;background:repeating-linear-gradient(45deg,#1c4c79 0 5px,#173b63 5px 10px);border-radius:3px}
+#cardOverlay .card-back-pattern:after{content:"MR";position:absolute;inset:0;display:grid;place-items:center;color:#e6d49b;font-weight:900;font-size:18px;letter-spacing:.08em;text-shadow:0 1px 2px #001}
+.legacy-card.dealing{animation:legacyDeal .72s ease-out both}
+@keyframes legacyDeal{from{opacity:0}to{opacity:1}}
+#cardOverlay .card.flip-reveal{transform-origin:center center;backface-visibility:hidden}
+#cardOverlay .legacy-card.revealing{z-index:12!important}
+.bet-spots{position:absolute;left:0;right:0;top:67%;display:flex;justify-content:center;gap:0;align-items:center;z-index:6;pointer-events:auto;scale:.75}
+.seat-spots{position:absolute;left:5%;right:5%;top:calc(49.5% + clamp(20px,5.5vw,32px));display:grid;grid-template-columns:repeat(7,minmax(0,1fr));align-items:center;justify-items:center;column-gap:clamp(3px,1.2vw,10px);row-gap:0;z-index:4;pointer-events:none}.seat-spot:nth-child(1){grid-column:1;transform:translateY(-25px)}.seat-spot:nth-child(2){grid-column:4;transform:translateY(25px)}.seat-spot:nth-child(3){grid-column:7;transform:translateY(-16px)}
+.seat-spot{position:relative;width:clamp(36px,9vw,60px);aspect-ratio:1;border-radius:50%;background:rgba(255,255,255,.48);border:1px solid rgba(255,255,255,.34);box-shadow:inset 0 1px 5px #ffffff45,0 2px 7px #0018;display:grid;place-items:center;cursor:pointer;touch-action:manipulation;overflow:visible;backdrop-filter:blur(1px)}
+/* Larger seat markers; side chips may intentionally overflow the circle,
+   while the seven-column grid keeps neighboring seats separated. */
+.seat-spot:nth-child(1){transform:translateY(-25px)}
+.seat-spot:nth-child(2),.seat-spot:nth-child(6){transform:translateY(-1px)}
+.seat-spot:nth-child(3),.seat-spot:nth-child(5){transform:translateY(17px)}
+.seat-spot:nth-child(4){transform:translateY(25px)}
+.seat-spot:nth-child(7){transform:translateY(-16px)}
+.seat-chip-stack{position:absolute;inset:0;overflow:visible;pointer-events:none;z-index:29}
+.seat-spot[data-seat="4"]{border:2px solid #e6c16e;background:rgba(255,255,255,.38);box-shadow:inset 0 0 0 1px #fff7,0 0 0 2px #d6a64c88,0 2px 8px #0019}
+.player-hand-total{position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%);width:34px;height:34px;box-sizing:border-box;padding:0;border-radius:9px;background:#f5f5f5;color:#171717;font-size:12px;font-weight:900;line-height:1;text-align:center;white-space:nowrap;box-shadow:0 2px 5px #0008;z-index:40;pointer-events:none;display:none;place-items:center}.player-hand-total.blackjack:not(.burst){background:linear-gradient(145deg,#ffe08a,#dca52d);color:#3b2600;box-shadow:0 0 0 2px #fff0b0,0 2px 9px #0009,0 0 14px #e7b83d99}.player-hand-total.long{width:auto;min-width:48px;height:34px;padding:0 7px;border-radius:9px}.player-hand-total.burst{width:34px;height:34px;border-radius:9px;padding:0;font-size:22px;background:#f5f5f5;color:#171717;box-shadow:0 2px 5px #0008;animation:player-burst .85s cubic-bezier(.2,.8,.2,1) both}@keyframes player-burst{0%{transform:translateX(-50%) scale(.4) rotate(-25deg);opacity:.3}45%{transform:translateX(-50%) scale(1.35) rotate(12deg);opacity:1}70%{transform:translateX(-50%) scale(.92) rotate(-5deg)}100%{transform:translateX(-50%) scale(1) rotate(0)}}
+.player-hand-total.visible{display:grid}
+.seat-chip{position:absolute;aspect-ratio:1;box-sizing:border-box;border:5px solid transparent;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:950;line-height:1;background:linear-gradient(var(--chip-color),var(--chip-color)) padding-box,repeating-conic-gradient(from -22.5deg,#fff 0deg 20deg,var(--chip-color) 20deg 45deg) border-box;opacity:1;filter:none;box-shadow:0 3px 8px #000d,inset 0 0 0 1px #ffffff70;white-space:nowrap;overflow:hidden;z-index:30}
+.seat-chip.main{width:60%;height:60%;left:50%;top:50%;transform:translate(-50%,-50%);font-size:clamp(8px,2.3vw,13px);z-index:6}
+.seat-chip.side{width:34%;height:34%;top:50%;transform:translateY(-50%);font-size:clamp(5px,1.45vw,8px);z-index:3}
+.seat-chip.side.pp{left:-8%}
+.seat-chip.side.twentyone{right:-8%}
+.seat-chip.c5{--chip-color:#d52d35}.seat-chip.c25{--chip-color:#236bd3}.seat-chip.c100{--chip-color:#15974d}.seat-chip.c500{--chip-color:#7b2cbd}.seat-chip.c1k{--chip-color:#e65b24}.seat-chip.c5k{--chip-color:#252a35}.seat-chip.c10k{--chip-color:#c69a35}
+
+.spot{position:relative;width:clamp(88px,24vw,112px);aspect-ratio:1;border:4px solid #d9a94e;border-radius:50%;display:grid;place-items:center;background:#2c3038;color:#fff;font-size:17px;font-weight:950;letter-spacing:.08em;cursor:pointer;touch-action:manipulation;overflow:visible;box-shadow:0 4px 12px #0009,inset 0 0 0 2px #f8e4aa88;z-index:2}.spot-label{position:relative;z-index:1}.spot.has-chips .spot-label{opacity:0}.spot-chips{position:absolute;inset:0;transform:none;display:block;width:100%;height:100%;pointer-events:none}.placed-chip{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:3;width:78%;max-width:78px;aspect-ratio:1;height:auto;margin:0;border:7px solid transparent;border-radius:50%;opacity:1;background:linear-gradient(var(--chip-color),var(--chip-color)) padding-box,repeating-conic-gradient(from -22.5deg,#fff 0deg 20deg,var(--chip-color) 20deg 45deg) border-box;box-shadow:0 3px 9px #000b,inset 0 0 0 1px #ffffff65;color:#fff;font-size:clamp(15px,4.8vw,22px);font-weight:950;display:grid;place-items:center;white-space:nowrap;animation:chip-arrive .42s cubic-bezier(.18,.85,.25,1.2) both;pointer-events:none}
+.placed-chip.c5{--chip-color:#d52d35}.placed-chip.c25{--chip-color:#236bd3}.placed-chip.c100{--chip-color:#15974d}.placed-chip.c500{--chip-color:#7b2cbd}.placed-chip.c1k{--chip-color:#e65b24}.placed-chip.c5k{--chip-color:#252a35}.placed-chip.c10k{--chip-color:#c69a35}
+.spot:not(.side) .placed-chip{width:calc(100% - 14px);height:calc(100% - 14px);max-width:none;aspect-ratio:1;font-size:clamp(16px,5vw,24px);border-width:7px}@keyframes chip-arrive{0%{opacity:0;transform:translate(-50%,calc(-50% + 72px)) scale(.45)}75%{opacity:1;transform:translate(-50%,-50%) scale(1.09)}100%{opacity:1;transform:translate(-50%,-50%) scale(1)}}.placed-chip.bump{animation:chip-bump .22s ease-out}@keyframes chip-bump{0%{transform:translate(-50%,-50%) scale(1)}55%{transform:translate(-50%,-50%) scale(1.13)}100%{transform:translate(-50%,-50%) scale(1)}}.spot.side .placed-chip{width:44.8px;height:44.8px;max-width:44.8px;aspect-ratio:1;border-width:5.6px;font-size:11.2px;top:48.7%;z-index:8}.spot.side:first-child .placed-chip{left:calc(76% - 2vw)}.spot.side:last-child .placed-chip{left:calc(24% + 2vw)}
+.spot.side{width:88.4px;height:99px;aspect-ratio:auto;flex:none;position:relative;border:0;border-radius:0;background:transparent;display:grid;place-items:center;overflow:visible;color:#fff;box-shadow:none;z-index:1;clip-path:none}
+.spot.side::before{content:"";position:absolute;inset:0;background:#2c3038;clip-path:path("M 57.46 94.5 A 93 73.8 0 0 1 57.46 4.5 L 88.4 19.8 A 61.2 48.6 0 0 0 88.4 79.2 Z");z-index:0;pointer-events:none}
+.spot.side:first-child{transform:none}
+.spot.side:last-child::before{transform:scaleX(-1)}
+.spot.side:last-child{transform:none}
+.spot.side .spot-label{position:absolute;left:50%;top:50%;writing-mode:vertical-rl;font-size:15px;letter-spacing:.06em;z-index:4;transform:translate(-50%,-50%);white-space:nowrap}
+.spot.side:first-child .spot-label{left:65%;transform:translate(-50%,-50%)}
+.spot.side:last-child .spot-label{left:35%;transform:translate(-50%,-50%)}
+.spot.side.has-chips .spot-label{opacity:1;z-index:4;top:50%;transform:translate(-50%,-50%)}
+.spot.side:last-child.has-chips .spot-label{left:35%;top:50%;transform:translate(-50%,-50%)}
+.spot.side .spot-chips{inset:0;z-index:7}
+.spot.side:last-child .spot-chips{transform:none}
+.chip-picker{position:absolute;left:0;right:0;bottom:4%;transform:none;z-index:6;display:flex;align-items:center;justify-content:center;gap:0;width:100%;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;scale:.75}
+.chip{width:clamp(38px,10vw,50px);aspect-ratio:1;flex:none;border-radius:50%;border:7px solid transparent;background:linear-gradient(var(--chip-color),var(--chip-color)) padding-box,repeating-conic-gradient(from -22.5deg,#fff 0deg 20deg,var(--chip-color) 20deg 45deg) border-box;box-shadow:inset 0 0 0 1px #ffffff45,0 3px 8px #0009;display:grid;place-items:center;font-weight:950;font-size:clamp(15px,4.2vw,20px);color:#fff}
+.chip.c5{--chip-color:#d52d35}.chip.c25{--chip-color:#236bd3}.chip.c100{--chip-color:#15974d}.chip.c500{--chip-color:#7b2cbd}.chip.c1k{--chip-color:#e65b24}.chip.c5k{--chip-color:#252a35}.chip.c10k{--chip-color:#c69a35;color:#fff}
+.chip-neighbor{position:relative;z-index:1;width:clamp(42px,11vw,54px);border-width:6px;opacity:1;cursor:default;box-shadow:inset 0 0 0 1px #ffffff45,0 3px 8px #000b}
+.chip-current{position:relative;z-index:3;width:clamp(62px,17vw,78px);border-width:7px;margin-left:clamp(-18px,-4vw,-14px);margin-right:clamp(-18px,-4vw,-14px);cursor:pointer;box-shadow:inset 0 0 0 1px #ffffff65,0 5px 14px #000b}
+.chip-current:after{content:none}
+.chip-choice-panel{position:absolute;left:50%;bottom:calc(4% + 88px);transform:translateX(-50%);z-index:1000!important;width:min(92%,360px);padding:14px;border:1px solid #d9ad5e99;border-radius:20px;background:#101820f5;box-shadow:0 12px 32px #000c;display:none}
+.bet-controls{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);z-index:8;display:flex;align-items:center;justify-content:center;width:max-content;max-width:92%;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .18s ease}
+.bet-controls.active{opacity:1;visibility:visible}
+.deal-now{position:absolute;left:50%;top:80%;bottom:auto;transform:translateX(-50%);z-index:8;width:clamp(70px,18vw,107px);height:26px;padding:0 5px;border:1px solid #85858b;border-radius:999px;background:linear-gradient(180deg,#77777d,#4c4c53);color:#f5f5f6;font-size:9px;font-weight:1000;letter-spacing:.08em;white-space:nowrap;box-shadow:0 3px 9px #0008,inset 0 1px 0 #ffffff30;cursor:pointer;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .18s ease}
+.deal-now.active{opacity:1;visibility:visible;pointer-events:auto}
+.deal-now:disabled{opacity:.78;filter:none;cursor:not-allowed}
+.bet-countdown{--progress:100;--timer-hue:120;position:relative;width:96px;height:96px;flex:none;border-radius:50%;display:grid;place-items:center;background:conic-gradient(hsl(var(--timer-hue) 88% 48%) calc(var(--progress)*1%),#ffffff26 0);box-shadow:0 4px 16px #0009,0 0 0 3px #ffffff16}
+.bet-countdown:before{content:"";position:absolute;inset:7px;border-radius:50%;background:#17221d;border:2px solid #ffffff35}
+.bet-countdown span{position:relative;z-index:1;color:#fff2c8;font-size:27px;font-weight:950;font-variant-numeric:tabular-nums}
+body.betting-finished .bet-controls,body.betting-finished .deal-now,body.betting-finished .bet-spots,body.betting-finished .chip-picker,body.betting-finished .chip-choice-panel{display:none!important}
+.bet-countdown.waiting{opacity:.4}
+.bet-controls.done .deal-now{background:linear-gradient(180deg,#77777d,#4c4c53);color:#eee}
+
+.chip-choice-panel.open{display:block}
+.chip-choice-title{text-align:center;color:#f4d58c;font-size:11px;font-weight:900;letter-spacing:.12em;margin-bottom:12px}
+.chip-choice-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px 8px;justify-items:center}
+.chip-choice{border:0;background:transparent;padding:3px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:5px;color:#fff;font-size:10px;font-weight:850}
+.chip-choice .chip{width:clamp(39px,10vw,48px)}
+.chip-choice.active .chip{outline:2px solid #f5d88d;outline-offset:3px}
+.chip-choice-panel .chip-choice-close{display:block;margin:12px auto 0;border:1px solid #e6c16e99;background:#18231f;color:#fff;border-radius:14px;padding:7px 18px;font-size:10px;font-weight:850}
+.camera-hint{display:none!important}
+
+.status{position:absolute;top:45%;left:50%;transform:translate(-50%,-50%);z-index:5;color:#f7e5b0;font-size:11px;text-shadow:0 2px 5px #001a11;pointer-events:none;opacity:0;transition:opacity .25s}
+.status.show{opacity:1}
+.win-toast{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) scale(.82);z-index:12000;min-width:min(78%,290px);padding:18px 24px;border:2px solid #d9ad4d;border-radius:17px;background:linear-gradient(180deg,#55585d,#303238);box-shadow:0 8px 28px #000b,inset 0 1px 0 #ffffff35;text-align:center;color:#fff;opacity:0;visibility:hidden;pointer-events:none}
+.win-toast.show{visibility:visible;animation:winToastIn .28s cubic-bezier(.2,.85,.25,1.2) forwards}
+.win-toast-title{font-size:clamp(20px,6vw,27px);font-weight:1000;letter-spacing:.1em;color:#ffe08a;text-shadow:0 2px 5px #0009}
+.win-toast-amount{margin-top:7px;font-size:clamp(16px,4.6vw,21px);font-weight:950;color:#fff}
+@keyframes winToastIn{to{opacity:1;transform:translate(-50%,-50%) scale(1)}}
+
+@media(max-height:760px){.shell{padding-bottom:calc(104px + env(safe-area-inset-bottom))}.chip-picker{bottom:3%;padding:0;width:100%;left:0;right:0}.chip-choice-panel{bottom:calc(3% + 78px)}.spot{width:68px}.spot.side{width:88.4px;height:99px}}
+
+/* FINAL LAYER FIX: every dealt card stays beneath the translucent white seat circles. */
+#cardOverlay{z-index:2!important;isolation:isolate}
+#cardOverlay .legacy-card{z-index:1!important}
+.seat-spots{position:absolute!important;z-index:20!important}
+.seat-spots .seat-spot{position:relative!important;z-index:21!important}
+.seat-spots .seat-chip-stack{z-index:22!important}
+.bet-spots{z-index:30!important}
+.bet-spots .spot{isolation:isolate}
+.bet-spots .spot-chips{z-index:8!important}
+.bet-spots .placed-chip{opacity:1!important;visibility:visible!important;filter:none!important}
+.bet-spots .spot.has-chips .spot-label{opacity:0!important;visibility:hidden!important}
+.seat-spots,.seat-spots .seat-spot{pointer-events:none!important}
+
+/* Player decision panel: four compact actions, with no seat/header strip. */
+#playerActions{pointer-events:auto!important;z-index:10000!important;touch-action:manipulation!important}#playerActions .player-action{pointer-events:auto!important;touch-action:manipulation!important;position:relative;z-index:10001!important}
+.player-actions{position:absolute;left:50%;top:78%;pointer-events:auto;touch-action:manipulation;transform:translate(-50%,-50%);z-index:999;width:min(92%,520px);padding:12px 12px 25px;border:1px solid #777a80;border-radius:20px;background:linear-gradient(180deg,#34363bfa,#202226fa);box-shadow:0 10px 28px #0009;display:none;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;overflow:visible}
+.player-actions.visible{display:grid}
+.player-action{position:relative;z-index:2;pointer-events:auto;touch-action:manipulation;-webkit-tap-highlight-color:transparent;min-width:0;height:76px;border:2px solid #ffffff35;border-radius:13px;color:#fff;font-weight:950;font-size:clamp(12px,3.5vw,17px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;box-shadow:inset 0 1px 0 #ffffff35,0 3px 8px #0008;transition:opacity .28s ease,transform .32s ease,width .32s ease}
+.player-action .action-symbol{font-size:clamp(27px,7vw,39px);line-height:1;font-weight:900}
+.player-action small{font-size:clamp(9px,2.5vw,12px);letter-spacing:.04em}
+.player-action.double{background:linear-gradient(145deg,#ff8b26,#e85b13);border-color:#ffb15b}
+.player-action.hit{background:linear-gradient(145deg,#10bd4b,#087d35);border-color:#43e879}
+.player-action.stand{background:linear-gradient(145deg,#f02b2b,#a90e19);border-color:#ff6666}
+.player-action.split{background:linear-gradient(145deg,#28516c,#18354b);border-color:#4c7188}
+.player-action:disabled{opacity:.38;filter:grayscale(.8)}
+.player-actions.choice-made{grid-template-columns:repeat(4,minmax(0,1fr));width:min(92%,520px);padding:12px 12px 25px;gap:9px}
+.player-actions.choice-made .player-action{pointer-events:none}
+.player-actions.choice-made .player-action.chosen{z-index:3;pointer-events:none}
+@media(max-width:420px){.player-actions.choice-made{width:min(92%,520px)}}
+.action-timer{position:absolute;left:12px;right:12px;bottom:8px;height:8px;border-radius:99px;background:#ffffff25;overflow:visible;box-shadow:inset 0 1px 3px #0008}
+.action-timer-fill{position:absolute;left:0;right:0;top:0;height:100%;width:100%;border-radius:inherit;background:#18d65b;transform-origin:center center;transform:scaleX(1);transition:transform .08s linear,background-color .12s linear}
+.action-timer-seconds{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:3;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:#171b1d;border:3px solid #18d65b;color:#fff;font-size:13px;font-weight:950;line-height:1;text-shadow:0 1px 3px #000;box-shadow:0 2px 7px #000a;pointer-events:none}
+@media(max-width:420px){.player-actions{top:78%;padding:9px 9px 21px;gap:6px}.player-action{height:66px;border-radius:11px}.player-actions.choice-made{width:min(68%,300px)}.player-actions.choice-made .player-action.chosen{height:62px}}
+
+/* Unified Mbot Royal victory panel */
+.win-toast{min-width:min(78%,290px);padding:24px 24px 18px;border:2px solid #fff;border-radius:16px;background:linear-gradient(180deg,#c9cbd0 0%,#777a80 48%,#34363b 100%);box-shadow:0 12px 32px #000b,inset 0 1px 0 #ffffff70}
+.win-toast-title{position:absolute;left:50%;top:0;transform:translate(-50%,-58%);white-space:nowrap;padding:0 12px;background:linear-gradient(180deg,#c9cbd0,#b2b4b9);color:#fff;font-size:clamp(18px,5.5vw,24px);font-weight:1000;letter-spacing:.1em;text-shadow:0 2px 5px #0008}
+.win-toast-amount{margin-top:5px;background:linear-gradient(180deg,#fff4a6 0%,#ffe45b 45%,#ffb900 100%);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;font-weight:1000;filter:drop-shadow(0 2px 2px #0006)}
+
+</style>
+</head>
+<body>
+<div class="shell">
+<header><a class="brand" href="/" aria-label="MBOT ROYAL"><span class="brand-mark">MR</span><span class="brand-sub">MBOT ROYAL</span></a><a class="back" href="/blackjack/tables">← TABLES</a></header>
+<main>
+<div class="heading"><strong>3D BLACKJACK TABLE</strong><span>GAME IN-GAME SCORE ONLY</span></div>
+<div class="table-wrap">
+<section class="table" aria-label="3D Blackjack camera table">
+<canvas id="scene" aria-label="Interactive 3D blackjack table"></canvas><div id="cardOverlay" aria-label="Blackjack cards"></div>
+
+
+
+<div class="dealer-mini-panel" id="dealerMiniPanel" aria-live="polite"><div class="dealer-mini-title">DEALER</div><div class="dealer-mini-cards" id="dealerMiniCards"></div><div class="dealer-mini-total">TOTAL <b id="dealerMiniTotal">—</b></div></div><div class="dealer-label">DEALER</div><div class="player-label">YOUR HAND</div>
+<div class="bet-spots" aria-label="Chip placement areas"><div class="spot side" data-spot="PP" role="button" tabindex="0" aria-label="Place selected chip on PP"><span class="spot-label">PP</span><span class="spot-chips"></span></div><div class="spot" data-spot="BET" role="button" tabindex="0" aria-label="Place selected chip on BET"><span class="spot-label">BET</span><span class="spot-chips"></span></div><div class="spot side" data-spot="21+3" role="button" tabindex="0" aria-label="Place selected chip on 21 plus 3"><span class="spot-label">21+3</span><span class="spot-chips"></span></div></div>
+<div class="seat-spots" aria-label="Three chip placement circles">
+  <div class="seat-spot" data-seat="1" role="button" tabindex="0" aria-label="Left position"><span class="seat-chip-stack"></span></div>
+  <div class="seat-spot" data-seat="4" role="button" tabindex="0" aria-label="Center position"><span class="seat-chip-stack"></span></div>
+  <div class="seat-spot" data-seat="7" role="button" tabindex="0" aria-label="Right position"><span class="seat-chip-stack"></span></div>
+ </div>
+<div id="status" class="status"></div><div id="winToast" class="win-toast" role="status" aria-live="polite"><div class="win-toast-title">YOU WON</div><div id="winToastAmount" class="win-toast-amount"></div></div>
+<div class="player-actions" id="playerActions" aria-label="Player actions">
+ <button class="player-action double" id="actionDouble" type="button"><span class="action-symbol">2×</span><small>DOUBLE</small></button>
+ <button class="player-action hit" id="actionHit" type="button"><span class="action-symbol">＋</span><small>HIT</small></button>
+ <button class="player-action stand" id="actionStand" type="button"><span class="action-symbol">−</span><small>STAND</small></button>
+ <button class="player-action split" id="actionSplit" type="button" disabled><span class="action-symbol">◀▶</span><small>SPLIT</small></button>
+ <div class="action-timer" aria-label="15 second action timer"><div class="action-timer-fill" id="actionTimerFill"></div><span class="action-timer-seconds" id="actionTimerSeconds">15</span></div>
+</div>
+<div class="bet-controls" id="betControls">
+ <div class="bet-countdown waiting" id="betCountdown" aria-label="Bet timer"><span id="betSeconds">10</span></div>
+</div>
+<button class="deal-now" id="dealNow" type="button" disabled>DEAL NOW</button>
+<div class="chip-picker" aria-label="Selected chip">
+<div class="chip chip-neighbor c10k" id="chipPrev" aria-hidden="true">10k</div>
+<button class="chip chip-current c5" id="chipCurrent" type="button" aria-label="Open chip selection" aria-expanded="false">5</button>
+<div class="chip chip-neighbor c25" id="chipNext" aria-hidden="true">25</div>
+</div>
+<div class="chip-choice-panel" id="chipChoicePanel" role="dialog" aria-label="Choose chip">
+<div class="chip-choice-title">SELECT CHIP</div>
+<div class="chip-choice-grid" id="chipChoiceGrid"></div>
+<button class="chip-choice-close" id="chipChoiceClose" type="button">CLOSE</button>
+</div>
+</section>
+</div>
+</main>
+</div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
+
+const canvas=document.querySelector('#scene'), table=document.querySelector('.table'), statusEl=document.querySelector('#status');
+const renderer=new THREE.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.7));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;
+const scene=new THREE.Scene();
+scene.background=null;
+// Low front-seat camera: show the felt in perspective and let the far
+// end of the table run out of frame instead of looking straight down.
+const camera=new THREE.PerspectiveCamera(43,1,.1,80);
+const target=new THREE.Vector3(0,.2,-1.25);
+camera.position.set(0,5.35,10.9);target.set(0,.2,-1.25);camera.lookAt(target);
+scene.add(new THREE.HemisphereLight(0xd9e8ff,0x193324,2.0));
+const key=new THREE.DirectionalLight(0xffe3b0,3.1);key.position.set(-4,9,5);key.castShadow=true;key.shadow.mapSize.set(1024,1024);scene.add(key);
+const rimLight=new THREE.PointLight(0x6eb9ff,30,18);rimLight.position.set(0,4,-5);scene.add(rimLight);
+const felt=new THREE.Mesh(new THREE.PlaneGeometry(9.2,13.2),new THREE.MeshStandardMaterial({color:0x07583c,roughness:.82,metalness:0}));felt.rotation.x=-Math.PI/2;felt.position.y=-.04;felt.receiveShadow=true;scene.add(felt);
+// Put the existing rule artwork directly onto the 3D felt.
+const ruleTextureLoader=new THREE.TextureLoader();
+ruleTextureLoader.load('/blackjack-assets/%E7%84%A1%E9%A1%8C120_20261211114046.png',texture=>{
+ texture.colorSpace=THREE.SRGBColorSpace;
+ texture.anisotropy=renderer.capabilities.getMaxAnisotropy();
+ const ruleMaterial=new THREE.MeshBasicMaterial({map:texture,transparent:true,alphaTest:0.015,depthWrite:false,side:THREE.DoubleSide});
+ // Keep the PNG's original landscape aspect ratio and let its transparent pixels show the felt.
+ const rulePlane=new THREE.Mesh(new THREE.PlaneGeometry(6.84,5.34),ruleMaterial);
+ rulePlane.rotation.x=-Math.PI/2;
+ rulePlane.position.set(0,.006,-3.7);
+ rulePlane.renderOrder=1;
+ scene.add(rulePlane);
+},undefined,error=>console.error('Blackjack rule artwork failed to load',error));
+// Build the 3D table rail material.
+const railMat=new THREE.MeshStandardMaterial({color:0x9c7039,metalness:.72,roughness:.28});
+
+// 3D card shoe: the dealer draws each card from this visible shoe on the
+// dealer side of the felt. The deck stack sits inside the open-top housing.
+const shoeGroup=new THREE.Group();
+shoeGroup.position.set(2.90,.035,-4.62);
+shoeGroup.rotation.y=.10;
+scene.add(shoeGroup);
+const shoeBodyMat=new THREE.MeshStandardMaterial({color:0x171b20,metalness:.48,roughness:.34});
+const shoeTrimMat=new THREE.MeshStandardMaterial({color:0xb58a43,metalness:.72,roughness:.3});
+const shoeCardMat=new THREE.MeshStandardMaterial({color:0xf4f1e8,roughness:.82});
+const shoeBackMat=new THREE.MeshStandardMaterial({color:0x182b48,roughness:.62});
+const shoeBase=new THREE.Mesh(new THREE.BoxGeometry(1.12,.12,1.48),shoeBodyMat);
+shoeBase.position.set(0,.08,0);shoeBase.castShadow=true;shoeBase.receiveShadow=true;shoeGroup.add(shoeBase);
+const shoeLeft=new THREE.Mesh(new THREE.BoxGeometry(.09,.38,1.42),shoeBodyMat);
+shoeLeft.position.set(-.515,.29,0);shoeLeft.castShadow=true;shoeGroup.add(shoeLeft);
+const shoeRight=shoeLeft.clone();shoeRight.position.x=.515;shoeGroup.add(shoeRight);
+const shoeBack=new THREE.Mesh(new THREE.BoxGeometry(1.04,.38,.10),shoeBodyMat);
+shoeBack.position.set(0,.29,-.66);shoeBack.castShadow=true;shoeGroup.add(shoeBack);
+const shoeFront=new THREE.Mesh(new THREE.BoxGeometry(1.04,.18,.10),shoeTrimMat);
+shoeFront.position.set(0,.19,.66);shoeFront.castShadow=true;shoeGroup.add(shoeFront);
+const shoeLip=new THREE.Mesh(new THREE.BoxGeometry(1.1,.035,1.46),shoeTrimMat);
+shoeLip.position.set(0,.145,0);shoeGroup.add(shoeLip);
+for(let i=0;i<5;i++){
+ const deckCard=new THREE.Mesh(new THREE.BoxGeometry(.91,.035,1.22),i===4?shoeBackMat:shoeCardMat);
+ deckCard.position.set(0,.18+i*.033,-.10-i*.012);
+ deckCard.rotation.x=-.035;
+ deckCard.castShadow=true;shoeGroup.add(deckCard);
+}
+const shoeLogo=new THREE.Mesh(new THREE.BoxGeometry(.42,.012,.22),shoeTrimMat);
+shoeLogo.position.set(0,.405,-.18);shoeGroup.add(shoeLogo);
+
+
+for(const [x,z,w,d] of [[-4.6,0,.18,13.2],[4.6,0,.18,13.2],[0,-6.55,9.2,.22]]){const m=new THREE.Mesh(new THREE.BoxGeometry(w,.18,d),railMat);m.position.set(x,.02,z);m.castShadow=true;m.receiveShadow=true;scene.add(m);}
+
+// Rule artwork removed: keep the felt clear behind the BET area.
+
+const dealerGroup=new THREE.Group();
+dealerGroup.position.set(0,0,-5.55);
+dealerGroup.scale.setScalar(1.98);
+scene.add(dealerGroup);
+
+// Dealer character built from the user's latest standalone Three.js model.
+// The table camera, shoe, card dealing, and game UI remain unchanged.
+function createDealer(){
+ const dealer=new THREE.Group();
+ dealer.name="Dealer";
+ const whiteMat=new THREE.MeshStandardMaterial({color:0xf5f5f5,roughness:.32,metalness:.05});
+ const blackMat=new THREE.MeshStandardMaterial({color:0x1a1a1a,roughness:.4,metalness:.1});
+ const vestMat=new THREE.MeshStandardMaterial({color:0x2a2a2a,roughness:.45,metalness:.05});
+
+ // Head and face.
+ const headGroup=new THREE.Group();
+ headGroup.position.y=1.55;
+ dealer.add(headGroup);
+ const head=new THREE.Mesh(new THREE.SphereGeometry(.48,64,64),whiteMat);
+ head.castShadow=true;head.receiveShadow=true;headGroup.add(head);
+ const eyeGeo=new THREE.SphereGeometry(.055,20,20);
+ const leftEye=new THREE.Mesh(eyeGeo,blackMat);
+ leftEye.position.set(-.15,.05,.42);headGroup.add(leftEye);
+ const rightEye=leftEye.clone();rightEye.position.x=.15;headGroup.add(rightEye);
+ const nose=new THREE.Mesh(new THREE.SphereGeometry(.04,16,16),whiteMat);
+ nose.position.set(0,-.05,.46);headGroup.add(nose);
+ const smileCurve=new THREE.QuadraticBezierCurve3(
+  new THREE.Vector3(-.14,-.17,.43),
+  new THREE.Vector3(0,-.25,.46),
+  new THREE.Vector3(.14,-.17,.43)
+ );
+ const smile=new THREE.Mesh(new THREE.TubeGeometry(smileCurve,24,.018,8,false),blackMat);
+ headGroup.add(smile);
+
+ // Neck, fitted shirt and vest.
+ const neck=new THREE.Mesh(new THREE.CylinderGeometry(.18,.22,.18,32),whiteMat);
+ neck.position.y=1.08;dealer.add(neck);
+ const torsoGroup=new THREE.Group();torsoGroup.position.y=.66;dealer.add(torsoGroup);
+ const torso=new THREE.Mesh(new THREE.CylinderGeometry(.42,.48,.85,48),whiteMat);
+ torso.castShadow=true;torso.receiveShadow=true;torsoGroup.add(torso);
+ const vest=new THREE.Mesh(new THREE.CylinderGeometry(.435,.495,.78,48,1,true),vestMat);
+ vest.position.y=-.015;vest.scale.set(1.02,1,1.02);vest.castShadow=true;torsoGroup.add(vest);
+
+ // White shirt front and vest buttons.
+ const shirtFront=new THREE.Mesh(new THREE.BoxGeometry(.16,.58,.025),whiteMat);
+ shirtFront.position.set(0,.02,.478);torsoGroup.add(shirtFront);
+ const buttonGeo=new THREE.SphereGeometry(.027,16,16);
+ for(let i=0;i<3;i++){
+  const button=new THREE.Mesh(buttonGeo,blackMat);
+  button.position.set(0,-.12-i*.17,.49);torsoGroup.add(button);
+ }
+
+ // Bow tie.
+ const bow=new THREE.Group();
+ const leftWing=new THREE.Mesh(new THREE.BoxGeometry(.22,.09,.045),blackMat);
+ leftWing.position.x=-.13;leftWing.rotation.z=.15;bow.add(leftWing);
+ const rightWing=leftWing.clone();rightWing.position.x=.13;rightWing.rotation.z=-.15;bow.add(rightWing);
+ const knot=new THREE.Mesh(new THREE.BoxGeometry(.08,.07,.055),blackMat);bow.add(knot);
+ bow.position.set(0,.39,.49);torsoGroup.add(bow);
+
+ // Arms with independent shoulder and wrist pivots for the dealing gesture.
+ function createArm(isLeft){
+  const sign=isLeft?-1:1;
+  const shoulderPivot=new THREE.Group();
+  shoulderPivot.position.set(sign*.52,.88,0);dealer.add(shoulderPivot);
+  const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.11,.55,8,16),whiteMat);
+  arm.position.set(sign*.05,-.28,.12);arm.rotation.z=sign*.35;arm.rotation.x=-.4;
+  arm.castShadow=true;shoulderPivot.add(arm);
+  const handPivot=new THREE.Group();
+  handPivot.position.set(sign*.09,-.61,.22);shoulderPivot.add(handPivot);
+  const hand=new THREE.Mesh(new THREE.SphereGeometry(.12,20,20),whiteMat);
+  hand.scale.set(1,.7,1.2);hand.castShadow=true;handPivot.add(hand);
+  return {shoulderPivot,handPivot};
+ }
+ const leftArm=createArm(true),rightArm=createArm(false);
+
+ // Waist, trousers and shoes complete the silhouette.
+ const hips=new THREE.Mesh(new THREE.CylinderGeometry(.44,.42,.25,32),blackMat);
+ hips.position.set(0,.12,0);hips.castShadow=true;dealer.add(hips);
+ function createLeg(isLeft){
+  const sign=isLeft?-1:1,legGroup=new THREE.Group();
+  legGroup.position.set(sign*.22,.02,0);
+  const leg=new THREE.Mesh(new THREE.CylinderGeometry(.16,.14,.65,24),blackMat);
+  leg.position.y=-.32;leg.castShadow=true;legGroup.add(leg);
+  const shoe=new THREE.Mesh(new THREE.BoxGeometry(.26,.14,.42),blackMat);
+  shoe.position.set(0,-.62,.08);shoe.castShadow=true;legGroup.add(shoe);
+  return legGroup;
+ }
+ dealer.add(createLeg(true),createLeg(false));
+ return {group:dealer,headGroup,leftEye,rightEye,leftArm,rightArm};
+}
+const dealerParts=createDealer();
+const dealer=dealerParts.group;
+dealerGroup.add(dealer);
+// Temporarily hide the dealer model completely; keep the dealing/game logic intact.
+dealerGroup.visible=false;
+let dealerDealMotion=-1;
+function triggerDealerDeal(){dealerDealMotion=0;}
+function animateDealer(dt,t){
+ dealer.position.y=Math.sin(t*2.5)*.018;
+ dealerParts.headGroup.rotation.y=Math.sin(t*1.2)*.12;
+ dealerParts.headGroup.rotation.z=Math.cos(t*1.2)*.035;
+ const blinkCycle=t%3.5;
+ dealerParts.leftEye.scale.y=dealerParts.rightEye.scale.y=blinkCycle>3.35?.1:1;
+ let reach=0,sweep=0;
+ if(dealerDealMotion>=0){
+  dealerDealMotion=Math.min(1.18,dealerDealMotion+dt);
+  const p=dealerDealMotion;
+  if(p<.34)reach=Math.sin((p/.34)*Math.PI/2);
+  else if(p<.78){reach=1;sweep=(p-.34)/.44;}
+  else if(p<1.18){reach=Math.max(0,1-(p-.78)/.40);sweep=1;}
+  else dealerDealMotion=-1;
+ }
+ dealerParts.rightArm.shoulderPivot.rotation.x=-.4+Math.sin(t*3)*.12-.35*reach-.18*sweep;
+ dealerParts.rightArm.shoulderPivot.rotation.z=.15+Math.cos(t*1.5)*.05-.38*reach+.22*sweep;
+ dealerParts.rightArm.handPivot.rotation.x=Math.sin(t*3-.5)*.12+.24*reach;
+ dealerParts.leftArm.shoulderPivot.rotation.x=-.15-Math.sin(t*3)*.08;
+ dealerParts.leftArm.shoulderPivot.rotation.z=-.15;
+}
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(200,200),new THREE.MeshStandardMaterial({color:0x070a09,roughness:1}));floor.rotation.x=-Math.PI/2;floor.position.y=-.28;scene.add(floor);
+let cardMeshes=[],cardMotions=[],cardSerial=0,dealingNow=false,playerCardAnchors=[],dealerCardAnchors=[];
+const deck=[];
+function shuffleDeck(){
+ deck.length=0;
+ const ranks=['A','2','3','4','5','6','7','8','9','10','J','Q','K'];
+ const suits=['♠','♣','♥','♦'];
+ for(const suit of suits)for(const rank of ranks)deck.push([rank,suit]);
+ for(let i=deck.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[deck[i],deck[j]]=[deck[j],deck[i]];}
+}
+shuffleDeck();
+function drawFromShoe(){
+ if(!deck.length)shuffleDeck();
+ return deck.pop();
+}
+const cardOverlay=document.querySelector('#cardOverlay');
+function makeCard(rank,suit,targetX,targetZ,faceDown=false){
+ const anchor=new THREE.Object3D();
+ const start=new THREE.Vector3(shoeGroup.position.x,.24,shoeGroup.position.z+.14);
+ const target=new THREE.Vector3(targetX,.018,targetZ);
+ const flight=.82;
+ anchor.position.copy(start);
+ anchor.userData.physics={start:start.clone(),target:target.clone(),elapsed:0,flight,angle:(Math.random()-.5)*.22,landed:false};
+ scene.add(anchor);
+ const element=document.createElement('div');
+ element.className='legacy-card dealing';
+ const redSuit=(suit==='♥'||suit==='♦');
+ element.innerHTML=faceDown
+  ? '<div class="card face-down"><div class="card-back-pattern"></div></div>'
+  : '<div class="card'+(redSuit?' red':'')+'"><span class="rank">'+rank+'</span><span class="suit">'+suit+'</span><span class="suit-bottom">'+suit+'</span><span class="rank-bottom">'+rank+'</span></div>';
+ cardOverlay.appendChild(element);
+ anchor.userData.domCard=element;
+ anchor.userData.faceDown=faceDown;
+ anchor.userData.cardRank=rank;anchor.userData.cardSuit=suit;
+ cardMeshes.push(anchor);
+ return anchor;
+}
+function stepCardPhysics(dt){
+ for(const anchor of cardMeshes){
+  const p=anchor.userData.physics;if(!p||p.landed)continue;
+  p.elapsed=Math.min(p.elapsed+dt,p.flight);
+  const t=p.elapsed/p.flight;
+  const eased=t*t*(3-2*t);
+  anchor.position.x=THREE.MathUtils.lerp(p.start.x,p.target.x,eased);
+  anchor.position.z=THREE.MathUtils.lerp(p.start.z,p.target.z,eased);
+  anchor.position.y=THREE.MathUtils.lerp(p.start.y,p.target.y,eased)+Math.sin(Math.PI*t)*.13;
+  p.angle=(1-eased)*p.angle;
+  if(t>=1){
+   anchor.position.copy(p.target);
+   p.landed=true;p.angle=0;
+   anchor.userData.domCard?.classList.remove('dealing');
+  }
+ }
+}
+function updateCardOverlay(){
+ const rect=table.getBoundingClientRect();
+ for(const anchor of cardMeshes){
+  const el=anchor.userData.domCard;if(!el)continue;
+  const p=anchor.position.clone().project(camera);
+  const x=(p.x*.5+.5)*rect.width,y=(-p.y*.5+.5)*rect.height;
+  // DOM cards are projected from their 3D anchors. Scale by camera distance
+  // so cards farther up-table are naturally smaller (perspective).
+  const distance=camera.position.distanceTo(anchor.position);
+  const scale=.40*(15/(distance*.35+9.75)),angle=anchor.userData.physics?.angle||0;
+  el.style.left=x+'px';el.style.top=y+'px';
+  el.style.transform='translate(-50%,-50%) scale('+scale+') perspective(420px) rotateX(36deg) rotate('+angle+'rad)';
+  el.style.filter='drop-shadow(0 3px 2px rgba(0,0,0,.42))';
+ }
+}
+
+function showStatus(t){statusEl.textContent=t;statusEl.classList.add('show');clearTimeout(showStatus.timer);showStatus.timer=setTimeout(()=>statusEl.classList.remove('show'),950);}
+let betStarted=false,bettingClosed=false,betTimeLeft=10,betTimerId=null;
+const dealButton=document.querySelector('#dealNow'),betCountdown=document.querySelector('#betCountdown'),betSeconds=document.querySelector('#betSeconds'),betControls=document.querySelector('#betControls');
+function startBetCountdown(){
+ if(betStarted||bettingClosed)return;
+ betStarted=true;betTimeLeft=10;
+ betControls.classList.add('active');dealButton.classList.add('active');
+ dealButton.disabled=false;betCountdown.classList.remove('waiting');
+ const startedAt=performance.now();
+ const tick=()=>{
+  const elapsed=(performance.now()-startedAt)/1000;
+  betTimeLeft=Math.max(0,10-elapsed);
+  betSeconds.textContent=String(Math.ceil(betTimeLeft));
+  const progress=(betTimeLeft/10)*100;
+  betCountdown.style.setProperty('--progress',String(progress));
+  betCountdown.style.setProperty('--timer-hue',String(Math.round(120*(progress/100))));
+  if(betTimeLeft<=0){clearInterval(betTimerId);betTimerId=null;deal();}
+ };
+ tick();betTimerId=setInterval(tick,80);
+}
+function finishBetting(){
+ if(bettingClosed)return false;
+ if(!betStarted){showStatus('先にベットしてください');return false;}
+ bettingClosed=true;
+ if(betTimerId){clearInterval(betTimerId);betTimerId=null;}
+ document.body.classList.add('betting-finished');
+ dealButton.disabled=true;dealButton.textContent='DEALING…';
+ betControls.classList.add('done');
+document.querySelectorAll('.spot').forEach(spot=>{spot.style.pointerEvents='none';spot.setAttribute('aria-disabled','true');});
+ return true;
+}
+dealButton.addEventListener('click',()=>{if(finishBetting())deal();});
+async function deal(){
+ if(dealingNow)return;
+ if(!bettingClosed&&!finishBetting())return;
+ dealingNow=true;
+ cardMeshes.forEach(m=>{scene.remove(m);m.userData.domCard?.remove();});cardMeshes=[];cardMotions=[];playerCardAnchors=[];dealerCardAnchors=[];cardSerial=0;playerHand.length=0;dealerHand.length=0;doubleUsedThisHand=false;renderPlayerHandTotal();renderDealerMini();cardOverlay.replaceChildren();
+ // The dealer takes cards one at a time from the 3D shoe.
+ // Player cards stay above the center seat; dealer cards land over the MR logo.
+ const positions=[
+  // Player pair: shift the whole hand left while keeping the cards slightly overlapped.
+  {role:'player',x:-.48,z:-1.70},
+  // Shift only the dealt cards slightly left; keep the dealer figure and shoe fixed.
+  {role:'dealer',x:-.40,z:-5.68,faceDown:false},
+  // Second player card sits slightly farther up-table and to the right, overlapping the first diagonally.
+  {role:'player',x:-.13,z:-2.26},
+  {role:'dealer',x:.30,z:-5.68,faceDown:true}
+ ];
+ showStatus('ディーラーがシューから配っています');
+ for(const item of positions){
+  triggerDealerDeal();
+  // Let the dealer visibly reach into the shoe before the card leaves it.
+  await new Promise(resolve=>setTimeout(resolve,300));
+  const [rank,suit]=drawFromShoe();
+  const dealtCard=makeCard(rank,suit,item.x,item.z,!!item.faceDown);
+  if(item.role==="player"){playerCardAnchors.push(dealtCard);playerHand.push(rank);renderPlayerHandTotal();}
+  else{dealerHand.push({rank,suit,hidden:!!item.faceDown});dealerCardAnchors.push(dealtCard);renderDealerMini();}
+  await new Promise(resolve=>setTimeout(resolve,900));
+ }
+ await new Promise(resolve=>setTimeout(resolve,520));
+ cardSerial=2;dealingNow=false;showStatus('カードが配られました');startPlayerActions();
+}
+let actionTimerId=null,actionStartedAt=0,actionDuration=15,playerTurnFinished=false,doubleUsedThisHand=false;
+const playerActions=document.querySelector('#playerActions'),actionTimerFill=document.querySelector('#actionTimerFill'),actionTimerSeconds=document.querySelector('#actionTimerSeconds');
+async function selectPlayerAction(button){
+ if(playerTurnFinished||playerActions.classList.contains('choice-made'))return;
+ const buttons=[...playerActions.querySelectorAll('.player-action')];
+ if(!buttons.includes(button))return;
+ playerActions.classList.add('choice-made');
+ // Remove every unselected option immediately; do not leave faded buttons
+ // occupying the row or visually drifting toward the selected button.
+ buttons.forEach(el=>{
+  if(el!==button){
+   el.getAnimations().forEach(a=>a.cancel());
+   el.style.opacity='0';
+   el.style.visibility='hidden';
+   el.style.pointerEvents='none';
+  }
+ });
+ button.classList.add('chosen');
+ button.style.visibility='visible';
+ button.style.opacity='1';
+ button.style.zIndex='10003';
+ button.style.pointerEvents='none';
+ const rect=button.getBoundingClientRect();
+ const centerX=window.innerWidth/2;
+ const dx=centerX-(rect.left+rect.width/2);
+ button.style.willChange='transform,opacity';
+ const move=button.animate(
+  [{transform:'translate3d(0,0,0) scale(1)'},{transform:'translate3d('+dx+'px,0,0) scale(1.04)'}],
+  {duration:420,easing:'cubic-bezier(.2,.8,.2,1)',fill:'forwards'}
+ );
+ await move.finished.catch(()=>{});
+ // Keep the single selected action centered for half a second.
+ await new Promise(resolve=>setTimeout(resolve,500));
+ const panelMotion=playerActions.animate(
+  [{clipPath:'inset(0 0 0 0 round 20px)',opacity:1},{clipPath:'inset(0 50% 0 50% round 20px)',opacity:0}],
+  {duration:360,easing:'cubic-bezier(.65,0,.85,.35)',fill:'forwards'}
+ );
+ const chosenMotion=button.animate(
+  [{transform:'translate3d('+dx+'px,0,0) scale(1.04)',opacity:1},{transform:'translate3d('+dx+'px,0,0) scale(.08)',opacity:0}],
+  {duration:340,easing:'ease-in',fill:'forwards'}
+ );
+ await Promise.all([panelMotion.finished.catch(()=>{}),chosenMotion.finished.catch(()=>{})]);
+ playerActions.classList.remove('visible','choice-made');
+ playerActions.style.clipPath='';
+ buttons.forEach(el=>{
+  el.getAnimations().forEach(a=>a.cancel());
+  el.style.opacity='';el.style.transform='';el.style.willChange='';
+  el.style.visibility='';el.style.pointerEvents='';el.style.zIndex='';
+ });
+}
+function showWinToast(amount){
+ const toast=document.querySelector('#winToast'),label=document.querySelector('#winToastAmount');
+ if(!toast||!label)return;
+ label.textContent='+'+formatChipTotal(amount)+' '+blackjackCurrencyLabel;
+ toast.classList.remove('show');void toast.offsetWidth;toast.classList.add('show');
+ clearTimeout(showWinToast.timer);showWinToast.timer=setTimeout(()=>toast.classList.remove('show'),3000);
+}
+let roundSettling=false;
+function animateMainChipsTo(result){
+ return new Promise(resolve=>{
+  const state=ownSeat?seatState(ownSeat):null;
+  const stack=ownSeat?.querySelector('.seat-chip-stack');
+  const chip=stack?.querySelector('.seat-chip.main');
+  if(!state||!chip){resolve();return;}
+  const from=chip.getBoundingClientRect(),tableRect=table.getBoundingClientRect();
+  const clone=chip.cloneNode(true);
+  clone.style.cssText='position:fixed;left:'+from.left+'px;top:'+from.top+'px;width:'+from.width+'px;height:'+from.height+'px;margin:0;z-index:20000;pointer-events:none;transform:none;';
+  document.body.appendChild(clone);
+  const targetY=result==='dealer'?tableRect.top+tableRect.height*.24:Math.min(window.innerHeight-170,from.top+tableRect.height*.19);
+  const targetX=from.left+(result==='dealer'?-12:12);
+  const animation=clone.animate([
+   {transform:'translate3d(0,0,0) scale(1)',opacity:1},
+   {transform:'translate3d('+(targetX-from.left)+'px,'+(targetY-from.top)+'px,0) scale(.82)',opacity:.15}
+  ],{duration:850,easing:'cubic-bezier(.2,.75,.25,1)',fill:'forwards'});
+  animation.finished.catch(()=>{}).finally(()=>{clone.remove();resolve();});
+ });
+}
+function clearRoundCards(){
+ cardMeshes.forEach(mesh=>{scene.remove(mesh);mesh.userData.domCard?.remove();});
+ cardMeshes=[];cardMotions=[];playerCardAnchors=[];dealerCardAnchors=[];cardSerial=0;
+ playerHand.length=0;dealerHand.length=0;cardOverlay.replaceChildren();
+ renderPlayerHandTotal();renderDealerMini();
+}
+async function prepareNextBet(){
+ clearRoundCards();doubleUsedThisHand=false;playerTurnFinished=false;
+ // Clear every chip from the previous hand so the next BET always starts at zero.
+ seatTotals.forEach(state=>{state.main=0;state.pp=0;state.twentyone=0;state.doubleChips=[];});
+ document.querySelectorAll('.seat-spot').forEach(spot=>renderSeat(spot));
+ betSpotTotals.clear();
+ document.querySelectorAll('.spot').forEach(spot=>{
+  const stack=spot.querySelector('.spot-chips');if(stack)stack.replaceChildren();
+  spot.classList.remove('has-chips');
+ });
+ betStarted=false;bettingClosed=false;betTimeLeft=10;
+ if(betTimerId){clearInterval(betTimerId);betTimerId=null;}
+ document.body.classList.remove('betting-finished');
+ betControls.classList.remove('active','done');dealButton.classList.remove('active');
+ dealButton.disabled=true;dealButton.textContent='DEAL NOW';
+ betCountdown.classList.add('waiting');betSeconds.textContent='10';
+ document.querySelectorAll('.spot').forEach(spot=>{spot.style.pointerEvents='';spot.removeAttribute('aria-disabled');});
+ playerActions.classList.remove('visible','choice-made');
+ closeChipPicker();
+ showStatus('次のBETを選んでください');
+}
+async function settleBlackjackResult(){
+ if(roundSettling)return;roundSettling=true;
+ try{
+  const playerTotal=Number(blackjackHandText(playerHand).split('/')[0]);
+  const dealerTotal=Number(blackjackHandText(dealerHand.map(card=>card.rank)).split('/')[0]);
+  const wager=ownSeat?seatState(ownSeat).main:0;
+  const playerBust=playerTotal>21,dealerBust=dealerTotal>21;
+  let result='dealer';
+  if(!wager){showStatus('BETがありません');}
+  else if(!playerBust&&(dealerBust||playerTotal>dealerTotal)){
+   result='player';showWinToast(wager);showStatus('YOU WIN');
+  }else if(!playerBust&&playerTotal===dealerTotal){
+   result='push';showStatus('PUSH');
+  }else{showStatus('DEALER WINS');}
+  if(result==='player'){
+   await animateMainChipsTo('player');
+   const state=seatState(ownSeat);state.main+=wager;state.doubleChips=[];renderSeat(ownSeat);
+  }else if(result==='dealer'){
+   await animateMainChipsTo('dealer');
+   const state=seatState(ownSeat);state.main=0;state.doubleChips=[];renderSeat(ownSeat);
+  }
+  await new Promise(resolve=>setTimeout(resolve,650));
+  await prepareNextBet();
+ }finally{roundSettling=false;}
+}
+async function playDealerTurn(){
+ if(dealingNow)return;
+ dealingNow=true;
+ try{
+  // Reveal the dealer's second card before drawing.
+  const hiddenIndex=dealerHand.findIndex(card=>card.hidden);
+  if(hiddenIndex>=0){
+   const card=dealerHand[hiddenIndex],anchor=dealerCardAnchors[hiddenIndex];
+   const cardEl=anchor?.userData.domCard?.querySelector('.card');
+   showStatus('ディーラーの2枚目を公開');
+   if(cardEl){
+    cardEl.classList.add('flip-reveal');
+    // Keep the card's dimensions fixed during reveal: fade the back out,
+    // replace its face, then fade the face in without any scale/shape change.
+    const fadeOut=cardEl.animate(
+     [{opacity:1},{opacity:0}],
+     {duration:120,easing:'ease-out',fill:'forwards'}
+    );
+    await fadeOut.finished.catch(()=>{});
+    const red=card.suit==='♥'||card.suit==='♦';
+    anchor.userData.domCard.innerHTML='<div class="card'+(red?' red':'')+'"><span class="rank">'+card.rank+'</span><span class="suit">'+card.suit+'</span><span class="suit-bottom">'+card.suit+'</span><span class="rank-bottom">'+card.rank+'</span></div>';
+    anchor.userData.domCard.classList.add('revealing');
+    const face=anchor.userData.domCard.querySelector('.card');
+    face.animate(
+     [{opacity:0},{opacity:1}],
+     {duration:160,easing:'ease-out',fill:'forwards'}
+    );
+    anchor.userData.faceDown=false;
+    card.hidden=false;
+    await new Promise(resolve=>setTimeout(resolve,380));
+    anchor.userData.domCard.classList.remove('revealing');
+   }else{card.hidden=false;}
+   renderDealerMini();
+   await new Promise(resolve=>setTimeout(resolve,300));
+  }
+  let total=Number(blackjackHandText(dealerHand.map(card=>card.rank)).split('/')[0]);
+  while(total<17){
+   if(!deck.length)shuffleDeck();
+   const [rank,suit]=drawFromShoe();
+   const index=dealerCardAnchors.length;
+   const x=-.40+index*.70;
+   const z=-5.68;
+   triggerDealerDeal();
+   await new Promise(resolve=>setTimeout(resolve,280));
+   const anchor=makeCard(rank,suit,x,z,false);
+   dealerCardAnchors.push(anchor);
+   dealerHand.push({rank,suit,hidden:false});
+   renderDealerMini();
+   await new Promise(resolve=>setTimeout(resolve,850));
+   total=Number(blackjackHandText(dealerHand.map(card=>card.rank)).split('/')[0]);
+  }
+  showStatus(total>21?'ディーラー バースト':'ディーラー '+total+' でスタンド');
+  await settleBlackjackResult();
+ }catch(error){console.error('Dealer turn failed:',error);showStatus('ディーラーの処理に失敗しました');}
+ finally{dealingNow=false;}
+}
+async function handlePlayerBust(){
+ if(playerTurnFinished)return;
+ playerTurnFinished=true;if(actionTimerId){clearInterval(actionTimerId);actionTimerId=null;}
+ playerActions.classList.remove('visible');
+ if(handTotalBadge){handTotalBadge.textContent='💥';handTotalBadge.classList.remove('long');handTotalBadge.classList.add('visible','burst');}
+ showStatus('バースト！ ディーラーのターン');
+ await new Promise(resolve=>setTimeout(resolve,900));
+ await playDealerTurn();
+}
+function endPlayerTurn(message='STAND'){
+ if(playerTurnFinished)return;playerTurnFinished=true;if(actionTimerId){clearInterval(actionTimerId);actionTimerId=null;}
+ playerActions.classList.remove('visible');showStatus(message);
+}
+let uiChimeContext=null;
+function unlockUIChime(){
+ try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;if(!uiChimeContext)uiChimeContext=new AC();if(uiChimeContext.state==="suspended")uiChimeContext.resume();}catch(e){}
+}
+document.addEventListener('pointerdown',unlockUIChime,{once:true,passive:true});
+function playActionPanelChime(){
+ try{
+  const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
+  if(!uiChimeContext)uiChimeContext=new AC();
+  const ctx=uiChimeContext;if(ctx.state==="suspended")ctx.resume();
+  const now=ctx.currentTime,master=ctx.createGain();
+  master.gain.setValueAtTime(.0001,now);master.gain.exponentialRampToValueAtTime(.13,now+.16);master.gain.exponentialRampToValueAtTime(.0001,now+1.02);master.connect(ctx.destination);
+  // Airy, rising public-address-style "faan" chime.
+  [[440,0,.76],[554.37,.13,.72],[659.25,.26,.56]].forEach(([hz,delay,duration],i)=>{
+   const osc=ctx.createOscillator(),gain=ctx.createGain();osc.type=i===2?'sine':'triangle';
+   osc.frequency.setValueAtTime(hz,now+delay);osc.frequency.exponentialRampToValueAtTime(hz*.985,now+delay+duration);
+   gain.gain.setValueAtTime(.0001,now+delay);gain.gain.exponentialRampToValueAtTime(i===2?.22:.15,now+delay+.13);gain.gain.exponentialRampToValueAtTime(.0001,now+delay+duration);
+   osc.connect(gain);gain.connect(master);osc.start(now+delay);osc.stop(now+delay+duration+.03);
+  });
+ }catch(e){}
+}
+function startPlayerActions(){
+ if(playerTurnFinished||dealingNow)return;
+ playActionPanelChime();
+ playerActions.getAnimations().forEach(a=>a.cancel());
+ playerTurnFinished=false;
+ playerActions.classList.remove('choice-made');
+ playerActions.style.clipPath='';
+ const buttons=[...playerActions.querySelectorAll('.player-action')];
+ buttons.forEach(el=>{
+  el.classList.remove('chosen');
+  el.getAnimations().forEach(a=>a.cancel());
+  el.style.opacity='';el.style.transform='';el.style.visibility='';el.style.pointerEvents='';el.style.zIndex='';
+ });
+ const double=document.querySelector('#actionDouble');
+ const split=document.querySelector('#actionSplit');
+ if(double)double.disabled=doubleUsedThisHand||playerHand.length!==2;
+ if(split)split.disabled=doubleUsedThisHand||playerHand.length!==2||playerHand[0]!==playerHand[1];
+ playerActions.classList.add('visible');
+ requestAnimationFrame(()=>{
+  const panelRect=playerActions.getBoundingClientRect(),centerX=panelRect.left+panelRect.width/2;
+  buttons.forEach((el,i)=>{
+   const r=el.getBoundingClientRect(),dx=centerX-(r.left+r.width/2);
+   el.animate([{opacity:0,transform:'translateX('+dx+'px) scale(.82)'},{opacity:1,transform:'translateX(0) scale(1)'}],{duration:420,easing:'cubic-bezier(.2,.8,.2,1)',delay:Math.abs(i-1.5)*75,fill:'both'});
+  });
+ });
+ actionStartedAt=performance.now();
+ const tick=()=>{const left=Math.max(0,actionDuration-(performance.now()-actionStartedAt)/1000);actionTimerFill.style.transform='scaleX('+left/actionDuration+')';actionTimerSeconds.textContent=String(Math.ceil(left));const hue=Math.round(120*left/actionDuration);actionTimerFill.style.backgroundColor='hsl('+hue+',90%,48%)';actionTimerSeconds.style.borderColor='hsl('+hue+',90%,48%)';if(left<=0)endPlayerTurn('TIME');};
+ tick();if(actionTimerId)clearInterval(actionTimerId);actionTimerId=setInterval(tick,60);
+}
+// Handle touch and mouse input at pointer level. iOS Safari can occasionally
+// suppress the synthesized click after the action panel's entrance animation.
+let actionInputLocked=false,lastActionPointerAt=0;
+async function runPlayerAction(button){
+ if(!button||!playerActions.contains(button))return;
+ if(button.disabled||playerTurnFinished||dealingNow||actionInputLocked)return;
+ actionInputLocked=true;
+ const action=button.id;
+ try{
+  // Every action, including STAND, must finish the center-and-collapse animation
+  // before its game logic starts.
+  await selectPlayerAction(button);
+  if(action==='actionStand'){endPlayerTurn('STAND');await playDealerTurn();return;}
+  if(action==='actionSplit'){showStatus('SPLIT');endPlayerTurn('SPLIT');return;}
+  if(action==='actionDouble'){
+   if(doubleUsedThisHand||playerHand.length!==2){showStatus('DOUBLEは最初の2枚の時だけ選べます');endPlayerTurn('DOUBLE不可');return;}
+   doubleUsedThisHand=true;
+   const doubleButton=document.querySelector('#actionDouble');if(doubleButton)doubleButton.disabled=true;
+   const own=ownSeat;
+   if(own){
+    const state=seatState(own);
+    // Double the actual main wager, not the currently selected chip denomination.
+    const extraBet=state.main;
+    if(extraBet>0){
+     await chargeBlackjackWager(extraBet);
+     state.main+=extraBet;
+     state.doubleChips=state.doubleChips||[];
+     state.doubleChips.push({value:extraBet,cls:chipTier(extraBet),label:formatChipTotal(extraBet)});
+     renderSeat(own);
+    }
+   }
+   await draw();if(Number(blackjackHandText(playerHand).split('/')[0])>21){await handlePlayerBust();return;}endPlayerTurn('DOUBLE');await playDealerTurn();return;
+  }
+  if(action==='actionHit'){
+   doubleUsedThisHand=true;const doubleButton=document.querySelector('#actionDouble');if(doubleButton)doubleButton.disabled=true;
+   // Reopen the complete choice UI after the hit card has finished dealing.
+   await draw();
+   if(Number(blackjackHandText(playerHand).split('/')[0])>21){await handlePlayerBust();return;}
+   if(!playerTurnFinished){
+    if(blackjackHandText(playerHand)==='21')endPlayerTurn('21');
+    else startPlayerActions();
+   }
+  }
+ }catch(error){console.error('Blackjack action failed:',error);showStatus('操作に失敗しました');}
+ finally{actionInputLocked=false;}
+}
+// Document-level capture: still detects taps if a canvas/overlay sits above the panel.
+let lastActionTapAt=0;
+function actionButtonAtPoint(x,y){
+ const stack=document.elementsFromPoint(x,y);
+ for(const node of stack){
+  const button=node.closest?.('.player-action');
+  if(button&&playerActions.contains(button))return button;
+ }
+ return null;
+}
+document.addEventListener('pointerup',event=>{
+ const button=actionButtonAtPoint(event.clientX,event.clientY);
+ if(!button)return;
+ event.preventDefault();event.stopImmediatePropagation();
+ lastActionTapAt=performance.now();
+ runPlayerAction(button);
+},true);
+document.addEventListener('click',event=>{
+ const button=event.target.closest?.('.player-action')||actionButtonAtPoint(event.clientX,event.clientY);
+ if(!button||!playerActions.contains(button))return;
+ event.preventDefault();event.stopImmediatePropagation();
+ if(performance.now()-lastActionTapAt<900)return;
+ runPlayerAction(button);
+},true);
+playerActions.style.pointerEvents='auto';
+
+async function draw(){
+ if(dealingNow||playerTurnFinished)return;
+ dealingNow=true;
+ if(!deck.length){showStatus('デッキが残っていません');return;}
+ const [r,s]=drawFromShoe();
+ playerHand.push(r);renderPlayerHandTotal();
+ const previous=playerCardAnchors[playerCardAnchors.length-1];
+ const previousTarget=previous?.userData.physics?.target||new THREE.Vector3(-.13,.018,-2.26);
+ // Each hit card is offset diagonally to the upper-right of the previous card,
+ // so the previous card's upper-right corner meets the new card's lower-left corner.
+ const x=previousTarget.x+.35,z=previousTarget.z-.56;cardSerial++;
+ triggerDealerDeal();
+ await new Promise(resolve=>setTimeout(resolve,300));
+ const newCard=makeCard(r,s,x,z);playerCardAnchors.push(newCard);showStatus('シューからカードを配っています');
+ await new Promise(resolve=>setTimeout(resolve,900));dealingNow=false;showStatus('カードを追加しました');
+}
+
+const chipValues=[{label:'5',cls:'c5'},{label:'25',cls:'c25'},{label:'100',cls:'c100'},{label:'500',cls:'c500'},{label:'1k',cls:'c1k'},{label:'5k',cls:'c5k'},{label:'10k',cls:'c10k'}];
+let selectedChipIndex=0;
+const chipPrev=document.querySelector('#chipPrev'),chipCurrent=document.querySelector('#chipCurrent'),chipNext=document.querySelector('#chipNext'),chipPanel=document.querySelector('#chipChoicePanel'),chipGrid=document.querySelector('#chipChoiceGrid');
+function paintChipButton(el,item,extra=''){el.className='chip '+extra+' '+item.cls;el.textContent=item.label;}
+function renderChipPicker(){
+ const prev=(selectedChipIndex+chipValues.length-1)%chipValues.length,next=(selectedChipIndex+1)%chipValues.length;
+ paintChipButton(chipPrev,chipValues[prev],'chip-neighbor');
+ paintChipButton(chipCurrent,chipValues[selectedChipIndex],'chip-current');
+ paintChipButton(chipNext,chipValues[next],'chip-neighbor');
+ [...chipGrid.children].forEach((button,i)=>button.classList.toggle('active',i===selectedChipIndex));
+}
+chipValues.forEach((item,index)=>{
+ const button=document.createElement('button');button.type='button';button.className='chip-choice';
+ button.innerHTML='<span class="chip '+item.cls+'">'+item.label+'</span><span>'+item.label+'</span>';
+ button.addEventListener('click',()=>{selectedChipIndex=index;renderChipPicker();closeChipPicker();});
+ chipGrid.appendChild(button);
+});
+function closeChipPicker(){chipPanel.classList.remove('open');chipCurrent.setAttribute('aria-expanded','false');}
+chipCurrent.addEventListener('click',()=>{const open=!chipPanel.classList.contains('open');chipPanel.classList.toggle('open',open);chipCurrent.setAttribute('aria-expanded',String(open));});
+document.querySelector('#chipChoiceClose').addEventListener('click',closeChipPicker);
+renderChipPicker();
+
+// Chip values and display helpers used by both the picker and live seat rendering.
+const chipDenominations=[5,25,100,500,1000,5000,10000];
+let blackjackCsrfToken=null;
+let blackjackBalance=null;
+let blackjackCurrencyLabel='MTC';
+let wagerRequestBusy=false;
+async function initBlackjackWallet(){
+ const response=await fetch('/api/me',{credentials:'same-origin',cache:'no-store'});
+ if(!response.ok)throw new Error('残高を読み込めませんでした');
+ const data=await response.json();
+ if(!data.authenticated||!data.csrf_token)throw new Error('ログイン状態を確認できません');
+ blackjackCsrfToken=data.csrf_token;
+ blackjackBalance=Number(data.balance);
+ blackjackCurrencyLabel=String(data.currency||'')==='OWO'?'OWO':'MTC';
+  if(!Number.isFinite(blackjackBalance))throw new Error('残高を取得できません');
+ window.parent.postMessage({type:'mbot:balance-updated',balance:blackjackBalance},location.origin);
+}
+async function chargeBlackjackWager(amount){
+ if(wagerRequestBusy)throw new Error('処理中です');
+ if(!blackjackCsrfToken)await initBlackjackWallet();
+ wagerRequestBusy=true;
+ try{
+  const response=await fetch('/api/blackjack/wager',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':blackjackCsrfToken},body:JSON.stringify({amount})});
+  const data=await response.json();
+  if(!response.ok)throw new Error(data.message||'残高が足りません');
+  blackjackBalance=Number(data.balance);
+  window.parent.postMessage({type:'mbot:balance-updated',balance:blackjackBalance},location.origin);
+  window.dispatchEvent(new CustomEvent('mbot:balance-updated',{detail:{balance:blackjackBalance}}));
+  return data;
+ }finally{wagerRequestBusy=false;}
+}
+initBlackjackWallet().catch(error=>{console.error('Blackjack wallet init failed:',error);showStatus(error.message||'残高を読み込めません');});
+
+function chipTier(total){
+ if(total>=10000)return 'c10k';
+ if(total>=5000)return 'c5k';
+ if(total>=1000)return 'c1k';
+ if(total>=500)return 'c500';
+ if(total>=100)return 'c100';
+ if(total>=25)return 'c25';
+ return 'c5';
+}
+function formatChipTotal(total){
+ if(total>=1000000)return String(Math.floor(total/1000000))+'m';
+ if(total>=1000)return String(Math.floor(total/1000))+'k';
+ return String(total);
+}
+
+// Each curved seat circle shows live chip totals. Seat 4 is the local player's seat:
+ // the main BET chip occupies 60% of its circle, with PP and 21+3 mini chips at the sides.
+const seatTotals=new Map();
+let lastMainChip={value:5,cls:'c5',label:'5'};
+const ownSeatNumber="4";
+function seatState(spot){
+ const id=spot.dataset.seat;
+ if(!seatTotals.has(id))seatTotals.set(id,{main:0,pp:0,twentyone:0,doubleChips:[]});
+ return seatTotals.get(id);
+}
+function makeSeatChip(kind,total){
+ if(!total)return null;
+ const node=document.createElement('span');
+ node.className='seat-chip '+kind+' '+chipTier(total);
+ node.textContent=formatChipTotal(total);
+ node.setAttribute('aria-label',formatChipTotal(total)+' '+kind+' chip');
+ return node;
+}
+function renderSeat(spot){
+ const state=seatState(spot),stack=spot.querySelector('.seat-chip-stack');
+ stack.replaceChildren();
+ const main=makeSeatChip('main',state.main);
+ const pp=makeSeatChip('side pp',state.pp);
+ const twentyone=makeSeatChip('side twentyone',state.twentyone);
+ if(main)stack.appendChild(main);
+ (state.doubleChips||[]).forEach((piece,index)=>{
+  const extra=makeSeatChip('main double-chip '+piece.cls,piece.label);
+  // Double chip sits just above the original round chip, without changing its circular shape.
+  extra.style.left='50%';extra.style.top=(38-index*2)+'%';extra.style.transform='translate(-50%,-50%) scale(.72)';
+  stack.appendChild(extra);
+ });
+ if(pp)stack.appendChild(pp);
+ if(twentyone)stack.appendChild(twentyone);
+}
+const betSpotTotals=new Map();
+function renderBetSpot(spot){
+ const stack=spot.querySelector('.spot-chips');
+ if(!stack)return;
+ const total=betSpotTotals.get(spot.dataset.spot)||0;
+ stack.replaceChildren();
+ if(!total)return;
+ const chip=document.createElement('span');
+ chip.className='placed-chip '+chipTier(total);
+ chip.textContent=formatChipTotal(total);
+ stack.appendChild(chip);
+ spot.classList.add('has-chips');
+}
+function addBetSpotAmount(spot,amount){
+ const key=spot.dataset.spot;
+ betSpotTotals.set(key,(betSpotTotals.get(key)||0)+amount);
+ renderBetSpot(spot);
+}
+function addSeatAmount(spot,kind,amount){
+ const state=seatState(spot);
+ state[kind]+=amount;
+ if(kind==='main')lastMainChip={value:amount,cls:chipTier(amount),label:formatChipTotal(amount)};
+ renderSeat(spot);
+ startBetCountdown();
+}
+// The highlighted center circle (seat 4) is this player's betting position.
+// Clicking BET / side-bet areas places the selected chip stack on that white circle.
+const ownSeat=document.querySelector('.seat-spot[data-seat="4"]');
+const playerHand=[];
+const dealerHand=[];
+const dealerMiniCards=document.querySelector("#dealerMiniCards"),dealerMiniTotal=document.querySelector("#dealerMiniTotal");
+function renderDealerMini(){if(!dealerMiniCards||!dealerMiniTotal)return;dealerMiniCards.replaceChildren();let visible=[];dealerHand.forEach(card=>{const el=document.createElement("span");el.className="dealer-mini-card"+("♥♦".includes(card.suit)?" red":"")+(card.hidden?" down":"");el.textContent=card.hidden?"":card.rank+card.suit;dealerMiniCards.appendChild(el);if(!card.hidden)visible.push(card.rank);});dealerMiniTotal.textContent=visible.length?blackjackHandText(visible):"—";}
+const handTotalBadge=document.createElement("span");handTotalBadge.className="player-hand-total";handTotalBadge.setAttribute("aria-live","polite");if(ownSeat)ownSeat.appendChild(handTotalBadge);
+function blackjackHandText(cards){
+ let total=0,aces=0;
+ for(const rank of cards){if(rank==="A"){total+=11;aces++;}else if(["K","Q","J"].includes(rank))total+=10;else total+=Number(rank)||0;}
+ const soft=total;while(total>21&&aces>0){total-=10;aces--;}
+ if(total===21)return "21";
+ if(aces>0&&soft!==total&&soft<=21)return total+"/"+soft;
+ return String(total);
+}
+function renderPlayerHandTotal(){if(!handTotalBadge)return;const value=playerHand.length?blackjackHandText(playerHand):"";handTotalBadge.textContent=value;handTotalBadge.classList.toggle("long",value.includes("/"));handTotalBadge.classList.toggle("blackjack",value==="21");handTotalBadge.classList.toggle("visible",playerHand.length>0);}
+document.querySelectorAll('.spot').forEach(spot=>{
+ const place=async()=>{
+  if(bettingClosed||!ownSeat||wagerRequestBusy)return;
+  const amount=chipDenominations[selectedChipIndex];
+  const kind=spot.dataset.spot==='BET'?'main':spot.dataset.spot==='PP'?'pp':'twentyone';
+  try{
+   await chargeBlackjackWager(amount);
+   if(bettingClosed)return;
+   // Debit first; only show the chip after the server confirms the deduction.
+   addBetSpotAmount(spot,amount);
+   addSeatAmount(ownSeat,kind,amount);
+  }catch(error){showStatus(error.message||'チップを置けませんでした');}
+ };
+ spot.addEventListener('click',place);
+ spot.addEventListener('keydown',event=>{
+  if(event.key==='Enter'||event.key===' '){event.preventDefault();place();}
+ });
+});
+
+function resize(){const r=table.getBoundingClientRect();renderer.setSize(r.width,r.height,false);camera.aspect=r.width/r.height;camera.updateProjectionMatrix();}
+new ResizeObserver(resize).observe(table);resize();
+// Keep the table clear on first load; status appears only after player actions.
+let last=performance.now();function animate(now){requestAnimationFrame(animate);const dt=Math.min((now-last)/1000,.033);last=now;animateDealer(dt,now/1000);stepCardPhysics(dt);for(let i=0;i<cardMeshes.length;i++){cardMeshes[i].rotation.set(0,0,0);}updateCardOverlay();renderer.render(scene,camera);}requestAnimationFrame(animate);
+
+</script>
+<script src="/mbot-win-overlay.js" defer></script>\n</body></html>

@@ -55,4 +55,4 @@ async function start(){playBtn.disabled=true;try{const me=await api("/api/me");i
 async function act(action){document.querySelectorAll("#gameActions button").forEach(b=>b.disabled=true);try{const g=await api("/api/poker/action",{method:"POST",headers:{"Content-Type":"application/json","X-CSRF-Token":csrfToken},body:JSON.stringify({action,amount:Number(document.getElementById("raiseAmount").value)})});render(g);}catch(e){note.textContent=e.message;document.querySelectorAll("#gameActions button").forEach(b=>b.disabled=false);}}
 playBtn.addEventListener("click",start);document.querySelectorAll("#gameActions button").forEach(b=>b.addEventListener("click",()=>act(b.dataset.action)));
 async function resume(){try{const me=await api("/api/me");if(!me.authenticated)return;csrfToken=me.csrf_token||"";const g=await api("/api/poker/state");gameStarted=true;render(g);}catch(e){}}resume();
-</script></body></html>
+</script><script src="/mbot-win-overlay.js" defer></script>\n</body></html>

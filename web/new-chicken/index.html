@@ -625,74 +625,25 @@ body {
   const currencySelect = document.getElementById('currencySelect');
   const betCurrencyLabel = document.getElementById('betCurrencyLabel');
   const currencyName = () => currencySelect.value;
-  let csrfToken = null;
-  let walletReady = false;
-  async function chickenApi(path, payload = null) {
-    if (!csrfToken) {
-      const meResponse = await fetch('/api/me', { credentials: 'same-origin', cache: 'no-store' });
-      const me = await meResponse.json();
-      if (!me.authenticated || !me.csrf_token) throw new Error('Discordログインが必要だよ。');
-      csrfToken = me.csrf_token;
-    }
-    const response = await fetch(path, {
-      method: payload === null ? 'GET' : 'POST',
-      credentials: 'same-origin',
-      cache: 'no-store',
-      headers: payload === null ? {} : {'Content-Type':'application/json','X-CSRF-Token':csrfToken},
-      body: payload === null ? undefined : JSON.stringify(payload)
-    });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(data.message || '残高の読み込みに失敗したよ。');
-    return data;
-  }
   function syncCurrencyLabels() {
-    const selected = localStorage.getItem('mbot-default-currency') || 'MTC';
+    const selected = localStorage.getItem('mbot-default-currency') || 'OWO';
     currencySelect.value = selected === 'OWO' ? 'OWO' : 'MTC';
     const name = currencyName();
     betCurrencyLabel.textContent = name;
     document.querySelectorAll('.currency-label').forEach(el => el.textContent = name);
   }
   syncCurrencyLabels();
-  currencySelect.addEventListener('change', async () => {
-    if (gameState === 'PLAYING' || gameState === 'JUMPING') return;
-    localStorage.setItem('mbot-default-currency', currencySelect.value);
+  currencySelect.addEventListener('change', () => {
+    localStorage.setItem('mbot-default-currency', currencySelect.value === 'OWO' ? 'OWO' : '¥');
     syncCurrencyLabels();
-    await loadWallet();
     renderActionButtons();
   });
   window.addEventListener('storage', event => {
     if (event.key === 'mbot-default-currency') {
       syncCurrencyLabels();
-      if (gameState === 'IDLE' || gameState === 'CRASHED' || gameState === 'WON') loadWallet();
       renderActionButtons();
     }
   });
-  async function loadWallet() {
-    try {
-      const data = await chickenApi('/api/chicken/state?currency=' + encodeURIComponent(currencyName()));
-      balance = Number(data.balance || 0);
-      walletReady = true;
-      updateBalanceUI();
-      if (data.active) {
-        currentBet = Number(data.active.bet);
-        currentStep = Number(data.active.steps);
-        difficulty = data.active.difficulty || difficulty;
-        gameState = 'PLAYING';
-        setControlsDisabled(true);
-        chicken.x = getLaneCenterX(currentStep);
-        targetCameraX = Math.max(0, chicken.x - W * 0.4);
-        cameraX = targetCameraX;
-      }
-      renderActionButtons();
-      return true;
-    } catch (error) {
-      walletReady = false;
-      onlineCountEl.textContent = 'LOGIN';
-      liveTickerEl.textContent = error.message;
-      actionRow.innerHTML = '<button class="btn-play" disabled>LOGIN REQUIRED</button>';
-      return false;
-    }
-  }
   const betInput = document.getElementById('betInput');
   const minBtn = document.getElementById('minBtn');
   const maxBtn = document.getElementById('maxBtn');
@@ -798,9 +749,9 @@ body {
     return SIDEWALK_WIDTH + (stepIndex - 0.5) * LANE_WIDTH;
   }
 
-  // Read the authenticated MTC / OWO score wallet from the MR backend.
-  onlineCountEl.textContent = 'ONLINE';
-  liveTickerEl.innerHTML = '<span>🐔 CHICKEN ROAD</span><span class="live-win-amount">MTC / OWO</span>';
+  // Practice mode: no real balance or external wallet is read or changed.
+  onlineCountEl.textContent = 'FREE';
+  liveTickerEl.innerHTML = '<span>🐔 FREE PLAY</span><span class="live-win-amount">NO REWARDS</span>';
 
   // Controls
   function updateBalanceUI() {
@@ -864,9 +815,10 @@ body {
       resetField();
     });
   });
-  resetBalanceBtn.addEventListener('click', async () => {
+  resetBalanceBtn.addEventListener('click', () => {
     if (gameState === 'PLAYING' || gameState === 'JUMPING') return;
-    await loadWallet();
+    balance = 1000.00;
+    updateBalanceUI();
     resetField();
   });
   function resetField() {
@@ -913,37 +865,21 @@ body {
       style
     });
   }
-  async function startGame() {
-    if (!walletReady && !(await loadWallet())) return;
-    let v = Math.floor(Number(betInput.value));
-    if (!Number.isFinite(v) || v < 1) v = 1;
-    v = Math.min(v, balance);
-    if (v < 1) { liveTickerEl.textContent = '残高が足りないよ。'; return; }
+  function startGame() {
+    let v = parseFloat(betInput.value);
+    if (isNaN(v) || v <= 0) v = 1.00;
+    if (v > 500) v = 500;
     currentBet = v;
-    try {
-      const started = await chickenApi('/api/chicken/start', {bet:v,currency:currencyName(),difficulty});
-      balance = Number(started.balance);
-      updateBalanceUI();
-      currentStep = 0;
-      resetField();
-      gameState = 'PLAYING';
-      setControlsDisabled(true);
-      await stepForward();
-    } catch (error) {
-      liveTickerEl.textContent = error.message;
-      await loadWallet();
-    }
+    resetField();
+    gameState = 'PLAYING';
+    setControlsDisabled(true);
+    stepForward();
   }
-  async function stepForward() {
+  function stepForward() {
     if (gameState !== 'PLAYING') return;
     const mults = DIFFICULTIES[difficulty].multipliers;
     if (currentStep >= mults.length) return;
-    let result;
-    try { result = await chickenApi('/api/chicken/step', {}); }
-    catch (error) { liveTickerEl.textContent = error.message; renderActionButtons(); return; }
-    balance = Number(result.balance);
-    updateBalanceUI();
-    const nextStep = Number(result.steps);
+    const nextStep = currentStep + 1;
     trafficCars = trafficCars.filter(c => c.lane !== nextStep || c.y > chicken.y + 70);
     chicken.startX = chicken.x;
     chicken.targetX = getLaneCenterX(nextStep);
@@ -951,8 +887,9 @@ body {
     chicken.flapTimer = 18;
     gameState = 'JUMPING';
     renderActionButtons();
+    const isFail = Math.random() < DIFFICULTIES[difficulty].failProb;
     chicken.pendingStep = nextStep;
-    chicken.pendingFail = Boolean(result.crashed);
+    chicken.pendingFail = isFail;
   }
   function onLanded() {
     const step = chicken.pendingStep;
@@ -1020,24 +957,16 @@ body {
       renderActionButtons();
     }, 950);
   }
-  async function cashOut() {
-    if (currentStep <= 0 || gameState !== 'PLAYING') return;
-    gameState = 'SETTLING';
+  function cashOut() {
+    if (currentStep <= 0) return;
+    const mults = DIFFICULTIES[difficulty].multipliers;
+    const mult = mults[currentStep - 1];
+    const runScore = currentBet * mult;
+    gameState = 'WON';
+    winAmountText.textContent = `PRACTICE SCORE ${runScore.toFixed(2)} ${currencyName()}`;
+    winBanner.classList.add('show');
+    setControlsDisabled(false);
     renderActionButtons();
-    try {
-      const result = await chickenApi('/api/chicken/cashout', {});
-      balance = Number(result.balance);
-      updateBalanceUI();
-      gameState = 'WON';
-      winAmountText.textContent = `CASH OUT +${Number(result.payout).toLocaleString()} ${currencyName()}`;
-      winBanner.classList.add('show');
-      setControlsDisabled(false);
-      renderActionButtons();
-    } catch (error) {
-      gameState = 'PLAYING';
-      liveTickerEl.textContent = error.message;
-      renderActionButtons();
-    }
   }
   function update() {
     cameraX += (targetCameraX - cameraX) * 0.12;
@@ -1558,7 +1487,6 @@ body {
   }
   resetField();
   updateBalanceUI();
-  loadWallet().then(() => { if (gameState === 'IDLE') resetField(); });
   loop();
 })();
 </script>

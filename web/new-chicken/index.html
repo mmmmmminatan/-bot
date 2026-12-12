@@ -965,7 +965,7 @@ body {
     }
   }
   function setBetAmount(value) {
-    const safeValue = Math.max(1, Math.min(1000000, Math.round(Number(value)));
+    const safeValue = Math.max(1, Math.min(1000000, Math.round(Number(value))));
     betInput.value = safeValue.toFixed(2);
     currentBet = safeValue;
     try { localStorage.setItem(BET_STORAGE_KEY, String(safeValue)); } catch (_) {}
@@ -1178,7 +1178,7 @@ body {
     }, 950);
   }
   async function cashOut() {
-    if (currentStep <= 0 || gameState !== 'PLAYING') return;
+    if (currentStep <= 0 || (gameState !== 'PLAYING' && gameState !== 'JUMPING')) return;
     gameState = 'SETTLING';
     setControlsDisabled(true);
     renderActionButtons();

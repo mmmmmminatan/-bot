@@ -21,7 +21,7 @@ h1{text-align:center;font-size:clamp(27px,6vw,38px);font-weight:1000;letter-spac
 .reel{position:relative;display:block;height:100%;min-height:0;min-width:0;overflow:hidden;contain:strict}
 .reel-track{position:absolute;top:0;left:0;width:100%;display:flex;flex-direction:column;gap:3px;will-change:transform;transform:translate3d(0,0,0)}
 .cell{flex:0 0 auto;width:100%;aspect-ratio:5/4;display:grid;place-items:center;overflow:hidden;background:linear-gradient(145deg,#fff5d9,#d7bd8a);border:1px solid #9e7848}
-.cell img{display:block;width:84%;height:84%;object-fit:contain;user-select:none;-webkit-user-drag:none}
+.cell img{display:block;width:84%;height:84%;object-fit:contain;user-select:none;-webkit-user-drag:none}.cell img[src*="cheese_god"]{width:117.6%;height:117.6%;max-width:none;max-height:none}
 .reel-track.moving{transition:transform 2.6s cubic-bezier(.15,.72,.18,1)}
 @media(prefers-reduced-motion:reduce){.reel-track.moving{transition-duration:1.2s}}
 .controls{display:flex;justify-content:center;margin-top:22px}

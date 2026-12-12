@@ -927,6 +927,10 @@ body {
         setControlsDisabled(true);
         renderActionButtons();
         showChickenNotice('進行中のゲームを復元したよ');
+      } else if (gameState === 'PLAYING' || gameState === 'JUMPING' || gameState === 'SETTLING') {
+        gameState = 'IDLE';
+        setControlsDisabled(false);
+        resetField();
       }
     } catch (error) {
       showChickenNotice(error.message === 'login_required' ? 'Discordログインが必要だよ' : error.message);
@@ -1097,7 +1101,8 @@ body {
       renderActionButtons();
     } catch (error) {
       gameState = 'PLAYING';
-      setControlsDisabled(true);
+      await loadChickenBalance();
+      setControlsDisabled(gameState === 'PLAYING');
       renderActionButtons();
       showChickenNotice(error.message);
     }
@@ -1194,7 +1199,8 @@ body {
       showChickenNotice('払い戻しを残高に反映したよ');
     } catch (error) {
       gameState = 'PLAYING';
-      setControlsDisabled(true);
+      await loadChickenBalance();
+      setControlsDisabled(gameState === 'PLAYING');
       renderActionButtons();
       showChickenNotice(error.message);
     }

@@ -583,10 +583,10 @@ async function deal(){
   // Player pair: shift the whole hand left while keeping the cards slightly overlapped.
   {role:'player',x:-.48,z:-1.70},
   // Shift only the dealt cards slightly left; keep the dealer figure and shoe fixed.
-  {role:'dealer',x:-.62,z:-5.68,faceDown:false},
+  {role:'dealer',x:-.46,z:-5.68,faceDown:false},
   // Second player card sits slightly farther up-table and to the right, overlapping the first diagonally.
-  {role:'player',x:-.13,z:-2.26},
-  {role:'dealer',x:.62,z:-5.68,faceDown:true}
+  {role:'player',x:-.13,z:-1.15},
+  {role:'dealer',x:.46,z:-5.68,faceDown:true}
  ];
  showStatus('ディーラーがシューから配っています');
  for(const item of positions){
@@ -769,7 +769,7 @@ async function playDealerTurn(){
    if(!deck.length)shuffleDeck();
    const [rank,suit]=drawFromShoe();
    const index=dealerCardAnchors.length;
-   const x=(index-.5)*1.12;
+   const x=(index-.5)*.94;
    const z=-5.68;
    triggerDealerDeal();
    await new Promise(resolve=>setTimeout(resolve,280));

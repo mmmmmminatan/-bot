@@ -71,12 +71,12 @@ button:disabled{opacity:.58;cursor:wait}
   cell.appendChild(img);return cell;
  };
  const gapOf=reel=>parseFloat(getComputedStyle(reel.querySelector('.reel-track')).rowGap)||3;
- const build=(reel,visible,initialIndex)=>{
+ const build=(reel,visible,initialIndex,finalResults=null)=>{
   const track=reel.querySelector('.reel-track');
   const gap=gapOf(reel);
   const cellHeight=(reel.clientHeight-gap*2)/3;
   const sequence=Array.from({length:42},()=>pick());
-  sequence.splice(initialIndex,3,...visible);
+  sequence.splice(initialIndex,3,...visible);\n  if(finalResults)sequence.splice(34,3,...finalResults);
   track.replaceChildren(...sequence.map(src=>makeCell(src,cellHeight)));
   track.classList.remove('moving');
   track.style.transition='none';
@@ -96,7 +96,7 @@ button:disabled{opacity:.58;cursor:wait}
   busy=true;button.disabled=true;status.textContent='SPINNING…';
   const results=reels.map(()=>[pick(),pick(),pick()]);
   const jobs=reels.map((reel,index)=>new Promise(resolve=>{
-   const {track,step}=build(reel,lastResults[index],4);
+   const {track,step}=build(reel,lastResults[index],4,results[index]);
    track.offsetHeight;
    requestAnimationFrame(()=>{
     requestAnimationFrame(()=>{

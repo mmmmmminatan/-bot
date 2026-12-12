@@ -78,7 +78,7 @@ button:disabled{opacity:.58;cursor:wait}
   const sequence=Array.from({length:42},()=>pick());
   // Downward motion: begin with the previous symbols near the bottom,
   // then travel upward through the strip's coordinates to the new symbols at the top.
-  sequence.splice(34,3,...visible);
+  sequence.splice(finalResults?34:4,3,...visible);
   if(finalResults)sequence.splice(4,3,...finalResults);
   track.replaceChildren(...sequence.map(src=>makeCell(src,cellHeight)));
   track.classList.remove('moving');

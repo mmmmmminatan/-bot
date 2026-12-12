@@ -135,3 +135,13 @@
 body.mbot-has-global-nav{padding-bottom:calc(76px + env(safe-area-inset-bottom))!important}
 @media(min-width:601px){.mbot-global-nav{height:76px;padding-bottom:0}body.mbot-has-global-nav{padding-bottom:76px!important}}
 body.mbot-has-global-nav:has(.table-wrap) .shell{height:calc(100dvh - 76px - env(safe-area-inset-bottom))}
+
+/* Reward-code redemption in the More menu */
+.mbot-redeem{margin:14px 0;padding:14px;border:1px solid rgba(255,255,255,.12);border-radius:14px;background:rgba(255,255,255,.035)}
+.mbot-redeem h3{margin:0 0 10px;font-size:14px;font-weight:800}
+.mbot-redeem-row{display:flex;gap:8px;align-items:center}
+.mbot-redeem-row input{min-width:0;flex:1;height:42px;padding:0 12px;border:1px solid rgba(255,255,255,.18);border-radius:9px;background:rgba(0,0,0,.22);color:inherit;font:inherit;text-transform:uppercase}
+.mbot-redeem-row button{height:42px;padding:0 14px;border:0;border-radius:9px;background:#e8b84b;color:#17120a;font-weight:800}
+.mbot-redeem-row button:disabled{opacity:.55}
+#mbotRedeemMessage{min-height:18px;margin:8px 0 0;font-size:12px;opacity:.85}
+#mbotRedeemMessage[data-ok="true"]{color:#77e6a2}

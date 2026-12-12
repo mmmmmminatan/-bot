@@ -61,15 +61,20 @@ jobs:
               if os.path.exists(tmp): os.remove(tmp)
           print("Updated: all cards use one fixed scale (.40); seat circles use responsive 60–76px sizing.")
           PY
-      - name: Inspect blackjack card sizing in games.zip
+      - name: Inspect blackjack win result hooks in games.zip
         run: |
           python - <<'PY'
-          import zipfile
+          import zipfile,re
           z=zipfile.ZipFile("web/games.zip")
-          s=z.read("blackjack_3d_table.html").decode("utf-8","ignore").splitlines()
-          for lo,hi in ((1,85),(440,480)):
-              print(f"\\n--- LINES {lo}-{hi} ---")
-              for i in range(lo,min(hi,len(s))+1): print(f"{i}: {s[i-1]}")
+          s=z.read("blackjack_3d_table.html").decode("utf-8","ignore")
+          lines=s.splitlines()
+          terms=re.compile(r"showMbotWin|YOU WON|YOU WIN|win|payout|profit|credit|balance|result",re.I)
+          hits=[i for i,line in enumerate(lines) if terms.search(line)]
+          print("HTML length:",len(s),"lines:",len(lines),"matches:",len(hits))
+          for i in hits:
+              print(f"\\n--- line {i+1} ---")
+              for k in range(max(0,i-2),min(len(lines),i+4)):
+                  print(f"{k+1}: {lines[k][:1000]}")
           PY
       - name: Upload ZIP artifact
         uses: actions/upload-artifact@v4

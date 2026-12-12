@@ -13,7 +13,7 @@ body{min-height:100dvh;display:flex;justify-content:center}
 .app{width:min(980px,100%);min-height:100dvh;padding:max(8px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom));display:grid;grid-template-rows:auto auto minmax(300px,1fr) auto;gap:8px}
 header,.history,.stage,.controls{background:rgba(14,19,36,.9);border:1px solid var(--line);border-radius:15px}
 header{display:flex;align-items:center;justify-content:space-between;padding:8px 12px;gap:8px;min-height:50px}
-.brand{display:flex;align-items:center;gap:9px;font-size:19px;font-weight:950;letter-spacing:.1em}.badge{display:grid;place-items:center;width:29px;height:29px;border-radius:9px;background:linear-gradient(135deg,var(--cyan),#a855f7);color:#07101d}
+.brand{display:flex;align-items:center;gap:9px;font-size:19px;font-weight:950;letter-spacing:.1em}.badge{display:grid;place-items:center;width:42px;height:42px;flex:0 0 42px;border-radius:11px;overflow:hidden;background:#ff287f;box-shadow:0 0 15px #fb277955}.badge img{display:block;width:100%;height:100%;object-fit:cover}
 .balance{font:800 15px var(--mono);color:var(--amber);background:#0a0e1b;border:1px solid #fbbf243d;border-radius:99px;padding:7px 11px;white-space:nowrap}.balance small{font:700 10px sans-serif;color:var(--muted);margin-right:5px}
 .icon{height:35px;width:35px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:white;font-size:16px}
 .right{display:flex;align-items:center;gap:7px}
@@ -47,7 +47,7 @@ footer{display:flex;justify-content:space-between;gap:8px;color:var(--muted);fon
 </head>
 <body>
 <div class="app">
-<header><div class="brand"><span class="badge">🚀</span>CRASH</div><div class="right"><div class="balance"><small>残高</small><span id="balance">10,000</span></div><button id="refill" class="refill" type="button">+10,000 補充</button><button id="sound" class="icon" type="button" aria-label="サウンド切替">🔊</button></div></header>
+<header><div class="brand"><span class="badge"><img src="./36B129DE-89C4-40B7-A23E-49A913450940.png" alt="CRASH icon"></span>CRASH</div><div class="right"><div class="balance"><small>残高</small><span id="balance">10,000</span></div><button id="refill" class="refill" type="button">+10,000 補充</button><button id="sound" class="icon" type="button" aria-label="サウンド切替">🔊</button></div></header>
 <section class="history"><b>履歴</b><div id="history" class="history-list"></div></section>
 <main class="layout">
 <section class="stage"><canvas id="chart"></canvas><div class="hud"><div class="top"><div id="status" class="status"><i></i><span id="statusText">READY</span></div><div id="round" class="round">ROUND #1</div></div><div class="readout"><div id="mult" class="mult">1.00x</div><div id="sub" class="sub calm">ベット額を設定してスタート</div></div><div id="banner" class="banner">待機中 — ベットしてスタート</div></div></section>

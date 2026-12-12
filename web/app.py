@@ -517,20 +517,20 @@ def th_public_state(state, finished=False):
 
 def th_read_balance_for_update(cursor, user_id):
     cursor.execute(
-        "INSERT INTO bot_json_data (data_key,payload) VALUES (%s,'{}'::jsonb) ON CONFLICT (data_key) DO NOTHING",
-        (BALANCE_DATA_KEY,),
+        "INSERT INTO web_owo_balances(user_id,balance) VALUES(%s,0) ON CONFLICT(user_id) DO NOTHING",
+        (str(user_id),),
     )
     cursor.execute(
-        "SELECT COALESCE((payload ->> %s)::bigint,0) FROM bot_json_data WHERE data_key=%s FOR UPDATE",
-        (str(user_id), BALANCE_DATA_KEY),
+        "SELECT balance FROM web_owo_balances WHERE user_id=%s FOR UPDATE",
+        (str(user_id),),
     )
     return int(cursor.fetchone()[0] or 0)
 
 def th_write_balance(cursor, user_id, balance):
-    cursor.execute("""
-        UPDATE bot_json_data SET payload=jsonb_set(COALESCE(payload,'{}'::jsonb),
-            ARRAY[%s],to_jsonb(%s::bigint),TRUE) WHERE data_key=%s
-    """, (str(user_id), int(balance), BALANCE_DATA_KEY))
+    cursor.execute(
+        "UPDATE web_owo_balances SET balance=%s,updated_at=NOW() WHERE user_id=%s",
+        (int(balance), str(user_id)),
+    )
 
 def th_require_user():
     user = session.get("user")
@@ -791,6 +791,8 @@ def excavation_state_is_current(state):
                     for b in blocks))
 
 def excavation_read_balance(cursor, user_id, currency, lock=False):
+    if str(currency or "").upper() != "OWO":
+        raise ValueError("OWO_ONLY")
     if currency == "OWO":
         cursor.execute(
             "INSERT INTO web_owo_balances(user_id,balance) VALUES(%s,0) ON CONFLICT(user_id) DO NOTHING",
@@ -808,6 +810,8 @@ def excavation_read_balance(cursor, user_id, currency, lock=False):
     return int(cursor.fetchone()[0] or 0)
 
 def excavation_write_balance(cursor, user_id, currency, balance):
+    if str(currency or "").upper() != "OWO":
+        raise ValueError("OWO_ONLY")
     if currency == "OWO":
         cursor.execute("UPDATE web_owo_balances SET balance=%s WHERE user_id=%s",
                        (int(balance), user_id))

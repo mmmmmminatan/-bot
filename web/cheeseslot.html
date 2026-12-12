@@ -18,17 +18,18 @@ h1{text-align:center;font-size:clamp(27px,6vw,38px);font-weight:1000;letter-spac
 .machine{position:relative;padding:clamp(10px,2.5vw,18px);border:4px solid #e9ad42;border-radius:22px;background:linear-gradient(145deg,#773d1c,#2c170d 46%,#51260f);box-shadow:0 0 30px #ff9d2738,inset 0 0 0 2px #ffe1a044,inset 0 -12px 24px #140800}
 .machine:before{content:"";position:absolute;inset:7px;border:1px solid #ffdf8a55;border-radius:13px;pointer-events:none}
 .reels{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px;padding:5px;border-radius:11px;background:#160c07;border:2px solid #b77a32;box-shadow:inset 0 0 14px #000}
-.reel{display:grid;grid-template-rows:repeat(3,minmax(0,1fr));gap:3px;min-width:0;overflow:hidden}
-.cell{aspect-ratio:1/1;display:grid;place-items:center;overflow:hidden;background:linear-gradient(145deg,#fff5d9,#d7bd8a);border:1px solid #9e7848}
+.reel{position:relative;display:block;aspect-ratio:1/3;min-width:0;overflow:hidden}
+.reel-track{position:absolute;top:0;left:0;width:100%;display:flex;flex-direction:column;gap:3px;will-change:transform;transform:translate3d(0,0,0)}
+.cell{flex:0 0 auto;width:100%;display:grid;place-items:center;overflow:hidden;background:linear-gradient(145deg,#fff5d9,#d7bd8a);border:1px solid #9e7848}
 .cell img{display:block;width:84%;height:84%;object-fit:contain;user-select:none;-webkit-user-drag:none}
-.reel.spinning .cell img{animation:roll .1s linear infinite}
-@keyframes roll{0%{transform:translateY(-9px);filter:blur(1px)}50%{transform:translateY(9px);filter:blur(2px)}100%{transform:translateY(-9px);filter:blur(1px)}}
+.reel-track.moving{transition:transform 3.35s cubic-bezier(.10,.72,.12,1)}
+@media(prefers-reduced-motion:reduce){.reel-track.moving{transition-duration:1.2s}}
 .controls{display:flex;justify-content:center;margin-top:22px}
 button{min-width:200px;padding:16px 38px;border:1px solid #ffe29a;border-radius:999px;background:linear-gradient(#ffd66d,#e88c20 65%,#b44d0d);color:#351605;font-size:19px;font-weight:1000;letter-spacing:.13em;box-shadow:0 5px 0 #78300c,0 10px 24px #0009;cursor:pointer}
 button:active{transform:translateY(3px);box-shadow:0 2px 0 #78300c}
 button:disabled{opacity:.58;cursor:wait}
 .status{text-align:center;min-height:20px;margin-top:15px;color:#ffd77d;font-size:12px;font-weight:900;letter-spacing:.08em}
-@media(max-width:420px){.machine{padding:8px;border-width:3px}.reels{gap:2px;padding:3px}.reel{gap:2px}.cell img{width:90%;height:90%}button{width:72%;min-width:0}}
+@media(max-width:420px){.machine{padding:8px;border-width:3px}.reels{gap:2px;padding:3px}.reel-track{gap:2px}.cell img{width:90%;height:90%}button{width:72%;min-width:0}}
 </style>
 </head>
 <body>
@@ -37,13 +38,11 @@ button:disabled{opacity:.58;cursor:wait}
 <h1>CHEESE SLOT</h1>
 <p class="sub">5 REELS · 3 ROWS</p>
 <section class="machine" aria-label="CHEESE SLOT 5レーン3段">
-<div class="reels" id="reels">
-<div class="reel" data-reel="0"><div class="cell"><img alt="symbol" draggable="false"></div><div class="cell"><img alt="symbol" draggable="false"></div><div class="cell"><img alt="symbol" draggable="false"></div></div>
-<div class="reel" data-reel="1"><div class="cell"><img alt="symbol" draggable="false"></div><div class="cell"><img alt="symbol" draggable="false"></div><div class="cell"><img alt="symbol" draggable="false"></div></div>
-<div class="reel" data-reel="2"><div class="cell"><img alt="symbol" draggable="false"></div><div class="cell"><img alt="symbol" draggable="false"></div><div class="cell"><img alt="symbol" draggable="false"></div></div>
-<div class="reel" data-reel="3"><div class="cell"><img alt="symbol" draggable="false"></div><div class="cell"><img alt="symbol" draggable="false"></div><div class="cell"><img alt="symbol" draggable="false"></div></div>
-<div class="reel" data-reel="4"><div class="cell"><img alt="symbol" draggable="false"></div><div class="cell"><img alt="symbol" draggable="false"></div><div class="cell"><img alt="symbol" draggable="false"></div></div>
-</div>
+<div class="reels" id="reels"><div class="reel" data-reel="0"><div class="reel-track"></div></div>
+<div class="reel" data-reel="1"><div class="reel-track"></div></div>
+<div class="reel" data-reel="2"><div class="reel-track"></div></div>
+<div class="reel" data-reel="3"><div class="reel-track"></div></div>
+<div class="reel" data-reel="4"><div class="reel-track"></div></div></div>
 </section>
 <div class="controls"><button id="spin" type="button">SPIN</button></div>
 <div class="status" id="status" aria-live="polite">SPINを押してスタート</div>
@@ -63,22 +62,66 @@ button:disabled{opacity:.58;cursor:wait}
  const button=document.getElementById('spin');
  const status=document.getElementById('status');
  const pick=()=>symbols[Math.floor(Math.random()*symbols.length)];
- const paint=(reel,values)=>[...reel.querySelectorAll('img')].forEach((img,i)=>img.src=values[i]);
- reels.forEach(reel=>paint(reel,[pick(),pick(),pick()]));
+ const makeCell=(src,height)=>{
+  const cell=document.createElement('div');
+  cell.className='cell';
+  cell.style.height=height+'px';
+  const img=document.createElement('img');
+  img.alt='symbol';img.draggable=false;img.src=src;
+  cell.appendChild(img);return cell;
+ };
+ const gapOf=reel=>parseFloat(getComputedStyle(reel.querySelector('.reel-track')).rowGap)||3;
+ const build=(reel,visible,initialIndex)=>{
+  const track=reel.querySelector('.reel-track');
+  const gap=gapOf(reel);
+  const cellHeight=(reel.clientHeight-gap*2)/3;
+  const sequence=Array.from({length:42},()=>pick());
+  sequence.splice(initialIndex,3,...visible);
+  track.replaceChildren(...sequence.map(src=>makeCell(src,cellHeight)));
+  track.classList.remove('moving');
+  track.style.transition='none';
+  const step=cellHeight+gap;
+  track.style.transform='translate3d(0,'+(-initialIndex*step)+'px,0)';
+  track.offsetHeight;
+  return {track,step};
+ };
+ let lastResults=reels.map(()=>[pick(),pick(),pick()]);
+ function showInitial(){
+  reels.forEach((reel,i)=>build(reel,lastResults[i],4));
+ }
+ showInitial();
  let busy=false;
- button.addEventListener('click',async()=>{
+ button.addEventListener('click',()=>{
   if(busy)return;
   busy=true;button.disabled=true;status.textContent='SPINNING…';
   const results=reels.map(()=>[pick(),pick(),pick()]);
-  await Promise.all(reels.map((reel,index)=>new Promise(resolve=>{
-   reel.classList.add('spinning');
-   const interval=setInterval(()=>paint(reel,[pick(),pick(),pick()]),65);
-   setTimeout(()=>{
-    clearInterval(interval);paint(reel,results[index]);reel.classList.remove('spinning');resolve();
-   },820+index*250);
-  })));
-  status.textContent='STOP!';
-  button.disabled=false;busy=false;
+  const jobs=reels.map((reel,index)=>new Promise(resolve=>{
+   const {track,step}=build(reel,lastResults[index],4);
+   track.offsetHeight;
+   requestAnimationFrame(()=>{
+    requestAnimationFrame(()=>{
+     track.style.transition='';
+     track.classList.add('moving');
+     track.style.transform='translate3d(0,'+(-34*step)+'px,0)';
+    });
+   });
+   const finish=()=>{
+    track.removeEventListener('transitionend',onEnd);
+    lastResults[index]=results[index];
+    resolve();
+   };
+   const onEnd=e=>{if(e.propertyName==='transform')finish();};
+   track.addEventListener('transitionend',onEnd);
+   setTimeout(()=>{if(track.classList.contains('moving'))finish();},4100+index*300);
+  }));
+  // Each lane receives its own result position, with a small left-to-right stop delay.
+  jobs.forEach((job,index)=>{});
+  Promise.all(jobs).then(()=>{
+   // Rebuild the stopped reels at their visible result without any visual jump.
+   reels.forEach((reel,index)=>build(reel,results[index],4));
+   status.textContent='STOP!';
+   button.disabled=false;busy=false;
+  });
  });
 })();
 </script>

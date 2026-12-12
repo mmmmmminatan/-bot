@@ -5969,6 +5969,12 @@ def web_es_asset(filename):
     return send_from_directory(str(WEB_DIR / "es-assets"), filename)
 
 
+@app.route("/assets/<path:filename>")
+def web_public_asset(filename):
+    # Public game artwork (including Cheese Slot symbols) lives under web/assets/.
+    return send_from_directory(str(WEB_DIR / "assets"), filename, conditional=True, max_age=3600)
+
+
 @app.after_request
 def web_inject_shared_header(response):
     # This is the actual Flask app launched by Railway (main.py).

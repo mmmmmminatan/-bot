@@ -631,7 +631,7 @@ body {
         <span class="bet-label">BET</span>
         <div class="bet-value-wrap">
           <span id="betCurrencyLabel">MTC</span>
-          <input type="number" id="betInput" value="500.00" min="1" max="500" step="0.01" inputmode="decimal" aria-label="BET amount">
+          <input type="number" id="betInput" value="500.00" min="1" max="1000000" step="0.01" inputmode="decimal" aria-label="BET amount">
         </div>
         <div class="bet-adjust-buttons">
           <button class="bet-adjust-btn" id="halfBtn" type="button">1/2</button>
@@ -826,7 +826,7 @@ body {
     }
   }
   function setBetAmount(value) {
-    const safeValue = Math.max(1, Math.min(500, Math.round(Number(value) * 100) / 100));
+    const safeValue = Math.max(1, Math.min(1000000, Math.round(Number(value) * 100) / 100));
     betInput.value = safeValue.toFixed(2);
     currentBet = safeValue;
   }
@@ -914,7 +914,7 @@ body {
   function startGame() {
     let v = parseFloat(betInput.value);
     if (isNaN(v) || v <= 0) v = 1.00;
-    if (v > 500) v = 500;
+    if (v > 1000000) v = 1000000;
     currentBet = v;
     resetField();
     gameState = 'PLAYING';

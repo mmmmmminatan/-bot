@@ -127,7 +127,8 @@ GAME_MAINTENANCE = {
     "highlow": {"label": "ハイ＆ロー", "message": "ハイ＆ローはメンテナンス中です。"},
     "coinflip": {"label": "コインフリップ", "message": "コインフリップはメンテナンス中です。"},
     "treasurehunt": {"label": "トレジャーハント", "message": "トレジャーハントはメンテナンス中です。"},
-    "excavation": {"label": "発掘スロット", "message": "発掘スロットはメンテナンス中です。"},\n    "chicken": {"label": "チキンロード", "message": "チキンロードはメンテナンス中です。"},
+    "excavation": {"label": "発掘スロット", "message": "発掘スロットはメンテナンス中です。"},
+    "chicken": {"label": "チキンロード", "message": "チキンロードはメンテナンス中です。"},
 }
 GAME_PAGE_PATHS = {
     "/plinko": "plinko", "/plinko.html": "plinko",
@@ -139,7 +140,8 @@ GAME_PAGE_PATHS = {
     "/highlow": "highlow", "/highlow.html": "highlow",
     "/coinflip": "coinflip", "/coinflip.html": "coinflip",
     "/th": "treasurehunt", "/th.html": "treasurehunt",
-    "/excavation": "excavation", "/excavation.html": "excavation",\n    "/chicken": "chicken", "/chicken.html": "chicken",
+    "/excavation": "excavation", "/excavation.html": "excavation",
+    "/chicken": "chicken", "/chicken.html": "chicken",
 }
 GAME_API_PREFIXES = {
     "/api/plinko/": "plinko", "/api/roulette/": "roulette",
@@ -1064,7 +1066,10 @@ def api_plinko_play():
 @app.get('/api/win-feed/stream')
 def api_win_feed_stream():
     if not DATABASE_URL:
-        return Response('event: refresh\\ndata: {}\\n\\n', mimetype='text/event-stream')
+        return Response('event: refresh\
+data: {}\
+\
+', mimetype='text/event-stream')
     @stream_with_context
     def events():
         conn=None
@@ -1073,16 +1078,24 @@ def api_win_feed_stream():
             conn.set_isolation_level(psycopg2.extensions.ISOLATION_LEVEL_AUTOCOMMIT)
             cur=conn.cursor()
             cur.execute('LISTEN mbot_win_feed')
-            yield 'event: refresh\\ndata: {}\\n\\n'
+            yield 'event: refresh\
+data: {}\
+\
+'
             while True:
                 ready=select.select([conn],[],[],15)
                 if ready[0]:
                     conn.poll()
                     while conn.notifies:
                         conn.notifies.pop(0)
-                    yield 'event: refresh\\ndata: {}\\n\\n'
+                    yield 'event: refresh\
+data: {}\
+\
+'
                 else:
-                    yield ': keep-alive\\n\\n'
+                    yield ': keep-alive\
+\
+'
         except GeneratorExit:
             raise
         except Exception:

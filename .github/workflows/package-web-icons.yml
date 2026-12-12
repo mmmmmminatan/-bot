@@ -26,18 +26,16 @@ jobs:
       - name: Inspect blackjack card sizing in games.zip
         run: |
           python - <<'PY'
-          import zipfile, re
+          import zipfile
           z=zipfile.ZipFile("web/games.zip")
-          names=[n for n in z.namelist() if "blackjack" in n.lower() or "3d" in n.lower()]
+          names=[n for n in z.namelist() if "blackjack_3d_table" in n.lower()]
           print("MATCHED FILES:", names)
           for n in names:
-              if not n.lower().endswith((".html",".js",".css")): continue
               s=z.read(n).decode("utf-8", "ignore")
-              if re.search(r"card|dealer|player", s, re.I):
-                  print("\\n===== "+n+" =====")
-                  for i,line in enumerate(s.splitlines(),1):
-                      if re.search(r"card|dealer|player|aspect-ratio|width:|height:|transform:|scale\\(", line, re.I):
-                          print(f"{i}: {line[:500]}")
+              for i,line in enumerate(s.splitlines(),1):
+                  low=line.lower()
+                  if any(k in low for k in ("card","dealer","player","aspect-ratio","width:","height:","transform:","scale(")):
+                      print(f"{i}: {line[:700]}")
           PY
       - name: Upload ZIP artifact
         uses: actions/upload-artifact@v4

@@ -19,7 +19,7 @@ h1{text-align:center;font-size:clamp(27px,6vw,38px);font-weight:1000;letter-spac
 .machine:before{content:"";position:absolute;inset:7px;border:1px solid #ffdf8a55;border-radius:13px;pointer-events:none}
 .reels{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:minmax(0,1fr);aspect-ratio:auto;height:auto;gap:3px;padding:5px;border-radius:11px;background:#160c07;border:2px solid #b77a32;box-shadow:inset 0 0 14px #000}
 .reel{position:relative;display:block;height:100%;min-height:0;min-width:0;overflow:hidden;contain:strict}
-.reel-track{position:absolute;top:0;left:0;width:100%;display:flex;flex-direction:column;gap:3px;will-change:transform;transform:translate3d(0,0,0)}
+.reel-track{position:absolute;top:0;left:0;width:100%;display:flex;flex-direction:column;row-gap:0;will-change:transform;transform:translate3d(0,0,0)}
 .cell{flex:0 0 auto;width:100%;aspect-ratio:5/4;display:grid;place-items:center;overflow:hidden;background:linear-gradient(145deg,#fff5d9,#d7bd8a);border-left:1px solid #9e7848;border-right:1px solid #9e7848;border-top:0;border-bottom:0}
 .cell img{display:block;width:84%;height:84%;object-fit:contain;user-select:none;-webkit-user-drag:none}.cell img[src*="cheese_god"]{width:100%;height:100%;max-width:none;max-height:none;object-fit:cover}
 .reel-track.moving{transition:transform 2.6s cubic-bezier(.15,.72,.18,1)}
@@ -29,7 +29,7 @@ button{min-width:200px;padding:16px 38px;border:1px solid #ffe29a;border-radius:
 button:active{transform:translateY(3px);box-shadow:0 2px 0 #78300c}
 button:disabled{opacity:.58;cursor:wait}
 .status{text-align:center;min-height:20px;margin-top:15px;color:#ffd77d;font-size:12px;font-weight:900;letter-spacing:.08em}
-@media(max-width:420px){.machine{padding:8px;border-width:3px}.reels{gap:2px;padding:3px}.reel-track{gap:2px}.cell img{width:90%;height:90%}button{width:72%;min-width:0}}
+@media(max-width:420px){.machine{padding:8px;border-width:3px}.reels{gap:2px;padding:3px}.reel-track{row-gap:0}.cell img{width:90%;height:90%}button{width:72%;min-width:0}}
 </style>
 </head>
 <body>

@@ -360,6 +360,9 @@ def game_icon_file(filename):
     # MINE artwork was uploaded to the web root; expose it through the icon route.
     if filename == "mine.png":
         return send_from_directory(BASE_DIR, "1F9C59F1-3EC4-427B-B4BA-2EC4FFD1EB46.png")
+    # CHICKEN ROAD artwork is stored in the web root; expose it through the icon route.
+    if filename == "chicken_road.png":
+        return send_from_directory(BASE_DIR, "4F0100EA-1040-4D0F-836D-BF9BA47AECB9.png")
     # Serve lobby artwork from its dedicated directory with an explicit route.
     return send_from_directory(os.path.join(BASE_DIR, "assets", "game-icons"), filename)
 

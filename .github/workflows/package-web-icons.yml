@@ -23,6 +23,22 @@ jobs:
         uses: actions/checkout@v4
       - name: Build ZIP
         run: python scripts/package_web_icons.py
+      - name: Inspect archived blackjack start controls
+        run: |
+          python - <<'PY'
+          import zipfile, re
+          z=zipfile.ZipFile("web/games.zip")
+          names=[n for n in z.namelist() if "blackjack" in n.lower() or "3d" in n.lower()]
+          print("MATCHED FILES:", names)
+          for n in names:
+              if not n.lower().endswith((".html",".js",".css")): continue
+              s=z.read(n).decode("utf-8", "ignore")
+              if re.search(r"start|開始|play", s, re.I):
+                  print("\\n===== "+n+" =====")
+                  for i,line in enumerate(s.splitlines(),1):
+                      if re.search(r"start|開始|play|button|pointer-events|touch-action|@media|transform", line, re.I):
+                          print(f"{i}: {line[:500]}")
+          PY
       - name: Upload ZIP artifact
         uses: actions/upload-artifact@v4
         with:

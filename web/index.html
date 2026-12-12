@@ -310,6 +310,14 @@
             <button class="more-row" type="button" id="openVip"><span class="more-icon">👑</span><span>VIPプログラム</span><span class="more-arrow">›</span></button>
             <button class="more-row" type="button" id="openLanguage"><span class="more-icon">🌐</span><span>言語・設定</span><span class="more-arrow">›</span></button>
           </div>
+          <section id="moreHomeRedeem" class="more-group" style="padding:18px 20px">
+            <label for="moreHomeRedeemInput" style="display:block;font-size:17px;font-weight:850;margin:0 0 12px">🎟️ コード入力</label>
+            <div style="display:flex;gap:10px;align-items:stretch">
+              <input id="moreHomeRedeemInput" type="text" maxlength="32" autocomplete="off" placeholder="コードを入力" style="flex:1;min-width:0;padding:13px;border-radius:12px;border:1px solid #555;background:#111;color:#fff;font-size:16px">
+              <button id="moreHomeRedeemButton" type="button" style="padding:12px 16px;border:0;border-radius:12px;background:#f0b429;color:#171717;font-weight:900;white-space:nowrap">引き換え</button>
+            </div>
+            <p id="moreHomeRedeemStatus" role="status" aria-live="polite" style="margin:10px 0 0;color:#ddd;font-size:13px"></p>
+          </section>
           <div class="more-group">
             <button class="more-row" type="button" id="openSupport"><span class="more-icon">🎧</span><span>サポート</span><span class="more-arrow">›</span></button>
             <button class="more-row" type="button" id="openRules"><span class="more-icon">▤</span><span>ルール</span><span class="more-arrow">›</span></button>
@@ -616,6 +624,7 @@
       if(key==='slots'||key==='arcade'||key==='table'){close();document.querySelector('.category-tab[data-filter="'+key+'"]')?.click();document.querySelector('main')?.scrollIntoView({behavior:'smooth'});return;}
       const msg={purchase:'購入機能',new:'新着',holdwin:'ホールド＆ウィン',jackpot:'ジャックポット',crash:'クラッシュ',megaways:'メガウェイズ'}[key]+'の一覧は現在準備中です。';show('info',b.innerText.trim());document.getElementById('moreInfoText').textContent=msg;
     }));
+    document.getElementById('moreHomeRedeemButton').addEventListener('click',async()=>{const input=document.getElementById('moreHomeRedeemInput');const status=document.getElementById('moreHomeRedeemStatus');const code=input.value.trim();if(!code){status.textContent='コードを入力してね。';return;}if(!csrfToken){status.textContent='ログイン情報を確認できないよ。Discordでログインして再読み込みしてね。';return;}const button=document.getElementById('moreHomeRedeemButton');button.disabled=true;status.textContent='引き換え中…';try{const response=await fetch('/api/redeem-code',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':csrfToken},body:JSON.stringify({code})});const data=await response.json();status.textContent=data.message||(response.ok?'引き換えが完了したよ。':'引き換えに失敗したよ。');if(response.ok){input.value='';if(typeof loadAccount==='function')await loadAccount();}}catch(error){status.textContent='通信に失敗したよ。もう一度試してね。';}finally{button.disabled=false;}});
     document.getElementById('openBonus').addEventListener('click',()=>{show('info','ボーナス');document.getElementById('moreInfoText').hidden=true;document.getElementById('moreRedeemPanel').style.display='block';document.getElementById('moreRedeemInput').focus();});
     document.getElementById('moreRedeemButton').addEventListener('click',async()=>{const input=document.getElementById('moreRedeemInput');const status=document.getElementById('moreRedeemStatus');const code=input.value.trim();if(!code){status.textContent='コードを入力してね。';return;}if(!csrfToken){status.textContent='ログイン情報を確認できないよ。ページを再読み込みしてね。';return;}const button=document.getElementById('moreRedeemButton');button.disabled=true;status.textContent='引き換え中…';try{const response=await fetch('/api/redeem-code',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':csrfToken},body:JSON.stringify({code})});const data=await response.json();status.textContent=data.message||(response.ok?'引き換えが完了したよ。':'引き換えに失敗したよ。');if(response.ok){input.value='';if(typeof loadAccount==='function')await loadAccount();}}catch(error){status.textContent='通信に失敗したよ。もう一度試してね。';}finally{button.disabled=false;}});
     document.getElementById('openVip').addEventListener('click',()=>{show('info','VIPプログラム');document.getElementById('moreInfoText').textContent='VIPプログラムは現在準備中です。';});

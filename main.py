@@ -1821,11 +1821,14 @@ def send_web_coin_log_sync(user, game, event, change, before, after, details="",
 
 
 def schedule_web_coin_log(user, game, event, change, before, after, details="", payout=None):
-    """Flaskの各ゲーム処理から共通ログ振り分けを実行する。"""
+    """OWO専用のFlaskゲーム結果をDiscordとWeb WIN FEEDへ記録する。"""
     try:
+        log_user = dict(user) if isinstance(user, dict) else {}
+        # WebゲームはOWO ONLY。呼び出し元がcurrencyを渡し忘れてもMTC表記にしない。
+        log_user["currency"] = "OWO"
         Thread(
             target=send_web_coin_log_sync,
-            args=(dict(user), str(game), str(event), int(change), int(before), int(after), str(details or ""), payout),
+            args=(log_user, str(game), str(event), int(change), int(before), int(after), str(details or ""), payout),
             daemon=True,
         ).start()
         print(f"[WEB GAME LOG] queued game={game} event={event}")
@@ -9766,8 +9769,8 @@ def excavation_write_balance(cursor, user_id, currency, balance):
         """, (user_id, int(balance), BALANCE_DATA_KEY))
 
 def record_web_game_activity(cursor, user, game, currency, bet, win_amount, net_result):
-    # WIN FEEDには純増が1以上の結果だけを保存する。
-    if int(net_result or 0) <= 0:
+    # WIN FEEDはOWOかつ純増1以上の結果だけを保存する。
+    if str(currency or "").upper() != "OWO" or int(net_result or 0) <= 0:
         return
     cursor.execute("CREATE TABLE IF NOT EXISTS web_game_activity (activity_id BIGSERIAL PRIMARY KEY,user_id TEXT NOT NULL,display_name TEXT NOT NULL,game_name TEXT NOT NULL,currency TEXT NOT NULL,bet BIGINT NOT NULL DEFAULT 0,win_amount BIGINT NOT NULL DEFAULT 0,net_result BIGINT NOT NULL DEFAULT 0,created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())")
     cursor.execute("INSERT INTO web_game_activity (user_id,display_name,game_name,currency,bet,win_amount,net_result) VALUES (%s,%s,%s,%s,%s,%s,%s)", (str(user.get('id') or ''),str(user.get('display_name') or user.get('username') or 'Player')[:80],game,currency,max(0,int(bet)),max(0,int(win_amount)),int(net_result)))
@@ -10750,7 +10753,7 @@ def web_api_win_feed():
                     SELECT display_name, game_name, currency, bet, win_amount,
                            created_at, net_result
                     FROM web_game_activity
-                    WHERE net_result > 0
+                    WHERE net_result > 0 AND UPPER(currency) = 'OWO'
                     ORDER BY created_at DESC, activity_id DESC
                     LIMIT %s
                 """, (limit,))

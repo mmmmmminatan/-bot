@@ -7,7 +7,7 @@
 :root{color-scheme:dark;--gold:#ffd45a;--panel:#1a2430;--line:#344353}
 *{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% 0,#253447,#10151d 65%);color:#fff;font-family:Inter,system-ui,-apple-system,sans-serif}
 .wrap{width:min(620px,100%);margin:auto;padding:16px 14px 28px}.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}.brand{font-weight:1000;letter-spacing:1.5px;color:var(--gold);font-size:18px}.balance{background:#202a37;border:1px solid #354456;padding:9px 13px;border-radius:12px;font-size:12px;color:#aebdca}.balance b{color:#fff;margin-left:5px}
-.panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:14px;margin-bottom:13px;box-shadow:0 8px 24px #0002}.label{font-size:11px;letter-spacing:1.4px;color:#9eafc1;font-weight:900}.betrow{display:flex;gap:8px;margin-top:9px}.betrow button{flex:1;background:#293746;color:#fff;border:1px solid #405367;border-radius:10px;padding:10px 3px;font-weight:850}.betrow button.active{background:var(--gold);color:#201707;border-color:#ffe08a}.custom{display:flex;margin-top:9px}.custom input{width:100%;background:#101923;border:1px solid #405367;color:white;border-radius:10px;padding:11px;font-size:16px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:14px;margin-bottom:13px;box-shadow:0 8px 24px #0002}.label{font-size:11px;letter-spacing:1.4px;color:#9eafc1;font-weight:900}.currencyrow{display:flex;gap:8px;margin-top:9px}.currencyrow button{flex:1;background:#293746;color:#fff;border:1px solid #405367;border-radius:10px;padding:10px;font-weight:900}.currencyrow button.active{background:#ffd45a;color:#201707;border-color:#ffe08a}.betrow{display:flex;gap:8px;margin-top:9px}.betrow button{flex:1;background:#293746;color:#fff;border:1px solid #405367;border-radius:10px;padding:10px 3px;font-weight:850}.betrow button.active{background:var(--gold);color:#201707;border-color:#ffe08a}.custom{display:flex;margin-top:9px}.custom input{width:100%;background:#101923;border:1px solid #405367;color:white;border-radius:10px;padding:11px;font-size:16px}
 .game-head{display:flex;justify-content:space-between;align-items:center;margin:4px 2px 9px}.game-head small{font-size:10px;color:#9eafc1;font-weight:900;letter-spacing:1px}.mult{font-size:25px;color:#ffdb72;font-weight:1000}
 .road{height:520px;position:relative;overflow:hidden;border-radius:18px;border:3px solid #53616b;background:linear-gradient(180deg,#41484e,#30373d 48%,#41484e);isolation:isolate;box-shadow:inset 0 0 35px #0007}
 .roadside{display:none}
@@ -40,7 +40,7 @@
 </head>
 <body><main class="wrap">
 <header class="top"><div class="brand">CHICKEN ROAD</div><div class="balance">BALANCE <b id="balance">—</b></div></header>
-<section class="panel"><div class="label">BET AMOUNT</div><div class="betrow"><button data-bet="100" class="active">100</button><button data-bet="500">500</button><button data-bet="1000">1K</button><button data-bet="5000">5K</button></div><div class="custom"><input id="bet" type="number" min="1" max="1000000" value="100" inputmode="numeric" aria-label="BET amount"></div></section>
+<section class="panel"><div class="label">CURRENCY</div><div class="currencyrow"><button data-currency="MTC" class="active">MTC</button><button data-currency="OWO">OWO</button></div><div class="label" style="margin-top:13px">BET AMOUNT</div><div class="betrow"><button data-bet="100" class="active">100</button><button data-bet="500">500</button><button data-bet="1000">1K</button><button data-bet="5000">5K</button></div><div class="custom"><input id="bet" type="number" min="1" max="1000000" value="100" inputmode="numeric" aria-label="BET amount"></div></section>
 <div class="game-head"><small>STEP <b id="stepNo">0</b></small><div class="mult" id="mult">1.00×</div></div>
 <section class="road" id="road" aria-label="縦方向の道路とマンホールを渡るゲーム">
 <div class="roadside"></div><div class="road-surface"></div><div class="lane-mark one"></div><div class="lane-mark two"></div><div class="finish-line"></div>
@@ -64,7 +64,7 @@
 <div class="message" id="message">BETを選択してゲーム開始！</div>
 </main>
 <script>
-let balance=0,bet=100,round=false,steps=0,mult=1,roundId=null,busy=false;
+let balance=0,bet=100,round=false,steps=0,mult=1,roundId=null,busy=false,currency="MTC";
 const $=id=>document.getElementById(id);
 async function api(path,data){const r=await fetch(path,{method:data?'POST':'GET',headers:data?{'Content-Type':'application/json'}:{},body:data?JSON.stringify(data):undefined});const j=await r.json();if(!r.ok)throw Error(j.message||j.error||'通信エラー');return j}
 function saveRound(){
@@ -76,7 +76,7 @@ function restoreRound(){
   const saved=JSON.parse(sessionStorage.getItem('mbotChickenRound')||'null');
   if(!saved||saved.round!==true)return false;
   round=true;steps=Math.max(0,Math.min(7,Number(saved.steps)||0));mult=Math.max(1,Number(saved.mult)||1);
-  bet=Math.max(1,Number(saved.bet)||100);roundId=saved.roundId??null;
+  bet=Math.max(1,Number(saved.bet)||100);roundId=saved.roundId??null;currency=saved.currency==='OWO'?'OWO':'MTC';
   $('bet').value=bet;spawnCars();$('message').textContent='進行中のゲームを復元したよ！続きから遊べるよ';
   paint();return true;
  }catch(e){sessionStorage.removeItem('mbotChickenRound');return false;}
@@ -130,7 +130,7 @@ async function start(){
  if(round||busy)return;bet=Math.floor(Number($('bet').value));
  if(!Number.isFinite(bet)||bet<1){$('message').textContent='BETは1以上で入力してね';return}
  busy=true;paint();
- try{const r=await api('/api/chicken/start',{bet});balance=r.balance;roundId=r.round_id;round=true;steps=0;mult=1;spawnCars();saveRound();$('message').textContent='スタート！マンホールを渡って進もう';paint()}
+ try{const r=await api('/api/chicken/start',{bet,currency});balance=r.balance;roundId=r.round_id;round=true;steps=0;mult=1;spawnCars();saveRound();$('message').textContent='スタート！マンホールを渡って進もう';paint()}
  catch(e){$('message').textContent=e.message}
  finally{busy=false;paint()}
 }
@@ -144,7 +144,7 @@ async function step(){
  }
  busy=true;paint();$('chicken').classList.remove('walking');void $('chicken').offsetWidth;$('chicken').classList.add('walking');
  try{
-  const r=await api('/api/chicken/step',{});balance=r.balance;steps=r.steps;mult=r.multiplier;$('chicken').style.left=(12+steps*5)+'%';
+  const r=await api('/api/chicken/step',{});balance=r.balance;currency=r.currency||currency;steps=r.steps;mult=r.multiplier;$('chicken').style.left=(12+steps*5)+'%';
   if(r.crashed){showCollisionCar(Math.max(0,steps-1));$('chicken').style.left=(6+steps*11)+'%';round=false;saveRound();$('chicken').classList.remove('walking');$('overTitle').textContent='GAME OVER';$('overText').textContent='今回の獲得スコアは 0';setTimeout(()=>$('over').classList.add('show'),850);$('message').textContent='車にぶつかった！'}
   else{saveRound();$('message').textContent='このレーンは安全！もう1歩進む？'}
  }catch(e){$('message').textContent=e.message;try{await refresh()}catch(_){}}
@@ -152,11 +152,11 @@ async function step(){
 }
 async function cashout(){
  if(!round||busy)return;busy=true;paint();
- try{const r=await api('/api/chicken/cashout',{});balance=r.balance;round=false;saveRound();$('chicken').classList.remove('walking');$('overTitle').textContent='CASH OUT!';$('overText').textContent='+'+r.payout.toLocaleString()+' SCORE';$('over').classList.add('show');$('message').textContent='キャッシュアウト成功！'}
+ try{const r=await api('/api/chicken/cashout',{});balance=r.balance;currency=r.currency||currency;round=false;saveRound();$('chicken').classList.remove('walking');$('overTitle').textContent='CASH OUT!';$('overText').textContent='+'+r.payout.toLocaleString()+' SCORE';$('over').classList.add('show');$('message').textContent='キャッシュアウト成功！'}
  catch(e){$('message').textContent=e.message}
  finally{busy=false;paint()}
 }
-$('stepBtn').onclick=step;$('cashBtn').onclick=cashout;
+$('stepBtn').onclick=step;$('cashBtn').onclick=cashout;\ndocument.querySelectorAll('[data-currency]').forEach(b=>b.onclick=async()=>{if(round||busy)return;currency=b.dataset.currency;document.querySelectorAll('[data-currency]').forEach(x=>x.classList.toggle('active',x.dataset.currency===currency));await refresh();$('message').textContent=currency+'の残高を読み込んだよ';});
 $('bet').oninput=()=>{bet=Number($('bet').value);document.querySelectorAll('[data-bet]').forEach(b=>b.classList.toggle('active',Number(b.dataset.bet)===bet))};
 document.querySelectorAll('[data-bet]').forEach(b=>b.onclick=()=>{$('bet').value=b.dataset.bet;$('bet').dispatchEvent(new Event('input'))});
 spawnCars();restoreRound();refresh();

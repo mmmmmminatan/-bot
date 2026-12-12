@@ -9351,6 +9351,7 @@ def web_game_icon_asset(filename):
         "excavation_slot.png": "C5D84440-49D3-4861-A743-9166606FF679.png",
         "coin_flip.png": "CE9C9A5B-1703-4F07-A1C9-38B8568534BB.png",
         "chicken_road.png": "4F0100EA-1040-4D0F-836D-BF9BA47AECB9.png",
+        "crash.png": "36B129DE-89C4-40B7-A23E-49A913450940.png",
     }
     if filename in root_assets:
         return send_from_directory(str(WEB_DIR), root_assets[filename])

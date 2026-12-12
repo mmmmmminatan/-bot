@@ -107,12 +107,18 @@ button:disabled{opacity:.58;cursor:wait}
  fitBoard();
  showInitial();
  let busy=false;
+ let freeGames=0;
+ const godSymbol=symbols[0];
+ const updateButton=()=>{button.textContent=freeGames>0?`FREE SPIN (${freeGames})`:'SPIN';};
  window.addEventListener('resize',()=>{if(!busy){fitBoard();showInitial();}});
  button.addEventListener('click',async()=>{
   if(busy)return;
   busy=true;
   button.disabled=true;
-  status.textContent='SPINNING…';
+  const usingFreeGame=freeGames>0;
+  if(usingFreeGame)freeGames--;
+  updateButton();
+  status.textContent=usingFreeGame?`FREE GAME · ${freeGames} LEFT`:'SPINNING…';
   const results=reels.map(()=>[pick(),pick(),pick()]);
   try{
    await Promise.all(reels.map(async(reel,index)=>{
@@ -135,11 +141,22 @@ button:disabled{opacity:.58;cursor:wait}
     animation.cancel();
     lastResults[index]=results[index];
    }));
-   status.textContent='STOP!';
+   const godCount=results.flat().filter(symbol=>symbol===godSymbol).length;
+   if(godCount>=3){
+    const awarded=Math.min(godCount,5);
+    freeGames+=awarded;
+    status.textContent=`CHEESE GOD ×${godCount} · ${awarded} FREE GAMES!`;
+   }else if(freeGames>0){
+    status.textContent=`FREE GAME · ${freeGames} REMAINING`;
+   }else{
+    status.textContent='STOP!';
+   }
+   updateButton();
   }catch(error){
    status.textContent='STOP!';
   }finally{
    button.disabled=false;
+   updateButton();
    busy=false;
   }
  });

@@ -7,7 +7,7 @@ from flask import send_from_directory
 @app.get("/chicken")
 @app.get("/chicken.html")
 def web_chicken_page():
-    response = send_from_directory(str(WEB_DIR / "static" / "chicken-road"), "index.html", max_age=0)
+    response = send_from_directory(str(WEB_DIR), "new chicken", mimetype="text/html", max_age=0)
     response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
     return response
 

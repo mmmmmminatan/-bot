@@ -17,7 +17,7 @@ h1{text-align:center;font-size:clamp(27px,6vw,38px);font-weight:1000;letter-spac
 .sub{text-align:center;color:#d4b58a;font-size:11px;letter-spacing:.2em;font-weight:800;margin:7px 0 25px}
 .machine{position:relative;padding:clamp(10px,2.5vw,18px);border:4px solid #e9ad42;border-radius:22px;background:linear-gradient(145deg,#773d1c,#2c170d 46%,#51260f);box-shadow:0 0 30px #ff9d2738,inset 0 0 0 2px #ffe1a044,inset 0 -12px 24px #140800}
 .machine:before{content:"";position:absolute;inset:7px;border:1px solid #ffdf8a55;border-radius:13px;pointer-events:none}
-.reels{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:minmax(0,1fr);aspect-ratio:25/12;height:auto;gap:3px;padding:5px;border-radius:11px;background:#160c07;border:2px solid #b77a32;box-shadow:inset 0 0 14px #000}
+.reels{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:minmax(0,1fr);aspect-ratio:auto;height:auto;gap:3px;padding:5px;border-radius:11px;background:#160c07;border:2px solid #b77a32;box-shadow:inset 0 0 14px #000}
 .reel{position:relative;display:block;height:100%;min-height:0;min-width:0;overflow:hidden;contain:strict}
 .reel-track{position:absolute;top:0;left:0;width:100%;display:flex;flex-direction:column;gap:3px;will-change:transform;transform:translate3d(0,0,0)}
 .cell{flex:0 0 auto;width:100%;aspect-ratio:5/4;display:grid;place-items:center;overflow:hidden;background:linear-gradient(145deg,#fff5d9,#d7bd8a);border:1px solid #9e7848}
@@ -36,7 +36,7 @@ button:disabled{opacity:.58;cursor:wait}
 <div class="wrap">
 <header><div class="brand">MBOT ROYAL</div><a class="back" href="/">← HOME</a></header>
 <h1>CHEESE SLOT</h1>
-<p class="sub">5 COLUMNS · 4 ROWS · TILE 4:5</p>
+<p class="sub">5 COLUMNS · 3 ROWS · TILE 5:4</p>
 <section class="machine" aria-label="CHEESE SLOT 5レーン3段">
 <div class="reels" id="reels"><div class="reel" data-reel="0"><div class="reel-track"></div></div>
 <div class="reel" data-reel="1"><div class="reel-track"></div></div>
@@ -60,6 +60,7 @@ button:disabled{opacity:.58;cursor:wait}
   '/assets/videoslot/symbol_3_cheese_bowl.png'
  ];
  const reels=[...document.querySelectorAll('.reel')];
+ const reelsBoard=document.getElementById('reels');
  const button=document.getElementById('spin');
  const status=document.getElementById('status');
  const pick=()=>symbols[Math.floor(Math.random()*symbols.length)];
@@ -72,6 +73,15 @@ button:disabled{opacity:.58;cursor:wait}
   cell.appendChild(img);return cell;
  };
  const gapOf=reel=>parseFloat(getComputedStyle(reel.querySelector('.reel-track')).rowGap)||3;
+ const fitBoard=()=>{
+  const first=reels[0]; if(!first)return;
+  const cs=getComputedStyle(reelsBoard);
+  const gap=parseFloat(cs.rowGap)||3;
+  const padY=parseFloat(cs.paddingTop)+parseFloat(cs.paddingBottom);
+  const borderY=parseFloat(cs.borderTopWidth)+parseFloat(cs.borderBottomWidth);
+  const cellH=first.clientWidth*4/5;
+  reelsBoard.style.height=(cellH*3+gap*2+padY+borderY)+'px';
+ };
  const build=(reel,visible,finalResults=null)=>{
   const track=reel.querySelector('.reel-track');
   const gap=gapOf(reel);
@@ -94,8 +104,10 @@ button:disabled{opacity:.58;cursor:wait}
  function showInitial(){
   reels.forEach((reel,i)=>build(reel,lastResults[i]));
  }
+ fitBoard();
  showInitial();
  let busy=false;
+ window.addEventListener('resize',()=>{if(!busy){fitBoard();showInitial();}});
  button.addEventListener('click',async()=>{
   if(busy)return;
   busy=true;
@@ -118,6 +130,7 @@ button:disabled{opacity:.58;cursor:wait}
      fill:'forwards'
     });
     await animation.finished;
+    animation.commitStyles();
     track.style.transform='translate3d(0,'+stopY+'px,0)';
     animation.cancel();
     lastResults[index]=results[index];

@@ -9338,9 +9338,13 @@ def web_videoslot_asset():
 
 @app.route("/game-icon/<path:filename>")
 def web_game_icon_asset(filename):
-    # MINE artwork is stored directly in web/; the other lobby icons live in assets/game-icons/.
-    if filename == "mine.png":
-        return send_from_directory(str(WEB_DIR), "1F9C59F1-3EC4-427B-B4BA-2EC4FFD1EB46.png")
+    # Lobby artwork stored directly in web/ rather than assets/game-icons/.
+    root_assets = {
+        "mine.png": "1F9C59F1-3EC4-427B-B4BA-2EC4FFD1EB46.png",
+        "chicken_road.png": "4F0100EA-1040-4D0F-836D-BF9BA47AECB9.png",
+    }
+    if filename in root_assets:
+        return send_from_directory(str(WEB_DIR), root_assets[filename])
     return send_from_directory(str(WEB_DIR / "assets" / "game-icons"), filename)
 
 

@@ -4,7 +4,19 @@ on:
   push:
     branches: [main]
     paths:
-      - "web/**"
+      - "web/*.html"
+      - "web/**/*.html"
+      - "web/*.mp3"
+      - "web/**/*.mp3"
+      - "web/*.b64"
+      - "web/**/*.b64"
+      - "web/*.png"
+      - "web/**/*.png"
+      - "web/**/*.jpg"
+      - "web/**/*.jpeg"
+      - "web/**/*.webp"
+      - "web/**/*.svg"
+      - "web/**/*.gif"
       - ".github/workflows/bundle-web.yml"
 
 permissions:
@@ -44,6 +56,9 @@ jobs:
                   groups["images.zip"].append(p)
 
           for archive_name, files in groups.items():
+              if not files:
+                  print(f"{archive_name}: no new source files; keeping existing archive")
+                  continue
               archive_path = root / archive_name
               with ZipFile(archive_path, "w", ZIP_DEFLATED, compresslevel=6) as z:
                   for p in sorted(files):

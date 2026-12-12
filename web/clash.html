@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#070912">
+<title>CRASH — MBOT WEB</title>
+<style>
+:root{--bg:#070912;--panel:#0e1324;--card:#151c33;--line:rgba(255,255,255,.09);--text:#f8fafc;--muted:#94a3b8;--cyan:#22d3ee;--green:#34d399;--red:#fb7185;--amber:#fbbf24;--mono:ui-monospace,SFMono-Regular,Menlo,monospace}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{width:100%;min-height:100%;background:radial-gradient(circle at 50% 0,#131c38 0%,var(--bg) 70%);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif}
+body{min-height:100dvh;display:flex;justify-content:center}
+.app{width:min(980px,100%);min-height:100dvh;padding:max(8px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom));display:grid;grid-template-rows:auto auto minmax(300px,1fr) auto;gap:8px}
+header,.history,.stage,.controls{background:rgba(14,19,36,.9);border:1px solid var(--line);border-radius:15px}
+header{display:flex;align-items:center;justify-content:space-between;padding:8px 12px;gap:8px;min-height:50px}
+.brand{display:flex;align-items:center;gap:9px;font-size:19px;font-weight:950;letter-spacing:.1em}.badge{display:grid;place-items:center;width:29px;height:29px;border-radius:9px;background:linear-gradient(135deg,var(--cyan),#a855f7);color:#07101d}
+.balance{font:800 15px var(--mono);color:var(--amber);background:#0a0e1b;border:1px solid #fbbf243d;border-radius:99px;padding:7px 11px;white-space:nowrap}.balance small{font:700 10px sans-serif;color:var(--muted);margin-right:5px}
+.icon{height:35px;width:35px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:white;font-size:16px}
+.right{display:flex;align-items:center;gap:7px}
+.history{display:flex;align-items:center;gap:8px;padding:6px 10px;min-height:36px;overflow:hidden}.history b{font-size:10px;color:var(--muted);white-space:nowrap}.history-list{display:flex;gap:5px;overflow:auto;scrollbar-width:none}.history-list::-webkit-scrollbar{display:none}.pill{font:800 11px var(--mono);padding:3px 8px;border-radius:99px;white-space:nowrap}.low{color:#fb7185;background:#f43f5e20}.mid{color:#34d399;background:#10b98120}.high{color:#d8b4fe;background:#a855f720}.mega{color:#fde047;background:#fbbf2420}
+.layout{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(260px,1fr);gap:8px;min-height:0}
+.stage{position:relative;overflow:hidden;background:linear-gradient(180deg,#0b1021,#070a14);min-height:300px}
+canvas{display:block;width:100%;height:100%;min-height:300px}
+.hud{position:absolute;inset:0;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;padding:12px 14px}
+.top{display:flex;justify-content:space-between;align-items:center}.status{font-size:11px;font-weight:900;letter-spacing:.07em;padding:5px 10px;border-radius:99px;background:#0f172acc;border:1px solid #ffffff22}.status i{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--cyan);margin-right:6px}.status.fly i{background:var(--green);box-shadow:0 0 8px var(--green)}.status.crash i{background:var(--red);box-shadow:0 0 8px var(--red)}
+.round{font:11px var(--mono);color:var(--muted);background:#0f172aaa;padding:4px 8px;border-radius:8px}
+.readout{position:absolute;left:50%;top:47%;transform:translate(-50%,-50%);width:92%;text-align:center}
+.mult{font:900 clamp(42px,8.5vw,74px)/1.05 var(--mono);letter-spacing:-.04em;text-shadow:0 0 28px #22d3ee55}.mult.fly{color:#ecfeff;text-shadow:0 0 32px #34d39977}.mult.win{color:var(--green)}.mult.crash{color:var(--red);text-shadow:0 0 34px #f43f5e99}
+.sub{font-size:13px;font-weight:750;color:var(--muted);margin-top:8px;min-height:20px}.sub.win{color:var(--green)}.sub.bad{color:#fda4af}.sub.calm{color:#bae6fd}
+.banner{font:11px var(--mono);background:#0f172acc;border:1px solid #ffffff1c;border-radius:9px;padding:7px 10px;align-self:flex-start}
+.controls{padding:12px;display:flex;flex-direction:column;justify-content:space-between;gap:12px;min-height:0}
+.field{display:flex;flex-direction:column;gap:6px}.field-head{display:flex;justify-content:space-between;color:var(--muted);font-size:11px;font-weight:800}.field-head em{font-style:normal;color:var(--cyan);font-family:var(--mono)}
+.input-row{display:flex;align-items:center;gap:5px;background:#0a0e1b;border:1px solid var(--line);border-radius:11px;padding:4px 6px}.input-row:focus-within{border-color:var(--cyan)}
+input[type=number]{min-width:0;width:100%;flex:1;background:transparent;border:0;outline:0;color:white;font:800 16px var(--mono);padding:6px}
+.chip{border:1px solid #ffffff1a;background:var(--card);color:#cbd5e1;border-radius:7px;padding:6px 8px;font:700 11px var(--mono);white-space:nowrap}
+.auto{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:8px}.toggle{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:800;white-space:nowrap}.toggle input{accent-color:var(--green);width:16px;height:16px}
+.est{display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border:1px dashed #ffffff22;border-radius:10px;color:var(--muted);font-size:12px}.est strong{color:var(--green);font:800 14px var(--mono)}
+.action{width:100%;min-height:55px;border:0;border-radius:13px;color:white;font-size:16px;font-weight:950;letter-spacing:.04em;background:linear-gradient(135deg,#06b6d4,#3b82f6);box-shadow:0 6px 22px #3b82f661}
+.action.cash{background:linear-gradient(135deg,#10b981,#059669);box-shadow:0 6px 26px #10b98180;animation:pulse .9s infinite alternate}.action.done{background:#1e293b;color:var(--green);border:1px solid #34d39955;box-shadow:none}
+.action:disabled{opacity:.45;box-shadow:none}.action small{display:block;font:700 11px var(--mono);margin-top:3px}
+.refill{display:none;border:1px solid #fbbf2477;background:#fbbf2422;color:var(--amber);border-radius:99px;padding:5px 9px;font-size:11px;font-weight:800}.refill.show{display:inline-block}
+footer{display:flex;justify-content:space-between;gap:8px;color:var(--muted);font-size:10px;padding:3px 5px}.stats{display:flex;gap:12px;font-family:var(--mono)}.stats strong{color:#e2e8f0}
+@keyframes pulse{to{box-shadow:0 8px 30px #34d399b8}}
+@media(max-width:760px){.app{grid-template-rows:auto auto minmax(270px,1fr) auto}.layout{grid-template-columns:1fr;grid-template-rows:minmax(270px,1fr) auto}.stage,canvas{min-height:270px}.controls{gap:9px}.field{gap:4px}.action{min-height:49px}}
+@media(max-height:680px) and (min-width:761px){.app{gap:5px}.controls{padding:8px;gap:6px}.stage,canvas{min-height:240px}}
+</style>
+</head>
+<body>
+<div class="app">
+<header><div class="brand"><span class="badge">🚀</span>CRASH</div><div class="right"><div class="balance"><small>残高</small><span id="balance">10,000</span></div><button id="refill" class="refill" type="button">+10,000 補充</button><button id="sound" class="icon" type="button" aria-label="サウンド切替">🔊</button></div></header>
+<section class="history"><b>履歴</b><div id="history" class="history-list"></div></section>
+<main class="layout">
+<section class="stage"><canvas id="chart"></canvas><div class="hud"><div class="top"><div id="status" class="status"><i></i><span id="statusText">READY</span></div><div id="round" class="round">ROUND #1</div></div><div class="readout"><div id="mult" class="mult">1.00x</div><div id="sub" class="sub calm">ベット額を設定してスタート</div></div><div id="banner" class="banner">待機中 — ベットしてスタート</div></div></section>
+<section class="controls">
+<div class="field"><div class="field-head"><label for="bet">ベット額</label><span>最小 10</span></div><div class="input-row"><input id="bet" type="number" min="10" step="10" value="100" inputmode="numeric"><button class="chip" data-op="half">1/2</button><button class="chip" data-op="double">2x</button><button class="chip" data-op="max">MAX</button></div></div>
+<div class="field"><div class="auto"><label class="toggle"><input id="auto" type="checkbox">オート利確</label><div class="input-row"><input id="target" type="number" min="1.05" max="100" step=".05" value="2.00" inputmode="decimal"><span style="font:12px var(--mono);color:var(--muted);padding-right:5px">x</span></div></div></div>
+<div class="est"><span>想定配当</span><strong id="estimate">200</strong></div>
+<button id="action" class="action" type="button">ベットしてスタート<small id="actionSub">100 でフライト開始</small></button>
+</section>
+</main>
+<footer><span>※ 仮想スコア専用・手動スタート方式</span><div class="stats"><span>勝率 <strong id="rate">0%</strong></span><span>最大倍率 <strong id="best">-</strong></span></div></footer>
+</div>
+<script>
+(()=>{
+const $=id=>document.getElementById(id),MIN=10,INITIAL=10000;
+const s={phase:"IDLE",balance:INITIAL,round:1,mult:1,crash:1,start:0,bet:0,cashed:false,cashMult:0,payout:0,auto:false,target:2,history:[2.34,1.42,5.80,1.12,3.19,1.87,12.40,1.05,2.04,1.65],played:0,won:0,best:0,sound:true,trail:[],particles:[]};
+const canvas=$("chart"),ctx=canvas.getContext("2d");let dpr=1,audio=null;
+function fmt(n){return Math.floor(n).toLocaleString("ja-JP")}
+function bet(){let n=parseInt($("bet").value,10);return Math.max(MIN,Number.isFinite(n)?n:MIN)}
+function target(){let n=parseFloat($("target").value);return Math.min(100,Math.max(1.05,Number.isFinite(n)?n:2))}
+function tone(f,d,type="sine",g=.07,end=null){if(!s.sound)return;try{const AC=window.AudioContext||window.webkitAudioContext;if(!audio)audio=new AC();if(audio.state==="suspended")audio.resume();const o=audio.createOscillator(),v=audio.createGain(),t=audio.currentTime;o.type=type;o.frequency.setValueAtTime(f,t);if(end)o.frequency.exponentialRampToValueAtTime(Math.max(20,end),t+d);v.gain.setValueAtTime(g,t);v.gain.exponentialRampToValueAtTime(.0008,t+d);o.connect(v);v.connect(audio.destination);o.start();o.stop(t+d)}catch(e){}}
+function crashPoint(){if(Math.random()<.03)return 1;return Math.floor(Math.min(120,Math.max(1,.97/(1-Math.random())))*100)/100}
+function curve(t){return Math.floor(Math.exp(.085*t+.0042*Math.pow(t,1.65))*100)/100}
+function history(){ $("history").replaceChildren();s.history.slice(0,14).forEach(m=>{const p=document.createElement("span");p.className="pill "+(m<1.5?"low":m<3?"mid":m<10?"high":"mega");p.textContent=m.toFixed(2)+"x";$("history").append(p)})}
+function sync(){
+$("balance").textContent=fmt(s.balance);$("refill").classList.toggle("show",s.balance<MIN&&s.phase!=="FLYING");$("round").textContent="ROUND #"+s.round;history();
+$("rate").textContent=(s.played?Math.round(s.won/s.played*100):0)+"%";$("best").textContent=s.best?s.best.toFixed(2)+"x":"-";
+const fly=s.phase==="FLYING",dead=s.phase==="CRASHED";$("bet").disabled=fly;$("auto").disabled=fly;$("target").disabled=fly;document.querySelectorAll(".chip").forEach(b=>b.disabled=fly);
+$("status").className="status"+(fly?" fly":dead?" crash":"");$("statusText").textContent=fly?"IN FLIGHT":dead?"CRASHED":"READY";
+$("mult").className="mult"+(fly?(s.cashed?" win":" fly"):dead?" crash":"");
+if(s.phase==="IDLE"){ $("mult").textContent="1.00x";$("sub").className="sub calm";$("sub").textContent="ベット額を設定してスタート";$("banner").textContent="待機中 — ベットしてスタート";$("action").className="action";$("action").disabled=s.balance<MIN;$("action").childNodes[0].textContent="ベットしてスタート";$("actionSub").textContent=s.balance<MIN?"残高不足 — 補充してください":fmt(Math.min(bet(),s.balance))+" でフライト開始";}
+if(fly){$("mult").textContent=s.mult.toFixed(2)+"x";$("sub").className="sub"+(s.cashed?" win":"");$("banner").textContent=s.cashed?"獲得配当 "+fmt(s.payout)+" ("+s.cashMult.toFixed(2)+"x)":"ベット "+fmt(s.bet)+" → 現在配当 "+fmt(s.bet*s.mult);$("action").className="action"+(s.cashed?" done":" cash");$("action").disabled=s.cashed;$("action").childNodes[0].textContent=s.cashed?fmt(s.payout)+" 利確済み":"キャッシュアウト";$("actionSub").textContent=s.cashed?s.cashMult.toFixed(2)+"x で確定":fmt(s.bet*s.mult)+" を獲得 ("+s.mult.toFixed(2)+"x)";$("sub").textContent=s.cashed?s.cashMult.toFixed(2)+"x で利確済み — フライト中":s.auto?"オート利確 "+s.target.toFixed(2)+"x 設定中":"クラッシュ前にキャッシュアウト！";}
+if(dead){$("mult").textContent=s.crash.toFixed(2)+"x";$("sub").className="sub "+(s.cashed?"win":"bad");$("sub").textContent=s.cashed?"クラッシュ "+s.crash.toFixed(2)+"x — "+fmt(s.payout)+" 獲得！":"💥 "+s.crash.toFixed(2)+"x でクラッシュ！";$("banner").textContent="次のラウンドの準備ができました";$("action").className="action";$("action").disabled=s.balance<MIN;$("action").childNodes[0].textContent="次のベットでスタート";$("actionSub").textContent=s.balance<MIN?"残高不足 — 補充してください":fmt(Math.min(bet(),s.balance))+" でフライト開始";}
+$("estimate").textContent=fmt((fly?s.bet:bet())*(s.auto?target():2));
+}
+function particles(x,y,color,n){for(let i=0;i<n;i++){const a=Math.random()*Math.PI*2,v=.8+Math.random()*3.5;s.particles.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:1,decay:.02+Math.random()*.025,color,size:2+Math.random()*3})}}
+function start(){if(s.phase==="FLYING"||s.balance<MIN)return;let n=bet();if(n>s.balance){n=s.balance;$("bet").value=n;}s.auto=$("auto").checked;s.target=target();$("target").value=s.target.toFixed(2);s.balance-=n;s.bet=n;s.cashed=false;s.cashMult=0;s.payout=0;s.mult=1;s.crash=crashPoint();s.start=performance.now();s.phase="FLYING";s.trail=[];s.particles=[];tone(260,.18,"triangle",.09,580);sync()}
+function cash(){if(s.phase!=="FLYING"||s.cashed)return;const m=s.mult,p=Math.floor(s.bet*m);s.balance+=p;s.cashed=true;s.cashMult=m;s.payout=p;s.played++;s.won++;s.best=Math.max(s.best,m);tone(587,.11,"triangle",.1);setTimeout(()=>tone(880,.18),70);particles(canvas.clientWidth*.5,canvas.clientHeight*.45,"#34d399",25);sync()}
+function bust(){if(s.phase!=="FLYING")return;s.phase="CRASHED";s.mult=s.crash;if(!s.cashed)s.played++;s.history.unshift(s.crash);if(s.history.length>25)s.history.pop();s.round++;tone(190,.35,"sawtooth",.13,45);particles(s.trail.at(-1)?.x||canvas.clientWidth*.7,s.trail.at(-1)?.y||canvas.clientHeight*.35,"#fb7185",38);sync()}
+$("action").addEventListener("click",()=>s.phase==="FLYING"?cash():start());
+document.querySelectorAll(".chip").forEach(b=>b.addEventListener("click",()=>{const n=bet(),op=b.dataset.op;let v=op==="half"?Math.max(MIN,Math.floor(n/2)):op==="double"?Math.min(s.balance,n*2):Math.max(MIN,s.balance);$("bet").value=v;sync()}));
+$("bet").addEventListener("input",sync);$("auto").addEventListener("change",sync);$("target").addEventListener("input",sync);
+$("refill").addEventListener("click",()=>{s.balance=INITIAL;if(bet()<MIN)$("bet").value=100;sync()});
+$("sound").addEventListener("click",()=>{s.sound=!s.sound;$("sound").textContent=s.sound?"🔊":"🔇";if(s.sound)tone(520,.045)});
+function resize(){const r=canvas.getBoundingClientRect();dpr=Math.min(devicePixelRatio||1,2);canvas.width=Math.max(1,Math.floor(r.width*dpr));canvas.height=Math.max(1,Math.floor(r.height*dpr))}
+addEventListener("resize",resize);resize();
+function frame(now){const w=canvas.width/dpr,h=canvas.height/dpr;ctx.save();ctx.scale(dpr,dpr);ctx.clearRect(0,0,w,h);ctx.strokeStyle="rgba(148,163,184,.07)";ctx.lineWidth=1;for(let c=1;c<6;c++){ctx.beginPath();ctx.moveTo(w*c/6,0);ctx.lineTo(w*c/6,h);ctx.stroke()}for(let r=1;r<5;r++){ctx.beginPath();ctx.moveTo(0,h*r/5);ctx.lineTo(w,h*r/5);ctx.stroke()}
+if(s.phase==="FLYING"){const next=curve((now-s.start)/1000);if(s.auto&&!s.cashed&&next>=s.target){if(s.target>=s.crash)bust();else{s.mult=s.target;cash()}}if(s.phase==="FLYING"){if(next>=s.crash)bust();else{s.mult=next;if(!s.cashed){$("mult").textContent=s.mult.toFixed(2)+"x";$("banner").textContent="ベット "+fmt(s.bet)+" → 現在配当 "+fmt(s.bet*s.mult);$("actionSub").textContent=fmt(s.bet*s.mult)+" を獲得 ("+s.mult.toFixed(2)+"x)"}}}}
+if(s.phase==="FLYING"||s.phase==="CRASHED"){const l=24,b=26,t=44,r=32,pw=Math.max(40,w-l-r),ph=Math.max(40,h-t-b),max=Math.max(2,s.mult*1.18),progress=Math.min(1,Math.log(Math.max(1.01,s.mult))/Math.log(max)),x=l+pw*Math.pow(progress,.72),y=t+ph*(1-Math.pow(progress,.85)),sx=l,sy=t+ph;s.trail.push({x,y});if(s.trail.length>140)s.trail.shift();const grad=ctx.createLinearGradient(0,t,0,sy);grad.addColorStop(0,s.phase==="CRASHED"?"#f43f5e47":s.cashed?"#34d39942":"#22d3ee47");grad.addColorStop(1,"transparent");ctx.beginPath();ctx.moveTo(sx,sy);ctx.quadraticCurveTo(sx+(x-sx)*.55,sy,x,y);ctx.lineTo(x,sy);ctx.closePath();ctx.fillStyle=grad;ctx.fill();ctx.beginPath();ctx.moveTo(sx,sy);ctx.quadraticCurveTo(sx+(x-sx)*.55,sy,x,y);ctx.strokeStyle=s.phase==="CRASHED"?"#fb7185":s.cashed?"#34d399":"#22d3ee";ctx.lineWidth=3.5;ctx.lineCap="round";ctx.stroke();if(s.phase==="FLYING"){ctx.save();ctx.translate(x,y);ctx.rotate(-.55);ctx.font="22px sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText("🚀",0,0);ctx.restore();if(Math.random()<.6)particles(x-8,y+8,s.cashed?"#34d399":"#38bdf8",1)}}}
+for(let i=s.particles.length-1;i>=0;i--){const p=s.particles[i];p.x+=p.vx;p.y+=p.vy;p.vy+=.04;p.life-=p.decay;if(p.life<=0){s.particles.splice(i,1);continue}ctx.globalAlpha=Math.max(0,p.life);ctx.fillStyle=p.color;ctx.beginPath();ctx.arc(p.x,p.y,p.size,0,Math.PI*2);ctx.fill()}ctx.globalAlpha=1;ctx.restore();requestAnimationFrame(frame)}
+sync();requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

@@ -29,7 +29,19 @@ def extract_web_bundles():
                     raise RuntimeError(f"Unsafe path in {archive_name}: {member.filename}")
             archive.extractall(BASE_DIR)
 
-    # All repository images are packed in the root-level images.zip.
+    # Older web images are bundled at web/images.zip. Extract them back into
+    # the web root so Flask can serve the original /asset paths.
+    web_image_archive = os.path.join(BASE_DIR, "images.zip")
+    if os.path.isfile(web_image_archive):
+        with zipfile.ZipFile(web_image_archive) as archive:
+            base = os.path.realpath(BASE_DIR)
+            for member in archive.infolist():
+                target = os.path.realpath(os.path.join(BASE_DIR, member.filename))
+                if target != base and not target.startswith(base + os.sep):
+                    raise RuntimeError(f"Unsafe path in web/images.zip: {member.filename}")
+            archive.extractall(BASE_DIR)
+
+    # New repository-wide images are packed in the root-level images.zip.
     project_root = os.path.dirname(BASE_DIR)
     image_archive = os.path.join(project_root, "images.zip")
     if os.path.isfile(image_archive):

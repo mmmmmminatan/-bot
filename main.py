@@ -10843,7 +10843,7 @@ def api_chicken_start():
                 cursor.execute("INSERT INTO web_chicken_rounds(user_id,currency,bet,difficulty) VALUES(%s,%s,%s,%s) RETURNING round_id",(uid,currency,bet,difficulty))
                 rid = int(cursor.fetchone()[0])
             connection.commit()
-        schedule_web_coin_log(user,"CHICKEN ROAD","BET",-bet,balance,balance-bet,f"Currency: {currency} / BET: {bet:,}",0)
+        schedule_web_coin_log({**user, "currency": currency},"CHICKEN ROAD","BET",-bet,balance,balance-bet,f"Currency: {currency} / BET: {bet:,}",0)
         return jsonify({"ok":True,"round_id":rid,"balance":balance-bet,"currency":currency})
     except psycopg2.errors.UniqueViolation:
         return jsonify({"error":"active_round","message":"進行中のゲームがあるよ。"}),409
@@ -10908,7 +10908,7 @@ def api_chicken_cashout():
                 cursor.execute("UPDATE web_chicken_rounds SET status='cashed_out',finished_at=NOW() WHERE round_id=%s",(rid,))
                 record_web_game_activity(cursor,user,"CHICKEN ROAD",currency,bet,payout,payout-bet)
             connection.commit()
-        schedule_web_coin_log(user,"CHICKEN ROAD","CASH OUT",payout,balance,balance+payout,f"Currency: {currency} / BET: {bet:,} / STEP: {steps} / MULTIPLIER: {multiplier:.2f}x",payout)
+        schedule_web_coin_log({**user, "currency": currency},"CHICKEN ROAD","CASH OUT",payout,balance,balance+payout,f"Currency: {currency} / BET: {bet:,} / STEP: {steps} / MULTIPLIER: {multiplier:.2f}x",payout)
         return jsonify({"ok":True,"balance":balance+payout,"payout":payout,"multiplier":multiplier,"currency":currency})
     except Exception:
         app.logger.exception("Chicken cashout failed")

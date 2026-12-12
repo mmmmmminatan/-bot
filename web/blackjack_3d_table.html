@@ -283,7 +283,7 @@ scene.background=null;
 // end of the table run out of frame instead of looking straight down.
 const camera=new THREE.PerspectiveCamera(43,1,.1,80);
 const target=new THREE.Vector3(0,.2,-1.25);
-camera.position.set(0,5.35,10.9);target.set(0,.2,-1.25);camera.lookAt(target);
+camera.position.set(0,6.35,10.9);target.set(0,.2,-1.25);camera.lookAt(target);
 scene.add(new THREE.HemisphereLight(0xd9e8ff,0x252c3a,2.0));
 const key=new THREE.DirectionalLight(0xffe3b0,3.1);key.position.set(-4,9,5);key.castShadow=true;key.shadow.mapSize.set(1024,1024);scene.add(key);
 const rimLight=new THREE.PointLight(0x6eb9ff,30,18);rimLight.position.set(0,4,-5);scene.add(rimLight);

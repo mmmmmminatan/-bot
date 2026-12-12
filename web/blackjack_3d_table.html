@@ -577,11 +577,9 @@ async function selectPlayerAction(button){
  });
 }
 function showWinToast(amount){
- const toast=document.querySelector('#winToast'),label=document.querySelector('#winToastAmount');
- if(!toast||!label)return;
- label.textContent='+'+formatChipTotal(amount)+' '+blackjackCurrencyLabel;
- toast.classList.remove('show');void toast.offsetWidth;toast.classList.add('show');
- clearTimeout(showWinToast.timer);showWinToast.timer=setTimeout(()=>toast.classList.remove('show'),3000);
+ const toast=document.querySelector('#winToast');
+ if(toast)toast.classList.remove('show');
+ if(typeof window.showMbotWin==='function')window.showMbotWin(amount);
 }
 let roundSettling=false;
 function animateMainChipsTo(result){
@@ -889,7 +887,6 @@ renderChipPicker();
 const chipDenominations=[5,25,100,500,1000,5000,10000];
 let blackjackCsrfToken=null;
 let blackjackBalance=null;
-let blackjackCurrencyLabel='MTC';
 let wagerRequestBusy=false;
 async function initBlackjackWallet(){
  const response=await fetch('/api/me',{credentials:'same-origin',cache:'no-store'});
@@ -898,7 +895,6 @@ async function initBlackjackWallet(){
  if(!data.authenticated||!data.csrf_token)throw new Error('ログイン状態を確認できません');
  blackjackCsrfToken=data.csrf_token;
  blackjackBalance=Number(data.balance);
- blackjackCurrencyLabel=String(data.currency||'')==='OWO'?'OWO':'MTC';
   if(!Number.isFinite(blackjackBalance))throw new Error('残高を取得できません');
  window.parent.postMessage({type:'mbot:balance-updated',balance:blackjackBalance},location.origin);
 }

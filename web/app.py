@@ -382,7 +382,7 @@ def home():
     return send_from_directory(BASE_DIR, "index.html")
 
 
-@app.get("/chicken")\n@app.get("/chicken.html")\ndef chicken_page():\n    return send_from_directory(BASE_DIR, "chicken.html")\n\n\n@app.get("/videoslot")
+@app.get("/videoslot")
 @app.get("/videoslot.html")
 def videoslot_page():
     return send_from_directory(BASE_DIR, "videoslot.html")

@@ -502,9 +502,9 @@ function makeCard(rank,suit,targetX,targetZ,faceDown=false){
     const redSuit=(suit==='♥'||suit==='♦');const ink=redSuit?'#d90429':'#111';
     function cornerPair(){
       ctx.fillStyle=ink;ctx.textBaseline='top';ctx.textAlign='left';
-      ctx.font='900 165px Arial,sans-serif';ctx.fillText(rank,45,30);
+      ctx.font='900 660px Arial,sans-serif';ctx.fillText(rank,24,18,700);
       // Upper-right suit is lifted above the mirrored lower-right rank.
-      ctx.font='900 144px Arial,sans-serif';ctx.textAlign='right';ctx.fillText(suit,705,12);
+      ctx.font='900 576px Arial,sans-serif';ctx.textAlign='right';ctx.fillText(suit,726,8,700);
     }
     cornerPair();ctx.save();ctx.translate(750,1050);ctx.rotate(Math.PI);cornerPair();ctx.restore();
   }

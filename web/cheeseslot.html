@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#21120b">
+<title>CHEESE SLOT | MBOT ROYAL</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark}
+body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% 0,#573019 0,#1b100b 55%,#0b0908 100%);color:#fff8e9;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+.wrap{width:min(780px,calc(100% - 24px));margin:auto;padding:18px 0 42px}
+header{display:flex;align-items:center;justify-content:space-between;margin-bottom:26px}
+.brand{font-size:12px;font-weight:950;letter-spacing:.18em;color:#f5c66b}
+.back{color:#f6e8d0;text-decoration:none;border:1px solid #79502d;border-radius:99px;padding:8px 13px;font-size:12px}
+h1{text-align:center;font-size:clamp(27px,6vw,38px);font-weight:1000;letter-spacing:.06em;margin:0;text-shadow:0 3px 0 #71330f,0 0 24px #ffb63866}
+.sub{text-align:center;color:#d4b58a;font-size:11px;letter-spacing:.2em;font-weight:800;margin:7px 0 25px}
+.machine{position:relative;padding:clamp(10px,2.5vw,18px);border:4px solid #e9ad42;border-radius:22px;background:linear-gradient(145deg,#773d1c,#2c170d 46%,#51260f);box-shadow:0 0 30px #ff9d2738,inset 0 0 0 2px #ffe1a044,inset 0 -12px 24px #140800}
+.machine:before{content:"";position:absolute;inset:7px;border:1px solid #ffdf8a55;border-radius:13px;pointer-events:none}
+.reels{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px;padding:5px;border-radius:11px;background:#160c07;border:2px solid #b77a32;box-shadow:inset 0 0 14px #000}
+.reel{display:grid;grid-template-rows:repeat(3,minmax(0,1fr));gap:3px;min-width:0;overflow:hidden}
+.cell{aspect-ratio:1/1;display:grid;place-items:center;overflow:hidden;background:linear-gradient(145deg,#fff5d9,#d7bd8a);border:1px solid #9e7848}
+.cell img{display:block;width:84%;height:84%;object-fit:contain;user-select:none;-webkit-user-drag:none}
+.reel.spinning .cell img{animation:roll .1s linear infinite}
+@keyframes roll{0%{transform:translateY(-9px);filter:blur(1px)}50%{transform:translateY(9px);filter:blur(2px)}100%{transform:translateY(-9px);filter:blur(1px)}}
+.controls{display:flex;justify-content:center;margin-top:22px}
+button{min-width:200px;padding:16px 38px;border:1px solid #ffe29a;border-radius:999px;background:linear-gradient(#ffd66d,#e88c20 65%,#b44d0d);color:#351605;font-size:19px;font-weight:1000;letter-spacing:.13em;box-shadow:0 5px 0 #78300c,0 10px 24px #0009;cursor:pointer}
+button:active{transform:translateY(3px);box-shadow:0 2px 0 #78300c}
+button:disabled{opacity:.58;cursor:wait}
+.status{text-align:center;min-height:20px;margin-top:15px;color:#ffd77d;font-size:12px;font-weight:900;letter-spacing:.08em}
+@media(max-width:420px){.machine{padding:8px;border-width:3px}.reels{gap:2px;padding:3px}.reel{gap:2px}.cell img{width:90%;height:90%}button{width:72%;min-width:0}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><div class="brand">MBOT ROYAL</div><a class="back" href="/">← HOME</a></header>
+<h1>CHEESE SLOT</h1>
+<p class="sub">5 REELS · 3 ROWS</p>
+<section class="machine" aria-label="CHEESE SLOT 5レーン3段">
+<div class="reels" id="reels">
+<div class="reel" data-reel="0"><div class="cell"><img alt="symbol" draggable="false"></div><div class="cell"><img alt="symbol" draggable="false"></div><div class="cell"><img alt="symbol" draggable="false"></div></div>
+<div class="reel" data-reel="1"><div class="cell"><img alt="symbol" draggable="false"></div><div class="cell"><img alt="symbol" draggable="false"></div><div class="cell"><img alt="symbol" draggable="false"></div></div>
+<div class="reel" data-reel="2"><div class="cell"><img alt="symbol" draggable="false"></div><div class="cell"><img alt="symbol" draggable="false"></div><div class="cell"><img alt="symbol" draggable="false"></div></div>
+<div class="reel" data-reel="3"><div class="cell"><img alt="symbol" draggable="false"></div><div class="cell"><img alt="symbol" draggable="false"></div><div class="cell"><img alt="symbol" draggable="false"></div></div>
+<div class="reel" data-reel="4"><div class="cell"><img alt="symbol" draggable="false"></div><div class="cell"><img alt="symbol" draggable="false"></div><div class="cell"><img alt="symbol" draggable="false"></div></div>
+</div>
+</section>
+<div class="controls"><button id="spin" type="button">SPIN</button></div>
+<div class="status" id="status" aria-live="polite">SPINを押してスタート</div>
+</div>
+<script>
+(()=>{
+ const symbols=[
+  '/assets/videoslot/symbol_7_red_topping.png',
+  '/assets/videoslot/symbol_8_eggs.png',
+  '/assets/videoslot/symbol_2_cheese.png',
+  '/assets/videoslot/symbol_1_cow.png',
+  '/assets/videoslot/symbol_4_glasses_woman.png',
+  '/assets/videoslot/symbol_5_glasses_man.png',
+  '/assets/videoslot/symbol_3_cheese_bowl.png'
+ ];
+ const reels=[...document.querySelectorAll('.reel')];
+ const button=document.getElementById('spin');
+ const status=document.getElementById('status');
+ const pick=()=>symbols[Math.floor(Math.random()*symbols.length)];
+ const paint=(reel,values)=>[...reel.querySelectorAll('img')].forEach((img,i)=>img.src=values[i]);
+ reels.forEach(reel=>paint(reel,[pick(),pick(),pick()]));
+ let busy=false;
+ button.addEventListener('click',async()=>{
+  if(busy)return;
+  busy=true;button.disabled=true;status.textContent='SPINNING…';
+  const results=reels.map(()=>[pick(),pick(),pick()]);
+  await Promise.all(reels.map((reel,index)=>new Promise(resolve=>{
+   reel.classList.add('spinning');
+   const interval=setInterval(()=>paint(reel,[pick(),pick(),pick()]),65);
+   setTimeout(()=>{
+    clearInterval(interval);paint(reel,results[index]);reel.classList.remove('spinning');resolve();
+   },820+index*250);
+  })));
+  status.textContent='STOP!';
+  button.disabled=false;busy=false;
+ });
+})();
+</script>
+</body>
+</html>

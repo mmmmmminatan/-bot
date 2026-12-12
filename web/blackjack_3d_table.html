@@ -933,7 +933,7 @@ async function draw(){
  const x=previousTarget.x+.35,z=previousTarget.z-.56;cardSerial++;
  triggerDealerDeal();
  await new Promise(resolve=>setTimeout(resolve,300));
- const newCard=makeCard(r,s,x,z);playerCardAnchors.push(newCard);showStatus('シューからカードを配っています');
+ const newCard=makeCard(r,s,x,z,false,.035);playerCardAnchors.push(newCard);showStatus('シューからカードを配っています');
  await new Promise(resolve=>setTimeout(resolve,900));dealingNow=false;showStatus('カードを追加しました');
 }
 

@@ -80,6 +80,9 @@ def send_th_final_win_log(user, profit, currency="MTC"):
         app.logger.exception("TH final win log failed")
 
 def record_web_game_activity(cursor, user, game, currency, bet, win_amount, net_result):
+    # WebのログはOWOのみ。MTCのゲーム結果はWeb WIN FEEDへ登録しない。
+    if str(currency or "").upper() != "OWO":
+        return
     cursor.execute("CREATE TABLE IF NOT EXISTS web_game_activity (activity_id BIGSERIAL PRIMARY KEY,user_id TEXT NOT NULL,display_name TEXT NOT NULL,game_name TEXT NOT NULL,currency TEXT NOT NULL,bet BIGINT NOT NULL DEFAULT 0,win_amount BIGINT NOT NULL DEFAULT 0,net_result BIGINT NOT NULL DEFAULT 0,created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())")
     cursor.execute("INSERT INTO web_game_activity (user_id,display_name,game_name,currency,bet,win_amount,net_result) VALUES (%s,%s,%s,%s,%s,%s,%s)", (str(user.get('id') or ''),str(user.get('display_name') or user.get('username') or 'Player')[:80],game,currency,max(0,int(bet)),max(0,int(win_amount)),int(net_result)))
     cursor.execute("NOTIFY mbot_win_feed, 'new'")
@@ -1162,6 +1165,7 @@ def api_win_feed():
                 cursor.execute("""
                     SELECT display_name, game_name, currency, bet, win_amount, created_at, net_result
                     FROM web_game_activity
+                    WHERE currency = 'OWO' AND net_result > 0
                     ORDER BY created_at DESC, activity_id DESC
                     LIMIT %s
                 """, (limit,))
@@ -2141,7 +2145,7 @@ if __name__ == "__main__":
                 cursor.execute("ALTER TABLE web_game_activity ADD COLUMN IF NOT EXISTS win_amount BIGINT NOT NULL DEFAULT 0")
                 cursor.execute("ALTER TABLE web_game_activity ADD COLUMN IF NOT EXISTS net_result BIGINT NOT NULL DEFAULT 0")
                 cursor.execute("ALTER TABLE web_game_activity ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()")
-                cursor.execute('SELECT display_name,game_name,currency,bet,win_amount,created_at,net_result FROM web_game_activity ORDER BY created_at DESC,activity_id DESC LIMIT %s',(limit,))
+                cursor.execute("SELECT display_name,game_name,currency,bet,win_amount,created_at,net_result FROM web_game_activity WHERE currency='OWO' AND net_result > 0 ORDER BY created_at DESC,activity_id DESC LIMIT %s",(limit,))
                 rows=cursor.fetchall()
         return jsonify({'entries':[{'display_name':x[0],'game':x[1],'currency':x[2],'bet':int(x[3]),'win_amount':int(x[4]),'created_at':x[5].isoformat(),'net_result':int(x[6])} for x in rows]})
     except Exception:

@@ -3390,6 +3390,75 @@ class AllCashView(discord.ui.View):
         self.update_buttons()
         await interaction.response.edit_message(embed=self.make_embed(), view=self)
 
+
+@bot.tree.command(name="code_setup", description="Web版Moreで使える報酬コードを作成（オーナー専用）")
+@app_commands.describe(
+    code="引き換えコード（英数字・最大32文字）",
+    currency="報酬通貨",
+    reward="付与するゲーム内スコア",
+    conditions="条件をカンマ区切りで指定：deposit,limit（複数可／空欄なら無条件）",
+    min_owo_deposit="必要な累計OWO入金スコア（deposit条件用）",
+    max_uses="コード全体の利用上限人数（limit条件用）",
+)
+@app_commands.choices(currency=[
+    app_commands.Choice(name="OWO", value="OWO"),
+    app_commands.Choice(name="MTC", value="MTC"),
+])
+async def code_setup_command(
+    interaction: discord.Interaction,
+    code: str,
+    currency: app_commands.Choice[str],
+    reward: app_commands.Range[int, 1, 2000000000],
+    conditions: str = "",
+    min_owo_deposit: app_commands.Range[int, 1, 2000000000] = 1,
+    max_uses: app_commands.Range[int, 1, 1000000] = 1,
+):
+    if not await require_owner(interaction):
+        return
+    code_value = str(code).upper()
+    if not re.fullmatch(r"[A-Z0-9_-]{3,32}", code_value):
+        await interaction.response.send_message("コードは英大文字・数字・_・-の3〜32文字で入力してね。", ephemeral=True)
+        return
+    selected = {part.strip().lower() for part in str(conditions or "").split(",") if part.strip()}
+    if not selected.issubset({"deposit", "limit"}):
+        await interaction.response.send_message("conditionsは deposit と limit だけ指定できるよ。例：deposit,limit", ephemeral=True)
+        return
+    min_deposit = int(min_owo_deposit) if "deposit" in selected else None
+    max_count = int(max_uses) if "limit" in selected else None
+    try:
+        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+            with connection.cursor() as cursor:
+                cursor.execute("""
+                    CREATE TABLE IF NOT EXISTS web_reward_codes (
+                        code TEXT PRIMARY KEY, currency TEXT NOT NULL CHECK (currency IN ('OWO','MTC')),
+                        reward BIGINT NOT NULL CHECK (reward > 0), conditions JSONB NOT NULL DEFAULT '{}'::jsonb,
+                        max_uses BIGINT, used_count BIGINT NOT NULL DEFAULT 0, active BOOLEAN NOT NULL DEFAULT TRUE,
+                        created_by TEXT NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                    )
+                """)
+                cursor.execute("""
+                    INSERT INTO web_reward_codes(code,currency,reward,conditions,max_uses,created_by)
+                    VALUES (%s,%s,%s,%s::jsonb,%s,%s)
+                """, (code_value,currency.value,int(reward),json.dumps({"min_owo_deposit":min_deposit}),max_count,str(interaction.user.id)))
+        await interaction.response.send_message(
+            f"✅ コード **{code_value}** を作成したよ。\n報酬：**{int(reward):,} {currency.value}**\n"
+            f"条件：**{', '.join(sorted(selected)) if selected else 'なし'}**"
+            + (f"\n累計OWO入金：{min_deposit:,}以上" if min_deposit else "")
+            + (f"\n利用上限：{max_count:,}人" if max_count else "")
+            + "\nWeb版Moreから引き換えできるよ。",
+            ephemeral=True,
+        )
+    except psycopg2.errors.UniqueViolation:
+        await interaction.response.send_message("そのコードは既に使われているよ。", ephemeral=True)
+    except Exception:
+        traceback.print_exc()
+        msg = "コード作成に失敗したよ。"
+        if interaction.response.is_done():
+            await interaction.followup.send(msg, ephemeral=True)
+        else:
+            await interaction.response.send_message(msg, ephemeral=True)
+
+
 @bot.tree.command(
     name="all_cash",
     description="全メンバーの残高一覧を表示する（オーナー本人専用）",
@@ -7437,6 +7506,83 @@ def web_api_highlow_action():
     except Exception:
         app.logger.exception("HIGHLOW action failed")
         return jsonify({"error":"highlow_action_failed"}),503
+
+
+@app.route("/api/redeem-code", methods=["POST"])
+def web_redeem_code_api():
+    user = session.get("user")
+    if not isinstance(user, dict) or not user.get("id"):
+        return jsonify({"ok": False, "message": "Discordログインが必要だよ。"}), 401
+    csrf = session.get("web_csrf_token")
+    supplied = request.headers.get("X-CSRF-Token", "")
+    if not csrf or not supplied or not secrets.compare_digest(csrf, supplied):
+        return jsonify({"ok": False, "message": "ページを再読み込みしてね。"}), 403
+    payload = request.get_json(silent=True) or {}
+    code_value = str(payload.get("code") or "").strip().upper()
+    if not re.fullmatch(r"[A-Z0-9_-]{3,32}", code_value):
+        return jsonify({"ok": False, "message": "コードを確認してね。"}), 400
+    uid = str(user["id"])
+    try:
+        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+            with connection.cursor() as cursor:
+                cursor.execute("""
+                    CREATE TABLE IF NOT EXISTS web_reward_codes (
+                        code TEXT PRIMARY KEY, currency TEXT NOT NULL CHECK (currency IN ('OWO','MTC')),
+                        reward BIGINT NOT NULL CHECK (reward > 0), conditions JSONB NOT NULL DEFAULT '{}'::jsonb,
+                        max_uses BIGINT, used_count BIGINT NOT NULL DEFAULT 0, active BOOLEAN NOT NULL DEFAULT TRUE,
+                        created_by TEXT NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                    )
+                """)
+                cursor.execute("""
+                    CREATE TABLE IF NOT EXISTS web_reward_code_uses (
+                        code TEXT NOT NULL REFERENCES web_reward_codes(code), user_id TEXT NOT NULL,
+                        currency TEXT NOT NULL, reward BIGINT NOT NULL, used_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                        PRIMARY KEY (code,user_id)
+                    )
+                """)
+                cursor.execute("SELECT currency,reward,conditions,max_uses,used_count,active FROM web_reward_codes WHERE code=%s FOR UPDATE", (code_value,))
+                row = cursor.fetchone()
+                if not row or not row[5]:
+                    return jsonify({"ok": False, "message": "コードが見つからないか、無効だよ。"}), 404
+                currency, reward, conditions, max_uses, used_count, active = row
+                cursor.execute("SELECT 1 FROM web_reward_code_uses WHERE code=%s AND user_id=%s", (code_value,uid))
+                if cursor.fetchone():
+                    return jsonify({"ok": False, "message": "このコードは既に使用済みだよ。"}), 409
+                if max_uses is not None and int(used_count) >= int(max_uses):
+                    return jsonify({"ok": False, "message": "このコードは利用上限に達しているよ。"}), 409
+                condition_data = conditions if isinstance(conditions, dict) else {}
+                min_deposit = int(condition_data.get("min_owo_deposit") or 0)
+                if min_deposit:
+                    cursor.execute("SELECT COALESCE(SUM(amount),0) FROM web_owo_transactions WHERE user_id=%s AND kind='deposit'", (uid,))
+                    deposited = int(cursor.fetchone()[0] or 0)
+                    if deposited < min_deposit:
+                        return jsonify({"ok": False, "message": f"累計OWO入金 {min_deposit:,} 以上が必要だよ。"}), 403
+                if currency == "OWO":
+                    cursor.execute("""
+                        INSERT INTO web_owo_balances(user_id,balance,updated_at) VALUES (%s,%s,NOW())
+                        ON CONFLICT(user_id) DO UPDATE SET balance=web_owo_balances.balance+EXCLUDED.balance,updated_at=NOW()
+                        RETURNING balance
+                    """, (uid,int(reward)))
+                    new_balance = int(cursor.fetchone()[0])
+                else:
+                    _ensure_json_table(cursor)
+                    cursor.execute("""
+                        INSERT INTO bot_json_data(data_key,payload,updated_at)
+                        VALUES (%s,jsonb_build_object(%s,%s::bigint),NOW())
+                        ON CONFLICT(data_key) DO UPDATE SET
+                        payload=jsonb_set(COALESCE(bot_json_data.payload,'{}'::jsonb),ARRAY[%s]::text[],
+                          to_jsonb(COALESCE((bot_json_data.payload->>%s)::bigint,0)+%s::bigint),true),
+                        updated_at=NOW()
+                        RETURNING payload->>%s
+                    """, (BALANCE_DATA_KEY,uid,int(reward),uid,uid,int(reward),uid))
+                    new_balance = int(cursor.fetchone()[0] or 0)
+                cursor.execute("INSERT INTO web_reward_code_uses(code,user_id,currency,reward) VALUES (%s,%s,%s,%s)", (code_value,uid,currency,int(reward)))
+                cursor.execute("UPDATE web_reward_codes SET used_count=used_count+1 WHERE code=%s", (code_value,))
+        return jsonify({"ok": True,"message": f"{int(reward):,} {currency} を受け取ったよ！","currency":currency,"reward":int(reward),"balance":new_balance})
+    except Exception:
+        app.logger.exception("Reward code redemption failed")
+        return jsonify({"ok": False,"message":"引き換えに失敗したよ。少し待ってから試してね。"}), 503
+
 
 @app.route("/")
 def home():

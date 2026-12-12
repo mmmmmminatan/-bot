@@ -746,6 +746,7 @@ body {
   // Entities
   let trafficCars = [];
   let killerCar = null;
+  let failEffect = null; // car, manhole, fire
   let feathers = [];
   let dustParticles = [];
   let barricades = {}; // laneIndex -> dropProgress (0..1)
@@ -879,6 +880,7 @@ body {
     chicken.squashTimer = 0;
     chicken.scaredTimer = 0;
     killerCar = null;
+    failEffect = null;
     feathers = [];
     dustParticles = [];
     barricades = {};
@@ -958,15 +960,24 @@ body {
     if (isFail) {
       gameState = 'CRASHED';
       chicken.scaredTimer = 25;
-      const style = CAR_STYLES[Math.floor(Math.random() * CAR_STYLES.length)];
-      killerCar = {
-        lane: step,
-        x: getLaneCenterX(step),
-        y: -150,
-        speed: 19,
-        style,
-        hitDone: false
-      };
+      failEffect = ['car', 'manhole', 'fire'][Math.floor(Math.random() * 3)];
+      if (failEffect === 'car') {
+        const style = CAR_STYLES[Math.floor(Math.random() * CAR_STYLES.length)];
+        killerCar = {
+          lane: step,
+          x: getLaneCenterX(step),
+          y: -150,
+          speed: 19,
+          style,
+          hitDone: false
+        };
+      } else {
+        chicken.deathTimer = 0;
+        setTimeout(() => {
+          setControlsDisabled(false);
+          renderActionButtons();
+        }, 1100);
+      }
       renderActionButtons();
     } else {
       if (step >= 1) {
@@ -1027,6 +1038,9 @@ body {
     if (chicken.flapTimer > 0) chicken.flapTimer--;
     if (chicken.scaredTimer > 0) chicken.scaredTimer--;
     if (chicken.squashed) chicken.squashTimer++;
+    if (gameState === 'CRASHED' && failEffect && failEffect !== 'car') {
+      chicken.deathTimer = (chicken.deathTimer || 0) + 1;
+    }
     if (gameState === 'JUMPING') {
       chicken.jumpProgress += 0.085;
       if (chicken.jumpProgress >= 1) {
@@ -1499,7 +1513,52 @@ body {
       ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
       ctx.fill();
     });
-    drawChicken(chicken.x, chicken.y);
+    if (failEffect === 'manhole') {
+      const p = Math.min(1, (chicken.deathTimer || 0) / 42);
+      ctx.save();
+      ctx.translate(chicken.x, chicken.y + 14);
+      ctx.fillStyle = '#090b12';
+      ctx.beginPath();
+      ctx.ellipse(0, 8, 31 + p * 8, 13 + p * 5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#8993a3';
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.ellipse(0, 8, 36, 17, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+      ctx.save();
+      ctx.globalAlpha = 1 - p;
+      ctx.translate(chicken.x, chicken.y - p * 34);
+      ctx.scale(1 - p * .55, 1 - p * .55);
+      drawChicken(0, 0);
+      ctx.restore();
+    } else {
+      drawChicken(chicken.x, chicken.y);
+    }
+    if (failEffect === 'fire') {
+      const t = (chicken.deathTimer || 0) * .18;
+      ctx.save();
+      ctx.translate(chicken.x, chicken.y + 15);
+      for (let i = 0; i < 7; i++) {
+        const x = Math.sin(t + i * 1.7) * (9 + i * 3);
+        const h = 28 + Math.abs(Math.sin(t * 1.4 + i)) * 35;
+        ctx.fillStyle = i % 2 ? '#ff7b22' : '#ffd32a';
+        ctx.beginPath();
+        ctx.moveTo(x - 9, 15);
+        ctx.quadraticCurveTo(x - 15, 15 - h * .55, x, 15 - h);
+        ctx.quadraticCurveTo(x + 15, 15 - h * .55, x + 9, 15);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+      ctx.save();
+      ctx.fillStyle = 'rgba(255,70,20,.95)';
+      ctx.font = '900 17px "Segoe UI", Arial';
+      ctx.textAlign = 'center';
+      ctx.fillText('ROASTED!', chicken.x, chicken.y - 55);
+      ctx.restore();
+    }
     for (const laneStr in barricades) {
       const lane = parseInt(laneStr, 10);
       drawBarricade(getLaneCenterX(lane), H * 0.54, barricades[lane]);

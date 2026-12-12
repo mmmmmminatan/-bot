@@ -9,12 +9,12 @@
 .wrap{width:min(620px,100%);margin:auto;padding:16px 14px 28px}.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}.brand{font-weight:1000;letter-spacing:1.5px;color:var(--gold);font-size:18px}.balance{background:#202a37;border:1px solid #354456;padding:9px 13px;border-radius:12px;font-size:12px;color:#aebdca}.balance b{color:#fff;margin-left:5px}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:14px;margin-bottom:13px;box-shadow:0 8px 24px #0002}.label{font-size:11px;letter-spacing:1.4px;color:#9eafc1;font-weight:900}.betrow{display:flex;gap:8px;margin-top:9px}.betrow button{flex:1;background:#293746;color:#fff;border:1px solid #405367;border-radius:10px;padding:10px 3px;font-weight:850}.betrow button.active{background:var(--gold);color:#201707;border-color:#ffe08a}.custom{display:flex;margin-top:9px}.custom input{width:100%;background:#101923;border:1px solid #405367;color:white;border-radius:10px;padding:11px;font-size:16px}
 .game-head{display:flex;justify-content:space-between;align-items:center;margin:4px 2px 9px}.game-head small{font-size:10px;color:#9eafc1;font-weight:900;letter-spacing:1px}.mult{font-size:25px;color:#ffdb72;font-weight:1000}
-.road{height:420px;position:relative;overflow:hidden;border-radius:18px;border:3px solid #53616b;background:#315a3b;isolation:isolate;box-shadow:inset 0 0 35px #0007}
-.roadside{position:absolute;inset:0;background:repeating-linear-gradient(0deg,#315a3b 0 28px,#376b43 29px 58px);z-index:-3}
-.road-surface{position:absolute;left:14%;right:14%;top:0;bottom:0;background:linear-gradient(180deg,#41484e,#30373d 48%,#41484e);z-index:-2}
+.road{height:420px;position:relative;overflow:hidden;border-radius:18px;border:3px solid #53616b;background:linear-gradient(180deg,#41484e,#30373d 48%,#41484e);isolation:isolate;box-shadow:inset 0 0 35px #0007}
+.roadside{position:absolute;left:0;top:0;bottom:0;width:14%;background:repeating-linear-gradient(0deg,#315a3b 0 28px,#376b43 29px 58px);border-right:4px solid #b4a36a;z-index:-1}
+.road-surface{position:absolute;left:14%;right:0;top:0;bottom:0;background:linear-gradient(180deg,#41484e,#30373d 48%,#41484e);z-index:-2}
 .road-surface:before,.road-surface:after{content:"";position:absolute;left:0;right:0;height:5px;background:repeating-linear-gradient(90deg,#e5c85b 0 34px,transparent 34px 58px);opacity:.9}
 .road-surface:before{top:0}.road-surface:after{bottom:0}
-.lane-mark{position:absolute;left:14%;right:14%;height:2px;background:repeating-linear-gradient(90deg,#dce0dfaa 0 24px,transparent 24px 45px)}
+.lane-mark{position:absolute;left:14%;right:0;height:2px;background:repeating-linear-gradient(90deg,#dce0dfaa 0 24px,transparent 24px 45px)}
 .lane-mark.one{top:38%}.lane-mark.two{top:62%}
 .scene{position:absolute;inset:0;overflow:hidden}
 .car{position:absolute;width:43px;height:76px;top:-100px;filter:drop-shadow(0 4px 2px #1119);animation:drive-down var(--speed,5s) linear infinite;animation-delay:var(--delay,0s);z-index:3}
@@ -68,6 +68,20 @@
 let balance=0,bet=100,round=false,steps=0,mult=1,roundId=null,busy=false;
 const $=id=>document.getElementById(id);
 async function api(path,data){const r=await fetch(path,{method:data?'POST':'GET',headers:data?{'Content-Type':'application/json'}:{},body:data?JSON.stringify(data):undefined});const j=await r.json();if(!r.ok)throw Error(j.message||j.error||'通信エラー');return j}
+function saveRound(){
+ if(round){sessionStorage.setItem('mbotChickenRound',JSON.stringify({round:true,steps,mult,bet,roundId}));}
+ else{sessionStorage.removeItem('mbotChickenRound');}
+}
+function restoreRound(){
+ try{
+  const saved=JSON.parse(sessionStorage.getItem('mbotChickenRound')||'null');
+  if(!saved||saved.round!==true)return false;
+  round=true;steps=Math.max(0,Math.min(7,Number(saved.steps)||0));mult=Math.max(1,Number(saved.mult)||1);
+  bet=Math.max(1,Number(saved.bet)||100);roundId=saved.roundId??null;
+  $('bet').value=bet;spawnCars();$('message').textContent='進行中のゲームを復元したよ！続きから遊べるよ';
+  paint();return true;
+ }catch(e){sessionStorage.removeItem('mbotChickenRound');return false;}
+}
 function paint(){
  $('balance').textContent=balance.toLocaleString();$('stepNo').textContent=steps;$('distance').textContent=steps+' / 7';
  $('mult').textContent=mult.toFixed(2)+'×';$('hudMult').textContent=mult.toFixed(2)+'×';
@@ -76,7 +90,7 @@ function paint(){
 }
 function resetView(){
  $('over').classList.remove('show');$('chicken').style.left='6%';$('chicken').style.top='50%';$('chicken').classList.remove('walking');
- $('message').textContent='BETを選択してゲーム開始！';round=false;steps=0;mult=1;roundId=null;
+ $('message').textContent='BETを選択してゲーム開始！';round=false;steps=0;mult=1;roundId=null;saveRound();
  $('scene').innerHTML='';spawnCars();paint();
 }
 function carSvg(color,windowColor){
@@ -104,7 +118,7 @@ async function start(){
  if(round||busy)return;bet=Math.floor(Number($('bet').value));
  if(!Number.isFinite(bet)||bet<1){$('message').textContent='BETは1以上で入力してね';return}
  busy=true;paint();
- try{const r=await api('/api/chicken/start',{bet});balance=r.balance;roundId=r.round_id;round=true;steps=0;mult=1;spawnCars();$('message').textContent='スタート！マンホールを渡って進もう';paint()}
+ try{const r=await api('/api/chicken/start',{bet});balance=r.balance;roundId=r.round_id;round=true;steps=0;mult=1;spawnCars();saveRound();$('message').textContent='スタート！マンホールを渡って進もう';paint()}
  catch(e){$('message').textContent=e.message}
  finally{busy=false;paint()}
 }
@@ -113,19 +127,19 @@ async function step(){
  busy=true;paint();$('chicken').classList.remove('walking');void $('chicken').offsetWidth;$('chicken').classList.add('walking');
  try{
   const r=await api('/api/chicken/step',{});balance=r.balance;steps=r.steps;mult=r.multiplier;const path=$('manholePath');$('chicken').style.left=(6+steps*11)+'%';
-  if(r.crashed){showCollisionCar(Math.max(0,steps-1));$('chicken').style.left=(6+steps*11)+'%';round=false;$('chicken').classList.remove('walking');$('overTitle').textContent='GAME OVER';$('overText').textContent='今回の獲得スコアは 0';setTimeout(()=>$('over').classList.add('show'),850);$('message').textContent='車にぶつかった！'}
-  else{$('message').textContent='このレーンは安全！もう1歩進む？'}
+  if(r.crashed){showCollisionCar(Math.max(0,steps-1));$('chicken').style.left=(6+steps*11)+'%';round=false;saveRound();$('chicken').classList.remove('walking');$('overTitle').textContent='GAME OVER';$('overText').textContent='今回の獲得スコアは 0';setTimeout(()=>$('over').classList.add('show'),850);$('message').textContent='車にぶつかった！'}
+  else{saveRound();$('message').textContent='このレーンは安全！もう1歩進む？'}
  }catch(e){$('message').textContent=e.message;round=false}
  finally{busy=false;if(!round)$('chicken').classList.remove('walking');paint()}
 }
 async function cashout(){
  if(!round||busy)return;busy=true;paint();
- try{const r=await api('/api/chicken/cashout',{});balance=r.balance;round=false;$('chicken').classList.remove('walking');$('overTitle').textContent='CASH OUT!';$('overText').textContent='+'+r.payout.toLocaleString()+' SCORE';$('over').classList.add('show');$('message').textContent='キャッシュアウト成功！'}
+ try{const r=await api('/api/chicken/cashout',{});balance=r.balance;round=false;saveRound();$('chicken').classList.remove('walking');$('overTitle').textContent='CASH OUT!';$('overText').textContent='+'+r.payout.toLocaleString()+' SCORE';$('over').classList.add('show');$('message').textContent='キャッシュアウト成功！'}
  catch(e){$('message').textContent=e.message}
  finally{busy=false;paint()}
 }
 $('stepBtn').onclick=step;$('cashBtn').onclick=cashout;
 $('bet').oninput=()=>{bet=Number($('bet').value);document.querySelectorAll('[data-bet]').forEach(b=>b.classList.toggle('active',Number(b.dataset.bet)===bet))};
 document.querySelectorAll('[data-bet]').forEach(b=>b.onclick=()=>{$('bet').value=b.dataset.bet;$('bet').dispatchEvent(new Event('input'))});
-spawnCars();refresh();
+spawnCars();restoreRound();refresh();
 </script></body></html>

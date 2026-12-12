@@ -17,7 +17,7 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 # Web source files are stored in grouped ZIP archives in the repository.
 # Extract them on startup so existing URLs and relative asset paths keep working.
 def extract_web_bundles():
-    for archive_name in ("games.zip", "sounds.zip", "images.zip"):
+    for archive_name in ("games.zip", "sounds.zip"):
         archive_path = os.path.join(BASE_DIR, archive_name)
         if not os.path.isfile(archive_path):
             continue
@@ -28,6 +28,18 @@ def extract_web_bundles():
                 if target != base and not target.startswith(base + os.sep):
                     raise RuntimeError(f"Unsafe path in {archive_name}: {member.filename}")
             archive.extractall(BASE_DIR)
+
+    # All repository images are packed in the root-level images.zip.
+    project_root = os.path.dirname(BASE_DIR)
+    image_archive = os.path.join(project_root, "images.zip")
+    if os.path.isfile(image_archive):
+        with zipfile.ZipFile(image_archive) as archive:
+            base = os.path.realpath(project_root)
+            for member in archive.infolist():
+                target = os.path.realpath(os.path.join(project_root, member.filename))
+                if target != base and not target.startswith(base + os.sep):
+                    raise RuntimeError(f"Unsafe path in images.zip: {member.filename}")
+            archive.extractall(project_root)
 
 extract_web_bundles()
 app = Flask(__name__, static_folder=BASE_DIR, static_url_path="")

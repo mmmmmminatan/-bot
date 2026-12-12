@@ -3,6 +3,7 @@ import math
 import os
 import secrets
 import select
+import shutil
 import time
 import zipfile
 from urllib.error import HTTPError, URLError
@@ -17,7 +18,7 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 # Web source files are stored in grouped ZIP archives in the repository.
 # Extract them on startup so existing URLs and relative asset paths keep working.
 def extract_web_bundles():
-    for archive_name in ("games.zip", "sounds.zip"):
+    for archive_name in ("games.zip", "sounds.zip", "all-game-icons.zip"):
         archive_path = os.path.join(BASE_DIR, archive_name)
         if not os.path.isfile(archive_path):
             continue
@@ -28,6 +29,13 @@ def extract_web_bundles():
                 if target != base and not target.startswith(base + os.sep):
                     raise RuntimeError(f"Unsafe path in {archive_name}: {member.filename}")
             archive.extractall(BASE_DIR)
+
+    # Some older bundles contain an extra "web/" directory prefix.
+    # Merge that layer back into the actual Flask static root.
+    nested_web = os.path.join(BASE_DIR, "web")
+    if os.path.isdir(nested_web):
+        shutil.copytree(nested_web, BASE_DIR, dirs_exist_ok=True)
+        shutil.rmtree(nested_web)
 
     # Older web images are bundled at web/images.zip. Extract them back into
     # the web root so Flask can serve the original /asset paths.

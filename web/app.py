@@ -389,6 +389,14 @@ def home():
 
 
 
+@app.get("/videoslot")
+@app.get("/videoslot.html")
+def videoslot_page():
+    response = send_from_directory(BASE_DIR, "videoslot.html")
+    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+    return response
+
+
 @app.get("/blackjack/3d")
 def blackjack_3d_page():
     response = send_from_directory(BASE_DIR, "blackjack_3d_table.html")

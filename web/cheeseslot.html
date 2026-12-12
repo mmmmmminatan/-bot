@@ -106,7 +106,8 @@ button:disabled{opacity:.58;cursor:wait}
     const overshootY=endY+step*0.18;
     const animation=track.animate([
      {transform:'translate3d(0,'+startY+'px,0)',offset:0,easing:'cubic-bezier(.12,.72,.18,1)'},
-     {transform:'translate3d(0,'+overshootY+'px,0)',offset:.88,easing:'cubic-bezier(.2,.8,.25,1)'},
+     {transform:'translate3d(0,'+endY+'px,0)',offset:.94,easing:'steps(1,end)'},
+     {transform:'translate3d(0,'+overshootY+'px,0)',offset:.97,easing:'steps(1,end)'},
      {transform:'translate3d(0,'+endY+'px,0)',offset:1}
     ],{
      duration:2350,

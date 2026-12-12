@@ -121,7 +121,10 @@ button:disabled{opacity:.58;cursor:wait}
   status.textContent=usingFreeGame?`FREE GAME · ${freeGames} LEFT`:'SPINNING…';
   const results=reels.map(()=>[pick(),pick(),pick()]);
   try{
+   let suspenseUsed=false;
    await Promise.all(reels.map(async(reel,index)=>{
+    const priorGods=results.slice(0,index).flat().filter(symbol=>symbol===godSymbol).length;
+    const suspenseDelay=(!suspenseUsed&&priorGods>=2)?(suspenseUsed=true,1000):0;
     const {track,step,startY,endY}=build(reel,lastResults[index],results[index]);
     // Pass slightly below the stop point, then return to the exact target.
     const overshootY=endY+step*0.18;
@@ -131,7 +134,7 @@ button:disabled{opacity:.58;cursor:wait}
      {transform:'translate3d(0,'+endY+'px,0)',offset:1,easing:'cubic-bezier(.2,.65,.3,1)'}
     ],{
      duration:2600,
-     delay:index*150,
+     delay:index*150+suspenseDelay,
      easing:'linear',
      fill:'forwards'
     });

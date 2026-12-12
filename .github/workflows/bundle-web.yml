@@ -19,6 +19,7 @@ on:
       - "web/**/*.svg"
       - "web/**/*.gif"
       - ".github/workflows/bundle-web.yml"
+      - "web/app.py"
 
 permissions:
   contents: write

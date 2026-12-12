@@ -194,6 +194,19 @@ body {
   font-weight: 900;
   margin-top: 2px;
 }
+/* Prevent double-tap zoom on Chicken Road controls while keeping normal page zoom available elsewhere. */
+.control-panel button,
+.control-panel .bet-input-box,
+.control-panel .quick-bets,
+.control-panel .diff-row,
+.control-panel .action-row {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.control-panel button {
+  -webkit-user-select: none;
+  user-select: none;
+}
 /* Control Panel */
 .control-panel {
   background-color: #212636;

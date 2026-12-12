@@ -9387,7 +9387,7 @@ def record_web_game_activity(cursor, user, game, currency, bet, win_amount, net_
 @app.get("/chicken.html")
 def chicken_page():
     # Serve the user's newly added standalone Chicken Road 2.0 file.
-    response = send_from_directory(str(WEB_DIR), "new chicken", mimetype="text/html", max_age=0)
+    response = send_from_directory(str(WEB_DIR / "static" / "chicken-road"), "index.html", max_age=0)
     response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
     return response
 

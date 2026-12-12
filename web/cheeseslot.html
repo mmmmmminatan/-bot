@@ -110,14 +110,17 @@ button:disabled{opacity:.58;cursor:wait}
     if(e.propertyName!=='transform')return;
     track.removeEventListener('transitionend',onEnd);
     track.style.transitionDelay='0s';
+    track.style.transition='none';
     lastResults[index]=results[index];
     resolve();
    };
    track.addEventListener('transitionend',onEnd);
    requestAnimationFrame(()=>requestAnimationFrame(()=>{
+    // build() disables transitions while rebuilding; explicitly re-enable it here.
+    track.style.transition='transform 2.6s cubic-bezier(.15,.72,.18,1)';
     track.style.transitionDelay=(index*100)+'ms';
     track.classList.add('moving');
-    // Positive Y translation makes the symbols travel down the window.
+    // Move the strip downward; stagger each lane from left to right.
     track.style.transform='translate3d(0,'+(-4*step)+'px,0)';
    }));
    setTimeout(()=>{
@@ -127,7 +130,7 @@ button:disabled{opacity:.58;cursor:wait}
      lastResults[index]=results[index];
      resolve();
     }
-   },3100+index*100);
+   },3150);
   }));
   Promise.all(jobs).then(()=>{
    reels.forEach((reel,index)=>{

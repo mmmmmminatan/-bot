@@ -3609,7 +3609,7 @@ async def code_setup_command(
 
 @bot.tree.command(
     name="all_cash",
-    description="全メンバーの残高一覧を表示する（オーナー本人専用）",
+    description="OWO残高ランキングを表示する（オーナー本人専用）",
 )
 async def all_cash_command(interaction: discord.Interaction):
     if not await require_owner(interaction):
@@ -3631,9 +3631,29 @@ async def all_cash_command(interaction: discord.Interaction):
         traceback.print_exc()
         members = [member for member in interaction.guild.members if not member.bot]
 
+    try:
+        member_ids = [str(member.id) for member in members]
+        owo_balances = {}
+        if member_ids:
+            with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+                with connection.cursor() as cursor:
+                    cursor.execute(
+                        "SELECT user_id, balance FROM web_owo_balances WHERE user_id = ANY(%s)",
+                        (member_ids,),
+                    )
+                    owo_balances = {str(row[0]): int(row[1] or 0) for row in cursor.fetchall()}
+    except Exception:
+        print("[ALL CASH] OWO残高の取得に失敗。")
+        traceback.print_exc()
+        await interaction.followup.send(
+            "OWO残高を取得できなかったよ。少し待ってからもう一度試してね。",
+            ephemeral=True,
+        )
+        return
+
     members.sort(
         key=lambda member: (
-            -int(balances.get(str(member.id), STARTING_BALANCE)),
+            -owo_balances.get(str(member.id), 0),
             member.display_name.casefold(),
         )
     )
@@ -3644,8 +3664,8 @@ async def all_cash_command(interaction: discord.Interaction):
 
     lines = []
     for number, member in enumerate(members, start=1):
-        amount = int(balances.get(str(member.id), STARTING_BALANCE))
-        lines.append(f"`{number:>3}.` {member.mention} — **{money(amount)}**")
+        amount = owo_balances.get(str(member.id), 0)
+        lines.append(f"`{number:>3}.` {member.mention} — **OWO {amount:,}**")
 
     pages = [
         "\n".join(lines[index:index + BALANCE_LIST_PER_PAGE])

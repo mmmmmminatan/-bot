@@ -23,7 +23,7 @@ jobs:
         uses: actions/checkout@v4
       - name: Build ZIP
         run: python scripts/package_web_icons.py
-      - name: Inspect archived blackjack start controls
+      - name: Inspect blackjack card sizing in games.zip
         run: |
           python - <<'PY'
           import zipfile, re
@@ -33,10 +33,10 @@ jobs:
           for n in names:
               if not n.lower().endswith((".html",".js",".css")): continue
               s=z.read(n).decode("utf-8", "ignore")
-              if re.search(r"start|開始|play", s, re.I):
+              if re.search(r"card|dealer|player", s, re.I):
                   print("\\n===== "+n+" =====")
                   for i,line in enumerate(s.splitlines(),1):
-                      if re.search(r"start|開始|play|button|pointer-events|touch-action|@media|transform", line, re.I):
+                      if re.search(r"card|dealer|player|aspect-ratio|width:|height:|transform:|scale\\(", line, re.I):
                           print(f"{i}: {line[:500]}")
           PY
       - name: Upload ZIP artifact

@@ -6,12 +6,12 @@
 <meta name="theme-color" content="#070912">
 <title>CRASH — MBOT WEB</title>
 <style>
-:root{--bg:#070912;--panel:#0e1324;--card:#151c33;--line:rgba(255,255,255,.09);--text:#f8fafc;--muted:#94a3b8;--cyan:#22d3ee;--green:#34d399;--red:#fb7185;--amber:#fbbf24;--mono:ui-monospace,SFMono-Regular,Menlo,monospace}
+:root{--bg:#000000;--panel:#080808;--card:#151c33;--line:rgba(255,255,255,.09);--text:#f8fafc;--muted:#94a3b8;--cyan:#22d3ee;--green:#34d399;--red:#fb7185;--amber:#fbbf24;--mono:ui-monospace,SFMono-Regular,Menlo,monospace}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
-html,body{width:100%;min-height:100%;background:radial-gradient(circle at 50% 0,#131c38 0%,var(--bg) 70%);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif}
+html,body{width:100%;min-height:100%;background:#000000!important;color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif}
 body{min-height:100dvh;display:flex;justify-content:center;padding-bottom:76px!important}
 .app{width:min(980px,100%);min-height:calc(100dvh - 76px);padding:max(8px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom));display:grid;grid-template-rows:auto minmax(0,1fr);gap:8px}
-header,.history,.stage,.controls{background:rgba(14,19,36,.9);border:1px solid var(--line);border-radius:15px}
+header,.history,.stage,.controls{background:#080808;border:1px solid var(--line);border-radius:15px}
 .app>header{display:none!important}header{display:flex;align-items:center;justify-content:space-between;padding:8px 12px;gap:8px;min-height:50px}
 .brand{display:flex;align-items:center;gap:9px;font-size:19px;font-weight:950;letter-spacing:.1em}.badge{display:grid;place-items:center;width:42px;height:42px;flex:0 0 42px;border-radius:11px;overflow:hidden;background:#ff287f;box-shadow:0 0 15px #fb277955}.badge img{display:block;width:100%;height:100%;object-fit:cover}
 .balance{font:800 15px var(--mono);color:var(--amber);background:#0a0e1b;border:1px solid #fbbf243d;border-radius:99px;padding:7px 11px;white-space:nowrap}.balance small{font:700 10px sans-serif;color:var(--muted);margin-right:5px}
@@ -19,7 +19,7 @@ header,.history,.stage,.controls{background:rgba(14,19,36,.9);border:1px solid v
 .right{display:flex;align-items:center;gap:7px}
 .history{display:flex;align-items:center;gap:8px;padding:6px 10px;min-height:36px;overflow:hidden}.history b{font-size:10px;color:var(--muted);white-space:nowrap}.history-list{display:flex;gap:5px;overflow:auto;scrollbar-width:none}.history-list::-webkit-scrollbar{display:none}.pill{font:800 11px var(--mono);padding:3px 8px;border-radius:99px;white-space:nowrap}.low{color:#fb7185;background:#f43f5e20}.mid{color:#34d399;background:#10b98120}.high{color:#d8b4fe;background:#a855f720}.mega{color:#fde047;background:#fbbf2420}
 .layout{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(260px,1fr);gap:8px;min-height:0}
-.stage{position:relative;overflow:hidden;background:linear-gradient(180deg,#0b1021,#070a14);min-height:300px}
+.stage{position:relative;overflow:hidden;background:#050505;min-height:300px}
 canvas{display:block;width:100%;height:100%;min-height:300px}
 .hud{position:absolute;inset:0;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;padding:12px 14px}
 .top{display:flex;justify-content:space-between;align-items:center}.status{font-size:11px;font-weight:900;letter-spacing:.07em;padding:5px 10px;border-radius:99px;background:#0f172acc;border:1px solid #ffffff22}.status i{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--cyan);margin-right:6px}.status.fly i{background:var(--green);box-shadow:0 0 8px var(--green)}.status.crash i{background:var(--red);box-shadow:0 0 8px var(--red)}
@@ -105,6 +105,17 @@ footer{display:flex;justify-content:space-between;gap:8px;color:var(--muted);fon
   .layout { grid-template-columns: minmax(0, 1.45fr) minmax(300px, .9fr); }
 }
 
+
+/* Force the game canvas and all surrounding page gutters to true black. */
+html, body { background: #000 !important; color: #f8fafc; }
+body { background-color: #000 !important; }
+.app { background: #000; }
+.history, .stage, .controls { background-color: #080808; }
+@media (max-width: 900px) {
+  body { padding-bottom: 76px !important; }
+  .app { background:#000; }
+}
+
 </style>
 <link rel="stylesheet" href="/global-header.css?v=7"><script defer src="/global-header.js?v=7"></script>
 </head>
@@ -125,43 +136,66 @@ footer{display:flex;justify-content:space-between;gap:8px;color:var(--muted);fon
 </div>
 <script>
 (()=>{
-const $=id=>document.getElementById(id),MIN=10,INITIAL=10000;
-const s={phase:"IDLE",balance:INITIAL,round:1,mult:1,crash:1,start:0,bet:0,cashed:false,cashMult:0,payout:0,auto:false,target:2,history:[2.34,1.42,5.80,1.12,3.19,1.87,12.40,1.05,2.04,1.65],played:0,won:0,best:0,sound:true,trail:[],particles:[]};
-const canvas=$("chart"),ctx=canvas.getContext("2d");let dpr=1,audio=null;
-function fmt(n){return Math.floor(n).toLocaleString("ja-JP")}
-function bet(){let n=parseInt($("bet").value,10);return Math.max(MIN,Number.isFinite(n)?n:MIN)}
-function target(){let n=parseFloat($("target").value);return Math.min(100,Math.max(1.05,Number.isFinite(n)?n:2))}
-function tone(f,d,type="sine",g=.07,end=null){if(!s.sound)return;try{const AC=window.AudioContext||window.webkitAudioContext;if(!audio)audio=new AC();if(audio.state==="suspended")audio.resume();const o=audio.createOscillator(),v=audio.createGain(),t=audio.currentTime;o.type=type;o.frequency.setValueAtTime(f,t);if(end)o.frequency.exponentialRampToValueAtTime(Math.max(20,end),t+d);v.gain.setValueAtTime(g,t);v.gain.exponentialRampToValueAtTime(.0008,t+d);o.connect(v);v.connect(audio.destination);o.start();o.stop(t+d)}catch(e){}}
-function crashPoint(){if(Math.random()<.03)return 1;return Math.floor(Math.min(120,Math.max(1,.97/(1-Math.random())))*100)/100}
-function curve(t){return Math.floor(Math.exp(.085*t+.0042*Math.pow(t,1.65))*100)/100}
-function history(){ $("history").replaceChildren();s.history.slice(0,14).forEach(m=>{const p=document.createElement("span");p.className="pill "+(m<1.5?"low":m<3?"mid":m<10?"high":"mega");p.textContent=m.toFixed(2)+"x";$("history").append(p)})}
+const $=id=>document.getElementById(id),MIN=10;
+const s={phase:"IDLE",balance:0,round:1,mult:1,bet:0,cashed:false,payout:0,auto:false,target:2,currency:"OWO",active:false,elapsed:0,lastSync:performance.now(),trail:[],particles:[],polling:false,finishing:false,authenticated:false};
+const canvas=$("chart"),ctx=canvas.getContext("2d");let dpr=1,audio=null,lastPoll=0;
+function fmt(n){return Math.floor(Number(n)||0).toLocaleString("ja-JP")}
+function selectedCurrency(){const v=localStorage.getItem("mbot-default-currency");return v==="¥"||v==="MTC"?"MTC":"OWO"}
+function bet(){const n=parseInt($("bet").value,10);return Math.max(MIN,Number.isFinite(n)?n:MIN)}
+function target(){const n=parseFloat($("target").value);return Math.min(100,Math.max(1.05,Number.isFinite(n)?n:2))}
+function tone(f,d,type="sine",g=.07,end=null){try{const AC=window.AudioContext||window.webkitAudioContext;if(!audio)audio=new AC();if(audio.state==="suspended")audio.resume();const o=audio.createOscillator(),v=audio.createGain(),t=audio.currentTime;o.type=type;o.frequency.setValueAtTime(f,t);if(end)o.frequency.exponentialRampToValueAtTime(Math.max(20,end),t+d);v.gain.setValueAtTime(g,t);v.gain.exponentialRampToValueAtTime(.0008,t+d);o.connect(v);v.connect(audio.destination);o.start();o.stop(t+d)}catch(e){}}
+async function api(path,body){const opt={method:body?"POST":"GET",credentials:"same-origin",cache:"no-store",headers:{}};if(body){opt.headers["Content-Type"]="application/json";opt.body=JSON.stringify(body)}const r=await fetch(path,opt);let d={};try{d=await r.json()}catch(e){}if(!r.ok){const err=new Error(d.message||(r.status===401?"Discordログインが必要です。":r.status===409?"ラウンドの状態を確認してね。":"通信に失敗しました。"));err.status=r.status;err.data=d;throw err}return d}
+function setBalance(n){s.balance=Number(n)||0;$("balance").textContent=fmt(s.balance);window.dispatchEvent(new Event("mbot:balance-updated"))}
+function history(){/* Crash history is server-fed; recent results are added after each completed round. */}
 function sync(){
-$("balance").textContent=fmt(s.balance);$("refill").classList.toggle("show",s.balance<MIN&&s.phase!=="FLYING");$("round").textContent="ROUND #"+s.round;history();
-$("rate").textContent=(s.played?Math.round(s.won/s.played*100):0)+"%";$("best").textContent=s.best?s.best.toFixed(2)+"x":"-";
-const fly=s.phase==="FLYING",dead=s.phase==="CRASHED";$("bet").disabled=fly;$("auto").disabled=fly;$("target").disabled=fly;document.querySelectorAll(".chip").forEach(b=>b.disabled=fly);
-$("status").className="status"+(fly?" fly":dead?" crash":"");$("statusText").textContent=fly?"IN FLIGHT":dead?"CRASHED":"READY";
-$("mult").className="mult"+(fly?(s.cashed?" win":" fly"):dead?" crash":"");
-if(s.phase==="IDLE"){ $("mult").textContent="1.00x";$("sub").className="sub calm";$("sub").textContent="ベット額を設定してスタート";$("banner").textContent="待機中 — ベットしてスタート";$("action").className="action";$("action").disabled=s.balance<MIN;$("action").childNodes[0].textContent="ベットしてスタート";$("actionSub").textContent=s.balance<MIN?"残高不足 — 補充してください":fmt(Math.min(bet(),s.balance))+" でフライト開始";}
-if(fly){$("mult").textContent=s.mult.toFixed(2)+"x";$("sub").className="sub"+(s.cashed?" win":"");$("banner").textContent=s.cashed?"獲得配当 "+fmt(s.payout)+" ("+s.cashMult.toFixed(2)+"x)":"ベット "+fmt(s.bet)+" → 現在配当 "+fmt(s.bet*s.mult);$("action").className="action"+(s.cashed?" done":" cash");$("action").disabled=s.cashed;$("action").childNodes[0].textContent=s.cashed?fmt(s.payout)+" 利確済み":"キャッシュアウト";$("actionSub").textContent=s.cashed?s.cashMult.toFixed(2)+"x で確定":fmt(s.bet*s.mult)+" を獲得 ("+s.mult.toFixed(2)+"x)";$("sub").textContent=s.cashed?s.cashMult.toFixed(2)+"x で利確済み — フライト中":s.auto?"オート利確 "+s.target.toFixed(2)+"x 設定中":"クラッシュ前にキャッシュアウト！";}
-if(dead){$("mult").textContent=s.crash.toFixed(2)+"x";$("sub").className="sub "+(s.cashed?"win":"bad");$("sub").textContent=s.cashed?"クラッシュ "+s.crash.toFixed(2)+"x — "+fmt(s.payout)+" 獲得！":"💥 "+s.crash.toFixed(2)+"x でクラッシュ！";$("banner").textContent="次のラウンドの準備ができました";$("action").className="action";$("action").disabled=s.balance<MIN;$("action").childNodes[0].textContent="次のベットでスタート";$("actionSub").textContent=s.balance<MIN?"残高不足 — 補充してください":fmt(Math.min(bet(),s.balance))+" でフライト開始";}
+$("round").textContent="ROUND #"+s.round;
+const fly=s.phase==="FLYING",dead=s.phase==="CRASHED";
+$("bet").disabled=fly;$("auto").disabled=fly;$("target").disabled=fly;document.querySelectorAll(".chip").forEach(b=>b.disabled=fly);
+$("status").className="status"+(fly?" fly":dead?" crash":"");$("statusText").textContent=fly?"IN FLIGHT":dead?(s.cashed?"CASHED OUT":"CRASHED"):"READY";
+$("mult").className="mult"+(fly?(s.cashed?" win":" fly"):dead?(s.cashed?" win":" crash"):"");
+if(s.phase==="IDLE"){$("mult").textContent="1.00x";$("sub").className="sub calm";$("sub").textContent=s.authenticated?"ベット額を設定してスタート":"Discordログインして遊ぼう";$("banner").textContent="待機中 — ベットしてスタート";$("action").className="action";$("action").disabled=!s.authenticated||s.balance<MIN;$("action").childNodes[0].textContent=s.authenticated?"ベットしてスタート":"Discordログイン";$("actionSub").textContent=s.balance<MIN?"残高不足":fmt(Math.min(bet(),s.balance))+" でフライト開始"}
+if(fly){$("mult").textContent=s.mult.toFixed(2)+"x";$("sub").className="sub"+(s.cashed?" win":"");$("banner").textContent=s.cashed?"獲得配当 "+fmt(s.payout):"BET "+fmt(s.bet)+" → 現在配当 "+fmt(s.bet*s.mult);$("action").className="action"+(s.cashed?" done":" cash");$("action").disabled=s.cashed||s.finishing;$("action").childNodes[0].textContent=s.cashed?fmt(s.payout)+" 利確済み":"キャッシュアウト";$("actionSub").textContent=s.cashed?s.mult.toFixed(2)+"x で確定":fmt(s.bet*s.mult)+" を獲得 ("+s.mult.toFixed(2)+"x)";$("sub").textContent=s.cashed?"利確済み — ラウンド終了待ち":s.auto?"オート利確 "+s.target.toFixed(2)+"x 設定中":"クラッシュ前にキャッシュアウト！"}
+if(dead){$("mult").textContent=s.mult.toFixed(2)+"x";$("sub").className="sub "+(s.cashed?"win":"bad");$("sub").textContent=s.cashed?" "+s.mult.toFixed(2)+"x で利確！":"💥 クラッシュ！";$("banner").textContent=s.cashed?"獲得スコア "+fmt(s.payout):"次のラウンドの準備ができました";$("action").className="action";$("action").disabled=!s.authenticated||s.balance<MIN;$("action").childNodes[0].textContent="次のベットでスタート";$("actionSub").textContent=s.balance<MIN?"残高不足":fmt(Math.min(bet(),s.balance))+" でフライト開始"}
 $("estimate").textContent=fmt((fly?s.bet:bet())*(s.auto?target():2));
 }
 function particles(x,y,color,n){for(let i=0;i<n;i++){const a=Math.random()*Math.PI*2,v=.8+Math.random()*3.5;s.particles.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:1,decay:.02+Math.random()*.025,color,size:2+Math.random()*3})}}
-function start(){if(s.phase==="FLYING"||s.balance<MIN)return;let n=bet();if(n>s.balance){n=s.balance;$("bet").value=n;}s.auto=$("auto").checked;s.target=target();$("target").value=s.target.toFixed(2);s.balance-=n;s.bet=n;s.cashed=false;s.cashMult=0;s.payout=0;s.mult=1;s.crash=crashPoint();s.start=performance.now();s.phase="FLYING";s.trail=[];s.particles=[];tone(260,.18,"triangle",.09,580);sync()}
-function cash(){if(s.phase!=="FLYING"||s.cashed)return;const m=s.mult,p=Math.floor(s.bet*m);s.balance+=p;s.cashed=true;s.cashMult=m;s.payout=p;s.played++;s.won++;s.best=Math.max(s.best,m);tone(587,.11,"triangle",.1);setTimeout(()=>tone(880,.18),70);particles(canvas.clientWidth*.5,canvas.clientHeight*.45,"#34d399",25);sync()}
-function bust(){if(s.phase!=="FLYING")return;s.phase="CRASHED";s.mult=s.crash;if(!s.cashed)s.played++;s.history.unshift(s.crash);if(s.history.length>25)s.history.pop();s.round++;tone(190,.35,"sawtooth",.13,45);particles(s.trail.at(-1)?.x||canvas.clientWidth*.7,s.trail.at(-1)?.y||canvas.clientHeight*.35,"#fb7185",38);sync()}
+async function refreshState(initial=false){
+if(s.polling)return;s.polling=true;
+try{const d=await api("/api/crash/state?currency="+s.currency);s.authenticated=true;setBalance(d.balance);
+if(d.active){s.active=true;s.phase="FLYING";s.bet=d.active.bet;s.elapsed=d.active.elapsed;s.mult=d.active.multiplier;s.cashed=!!d.active.cashed_out;s.payout=d.active.payout||0;s.lastSync=performance.now();s.round=Math.max(s.round,Number(d.active.round_id)||1)}
+else if(s.phase==="FLYING"){s.active=false;s.phase="CRASHED";s.cashed=false;s.mult=Math.max(1,s.mult);s.round++;tone(190,.35,"sawtooth",.13,45);particles(canvas.clientWidth*.7,canvas.clientHeight*.35,"#fb7185",38)}
+else{s.active=false;if(initial)s.phase="IDLE"}
+sync()
+}catch(e){if(e.status===401){s.authenticated=false;if(initial){$("sub").textContent="Discordログイン後に遊べます";$("action").disabled=false;$("action").childNodes[0].textContent="Discordログイン";$("actionSub").textContent="ログイン画面へ移動"}}else{$("sub").textContent=e.message}}
+finally{s.polling=false}
+}
+async function start(){
+if(s.phase==="FLYING")return;
+if(!s.authenticated){location.href="/login";return}
+const n=Math.min(bet(),s.balance);if(n<MIN)return;$("action").disabled=true;
+try{const d=await api("/api/crash/start",{bet:n,currency:s.currency});setBalance(d.balance);s.bet=n;s.phase="FLYING";s.active=true;s.cashed=false;s.payout=0;s.mult=1;s.elapsed=0;s.lastSync=performance.now();s.trail=[];s.particles=[];tone(260,.18,"triangle",.09,580);sync()}
+catch(e){$("sub").textContent=e.message;await refreshState()}
+}
+async function cash(){
+if(s.phase!=="FLYING"||s.cashed||s.finishing)return;s.finishing=true;$("action").disabled=true;
+try{const d=await api("/api/crash/cashout",{});setBalance(d.balance);s.cashed=true;s.payout=d.payout;s.mult=d.multiplier;s.phase="CRASHED";s.active=false;s.round++;tone(587,.11,"triangle",.1);setTimeout(()=>tone(880,.18),70);particles(canvas.clientWidth*.5,canvas.clientHeight*.45,"#34d399",25);sync()}
+catch(e){if(e.status===409&&e.data?.error==="crashed"){s.phase="CRASHED";s.active=false;s.cashed=false;s.round++;await refreshState()}else{$("sub").textContent=e.message;await refreshState()}}
+finally{s.finishing=false;sync()}
+}
 $("action").addEventListener("click",()=>s.phase==="FLYING"?cash():start());
-document.querySelectorAll(".chip").forEach(b=>b.addEventListener("click",()=>{const n=bet(),op=b.dataset.op;let v=op==="half"?Math.max(MIN,Math.floor(n/2)):op==="double"?Math.min(s.balance,n*2):Math.max(MIN,s.balance);$("bet").value=v;sync()}));
-$("bet").addEventListener("input",sync);$("auto").addEventListener("change",sync);$("target").addEventListener("input",sync);
-$("refill").addEventListener("click",()=>{s.balance=INITIAL;if(bet()<MIN)$("bet").value=100;sync()});
+document.querySelectorAll(".chip").forEach(b=>b.addEventListener("click",()=>{const n=bet(),op=b.dataset.op;const v=op==="half"?Math.max(MIN,Math.floor(n/2)):op==="double"?Math.min(s.balance,n*2):Math.max(MIN,s.balance);$("bet").value=v;sync()}));
+$("bet").addEventListener("input",sync);$("auto").addEventListener("change",()=>{s.auto=$("auto").checked;sync()});$("target").addEventListener("input",sync);
 $("sound").addEventListener("click",()=>{s.sound=!s.sound;$("sound").textContent=s.sound?"🔊":"🔇";if(s.sound)tone(520,.045)});
 function resize(){const r=canvas.getBoundingClientRect();dpr=Math.min(devicePixelRatio||1,2);canvas.width=Math.max(1,Math.floor(r.width*dpr));canvas.height=Math.max(1,Math.floor(r.height*dpr))}
 addEventListener("resize",resize);resize();
-function frame(now){const w=canvas.width/dpr,h=canvas.height/dpr;ctx.save();ctx.scale(dpr,dpr);ctx.clearRect(0,0,w,h);ctx.strokeStyle="rgba(148,163,184,.07)";ctx.lineWidth=1;for(let c=1;c<6;c++){ctx.beginPath();ctx.moveTo(w*c/6,0);ctx.lineTo(w*c/6,h);ctx.stroke()}for(let r=1;r<5;r++){ctx.beginPath();ctx.moveTo(0,h*r/5);ctx.lineTo(w,h*r/5);ctx.stroke()}
-if(s.phase==="FLYING"){const next=curve((now-s.start)/1000);if(s.auto&&!s.cashed&&next>=s.target){if(s.target>=s.crash)bust();else{s.mult=s.target;cash()}}if(s.phase==="FLYING"){if(next>=s.crash)bust();else{s.mult=next;if(!s.cashed){$("mult").textContent=s.mult.toFixed(2)+"x";$("banner").textContent="ベット "+fmt(s.bet)+" → 現在配当 "+fmt(s.bet*s.mult);$("actionSub").textContent=fmt(s.bet*s.mult)+" を獲得 ("+s.mult.toFixed(2)+"x)"}}}}
-if(s.phase==="FLYING"||s.phase==="CRASHED"){const l=24,b=26,t=44,r=32,pw=Math.max(40,w-l-r),ph=Math.max(40,h-t-b),max=Math.max(2,s.mult*1.18),progress=Math.min(1,Math.log(Math.max(1.01,s.mult))/Math.log(max)),x=l+pw*Math.pow(progress,.72),y=t+ph*(1-Math.pow(progress,.85)),sx=l,sy=t+ph;s.trail.push({x,y});if(s.trail.length>140)s.trail.shift();const grad=ctx.createLinearGradient(0,t,0,sy);grad.addColorStop(0,s.phase==="CRASHED"?"#f43f5e47":s.cashed?"#34d39942":"#22d3ee47");grad.addColorStop(1,"transparent");ctx.beginPath();ctx.moveTo(sx,sy);ctx.quadraticCurveTo(sx+(x-sx)*.55,sy,x,y);ctx.lineTo(x,sy);ctx.closePath();ctx.fillStyle=grad;ctx.fill();ctx.beginPath();ctx.moveTo(sx,sy);ctx.quadraticCurveTo(sx+(x-sx)*.55,sy,x,y);ctx.strokeStyle=s.phase==="CRASHED"?"#fb7185":s.cashed?"#34d399":"#22d3ee";ctx.lineWidth=3.5;ctx.lineCap="round";ctx.stroke();if(s.phase==="FLYING"){ctx.save();ctx.translate(x,y);ctx.rotate(-.55);ctx.font="22px sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText("🚀",0,0);ctx.restore();if(Math.random()<.6)particles(x-8,y+8,s.cashed?"#34d399":"#38bdf8",1)}}}
-for(let i=s.particles.length-1;i>=0;i--){const p=s.particles[i];p.x+=p.vx;p.y+=p.vy;p.vy+=.04;p.life-=p.decay;if(p.life<=0){s.particles.splice(i,1);continue}ctx.globalAlpha=Math.max(0,p.life);ctx.fillStyle=p.color;ctx.beginPath();ctx.arc(p.x,p.y,p.size,0,Math.PI*2);ctx.fill()}ctx.globalAlpha=1;ctx.restore();requestAnimationFrame(frame)}
-sync();requestAnimationFrame(frame);
+function frame(now){
+const w=canvas.width/dpr,h=canvas.height/dpr;ctx.save();ctx.scale(dpr,dpr);ctx.clearRect(0,0,w,h);ctx.strokeStyle="rgba(148,163,184,.07)";ctx.lineWidth=1;
+for(let c=1;c<6;c++){ctx.beginPath();ctx.moveTo(w*c/6,0);ctx.lineTo(w*c/6,h);ctx.stroke()}for(let r=1;r<5;r++){ctx.beginPath();ctx.moveTo(0,h*r/5);ctx.lineTo(w,h*r/5);ctx.stroke()}
+if(s.phase==="FLYING"&&!s.cashed){const elapsed=s.elapsed+Math.max(0,(now-s.lastSync)/1000);s.mult=Math.max(s.mult,Math.floor(Math.exp(.085*elapsed+.0042*Math.pow(elapsed,1.65))*100)/100);$("mult").textContent=s.mult.toFixed(2)+"x";$("banner").textContent="BET "+fmt(s.bet)+" → 現在配当 "+fmt(s.bet*s.mult);$("actionSub").textContent=fmt(s.bet*s.mult)+" を獲得 ("+s.mult.toFixed(2)+"x)";if(s.auto&&s.mult>=s.target)cash()}
+if(s.phase==="FLYING"||s.phase==="CRASHED"){const l=24,b=26,t=34,r=24,pw=Math.max(40,w-l-r),ph=Math.max(40,h-t-b),progress=Math.min(1,Math.log(Math.max(1.01,s.mult))/Math.log(Math.max(2,s.mult*1.18))),x=l+pw*Math.pow(progress,.72),y=t+ph*(1-Math.pow(progress,.85)),sx=l,sy=t+ph;s.trail.push({x,y});if(s.trail.length>140)s.trail.shift();const grad=ctx.createLinearGradient(0,t,0,sy);grad.addColorStop(0,s.cashed?"#34d39942":"#22d3ee47");grad.addColorStop(1,"transparent");ctx.beginPath();ctx.moveTo(sx,sy);ctx.quadraticCurveTo(sx+(x-sx)*.55,sy,x,y);ctx.lineTo(x,sy);ctx.closePath();ctx.fillStyle=grad;ctx.fill();ctx.beginPath();ctx.moveTo(sx,sy);ctx.quadraticCurveTo(sx+(x-sx)*.55,sy,x,y);ctx.strokeStyle=s.phase==="CRASHED"?(s.cashed?"#34d399":"#fb7185"):s.cashed?"#34d399":"#22d3ee";ctx.lineWidth=3.5;ctx.lineCap="round";ctx.stroke();if(s.phase==="FLYING"){ctx.save();ctx.translate(x,y);ctx.rotate(-.55);ctx.font="22px sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText("🚀",0,0);ctx.restore()}}
+for(let i=s.particles.length-1;i>=0;i--){const p=s.particles[i];p.x+=p.vx;p.y+=p.vy;p.vy+=.04;p.life-=p.decay;if(p.life<=0){s.particles.splice(i,1);continue}ctx.globalAlpha=Math.max(0,p.life);ctx.fillStyle=p.color;ctx.beginPath();ctx.arc(p.x,p.y,p.size,0,Math.PI*2);ctx.fill()}
+ctx.globalAlpha=1;ctx.restore();if(s.phase==="FLYING"&&now-lastPoll>220){lastPoll=now;refreshState()}requestAnimationFrame(frame)}
+s.currency=selectedCurrency();s.auto=$("auto").checked;s.target=target();sync();refreshState(true);requestAnimationFrame(frame);
 })();
 </script>
 </body>

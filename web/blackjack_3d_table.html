@@ -155,6 +155,12 @@ body.betting-finished .bet-controls,body.betting-finished .deal-now,body.betting
 .action-timer-fill{position:absolute;left:0;right:0;top:0;height:100%;width:100%;border-radius:inherit;background:#18d65b;transform-origin:center center;transform:scaleX(1);transition:transform .08s linear,background-color .12s linear}
 .action-timer-seconds{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:3;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:#171b1d;border:3px solid #18d65b;color:#fff;font-size:13px;font-weight:950;line-height:1;text-shadow:0 1px 3px #000;box-shadow:0 2px 7px #000a;pointer-events:none}
 @media(max-width:420px){.player-actions{top:78%;padding:9px 9px 21px;gap:6px}.player-action{height:66px;border-radius:11px}.player-actions.choice-made{width:min(68%,300px)}.player-actions.choice-made .player-action.chosen{height:62px}}
+
+/* Unified Mbot Royal victory panel */
+.win-toast{min-width:min(78%,290px);padding:24px 24px 18px;border:2px solid #fff;border-radius:16px;background:linear-gradient(180deg,#c9cbd0 0%,#777a80 48%,#34363b 100%);box-shadow:0 12px 32px #000b,inset 0 1px 0 #ffffff70}
+.win-toast-title{position:absolute;left:50%;top:0;transform:translate(-50%,-58%);white-space:nowrap;padding:0 12px;background:linear-gradient(180deg,#c9cbd0,#b2b4b9);color:#fff;font-size:clamp(18px,5.5vw,24px);font-weight:1000;letter-spacing:.1em;text-shadow:0 2px 5px #0008}
+.win-toast-amount{margin-top:5px;background:linear-gradient(180deg,#fff4a6 0%,#ffe45b 45%,#ffb900 100%);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;font-weight:1000;filter:drop-shadow(0 2px 2px #0006)}
+
 </style>
 </head>
 <body>

@@ -33,17 +33,17 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;padding:10px 0 16px}
 #cardOverlay{position:absolute;inset:0;z-index:3;pointer-events:none;overflow:visible}
 .seat-spots{z-index:5}
 .bet-spots{z-index:7}
-#cardOverlay .legacy-card{position:absolute;left:0;top:0;width:90px;height:126px;transform:translate(-50%,-50%) scale(.33);transform-origin:center center;pointer-events:none}
-#cardOverlay .card{position:relative;width:90px;height:126px;aspect-ratio:2.5/3.5;background:#fff;border:1px solid #d0d0d0;border-radius:10px;box-sizing:border-box;color:#111;box-shadow:0 4px 8px rgba(0,0,0,.35);overflow:hidden}
-#cardOverlay .card{position:relative;width:90px;height:126px;aspect-ratio:2.5/3.5;background:#fff;border:1px solid #d0d0d0;border-radius:10px;box-sizing:border-box;box-shadow:0 4px 8px rgba(0,0,0,.35);overflow:hidden}
-#cardOverlay .card .rank{position:absolute;top:10px;left:12px;font-size: 32px;font-weight:800;line-height:1;color:#111}
-#cardOverlay .card .suit{position:absolute;top:10px;right:12px;font-size: 32px;font-weight:800;line-height:1;color:#111}
-#cardOverlay .card .suit-bottom{position:absolute;bottom:10px;left:12px;font-size: 32px;font-weight:800;line-height:1;color:#111;transform:rotate(180deg);transform-origin:center}
-#cardOverlay .card .rank-bottom{position:absolute;bottom:10px;right:12px;font-size: 32px;font-weight:800;line-height:1;color:#111;transform:rotate(180deg);transform-origin:center}
+#cardOverlay .legacy-card{position:absolute;left:0;top:0;width:56px;height:78px;transform:translate(-50%,-50%);transform-origin:center center;pointer-events:none}
+#cardOverlay .card{position:relative;width:100%;height:100%;aspect-ratio:2.5/3.5;background:#fff;border:1px solid #d0d0d0;border-radius:10px;box-sizing:border-box;color:#111;box-shadow:0 4px 8px rgba(0,0,0,.35);overflow:hidden}
+#cardOverlay .card{position:relative;width:100%;height:100%;aspect-ratio:2.5/3.5;background:#fff;border:1px solid #d0d0d0;border-radius:10px;box-sizing:border-box;box-shadow:0 4px 8px rgba(0,0,0,.35);overflow:hidden}
+#cardOverlay .card .rank{position:absolute;top:7px;left:7px;font-size: 20px;font-weight:800;line-height:1;color:#111}
+#cardOverlay .card .suit{position:absolute;top:7px;right:7px;font-size: 20px;font-weight:800;line-height:1;color:#111}
+#cardOverlay .card .suit-bottom{position:absolute;bottom:7px;left:7px;font-size: 20px;font-weight:800;line-height:1;color:#111;transform:rotate(180deg);transform-origin:center}
+#cardOverlay .card .rank-bottom{position:absolute;bottom:7px;right:7px;font-size: 20px;font-weight:800;line-height:1;color:#111;transform:rotate(180deg);transform-origin:center}
 #cardOverlay .card.red .rank,#cardOverlay .card.red .suit,#cardOverlay .card.red .suit-bottom,#cardOverlay .card.red .rank-bottom{color:#d90429}
 #cardOverlay .card.face-down{background:#173b63;border:3px solid #d7bd79;box-shadow:inset 0 0 0 3px #102947,inset 0 0 0 5px #d7bd79}
 #cardOverlay .card-back-pattern{position:absolute;inset:7px;border:1px solid #e6d49b;background:repeating-linear-gradient(45deg,#1c4c79 0 5px,#173b63 5px 10px);border-radius:3px}
-#cardOverlay .card-back-pattern:after{content:"MR";position:absolute;inset:0;display:grid;place-items:center;color:#e6d49b;font-weight:900;font-size:18px;letter-spacing:.08em;text-shadow:0 1px 2px #001}
+#cardOverlay .card-back-pattern:after{content:"MR";position:absolute;inset:0;display:grid;place-items:center;color:#e6d49b;font-weight:900;font-size:12px;letter-spacing:.08em;text-shadow:0 1px 2px #001}
 .legacy-card.dealing{animation:legacyDeal .72s ease-out both}
 @keyframes legacyDeal{from{opacity:0}to{opacity:1}}
 #cardOverlay .card.flip-reveal{transform-origin:center center;backface-visibility:hidden}
@@ -520,7 +520,7 @@ function updateCardOverlay(){
   // DOM cards are projected from their 3D anchors. Scale by camera distance
   // so cards farther up-table are naturally smaller (perspective).
   const distance=camera.position.distanceTo(anchor.position);
-  const scale=.40*(15/(distance*.35+9.75)),angle=anchor.userData.physics?.angle||0;
+  const scale=1,angle=anchor.userData.physics?.angle||0;
   el.style.left=x+'px';el.style.top=y+'px';
   el.style.transform='translate(-50%,-50%) scale('+scale+') perspective(420px) rotateX(36deg) rotate('+angle+'rad)';
   el.style.filter='drop-shadow(0 3px 2px rgba(0,0,0,.42))';

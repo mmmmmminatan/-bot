@@ -389,6 +389,14 @@ def home():
 
 
 
+@app.get("/cheeseslot")
+@app.get("/cheeseslot.html")
+def cheeseslot_page():
+    response = send_from_directory(BASE_DIR, "cheeseslot.html")
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
 @app.get("/videoslot")
 @app.get("/videoslot.html")
 def videoslot_page():

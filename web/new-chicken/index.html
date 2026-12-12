@@ -1060,6 +1060,11 @@ body {
     if (!Number.isFinite(v) || v <= 0) v = 1;
     v = Math.max(1, Math.min(1000000, Math.round(v)));
     setBetAmount(v);
+    // Reflect the selected bet immediately when START is pressed.
+    // The server remains authoritative and atomically debits the shared ledger.
+    const balanceBeforeStart = balance;
+    balance = Math.max(0, balance - v);
+    updateBalanceUI();
     setControlsDisabled(true);
     try {
       const result = await chickenApi('/api/chicken/start', {
@@ -1074,6 +1079,8 @@ body {
       await stepForward();
     } catch (error) {
       gameState = 'IDLE';
+      // Restore the exact server balance if the start request was rejected.
+      await loadChickenBalance();
       setControlsDisabled(false);
       renderActionButtons();
       showChickenNotice(error.message);

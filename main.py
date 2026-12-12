@@ -10304,9 +10304,9 @@ def api_chicken_step():
                 crashed=random.random()<min(.10+(steps-1)*.055,.72)
                 cursor.execute("UPDATE web_chicken_rounds SET steps=%s,status=%s,finished_at=CASE WHEN %s THEN NOW() ELSE NULL END WHERE round_id=%s",(steps,"lost" if crashed else "active",crashed,rid))
                 balance=excavation_read_balance(cursor,uid,currency)
+                if crashed:
+                    record_web_game_activity(cursor,user,"CHICKEN ROAD",currency,bet,0,-bet)
             connection.commit()
-        if crashed:
-            record_web_game_activity(cursor,user,"CHICKEN ROAD",currency,bet,0,-bet)
         return jsonify({"ok":True,"balance":balance,"steps":steps,"multiplier":round(1+steps*.22,2),"crashed":crashed})
     except Exception:
         app.logger.exception("Chicken step failed")

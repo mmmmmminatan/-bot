@@ -510,8 +510,19 @@ if (gameState === 'IDLE') {
 chicken.x = getLaneCenterX(0);
 }
 }
-window.addEventListener('resize', resize);
-resize();
+// The game can be embedded in the MR page. Its iframe/container may receive
+// its final dimensions after this script runs, so observe the wrapper itself.
+window.addEventListener('resize', resize, { passive: true });
+window.addEventListener('orientationchange', () => requestAnimationFrame(resize), { passive: true });
+if ('ResizeObserver' in window) {
+  const gameResizeObserver = new ResizeObserver(() => resize());
+  gameResizeObserver.observe(wrapper);
+}
+window.addEventListener('load', () => requestAnimationFrame(() => requestAnimationFrame(resize)), { once: true });
+if (window.visualViewport) {
+  window.visualViewport.addEventListener('resize', resize, { passive: true });
+}
+requestAnimationFrame(() => requestAnimationFrame(resize));
 function getLaneCenterX(stepIndex) {
 if (stepIndex === 0) return SIDEWALK_WIDTH * 0.52;
 return SIDEWALK_WIDTH + (stepIndex - 0.5) * LANE_WIDTH;

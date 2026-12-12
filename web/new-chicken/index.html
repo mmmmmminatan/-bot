@@ -1524,25 +1524,40 @@ body {
       ctx.fill();
     });
     if (failEffect === 'manhole') {
-      const p = Math.min(1, (chicken.deathTimer || 0) / 42);
+      const p = Math.min(1, (chicken.deathTimer || 0) / 66);
+      const sink = p * 48;
+      const holeX = chicken.x;
+      const holeY = H * 0.54 + 8;
+      // Deep shaft and raised metal rim.
       ctx.save();
-      ctx.translate(chicken.x, chicken.y + 14);
-      ctx.fillStyle = '#090b12';
-      ctx.beginPath();
-      ctx.ellipse(0, 8, 31 + p * 8, 13 + p * 5, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = '#8993a3';
-      ctx.lineWidth = 6;
-      ctx.beginPath();
-      ctx.ellipse(0, 8, 36, 17, 0, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.restore();
-      ctx.save();
-      ctx.globalAlpha = 1 - p;
-      ctx.translate(chicken.x, chicken.y - p * 34);
-      ctx.scale(1 - p * .55, 1 - p * .55);
-      drawChicken(0, 0);
-      ctx.restore();
+      ctx.translate(holeX, holeY);
+      ctx.fillStyle = 'rgba(0,0,0,.32)';
+      ctx.beginPath(); ctx.ellipse(5, 12, 51, 29, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#687386';
+      ctx.beginPath(); ctx.ellipse(0, 0, 49, 31, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#252d3b';
+      ctx.beginPath(); ctx.ellipse(0, -1, 42, 25, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#05070d';
+      ctx.beginPath(); ctx.ellipse(0, 1, 36, 20, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = 'rgba(150,170,195,.28)'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.ellipse(0, 1, 29, 15, 0, Math.PI * 1.08, Math.PI * 1.92); ctx.stroke();
+      // Lid visibly swung open beside the hole.
+      ctx.save(); ctx.translate(44 - p * 4, -24 - p * 3); ctx.rotate(-0.48);
+      ctx.fillStyle = '#414b5c'; ctx.strokeStyle = '#aeb8c7'; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.ellipse(0, 0, 34, 15, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = '#202735'; ctx.lineWidth = 2;
+      for (let k = -2; k <= 2; k++) { ctx.beginPath(); ctx.moveTo(k * 11, -8); ctx.lineTo(k * 11, 8); ctx.stroke(); }
+      ctx.restore(); ctx.restore();
+      // Clip the chicken to the opening so it sinks below the rim.
+      ctx.save(); ctx.beginPath(); ctx.ellipse(holeX, holeY, 39, 23, 0, 0, Math.PI * 2); ctx.clip();
+      ctx.globalAlpha = Math.max(0, 1 - p * 0.9);
+      ctx.translate(holeX, chicken.y - sink + 8); ctx.scale(1 - p * .58, 1 - p * .58);
+      drawChicken(0, 0); ctx.restore();
+      // Near edge of the rim overlaps the falling character.
+      ctx.save(); ctx.translate(holeX, holeY); ctx.strokeStyle = '#aeb8c7'; ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.ellipse(0, 0, 48, 30, 0, 0.04, Math.PI - 0.04); ctx.stroke(); ctx.restore();
+      if (p > .12) { ctx.save(); ctx.globalAlpha = Math.min(1, p * 1.5); ctx.fillStyle = '#fff';
+        ctx.font = '900 13px Segoe UI, Arial'; ctx.textAlign = 'center'; ctx.fillText('FALLING!', holeX, holeY - 48); ctx.restore(); }
     } else {
       drawChicken(chicken.x, chicken.y);
     }

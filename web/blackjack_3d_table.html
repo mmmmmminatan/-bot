@@ -90,7 +90,7 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;padding:10px 0 16px}
 .chip-neighbor{position:relative;z-index:1;width:clamp(42px,11vw,54px);border-width:6px;opacity:1;cursor:default;box-shadow:inset 0 0 0 1px #ffffff45,0 3px 8px #000b}
 .chip-current{position:relative;z-index:3;width:clamp(62px,17vw,78px);border-width:7px;margin-left:clamp(-18px,-4vw,-14px);margin-right:clamp(-18px,-4vw,-14px);cursor:pointer;box-shadow:inset 0 0 0 1px #ffffff65,0 5px 14px #000b}
 .chip-current:after{content:none}
-.chip-choice-panel{position:fixed;left:0;right:0;bottom:0;transform:none;z-index:20000!important;width:100%;height:min(67vh,520px);padding:26px 14px max(18px,env(safe-area-inset-bottom));border:1px solid #737783;border-bottom:0;border-radius:48% 48% 0 0 / 10% 10% 0 0;background:radial-gradient(ellipse at 50% 100%,#292a32 0%,#171920 68%);box-shadow:0 -14px 45px #000b;display:none;overflow:visible}
+.chip-choice-panel{position:fixed;left:0;right:0;bottom:0;transform:none;z-index:50!important;width:100%;height:min(67vh,520px);padding:26px 14px max(18px,env(safe-area-inset-bottom));border:1px solid #737783;border-bottom:0;border-radius:48% 48% 0 0 / 10% 10% 0 0;background:radial-gradient(ellipse at 50% 100%,#292a32 0%,#171920 68%);box-shadow:0 -14px 45px #000b;display:none;overflow:visible}
 .chip-choice-panel.open{display:block}
 .chip-choice-title{display:none}
 .chip-choice-grid{position:absolute;inset:0;display:block}
@@ -178,11 +178,11 @@ body.betting-finished .bet-controls,body.betting-finished .deal-now,body.betting
 .win-toast-amount{margin-top:5px;background:linear-gradient(180deg,#fff4a6 0%,#ffe45b 45%,#ffb900 100%);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;font-weight:1000;filter:drop-shadow(0 2px 2px #0006)}
 
 
-/* FINAL CHIP WHEEL OVERRIDE — bottom semicircle selector */
+/* CHIP SELECTOR — contained entirely inside the blackjack table */
 .chip-choice-panel{
- position:fixed!important;left:50%!important;right:auto!important;bottom:0!important;
- transform:translateX(-50%)!important;width:min(100vw,720px)!important;
- height:min(58vh,560px)!important;min-height:390px!important;
+ position:absolute!important;left:0!important;right:0!important;bottom:0!important;
+ transform:none!important;width:100%!important;
+ height:min(62%,520px)!important;min-height:0!important;
  padding:0!important;border:1px solid #626873!important;border-bottom:0!important;
  border-radius:50% 50% 0 0 / 18% 18% 0 0!important;
  background:radial-gradient(ellipse at 50% 100%,#30323b 0%,#191b22 68%,#111319 100%)!important;

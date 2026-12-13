@@ -91,7 +91,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add web/all-game-icons.zip web/games.zip
+          git add web/all-game-icons.zip web/games.zip web/CCBD4B37-1B30-4507-B8BB-A179B801A8C4.png
           if git diff --cached --quiet; then
             echo "ZIP is already up to date."
           else

@@ -201,7 +201,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
       if (!layer) {
         layer = document.createElement('div');
         layer.className = 'pinned-bomb-layer';
-        layer.style.cssText = 'position:absolute;inset:0;display:grid;grid-template-rows:repeat(5,minmax(0,1fr));grid-template-columns:minmax(0,1fr);z-index:12;pointer-events:none;overflow:visible;';
+        layer.style.cssText = 'position:absolute;inset:0;display:grid;grid-template-rows:repeat(5,minmax(0,1fr));grid-template-columns:minmax(0,1fr);z-index:30;pointer-events:none;overflow:visible;';
         reel.appendChild(layer);
       }
       const existing = new Map([...layer.children].map(cell => [cell.dataset.bombKey, cell]));
@@ -216,7 +216,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
         if (!cell) {
           cell = document.createElement('div');
           cell.dataset.bombKey = key;
-          cell.style.cssText = 'position:relative;display:grid;place-items:center;min-width:0;min-height:0;overflow:visible;background:rgba(211,139,190,.96);';
+          cell.style.cssText = 'position:relative;display:grid;place-items:center;min-width:0;min-height:0;overflow:visible;background:transparent;';
           layer.appendChild(cell);
         }
         if (cell.dataset.bombSymbol !== symbol) {
@@ -224,7 +224,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
           if (!bomb) continue;
           bomb.className = 'free-game-bomb';
           bomb.dataset.pinnedBomb = key;
-          bomb.style.cssText = 'display:block;width:132%;height:132%;max-width:none;max-height:none;object-fit:contain;transform:translateY(-4%);z-index:1;pointer-events:none;';
+          bomb.style.cssText = 'display:block;width:132%;height:132%;max-width:none;max-height:none;object-fit:contain;transform:translateY(-4%);z-index:31;pointer-events:none;';
           cell.replaceChildren(bomb);
           cell.dataset.bombSymbol = symbol;
         }

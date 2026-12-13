@@ -144,10 +144,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
         while (stack.length) {
           const [x, y] = stack.pop();
           group.push([x, y]);
-          for (const [nx, ny] of [
-            [x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1],
-            [x - 1, y - 1], [x + 1, y - 1], [x - 1, y + 1], [x + 1, y + 1]
-          ]) {
+          for (const [nx, ny] of [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]]) {
             if (nx < 0 || nx >= cols || ny < 0 || ny >= rows) continue;
             const k = key(nx, ny);
             if (!seen.has(k) && grid[nx][ny] === symbol) {
@@ -156,7 +153,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
             }
           }
         }
-        if (group.length >= 5) matches.push(...group);
+        if (group.length >= 4) matches.push(...group);
       }
     }
     return matches;
@@ -177,6 +174,8 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
         }
       }
       await wait(270);
+      // 消去が終わってから0.75秒待ち、その後に落下・補充する。
+      await wait(750);
 
       const matched = new Set(matches.map(([col, row]) => `${col},${row}`));
       const nextGrid = Array.from({ length: 6 }, () => Array(5).fill(null));
@@ -296,7 +295,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
     });
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 
-    // 上下左右につながった同一絵柄が5個以上なら全て消し、上から補充。
+    // 上下左右につながった同一絵柄が4個以上なら消し、0.75秒待ってから上から補充。
     await resolveMatches(finalGrid);
     button.disabled = false;
   }

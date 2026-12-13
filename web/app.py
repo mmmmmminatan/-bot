@@ -135,7 +135,7 @@ def send_th_final_win_log(user, profit, currency="OWO"):
         app.logger.exception("TH final win log failed")
 
 def record_web_game_activity(cursor, user, game, currency, bet, win_amount, net_result):
-    # WebのログはOWOのみ。MTCのゲーム結果はWeb WIN FEEDへ登録しない。
+    # WebのWIN FEEDにはOWOゲームの結果のみ登録する。
     if str(currency or "").upper() != "OWO":
         return
     cursor.execute("CREATE TABLE IF NOT EXISTS web_game_activity (activity_id BIGSERIAL PRIMARY KEY,user_id TEXT NOT NULL,display_name TEXT NOT NULL,game_name TEXT NOT NULL,currency TEXT NOT NULL,bet BIGINT NOT NULL DEFAULT 0,win_amount BIGINT NOT NULL DEFAULT 0,net_result BIGINT NOT NULL DEFAULT 0,created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())")
@@ -370,7 +370,7 @@ def discord_request(url, data=None, access_token=None):
 
 @app.after_request
 def inject_global_game_header(response):
-    # Add one shared navigation and wallet selector to every game HTML page.
+    # Add one shared navigation and OWO-only wallet to every game HTML page.
     if (response.mimetype == "text/html" and request.path != "/"
             and not request.path.startswith(("/api/", "/login", "/callback", "/logout"))
             and response.status_code == 200):
@@ -378,7 +378,7 @@ def inject_global_game_header(response):
             response.direct_passthrough = False
             html = response.get_data(as_text=True)
             if "</head>" in html and "global-header.js" not in html:
-                assets = '<link rel="stylesheet" href="/global-header.css?v=8"><script defer src="/global-header.js?v=8"></script><script defer src="/mbot-win-overlay.js?v=20261213-3"></script>'
+                assets = '<link rel="stylesheet" href="/global-header.css?v=9"><script defer src="/global-header.js?v=9"></script><script defer src="/mbot-win-overlay.js?v=20261213-3"></script>'
                 html = html.replace("</head>", assets + "</head>", 1)
                 response.set_data(html)
         except Exception:

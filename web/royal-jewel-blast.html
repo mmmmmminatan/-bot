@@ -25,12 +25,12 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
 .symbol-track img{display:block;flex:0 0 100%;width:82%;height:82%;margin:0 auto;object-fit:contain;filter:drop-shadow(0 2px 4px rgba(92,20,90,.18));user-select:none;-webkit-user-drag:none;pointer-events:none}
 /* 出目の点滅演出は使用しない */
 .result-panel{position:fixed;z-index:5;left:50%;top:calc(50% + min(40vw,41dvh) + 10px);bottom:auto;transform:translateX(-50%);width:min(92vw,520px);min-height:48px;display:grid;grid-template-columns:1fr 1.12fr 1fr;gap:0;padding:3px 8px;border:1px solid rgba(255,255,255,.72);border-radius:16px;background:linear-gradient(110deg,rgba(255,255,255,.32),rgba(255,225,248,.24),rgba(255,255,255,.32));backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:0 4px 16px rgba(70,10,60,.2),inset 0 1px 2px rgba(255,255,255,.5);text-align:center;color:#fff;align-items:center}.result-item{min-width:0;padding:4px 3px}.result-item+.result-item{border-left:1px solid rgba(255,255,255,.32)}.result-label{font-size:9px;font-weight:800;letter-spacing:.14em;opacity:.9}.result-value{margin-top:3px;font-size:15px;font-weight:900;text-shadow:0 1px 3px rgba(80,15,65,.4);white-space:nowrap}.result-item:nth-child(2){padding-block:5px}.result-item:nth-child(2) .result-value{font-size:23px;color:#fff3a8}@media (orientation:landscape){.result-panel{top:calc(50% + min(40vw,41dvh) + 8px);width:min(70vw,460px)}}
-  .spin-wrap{position:fixed;z-index:5;left:50%;bottom:calc(9vh + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(240px,56vw);display:flex;justify-content:center}
+  .spin-wrap{position:fixed;z-index:5;left:50%;bottom:calc(11vh + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(240px,56vw);display:flex;justify-content:center}
 .spin-button{width:100%;min-height:54px;border:1px solid rgba(255,255,255,.9);border-radius:16px;background:linear-gradient(180deg,#ffdcf6 0%,#f28ad5 55%,#d94db2 100%);color:#fff;font-weight:900;font-size:19px;letter-spacing:.08em;text-shadow:0 1px 3px rgba(110,25,90,.5);box-shadow:0 5px 0 #a72c83,0 8px 18px rgba(120,20,100,.24),inset 0 1px 2px rgba(255,255,255,.9);cursor:pointer;-webkit-tap-highlight-color:transparent}
 .spin-button:active{transform:translateY(3px);box-shadow:0 2px 0 #a72c83,0 5px 12px rgba(120,20,100,.2)}
 .spin-button:disabled{opacity:.72;cursor:default}
 @media (orientation:landscape){body::before{background-image:url('/royal-jewel-blast/materials/landscape.png')}.machine{width:min(88vw,calc(82dvh * 1.2));max-height:82dvh;aspect-ratio:6/5}.spin-wrap{bottom:3vh;width:180px}.spin-button{min-height:46px}}
-@media(max-width:520px) and (orientation:portrait){.machine{width:96vw;max-height:82dvh}.spin-wrap{bottom:calc(10vh + env(safe-area-inset-bottom))}}
+@media(max-width:520px) and (orientation:portrait){.machine{width:96vw;max-height:82dvh}.spin-wrap{bottom:calc(12vh + env(safe-area-inset-bottom))}}
 </style>
 </head>
 <body>
@@ -351,7 +351,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
           balance = Number(debitData.balance);
           renderBalance();
         }
-        button.textContent = debitData.error === 'insufficient_balance' ? 'NOT ENOUGH OWO' : 'LOGIN REQUIRED';
+        button.textContent = debitData.error === 'insufficient_balance' ? 'NOT ENOUGH OWO' : debitData.error === 'csrf_failed' ? 'SESSION ERROR' : debitData.error === 'login_required' ? 'LOGIN REQUIRED' : 'SPIN ERROR';
         await wait(1100);
         button.textContent = 'SPIN';
         button.disabled = false;

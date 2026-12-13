@@ -68,6 +68,11 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
   let balance = null;
   let csrfToken = '';
   let authenticated = false;
+  let freeSpins = 0;
+  const SCATTER_SYMBOL = '01_scatter_lollipop.png';
+  function updateSpinLabel() {
+    button.textContent = freeSpins > 0 ? `FREE GAME (${freeSpins})` : 'SPIN';
+  }
   if (betValue) betValue.textContent = `${FIXED_BET.toLocaleString()} OWO`;
   function renderWin(multiplier, settled = false) {
     const payout = FIXED_BET * multiplier;
@@ -347,35 +352,30 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
   async function spin() {
     renderWin(0);
     if (button.disabled || columns.length !== 6) return;
-    // SPIN押下時にサーバー側でOWO残高から250を即時引き落とす。
+    // フリーゲーム中はOWOを消費せず、通常スピンだけ250 OWOを引き落とす。
     button.disabled = true;
-    try {
-      const debitResponse = await fetch('/api/royal-jewel-blast/spin', {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
-        body: JSON.stringify({})
-      });
-      const debitData = await debitResponse.json().catch(() => ({}));
-      if (!debitResponse.ok || !debitData.ok) {
-        if (Number.isFinite(Number(debitData.balance))) {
-          balance = Number(debitData.balance);
-          renderBalance();
+    const isFreeSpin = freeSpins > 0;
+    if (isFreeSpin) {
+      freeSpins--;
+      updateSpinLabel();
+    } else {
+      try {
+        const debitResponse = await fetch('/api/royal-jewel-blast/spin', {
+          method: 'POST', credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+          body: JSON.stringify({})
+        });
+        const debitData = await debitResponse.json().catch(() => ({}));
+        if (!debitResponse.ok || !debitData.ok) {
+          if (Number.isFinite(Number(debitData.balance))) { balance = Number(debitData.balance); renderBalance(); }
+          button.textContent = debitData.error === 'insufficient_balance' ? 'NOT ENOUGH OWO' : debitData.error === 'csrf_failed' ? 'SESSION ERROR' : debitData.error === 'login_required' ? 'LOGIN REQUIRED' : 'SPIN ERROR';
+          await wait(1100); updateSpinLabel(); button.disabled = false; return;
         }
-        button.textContent = debitData.error === 'insufficient_balance' ? 'NOT ENOUGH OWO' : debitData.error === 'csrf_failed' ? 'SESSION ERROR' : debitData.error === 'login_required' ? 'LOGIN REQUIRED' : 'SPIN ERROR';
-        await wait(1100);
-        button.textContent = 'SPIN';
-        button.disabled = false;
-        return;
+        balance = Number(debitData.balance); renderBalance();
+      } catch (error) {
+        button.textContent = 'CONNECTION ERROR';
+        await wait(1100); updateSpinLabel(); button.disabled = false; return;
       }
-      balance = Number(debitData.balance);
-      renderBalance();
-    } catch (error) {
-      button.textContent = 'CONNECTION ERROR';
-      await wait(1100);
-      button.textContent = 'SPIN';
-      button.disabled = false;
-      return;
     }
 
     const finalGrid = columns.map(() => Array.from({ length: 5 }, choose));
@@ -420,6 +420,15 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
     });
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 
+    // ロリポップの出現数でフリーゲームを付与（3個=10回、4個=12回、5個以上=15回）。
+    const lollipopCount = finalGrid.flat().filter(symbol => symbol === SCATTER_SYMBOL).length;
+    const awardedFreeSpins = lollipopCount >= 5 ? 15 : lollipopCount === 4 ? 12 : lollipopCount === 3 ? 10 : 0;
+    if (awardedFreeSpins) {
+      freeSpins += awardedFreeSpins;
+      button.textContent = `YOU WON ${awardedFreeSpins} FREE GAMES!`;
+      await wait(1200);
+    }
+
     // 上下左右につながった同一絵柄が4個以上なら消し、0.75秒待ってから上から補充。
     const result = await resolveMatches(finalGrid);
     const payout = Math.round(FIXED_BET * result.totalWinMultiplier);
@@ -439,7 +448,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
       button.textContent = 'PAYOUT ERROR';
       await wait(1400);
     }
-    button.textContent = 'SPIN';
+    updateSpinLabel();
     button.disabled = false;
   }
 

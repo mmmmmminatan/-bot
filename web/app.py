@@ -1139,7 +1139,7 @@ def api_plinko_play():
 
                 new_balance = current - bet + payout
                 cursor.execute(
-                    "UPDATE web_owo_balances SET balance=%s, updated_at=NOW() WHERE user_id=%s",
+                    "UPDATE web_owo_balances SET balance=%s WHERE user_id=%s",
                     (new_balance, user_id),
                 )
                 cursor.execute("""

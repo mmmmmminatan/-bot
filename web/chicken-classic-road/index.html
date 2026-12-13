@@ -1,53 +1,1873 @@
-<!doctype html>
-<html lang="ja"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
-<meta name="theme-color" content="#17191d"><title>CHICKEN CLASSIC ROAD | MBOT</title>
-<style>
-:root{color-scheme:dark;--bg-void:#07090e;--bg-panel:#101520;--bg-card:#182030;--border-subtle:#2b374e;--text-main:#f8fafc;--text-muted:#94a3b8;--accent-green:#22c55e;--accent-green-bright:#4ade80;--accent-gold:#facc15;--accent-amber:#f59e0b}
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;min-height:100dvh;background:radial-gradient(circle at top,#131b2e 0%,var(--bg-void) 72%);color:var(--text-main);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Hiragino Sans","Noto Sans JP",sans-serif;overflow-x:hidden}
-.wrap{width:100%;max-width:440px;min-height:100dvh;margin:auto;padding:10px;background:var(--bg-panel);border-inline:1px solid var(--border-subtle);box-shadow:0 20px 60px #000d}
-header{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:-10px -10px 10px;padding:10px;background:rgba(9,12,19,.96);border-bottom:1px solid var(--border-subtle)}
-.brand{font-size:17px;font-weight:900;font-style:italic;letter-spacing:-.04em}.brand span{display:block;font-size:9px;letter-spacing:.08em;color:var(--accent-green-bright)}
-.balance{background:#141c2b;border:1px solid #32415c;border-radius:999px;padding:7px 10px;font-size:10px;color:var(--text-muted)}.balance b{color:var(--accent-gold);font-size:12px}
-.panel{background:var(--bg-card);border:1px solid var(--border-subtle);border-radius:12px;padding:10px;margin-bottom:10px}.label{font-size:10px;font-weight:800;letter-spacing:1.1px;color:var(--text-muted)}
-.diffs,.bets{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-top:8px}.diffs button,.bets button{border:1px solid var(--border-subtle);background:#101722;color:#dce5f1;border-radius:8px;padding:9px 3px;font-size:11px;font-weight:900}.diffs button.active,.bets button.active{background:var(--accent-green-bright);color:#052e16;border-color:#86efac;box-shadow:0 0 12px #4ade8044}
-.betrow{display:flex;gap:8px;margin-top:10px}.betrow input{width:100%;min-width:0;border:1px solid var(--border-subtle);background:#0d121c;color:#fff;border-radius:9px;padding:10px;font-size:16px;font-weight:800}
-.stats{display:flex;justify-content:space-between;align-items:center;margin:10px 3px}.stats small{font-size:10px;color:var(--text-muted);font-weight:900;letter-spacing:1px}.mult{font-size:25px;font-weight:1000;color:var(--accent-gold)}
-.roadbox{position:relative;height:510px;overflow:hidden;border:1px solid #43516a;border-radius:12px;background:linear-gradient(180deg,#334155,#1e293b);box-shadow:inset 0 0 45px #0009}
-.sky{position:absolute;inset:0 0 58%;background:linear-gradient(#26364d,#64748b)}.city{position:absolute;bottom:0;left:0;right:0;height:65%;opacity:.55;background:linear-gradient(90deg,transparent 0 5%,#111827 5% 13%,transparent 13% 18%,#111827 18% 29%,transparent 29% 38%,#111827 38% 49%,transparent 49% 56%,#111827 56% 69%,transparent 69% 76%,#111827 76% 90%,transparent 90%)}
-.road{position:absolute;inset:38% 0 0;background:linear-gradient(90deg,#202b3b,#475569 50%,#202b3b);transform:perspective(250px) rotateX(8deg);transform-origin:top}.road:before{content:"";position:absolute;left:49%;top:0;bottom:0;width:4px;background:repeating-linear-gradient(180deg,#f8fafc 0 25px,transparent 25px 55px);opacity:.65}
-.coinline{position:absolute;left:12%;right:12%;top:54%;display:flex;justify-content:space-around;align-items:center}.coin{width:33px;height:33px;border-radius:50%;border:4px solid #fef08a;background:radial-gradient(circle at 35% 30%,#fff7bf,#eab308 70%);box-shadow:0 3px 8px #0009}
-.chicken{position:absolute;left:9%;bottom:17%;font-size:68px;filter:drop-shadow(0 6px 3px #0008);transition:left .35s,bottom .35s;z-index:3}.car{position:absolute;right:-90px;bottom:23%;font-size:58px;z-index:2;animation:drive 1.4s linear forwards}@keyframes drive{to{right:110%}}
-.finish{position:absolute;right:8%;top:42%;bottom:4%;width:4px;background:repeating-linear-gradient(180deg,#fff 0 12px,#1e293b 12px 24px);opacity:.75}
-.road-hud{position:absolute;left:10px;right:10px;top:10px;display:flex;justify-content:space-between;gap:6px;font-size:10px;font-weight:900}.pill{background:rgba(7,10,16,.86);border:1px solid #ffffff30;border-radius:8px;padding:7px;color:#e2e8f0}
-.actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.actions button{border:0;border-radius:10px;padding:14px 8px;font-size:13px;font-weight:900}.go{background:linear-gradient(180deg,var(--accent-green-bright),var(--accent-green));color:#052e16;box-shadow:0 4px 0 #15803d}.cash{background:linear-gradient(180deg,#fde047,var(--accent-amber));color:#422006;box-shadow:0 4px 0 #92400e}.actions button:disabled{opacity:.4;box-shadow:none}
-.message{text-align:center;color:#cbd5e1;font-size:12px;min-height:22px;margin-top:10px}.result{display:none;text-align:center;background:linear-gradient(180deg,#1d273b,#0d121c);border:1px solid var(--accent-green-bright);border-radius:12px;padding:14px;margin-top:10px}.result.show{display:block}.result strong{font-size:22px;color:var(--accent-gold)}
-button{cursor:pointer;touch-action:manipulation}button:active{transform:scale(.98)}
-@media(max-width:420px){.roadbox{height:480px}.chicken{font-size:58px}}
-</style></head><body><main class="wrap">
-<header><div class="brand">CHICKEN <span>CLASSIC ROAD</span></div><div class="balance">OWO SCORE <b id="balance">—</b></div></header>
-<section class="panel"><div class="label">DIFFICULTY</div><div class="diffs">
-<button data-diff="easy" class="active">EASY</button><button data-diff="medium">MEDIUM</button><button data-diff="hard">HARD</button><button data-diff="hardcore">EXTREME</button>
-</div><div class="label" style="margin-top:14px">BET AMOUNT · OWO SCORE</div><div class="bets">
-<button data-bet="100" class="active">100</button><button data-bet="500">500</button><button data-bet="1000">1K</button><button data-bet="5000">5K</button>
-</div><div class="betrow"><input id="bet" type="number" min="1" max="1000000" value="100" aria-label="Bet amount"></div></section>
-<div class="stats"><small>COINS COLLECTED <b id="steps">0</b></small><div class="mult" id="mult">1.00×</div></div>
-<section class="roadbox"><div class="sky"><div class="city"></div></div><div class="road"></div><div class="finish"></div><div class="road-hud"><span class="pill" id="difficultyLabel">EASY ROAD</span><span class="pill">COLLECT & CASH OUT</span></div>
-<div class="coinline" id="coins"><i class="coin"></i><i class="coin"></i><i class="coin"></i><i class="coin"></i><i class="coin"></i></div><div class="chicken" id="chicken">🐔</div></section>
-<div class="actions"><button class="go" id="go">START / NEXT STEP</button><button class="cash" id="cash" disabled>COLLECT WINNINGS</button></div>
-<div class="message" id="message">難易度とBETを選んでスタート！</div><div class="result" id="result"><strong id="resultTitle"></strong><div id="resultText"></div><button class="go" style="margin-top:12px;padding:10px 24px" id="again">PLAY AGAIN</button></div>
-</main><script>
-const $=id=>document.getElementById(id);let difficulty="easy",bet=100,steps=0,mult=1,active=false,busy=false,balance=0;
-async function api(path,data){const r=await fetch(path,{method:data?"POST":"GET",headers:data?{"Content-Type":"application/json"}:{},body:data?JSON.stringify(data):undefined});const j=await r.json();if(!r.ok)throw Error(j.message||j.error||"通信エラー");return j}
-function paint(){ $("balance").textContent=Number(balance).toLocaleString();$("steps").textContent=steps;$("mult").textContent=mult.toFixed(2)+"×";$("go").disabled=busy;$("cash").disabled=busy||!active;$("bet").disabled=active;document.querySelectorAll("[data-diff]").forEach(b=>b.disabled=active);}
-async function refresh(){try{const s=await api("/api/chicken/state?currency=OWO");balance=s.balance;if(s.active){active=true;steps=s.active.steps;mult=s.active.multiplier;difficulty=s.active.difficulty||"easy";bet=s.active.bet;$("bet").value=bet;document.querySelectorAll("[data-diff]").forEach(b=>b.classList.toggle("active",b.dataset.diff===difficulty));$("difficultyLabel").textContent=difficulty.toUpperCase()+" ROAD";moveChicken();$("message").textContent="進行中のラウンドを復元したよ";}paint()}catch(e){$("message").textContent=e.message;}}
-function moveChicken(){ $("chicken").style.left=Math.min(80,9+steps*9)+"%";$("coins").style.opacity=steps>=5?"0.2":"1"; }
-async function next(){if(busy)return;bet=Math.floor(Number($("bet").value));if(!active&&(!Number.isFinite(bet)||bet<1)){ $("message").textContent="BETを1以上にしてね";return;}busy=true;paint();try{let r;if(!active){r=await api("/api/chicken/start",{bet,currency:"OWO",difficulty});active=true;steps=0;mult=1;balance=r.balance;$("result").classList.remove("show");$("message").textContent="道路に進んだ！コインを集めよう";}else{r=await api("/api/chicken/step",{});balance=r.balance;steps=r.steps;mult=r.multiplier;if(r.crashed){active=false;$("chicken").textContent="🐔";$("resultTitle").textContent="ROAD BLOCKED";$("resultText").textContent="今回はコインを持ち帰れなかったよ";$("result").classList.add("show");$("message").textContent="次のラウンドに挑戦しよう";}else{$("message").textContent="コインを獲得！進むか回収するか選んでね";$("chicken").textContent="🐔";moveChicken();}}}catch(e){$("message").textContent=e.message;await refresh()}finally{busy=false;paint();}}
-async function collect(){if(!active||busy)return;busy=true;paint();try{const r=await api("/api/chicken/cashout",{});balance=r.balance;active=false;$("resultTitle").textContent="YOU WIN";$("resultText").textContent="+"+Number(r.payout).toLocaleString()+" OWO SCORE";$("result").classList.add("show");$("message").textContent="コインを持ち帰った！";}catch(e){$("message").textContent=e.message}finally{busy=false;paint();}}
-document.querySelectorAll("[data-diff]").forEach(b=>b.onclick=()=>{if(active)return;difficulty=b.dataset.diff;document.querySelectorAll("[data-diff]").forEach(x=>x.classList.toggle("active",x===b));$("difficultyLabel").textContent=difficulty.toUpperCase()+" ROAD";});
-document.querySelectorAll("[data-bet]").forEach(b=>b.onclick=()=>{$("bet").value=b.dataset.bet;bet=Number(b.dataset.bet);document.querySelectorAll("[data-bet]").forEach(x=>x.classList.toggle("active",x===b));});
-$("bet").oninput=()=>{bet=Number($("bet").value);document.querySelectorAll("[data-bet]").forEach(b=>b.classList.toggle("active",Number(b.dataset.bet)===bet));};
-$("go").onclick=next;$("cash").onclick=collect;$("again").onclick=()=>{steps=0;mult=1;$("result").classList.remove("show");$("chicken").style.left="9%";$("chicken").textContent="🐔";$("message").textContent="次のラウンドを始めよう";paint();};
-refresh();
-</script></body></html>
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>CHICKEN ROAD — MR MBOT ROYAL</title>
+  <style>
+    :root {
+      --bg-void: #07090e;
+      --bg-panel: #101520;
+      --bg-card: #182030;
+      --bg-card-hover: #222e46;
+      --border-subtle: #2b374e;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --accent-green: #22c55e;
+      --accent-green-bright: #4ade80;
+      --accent-green-dark: #15803d;
+      --accent-gold: #facc15;
+      --accent-amber: #f59e0b;
+      --accent-red: #ef4444;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100dvh;
+      background: radial-gradient(circle at top, #131b2e 0%, var(--bg-void) 72%);
+      color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans", "Noto Sans JP", sans-serif;
+      display: flex;
+      justify-content: center;
+      overflow-x: hidden;
+    }
+
+    .app-frame {
+      width: 100%;
+      max-width: 440px;
+      min-height: 100dvh;
+      background: var(--bg-panel);
+      border-left: 1px solid var(--border-subtle);
+      border-right: 1px solid var(--border-subtle);
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.85);
+      display: flex;
+      flex-direction: column;
+      position: relative;
+    }
+
+    /* Top Casino Header */
+    .top-header {
+      background: rgba(9, 12, 19, 0.96);
+      border-bottom: 1px solid var(--border-subtle);
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      z-index: 10;
+    }
+
+    .header-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .brand-mark {
+      display: flex;
+      flex-direction: column;
+      line-height: 1;
+    }
+
+    .brand-mr {
+      font-size: 17px;
+      font-weight: 900;
+      font-style: italic;
+      letter-spacing: -0.04em;
+      color: #ffffff;
+    }
+
+    .brand-sub {
+      font-size: 7px;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      color: var(--text-muted);
+    }
+
+    .divider-v {
+      width: 1px;
+      height: 22px;
+      background: var(--border-subtle);
+    }
+
+    .game-title {
+      font-size: 13px;
+      font-weight: 900;
+      letter-spacing: 0.04em;
+      white-space: nowrap;
+    }
+
+    .right-tools {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: wrap;
+    }
+
+    .icon-btn, .pill-btn {
+      background: var(--bg-card);
+      color: var(--text-main);
+      border: 1px solid var(--border-subtle);
+      border-radius: 9px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.08s ease, background 0.15s ease;
+      touch-action: manipulation;
+    }
+
+    .icon-btn:hover, .pill-btn:hover {
+      background: var(--bg-card-hover);
+    }
+
+    .icon-btn:active, .pill-btn:active {
+      transform: scale(0.95);
+    }
+
+    .icon-btn {
+      width: 28px;
+      height: 28px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .pill-btn {
+      padding: 5px 8px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+    }
+
+    .balance-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #141c2b;
+      border: 1px solid #32415c;
+      border-radius: 999px;
+      padding: 3px 8px 3px 4px;
+    }
+
+    .owo-badge {
+      width: 20px;
+      height: 20px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, #38bdf8, #1d4ed8);
+      color: #fff;
+      font-size: 8px;
+      font-weight: 900;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .balance-texts {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.08;
+    }
+
+    .balance-main {
+      font-size: 11px;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .balance-sub {
+      font-size: 8px;
+      font-weight: 700;
+      color: var(--accent-gold);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .refill-btn {
+      background: rgba(34, 197, 94, 0.18);
+      color: var(--accent-green-bright);
+      border: 1px solid rgba(74, 222, 128, 0.45);
+      border-radius: 999px;
+      padding: 2px 6px;
+      font-size: 9px;
+      font-weight: 800;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .status-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 10px;
+    }
+
+    .online-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      color: var(--text-muted);
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .online-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 999px;
+      background: var(--accent-green-bright);
+      box-shadow: 0 0 8px var(--accent-green-bright);
+    }
+
+    .online-text {
+      color: var(--accent-green-bright);
+      font-weight: 900;
+    }
+
+    .toast-pill {
+      background: #172033;
+      border: 1px solid #2e3b55;
+      border-radius: 999px;
+      padding: 2px 9px;
+      color: #e2e8f0;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 245px;
+    }
+
+    /* Live HUD Bar */
+    .hud-bar {
+      background: #131a27;
+      border-bottom: 1px solid var(--border-subtle);
+      padding: 6px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 11px;
+    }
+
+    .hud-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .hud-label {
+      color: var(--text-muted);
+      font-size: 10px;
+      font-weight: 700;
+    }
+
+    .hud-val-mult {
+      background: #0d121c;
+      border: 1px solid #334155;
+      color: var(--accent-gold);
+      font-weight: 900;
+      padding: 2px 7px;
+      border-radius: 6px;
+    }
+
+    .hud-val-pay {
+      background: rgba(34, 197, 94, 0.15);
+      border: 1px solid rgba(74, 222, 128, 0.4);
+      color: var(--accent-green-bright);
+      font-weight: 900;
+      padding: 2px 7px;
+      border-radius: 6px;
+    }
+
+    /* Stage & Canvas with explicit reliable height */
+    .stage-area {
+      position: relative;
+      width: 100%;
+      height: 360px;
+      min-height: 340px;
+      background: #3b4a63;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    #road-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: pointer;
+      touch-action: none;
+    }
+
+    .stage-badge {
+      position: absolute;
+      top: 8px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(7, 10, 16, 0.86);
+      border: 1px solid rgba(74, 222, 128, 0.55);
+      color: var(--accent-green-bright);
+      font-size: 11px;
+      font-weight: 800;
+      padding: 4px 12px;
+      border-radius: 999px;
+      pointer-events: none;
+      white-space: nowrap;
+      z-index: 4;
+    }
+
+    .popup-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 5;
+    }
+
+    .float-popup {
+      position: absolute;
+      font-size: 13px;
+      font-weight: 900;
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.95);
+      animation: popupRise 0.78s ease-out forwards;
+      white-space: nowrap;
+    }
+
+    @keyframes popupRise {
+      0% { opacity: 1; transform: translate(-50%, 0) scale(0.95); }
+      100% { opacity: 0; transform: translate(-50%, -34px) scale(1.1); }
+    }
+
+    .shake-anim {
+      animation: shakeBox 0.38s ease-in-out;
+    }
+
+    @keyframes shakeBox {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-8px); }
+      40% { transform: translateX(8px); }
+      60% { transform: translateX(-5px); }
+      80% { transform: translateX(5px); }
+    }
+
+    /* Result Overlay */
+    .result-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(5, 8, 14, 0.74);
+      backdrop-filter: blur(2px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 12;
+    }
+
+    .result-overlay.open {
+      display: flex;
+    }
+
+    .result-card {
+      width: 100%;
+      max-width: 300px;
+      background: linear-gradient(180deg, #1d273b 0%, #0d121c 100%);
+      border: 2px solid var(--accent-green-bright);
+      border-radius: 18px;
+      padding: 16px;
+      text-align: center;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.85);
+    }
+
+    .result-card.forfeit {
+      border-color: var(--accent-red);
+      background: linear-gradient(180deg, #35131a 0%, #0f121b 100%);
+    }
+
+    .result-tag {
+      display: inline-block;
+      font-size: 10px;
+      font-weight: 900;
+      letter-spacing: 0.14em;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: rgba(34, 197, 94, 0.2);
+      color: var(--accent-green-bright);
+      border: 1px solid rgba(74, 222, 128, 0.45);
+      margin-bottom: 6px;
+    }
+
+    .result-card.forfeit .result-tag {
+      background: rgba(239, 68, 68, 0.22);
+      color: #fca5a5;
+      border-color: rgba(248, 113, 113, 0.5);
+    }
+
+    .result-amount {
+      font-size: 24px;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      color: var(--accent-gold);
+      margin: 4px 0;
+    }
+
+    .result-card.forfeit .result-amount {
+      color: #f87171;
+    }
+
+    .result-desc {
+      font-size: 11px;
+      color: #cbd5e1;
+      margin-bottom: 12px;
+    }
+
+    /* Controls Dock */
+    .controls-dock {
+      background: #0f141e;
+      border-top: 1px solid var(--border-subtle);
+      padding: 8px 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      z-index: 10;
+      flex: 1;
+    }
+
+    .bet-box {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      padding: 6px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .bet-left {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .bet-lbl {
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--text-muted);
+    }
+
+    .bet-cur {
+      font-size: 11px;
+      font-weight: 900;
+      color: var(--accent-gold);
+    }
+
+    #bet-amount {
+      width: 100%;
+      background: transparent;
+      border: none;
+      color: #ffffff;
+      font-size: 14px;
+      font-weight: 900;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      outline: none;
+    }
+
+    .mini-mod-btn {
+      background: #2b3852;
+      color: #ffffff;
+      border: none;
+      border-radius: 7px;
+      padding: 4px 9px;
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .mini-mod-btn:hover {
+      background: #38496b;
+    }
+
+    .preset-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+    }
+
+    .preset-btn {
+      background: var(--bg-card);
+      color: #e2e8f0;
+      border: 1px solid var(--border-subtle);
+      border-radius: 9px;
+      padding: 6px 4px;
+      font-size: 11px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .preset-btn:hover {
+      background: var(--bg-card-hover);
+    }
+
+    .diff-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 4px;
+      background: #090c12;
+      border: 1px solid var(--border-subtle);
+      border-radius: 11px;
+      padding: 3px;
+    }
+
+    .diff-btn {
+      background: transparent;
+      color: var(--text-muted);
+      border: none;
+      border-radius: 8px;
+      padding: 6px 2px;
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: all 0.14s ease;
+      touch-action: manipulation;
+    }
+
+    .diff-btn.active-Easy {
+      background: var(--accent-green-bright);
+      color: #052e16;
+      box-shadow: 0 0 12px rgba(74, 222, 128, 0.4);
+    }
+
+    .diff-btn.active-Medium {
+      background: #38bdf8;
+      color: #082f49;
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.4);
+    }
+
+    .diff-btn.active-Hard {
+      background: var(--accent-gold);
+      color: #422006;
+      box-shadow: 0 0 12px rgba(250, 204, 21, 0.4);
+    }
+
+    .diff-btn.active-Hardcore {
+      background: var(--accent-red);
+      color: #ffffff;
+      box-shadow: 0 0 12px rgba(239, 68, 68, 0.45);
+    }
+
+    .primary-play-btn {
+      width: 100%;
+      background: linear-gradient(180deg, var(--accent-green-bright) 0%, var(--accent-green) 100%);
+      color: #052e16;
+      border: none;
+      border-radius: 12px;
+      padding: 11px 12px;
+      font-size: 15px;
+      font-weight: 900;
+      letter-spacing: 0.08em;
+      cursor: pointer;
+      box-shadow: 0 4px 0 var(--accent-green-dark), 0 0 20px rgba(34, 197, 94, 0.35);
+      transition: transform 0.08s ease;
+      touch-action: manipulation;
+    }
+
+    .primary-play-btn:active {
+      transform: translateY(2px);
+    }
+
+    .active-run-row {
+      display: none;
+      grid-template-columns: 3fr 2fr;
+      gap: 7px;
+    }
+
+    .active-run-row.show {
+      display: grid;
+    }
+
+    .cashout-cta-btn {
+      background: linear-gradient(180deg, #fde047 0%, var(--accent-amber) 100%);
+      color: #422006;
+      border: none;
+      border-radius: 12px;
+      padding: 8px 8px;
+      font-size: 13px;
+      font-weight: 900;
+      cursor: pointer;
+      box-shadow: 0 4px 0 #92400e;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      line-height: 1.15;
+      touch-action: manipulation;
+    }
+
+    .step-cta-btn {
+      background: linear-gradient(180deg, var(--accent-green-bright) 0%, var(--accent-green) 100%);
+      color: #052e16;
+      border: none;
+      border-radius: 12px;
+      padding: 8px 6px;
+      font-size: 12px;
+      font-weight: 900;
+      cursor: pointer;
+      box-shadow: 0 4px 0 var(--accent-green-dark);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      line-height: 1.15;
+      touch-action: manipulation;
+    }
+
+    .steer-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+
+    .steer-btn {
+      background: var(--bg-card);
+      color: #f1f5f9;
+      border: 1px solid var(--border-subtle);
+      border-radius: 9px;
+      padding: 8px 4px;
+      font-size: 12px;
+      font-weight: 900;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .steer-btn.up-accent {
+      background: rgba(34, 197, 94, 0.18);
+      border-color: rgba(74, 222, 128, 0.5);
+      color: var(--accent-green-bright);
+    }
+
+    .steer-btn:hover {
+      background: var(--bg-card-hover);
+    }
+
+    .disabled-dim {
+      opacity: 0.48;
+      pointer-events: none;
+    }
+
+    /* Info Modal */
+    .info-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 30;
+    }
+
+    .info-backdrop.open {
+      display: flex;
+    }
+
+    .info-box {
+      width: 100%;
+      max-width: 380px;
+      background: #151d2d;
+      border: 1px solid #334155;
+      border-radius: 16px;
+      padding: 14px;
+      font-size: 12px;
+      line-height: 1.55;
+      color: #e2e8f0;
+    }
+
+    .info-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid #263248;
+      padding-bottom: 8px;
+      margin-bottom: 10px;
+      font-weight: 900;
+    }
+
+    .close-x {
+      background: #233049;
+      color: #fff;
+      border: none;
+      border-radius: 7px;
+      width: 24px;
+      height: 24px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-frame" id="app-frame">
+    <!-- Top Casino Header -->
+    <header class="top-header">
+      <div class="header-row">
+        <div class="brand-group">
+          <div class="brand-mark">
+            <span class="brand-mr">MR</span>
+            <span class="brand-sub">MBOT ROYAL</span>
+          </div>
+          <div class="divider-v"></div>
+          <span class="game-title">CHICKEN ROAD</span>
+        </div>
+
+        <div class="right-tools">
+          <button type="button" class="icon-btn" id="btn-sound" title="サウンド切替">
+            <span id="sound-glyph">🔊</span>
+          </button>
+
+          <div class="balance-chip">
+            <span class="owo-badge">OWO</span>
+            <div class="balance-texts">
+              <span class="balance-main" id="bal-compact">1.34m</span>
+              <span class="balance-sub" id="bal-exact">1,340,000 OWO</span>
+            </div>
+            <button type="button" class="refill-btn" id="btn-refill">+補給</button>
+          </div>
+
+          <button type="button" class="pill-btn" id="btn-open-site" title="別タブでサイト表示">
+            <span>↗ サイト表示</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="status-row">
+        <div class="online-pill">
+          <span class="online-dot"></span>
+          <span>Online:</span>
+          <span class="online-text">ONLINE</span>
+          <span id="depth-badge" style="color:#facc15; margin-left:4px;">0m</span>
+        </div>
+        <div class="toast-pill" id="toast-msg">RTP ~95% • 奥へ進んでコイン獲得</div>
+      </div>
+    </header>
+
+    <!-- Live Multiplier & Payout HUD -->
+    <div class="hud-bar">
+      <div class="hud-item">
+        <span class="hud-label">倍率</span>
+        <span class="hud-val-mult" id="hud-mult">1.00x</span>
+      </div>
+      <div class="hud-item">
+        <span class="hud-label">配当</span>
+        <span class="hud-val-pay" id="hud-payout">0 OWO</span>
+      </div>
+      <div class="hud-item">
+        <span>🪙</span>
+        <strong id="hud-coins" style="color:#fde047;">0</strong>
+      </div>
+      <button type="button" class="pill-btn" id="btn-rtp-modal" style="padding:3px 7px; font-size:10px; color:#4ade80; border-color:rgba(74,222,128,0.4);">
+        RTP ~95%
+      </button>
+    </div>
+
+    <!-- High-Visibility Crossy Road Playfield -->
+    <main class="stage-area" id="stage-area">
+      <canvas id="road-canvas"></canvas>
+      <div class="stage-badge" id="stage-hint">PLAY または ↑ 進む でスタート</div>
+      <div class="popup-layer" id="popup-layer"></div>
+
+      <!-- Result Banner (RUN COMPLETE / FORFEITED) -->
+      <div class="result-overlay" id="result-overlay">
+        <div class="result-card" id="result-card">
+          <div class="result-tag" id="result-tag">RUN COMPLETE</div>
+          <div class="result-amount" id="result-amount">+0 OWO</div>
+          <div class="result-desc" id="result-desc">払い戻しを残高に反映したよ</div>
+          <button type="button" class="primary-play-btn" id="btn-again">もう一度プレイ</button>
+        </div>
+      </div>
+    </main>
+
+    <!-- Bottom Bet, 4 Difficulties & Step Controls -->
+    <section class="controls-dock">
+      <div class="bet-box" id="bet-box">
+        <div class="bet-left">
+          <span class="bet-lbl">BET</span>
+          <span class="bet-cur">OWO</span>
+          <input type="number" id="bet-amount" min="1" step="1" value="100" />
+        </div>
+        <div style="display:flex; gap:4px;">
+          <button type="button" class="mini-mod-btn" id="btn-half">1/2</button>
+          <button type="button" class="mini-mod-btn" id="btn-x2">x2</button>
+        </div>
+      </div>
+
+      <div class="preset-grid" id="preset-grid">
+        <button type="button" class="preset-btn" data-preset="2">2 OWO</button>
+        <button type="button" class="preset-btn" data-preset="5">5 OWO</button>
+        <button type="button" class="preset-btn" data-preset="10">10 OWO</button>
+        <button type="button" class="preset-btn" data-preset="20">20 OWO</button>
+      </div>
+
+      <!-- 4 Difficulty Modes -->
+      <div class="diff-grid" id="diff-grid" role="tablist">
+        <button type="button" class="diff-btn active-Easy" data-diff="Easy">Easy</button>
+        <button type="button" class="diff-btn" data-diff="Medium">Medium</button>
+        <button type="button" class="diff-btn" data-diff="Hard">Hard</button>
+        <button type="button" class="diff-btn" data-diff="Hardcore">Hardcore</button>
+      </div>
+
+      <!-- Idle PLAY Button -->
+      <div id="idle-play-wrap">
+        <button type="button" class="primary-play-btn" id="btn-play">PLAY</button>
+      </div>
+
+      <!-- Active Run: Left = CASH OUT, Right = Forward Step -->
+      <div class="active-run-row" id="active-run-row">
+        <button type="button" class="cashout-cta-btn" id="btn-cashout">
+          <span>💰 キャッシュアウト</span>
+          <span id="cashout-amount-label" style="font-size:11px;">+0 OWO</span>
+        </button>
+        <button type="button" class="step-cta-btn" id="btn-step-cta">
+          <span>↑ 進む</span>
+          <span id="next-mult-label" style="font-size:9px; opacity:0.85;">次: 1.12x</span>
+        </button>
+      </div>
+
+      <!-- Direct Steering & Forward Controls -->
+      <div class="steer-row">
+        <button type="button" class="steer-btn" id="btn-left">←</button>
+        <button type="button" class="steer-btn" id="btn-right">→</button>
+        <button type="button" class="steer-btn up-accent" id="btn-up">↑ 進む</button>
+      </div>
+    </section>
+  </div>
+
+  <!-- Info Modal -->
+  <div class="info-backdrop" id="info-backdrop">
+    <div class="info-box">
+      <div class="info-head">
+        <span id="info-title">CHICKEN ROAD ルール & RTP (~95%)</span>
+        <button type="button" class="close-x" id="btn-close-info">✕</button>
+      </div>
+      <div id="info-body"></div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // Four difficulty modes calibrated around ~95% theoretical RTP
+      const DIFFICULTIES = {
+        Easy: {
+          stepGain: 0.055,
+          coinGain: 0.065,
+          speedMin: 76,
+          speedMax: 124,
+          fastChance: 0.18,
+          carDensity: 0.62
+        },
+        Medium: {
+          stepGain: 0.095,
+          coinGain: 0.115,
+          speedMin: 118,
+          speedMax: 182,
+          fastChance: 0.30,
+          carDensity: 0.74
+        },
+        Hard: {
+          stepGain: 0.165,
+          coinGain: 0.195,
+          speedMin: 170,
+          speedMax: 252,
+          fastChance: 0.44,
+          carDensity: 0.85
+        },
+        Hardcore: {
+          stepGain: 0.285,
+          coinGain: 0.325,
+          speedMin: 228,
+          speedMax: 348,
+          fastChance: 0.60,
+          carDensity: 0.95
+        }
+      };
+
+      const COLS = 7;
+      const VISIBLE_ROWS = 7;
+      const INITIAL_BALANCE = 1340000;
+
+      // Web Audio synthesizer (no external assets)
+      const audio = {
+        ctx: null,
+        muted: false,
+        ensure: function () {
+          if (this.muted) return null;
+          if (!this.ctx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (AC) this.ctx = new AC();
+          }
+          if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume().catch(function () {});
+          }
+          return this.ctx;
+        },
+        tone: function (freq, endFreq, dur, type, vol) {
+          const ctx = this.ensure();
+          if (!ctx) return;
+          try {
+            const now = ctx.currentTime;
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = type || 'triangle';
+            osc.frequency.setValueAtTime(freq, now);
+            osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + dur);
+            gain.gain.setValueAtTime(vol || 0.12, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now);
+            osc.stop(now + dur + 0.01);
+          } catch (e) {}
+        },
+        hop: function () { this.tone(360, 610, 0.08, 'triangle', 0.12); },
+        coin: function () { this.tone(980, 1360, 0.12, 'sine', 0.13); },
+        cashout: function () { this.tone(540, 1080, 0.22, 'triangle', 0.15); },
+        crash: function () { this.tone(185, 42, 0.34, 'sawtooth', 0.18); }
+      };
+
+      const state = {
+        balance: INITIAL_BALANCE,
+        bet: 100,
+        difficulty: 'Easy',
+        phase: 'idle', // 'idle' | 'playing' | 'runover' | 'finished'
+        col: 3,
+        row: 0,
+        coins: 0,
+        mult: 1.0,
+        hopAnim: 0,
+        rows: new Map(),
+        sparks: [],
+        runOverState: null,
+        lastTime: 0,
+        rafId: 0
+      };
+
+      const el = {
+        frame: document.getElementById('app-frame'),
+        btnSound: document.getElementById('btn-sound'),
+        soundGlyph: document.getElementById('sound-glyph'),
+        balCompact: document.getElementById('bal-compact'),
+        balExact: document.getElementById('bal-exact'),
+        btnRefill: document.getElementById('btn-refill'),
+        btnOpenSite: document.getElementById('btn-open-site'),
+        depthBadge: document.getElementById('depth-badge'),
+        toastMsg: document.getElementById('toast-msg'),
+        hudMult: document.getElementById('hud-mult'),
+        hudPayout: document.getElementById('hud-payout'),
+        hudCoins: document.getElementById('hud-coins'),
+        btnRtpModal: document.getElementById('btn-rtp-modal'),
+        stageArea: document.getElementById('stage-area'),
+        canvas: document.getElementById('road-canvas'),
+        stageHint: document.getElementById('stage-hint'),
+        popupLayer: document.getElementById('popup-layer'),
+        resultOverlay: document.getElementById('result-overlay'),
+        resultCard: document.getElementById('result-card'),
+        resultTag: document.getElementById('result-tag'),
+        resultAmount: document.getElementById('result-amount'),
+        resultDesc: document.getElementById('result-desc'),
+        btnAgain: document.getElementById('btn-again'),
+        betBox: document.getElementById('bet-box'),
+        betAmount: document.getElementById('bet-amount'),
+        btnHalf: document.getElementById('btn-half'),
+        btnx2: document.getElementById('btn-x2'),
+        presetGrid: document.getElementById('preset-grid'),
+        diffGrid: document.getElementById('diff-grid'),
+        idlePlayWrap: document.getElementById('idle-play-wrap'),
+        btnPlay: document.getElementById('btn-play'),
+        activeRunRow: document.getElementById('active-run-row'),
+        btnStepCta: document.getElementById('btn-step-cta'),
+        nextMultLabel: document.getElementById('next-mult-label'),
+        btnCashout: document.getElementById('btn-cashout'),
+        cashoutAmountLabel: document.getElementById('cashout-amount-label'),
+        btnLeft: document.getElementById('btn-left'),
+        btnUp: document.getElementById('btn-up'),
+        btnRight: document.getElementById('btn-right'),
+        infoBackdrop: document.getElementById('info-backdrop'),
+        infoTitle: document.getElementById('info-title'),
+        infoBody: document.getElementById('info-body'),
+        btnCloseInfo: document.getElementById('btn-close-info')
+      };
+
+      const ctx = el.canvas.getContext('2d');
+
+      function fmtShort(n) {
+        const num = Number(n || 0);
+        if (Math.abs(num) >= 1000000) return (num / 1000000).toFixed(2) + 'm';
+        if (Math.abs(num) >= 10000) return (num / 1000).toFixed(1) + 'k';
+        return num.toLocaleString('en-US', { maximumFractionDigits: 2 });
+      }
+
+      function fmtOWO(n) {
+        return Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 2 }) + ' OWO';
+      }
+
+      function setToast(msg) {
+        el.toastMsg.textContent = msg;
+      }
+
+      function calcMultiplier(steps, coins, diffKey) {
+        const cfg = DIFFICULTIES[diffKey] || DIFFICULTIES.Easy;
+        return Number((1.0 + steps * cfg.stepGain + coins * cfg.coinGain).toFixed(2));
+      }
+
+      function currentPayout() {
+        if (state.phase !== 'playing') return 0;
+        return Number((state.bet * state.mult).toFixed(2));
+      }
+
+      function roundRectPath(x, y, w, h, r) {
+        const radius = Math.min(r, Math.abs(w) / 2, Math.abs(h) / 2);
+        ctx.beginPath();
+        ctx.moveTo(x + radius, y);
+        ctx.arcTo(x + w, y, x + w, y + h, radius);
+        ctx.arcTo(x + w, y + h, x, y + h, radius);
+        ctx.arcTo(x, y + h, x, y, radius);
+        ctx.arcTo(x, y, x + w, y, radius);
+        ctx.closePath();
+      }
+
+      function syncCanvasSize() {
+        const frameW = Math.min(440, window.innerWidth || 400);
+        const cssW = Math.max(280, Math.floor(el.stageArea.clientWidth || frameW));
+        const cssH = Math.max(340, Math.floor(el.stageArea.clientHeight || 360));
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const pxW = Math.max(280, Math.round(cssW * dpr));
+        const pxH = Math.max(340, Math.round(cssH * dpr));
+
+        if (el.canvas.width !== pxW || el.canvas.height !== pxH) {
+          el.canvas.width = pxW;
+          el.canvas.height = pxH;
+        }
+        ctx.setTransform(pxW / cssW, 0, 0, pxH / cssH, 0, 0);
+        return { w: cssW, h: cssH };
+      }
+
+      function createRow(rowIdx) {
+        const cfg = DIFFICULTIES[state.difficulty] || DIFFICULTIES.Easy;
+        const isGrass = rowIdx <= 0 || rowIdx % 5 === 0;
+        const coins = new Set();
+        if (rowIdx > 0) {
+          const c1 = Math.floor(Math.random() * COLS);
+          coins.add(c1);
+          if (Math.random() < 0.35) {
+            coins.add((c1 + 2) % COLS);
+          }
+        }
+
+        const cars = [];
+        if (!isGrass && (rowIdx === 1 || rowIdx === 2 || Math.random() < cfg.carDensity)) {
+          const dir = rowIdx % 2 === 0 ? 1 : -1;
+          const colors = ['#ef4444', '#38bdf8', '#facc15', '#f472b6', '#a855f7'];
+          const count = (state.difficulty === 'Hardcore' || state.difficulty === 'Hard') ? 2 : 1;
+          for (let i = 0; i < count; i++) {
+            const isFast = (rowIdx === 2 && i === 0) || Math.random() < cfg.fastChance;
+            const wNorm = isFast ? 0.22 : (0.17 + Math.random() * 0.03);
+            const baseSpd = cfg.speedMin + Math.random() * (cfg.speedMax - cfg.speedMin);
+            const speed = isFast ? baseSpd * 1.62 : baseSpd;
+            cars.push({
+              laneRow: rowIdx,
+              xNorm: (i * 0.52 + 0.15) % 0.85,
+              wNorm: wNorm,
+              speed: speed,
+              dir: dir,
+              isFast: isFast,
+              color: isFast ? '#ff2a55' : colors[(rowIdx + i) % colors.length]
+            });
+          }
+        }
+
+        return { type: isGrass ? 'grass' : 'road', coins: coins, cars: cars };
+      }
+
+      function ensureRow(rowIdx) {
+        if (!state.rows.has(rowIdx)) {
+          state.rows.set(rowIdx, createRow(rowIdx));
+        }
+        const rObj = state.rows.get(rowIdx);
+        rObj.cars.forEach(function (c) {
+          c.laneRow = rowIdx;
+        });
+        return rObj;
+      }
+
+      function resetRoad() {
+        state.rows.clear();
+        for (let r = -2; r <= 12; r++) {
+          ensureRow(r);
+        }
+      }
+
+      function addPopup(text, x, y, color) {
+        const node = document.createElement('div');
+        node.className = 'float-popup';
+        node.style.left = x + 'px';
+        node.style.top = y + 'px';
+        node.style.color = color || '#fde047';
+        node.textContent = text;
+        el.popupLayer.appendChild(node);
+        setTimeout(function () {
+          if (node.parentNode) node.parentNode.removeChild(node);
+        }, 790);
+      }
+
+      function emitSparks(x, y, color, count) {
+        for (let i = 0; i < count; i++) {
+          const ang = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+          const spd = 45 + Math.random() * 120;
+          state.sparks.push({
+            x: x,
+            y: y,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd,
+            life: 0.45 + Math.random() * 0.2,
+            maxLife: 0.65,
+            size: 3 + Math.random() * 3,
+            color: color
+          });
+        }
+      }
+
+      function laneY(laneRow, baseRow, h, cellH) {
+        return h - (laneRow - baseRow + 0.5) * cellH;
+      }
+
+      function getCarScreenBox(car, baseRow, w, h, cellW, cellH) {
+        const midY = laneY(car.laneRow, baseRow, h, cellH);
+        const carW = car.wNorm * w;
+        const carH = cellH * 0.54;
+        const carX = car.xNorm * w;
+        const carY = midY - carH * 0.5;
+        return { x: carX, y: carY, w: carW, h: carH, midY: midY };
+      }
+
+      function getChickenBodyBox(px, py, cellW, cellH) {
+        const bw = cellW * 0.36;
+        const bh = cellH * 0.38;
+        return {
+          left: px - bw * 0.5,
+          right: px + bw * 0.5,
+          top: py - bh * 0.5,
+          bottom: py + bh * 0.5
+        };
+      }
+
+      function checkCarCollision(car, chickenRow, chickenBox, baseRow, w, h, cellW, cellH) {
+        if (car.laneRow !== chickenRow) return false;
+        const box = getCarScreenBox(car, baseRow, w, h, cellW, cellH);
+        const insetX = Math.max(4, cellW * 0.06);
+        const insetY = Math.max(3, cellH * 0.07);
+        const left = box.x + insetX;
+        const right = box.x + box.w - insetX;
+        const top = box.y + insetY;
+        const bottom = box.y + box.h - insetY;
+        if (right <= left || bottom <= top) return false;
+        return (
+          chickenBox.right > left &&
+          chickenBox.left < right &&
+          chickenBox.bottom > top &&
+          chickenBox.top < bottom
+        );
+      }
+
+      // Rear-facing isometric voxel chicken (facing away from viewer into the road ahead)
+      function drawRearVoxelChicken(cx, cy, cellW, cellH, hopOffset, stridePhase, runOver) {
+        const unit = Math.max(8, Math.min(cellW, cellH) * 0.145);
+        const squashY = runOver ? 0.38 : 1.0;
+        const stretchX = runOver ? 1.5 : 1.0;
+        const baseY = cy + unit * 0.95 - hopOffset;
+
+        ctx.save();
+        ctx.translate(cx, baseY);
+        ctx.scale(stretchX, squashY);
+        ctx.translate(-cx, -baseY);
+
+        // Soft ground shadow
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.44)';
+        ctx.beginPath();
+        ctx.ellipse(cx, cy + unit * 1.15, unit * 1.48, unit * 0.6, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        const swing = runOver ? 0 : Math.sin(stridePhase) * unit * 0.32;
+
+        // Stepping orange voxel legs and webbed feet
+        [-1, 1].forEach(function (side) {
+          const legOffset = side === -1 ? swing : -swing;
+          const lx = cx + side * unit * 0.56;
+          const ly = baseY + legOffset * 0.45;
+
+          ctx.fillStyle = '#ea580c';
+          ctx.strokeStyle = '#1e293b';
+          ctx.lineWidth = 1.6;
+          roundRectPath(lx - unit * 0.18, ly - unit * 0.25, unit * 0.36, unit * 0.65, 2);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = '#fb923c';
+          roundRectPath(lx - unit * 0.42, ly + unit * 0.28, unit * 0.84, unit * 0.38, 2);
+          ctx.fill();
+          ctx.stroke();
+        });
+
+        // White blocky rear body
+        const bodyW = unit * 2.15;
+        const bodyH = unit * 2.15;
+        const bodyX = cx - bodyW * 0.5;
+        const bodyY = baseY - bodyH - unit * 0.05;
+
+        ctx.fillStyle = runOver ? '#fecdd3' : '#f8fafc';
+        ctx.strokeStyle = '#1e293b';
+        ctx.lineWidth = 1.8;
+        roundRectPath(bodyX, bodyY, bodyW, bodyH, 3);
+        ctx.fill();
+        ctx.stroke();
+
+        // Shaded right voxel face
+        ctx.fillStyle = '#cbd5e1';
+        ctx.fillRect(bodyX + bodyW * 0.68, bodyY + 1, bodyW * 0.3, bodyH - 2);
+
+        // Rear tail block
+        ctx.fillStyle = '#ec4899';
+        ctx.strokeStyle = '#1e293b';
+        ctx.lineWidth = 1.5;
+        roundRectPath(cx - unit * 0.48, bodyY + unit * 0.42, unit * 0.96, unit * 0.82, 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Pink / magenta crest block on top
+        ctx.fillStyle = '#f43f5e';
+        roundRectPath(cx - unit * 0.42, bodyY - unit * 0.56, unit * 0.84, unit * 0.58, 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Side wing blocks
+        ctx.fillStyle = '#e2e8f0';
+        roundRectPath(bodyX - unit * 0.45, bodyY + unit * 0.48, unit * 0.46, unit * 1.05, 2);
+        ctx.fill();
+        ctx.stroke();
+
+        roundRectPath(bodyX + bodyW - 1, bodyY + unit * 0.48, unit * 0.46, unit * 1.05, 2);
+        ctx.fill();
+        ctx.stroke();
+
+        if (runOver) {
+          ctx.strokeStyle = '#ef4444';
+          ctx.lineWidth = 2.8;
+          ctx.beginPath();
+          ctx.moveTo(cx - unit * 1.25, bodyY - unit * 0.7);
+          ctx.lineTo(cx + unit * 1.25, bodyY + unit * 0.7);
+          ctx.moveTo(cx + unit * 1.25, bodyY - unit * 0.7);
+          ctx.lineTo(cx - unit * 1.25, bodyY + unit * 0.7);
+          ctx.stroke();
+        }
+
+        ctx.restore();
+      }
+
+      function renderScene(dt, sec) {
+        const size = syncCanvasSize();
+        const w = size.w;
+        const h = size.h;
+
+        // Vibrant high-contrast Crossy Road base fill
+        ctx.fillStyle = '#334155';
+        ctx.fillRect(0, 0, w, h);
+
+        const cellW = w / COLS;
+        const cellH = h / VISIBLE_ROWS;
+        const baseRow = Math.max(0, state.row - 2);
+
+        for (let r = baseRow - 1; r <= baseRow + VISIBLE_ROWS + 1; r++) {
+          ensureRow(r);
+        }
+
+        let px = (state.col + 0.5) * cellW;
+        const py = laneY(state.row, baseRow, h, cellH);
+        const chickenBox = getChickenBodyBox(px, py, cellW, cellH);
+
+        for (let r = baseRow - 1; r <= baseRow + VISIBLE_ROWS + 1; r++) {
+          const rowObj = state.rows.get(r);
+          if (!rowObj) continue;
+
+          const topY = h - (r - baseRow + 1) * cellH;
+          const midY = laneY(r, baseRow, h, cellH);
+
+          // Grass safe lane vs asphalt road lane
+          if (rowObj.type === 'grass') {
+            ctx.fillStyle = r % 2 === 0 ? '#65a30d' : '#4d7c0f';
+            ctx.fillRect(0, topY, w, cellH);
+            ctx.fillStyle = 'rgba(255,255,255,0.16)';
+            ctx.fillRect(0, topY, w, 2);
+          } else {
+            ctx.fillStyle = r % 2 === 0 ? '#475569' : '#3e4c5e';
+            ctx.fillRect(0, topY, w, cellH);
+
+            // Dashed lane markings & multiplier marker every 5 rows
+            ctx.save();
+            ctx.strokeStyle = 'rgba(248, 250, 252, 0.36)';
+            ctx.lineWidth = 2;
+            ctx.setLineDash([12, 12]);
+            ctx.beginPath();
+            ctx.moveTo(0, topY);
+            ctx.lineTo(w, topY);
+            ctx.stroke();
+            ctx.restore();
+          }
+
+          // Milestone multiplier tag on every 5th lane
+          if (r > 0 && r % 5 === 0) {
+            const mTag = calcMultiplier(r, r, state.difficulty).toFixed(2) + 'x';
+            ctx.save();
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+            roundRectPath(w - 64, topY + 4, 58, 16, 4);
+            ctx.fill();
+            ctx.fillStyle = '#fde047';
+            ctx.font = '800 10px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(mTag, w - 35, topY + 15);
+            ctx.restore();
+          }
+
+          // Golden coins
+          rowObj.coins.forEach(function (cIdx) {
+            const cx = (cIdx + 0.5) * cellW;
+            const bob = Math.sin(sec * 5 + r + cIdx) * 3;
+            const rad = Math.min(cellW, cellH) * 0.22;
+
+            ctx.save();
+            ctx.fillStyle = '#facc15';
+            ctx.strokeStyle = '#b45309';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(cx, midY + bob, rad, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = '#fef08a';
+            ctx.beginPath();
+            ctx.arc(cx - rad * 0.28, midY + bob - rad * 0.28, rad * 0.3, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          });
+
+          // Moving cars & fast vehicles
+          if (rowObj.type === 'road') {
+            const speedFactor = state.phase === 'playing' ? 1 : (state.phase === 'runover' ? 1.18 : 0.55);
+            for (let i = 0; i < rowObj.cars.length; i++) {
+              const car = rowObj.cars[i];
+              car.laneRow = r;
+              car.xNorm += ((car.dir * car.speed * speedFactor) / Math.max(1, w)) * dt;
+              if (car.dir > 0 && car.xNorm > 1.12) car.xNorm = -car.wNorm - 0.08;
+              if (car.dir < 0 && car.xNorm + car.wNorm < -0.12) car.xNorm = 1.08;
+
+              const box = getCarScreenBox(car, baseRow, w, h, cellW, cellH);
+
+              if (car.isFast) {
+                ctx.save();
+                ctx.strokeStyle = 'rgba(255, 42, 85, 0.65)';
+                ctx.lineWidth = 3.5;
+                ctx.beginPath();
+                const trailX = car.dir > 0 ? box.x - 22 : box.x + box.w + 22;
+                ctx.moveTo(car.dir > 0 ? box.x : box.x + box.w, box.midY);
+                ctx.lineTo(trailX, box.midY);
+                ctx.stroke();
+                ctx.restore();
+              }
+
+              ctx.fillStyle = 'rgba(0,0,0,0.44)';
+              roundRectPath(box.x, box.y + 3, box.w, box.h, 5);
+              ctx.fill();
+
+              ctx.fillStyle = car.color;
+              ctx.strokeStyle = car.isFast ? '#fef08a' : '#0f172a';
+              ctx.lineWidth = car.isFast ? 2.4 : 2;
+              roundRectPath(box.x, box.y, box.w, box.h, 5);
+              ctx.fill();
+              ctx.stroke();
+
+              ctx.fillStyle = 'rgba(255,255,255,0.78)';
+              ctx.fillRect(box.x + box.w * 0.22, box.y + box.h * 0.18, box.w * 0.56, box.h * 0.64);
+
+              if (state.phase === 'playing' && checkCarCollision(car, state.row, chickenBox, baseRow, w, h, cellW, cellH)) {
+                beginRunOver(
+                  car.isFast ? '高速車両に轢かれました！（没収）' : '車両に轢かれてしまいました！（没収）',
+                  px,
+                  py,
+                  car.dir * car.speed * 1.45,
+                  car.color,
+                  car.isFast
+                );
+                break;
+              }
+            }
+          }
+        }
+
+        // Run-over visual sequence before showing forfeiture result
+        let isRunOver = false;
+        if (state.phase === 'runover' && state.runOverState) {
+          isRunOver = true;
+          const ro = state.runOverState;
+          ro.timer -= dt;
+          ro.hitX += ro.dragVx * dt;
+          px = ro.hitX;
+          if (Math.random() < 0.7) {
+            emitSparks(px, py, ro.isFast ? '#ff2a55' : '#facc15', 3);
+          }
+          if (ro.timer <= 0) {
+            finalizeForfeit(ro.reason, ro.forfeited);
+          }
+        }
+
+        // Hop decay & rear-facing voxel chicken draw
+        state.hopAnim = Math.max(0, state.hopAnim - dt * 5.5);
+        const hopOffset = isRunOver ? 0 : Math.sin(state.hopAnim * Math.PI) * (cellH * 0.22);
+        const stride = isRunOver ? 0 : (state.hopAnim > 0 ? state.hopAnim * Math.PI * 2 : sec * 2.2);
+        drawRearVoxelChicken(px, py, cellW, cellH, hopOffset, stride, isRunOver);
+
+        if (isRunOver && state.runOverState && state.runOverState.timer > 0.36) {
+          ctx.save();
+          ctx.fillStyle = 'rgba(239, 68, 68, 0.28)';
+          ctx.fillRect(0, 0, w, h);
+          ctx.restore();
+        }
+
+        // Sparks
+        for (let i = state.sparks.length - 1; i >= 0; i--) {
+          const sp = state.sparks[i];
+          sp.x += sp.vx * dt;
+          sp.y += sp.vy * dt;
+          sp.life -= dt;
+          if (sp.life <= 0) {
+            state.sparks.splice(i, 1);
+            continue;
+          }
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, sp.life / sp.maxLife);
+          ctx.fillStyle = sp.color;
+          ctx.fillRect(sp.x - sp.size * 0.5, sp.y - sp.size * 0.5, sp.size, sp.size);
+          ctx.restore();
+        }
+      }
+
+      function syncHUD() {
+        el.balCompact.textContent = fmtShort(state.balance);
+        el.balExact.textContent = fmtOWO(state.balance);
+        el.depthBadge.textContent = state.row + 'm';
+
+        const payout = currentPayout();
+        el.hudMult.textContent = state.mult.toFixed(2) + 'x';
+        el.hudPayout.textContent = fmtShort(payout) + ' OWO';
+        el.hudCoins.textContent = String(state.coins);
+
+        const nextMult = calcMultiplier(state.row + 1, state.coins + 1, state.difficulty);
+        el.nextMultLabel.textContent = '次: 最大 ' + nextMult.toFixed(2) + 'x';
+        el.cashoutAmountLabel.textContent = '+' + fmtShort(payout) + ' OWO';
+
+        const playing = state.phase === 'playing';
+        const locked = state.phase === 'playing' || state.phase === 'runover';
+        el.idlePlayWrap.style.display = locked ? 'none' : 'block';
+        el.activeRunRow.classList.toggle('show', playing);
+
+        el.betBox.classList.toggle('disabled-dim', locked);
+        el.presetGrid.classList.toggle('disabled-dim', locked);
+        el.diffGrid.classList.toggle('disabled-dim', locked);
+
+        if (state.phase === 'idle') {
+          el.stageHint.textContent = 'PLAY または ↑ 進む でスタート';
+        } else if (playing) {
+          el.stageHint.textContent = '奥へ進もう！ • 倍率 ' + state.mult.toFixed(2) + 'x';
+        } else if (state.phase === 'runover') {
+          el.stageHint.textContent = '💥 轢かれた！BET没収中...';
+        }
+      }
+
+      function readBet() {
+        const raw = parseFloat(el.betAmount.value);
+        if (!Number.isFinite(raw) || raw < 1) {
+          setToast('BETは1 OWO以上で入力してください');
+          return null;
+        }
+        const clean = Math.floor(raw * 100) / 100;
+        if (clean > state.balance) {
+          setToast('残高不足です！+補給を押してください');
+          return null;
+        }
+        return clean;
+      }
+
+      function startRun() {
+        const bet = readBet();
+        if (bet === null) return;
+
+        audio.ensure();
+        audio.hop();
+
+        el.resultOverlay.classList.remove('open');
+        state.bet = bet;
+        el.betAmount.value = String(bet);
+        state.balance = Number((state.balance - bet).toFixed(2));
+        state.phase = 'playing';
+        state.col = Math.floor(COLS / 2);
+        state.row = 0;
+        state.coins = 0;
+        state.mult = 1.0;
+        state.hopAnim = 1;
+
+        resetRoad();
+        syncHUD();
+        setToast(state.difficulty + ' スタート！奥へ進んでコインを拾おう');
+      }
+
+      function movePlayer(dCol, dRow) {
+        if (state.phase === 'idle') {
+          startRun();
+          return;
+        }
+        if (state.phase !== 'playing') return;
+
+        const nextCol = Math.max(0, Math.min(COLS - 1, state.col + dCol));
+        const nextRow = Math.max(0, state.row + dRow);
+        const cfg = DIFFICULTIES[state.difficulty] || DIFFICULTIES.Easy;
+        const targetRow = ensureRow(nextRow);
+
+        const size = syncCanvasSize();
+        const cellW = size.w / COLS;
+        const cellH = size.h / VISIBLE_ROWS;
+        const baseRow = Math.max(0, nextRow - 2);
+        const px = (nextCol + 0.5) * cellW;
+        const py = laneY(nextRow, baseRow, size.h, cellH);
+        const nextChickenBox = getChickenBodyBox(px, py, cellW, cellH);
+
+        if (dRow > 0 && targetRow.type === 'road') {
+          for (let i = 0; i < targetRow.cars.length; i++) {
+            const c = targetRow.cars[i];
+            if (checkCarCollision(c, nextRow, nextChickenBox, baseRow, size.w, size.h, cellW, cellH)) {
+              state.col = nextCol;
+              state.row = nextRow;
+              state.hopAnim = 1;
+              beginRunOver(
+                c.isFast ? '高速車両に轢かれました！（没収）' : '車両に轢かれてしまいました！（没収）',
+                px,
+                py,
+                c.dir * c.speed * 1.45,
+                c.color,
+                c.isFast
+              );
+              return;
+            }
+          }
+        }
+
+        state.col = nextCol;
+        state.row = nextRow;
+        state.hopAnim = 1;
+        audio.hop();
+
+        if (targetRow.coins.has(nextCol)) {
+          targetRow.coins.delete(nextCol);
+          state.coins += 1;
+          audio.coin();
+          emitSparks(px, py, '#facc15', 12);
+          addPopup('🪙 +' + cfg.coinGain.toFixed(2) + 'x', px, py - 14, '#fde047');
+        }
+
+        if (dRow > 0) {
+          ensureRow(nextRow + VISIBLE_ROWS + 2);
+        }
+
+        state.mult = calcMultiplier(state.row, state.coins, state.difficulty);
+        syncHUD();
+        setToast(state.row + 'm • 倍率 ' + state.mult.toFixed(2) + 'x（配当 ' + fmtShort(currentPayout()) + ' OWO）');
+      }
+
+      function cashOutRun() {
+        if (state.phase !== 'playing') return;
+        const payout = currentPayout();
+        state.balance = Number((state.balance + payout).toFixed(2));
+        state.phase = 'finished';
+        audio.cashout();
+
+        const size = syncCanvasSize();
+        emitSparks(size.w * 0.5, size.h * 0.45, '#facc15', 22);
+        emitSparks(size.w * 0.5, size.h * 0.45, '#4ade80', 14);
+
+        syncHUD();
+        setToast('払い戻しを残高に反映したよ');
+
+        el.resultCard.className = 'result-card';
+        el.resultTag.textContent = 'RUN COMPLETE';
+        el.resultAmount.textContent = '+' + fmtOWO(payout);
+        el.resultDesc.textContent = '払い戻しを残高に反映したよ（' + state.mult.toFixed(2) + 'x / 🪙' + state.coins + '）';
+        el.resultOverlay.classList.add('open');
+      }
+
+      function beginRunOver(reason, hitX, hitY, dragVx, carColor, isFast) {
+        if (state.phase !== 'playing') return;
+        state.phase = 'runover';
+        state.mult = 0;
+        state.runOverState = {
+          timer: isFast ? 0.62 : 0.5,
+          reason: reason,
+          forfeited: state.bet,
+          hitX: hitX,
+          hitY: hitY,
+          dragVx: dragVx,
+          carColor: carColor,
+          isFast: Boolean(isFast)
+        };
+
+        audio.crash();
+        emitSparks(hitX, hitY, isFast ? '#ff2a55' : '#ef4444', isFast ? 32 : 22);
+        addPopup(isFast ? '💥 高速車両に轢かれた！' : '💥 轢かれた！', hitX, hitY - 18, '#f87171');
+
+        el.stageArea.classList.remove('shake-anim');
+        void el.stageArea.offsetWidth;
+        el.stageArea.classList.add('shake-anim');
+
+        syncHUD();
+        setToast(reason);
+      }
+
+      function finalizeForfeit(reason, lost) {
+        state.runOverState = null;
+        state.phase = 'finished';
+        syncHUD();
+        setToast('負け！' + fmtOWO(lost) + ' 没収');
+
+        el.resultCard.className = 'result-card forfeit';
+        el.resultTag.textContent = 'RUN OVER • 没収';
+        el.resultAmount.textContent = '-' + fmtOWO(lost);
+        el.resultDesc.textContent = reason + '（BET没収・到達 ' + state.row + 'm）';
+        el.resultOverlay.classList.add('open');
+      }
+
+      function backToIdle() {
+        el.resultOverlay.classList.remove('open');
+        state.phase = 'idle';
+        state.col = Math.floor(COLS / 2);
+        state.row = 0;
+        state.coins = 0;
+        state.mult = 1.0;
+        resetRoad();
+        syncHUD();
+        setToast('RTP ~95% • 奥へ進んでコイン獲得');
+      }
+
+      function setDifficulty(diffKey) {
+        if (state.phase === 'playing' || !DIFFICULTIES[diffKey]) return;
+        state.difficulty = diffKey;
+        const btns = el.diffGrid.querySelectorAll('.diff-btn');
+        btns.forEach(function (b) {
+          b.className = 'diff-btn';
+          if (b.dataset.diff === diffKey) {
+            b.classList.add('active-' + diffKey);
+          }
+        });
+        resetRoad();
+        syncHUD();
+        setToast('難易度を ' + diffKey + ' に変更');
+      }
+
+      function openRtpInfo() {
+        el.infoTitle.textContent = '4つの難易度 & 還元率（RTP ~95%）';
+        el.infoBody.innerHTML =
+          '<p>4つの難易度（<strong>Easy / Medium / Hard / Hardcore</strong>）は、ステップ倍率・コイン獲得倍率・車速/危険度のバランスにより期待還元率（RTP）約<strong>95%</strong>前後になるよう設計されています。</p>' +
+          '<p style="margin-top:8px;">・<strong>↑ 進む</strong>：倍率とコインが増加（車両に轢かれるとBET没収）<br>' +
+          '・<strong>💰 キャッシュアウト</strong>：現在の配当を残高へ即確定</p>';
+        el.infoBackdrop.classList.add('open');
+      }
+
+      function bindEvents() {
+        window.addEventListener('resize', function () {
+          syncCanvasSize();
+        });
+
+        if (typeof ResizeObserver !== 'undefined') {
+          const ro = new ResizeObserver(function () {
+            syncCanvasSize();
+          });
+          ro.observe(el.stageArea);
+        }
+
+        el.btnSound.addEventListener('click', function () {
+          audio.muted = !audio.muted;
+          el.soundGlyph.textContent = audio.muted ? '🔇' : '🔊';
+        });
+
+        el.btnRefill.addEventListener('click', function () {
+          state.balance = Number((state.balance + 10000).toFixed(2));
+          audio.coin();
+          syncHUD();
+          setToast('+10,000 OWO を補給しました');
+        });
+
+        el.btnOpenSite.addEventListener('click', function () {
+          try {
+            window.open(window.location.href, '_blank', 'noopener,noreferrer');
+          } catch (e) {
+            openRtpInfo();
+          }
+        });
+
+        el.btnRtpModal.addEventListener('click', openRtpInfo);
+        el.btnCloseInfo.addEventListener('click', function () {
+          el.infoBackdrop.classList.remove('open');
+        });
+        el.infoBackdrop.addEventListener('click', function (e) {
+          if (e.target === el.infoBackdrop) el.infoBackdrop.classList.remove('open');
+        });
+
+        el.betAmount.addEventListener('change', function () {
+          const v = parseFloat(el.betAmount.value);
+          if (!Number.isFinite(v) || v < 1) {
+            state.bet = 1;
+          } else {
+            state.bet = Math.min(Math.max(1, state.balance), Math.floor(v * 100) / 100);
+          }
+          el.betAmount.value = String(state.bet);
+          syncHUD();
+        });
+
+        el.btnHalf.addEventListener('click', function () {
+          if (state.phase === 'playing') return;
+          state.bet = Math.max(1, Math.floor((state.bet / 2) * 100) / 100);
+          el.betAmount.value = String(state.bet);
+          audio.hop();
+          syncHUD();
+        });
+
+        el.btnx2.addEventListener('click', function () {
+          if (state.phase === 'playing') return;
+          state.bet = Math.min(Math.max(1, state.balance), Math.floor(state.bet * 2 * 100) / 100);
+          el.betAmount.value = String(state.bet);
+          audio.hop();
+          syncHUD();
+        });
+
+        el.presetGrid.addEventListener('click', function (e) {
+          if (state.phase === 'playing') return;
+          const btn = e.target.closest('.preset-btn');
+          if (!btn) return;
+          const p = parseFloat(btn.dataset.preset);
+          state.bet = Math.min(Math.max(1, state.balance), p);
+          el.betAmount.value = String(state.bet);
+          audio.hop();
+          syncHUD();
+        });
+
+        el.diffGrid.addEventListener('click', function (e) {
+          const btn = e.target.closest('.diff-btn');
+          if (!btn) return;
+          setDifficulty(btn.dataset.diff);
+          audio.hop();
+        });
+
+        el.btnPlay.addEventListener('click', startRun);
+        el.btnAgain.addEventListener('click', backToIdle);
+        el.btnCashout.addEventListener('click', cashOutRun);
+        el.btnStepCta.addEventListener('click', function () { movePlayer(0, 1); });
+
+        el.btnLeft.addEventListener('click', function () { movePlayer(-1, 0); });
+        el.btnRight.addEventListener('click', function () { movePlayer(1, 0); });
+        el.btnUp.addEventListener('click', function () { movePlayer(0, 1); });
+
+        let touchSX = 0;
+        let touchSY = 0;
+        el.canvas.addEventListener('touchstart', function (e) {
+          if (!e.touches || !e.touches[0]) return;
+          touchSX = e.touches[0].clientX;
+          touchSY = e.touches[0].clientY;
+        }, { passive: true });
+
+        el.canvas.addEventListener('touchend', function (e) {
+          if (!e.changedTouches || !e.changedTouches[0]) return;
+          const dx = e.changedTouches[0].clientX - touchSX;
+          const dy = e.changedTouches[0].clientY - touchSY;
+          if (Math.abs(dx) > 28 && Math.abs(dx) > Math.abs(dy)) {
+            movePlayer(dx > 0 ? 1 : -1, 0);
+          } else {
+            movePlayer(0, 1);
+          }
+        }, { passive: true });
+
+        el.canvas.addEventListener('click', function (e) {
+          const rect = el.canvas.getBoundingClientRect();
+          const relX = (e.clientX - rect.left) / Math.max(1, rect.width);
+          if (state.phase !== 'playing') {
+            startRun();
+            return;
+          }
+          if (relX < 0.25) movePlayer(-1, 0);
+          else if (relX > 0.75) movePlayer(1, 0);
+          else movePlayer(0, 1);
+        });
+
+        window.addEventListener('keydown', function (e) {
+          if (document.activeElement === el.betAmount) return;
+          if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
+            e.preventDefault();
+            movePlayer(-1, 0);
+          } else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
+            e.preventDefault();
+            movePlayer(1, 0);
+          } else if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W' || e.key === ' ') {
+            e.preventDefault();
+            movePlayer(0, 1);
+          } else if (e.key === 'Enter') {
+            e.preventDefault();
+            if (state.phase === 'idle') startRun();
+            else if (state.phase === 'finished') backToIdle();
+          }
+        });
+      }
+
+      function loop(timestamp) {
+        try {
+          if (!state.lastTime) state.lastTime = timestamp;
+          const dt = Math.min(0.05, Math.max(0.001, (timestamp - state.lastTime) / 1000));
+          state.lastTime = timestamp;
+          renderScene(dt, timestamp / 1000);
+        } catch (err) {
+          console.error('Render error:', err);
+        }
+        state.rafId = requestAnimationFrame(loop);
+      }
+
+      // Boot immediately on load
+      bindEvents();
+      resetRoad();
+      syncCanvasSize();
+      syncHUD();
+      renderScene(0.016, 0);
+      state.rafId = requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>

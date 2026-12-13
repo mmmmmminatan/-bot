@@ -875,6 +875,129 @@
       }
     }
 
+
+    /* Fit the complete game between the shared MR header and the viewport bottom.
+       The road takes the flexible space; controls stay visible at the bottom. */
+    html, body {
+      width: 100%;
+      height: 100%;
+      min-height: 0;
+      margin: 0;
+      padding: 0;
+      overflow-x: hidden;
+      background: #07090e !important;
+    }
+
+    body {
+      min-height: 100dvh;
+    }
+
+    .app-frame {
+      box-sizing: border-box;
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      height: calc(100dvh - 76px);
+      min-height: 0;
+      max-height: calc(100dvh - 76px);
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      border: 0;
+      border-radius: 0;
+      box-shadow: none;
+      background: #101520;
+    }
+
+    .hud-bar {
+      flex: 0 0 auto;
+      width: 100%;
+      min-width: 0;
+    }
+
+    .stage-area {
+      flex: 1 1 0%;
+      width: 100%;
+      height: auto;
+      min-height: 0;
+      max-height: none;
+      min-width: 0;
+      overflow: hidden;
+    }
+
+    #road-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .controls-dock {
+      box-sizing: border-box;
+      flex: 0 0 auto;
+      width: 100%;
+      min-width: 0;
+      padding: clamp(4px, 1.1dvh, 10px) clamp(6px, 1.5vw, 12px);
+      gap: clamp(3px, 0.7dvh, 7px);
+      overflow: visible;
+    }
+
+    @media (max-height: 760px) {
+      .bet-box {
+        padding-top: 4px;
+        padding-bottom: 4px;
+      }
+
+      .preset-btn,
+      .diff-btn,
+      .steer-btn {
+        min-height: 30px;
+        padding-top: 4px;
+        padding-bottom: 4px;
+      }
+
+      .primary-play-btn {
+        min-height: 40px;
+        padding-top: 6px;
+        padding-bottom: 6px;
+      }
+    }
+
+    @media (max-height: 620px) {
+      .controls-dock {
+        gap: 3px;
+        padding-top: 3px;
+        padding-bottom: 4px;
+      }
+
+      .hud-bar {
+        padding-top: 3px;
+        padding-bottom: 3px;
+      }
+
+      .preset-btn,
+      .diff-btn,
+      .steer-btn {
+        min-height: 26px;
+        font-size: 9px;
+      }
+
+      .primary-play-btn {
+        min-height: 34px;
+        font-size: 12px;
+      }
+    }
+
+    @supports (height: 100svh) {
+      body {
+        min-height: 100svh;
+      }
+
+      .app-frame {
+        height: calc(100svh - 76px);
+        max-height: calc(100svh - 76px);
+      }
+    }
+
   </style>
 </head>
 <body>

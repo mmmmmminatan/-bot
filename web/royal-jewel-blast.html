@@ -144,7 +144,10 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
         while (stack.length) {
           const [x, y] = stack.pop();
           group.push([x, y]);
-          for (const [nx, ny] of [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]]) {
+          for (const [nx, ny] of [
+            [x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1],
+            [x - 1, y - 1], [x + 1, y - 1], [x - 1, y + 1], [x + 1, y + 1]
+          ]) {
             if (nx < 0 || nx >= cols || ny < 0 || ny >= rows) continue;
             const k = key(nx, ny);
             if (!seen.has(k) && grid[nx][ny] === symbol) {

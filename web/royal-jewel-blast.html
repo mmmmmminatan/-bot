@@ -107,6 +107,24 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
   const columns = [];
   const imageCache = new Map();
   const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+  let spinInProgress = false;
+  let stopRequested = false;
+  let stopWake = null;
+  function waitSpin(ms) {
+    if (stopRequested) return Promise.resolve();
+    return Promise.race([
+      wait(ms),
+      new Promise(resolve => { stopWake = resolve; })
+    ]).finally(() => { stopWake = null; });
+  }
+  function requestSpinStop() {
+    if (!spinInProgress || stopRequested) return;
+    stopRequested = true;
+    document.getAnimations().forEach(animation => {
+      try { animation.finish(); } catch (_) {}
+    });
+    if (stopWake) stopWake();
+  }
 
   const preload = Promise.all([...symbols, ...bombSymbols].map(file => new Promise(resolve => {
     const img = new Image();
@@ -323,9 +341,9 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
           img.style.transform = 'translate3d(0,125%,0)';
         }
       }
-      await wait(270);
+      await waitSpin(270);
       for (const [col, row] of matches) columns[col].slots[row + 5].replaceChildren();
-      await wait(750);
+      await waitSpin(750);
 
       const nextGrid = Array.from({ length: 6 }, () => Array(5).fill(null));
       const fallAnimations = [];
@@ -428,8 +446,11 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
   }
 
   async function spin() {
+    if (spinInProgress) { requestSpinStop(); return; }
     renderWin(0);
     if (button.disabled || columns.length !== 6) return;
+    spinInProgress = true;
+    stopRequested = false;
     // フリーゲーム中はOWOを消費せず、通常スピンだけ250 OWOを引き落とす。
     button.disabled = true;
     const isFreeSpin = freeSpins > 0;
@@ -448,15 +469,17 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
         if (!debitResponse.ok || !debitData.ok) {
           if (Number.isFinite(Number(debitData.balance))) { balance = Number(debitData.balance); renderBalance(); }
           button.textContent = debitData.error === 'insufficient_balance' ? 'NOT ENOUGH OWO' : debitData.error === 'csrf_failed' ? 'SESSION ERROR' : debitData.error === 'login_required' ? 'LOGIN REQUIRED' : 'SPIN ERROR';
-          await wait(1100); updateSpinLabel(); button.disabled = false; return;
+          await wait(1100); spinInProgress = false; updateSpinLabel(); button.disabled = false; return;
         }
         balance = Number(debitData.balance); renderBalance();
       } catch (error) {
         button.textContent = 'CONNECTION ERROR';
-        await wait(1100); updateSpinLabel(); button.disabled = false; return;
+        await wait(1100); spinInProgress = false; updateSpinLabel(); button.disabled = false; return;
       }
     }
 
+    button.disabled = false;
+    button.textContent = 'STOP';
     const finalGrid = columns.map(() => Array.from({ length: 5 }, choose));
     // 爆弾の下にある出目は空白にし、配当・連鎖・補充判定に使わない。
     for (const key of pinnedBombs.keys()) {
@@ -475,7 +498,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
         strip.style.transform = moveDistance;
       }, c * stagger);
     });
-    await wait(moveDuration + (columns.length - 1) * stagger + 40);
+    await waitSpin(moveDuration + (columns.length - 1) * stagger + 40);
 
     // 上側の5枠に次の出目を配置。背景・レーンは固定したまま。
     columns.forEach(({ strip, slots }, c) => {
@@ -485,17 +508,19 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
       strip.style.transform = 'translate3d(0,0,0)';
     });
 
-    // 新しい5マスを上から一続きのリールとして降ろす。
-    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-    columns.forEach(({ strip }, c) => {
-      setTimeout(() => {
-        strip.style.transition = `transform ${moveDuration}ms cubic-bezier(.16,.82,.2,1)`;
-        strip.style.transform = moveDistance;
-      }, c * stagger);
-    });
-    await wait(moveDuration + (columns.length - 1) * stagger + 50);
+    // STOPが押されていたら回転演出を飛ばし、最初に決まった出目を即時表示する。
+    if (!stopRequested) {
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      columns.forEach(({ strip }, c) => {
+        setTimeout(() => {
+          strip.style.transition = `transform ${moveDuration}ms cubic-bezier(.16,.82,.2,1)`;
+          strip.style.transform = moveDistance;
+        }, c * stagger);
+      });
+      await waitSpin(moveDuration + (columns.length - 1) * stagger + 50);
+    }
 
-    // 5マスが表示位置に収まった状態へ固定する。
+    // STOP時も通常時も、同じfinalGridを表示して同じ配当処理へ進む。
     columns.forEach(({ strip, slots }, c) => {
       for (let row = 0; row < 5; row++) fillSlot(slots[row + 5], finalGrid[c][row]);
       for (let row = 0; row < 5; row++) fillSlot(slots[row], null);
@@ -547,6 +572,8 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
       button.textContent = 'PAYOUT ERROR';
       await wait(1400);
     }
+    spinInProgress = false;
+    stopRequested = false;
     updateSpinLabel();
     button.disabled = false;
   }

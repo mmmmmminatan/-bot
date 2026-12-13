@@ -330,7 +330,10 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
             }
           }
         }
-        if (group.length >= 5) groups.push(group);
+        const rareCount = group.reduce((sum, [x, y]) =>
+          sum + (rareSymbols.has(grid[x][y]) ? 1 : 0), 0);
+        // 通常絵柄は5個以上、レア混合の4個組は指定配当の対象。
+        if (group.length >= 5 || (group.length === 4 && rareCount > 0)) groups.push(group);
       }
     }
     return groups;
@@ -339,15 +342,14 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
   function payoutMultiplier(group, grid) {
     const rareCount = group.reduce((sum, [col, row]) =>
       sum + (rareSymbols.has(grid[col][row]) ? 1 : 0), 0);
-    const normalCount = group.length - rareCount;
-    if (rareCount === 0) return Math.max(0, group.length - 2);
     if (group.length === 4) {
-      const table = { '3:1': 5, '2:2': 10, '1:3': 20, '0:4': 35 };
-      return table[`${normalCount}:${rareCount}`] || 0;
+      const fourGemTable = { 1: 3, 2: 5, 3: 7, 4: 9 };
+      return fourGemTable[rareCount] || 0;
     }
-    // 5個以上のレア混合グループは、調整後の4個倍率に2倍ずつ加算。
-    const base = ({1:5, 2:10, 3:20, 4:35})[rareCount] || 35;
-    return base + Math.max(0, group.length - 4) * 2;
+    if (group.length >= 10) return 5;
+    if (group.length >= 9) return 4;
+    if (group.length >= 7) return 3;
+    return 2;
   }
 
   async function resolveMatches(grid) {

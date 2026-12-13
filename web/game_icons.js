@@ -13,7 +13,7 @@
     cheegyu_slot: "/game-icon/cheegyu_slot.png?v=" + version,
     poker: "/game-icon/poker.png?v=" + version,
     mine: "/game-icon/mine.png?v=" + version,
-    chicken_classic_road: "/game-icon/chicken_classic_road.webp?v=" + version,
+    chicken_classic_road: "/game-icon/chicken_classic_road.png?v=" + version,
     chicken_road: "/game-icon/chicken_road.png?v=" + version
   });
   window.MBOT_GAME_ICONS = icons;

@@ -14,7 +14,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:rgba(255,225
 .stage{position:relative;z-index:0;width:100%;height:100dvh;display:grid;place-items:center;padding:clamp(10px,3vw,34px)}
 .machine{position:relative;width:min(96vw,calc(82dvh * 1.2));aspect-ratio:6/5;max-height:82dvh;display:grid;place-items:center}
 .reels{position:absolute;left:50%;top:50%;width:94.4%;height:auto;aspect-ratio:6/5;transform:translate(-50%,-50%);display:flex;flex-direction:row;overflow:hidden;background:rgba(255,255,255,.18);backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px);border:1px solid rgba(255,255,255,.88);box-shadow:inset 0 0 18px rgba(255,255,255,.22),0 0 12px rgba(255,185,225,.25)}
-.reel{position:relative;display:grid;grid-template-rows:repeat(5,minmax(0,1fr));flex:1 1 0;min-width:0;min-height:0;overflow:hidden;border-right:1px solid rgba(255,255,255,.78)}
+.reel{position:relative;display:grid;grid-template-rows:repeat(5,minmax(0,1fr));flex:1 1 0;min-width:0;min-height:0;overflow:hidden;border-right:1px solid rgba(255,255,255,.78);transform:translate3d(0,0,0);will-change:transform}
 .reel-motion{position:absolute;top:-100%;left:0;right:0;height:200%;display:grid;grid-template-rows:repeat(10,minmax(0,1fr));pointer-events:none;will-change:transform;z-index:2}
 .reel-motion .motion-slot{display:grid;place-items:center;min-width:0;min-height:0;overflow:hidden;background:transparent;border:0}
 .reel-motion img{display:block;width:82%;height:82%;object-fit:contain;filter:drop-shadow(0 2px 4px rgba(92,20,90,.18));user-select:none;-webkit-user-drag:none;pointer-events:none}
@@ -134,37 +134,57 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:rgba(255,225
     return track;
   }
 
-  async function spinLane(reel, currentFiles, resultFiles) {
-    // 下側に現在の5マス、上側に次の5マスを配置。
-    // 10マス分の帯をレーン高ぶん下げ、途切れずに入れ替える。
-    const track = makeMotionTrack(resultFiles, currentFiles);
-    // 先に現在の絵柄を含むトラックを描画し、その後で下の固定絵柄を隠す。
-    // iOS Safariでトラック描画前に隠れて空白になるフレームを防ぐ。
-    reel.appendChild(track);
-    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-    reel.classList.add('is-moving');
-    await new Promise(resolve => requestAnimationFrame(resolve));
-    track.style.transition = 'transform 420ms cubic-bezier(.16,.82,.2,1)';
-    track.style.transform = 'translateY(50%)';
-    await new Promise(resolve => {
+  function waitTransition(element, fallbackMs) {
+    return new Promise(resolve => {
       let finished = false;
-      const done = () => { if (!finished) { finished = true; resolve(); } };
-      track.addEventListener('transitionend', done, { once:true });
-      setTimeout(done, 520);
-    });
-    track.remove();
-    reel.classList.remove('is-moving');
-
-    const cells = Array.from(reel.querySelectorAll(':scope > .cell'));
-    cells.forEach((cell, row) => {
-      const file = resultFiles[row];
-      cell.replaceChildren();
-      if (file) cell.appendChild(imageFor(file));
-      cell.dataset.symbol = file || '';
+      const done = () => { if (!finished) { finished = true; element.removeEventListener('transitionend', done); resolve(); } };
+      element.addEventListener('transitionend', done, { once:true });
+      setTimeout(done, fallbackMs);
     });
   }
 
   async function spin() {
+    if (button.disabled || !columns.length) return;
+    button.disabled = true;
+    const finalGrid = columns.map(() => Array.from({ length: 5 }, () => choose()));
+    machine.classList.add('spinning');
+
+    // 現在の全レーンを左から順に下へ退場。最後のレーンが消えるまで出目は変更しない。
+    for (let c = 0; c < columns.length; c++) {
+      const reel = columns[c].reel;
+      reel.style.transition = 'transform 360ms cubic-bezier(.55,0,.9,.45)';
+      reel.style.transform = 'translate3d(0,110%,0)';
+      if (c < columns.length - 1) await wait(85);
+    }
+    await waitTransition(columns[columns.length - 1].reel, 430);
+
+    // 全レーンが消えてから新しい出目をセットし、画面左外へ待機。
+    columns.forEach(({ reel, cells }, c) => {
+      cells.forEach((cell, row) => {
+        const file = finalGrid[c][row];
+        cell.replaceChildren();
+        if (file) cell.appendChild(imageFor(file));
+        cell.dataset.symbol = file || '';
+      });
+      reel.style.transition = 'none';
+      reel.style.transform = 'translate3d(-100vw,0,0)';
+    });
+
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    // 新しいレーンは左から順番に横方向から入場。
+    for (let c = 0; c < columns.length; c++) {
+      const reel = columns[c].reel;
+      reel.style.transition = 'transform 420ms cubic-bezier(.16,.82,.2,1)';
+      reel.style.transform = 'translate3d(0,0,0)';
+      if (c < columns.length - 1) await wait(85);
+    }
+    await waitTransition(columns[columns.length - 1].reel, 500);
+    columns.forEach(({ reel }) => { reel.style.transition = ''; reel.style.transform = ''; });
+    machine.classList.remove('spinning');
+    button.disabled = false;
+  }
+
+
     if (button.disabled || !columns.length) return;
     button.disabled = true;
 

@@ -1,7 +1,7 @@
 /* MBOT WEB game icon registry — refreshed nine-game artwork. */
 (() => {
   "use strict";
-  const version = "20261213-chicken-classic-icon-webp-fix-v4";
+  const version = "20261213-chicken-classic-icon-png-fix-v5";
   const icons = Object.freeze({
     highlow: "/game-icon/highlow.png?v=" + version,
     excavation: "/game-icon/excavation_slot.png?v=" + version,
@@ -13,7 +13,7 @@
     cheegyu_slot: "/game-icon/cheegyu_slot.png?v=" + version,
     poker: "/game-icon/poker.png?v=" + version,
     mine: "/game-icon/mine.png?v=" + version,
-    chicken_classic_road: "/game-icon/chicken_classic_road.webp?v=" + version,
+    chicken_classic_road: "/game-icon/chicken_classic_road.png?v=" + version,
     chicken_road: "/game-icon/chicken_road.png?v=" + version
   });
   window.MBOT_GAME_ICONS = icons;

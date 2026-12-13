@@ -40,7 +40,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Create grouped ZIP archives and remove loose copies
+      - name: Create grouped ZIP archives while preserving original files
         shell: bash
         run: |
           python - <<'PY'
@@ -66,17 +66,6 @@ jobs:
                       continue
                   z.write(p, p.relative_to(repo).as_posix())
           temp.replace(archive_path)
-          for p in image_files:
-              if p.exists() and p != archive_path:
-                  p.unlink()
-          if previous.exists():
-              previous.unlink()
-          for p in sorted(repo.rglob("*"), reverse=True):
-              if p.is_dir() and ".git" not in p.parts:
-                  try:
-                      p.rmdir()
-                  except OSError:
-                      pass
           print(f"images.zip: packed {len(image_files)} loose image files plus previous web/images.zip")
           PY
       - name: Commit archives

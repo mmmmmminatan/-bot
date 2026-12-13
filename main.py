@@ -9815,11 +9815,8 @@ def api_royal_jewel_blast_spin():
     if not user:
         return jsonify({"ok": False, "error": "login_required"}), 401
     token = session.get("web_csrf_token")
-    if not token or request.headers.get("X-CSRF-Token") != token:
-        return jsonify({"ok": False, "error": "csrf_failed"}), 403
-    request_origin = request.headers.get("Origin", "").rstrip("/")
-    expected_origin = request.host_url.rstrip("/")
-    if request_origin and request_origin != expected_origin:
+    supplied_token = request.headers.get("X-CSRF-Token", "")
+    if not token or not supplied_token or not secrets.compare_digest(token, supplied_token):
         return jsonify({"ok": False, "error": "csrf_failed"}), 403
     bet = 250
     user_id = str(user["id"])

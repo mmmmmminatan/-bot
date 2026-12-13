@@ -13,7 +13,7 @@ body::before{content:"";position:fixed;inset:-18px;z-index:-2;background-image:u
 body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradient(to bottom,#08080b 0 36px,rgba(255,225,245,.10) 36px 100%);pointer-events:none}
 .stage{position:relative;z-index:0;width:100%;height:100dvh;display:grid;place-items:center;padding:clamp(10px,3vw,34px)}
 .machine{position:relative;width:min(96vw,calc(82dvh * 1.2));aspect-ratio:6/5;max-height:82dvh;display:grid;place-items:center}
-.reels{position:absolute;left:50%;top:50%;width:94.4%;height:94%;aspect-ratio:auto;transform:translate(-50%,-50%);display:flex;flex-direction:row;overflow:hidden;background:rgba(255,255,255,.27);backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px);border:0;box-shadow:inset 0 0 12px rgba(255,255,255,.18),0 0 10px rgba(255,185,225,.16)}
+.reels{position:absolute;left:50%;top:50%;width:94.4%;height:91%;aspect-ratio:auto;transform:translate(-50%,-50%);display:flex;flex-direction:row;overflow:hidden;background:rgba(255,255,255,.27);backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px);border:0;box-shadow:inset 0 0 12px rgba(255,255,255,.18),0 0 10px rgba(255,185,225,.16)}
 .reel{position:relative;flex:1 1 0;min-width:0;min-height:0;overflow:hidden;border-right:1px solid rgba(255,125,220,.52);isolation:isolate;contain:paint}
 .reel:last-child{border-right:0}
 .reel-strip{position:absolute;top:-100%;left:0;width:100%;height:200%;display:grid;grid-template-rows:repeat(10,minmax(0,1fr));transform:translate3d(0,0,0);will-change:transform;pointer-events:none}
@@ -24,7 +24,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
 .symbol-track{position:absolute;inset:0;display:flex;flex-direction:column;transform:translateY(-600%);transition:transform .82s cubic-bezier(.16,.82,.2,1);will-change:transform}
 .symbol-track img{display:block;flex:0 0 100%;width:82%;height:82%;margin:0 auto;object-fit:contain;filter:drop-shadow(0 2px 4px rgba(92,20,90,.18));user-select:none;-webkit-user-drag:none;pointer-events:none}
 /* 出目の点滅演出は使用しない */
-.result-panel{position:fixed;z-index:5;left:50%;top:calc(50% + min(40vw,41dvh) + 10px);bottom:auto;transform:translateX(-50%);width:min(92vw,520px);min-height:58px;display:grid;grid-template-columns:1fr 1.12fr 1fr;gap:0;padding:6px 8px;border:1px solid rgba(255,255,255,.72);border-radius:16px;background:linear-gradient(110deg,rgba(255,255,255,.32),rgba(255,225,248,.24),rgba(255,255,255,.32));backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:0 4px 16px rgba(70,10,60,.2),inset 0 1px 2px rgba(255,255,255,.5);text-align:center;color:#fff;align-items:center}.result-item{min-width:0;padding:4px 3px}.result-item+.result-item{border-left:1px solid rgba(255,255,255,.32)}.result-label{font-size:9px;font-weight:800;letter-spacing:.14em;opacity:.9}.result-value{margin-top:3px;font-size:15px;font-weight:900;text-shadow:0 1px 3px rgba(80,15,65,.4);white-space:nowrap}.result-item:nth-child(2){padding-block:9px}.result-item:nth-child(2) .result-value{font-size:23px;color:#fff3a8}@media (orientation:landscape){.result-panel{top:calc(50% + min(40vw,41dvh) + 8px);width:min(70vw,460px)}}
+.result-panel{position:fixed;z-index:5;left:50%;top:calc(50% + min(40vw,41dvh) + 10px);bottom:auto;transform:translateX(-50%);width:min(92vw,520px);min-height:48px;display:grid;grid-template-columns:1fr 1.12fr 1fr;gap:0;padding:3px 8px;border:1px solid rgba(255,255,255,.72);border-radius:16px;background:linear-gradient(110deg,rgba(255,255,255,.32),rgba(255,225,248,.24),rgba(255,255,255,.32));backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:0 4px 16px rgba(70,10,60,.2),inset 0 1px 2px rgba(255,255,255,.5);text-align:center;color:#fff;align-items:center}.result-item{min-width:0;padding:4px 3px}.result-item+.result-item{border-left:1px solid rgba(255,255,255,.32)}.result-label{font-size:9px;font-weight:800;letter-spacing:.14em;opacity:.9}.result-value{margin-top:3px;font-size:15px;font-weight:900;text-shadow:0 1px 3px rgba(80,15,65,.4);white-space:nowrap}.result-item:nth-child(2){padding-block:5px}.result-item:nth-child(2) .result-value{font-size:23px;color:#fff3a8}@media (orientation:landscape){.result-panel{top:calc(50% + min(40vw,41dvh) + 8px);width:min(70vw,460px)}}
   .spin-wrap{position:fixed;z-index:5;left:50%;bottom:calc(9vh + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(240px,56vw);display:flex;justify-content:center}
 .spin-button{width:100%;min-height:54px;border:1px solid rgba(255,255,255,.9);border-radius:16px;background:linear-gradient(180deg,#ffdcf6 0%,#f28ad5 55%,#d94db2 100%);color:#fff;font-weight:900;font-size:19px;letter-spacing:.08em;text-shadow:0 1px 3px rgba(110,25,90,.5);box-shadow:0 5px 0 #a72c83,0 8px 18px rgba(120,20,100,.24),inset 0 1px 2px rgba(255,255,255,.9);cursor:pointer;-webkit-tap-highlight-color:transparent}
 .spin-button:active{transform:translateY(3px);box-shadow:0 2px 0 #a72c83,0 5px 12px rgba(120,20,100,.2)}
@@ -62,33 +62,28 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
   const FIXED_BET = 250;
   const balanceValue = document.getElementById('balanceValue');
   const betValue = document.getElementById('betValue');
-  const balanceStorageKey = 'mbot_royal_jewel_blast_owo_balance';
-  const balanceParams = new URLSearchParams(location.search);
-  const queryBalanceText = balanceParams.get('owo');
-  function readHostBalance() {
-    // 同一ページ内のホスト表示からOWO残高を取得（親ページにアクセスできる場合）。
-    try {
-      const hostText = window.parent.document.body.innerText;
-      const match = hostText.match(/([0-9]+(?:\\.[0-9]+)?)\\s*([kKmM])?\\s*OWO/i)
-        || hostText.match(/OWO[^0-9]*([0-9]+(?:\\.[0-9]+)?)\\s*([kKmM])?/i);
-      if (match) {
-        const amount = Number(match[1]);
-        const suffix = (match[2] || '').toLowerCase();
-        return amount * (suffix === 'k' ? 1000 : suffix === 'm' ? 1000000 : 1);
-      }
-    } catch (_) {}
-    return null;
-  }
-  const hostBalance = readHostBalance();
-  let balance = queryBalanceText !== null && queryBalanceText.trim() !== ''
-    ? Number(queryBalanceText)
-    : hostBalance !== null
-      ? hostBalance
-      : Number(localStorage.getItem(balanceStorageKey) || 0);
-  if (!Number.isFinite(balance) || balance < 0) balance = 0;
+  let balance = null;
+  let csrfToken = '';
+  let authenticated = false;
   if (betValue) betValue.textContent = `${FIXED_BET.toLocaleString()} OWO`;
   function renderBalance() {
-    if (balanceValue) balanceValue.textContent = `${balance.toLocaleString()} OWO`;
+    if (balanceValue) balanceValue.textContent = balance === null ? '読み込み中' : `${balance.toLocaleString()} OWO`;
+  }
+  async function refreshBalance() {
+    const response = await fetch('/api/me', { credentials: 'same-origin', cache: 'no-store' });
+    const data = await response.json();
+    if (!response.ok || !data.authenticated || !Number.isFinite(Number(data.owo_balance))) {
+      authenticated = false;
+      balance = null;
+      csrfToken = '';
+      renderBalance();
+      return false;
+    }
+    authenticated = true;
+    balance = Number(data.owo_balance);
+    csrfToken = data.csrf_token || '';
+    renderBalance();
+    return true;
   }
   renderBalance();
   const columns = [];
@@ -308,6 +303,18 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
 
   async function initialize() {
     await preload;
+    try {
+      const balanceReady = await refreshBalance();
+      if (!balanceReady) {
+        button.textContent = 'LOGIN REQUIRED';
+        button.disabled = true;
+        return;
+      }
+    } catch (error) {
+      button.textContent = 'BALANCE ERROR';
+      button.disabled = true;
+      return;
+    }
     for (let c = 0; c < 6; c++) {
       const reel = document.createElement('div');
       reel.className = 'reel';
@@ -329,19 +336,36 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
 
   async function spin() {
     if (button.disabled || columns.length !== 6) return;
-    // BETはSPINを押した瞬間に差し引く。残高不足なら回転しない。
-    if (balance < FIXED_BET) {
-      button.disabled = true;
-      button.textContent = 'NOT ENOUGH OWO';
+    // SPIN押下時にサーバー側でOWO残高から250を即時引き落とす。
+    button.disabled = true;
+    try {
+      const debitResponse = await fetch('/api/royal-jewel-blast/spin', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+        body: JSON.stringify({})
+      });
+      const debitData = await debitResponse.json().catch(() => ({}));
+      if (!debitResponse.ok || !debitData.ok) {
+        if (Number.isFinite(Number(debitData.balance))) {
+          balance = Number(debitData.balance);
+          renderBalance();
+        }
+        button.textContent = debitData.error === 'insufficient_balance' ? 'NOT ENOUGH OWO' : 'LOGIN REQUIRED';
+        await wait(1100);
+        button.textContent = 'SPIN';
+        button.disabled = false;
+        return;
+      }
+      balance = Number(debitData.balance);
+      renderBalance();
+    } catch (error) {
+      button.textContent = 'CONNECTION ERROR';
       await wait(1100);
       button.textContent = 'SPIN';
       button.disabled = false;
       return;
     }
-    balance -= FIXED_BET;
-    localStorage.setItem(balanceStorageKey, String(balance));
-    renderBalance();
-    button.disabled = true;
 
     const finalGrid = columns.map(() => Array.from({ length: 5 }, choose));
     const stagger = 85;

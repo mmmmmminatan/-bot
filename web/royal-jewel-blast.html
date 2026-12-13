@@ -136,10 +136,11 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:rgba(255,225
     return track;
   }
 
-  async function moveWholeLane(reel, upperFiles, lowerFiles) {
+  async function moveWholeLane(reel, upperFiles, lowerFiles, direction) {
     const track = makeMotionTrack(upperFiles, lowerFiles);
+    // clear: 現在の5マスを下へ完全に退出させる。reveal: 確定結果を上から入れる。
+    track.style.top = direction === 'clear' ? '0' : '-100%';
     reel.replaceChildren(track);
-    // 10セルの帯全体を一体で移動。5マスを個別には動かさない。
     await wait(35);
     requestAnimationFrame(() => {
       requestAnimationFrame(() => {
@@ -147,7 +148,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:rgba(255,225
         track.style.transform = 'translateY(50%)';
       });
     });
-    await wait(455);
+    await wait(470);
     return track;
   }
 
@@ -155,7 +156,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:rgba(255,225
     if (button.disabled || !columns.length) return;
     button.disabled = true;
 
-    // 6レーン×5マスの結果を開始時に一度だけ確定する。
+    // 結果は開始時に一度だけ確定。
     const finalGrid = columns.map(() => Array.from({ length: 5 }, () => choose()));
     const currentGrid = columns.map(({ cells }) =>
       cells.map(cell => cell.dataset.symbol || choose())
@@ -163,24 +164,27 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:rgba(255,225
 
     machine.classList.add('spinning');
 
-    // 左から右へ、1レーンずつ最後まで完了させてから次へ進む。
+    // 第1段階：左から右へ、現在の5マスをレーン単位で下へ完全に消す。
+    // 右端まで全レーンが消えるまで、新しい出目は一切表示しない。
+    for (let c = 0; c < columns.length; c++) {
+      await moveWholeLane(columns[c].reel, currentGrid[c], Array(5).fill(null), 'clear');
+    }
+
+    // 第2段階：右端まで消えた後、確定済みの結果を左から右へ入れる。
     for (let c = 0; c < columns.length; c++) {
       const { reel, cells } = columns[c];
+      await moveWholeLane(reel, finalGrid[c], finalGrid[c], 'reveal');
 
-      // 5マスをひとつの帯として一度だけ下降させる。
-      await moveWholeLane(reel, finalGrid[c], currentGrid[c]);
-
-      // このレーンのアニメーション完了後に結果を確定表示。
+      // 表示完了後に通常の5マスDOMへ戻す。再抽選はしない。
       reel.replaceChildren();
+      const updatedCells = [];
       for (let row = 0; row < 5; row++) {
         const file = finalGrid[c][row];
         const cell = makeMotionCell(file);
         reel.appendChild(cell);
-        cells[row].dataset.symbol = file || '';
+        updatedCells.push(cell);
       }
-
-      // 次のレーンは、今のレーンが完全に表示されてから開始。
-      await wait(110);
+      columns[c].cells = updatedCells;
     }
 
     machine.classList.remove('spinning');

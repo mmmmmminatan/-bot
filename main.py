@@ -4238,9 +4238,9 @@ async def decidecash_command(interaction: discord.Interaction, target: discord.U
             description=(
                 f"対象：{target.mention} (`{target.id}`)\n"
                 f"実行者：{interaction.user.mention} (`{interaction.user.id}`)\n"
-                f"設定金額：**{money(amount)}**\n"
-                f"変更前：**{money(before)}**\n"
-                f"変更後：**{money(amount)}**"
+                f"設定金額：**{amount:,} OWO**\n"
+                f"変更前：**{before:,} OWO**\n"
+                f"変更後：**{amount:,} OWO**"
             ),
             color=discord.Color.gold(),
         ),

@@ -493,6 +493,17 @@ def royal_jewel_blast_page():
     return response
 
 
+@app.get("/royal-jewel-blast/logo.png")
+def royal_jewel_blast_logo():
+    response = send_from_directory(
+        os.path.join(BASE_DIR, "Royal Jewel Blast"),
+        "50C69E6F-CE64-414D-8661-2746891D8D4D.png",
+        mimetype="image/png",
+        max_age=3600,
+    )
+    return response
+
+
 @app.get("/cheeseslot")
 @app.get("/cheeseslot.html")
 def cheeseslot_page():

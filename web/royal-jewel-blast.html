@@ -494,6 +494,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
     // 下端から順に表示領域を抜けるため、5マスが一斉には消えない。
     columns.forEach(({ strip }, c) => {
       setTimeout(() => {
+        if (stopRequested) return;
         strip.style.transition = `transform ${moveDuration}ms cubic-bezier(.55,0,.9,.45)`;
         strip.style.transform = moveDistance;
       }, c * stagger);
@@ -513,6 +514,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
       await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
       columns.forEach(({ strip }, c) => {
         setTimeout(() => {
+          if (stopRequested) return;
           strip.style.transition = `transform ${moveDuration}ms cubic-bezier(.16,.82,.2,1)`;
           strip.style.transform = moveDistance;
         }, c * stagger);

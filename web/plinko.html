@@ -75,8 +75,8 @@ button:disabled{opacity:.55;cursor:wait}
  let rows=16,spacing=44,rowGap=43.6;
  let csrfToken='',pending=0,completed=0,displayedBalance=null,language='en';
  const L={
- en:{title:'Plinko',sub:'Drop a ball and win the multiplier of the pocket it lands in.',back:'← MBOT WEB',start:'Starts below the top two rows.',ready:'Enter the amount per ball to start.',drop:'Drop 1 ball',dropping:'Dropping…',board:'Balls on board: ',settling:' · Settling: ',note:'The ball falls under gravity and bounces off each peg using circle collision physics.',loading:'Loading balance…',insufficient:'Not enough balance.',invalid:'Enter a value from 1 to 1,000,000.',falling:'Ball in motion…',stake:'Stake MTC ',payout:' · Payout MTC ',completed:'Completed ',net:' balls · Net ',saved:'Could not confirm save. Checking balance…'},
- ja:{title:'プリンコ',sub:'玉を1つずつ落として、入ったポケットの倍率を獲得しよう。',back:'← MBOT WEB',start:'上の2段を省略。3つの釘が並ぶ段からスタート。',ready:'1球に使う金額を入力してスタート',drop:'1球落とす',dropping:'落下中…',board:'盤面上の玉：',settling:' · 精算中：',note:'重力で落下し、釘との円形衝突で反発しながらポケットへ進むよ。',loading:'残高を読み込み中…',insufficient:'残高が足りないよ。',invalid:'1〜1,000,000で入力してね。',falling:'玉が落下中…',stake:'投入 MTC ',payout:' · 払い戻し MTC ',completed:'完了 ',net:'球 · 収支 ',saved:'保存を確認できないため、残高を再確認中…'}
+ en:{title:'Plinko',sub:'Drop a ball and win the multiplier of the pocket it lands in.',back:'← MBOT WEB',start:'Starts below the top two rows.',ready:'Enter the amount per ball to start.',drop:'Drop 1 ball',dropping:'Dropping…',board:'Balls on board: ',settling:' · Settling: ',note:'The ball falls under gravity and bounces off each peg using circle collision physics.',loading:'Loading balance…',insufficient:'Not enough balance.',invalid:'Enter a value from 1 to 1,000,000.',falling:'Ball in motion…',stake:'Stake OWO ',payout:' · Payout OWO ',completed:'Completed ',net:' balls · Net ',saved:'Could not confirm save. Checking balance…'},
+ ja:{title:'プリンコ',sub:'玉を1つずつ落として、入ったポケットの倍率を獲得しよう。',back:'← MBOT WEB',start:'上の2段を省略。3つの釘が並ぶ段からスタート。',ready:'1球に使う金額を入力してスタート',drop:'1球落とす',dropping:'落下中…',board:'盤面上の玉：',settling:' · 精算中：',note:'重力で落下し、釘との円形衝突で反発しながらポケットへ進むよ。',loading:'残高を読み込み中…',insufficient:'残高が足りないよ。',invalid:'1〜1,000,000で入力してね。',falling:'玉が落下中…',stake:'投入 OWO ',payout:' · 払い戻し OWO ',completed:'完了 ',net:'球 · 収支 ',saved:'保存を確認できないため、残高を再確認中…'}
  };
  function applyLanguage(){const t=L[language];document.documentElement.lang=language;$('backLink').textContent=t.back;$('pageTitle').textContent=t.title;$('pageSub').textContent=t.sub;$('balanceLabel').textContent='YOUR BALANCE';$('note').textContent=t.note;if(pending===0){$('drop').textContent=t.drop;if(completed===0){$('queue').textContent=t.start;$('result').innerHTML='<div class="hint">'+t.ready+'</div>'}}else $('drop').textContent=t.dropping;updateQueue();}
 
@@ -92,7 +92,7 @@ button:disabled{opacity:.55;cursor:wait}
    if(!d.authenticated){location.href='/login';throw new Error('Discord連携してね')}
    if(d.error) throw new Error('残高を読み込めませんでした');
    displayedBalance=Number(d.balance);language=d.language||'en';$('languageSelect').value=language;applyLanguage();
-   $('balance').textContent='MTC '+displayedBalance.toLocaleString(language==='ja'?'ja-JP':'en-US');
+   $('balance').textContent='OWO '+displayedBalance.toLocaleString(language==='ja'?'ja-JP':'en-US');
    csrfToken=d.csrf_token;
    return csrfToken;
  });
@@ -199,7 +199,7 @@ button:disabled{opacity:.55;cursor:wait}
    const data=await response.json();
    if(pending===0&&data.authenticated&&Number.isFinite(Number(data.balance))){
     displayedBalance=Number(data.balance);
-    $('balance').textContent='MTC '+displayedBalance.toLocaleString(language==='ja'?'ja-JP':'en-US');
+    $('balance').textContent='OWO '+displayedBalance.toLocaleString(language==='ja'?'ja-JP':'en-US');
    }
   }catch(_){}
  }
@@ -211,7 +211,7 @@ button:disabled{opacity:.55;cursor:wait}
 
   pending++;
   displayedBalance-=stake;
-  $('balance').textContent='MTC '+displayedBalance.toLocaleString(language==='ja'?'ja-JP':'en-US');
+  $('balance').textContent='OWO '+displayedBalance.toLocaleString(language==='ja'?'ja-JP':'en-US');
   const visual=spawnBall();
   
   activeBalls.add(visual);
@@ -227,14 +227,14 @@ button:disabled{opacity:.55;cursor:wait}
    const previewPayout=Math.round(stake*landedMultiplier);
    if(Number.isFinite(previewPayout)&&previewPayout>=0&&displayedBalance!==null){
     displayedBalance+=previewPayout;
-    $('balance').textContent='MTC '+displayedBalance.toLocaleString(language==='ja'?'ja-JP':'en-US');
+    $('balance').textContent='OWO '+displayedBalance.toLocaleString(language==='ja'?'ja-JP':'en-US');
    }
    const csrf=await csrfTokenPromise;
    const response=await fetch('/api/plinko/play',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':csrf},body:JSON.stringify({stake,pocket})});
    const settled=await response.json(); if(!response.ok)throw new Error(settled.message||'払い戻しの保存に失敗したよ。');
    const {multiplier,payout}=settled, netChange=payout-stake;
    visual.ball.remove();visual.shine.remove();activeBalls.delete(visual);completed++;
-   displayedBalance=Number(settled.balance);$('balance').textContent='MTC '+displayedBalance.toLocaleString(language==='ja'?'ja-JP':'en-US');updateQueue();
+   displayedBalance=Number(settled.balance);$('balance').textContent='OWO '+displayedBalance.toLocaleString(language==='ja'?'ja-JP':'en-US');updateQueue();
    const slot=document.querySelectorAll('#slots .slot')[pocket];if(slot){slot.querySelector('rect').setAttribute('stroke','#fff');slot.querySelector('rect').setAttribute('stroke-width','4');setTimeout(()=>{slot.querySelector('rect').removeAttribute('stroke');slot.querySelector('rect').removeAttribute('stroke-width')},700)}
    const sign=netChange>=0?'+':'';const chip=document.createElement('span');chip.textContent=multiplier+'x ('+sign+Number(netChange).toLocaleString(language==='ja'?'ja-JP':'en-US')+')';$('history').prepend(chip);while($('history').children.length>12)$('history').lastElementChild.remove();
    $('result').innerHTML='<div class="mult">'+multiplier+'x</div><div>'+L[language].stake+stake.toLocaleString(language==='ja'?'ja-JP':'en-US')+L[language].payout+payout.toLocaleString(language==='ja'?'ja-JP':'en-US')+'</div><div class="hint">'+L[language].completed+completed+L[language].net+sign+Number(netChange).toLocaleString(language==='ja'?'ja-JP':'en-US')+'</div>';

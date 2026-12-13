@@ -720,6 +720,37 @@
       font-weight: 800;
       cursor: pointer;
     }
+
+    /* Full-screen layout: the shared MR header is injected as a sibling of .app-frame.
+       Keep the page in normal document flow instead of placing header and game side by side. */
+    html, body {
+      display: block;
+      width: 100%;
+      min-width: 0;
+      min-height: 100%;
+      justify-content: initial;
+    }
+
+    body {
+      overflow-x: hidden;
+    }
+
+    .app-frame {
+      width: 100%;
+      max-width: none;
+      min-height: calc(100dvh - 64px);
+      margin: 0;
+      border-left: 0;
+      border-right: 0;
+      box-shadow: none;
+    }
+
+    @media (min-width: 601px) {
+      .app-frame {
+        min-height: calc(100dvh - 72px);
+      }
+    }
+
   </style>
 </head>
 <body>

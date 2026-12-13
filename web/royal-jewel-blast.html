@@ -164,7 +164,9 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
       const matches = findMatches(grid);
       if (!matches.length) break;
 
-      // 成立した同じ絵柄のまとまりだけを下方向へ抜き、背景は固定。
+      const matched = new Set(matches.map(([col, row]) => `${col},${row}`));
+
+      // 消える宝石だけを下へ抜く。ほかの宝石と背景はその場に残す。
       for (const [col, row] of matches) {
         const slot = columns[col].slots[row + 5];
         const img = slot.querySelector('img');
@@ -174,54 +176,75 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
         }
       }
       await wait(270);
-      // 消去が終わってから0.75秒待ち、その後に落下・補充する。
+
+      // 消去完了後、0.75秒間は盤面を動かさない。
+      for (const [col, row] of matches) {
+        columns[col].slots[row + 5].replaceChildren();
+      }
       await wait(750);
 
-      const matched = new Set(matches.map(([col, row]) => `${col},${row}`));
       const nextGrid = Array.from({ length: 6 }, () => Array(5).fill(null));
+      const fallAnimations = [];
 
-      // 残った宝石を下へ詰め、空いた上側を新しい出目で補充。
       for (let col = 0; col < 6; col++) {
         const survivors = [];
+        // 下から詰める。各宝石の元の位置を保持して、必要なマス数だけ落とす。
         for (let row = 4; row >= 0; row--) {
-          if (!matched.has(`${col},${row}`)) survivors.push(grid[col][row]);
+          if (!matched.has(`${col},${row}`)) {
+            const sourceSlot = columns[col].slots[row + 5];
+            const img = sourceSlot.querySelector('img');
+            survivors.push({ symbol: grid[col][row], img, fromRow: row });
+          }
         }
-        const refillCount = 5 - survivors.length;
-        for (let i = 0; i < refillCount; i++) nextGrid[col][i] = choose();
-        survivors.forEach((symbol, i) => {
-          nextGrid[col][refillCount + i] = symbol;
-        });
-      }
 
-      // 新しい配置を上から落とす。レーン背景や枠には触れない。
-      for (let col = 0; col < 6; col++) {
-        for (let row = 0; row < 5; row++) {
-          const slot = columns[col].slots[row + 5];
-          fillSlot(slot, nextGrid[col][row]);
-          const img = slot.querySelector('img');
+        const refillCount = 5 - survivors.length;
+        const slots = columns[col].slots;
+
+        // 既存の宝石は消えた穴の分だけ移動。盤面全体は動かさない。
+        survivors.forEach(({ symbol, img, fromRow }, indexFromBottom) => {
+          const targetRow = 4 - indexFromBottom;
+          const targetSlot = slots[targetRow + 5];
+          nextGrid[col][targetRow] = symbol;
           if (img) {
             img.style.transition = 'none';
-            img.style.transform = 'translate3d(0,-120%,0)';
+            img.style.transform = '';
+            targetSlot.replaceChildren(img);
+            const dropRows = targetRow - fromRow;
+            if (dropRows > 0) {
+              const distance = dropRows * targetSlot.getBoundingClientRect().height;
+              fallAnimations.push(img.animate(
+                [
+                  { transform: `translate3d(0,-${distance}px,0)` },
+                  { transform: 'translate3d(0,0,0)' }
+                ],
+                { duration: 360, easing: 'cubic-bezier(.16,.82,.2,1)', fill: 'none' }
+              ));
+            }
+          }
+        });
+
+        // 新しい宝石は、消えて空いた上側のマスだけに追加する。
+        for (let row = 0; row < refillCount; row++) {
+          const symbol = choose();
+          nextGrid[col][row] = symbol;
+          const targetSlot = slots[row + 5];
+          fillSlot(targetSlot, symbol);
+          const img = targetSlot.querySelector('img');
+          if (img) {
+            const distance = (refillCount - row) * targetSlot.getBoundingClientRect().height;
+            fallAnimations.push(img.animate(
+              [
+                { transform: `translate3d(0,-${distance}px,0)` },
+                { transform: 'translate3d(0,0,0)' }
+              ],
+              { duration: 360, easing: 'cubic-bezier(.16,.82,.2,1)', fill: 'none' }
+            ));
           }
         }
       }
-      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-      for (const column of columns) {
-        for (let row = 5; row < 10; row++) {
-          const img = column.slots[row].querySelector('img');
-          if (!img) continue;
-          img.style.transition = 'transform 360ms cubic-bezier(.16,.82,.2,1)';
-          img.style.transform = 'translate3d(0,0,0)';
-        }
-      }
-      await wait(390);
-      for (const column of columns) {
-        for (let row = 5; row < 10; row++) {
-          const img = column.slots[row].querySelector('img');
-          if (!img) continue;
-          img.style.transition = '';
-          img.style.transform = '';
-        }
+
+      if (fallAnimations.length) {
+        await Promise.all(fallAnimations.map(animation => animation.finished.catch(() => {})));
       }
       grid = nextGrid;
     }

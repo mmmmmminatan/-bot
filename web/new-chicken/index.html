@@ -746,7 +746,7 @@ body {
       <span class="ver">2.0</span>
     </div>
     <div class="header-right">
-      <div class="balance-pill">BALANCE <span id="balanceDisplay">0.00</span> <select id="currencySelect" class="currency-select" aria-label="表示通貨"><option value="MTC">MTC</option><option value="OWO">OWO</option></select></div>
+      <div class="balance-pill">BALANCE <span id="balanceDisplay">0.00</span> <span id="currencySelect" class="currency-label-fixed">OWO</span></div>
       <button class="menu-btn" id="resetBalanceBtn" title="残高を更新">↻</button>
     </div>
   </div>
@@ -775,7 +775,7 @@ body {
       <div class="bet-input-box">
         <span class="bet-label">BET</span>
         <div class="bet-value-wrap">
-          <span id="betCurrencyLabel">MTC</span>
+          <span id="betCurrencyLabel">OWO</span>
           <input type="number" id="betInput" value="5.00" min="1" max="1000000" step="0.01" inputmode="decimal" aria-label="BET amount">
         </div>
         <div class="bet-adjust-buttons">
@@ -785,7 +785,7 @@ body {
       </div>
     </div>
     <div class="quick-bets">
-      <button class="quick-btn" data-val="2">2 <span class="currency-label">MTC</span></button>
+      <button class="quick-btn" data-val="2">2 <span class="currency-label">OWO</span></button>
       <button class="quick-btn" data-val="5">5 <span class="currency-label">MTC</span></button>
       <button class="quick-btn" data-val="10">10 <span class="currency-label">MTC</span></button>
       <button class="quick-btn" data-val="20">20 <span class="currency-label">MTC</span></button>
@@ -811,24 +811,18 @@ body {
   const balanceDisplay = document.getElementById('balanceDisplay');
   const currencySelect = document.getElementById('currencySelect');
   const betCurrencyLabel = document.getElementById('betCurrencyLabel');
-  const currencyName = () => currencySelect.value;
+  const currencyName = () => 'OWO';
   function syncCurrencyLabels() {
-    const selected = localStorage.getItem('mbot-default-currency') || 'OWO';
-    currencySelect.value = selected === 'OWO' ? 'OWO' : 'MTC';
+    localStorage.setItem('mbot-default-currency', 'OWO');
     const name = currencyName();
     betCurrencyLabel.textContent = name;
     document.querySelectorAll('.currency-label').forEach(el => el.textContent = name);
   }
   syncCurrencyLabels();
-  currencySelect.addEventListener('change', async () => {
-    if (gameState === 'PLAYING' || gameState === 'JUMPING' || gameState === 'SETTLING') return;
-    localStorage.setItem('mbot-default-currency', currencySelect.value === 'OWO' ? 'OWO' : 'MTC');
-    syncCurrencyLabels();
-    await loadChickenBalance();
-    renderActionButtons();
-  });
+
   window.addEventListener('storage', event => {
     if (event.key === 'mbot-default-currency' && gameState !== 'PLAYING' && gameState !== 'JUMPING') {
+      localStorage.setItem('mbot-default-currency', 'OWO');
       syncCurrencyLabels();
       loadChickenBalance();
       renderActionButtons();
@@ -950,9 +944,9 @@ body {
     return SIDEWALK_WIDTH + (stepIndex - 0.5) * LANE_WIDTH;
   }
 
-  // Shared MTC / OWO score balance is loaded and updated by the server.
+  // OWO score balance is loaded and updated by the server.
   onlineCountEl.textContent = 'ONLINE';
-  liveTickerEl.innerHTML = '<span>🐔 CHICKEN CLASSIC ROAD</span><span class="live-win-amount">OWO / MTC SCORE</span>';
+  liveTickerEl.innerHTML = '<span>🐔 CHICKEN CLASSIC ROAD</span><span class="live-win-amount">OWO SCORE</span>';
   async function chickenApi(path, data) {
     const response = await fetch(path, {
       method: data ? 'POST' : 'GET',
@@ -971,11 +965,7 @@ body {
     try {
       const result = await chickenApi('/api/chicken/state?currency=' + encodeURIComponent(currencyName()));
       balance = Number(result.balance) || 0;
-      if (result.currency && result.currency !== currencyName()) {
-        currencySelect.value = result.currency;
-        localStorage.setItem('mbot-default-currency', result.currency);
-        syncCurrencyLabels();
-      }
+      
       updateBalanceUI();
       if (result.active) {
         difficulty = DIFFICULTIES[result.active.difficulty] ? result.active.difficulty : 'easy';
@@ -1010,7 +1000,7 @@ body {
     doubleBtn.disabled = disabled;
     quickBtns.forEach(b => b.disabled = disabled);
     diffBtns.forEach(b => b.disabled = disabled);
-    currencySelect.disabled = disabled;
+    
   }
   function renderActionButtons() {
     if (gameState === 'IDLE' || gameState === 'CRASHED' || gameState === 'WON') {

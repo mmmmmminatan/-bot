@@ -679,7 +679,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
     const result = await resolveMatches(finalGrid);
     suppressLollipopsThisSpin = false;
     const lollipopCount = result.grid.flat().filter(symbol => symbol === SCATTER_SYMBOL).length;
-    const awardedFreeSpins = lollipopCount >= 5 ? 15 : lollipopCount === 4 ? 12 : lollipopCount === 3 ? 10 : 0;
+    const awardedFreeSpins = lollipopCount >= 5 ? 10 : lollipopCount === 4 ? 12 : lollipopCount === 3 ? 10 : 0;
     if (awardedFreeSpins) {
       freeSpins += awardedFreeSpins;
       button.textContent = `YOU WON ${awardedFreeSpins} FREE GAMES!`;

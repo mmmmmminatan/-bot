@@ -9868,7 +9868,10 @@ def api_royal_jewel_blast_spin():
     supplied_token = request.headers.get("X-CSRF-Token", "")
     if not token or not supplied_token or not secrets.compare_digest(token, supplied_token):
         return jsonify({"ok": False, "error": "csrf_failed"}), 403
-    bet = 250
+    data = request.get_json(silent=True) or {}
+    bet = data.get("bet", 250)
+    if isinstance(bet, bool) or not isinstance(bet, int) or bet < 50 or bet > 100000 or bet % 50 != 0:
+        return jsonify({"ok": False, "error": "invalid_bet"}), 400
     user_id = str(user["id"])
     try:
         with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:

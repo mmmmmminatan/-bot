@@ -1189,7 +1189,7 @@
 
       const COLS = 7;
       const VISIBLE_ROWS = 7;
-      const INITIAL_BALANCE = 1340000;
+      const INITIAL_BALANCE = 0;
 
       // Web Audio synthesizer (no external assets)
       const audio = {
@@ -1232,6 +1232,10 @@
 
       const state = {
         balance: INITIAL_BALANCE,
+        balanceReady: false,
+        serverRoundActive: false,
+        serverBusy: false,
+        csrfToken: '',
         bet: 100,
         difficulty: 'Easy',
         phase: 'idle', // 'idle' | 'playing' | 'runover' | 'finished'
@@ -1783,6 +1787,45 @@
           el.stageHint.textContent = '奥へ進もう！ • 倍率 ' + state.mult.toFixed(2) + 'x';
         } else if (state.phase === 'runover') {
           el.stageHint.textContent = '💥 轢かれた！BET没収中...';
+        }
+      }
+
+
+      async function classicRoadPost(path, payload) {
+        const response = await fetch(path, {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: {'Content-Type': 'application/json', 'X-CSRF-Token': state.csrfToken},
+          body: JSON.stringify(payload || {})
+        });
+        const data = await response.json().catch(function () { return {}; });
+        if (!response.ok || !data.ok) throw new Error(data.message || data.error || '通信に失敗しました');
+        return data;
+      }
+
+      async function loadClassicRoadWallet() {
+        try {
+          const meResponse = await fetch('/api/me', {credentials: 'same-origin'});
+          const me = await meResponse.json();
+          if (!me.authenticated || !me.csrf_token) throw new Error('Discordログインが必要です');
+          state.csrfToken = me.csrf_token;
+          const response = await fetch('/api/classic-road/state', {credentials: 'same-origin'});
+          const data = await response.json();
+          if (!response.ok || !data.ok) throw new Error(data.message || data.error || '残高を取得できません');
+          state.balance = Number(data.balance || 0);
+          state.balanceReady = true;
+          if (data.active) {
+            const settled = await classicRoadPost('/api/classic-road/forfeit', {});
+            state.balance = Number(settled.balance || 0);
+            state.serverRoundActive = false;
+            setToast('中断されたゲームを精算しました');
+          }
+          syncHUD();
+          if (!data.active) setToast('OWO残高と連携しました');
+        } catch (error) {
+          state.balanceReady = false;
+          setToast(error.message || 'OWO残高を取得できませんでした');
+          syncHUD();
         }
       }
 

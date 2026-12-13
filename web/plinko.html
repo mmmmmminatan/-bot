@@ -132,7 +132,7 @@ button:disabled{opacity:.55;cursor:wait}
  renderBoard();
  function spawnBall(){
   const ball=document.createElementNS('http://www.w3.org/2000/svg','circle');
-  ball.setAttribute('r','9');ball.setAttribute('fill','#f0443e');ball.setAttribute('stroke','#ffd6d2');ball.setAttribute('stroke-width','1.8');
+  ball.setAttribute('r','12');ball.setAttribute('fill','#f0443e');ball.setAttribute('stroke','#ffd6d2');ball.setAttribute('stroke-width','1.8');
   ball.style.filter='drop-shadow(0 2px 3px #000b) drop-shadow(0 0 2px #ff5a4f)';
   const shine=document.createElementNS('http://www.w3.org/2000/svg','circle');
   shine.setAttribute('r','2.8');shine.setAttribute('fill','#ffd8d2');shine.setAttribute('opacity','.95');
@@ -146,10 +146,10 @@ button:disabled{opacity:.55;cursor:wait}
  function animatePhysics(visual){
   return new Promise(resolve=>{
    const move=visual.move;
-   const ballRadius=9,gravity=1850,restitution=.32;
+   const ballRadius=12,gravity=1850,restitution=.46;
    const firstPocketX=center-rows*spacing/2;
    const minX=firstPocketX-2+ballRadius,maxX=firstPocketX+rows*spacing+2-ballRadius;
-   let x=visual.startX,y=visual.startY,vx=(Math.random()-.5)*150,vy=0;
+   let x=visual.startX,y=visual.startY,vx=(Math.random()-.5)*240,vy=0;
    let previous=performance.now(),elapsed=0;
    function frame(now){
     const frameDt=Math.min(.034,Math.max(.001,(now-previous)/1000));previous=now;elapsed+=frameDt;
@@ -171,14 +171,14 @@ button:disabled{opacity:.55;cursor:wait}
         vy-=(1+restitution)*normalSpeed*ny;
         // Small tangential friction keeps the bounce from looking perfectly mechanical.
         const tangentSpeed=-vx*ny+vy*nx;
-        const friction=Math.min(.12,Math.abs(tangentSpeed)*.0007);
+        const friction=Math.min(.2,Math.abs(tangentSpeed)*.0011);
         vx+=ny*tangentSpeed*friction;vy-=nx*tangentSpeed*friction;
        }
       }
      }
      if(x<minX){x=minX+(minX-x);vx=Math.abs(vx)*.58}
      else if(x>maxX){x=maxX-(x-maxX);vx=-Math.abs(vx)*.58}
-     vx*=.9995;
+     vx*=.9985;
     }
     move(x,y);
     if(y>=slotY-2||elapsed>9){

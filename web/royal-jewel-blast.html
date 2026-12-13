@@ -70,6 +70,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
   let csrfToken = '';
   let authenticated = false;
   let freeSpins = 0;
+  let suppressLollipopsThisSpin = false;
   const pinnedBombs = new Map();
   const SCATTER_SYMBOL = '01_scatter_lollipop.png';
   function updateSpinLabel() {
@@ -129,7 +130,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
   ]);
 
   function choose() {
-    const available = [...imageCache.keys()].filter(file => !bombSymbols.includes(file));
+    const available = [...imageCache.keys()].filter(file => !bombSymbols.includes(file) && !(suppressLollipopsThisSpin && file === SCATTER_SYMBOL));
     if (!available.length) return null;
     const weighted = available.flatMap(file =>
       Array(boostedSymbols.has(file) ? 5 : 1).fill(file)
@@ -410,6 +411,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
     // フリーゲーム中はOWOを消費せず、通常スピンだけ250 OWOを引き落とす。
     button.disabled = true;
     const isFreeSpin = freeSpins > 0;
+    suppressLollipopsThisSpin = isFreeSpin;
     if (isFreeSpin) {
       freeSpins--;
       updateSpinLabel();
@@ -478,6 +480,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
     // 上下左右につながった同一絵柄が4個以上なら消し、上から補充。
     // 補充で上から落ちてきたロリポップも含め、連鎖終了後の盤面で判定する。
     const result = await resolveMatches(finalGrid);
+    suppressLollipopsThisSpin = false;
     const lollipopCount = result.grid.flat().filter(symbol => symbol === SCATTER_SYMBOL).length;
     const awardedFreeSpins = lollipopCount >= 5 ? 15 : lollipopCount === 4 ? 12 : lollipopCount === 3 ? 10 : 0;
     if (awardedFreeSpins) {

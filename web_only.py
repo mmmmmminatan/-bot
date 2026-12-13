@@ -7,8 +7,8 @@ from flask import send_from_directory
 @app.get("/chicken")
 @app.get("/chicken.html")
 def web_chicken_page():
-    # Restore the original MR Chicken Road screen without changing its game code.
-    response = send_from_directory(str(WEB_DIR / "chicken-classic-road"), "index.html", max_age=0)
+    # Keep /chicken on the original Chicken Road game shown in the reference screenshot.
+    response = send_from_directory(str(WEB_DIR / "chicken-road"), "index.html", max_age=0)
     response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
     return response
 

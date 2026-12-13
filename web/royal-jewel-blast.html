@@ -155,7 +155,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:rgba(255,225
     if (button.disabled || !columns.length) return;
     button.disabled = true;
 
-    // 6レーン×5マスの出目は開始時に一度だけ確定する。
+    // 6レーン×5マスの結果を開始時に一度だけ確定する。
     const finalGrid = columns.map(() => Array.from({ length: 5 }, () => choose()));
     const currentGrid = columns.map(({ cells }) =>
       cells.map(cell => cell.dataset.symbol || choose())
@@ -163,32 +163,25 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:rgba(255,225
 
     machine.classList.add('spinning');
 
-    // 第1段階：現在の5マスを「ひとつの縦長の帯」として、
-    // 1レーン目から6レーン目まで順番に下へ移動させる。
+    // 左から右へ、1レーンずつ最後まで完了させてから次へ進む。
     for (let c = 0; c < columns.length; c++) {
-      const { reel } = columns[c];
-      await moveWholeLane(reel, currentGrid[c], currentGrid[c]);
-      await wait(110);
-    }
+      const { reel, cells } = columns[c];
 
-    // 第2段階：確定済みの5つの出目を、レーン単位でまとめて表示する。
-    // 各レーンの5マスは同じ縦長の帯として一緒に移動する。
-    for (let c = 0; c < columns.length; c++) {
-      const { reel } = columns[c];
+      // 5マスをひとつの帯として一度だけ下降させる。
       await moveWholeLane(reel, finalGrid[c], currentGrid[c]);
-      await wait(110);
-    }
 
-    // 表示を通常の5マス構造へ戻す。ここでは抽選しない。
-    columns.forEach(({ reel, cells }, c) => {
+      // このレーンのアニメーション完了後に結果を確定表示。
       reel.replaceChildren();
-      cells.forEach((oldCell, r) => {
-        const file = finalGrid[c][r];
+      for (let row = 0; row < 5; row++) {
+        const file = finalGrid[c][row];
         const cell = makeMotionCell(file);
         reel.appendChild(cell);
-        oldCell.dataset.symbol = file || '';
-      });
-    });
+        cells[row].dataset.symbol = file || '';
+      }
+
+      // 次のレーンは、今のレーンが完全に表示されてから開始。
+      await wait(110);
+    }
 
     machine.classList.remove('spinning');
     button.disabled = false;

@@ -175,16 +175,26 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:rgba(255,225
 
     machine.classList.add('spinning');
 
-    // 背景・白いマス枠は固定したまま、シンボルだけを左から順番に退出。
+    // 背景・白いマス枠は固定。シンボルだけを左から0.15秒間隔で下へ退出。
+    const clearJobs = [];
     for (let c = 0; c < columns.length; c++) {
-      await clearLane(columns[c].reel, currentGrid[c]);
+      clearJobs.push(clearLane(columns[c].reel, currentGrid[c]));
+      if (c < columns.length - 1) await wait(150);
     }
+    // 最後のレーンまで完全に消えるのを待つ。
+    await Promise.all(clearJobs);
 
-    // 6レーンすべてのシンボルが消えた後、確定済み出目だけを左から表示。
+    // 全レーンが消えた後、確定済みの出目を左から0.15秒間隔で下から表示。
+    const revealJobs = [];
     for (let c = 0; c < columns.length; c++) {
-      await revealLane(columns[c].reel, finalGrid[c]);
-      columns[c].cells = Array.from(columns[c].reel.querySelectorAll(':scope > .cell'));
+      revealJobs.push(
+        revealLane(columns[c].reel, finalGrid[c]).then(() => {
+          columns[c].cells = Array.from(columns[c].reel.querySelectorAll(':scope > .cell'));
+        })
+      );
+      if (c < columns.length - 1) await wait(150);
     }
+    await Promise.all(revealJobs);
 
     machine.classList.remove('spinning');
     button.disabled = false;

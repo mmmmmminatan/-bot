@@ -10986,6 +10986,196 @@ def api_chicken_cashout():
         return jsonify({"error":"cashout_failed","message":"精算に失敗したよ。"}),503
 
 
+
+# ==================================================
+# CHICKEN CLASSIC ROAD — OWO score wallet API
+# ==================================================
+def classic_road_ensure_table(cursor):
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS web_classic_road_rounds (
+            round_id BIGSERIAL PRIMARY KEY,
+            user_id TEXT NOT NULL,
+            currency TEXT NOT NULL DEFAULT 'OWO',
+            bet BIGINT NOT NULL,
+            steps INTEGER NOT NULL DEFAULT 0,
+            coins INTEGER NOT NULL DEFAULT 0,
+            difficulty TEXT NOT NULL DEFAULT 'easy',
+            status TEXT NOT NULL DEFAULT 'active',
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            finished_at TIMESTAMPTZ
+        )
+    """)
+    cursor.execute("CREATE UNIQUE INDEX IF NOT EXISTS web_classic_road_one_active ON web_classic_road_rounds(user_id) WHERE status='active'")
+
+def classic_road_multiplier(steps, coins, difficulty):
+    gains = {
+        "easy": (0.055, 0.065),
+        "medium": (0.095, 0.115),
+        "hard": (0.165, 0.195),
+        "hardcore": (0.285, 0.325),
+    }
+    step_gain, coin_gain = gains.get(str(difficulty).lower(), gains["easy"])
+    return round(1.0 + max(0, int(steps)) * step_gain + max(0, int(coins)) * coin_gain, 2)
+
+@app.get("/api/classic-road/state")
+def api_classic_road_state():
+    user = session.get("user")
+    if not isinstance(user, dict) or not user.get("id"):
+        return jsonify({"ok": False, "error": "login_required", "message": "Discordログインが必要です。"}), 401
+    uid = str(user["id"])
+    try:
+        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+            with connection.cursor() as cursor:
+                classic_road_ensure_table(cursor)
+                balance = excavation_read_balance(cursor, uid, "OWO")
+                cursor.execute("SELECT round_id,bet,steps,coins,difficulty FROM web_classic_road_rounds WHERE user_id=%s AND status='active' ORDER BY round_id DESC LIMIT 1", (uid,))
+                row = cursor.fetchone()
+            connection.commit()
+        active = None
+        if row:
+            active = {"round_id": int(row[0]), "bet": int(row[1]), "steps": int(row[2]), "coins": int(row[3]), "difficulty": row[4], "multiplier": classic_road_multiplier(row[2], row[3], row[4])}
+        return jsonify({"ok": True, "balance": balance, "currency": "OWO", "active": active})
+    except Exception:
+        app.logger.exception("Classic Road state failed")
+        return jsonify({"ok": False, "error": "state_unavailable", "message": "OWO残高を取得できませんでした。"}), 503
+
+@app.post("/api/classic-road/start")
+def api_classic_road_start():
+    user = session.get("user")
+    if not isinstance(user, dict) or not user.get("id"):
+        return jsonify({"ok": False, "error": "login_required", "message": "Discordログインが必要です。"}), 401
+    if not web_th_csrf_ok():
+        return jsonify({"ok": False, "error": "csrf_failed", "message": "ページを再読み込みしてね。"}), 403
+    data = request.get_json(silent=True) or {}
+    try:
+        bet = int(data.get("bet"))
+    except (TypeError, ValueError):
+        return jsonify({"ok": False, "error": "invalid_bet", "message": "BETを確認してね。"}), 400
+    difficulty = str(data.get("difficulty") or "easy").lower()
+    if bet < 1 or bet > 1000000 or difficulty not in ("easy", "medium", "hard", "hardcore"):
+        return jsonify({"ok": False, "error": "invalid_bet", "message": "BETまたは難易度が正しくありません。"}), 400
+    uid = str(user["id"])
+    try:
+        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+            with connection.cursor() as cursor:
+                classic_road_ensure_table(cursor)
+                cursor.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (uid,))
+                cursor.execute("SELECT 1 FROM web_classic_road_rounds WHERE user_id=%s AND status='active' LIMIT 1 FOR UPDATE", (uid,))
+                if cursor.fetchone():
+                    connection.rollback()
+                    return jsonify({"ok": False, "error": "active_round", "message": "進行中のゲームがあるよ。"}), 409
+                balance = excavation_read_balance(cursor, uid, "OWO", lock=True)
+                if balance < bet:
+                    connection.rollback()
+                    return jsonify({"ok": False, "error": "insufficient_balance", "message": "OWO残高が足りません。"}), 400
+                excavation_write_balance(cursor, uid, "OWO", balance - bet)
+                cursor.execute("INSERT INTO web_classic_road_rounds(user_id,bet,difficulty) VALUES(%s,%s,%s) RETURNING round_id", (uid, bet, difficulty))
+                round_id = int(cursor.fetchone()[0])
+            connection.commit()
+        schedule_web_coin_log({**user, "currency": "OWO"}, "CHICKEN CLASSIC ROAD", "BET", -bet, balance, balance-bet, f"Currency: OWO / BET: {bet:,}", 0)
+        return jsonify({"ok": True, "round_id": round_id, "balance": balance-bet, "currency": "OWO"})
+    except Exception:
+        app.logger.exception("Classic Road start failed")
+        return jsonify({"ok": False, "error": "start_failed", "message": "BETを開始できませんでした。"}), 503
+
+@app.post("/api/classic-road/step")
+def api_classic_road_step():
+    user = session.get("user")
+    if not isinstance(user, dict) or not user.get("id"):
+        return jsonify({"ok": False, "error": "login_required"}), 401
+    if not web_th_csrf_ok():
+        return jsonify({"ok": False, "error": "csrf_failed"}), 403
+    data = request.get_json(silent=True) or {}
+    try:
+        coins = max(0, min(100000, int(data.get("coins", 0))))
+    except (TypeError, ValueError):
+        return jsonify({"ok": False, "error": "invalid_coins"}), 400
+    uid = str(user["id"])
+    try:
+        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+            with connection.cursor() as cursor:
+                classic_road_ensure_table(cursor)
+                cursor.execute("SELECT round_id,steps,coins,difficulty FROM web_classic_road_rounds WHERE user_id=%s AND status='active' ORDER BY round_id DESC LIMIT 1 FOR UPDATE", (uid,))
+                row = cursor.fetchone()
+                if not row:
+                    connection.rollback()
+                    return jsonify({"ok": False, "error": "no_round", "message": "進行中のゲームがありません。"}), 409
+                rid, steps, old_coins, difficulty = int(row[0]), int(row[1])+1, int(row[2]), row[3]
+                coins = max(old_coins, coins)
+                multiplier = classic_road_multiplier(steps, coins, difficulty)
+                cursor.execute("UPDATE web_classic_road_rounds SET steps=%s,coins=%s WHERE round_id=%s", (steps, coins, rid))
+                balance = excavation_read_balance(cursor, uid, "OWO")
+            connection.commit()
+        return jsonify({"ok": True, "steps": steps, "coins": coins, "multiplier": multiplier, "balance": balance})
+    except Exception:
+        app.logger.exception("Classic Road step failed")
+        return jsonify({"ok": False, "error": "step_failed", "message": "進行を保存できませんでした。"}), 503
+
+@app.post("/api/classic-road/cashout")
+def api_classic_road_cashout():
+    user = session.get("user")
+    if not isinstance(user, dict) or not user.get("id"):
+        return jsonify({"ok": False, "error": "login_required"}), 401
+    if not web_th_csrf_ok():
+        return jsonify({"ok": False, "error": "csrf_failed"}), 403
+    data = request.get_json(silent=True) or {}
+    uid = str(user["id"])
+    try:
+        coins = max(0, min(100000, int(data.get("coins", 0))))
+        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+            with connection.cursor() as cursor:
+                classic_road_ensure_table(cursor)
+                cursor.execute("SELECT round_id,bet,steps,coins,difficulty FROM web_classic_road_rounds WHERE user_id=%s AND status='active' ORDER BY round_id DESC LIMIT 1 FOR UPDATE", (uid,))
+                row = cursor.fetchone()
+                if not row:
+                    connection.rollback()
+                    return jsonify({"ok": False, "error": "no_round", "message": "精算できるゲームがありません。"}), 409
+                rid, bet, steps, old_coins, difficulty = int(row[0]), int(row[1]), int(row[2]), int(row[3]), row[4]
+                coins = max(old_coins, coins)
+                if steps < 1:
+                    connection.rollback()
+                    return jsonify({"ok": False, "error": "no_safe_step", "message": "1歩以上進んでから回収してね。"}), 409
+                multiplier = classic_road_multiplier(steps, coins, difficulty)
+                payout = int(round(bet * multiplier))
+                balance = excavation_read_balance(cursor, uid, "OWO", lock=True)
+                excavation_write_balance(cursor, uid, "OWO", balance + payout)
+                cursor.execute("UPDATE web_classic_road_rounds SET coins=%s,status='cashed_out',finished_at=NOW() WHERE round_id=%s", (coins, rid))
+                record_web_game_activity(cursor, user, "CHICKEN CLASSIC ROAD", "OWO", bet, payout, payout-bet)
+            connection.commit()
+        schedule_web_coin_log({**user, "currency": "OWO"}, "CHICKEN CLASSIC ROAD", "CASH OUT", payout, balance, balance+payout, f"Currency: OWO / BET: {bet:,} / STEP: {steps} / COINS: {coins} / MULTIPLIER: {multiplier:.2f}x", payout)
+        return jsonify({"ok": True, "balance": balance+payout, "payout": payout, "multiplier": multiplier, "currency": "OWO"})
+    except Exception:
+        app.logger.exception("Classic Road cashout failed")
+        return jsonify({"ok": False, "error": "cashout_failed", "message": "精算に失敗しました。"}), 503
+
+@app.post("/api/classic-road/forfeit")
+def api_classic_road_forfeit():
+    user = session.get("user")
+    if not isinstance(user, dict) or not user.get("id"):
+        return jsonify({"ok": False, "error": "login_required"}), 401
+    if not web_th_csrf_ok():
+        return jsonify({"ok": False, "error": "csrf_failed"}), 403
+    uid = str(user["id"])
+    try:
+        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+            with connection.cursor() as cursor:
+                classic_road_ensure_table(cursor)
+                cursor.execute("SELECT round_id,bet,steps FROM web_classic_road_rounds WHERE user_id=%s AND status='active' ORDER BY round_id DESC LIMIT 1 FOR UPDATE", (uid,))
+                row = cursor.fetchone()
+                if not row:
+                    connection.rollback()
+                    return jsonify({"ok": False, "error": "no_round", "message": "精算するゲームがありません。"}), 409
+                rid, bet, steps = int(row[0]), int(row[1]), int(row[2])
+                balance = excavation_read_balance(cursor, uid, "OWO")
+                cursor.execute("UPDATE web_classic_road_rounds SET status='lost',finished_at=NOW() WHERE round_id=%s", (rid,))
+            connection.commit()
+        schedule_web_coin_log({**user, "currency": "OWO"}, "CHICKEN CLASSIC ROAD", "LOSE", 0, balance, balance, f"Currency: OWO / BET: {bet:,} / STEP: {steps}", 0)
+        return jsonify({"ok": True, "balance": balance, "currency": "OWO"})
+    except Exception:
+        app.logger.exception("Classic Road forfeit failed")
+        return jsonify({"ok": False, "error": "forfeit_failed", "message": "BETの精算に失敗しました。"}), 503
+
+
 def run_web():
     port = int(os.environ.get("PORT", 8080))
     app.run(host="0.0.0.0", port=port, use_reloader=False)

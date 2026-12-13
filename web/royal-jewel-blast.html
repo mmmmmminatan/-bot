@@ -24,7 +24,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
 .symbol-track{position:absolute;inset:0;display:flex;flex-direction:column;transform:translateY(-600%);transition:transform .82s cubic-bezier(.16,.82,.2,1);will-change:transform}
 .symbol-track img{display:block;flex:0 0 100%;width:82%;height:82%;margin:0 auto;object-fit:contain;filter:drop-shadow(0 2px 4px rgba(92,20,90,.18));user-select:none;-webkit-user-drag:none;pointer-events:none}
 /* 出目の点滅演出は使用しない */
-.result-panel{position:fixed;z-index:5;left:50%;top:calc(50% + min(40vw,41dvh) + 10px);bottom:auto;transform:translateX(-50%);width:min(92vw,520px);display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;padding:7px 12px;border:1px solid rgba(255,255,255,.58);border-radius:14px;background:rgba(255,255,255,.22);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 3px 14px rgba(70,10,60,.16);text-align:center;color:#fff;align-items:center}.result-item{min-width:0}.result-label{font-size:10px;font-weight:800;letter-spacing:.12em;opacity:.88}.result-value{margin-top:2px;font-size:16px;font-weight:900;text-shadow:0 1px 3px rgba(80,15,65,.4)}.result-item:nth-child(2){padding-block:8px}.result-item:nth-child(2) .result-value{font-size:23px;color:#fff3a8}@media (orientation:landscape){.result-panel{top:calc(50% + min(40vw,41dvh) + 8px);width:min(70vw,460px)}}
+.result-panel{position:fixed;z-index:5;left:50%;top:calc(50% + min(40vw,41dvh) + 10px);bottom:auto;transform:translateX(-50%);width:min(92vw,520px);min-height:58px;display:grid;grid-template-columns:1fr 1.12fr 1fr;gap:0;padding:6px 8px;border:1px solid rgba(255,255,255,.72);border-radius:16px;background:linear-gradient(110deg,rgba(255,255,255,.32),rgba(255,225,248,.24),rgba(255,255,255,.32));backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:0 4px 16px rgba(70,10,60,.2),inset 0 1px 2px rgba(255,255,255,.5);text-align:center;color:#fff;align-items:center}.result-item{min-width:0;padding:4px 3px}.result-item+.result-item{border-left:1px solid rgba(255,255,255,.32)}.result-label{font-size:9px;font-weight:800;letter-spacing:.14em;opacity:.9}.result-value{margin-top:3px;font-size:15px;font-weight:900;text-shadow:0 1px 3px rgba(80,15,65,.4);white-space:nowrap}.result-item:nth-child(2){padding-block:9px}.result-item:nth-child(2) .result-value{font-size:23px;color:#fff3a8}@media (orientation:landscape){.result-panel{top:calc(50% + min(40vw,41dvh) + 8px);width:min(70vw,460px)}}
   .spin-wrap{position:fixed;z-index:5;left:50%;bottom:calc(9vh + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(240px,56vw);display:flex;justify-content:center}
 .spin-button{width:100%;min-height:54px;border:1px solid rgba(255,255,255,.9);border-radius:16px;background:linear-gradient(180deg,#ffdcf6 0%,#f28ad5 55%,#d94db2 100%);color:#fff;font-weight:900;font-size:19px;letter-spacing:.08em;text-shadow:0 1px 3px rgba(110,25,90,.5);box-shadow:0 5px 0 #a72c83,0 8px 18px rgba(120,20,100,.24),inset 0 1px 2px rgba(255,255,255,.9);cursor:pointer;-webkit-tap-highlight-color:transparent}
 .spin-button:active{transform:translateY(3px);box-shadow:0 2px 0 #a72c83,0 5px 12px rgba(120,20,100,.2)}
@@ -63,10 +63,28 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
   const balanceValue = document.getElementById('balanceValue');
   const betValue = document.getElementById('betValue');
   const balanceStorageKey = 'mbot_royal_jewel_blast_owo_balance';
-  const queryBalance = Number(new URLSearchParams(location.search).get('owo'));
-  let balance = Number.isFinite(queryBalance) && queryBalance >= 0
-    ? queryBalance
-    : Number(localStorage.getItem(balanceStorageKey) || 0);
+  const balanceParams = new URLSearchParams(location.search);
+  const queryBalanceText = balanceParams.get('owo');
+  function readHostBalance() {
+    // 同一ページ内のホスト表示からOWO残高を取得（親ページにアクセスできる場合）。
+    try {
+      const hostText = window.parent.document.body.innerText;
+      const match = hostText.match(/([0-9]+(?:\\.[0-9]+)?)\\s*([kKmM])?\\s*OWO/i)
+        || hostText.match(/OWO[^0-9]*([0-9]+(?:\\.[0-9]+)?)\\s*([kKmM])?/i);
+      if (match) {
+        const amount = Number(match[1]);
+        const suffix = (match[2] || '').toLowerCase();
+        return amount * (suffix === 'k' ? 1000 : suffix === 'm' ? 1000000 : 1);
+      }
+    } catch (_) {}
+    return null;
+  }
+  const hostBalance = readHostBalance();
+  let balance = queryBalanceText !== null && queryBalanceText.trim() !== ''
+    ? Number(queryBalanceText)
+    : hostBalance !== null
+      ? hostBalance
+      : Number(localStorage.getItem(balanceStorageKey) || 0);
   if (!Number.isFinite(balance) || balance < 0) balance = 0;
   if (betValue) betValue.textContent = `${FIXED_BET.toLocaleString()} OWO`;
   function renderBalance() {

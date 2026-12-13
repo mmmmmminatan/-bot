@@ -14,17 +14,11 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
 .stage{position:relative;z-index:0;width:100%;height:100dvh;display:grid;place-items:center;padding:clamp(10px,3vw,34px)}
 .machine{position:relative;width:min(96vw,calc(82dvh * 1.2));aspect-ratio:6/5;max-height:82dvh;display:grid;place-items:center}
 .reels{position:absolute;left:50%;top:50%;width:94.4%;height:auto;aspect-ratio:6/5;transform:translate(-50%,-50%);display:flex;flex-direction:row;overflow:hidden;background:rgba(255,255,255,.10);backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px);border:0;box-shadow:inset 0 0 12px rgba(255,185,225,.12),0 0 10px rgba(255,185,225,.16)}
-.reel{position:relative;display:grid;grid-template-rows:repeat(5,minmax(0,1fr));flex:1 1 0;min-width:0;min-height:0;overflow:hidden;border-right:1px solid rgba(255,125,220,.52);transform:translate3d(0,0,0);will-change:transform}
-.reel-motion{position:absolute;top:-100%;left:0;right:0;height:200%;display:grid;grid-template-rows:repeat(10,minmax(0,1fr));pointer-events:none;will-change:transform;z-index:2}
-.reel-motion .motion-slot{display:grid;place-items:center;min-width:0;min-height:0;overflow:hidden;background:transparent;border:0}
-.reel-motion img{display:block;width:82%;height:82%;object-fit:contain;filter:drop-shadow(0 2px 4px rgba(92,20,90,.18));user-select:none;-webkit-user-drag:none;pointer-events:none}
-.reel{isolation:isolate;contain:paint}
-.reel-motion{width:100%;overflow:hidden;contain:layout paint}
-.reel.is-moving > .cell img{visibility:hidden}
+.reel{position:relative;flex:1 1 0;min-width:0;min-height:0;overflow:hidden;border-right:1px solid rgba(255,125,220,.52);isolation:isolate;contain:paint}
 .reel:last-child{border-right:0}
-.cell{display:grid;place-items:center;width:100%;height:100%;min-width:0;min-height:0;overflow:hidden;background:rgba(255,255,255,.18);border-bottom:1px solid rgba(255,125,220,.42);transform:translateY(0)}
-.cell:last-child{border-bottom:0}
-.cell img{display:block;width:82%;height:82%;object-fit:contain;filter:drop-shadow(0 2px 4px rgba(92,20,90,.18));user-select:none;-webkit-user-drag:none;pointer-events:none}
+.reel-strip{position:absolute;top:-100%;left:0;width:100%;height:200%;display:grid;grid-template-rows:repeat(10,minmax(0,1fr));transform:translate3d(0,0,0);will-change:transform;pointer-events:none}
+.reel-slot{display:grid;place-items:center;min-width:0;min-height:0;overflow:hidden;background:transparent;border:0}
+.reel-slot img{display:block;width:82%;height:82%;object-fit:contain;filter:drop-shadow(0 2px 4px rgba(92,20,90,.18));user-select:none;-webkit-user-drag:none;pointer-events:none}
 .frame{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;pointer-events:none;z-index:3}
 .cell{position:relative}
 .symbol-track{position:absolute;inset:0;display:flex;flex-direction:column;transform:translateY(-600%);transition:transform .82s cubic-bezier(.16,.82,.2,1);will-change:transform}
@@ -107,21 +101,35 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
     });
   }
 
+  function makeSlot() {
+    const slot = document.createElement('div');
+    slot.className = 'reel-slot';
+    return slot;
+  }
+
+  function fillSlot(slot, file) {
+    const img = file ? imageFor(file) : null;
+    slot.replaceChildren();
+    if (img) slot.appendChild(img);
+  }
+
   async function initialize() {
     await preload;
     for (let c = 0; c < 6; c++) {
       const reel = document.createElement('div');
       reel.className = 'reel';
-      const cells = [];
-      for (let row = 0; row < 5; row++) {
-        const cell = document.createElement('div');
-        cell.className = 'cell';
-        setCell(cell, choose());
-        reel.appendChild(cell);
-        cells.push(cell);
+      const strip = document.createElement('div');
+      strip.className = 'reel-strip';
+      const slots = [];
+      for (let row = 0; row < 10; row++) {
+        const slot = makeSlot();
+        if (row >= 5) fillSlot(slot, choose());
+        strip.appendChild(slot);
+        slots.push(slot);
       }
+      reel.appendChild(strip);
       reelsEl.appendChild(reel);
-      columns.push({ reel, cells });
+      columns.push({ reel, strip, slots });
     }
     button.disabled = false;
   }
@@ -132,56 +140,45 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
 
     const finalGrid = columns.map(() => Array.from({ length: 5 }, choose));
     const stagger = 85;
-    const exitDuration = 360;
-    const enterDuration = 420;
+    const moveDuration = 520;
+    const moveDistance = 'translate3d(0,50%,0)';
 
-    // 出目だけを現在の位置から下へ退場させる。レーン背景・枠は固定。
-    const cellStagger = 72;
-    columns.forEach(({ cells }, c) => {
-      cells.forEach((cell, row) => {
-        setTimeout(() => {
-          const img = cell.querySelector('img');
-          if (!img) return;
-          img.style.transition = `transform ${exitDuration}ms cubic-bezier(.55,0,.9,.45)`;
-          img.style.transform = 'translate3d(0,120%,0)';
-        }, c * stagger + row * cellStagger);
-      });
-    });
-    await wait(exitDuration + (columns.length - 1) * stagger + 4 * cellStagger + 30);
-
-    // 全ての出目が下へ抜けてから、新しい出目を各セルの上側に配置。
-    columns.forEach(({ cells }, c) => {
-      cells.forEach((cell, row) => {
-        setCell(cell, finalGrid[c][row]);
-        const img = cell.querySelector('img');
-        if (!img) return;
-        img.style.transition = 'none';
-        img.style.transform = 'translate3d(0,-120%,0)';
-      });
-    });
-
-    // 背景を動かさず、出目だけを上から定位置へ降ろす。
-    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-    columns.forEach(({ cells }, c) => {
+    // 5マスを1本の連続したリールとして扱い、ストリップ全体を下へ送る。
+    // 下端から順に表示領域を抜けるため、5マスが一斉には消えない。
+    columns.forEach(({ strip }, c) => {
       setTimeout(() => {
-        cells.forEach(cell => {
-          const img = cell.querySelector('img');
-          if (!img) return;
-          img.style.transition = `transform ${enterDuration}ms cubic-bezier(.16,.82,.2,1)`;
-          img.style.transform = 'translate3d(0,0,0)';
-        });
+        strip.style.transition = `transform ${moveDuration}ms cubic-bezier(.55,0,.9,.45)`;
+        strip.style.transform = moveDistance;
       }, c * stagger);
     });
-    await wait(enterDuration + (columns.length - 1) * stagger + 40);
+    await wait(moveDuration + (columns.length - 1) * stagger + 40);
 
-    columns.forEach(({ cells }) => {
-      cells.forEach(cell => {
-        const img = cell.querySelector('img');
-        if (!img) return;
-        img.style.transition = '';
-        img.style.transform = '';
-      });
+    // 上側の5枠に次の出目を配置。背景・レーンは固定したまま。
+    columns.forEach(({ strip, slots }, c) => {
+      for (let row = 0; row < 5; row++) fillSlot(slots[row], finalGrid[c][row]);
+      for (let row = 5; row < 10; row++) fillSlot(slots[row], null);
+      strip.style.transition = 'none';
+      strip.style.transform = 'translate3d(0,0,0)';
     });
+
+    // 新しい5マスを上から一続きのリールとして降ろす。
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    columns.forEach(({ strip }, c) => {
+      setTimeout(() => {
+        strip.style.transition = `transform ${moveDuration}ms cubic-bezier(.16,.82,.2,1)`;
+        strip.style.transform = moveDistance;
+      }, c * stagger);
+    });
+    await wait(moveDuration + (columns.length - 1) * stagger + 50);
+
+    // 次回の回転に備え、同じ出目を表示位置に固定する。
+    columns.forEach(({ strip, slots }) => {
+      for (let row = 0; row < 5; row++) fillSlot(slots[row + 5], finalGrid[columns.indexOf(columns.find(x => x.strip === strip))][row]);
+      for (let row = 0; row < 5; row++) fillSlot(slots[row], null);
+      strip.style.transition = 'none';
+      strip.style.transform = 'translate3d(0,0,0)';
+    });
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     button.disabled = false;
   }
 

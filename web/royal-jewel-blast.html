@@ -172,8 +172,8 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
     await wait(moveDuration + (columns.length - 1) * stagger + 50);
 
     // 次回の回転に備え、同じ出目を表示位置に固定する。
-    columns.forEach(({ strip, slots }) => {
-      for (let row = 0; row < 5; row++) fillSlot(slots[row + 5], finalGrid[columns.indexOf(columns.find(x => x.strip === strip))][row]);
+    columns.forEach(({ strip, slots }, c) => {
+      for (let row = 0; row < 5; row++) fillSlot(slots[row + 5], finalGrid[c][row]);
       for (let row = 0; row < 5; row++) fillSlot(slots[row], null);
       strip.style.transition = 'none';
       strip.style.transform = 'translate3d(0,0,0)';

@@ -4,6 +4,14 @@ from main import (app, run_web, WEB_DIR, DATABASE_URL, psycopg2, session, reques
 from flask import send_from_directory
 
 
+@app.get("/royal-jewel-blast")
+@app.get("/royal-jewel-blast/")
+def web_royal_jewel_blast_page():
+    response = send_from_directory(str(WEB_DIR), "royal-jewel-blast.html", max_age=0)
+    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+    return response
+
+
 @app.get("/chicken")
 @app.get("/chicken.html")
 def web_chicken_page():

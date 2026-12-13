@@ -414,6 +414,37 @@ def read_balance(discord_user_id):
         return 0
 
 
+@app.get("/assets/<path:filename>")
+def archived_asset_file(filename):
+    # Resolve assets from the checked-out tree first, then from either image bundle.
+    safe_name = os.path.normpath(filename).replace("\\", "/")
+    if safe_name.startswith("../") or safe_name == "..":
+        return ("Asset not found", 404)
+    direct_path = os.path.join(BASE_DIR, "assets", safe_name)
+    if os.path.isfile(direct_path):
+        return send_from_directory(os.path.dirname(direct_path), os.path.basename(direct_path))
+    requested = os.path.basename(safe_name)
+    archive_paths = (
+        os.path.join(BASE_DIR, "all-game-icons.zip"),
+        os.path.join(os.path.dirname(BASE_DIR), "images.zip"),
+        os.path.join(BASE_DIR, "images.zip"),
+    )
+    for archive_path in archive_paths:
+        if not os.path.isfile(archive_path):
+            continue
+        with zipfile.ZipFile(archive_path) as archive:
+            names = archive.namelist()
+            matches = [name for name in names
+                       if not name.endswith("/") and
+                       (name.replace("\\", "/").endswith("/assets/" + safe_name)
+                        or os.path.basename(name) == requested)]
+            if matches:
+                data = archive.read(matches[0])
+                mime = mimetypes.guess_type(requested)[0] or "application/octet-stream"
+                return send_file(BytesIO(data), mimetype=mime, download_name=requested, max_age=3600)
+    return ("Asset not found", 404)
+
+
 @app.get("/game-icon/<path:filename>")
 def game_icon_file(filename):
     # MINE artwork was uploaded to the web root; expose it through the icon route.

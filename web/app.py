@@ -1376,6 +1376,41 @@ def api_me():
 
 
 
+@app.post("/api/royal-jewel-blast/spin")
+def api_royal_jewel_blast_spin():
+    user = session.get("user")
+    if not user:
+        return jsonify({"ok": False, "error": "login_required"}), 401
+    token = session.get("csrf_token")
+    if not token or request.headers.get("X-CSRF-Token") != token:
+        return jsonify({"ok": False, "error": "csrf_failed"}), 403
+    bet = 250
+    user_id = str(user["id"])
+    try:
+        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (user_id,))
+                balance = excavation_read_balance(cursor, user_id, "OWO", lock=True)
+                if balance < bet:
+                    connection.rollback()
+                    return jsonify({"ok": False, "error": "insufficient_balance",
+                                    "balance": balance}), 400
+                new_balance = balance - bet
+                excavation_write_balance(cursor, user_id, "OWO", new_balance)
+                verified_balance = excavation_read_balance(cursor, user_id, "OWO", lock=True)
+                if verified_balance != new_balance:
+                    connection.rollback()
+                    app.logger.error("Royal Jewel Blast debit mismatch user=%s expected=%s actual=%s",
+                                     user_id, new_balance, verified_balance)
+                    return jsonify({"ok": False, "error": "debit_failed"}), 503
+            connection.commit()
+        return jsonify({"ok": True, "bet": bet, "currency": "OWO",
+                        "balance": verified_balance})
+    except Exception:
+        app.logger.exception("Royal Jewel Blast spin debit failed")
+        return jsonify({"ok": False, "error": "spin_debit_failed"}), 503
+
+
 @app.post("/api/presence")
 def api_presence():
     if not DATABASE_URL:

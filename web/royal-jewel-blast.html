@@ -360,17 +360,19 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
     return groups;
   }
 
+  const PAYOUT_SCALE = 0.56;
+
   function payoutMultiplier(group, grid) {
     const rareCount = group.reduce((sum, [col, row]) =>
       sum + (rareSymbols.has(grid[col][row]) ? 1 : 0), 0);
     if (group.length === 4) {
       const fourGemTable = { 1: 3, 2: 5, 3: 7, 4: 9 };
-      return fourGemTable[rareCount] || 0;
+      return (fourGemTable[rareCount] || 0) * PAYOUT_SCALE;
     }
-    if (group.length >= 10) return 5;
-    if (group.length >= 9) return 4;
-    if (group.length >= 7) return 3;
-    return 2;
+    if (group.length >= 10) return 5 * PAYOUT_SCALE;
+    if (group.length >= 9) return 4 * PAYOUT_SCALE;
+    if (group.length >= 7) return 3 * PAYOUT_SCALE;
+    return 2 * PAYOUT_SCALE;
   }
 
   async function resolveMatches(grid) {
@@ -514,7 +516,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
     await wait(1700);
     overlay.classList.remove('active');
     overlay.setAttribute('aria-hidden', 'true');
-    return multiplier;
+    return multiplier * PAYOUT_SCALE;
   }
 
   async function triggerJpcStar(col, row) {
@@ -603,7 +605,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
     const spinBet = currentBet;
     const finalGrid = columns.map(() => Array.from({ length: 5 }, choose));
     let jpcStarPosition = null;
-    if (isFreeSpin && Math.random() < 1 / 15) {
+    if (isFreeSpin && Math.random() < 1 / 30000) {
       const freeRows = Array.from({length:5}, (_, row) => row).filter(row => !pinnedBombs.has(`5,${row}`));
       if (freeRows.length) {
         const starRow = freeRows[Math.floor(Math.random() * freeRows.length)];

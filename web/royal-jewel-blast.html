@@ -492,8 +492,16 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
     overlay.classList.add('active');
     overlay.setAttribute('aria-hidden', 'false');
     await wait(120);
-    const leftIndex = Math.floor(Math.random() * JPC_LEFT.length);
-    const rightIndex = Math.floor(Math.random() * JPC_RIGHT.length);
+    // JPと×500は表示上のレーンには残し、抽選上の重みだけを小さくする。
+    function weightedIndex(values, rareValue, rareChance) {
+      const rareIndexes = values.map((value, index) => value === rareValue ? index : -1).filter(index => index >= 0);
+      const commonIndexes = values.map((value, index) => value === rareValue ? -1 : index).filter(index => index >= 0);
+      if (!rareIndexes.length) return Math.floor(Math.random() * values.length);
+      if (Math.random() < rareChance) return rareIndexes[Math.floor(Math.random() * rareIndexes.length)];
+      return commonIndexes[Math.floor(Math.random() * commonIndexes.length)];
+    }
+    const leftIndex = weightedIndex(JPC_LEFT, 'JP', 0.002);
+    const rightIndex = weightedIndex(JPC_RIGHT, 500, 0.001);
     const cellHeight = 38;
     const cycles = 5;
     const leftOffset = (cycles * JPC_LEFT.length + leftIndex - 2) * cellHeight;
@@ -605,7 +613,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
     const spinBet = currentBet;
     const finalGrid = columns.map(() => Array.from({ length: 5 }, choose));
     let jpcStarPosition = null;
-    if (isFreeSpin && Math.random() < 1 / 30000) {
+    if (isFreeSpin && Math.random() < 1 / 15) {
       const freeRows = Array.from({length:5}, (_, row) => row).filter(row => !pinnedBombs.has(`5,${row}`));
       if (freeRows.length) {
         const starRow = freeRows[Math.floor(Math.random() * freeRows.length)];

@@ -1154,11 +1154,12 @@
       // Four difficulty modes calibrated around ~95% theoretical RTP
       const DIFFICULTIES = {
         Easy: {
-          stepGain: 0.055,
-          coinGain: 0.065,
+          stepGain: 0.040,
+          coinGain: 0.045,
           speedMin: 76,
           speedMax: 124,
           fastChance: 0.18,
+          fastSpeedMultiplier: 2.10,
           carDensity: 0.62
         },
         Medium: {
@@ -1376,7 +1377,7 @@
             const isFast = (rowIdx === 2 && i === 0) || Math.random() < cfg.fastChance;
             const wNorm = isFast ? 0.22 : (0.17 + Math.random() * 0.03);
             const baseSpd = cfg.speedMin + Math.random() * (cfg.speedMax - cfg.speedMin);
-            const speed = isFast ? baseSpd * 1.62 : baseSpd;
+            const speed = isFast ? baseSpd * (cfg.fastSpeedMultiplier || 1.62) : baseSpd;
             cars.push({
               laneRow: rowIdx,
               xNorm: (i * 0.52 + 0.15) % 0.85,
@@ -1989,6 +1990,11 @@
         if (state.phase !== 'playing' || state.serverBusy) return;
         state.serverBusy = true;
         syncHUD();
+        // Give instant visual feedback on touch devices while pending step writes settle.
+        el.btnCashout.disabled = true;
+        el.btnCashout.querySelector('span').textContent = 'キャッシュアウト処理中...';
+        el.cashoutAmountLabel.textContent = '確定しています';
+        el.btnCashout.style.filter = 'brightness(1.12)';
         let settled;
         try {
           await state.progressSync;
@@ -1996,11 +2002,17 @@
           settled = await classicRoadPost('/api/classic-road/cashout', {coins: state.coins});
         } catch (error) {
           state.serverBusy = false;
+          el.btnCashout.disabled = false;
+          el.btnCashout.querySelector('span').textContent = '💰 キャッシュアウト';
+          el.btnCashout.style.filter = '';
           syncHUD();
           setToast(error.message || '精算に失敗しました');
           return;
         }
         state.serverBusy = false;
+        el.btnCashout.disabled = false;
+        el.btnCashout.querySelector('span').textContent = '💰 キャッシュアウト';
+        el.btnCashout.style.filter = '';
         const payout = Number(settled.payout || 0);
         state.balance = Number(settled.balance || 0);
         state.mult = Number(settled.multiplier || state.mult);

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>CHICKEN ROAD 2.0</title>
+<title>CHICKEN CLASSIC ROAD</title>
 <style>
 * {
   box-sizing: border-box;
@@ -477,7 +477,7 @@ body {
   height: 38px !important;
 }
 #mbot-global-header .mbot-brand::after {
-  content: "CHICKEN ROAD";
+  content: "CHICKEN CLASSIC ROAD";
   display: block;
   min-width: 0;
   color: #fff;
@@ -952,7 +952,7 @@ body {
 
   // Shared MTC / OWO score balance is loaded and updated by the server.
   onlineCountEl.textContent = 'ONLINE';
-  liveTickerEl.innerHTML = '<span>🐔 CHICKEN ROAD</span><span class="live-win-amount">MTC / OWO SCORE</span>';
+  liveTickerEl.innerHTML = '<span>🐔 CHICKEN CLASSIC ROAD</span><span class="live-win-amount">OWO / MTC SCORE</span>';
   async function chickenApi(path, data) {
     const response = await fetch(path, {
       method: data ? 'POST' : 'GET',

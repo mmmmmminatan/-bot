@@ -145,3 +145,35 @@ body.mbot-has-global-nav:has(.table-wrap) .shell{height:calc(100dvh - 76px - env
 .mbot-redeem-row button:disabled{opacity:.55}
 #mbotRedeemMessage{min-height:18px;margin:8px 0 0;font-size:12px;opacity:.85}
 #mbotRedeemMessage[data-ok="true"]{color:#77e6a2}
+
+
+/* OWO score emblem: force the flat ticket/card treatment in the shared header. */
+#mbot-global-header .mbot-currency-mark.is-owo{
+  box-sizing:border-box!important;
+  width:48px!important;height:31px!important;flex:0 0 48px!important;
+  min-width:48px!important;max-width:48px!important;
+  border:0!important;border-radius:4px!important;
+  background:linear-gradient(90deg,#63c9df 0 33.333%,#9caeb4 33.333% 66.666%,#63c9df 66.666% 100%)!important;
+  box-shadow:none!important;color:#176c80!important;
+  font-size:0!important;overflow:hidden!important;
+}
+#mbot-global-header .mbot-currency-mark.is-owo>span{
+  box-sizing:border-box!important;
+  width:33.333%!important;height:100%!important;flex:none!important;
+  display:flex!important;align-items:center!important;justify-content:center!important;
+  margin:0!important;padding:0!important;
+  border:0!important;border-radius:0!important;
+  background:#63c9df!important;box-shadow:none!important;
+  color:#176c80!important;
+  font-family:Arial,sans-serif!important;font-size:10px!important;
+  font-weight:900!important;letter-spacing:1px!important;
+  writing-mode:vertical-rl!important;text-orientation:mixed!important;
+  transform:rotate(180deg)!important;
+}
+@media(max-width:600px){
+  #mbot-global-header .mbot-currency-mark.is-owo{
+    width:48px!important;height:31px!important;flex:0 0 48px!important;
+    border-radius:4px!important;
+  }
+  #mbot-global-header .mbot-currency-mark.is-owo>span{font-size:10px!important}
+}

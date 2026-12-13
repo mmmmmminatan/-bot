@@ -36,6 +36,26 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
 .control-caption{font-size:9px;font-weight:900;letter-spacing:.08em;color:#fff;text-shadow:0 1px 3px #8e2674}
 @media (orientation:landscape){body::before{background-image:url('/royal-jewel-blast/materials/landscape.png')}.machine{width:min(88vw,calc(82dvh * 1.2));max-height:82dvh;aspect-ratio:6/5}.spin-wrap{bottom:3vh;width:min(350px,65vw)}.spin-button{max-height:64px}.control-button{min-height:36px}}
 @media(max-width:520px) and (orientation:portrait){.machine{width:96vw;max-height:82dvh}.spin-wrap{bottom:calc(12vh + env(safe-area-inset-bottom))}}
+@keyframes jpcStarSpin{0%{transform:rotate(0) scale(1)}50%{transform:rotate(360deg) scale(1.35)}100%{transform:rotate(720deg) scale(1)}}
+.jpc-overlay{position:fixed;inset:0;z-index:30;display:none;place-items:center;padding:16px;background:rgba(30,8,28,.78);backdrop-filter:blur(8px)}
+.jpc-overlay.active{display:grid}
+.jpc-card{width:min(96vw,620px);padding:16px 12px 18px;border:2px solid #ffb8e8;border-radius:20px;background:linear-gradient(145deg,rgba(255,238,250,.98),rgba(244,177,222,.98));box-shadow:0 0 30px rgba(255,85,190,.45);color:#70245c;text-align:center}
+.jpc-title{font-size:clamp(19px,5vw,28px);font-weight:1000;letter-spacing:.12em;margin-bottom:12px;color:#a52b80}
+.jpc-lanes{display:grid;grid-template-columns:minmax(0,1fr) 34px minmax(0,1fr);gap:7px;align-items:center}
+.jpc-lane-wrap{position:relative;min-width:0}
+.jpc-lane-label{font-size:11px;font-weight:900;margin-bottom:5px}
+.jpc-window{height:190px;overflow:hidden;position:relative;border:2px solid rgba(176,49,135,.65);border-radius:10px;background:rgba(255,255,255,.65);box-shadow:inset 0 0 12px rgba(166,45,126,.16)}
+.jpc-track{display:flex;flex-direction:column;will-change:transform}
+.jpc-cell{height:38px;flex:0 0 38px;display:grid;place-items:center;border-bottom:1px solid rgba(174,66,139,.2);font-size:clamp(11px,3vw,15px);font-weight:950;color:#7e285f;white-space:nowrap}
+.jpc-cell.jp{background:linear-gradient(90deg,#ffe99a,#ffc84e);color:#8a3900}
+.jpc-pointer{position:absolute;z-index:3;left:-7px;right:-7px;top:50%;height:38px;transform:translateY(-50%);border-top:2px solid #ed3e9d;border-bottom:2px solid #ed3e9d;pointer-events:none}
+.jpc-pointer:before,.jpc-pointer:after{content:"";position:absolute;top:50%;width:0;height:0;transform:translateY(-50%);border-top:8px solid transparent;border-bottom:8px solid transparent}
+.jpc-pointer:before{left:0;border-left:11px solid #d82c91}
+.jpc-pointer:after{right:0;border-right:11px solid #d82c91}
+.jpc-times{font-size:25px;font-weight:1000;color:#bd287f;text-shadow:0 1px #fff}
+.jpc-result{min-height:28px;margin-top:12px;font-weight:1000;font-size:clamp(15px,4vw,20px);color:#9b236f}
+.jpc-overlay .jpc-sub{font-size:11px;font-weight:800;opacity:.8;margin-top:4px}
+
 </style>
 </head>
 <body>
@@ -51,6 +71,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
   <div class="result-item"><div class="result-label">WIN</div><div class="result-value" id="winValue">250 × 0</div></div>
   <div class="result-item"><div class="result-label">BET</div><div class="result-value" id="betValue">—</div></div>
 </div>
+<div class="jpc-overlay" id="jpcOverlay" aria-hidden="true"><div class="jpc-card"><div class="jpc-title" id="jpcTitle">MINI JPC</div><div class="jpc-lanes"><div class="jpc-lane-wrap"><div class="jpc-lane-label">BET LANE</div><div class="jpc-window"><div class="jpc-track" id="jpcLeftTrack"></div><div class="jpc-pointer"></div></div></div><div class="jpc-times">×</div><div class="jpc-lane-wrap"><div class="jpc-lane-label">MULTIPLIER</div><div class="jpc-window"><div class="jpc-track" id="jpcRightTrack"></div><div class="jpc-pointer"></div></div></div></div><div class="jpc-result" id="jpcResult">STOPPING...</div><div class="jpc-sub">2つのレーンの停止位置で結果が決まります</div></div></div>
 <div class="spin-wrap"><div class="side-control"><span class="control-caption">AUTO</span><button class="control-button" id="autoButton" type="button">OFF</button></div><button class="spin-button" id="spinButton" type="button">SPIN</button><div class="side-control"><span class="control-caption">BET</span><div class="bet-controls"><button class="control-button" id="betDown" type="button">−50</button><button class="control-button" id="betUp" type="button">+50</button></div></div></div>
 <script>
 (() => {
@@ -442,6 +463,75 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
     return { grid, totalWinMultiplier };
   }
 
+
+  const JPC_LEFT = [10, 30, 10, 5, 'JP', 5, 10, 30, 10, 50];
+  const JPC_RIGHT = [10, 5, 10, 30, 5, 7, 15, 2, 500, 2, 15, 7, 5, 30];
+
+  async function runJpc(isBig) {
+    const overlay = document.getElementById('jpcOverlay');
+    const title = document.getElementById('jpcTitle');
+    const leftTrack = document.getElementById('jpcLeftTrack');
+    const rightTrack = document.getElementById('jpcRightTrack');
+    const resultEl = document.getElementById('jpcResult');
+    title.textContent = isBig ? 'BIG JPC' : 'MINI JPC';
+    resultEl.textContent = 'STOPPING...';
+    const makeTrack = (track, values, left) => {
+      track.replaceChildren();
+      const repeated = Array.from({length: 8}, () => values).flat();
+      for (const value of repeated) {
+        const cell = document.createElement('div');
+        cell.className = 'jpc-cell' + (value === 'JP' ? ' jp' : '');
+        cell.textContent = value === 'JP' ? 'JP' : (left ? `BET ×${value}` : `×${value}`);
+        track.appendChild(cell);
+      }
+    };
+    makeTrack(leftTrack, JPC_LEFT, true);
+    makeTrack(rightTrack, JPC_RIGHT, false);
+    overlay.classList.add('active');
+    overlay.setAttribute('aria-hidden', 'false');
+    await wait(120);
+    const leftIndex = Math.floor(Math.random() * JPC_LEFT.length);
+    const rightIndex = Math.floor(Math.random() * JPC_RIGHT.length);
+    const cellHeight = 38;
+    const cycles = 5;
+    const leftOffset = (cycles * JPC_LEFT.length + leftIndex - 2) * cellHeight;
+    const rightOffset = (cycles * JPC_RIGHT.length + rightIndex - 2) * cellHeight;
+    const animations = [
+      leftTrack.animate([{transform:'translateY(0)'},{transform:`translateY(-${leftOffset}px)`}], {duration:2600,easing:'cubic-bezier(.08,.72,.12,1)',fill:'forwards'}),
+      rightTrack.animate([{transform:'translateY(0)'},{transform:`translateY(-${rightOffset}px)`}], {duration:3100,easing:'cubic-bezier(.08,.72,.12,1)',fill:'forwards'})
+    ];
+    await Promise.all(animations.map(animation => animation.finished.catch(() => {})));
+    const leftValue = JPC_LEFT[leftIndex];
+    const rightValue = JPC_RIGHT[rightIndex];
+    let multiplier;
+    if (leftValue === 'JP') {
+      multiplier = isBig ? 150 : 50;
+      resultEl.textContent = `JACKPOT! BET × ${multiplier}`;
+    } else {
+      multiplier = leftValue * rightValue;
+      resultEl.textContent = `BET × ${leftValue} × ${rightValue} = ×${multiplier}`;
+    }
+    await wait(1700);
+    overlay.classList.remove('active');
+    overlay.setAttribute('aria-hidden', 'true');
+    return multiplier;
+  }
+
+  async function triggerJpcStar(col, row) {
+    const slot = columns[col]?.slots[row + 5];
+    const star = slot?.querySelector('img');
+    if (star) {
+      star.style.animation = 'jpcStarSpin 1.1s ease-in-out 2';
+      star.style.filter = 'drop-shadow(0 0 12px #ffe66d) drop-shadow(0 0 22px #ff69ce)';
+    }
+    await wait(2200);
+    if (star) {
+      star.style.animation = '';
+      star.style.filter = '';
+    }
+    return runJpc(Math.random() < 0.2);
+  }
+
   async function initialize() {
     await preload;
     try {
@@ -512,6 +602,15 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
     button.textContent = 'STOP';
     const spinBet = currentBet;
     const finalGrid = columns.map(() => Array.from({ length: 5 }, choose));
+    let jpcStarPosition = null;
+    if (isFreeSpin && Math.random() < 1 / 15) {
+      const freeRows = Array.from({length:5}, (_, row) => row).filter(row => !pinnedBombs.has(`5,${row}`));
+      if (freeRows.length) {
+        const starRow = freeRows[Math.floor(Math.random() * freeRows.length)];
+        finalGrid[5][starRow] = '11_star_gem.png';
+        jpcStarPosition = starRow;
+      }
+    }
     // 爆弾の下にある出目は空白にし、配当・連鎖・補充判定に使わない。
     for (const key of pinnedBombs.keys()) {
       const [col, row] = key.split(',').map(Number);
@@ -564,6 +663,9 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
 
     // 上下左右につながった同一絵柄が4個以上なら消し、上から補充。
     // 補充で上から落ちてきたロリポップも含め、連鎖終了後の盤面で判定する。
+    const jpcMultiplier = jpcStarPosition !== null
+      ? await triggerJpcStar(5, jpcStarPosition)
+      : 0;
     const result = await resolveMatches(finalGrid);
     suppressLollipopsThisSpin = false;
     const lollipopCount = result.grid.flat().filter(symbol => symbol === SCATTER_SYMBOL).length;
@@ -586,7 +688,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
           return sum + (match ? Number(match[1]) : 0);
         }, 0)
       : 0;
-    const totalPayoutMultiplier = result.totalWinMultiplier + bombMultiplierTotal;
+    const totalPayoutMultiplier = result.totalWinMultiplier + bombMultiplierTotal + jpcMultiplier;
     renderWin(totalPayoutMultiplier, true);
     const payout = Math.round(spinBet * totalPayoutMultiplier);
     try {

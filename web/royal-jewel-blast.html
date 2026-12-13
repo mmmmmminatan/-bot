@@ -70,7 +70,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
   function renderWin(multiplier, settled = false) {
     const payout = FIXED_BET * multiplier;
     if (winValue) winValue.textContent = settled
-      ? `${FIXED_BET.toLocaleString()} × ${multiplier.toLocaleString()} = ${payout.toLocaleString()} OWO`
+      ? `= ${payout.toLocaleString()} OWO`
       : `${FIXED_BET.toLocaleString()} × ${multiplier.toLocaleString()}`;
   }
   renderWin(0);
@@ -343,6 +343,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
   }
 
   async function spin() {
+    renderWin(0);
     if (button.disabled || columns.length !== 6) return;
     // SPIN押下時にサーバー側でOWO残高から250を即時引き落とす。
     button.disabled = true;

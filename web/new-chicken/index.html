@@ -809,25 +809,14 @@ body {
 
   // UI Elements
   const balanceDisplay = document.getElementById('balanceDisplay');
-  const currencySelect = document.getElementById('currencySelect');
   const betCurrencyLabel = document.getElementById('betCurrencyLabel');
   const currencyName = () => 'OWO';
   function syncCurrencyLabels() {
-    localStorage.setItem('mbot-default-currency', 'OWO');
     const name = currencyName();
     betCurrencyLabel.textContent = name;
     document.querySelectorAll('.currency-label').forEach(el => el.textContent = name);
   }
   syncCurrencyLabels();
-
-  window.addEventListener('storage', event => {
-    if (event.key === 'mbot-default-currency' && gameState !== 'PLAYING' && gameState !== 'JUMPING') {
-      localStorage.setItem('mbot-default-currency', 'OWO');
-      syncCurrencyLabels();
-      loadChickenBalance();
-      renderActionButtons();
-    }
-  });
   const betInput = document.getElementById('betInput');
   const halfBtn = document.getElementById('halfBtn');
   const doubleBtn = document.getElementById('doubleBtn');

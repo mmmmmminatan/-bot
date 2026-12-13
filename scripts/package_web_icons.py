@@ -6,7 +6,19 @@ from zipfile import ZipFile, ZIP_DEFLATED
 ROOT = Path(__file__).resolve().parents[1]
 WEB = ROOT / "web"
 OUT = WEB / "all-game-icons.zip"
+CLASSIC_ROAD_ICON = "CCBD4B37-1B30-4507-B8BB-A179B801A8C4.png"
 EXTENSIONS = {".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg", ".ico"}
+
+# Extract the original Classic Road lobby artwork from the existing bundle
+# into web/ so the app can serve it as a normal standalone file.
+if OUT.is_file():
+    with ZipFile(OUT) as archive:
+        match = next((name for name in archive.namelist()
+                      if not name.endswith("/") and Path(name).name == CLASSIC_ROAD_ICON), None)
+        if match:
+            target = WEB / CLASSIC_ROAD_ICON
+            target.write_bytes(archive.read(match))
+            print(f"Restored standalone lobby icon: {target}")
 
 files = sorted(
     p for p in WEB.rglob("*")

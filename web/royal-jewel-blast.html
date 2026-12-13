@@ -14,7 +14,9 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:rgba(255,225
 .stage{position:relative;z-index:0;width:100%;height:100dvh;display:grid;place-items:center;padding:clamp(10px,3vw,34px)}
 .machine{position:relative;width:min(96vw,calc(82dvh * 1.2));aspect-ratio:6/5;max-height:82dvh;display:grid;place-items:center}
 .reels{position:absolute;inset:5.2% 2.8%;display:flex;flex-direction:row;overflow:hidden;background:rgba(255,210,235,.22);backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px);border:1px solid rgba(255,255,255,.88);box-shadow:inset 0 0 18px rgba(255,255,255,.22),0 0 12px rgba(255,185,225,.25)}
-.reel{display:grid;grid-template-rows:repeat(5,minmax(0,1fr));flex:1 1 0;min-width:0;min-height:0;overflow:hidden;border-right:1px solid rgba(255,255,255,.78)}
+.reel{position:relative;display:block;flex:1 1 0;min-width:0;min-height:0;overflow:hidden;border-right:1px solid rgba(255,255,255,.78)}
+.reel-motion{position:absolute;top:-100%;left:0;right:0;height:200%;display:grid;grid-template-rows:repeat(10,minmax(0,1fr));transform:translateY(0);will-change:transform}
+.reel-motion .cell{width:100%;height:100%;}
 .reel:last-child{border-right:0}
 .cell{display:grid;place-items:center;min-width:0;min-height:0;overflow:hidden;background:rgba(255,232,245,.16);border-bottom:1px solid rgba(255,255,255,.68);transform:translateY(0);opacity:1}
 .cell:last-child{border-bottom:0}
@@ -116,84 +118,75 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:rgba(255,225
 
   button.disabled = true;
 
+  function makeMotionCell(file) {
+    const cell = document.createElement('div');
+    cell.className = 'cell';
+    if (file) {
+      cell.appendChild(imageFor(file));
+      cell.dataset.symbol = file;
+    }
+    return cell;
+  }
+
+  function makeMotionTrack(upperFiles, lowerFiles) {
+    const track = document.createElement('div');
+    track.className = 'reel-motion';
+    upperFiles.forEach(file => track.appendChild(makeMotionCell(file)));
+    lowerFiles.forEach(file => track.appendChild(makeMotionCell(file)));
+    return track;
+  }
+
+  async function moveWholeLane(reel, upperFiles, lowerFiles) {
+    const track = makeMotionTrack(upperFiles, lowerFiles);
+    reel.replaceChildren(track);
+    // 10セルの帯全体を一体で移動。5マスを個別には動かさない。
+    await wait(35);
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        track.style.transition = 'transform 420ms cubic-bezier(.16,.82,.2,1)';
+        track.style.transform = 'translateY(50%)';
+      });
+    });
+    await wait(455);
+    return track;
+  }
+
   async function spin() {
     if (button.disabled || !columns.length) return;
     button.disabled = true;
 
-    // 6レーン×5段の最終結果を開始時に一度だけ確定する。
+    // 6レーン×5マスの出目は開始時に一度だけ確定する。
     const finalGrid = columns.map(() => Array.from({ length: 5 }, () => choose()));
+    const currentGrid = columns.map(({ cells }) =>
+      cells.map(cell => cell.dataset.symbol || choose())
+    );
 
     machine.classList.add('spinning');
 
-    // 第1段階：現在の出目だけを、1レーン目から順番に下へ流す。
-    // レーンの背景・枠・セルは変更せず、画像だけを動かす。
-    const outgoing = columns.map(({ cells }) => cells.map(cell => cell.querySelector('img')));
-    outgoing.forEach(images => images.forEach(img => {
-      if (!img) return;
-      img.style.position = 'absolute';
-      img.style.left = '9%';
-      img.style.top = '9%';
-      img.style.width = '82%';
-      img.style.height = '82%';
-      img.style.objectFit = 'contain';
-      img.style.transition = 'transform 280ms cubic-bezier(.2,.7,.25,1)';
-      img.style.willChange = 'transform';
-    }));
-
-    await wait(40);
+    // 第1段階：現在の5マスを「ひとつの縦長の帯」として、
+    // 1レーン目から6レーン目まで順番に下へ移動させる。
     for (let c = 0; c < columns.length; c++) {
-      outgoing[c].forEach(img => {
-        if (img) img.style.transform = 'translateY(115%)';
-      });
-      await wait(150);
+      const { reel } = columns[c];
+      await moveWholeLane(reel, currentGrid[c], currentGrid[c]);
+      await wait(110);
     }
-    await wait(180);
 
-    // 第2段階：確定済みの出目を、1レーン目から下側より順番に表示する。
-    // 画像は事前ロード済みの素材だけを使い、空白フレームを作らない。
+    // 第2段階：確定済みの5つの出目を、レーン単位でまとめて表示する。
+    // 各レーンの5マスは同じ縦長の帯として一緒に移動する。
     for (let c = 0; c < columns.length; c++) {
-      const { cells } = columns[c];
-      cells.forEach((cell, r) => {
+      const { reel } = columns[c];
+      await moveWholeLane(reel, finalGrid[c], currentGrid[c]);
+      await wait(110);
+    }
+
+    // 表示を通常の5マス構造へ戻す。ここでは抽選しない。
+    columns.forEach(({ reel, cells }, c) => {
+      reel.replaceChildren();
+      cells.forEach((oldCell, r) => {
         const file = finalGrid[c][r];
-        if (!file) return;
-        const img = imageFor(file);
-        img.style.position = 'absolute';
-        img.style.left = '9%';
-        img.style.top = '9%';
-        img.style.width = '82%';
-        img.style.height = '82%';
-        img.style.objectFit = 'contain';
-        img.style.transform = 'translateY(115%)';
-        img.style.transition = 'transform 320ms cubic-bezier(.16,.82,.2,1)';
-        img.style.willChange = 'transform';
-        cell.appendChild(img);
-        requestAnimationFrame(() => {
-          requestAnimationFrame(() => { img.style.transform = 'translateY(0)'; });
-        });
-        cell.dataset.symbol = file;
-      });
-      await wait(150);
-    }
-
-    await wait(360);
-
-    // 古い画像だけを取り除く。表示中の確定出目はそのまま保持する。
-    columns.forEach(({ cells }) => {
-      cells.forEach(cell => {
-        const images = Array.from(cell.querySelectorAll('img'));
-        images.slice(0, -1).forEach(img => img.remove());
-        const current = images[images.length - 1];
-        if (current) {
-          current.style.position = '';
-          current.style.left = '';
-          current.style.top = '';
-          current.style.width = '';
-          current.style.height = '';
-          current.style.objectFit = '';
-          current.style.transform = '';
-          current.style.transition = '';
-          current.style.willChange = '';
-        }
+        const cell = makeMotionCell(file);
+        reel.appendChild(cell);
+        oldCell.dataset.symbol = file || '';
       });
     });
 

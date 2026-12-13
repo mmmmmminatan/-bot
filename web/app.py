@@ -1154,8 +1154,9 @@ def api_plinko_play():
         return jsonify({"error": "invalid_request", "message": "BETまたはポケットが範囲外です。"}), 400
 
     # Keep this table identical to the multipliers rendered by plinko.html.
-    multipliers = [16, 9, 4, 2, 1.5, 1.2, 1, 0.75, 0.5,
-                   0.75, 1, 1.2, 1.5, 2, 4, 9, 16]
+    multipliers = [16.8626, 9.4852, 4.2157, 2.1078, 1.5809, 1.2647, 1.0539,
+                   0.7904, 0.5270, 0.7904, 1.0539, 1.2647, 1.5809, 2.1078,
+                   4.2157, 9.4852, 16.8626]
     multiplier = multipliers[pocket]
     payout = int(bet * multiplier + 0.5)
     user_id = str(user.get("id") or "")

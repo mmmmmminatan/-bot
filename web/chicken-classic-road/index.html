@@ -1858,6 +1858,8 @@
           started = await classicRoadPost('/api/classic-road/start', {bet: bet, difficulty: state.difficulty.toLowerCase()});
           state.balance = Number(started.balance || 0);
           state.serverRoundActive = true;
+          state.progressSync = Promise.resolve();
+          state.progressError = null;
         } catch (error) {
           setToast(error.message || 'BETに失敗しました');
           state.serverBusy = false;
@@ -1951,10 +1953,10 @@
           // Never block player movement on network latency. Persist steps in order
           // in the background; settlement waits for this queue to finish.
           state.progressSync = state.progressSync.then(function () {
+            if (state.progressError) throw state.progressError;
             return classicRoadPost('/api/classic-road/step', {coins: nextCoins});
           }).then(function (progress) {
             state.mult = Number(progress.multiplier || state.mult);
-            state.progressError = null;
           }).catch(function (error) {
             state.progressError = error;
             setToast(error.message || '進行の同期に失敗しました');

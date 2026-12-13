@@ -12,6 +12,7 @@ body{position:relative;isolation:isolate;background:#08080b}
 body::before{content:"";position:fixed;inset:-18px;z-index:-2;background-image:url('/royal-jewel-blast/materials/portrait.png');background-size:cover;background-position:center;background-repeat:no-repeat;filter:blur(11px) saturate(1.08);transform:scale(1.035)}
 body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradient(to bottom,#08080b 0 36px,rgba(255,225,245,.10) 36px 100%);pointer-events:none}
 .stage{position:relative;z-index:0;width:100%;height:100dvh;display:grid;place-items:center;padding:clamp(10px,3vw,34px)}
+.game-logo{position:fixed;z-index:4;left:50%;top:5dvh;transform:translateX(-50%);display:block;width:min(88vw,560px);height:20dvh;object-fit:contain;object-position:center;pointer-events:none;filter:drop-shadow(0 3px 8px rgba(170,30,120,.22))}
 .machine{position:relative;width:min(96vw,calc(82dvh * 1.2));aspect-ratio:6/5;max-height:82dvh;display:grid;place-items:center}
 .reels{position:absolute;left:50%;top:50%;width:94.4%;height:91%;aspect-ratio:auto;transform:translate(-50%,-50%);display:flex;flex-direction:row;overflow:hidden;background:rgba(255,255,255,.27);backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px);border:0;box-shadow:inset 0 0 12px rgba(255,255,255,.18),0 0 10px rgba(255,185,225,.16)}
 .reel{position:relative;flex:1 1 0;min-width:0;min-height:0;overflow:hidden;border-right:1px solid rgba(255,125,220,.52);isolation:isolate;contain:paint}
@@ -35,6 +36,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
 </head>
 <body>
 <main class="stage">
+  <img class="game-logo" src="/Royal%20Jewel%20Blast/50C69E6F-CE64-414D-8661-2746891D8D4D.png" alt="ROYAL JEWEL BLAST ×500">
   <section class="machine" id="machine" aria-label="Royal Jewel Blast 5 rows by 6 columns">
     <div class="reels" id="reels"></div>
     <img class="frame" src="/royal-jewel-blast/materials/frame.png" alt="">

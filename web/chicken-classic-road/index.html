@@ -1958,7 +1958,7 @@
         syncHUD();
         let settled;
         try {
-          settled = await classicRoadPost('/api/classic-road/cashout', {});
+          settled = await classicRoadPost('/api/classic-road/cashout', {coins: state.coins});
         } catch (error) {
           state.serverBusy = false;
           syncHUD();

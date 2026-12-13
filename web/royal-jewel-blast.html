@@ -136,17 +136,18 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
     const enterDuration = 420;
 
     // 出目だけを現在の位置から下へ退場させる。レーン背景・枠は固定。
+    const cellStagger = 72;
     columns.forEach(({ cells }, c) => {
-      setTimeout(() => {
-        cells.forEach(cell => {
+      cells.forEach((cell, row) => {
+        setTimeout(() => {
           const img = cell.querySelector('img');
           if (!img) return;
           img.style.transition = `transform ${exitDuration}ms cubic-bezier(.55,0,.9,.45)`;
           img.style.transform = 'translate3d(0,120%,0)';
-        });
-      }, c * stagger);
+        }, c * stagger + row * cellStagger);
+      });
     });
-    await wait(exitDuration + (columns.length - 1) * stagger + 30);
+    await wait(exitDuration + (columns.length - 1) * stagger + 4 * cellStagger + 30);
 
     // 全ての出目が下へ抜けてから、新しい出目を各セルの上側に配置。
     columns.forEach(({ cells }, c) => {

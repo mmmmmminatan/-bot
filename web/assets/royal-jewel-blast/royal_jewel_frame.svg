@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1200">
+<defs><linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#75401f"/><stop offset=".22" stop-color="#e4b56b"/><stop offset=".5" stop-color="#8a4d29"/><stop offset=".78" stop-color="#f3cf8b"/><stop offset="1" stop-color="#6d351d"/></linearGradient><linearGradient id="edge" x2="0" y2="1"><stop stop-color="#f9d79c"/><stop offset=".45" stop-color="#9b5a34"/><stop offset="1" stop-color="#f0c77f"/></linearGradient></defs>
+<rect x="16" y="16" width="1168" height="1168" rx="32" fill="none" stroke="url(#gold)" stroke-width="18"/>
+<rect x="34" y="34" width="1132" height="1132" rx="23" fill="none" stroke="url(#edge)" stroke-width="5"/>
+<path d="M200 38V1162M400 38V1162M600 38V1162M800 38V1162M1000 38V1162" stroke="#9a5a39" stroke-opacity=".88" stroke-width="4"/>
+<path d="M200 38V1162M400 38V1162M600 38V1162M800 38V1162M1000 38V1162" stroke="#f8d8a2" stroke-opacity=".55" stroke-width="1.5"/>
+<path d="M16 130L16 48Q16 16 48 16H160M1040 16H1152Q1184 16 1184 48V130M16 1070V1152Q16 1184 48 1184H160M1040 1184H1152Q1184 1184 1184 1152V1070" fill="none" stroke="#f2cf91" stroke-width="8"/>
+</svg>

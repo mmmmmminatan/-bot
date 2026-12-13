@@ -9991,8 +9991,8 @@ def api_crash_cashout():
 @app.get("/chicken")
 @app.get("/chicken.html")
 def chicken_page():
-    # Serve the user's newly added standalone Chicken Road 2.0 file.
-    response = send_from_directory(str(WEB_DIR / "new-chicken"), "index.html", max_age=0)
+    # Keep the original MR Chicken Road game UI and gameplay.
+    response = send_from_directory(str(WEB_DIR / "chicken-classic-road"), "index.html", max_age=0)
     response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
     return response
 

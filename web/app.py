@@ -422,7 +422,11 @@ def game_icon_file(filename):
     # CHICKEN ROAD artwork is stored in the web root; expose it through the icon route.
     if filename == "chicken_road.png":
         return send_from_directory(BASE_DIR, "4F0100EA-1040-4D0F-836D-BF9BA47AECB9.png")
-    # Serve the checked-in Chicken Classic Road icon from its actual game-icon directory.
+    # Chicken Classic Road uses its original standalone PNG in web/, not the ZIP route.
+    if filename == "chicken_classic_road.png":
+        return send_from_directory(BASE_DIR, "CCBD4B37-1B30-4507-B8BB-A179B801A8C4.png",
+                                  mimetype="image/png", max_age=3600)
+
     direct_icon_dir = os.path.join(BASE_DIR, "game-icon")
     direct_icon_path = os.path.join(direct_icon_dir, os.path.basename(filename))
     if os.path.isfile(direct_icon_path):

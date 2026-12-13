@@ -9808,6 +9808,44 @@ def excavation_write_balance(cursor, user_id, currency, balance):
             WHERE data_key=%s
         """, (user_id, int(balance), BALANCE_DATA_KEY))
 
+
+@app.post("/api/royal-jewel-blast/spin")
+def api_royal_jewel_blast_spin():
+    user = session.get("user")
+    if not user:
+        return jsonify({"ok": False, "error": "login_required"}), 401
+    token = session.get("web_csrf_token")
+    if not token or request.headers.get("X-CSRF-Token") != token:
+        return jsonify({"ok": False, "error": "csrf_failed"}), 403
+    request_origin = request.headers.get("Origin", "").rstrip("/")
+    expected_origin = request.host_url.rstrip("/")
+    if request_origin and request_origin != expected_origin:
+        return jsonify({"ok": False, "error": "csrf_failed"}), 403
+    bet = 250
+    user_id = str(user["id"])
+    try:
+        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (user_id,))
+                balance = excavation_read_balance(cursor, user_id, "OWO", lock=True)
+                if balance < bet:
+                    connection.rollback()
+                    return jsonify({"ok": False, "error": "insufficient_balance",
+                                    "balance": balance}), 400
+                new_balance = balance - bet
+                excavation_write_balance(cursor, user_id, "OWO", new_balance)
+                verified_balance = excavation_read_balance(cursor, user_id, "OWO", lock=True)
+                if verified_balance != new_balance:
+                    connection.rollback()
+                    app.logger.error("Royal Jewel Blast debit mismatch user=%s", user_id)
+                    return jsonify({"ok": False, "error": "debit_failed"}), 503
+            connection.commit()
+        return jsonify({"ok": True, "bet": bet, "currency": "OWO",
+                        "balance": verified_balance})
+    except Exception:
+        app.logger.exception("Royal Jewel Blast spin debit failed")
+        return jsonify({"ok": False, "error": "spin_debit_failed"}), 503
+
 def record_web_game_activity(cursor, user, game, currency, bet, win_amount, net_result):
     # WIN FEEDはOWOかつ純増1以上の結果だけを保存する。
     if str(currency or "").upper() != "OWO" or int(net_result or 0) <= 0:

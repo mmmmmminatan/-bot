@@ -2616,6 +2616,12 @@ def chicken_multiplier(difficulty, steps):
         return 1.0
     return config["multipliers"][min(int(steps), len(config["multipliers"])) - 1]
 
+@app.get("/chicken-classic-road")
+@app.get("/chicken-classic-road/")
+def chicken_classic_road_page():
+    return send_from_directory(os.path.join(BASE_DIR, "new-chicken"), "index.html")
+
+
 @app.get("/api/chicken/state")
 def api_chicken_state():
     user_id=th_require_user()

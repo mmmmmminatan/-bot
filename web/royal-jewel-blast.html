@@ -160,7 +160,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
       cell.style.cssText = 'position:relative;display:grid;place-items:center;min-width:0;min-height:0;';
       bomb.className = 'free-game-bomb';
       bomb.dataset.pinnedBomb = key;
-      bomb.style.cssText = 'display:block;width:132%;height:132%;max-width:none;max-height:none;object-fit:contain;z-index:1;pointer-events:none;';
+      bomb.style.cssText = 'display:block;width:132%;height:132%;max-width:none;max-height:none;object-fit:contain;transform:translateY(-10%);z-index:1;pointer-events:none;';
       cell.style.gridColumn = String(col + 1);
       cell.style.gridRow = String(row + 1);
       cell.appendChild(bomb);

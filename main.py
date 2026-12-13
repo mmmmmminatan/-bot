@@ -9766,6 +9766,7 @@ def web_game_icon_asset(filename):
         "excavation_slot.png": "C5D84440-49D3-4861-A743-9166606FF679.png",
         "coin_flip.png": "CE9C9A5B-1703-4F07-A1C9-38B8568534BB.png",
         "chicken_road.png": "4F0100EA-1040-4D0F-836D-BF9BA47AECB9.png",
+        "chicken_classic_road.png": "CCBD4B37-1B30-4507-B8BB-A179B801A8C4.png",
         "crash.png": "36B129DE-89C4-40B7-A23E-49A913450940.png",
     }
     if filename in root_assets:

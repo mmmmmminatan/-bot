@@ -151,7 +151,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
       if (!bomb) continue;
       bomb.className = 'free-game-bomb';
       bomb.dataset.pinnedBomb = key;
-      bomb.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:contain;z-index:5;pointer-events:none;';
+      bomb.style.cssText = 'position:absolute;left:50%;top:50%;width:132%;height:132%;max-width:none;max-height:none;object-fit:contain;transform:translate(-50%,-50%);z-index:8;pointer-events:none;';
       slot.style.position = 'relative';
       slot.querySelectorAll('[data-pinned-bomb]').forEach(node => node.remove());
       slot.appendChild(bomb);
@@ -256,7 +256,8 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
       for (let row = 0; row < rows; row++) {
         const symbol = grid[col][row];
         const family = colorFamily[symbol];
-        if (!symbol || !family || seen.has(key(col, row))) continue;
+        // 爆弾が置かれたマスは下の宝石を含めてマッチ判定から除外。
+        if (!symbol || !family || pinnedBombs.has(key(col, row)) || seen.has(key(col, row))) continue;
         const stack = [[col, row]];
         const group = [];
         seen.add(key(col, row));

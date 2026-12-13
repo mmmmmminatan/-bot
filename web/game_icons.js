@@ -1,7 +1,7 @@
 /* MBOT WEB game icon registry — refreshed nine-game artwork. */
 (() => {
   "use strict";
-  const version = "20261213-chicken-icons-v6";
+  const version = "20261213-chicken-classic-icon-fix-v1";
   const icons = Object.freeze({
     highlow: "/game-icon/highlow.png?v=" + version,
     excavation: "/game-icon/excavation_slot.png?v=" + version,

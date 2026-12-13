@@ -23,8 +23,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:rgba(255,225
 .cell{position:relative}
 .symbol-track{position:absolute;inset:0;display:flex;flex-direction:column;transform:translateY(-600%);transition:transform .82s cubic-bezier(.16,.82,.2,1);will-change:transform}
 .symbol-track img{display:block;flex:0 0 100%;width:82%;height:82%;margin:0 auto;object-fit:contain;filter:drop-shadow(0 2px 4px rgba(92,20,90,.18));user-select:none;-webkit-user-drag:none;pointer-events:none}
-.machine.spinning .symbol-track img{animation:gem-shimmer .16s linear infinite alternate}
-@keyframes gem-shimmer{from{filter:drop-shadow(0 2px 4px rgba(92,20,90,.18)) brightness(1)}to{filter:drop-shadow(0 2px 4px rgba(92,20,90,.18)) brightness(1.18)}}
+/* 出目の点滅演出は使用しない */
 .spin-wrap{position:fixed;z-index:5;left:50%;bottom:calc(9vh + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(240px,56vw);display:flex;justify-content:center}
 .spin-button{width:100%;min-height:54px;border:1px solid rgba(255,255,255,.9);border-radius:16px;background:linear-gradient(180deg,#ffdcf6 0%,#f28ad5 55%,#d94db2 100%);color:#fff;font-weight:900;font-size:19px;letter-spacing:.08em;text-shadow:0 1px 3px rgba(110,25,90,.5);box-shadow:0 5px 0 #a72c83,0 8px 18px rgba(120,20,100,.24),inset 0 1px 2px rgba(255,255,255,.9);cursor:pointer;-webkit-tap-highlight-color:transparent}
 .spin-button:active{transform:translateY(3px);box-shadow:0 2px 0 #a72c83,0 5px 12px rgba(120,20,100,.2)}
@@ -121,49 +120,80 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:rgba(255,225
     if (button.disabled || !columns.length) return;
     button.disabled = true;
 
-    // 結果は回転開始時に一度だけ確定し、停止処理では再抽選しない。
+    // 6レーン×5段の最終結果を開始時に一度だけ確定する。
     const finalGrid = columns.map(() => Array.from({ length: 5 }, () => choose()));
 
     machine.classList.add('spinning');
-    const tracks = columns.map(({ cells }, columnIndex) => cells.map((cell, rowIndex) => {
-      const target = finalGrid[columnIndex][rowIndex];
-      if (!target) return null;
 
-      const previous = cell.dataset.symbol || target;
-      const track = document.createElement('div');
-      track.className = 'symbol-track';
-
-      // 上から「確定出目 → 通過する出目 → 現在の出目」。
-      // -600% から 0 へ移動させ、画像だけを下方向へ流す。
-      track.appendChild(imageFor(target));
-      for (let i = 0; i < 5; i++) track.appendChild(imageFor(choose() || previous));
-      track.appendChild(imageFor(previous));
-
-      cell.replaceChildren(track);
-      return track;
+    // 第1段階：現在の出目だけを、1レーン目から順番に下へ流す。
+    // レーンの背景・枠・セルは変更せず、画像だけを動かす。
+    const outgoing = columns.map(({ cells }) => cells.map(cell => cell.querySelector('img')));
+    outgoing.forEach(images => images.forEach(img => {
+      if (!img) return;
+      img.style.position = 'absolute';
+      img.style.left = '9%';
+      img.style.top = '9%';
+      img.style.width = '82%';
+      img.style.height = '82%';
+      img.style.objectFit = 'contain';
+      img.style.transition = 'transform 280ms cubic-bezier(.2,.7,.25,1)';
+      img.style.willChange = 'transform';
     }));
 
-    // レーンの枠・背景・マス目は固定したまま、出目の画像だけを順番に動かす。
-    await wait(50);
-    for (let c = 0; c < tracks.length; c++) {
-      requestAnimationFrame(() => {
-        tracks[c].forEach(track => {
-          if (track) track.style.transform = 'translateY(0)';
-        });
+    await wait(40);
+    for (let c = 0; c < columns.length; c++) {
+      outgoing[c].forEach(img => {
+        if (img) img.style.transform = 'translateY(115%)';
       });
-      await wait(135);
+      await wait(150);
     }
+    await wait(180);
 
-    await wait(850);
-
-    // 表示を、開始時に確定した同じ出目の単独画像へ整理する。
-    // ここでは choose() を呼ばず、結果を変更しない。
-    columns.forEach(({ cells }, c) => {
+    // 第2段階：確定済みの出目を、1レーン目から下側より順番に表示する。
+    // 画像は事前ロード済みの素材だけを使い、空白フレームを作らない。
+    for (let c = 0; c < columns.length; c++) {
+      const { cells } = columns[c];
       cells.forEach((cell, r) => {
         const file = finalGrid[c][r];
         if (!file) return;
-        cell.replaceChildren(imageFor(file));
+        const img = imageFor(file);
+        img.style.position = 'absolute';
+        img.style.left = '9%';
+        img.style.top = '9%';
+        img.style.width = '82%';
+        img.style.height = '82%';
+        img.style.objectFit = 'contain';
+        img.style.transform = 'translateY(115%)';
+        img.style.transition = 'transform 320ms cubic-bezier(.16,.82,.2,1)';
+        img.style.willChange = 'transform';
+        cell.appendChild(img);
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => { img.style.transform = 'translateY(0)'; });
+        });
         cell.dataset.symbol = file;
+      });
+      await wait(150);
+    }
+
+    await wait(360);
+
+    // 古い画像だけを取り除く。表示中の確定出目はそのまま保持する。
+    columns.forEach(({ cells }) => {
+      cells.forEach(cell => {
+        const images = Array.from(cell.querySelectorAll('img'));
+        images.slice(0, -1).forEach(img => img.remove());
+        const current = images[images.length - 1];
+        if (current) {
+          current.style.position = '';
+          current.style.left = '';
+          current.style.top = '';
+          current.style.width = '';
+          current.style.height = '';
+          current.style.objectFit = '';
+          current.style.transform = '';
+          current.style.transition = '';
+          current.style.willChange = '';
+        }
       });
     });
 

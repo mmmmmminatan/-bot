@@ -2615,7 +2615,7 @@ def chicken_multiplier(difficulty, steps):
 @app.get("/chicken-classic-road")
 @app.get("/chicken-classic-road/")
 def chicken_classic_road_page():
-    return send_from_directory(os.path.join(BASE_DIR, "new-chicken"), "index.html")
+    return send_from_directory(os.path.join(BASE_DIR, "chicken-classic-road"), "index.html")
 
 
 @app.get("/api/chicken/state")

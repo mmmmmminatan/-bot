@@ -171,28 +171,47 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
   }
 
   function renderPinnedBombs() {
-    let layer = document.getElementById('pinnedBombLayer');
-    if (!layer) {
-      layer = document.createElement('div');
-      layer.id = 'pinnedBombLayer';
-      layer.style.cssText = 'position:absolute;inset:0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));grid-template-rows:repeat(5,minmax(0,1fr));z-index:9;pointer-events:none;overflow:visible;';
-      reelsEl.appendChild(layer);
+    // 爆弾レイヤーはリールごとに設置し、各レーンの表示領域と同じ座標系で固定する。
+    const activeKeys = new Set(pinnedBombs.keys());
+    for (let col = 0; col < 6; col++) {
+      const reel = columns[col]?.reel;
+      if (!reel) continue;
+      let layer = reel.querySelector('.pinned-bomb-layer');
+      if (!layer) {
+        layer = document.createElement('div');
+        layer.className = 'pinned-bomb-layer';
+        layer.style.cssText = 'position:absolute;inset:0;display:grid;grid-template-rows:repeat(5,minmax(0,1fr));grid-template-columns:minmax(0,1fr);z-index:12;pointer-events:none;overflow:visible;';
+        reel.appendChild(layer);
+      }
+      const existing = new Map([...layer.children].map(cell => [cell.dataset.bombKey, cell]));
+      for (let row = 0; row < 5; row++) {
+        const key = `${col},${row}`;
+        const symbol = pinnedBombs.get(key);
+        let cell = existing.get(key);
+        if (!symbol) {
+          if (cell) cell.remove();
+          continue;
+        }
+        if (!cell) {
+          cell = document.createElement('div');
+          cell.dataset.bombKey = key;
+          cell.style.cssText = 'position:relative;display:grid;place-items:center;min-width:0;min-height:0;overflow:visible;background:rgba(211,139,190,.96);';
+          layer.appendChild(cell);
+        }
+        if (cell.dataset.bombSymbol !== symbol) {
+          const bomb = imageFor(symbol);
+          if (!bomb) continue;
+          bomb.className = 'free-game-bomb';
+          bomb.dataset.pinnedBomb = key;
+          bomb.style.cssText = 'display:block;width:132%;height:132%;max-width:none;max-height:none;object-fit:contain;transform:translateY(-4%);z-index:1;pointer-events:none;';
+          cell.replaceChildren(bomb);
+          cell.dataset.bombSymbol = symbol;
+        }
+        cell.style.gridRow = String(row + 1);
+      }
     }
-    layer.replaceChildren();
-    for (const [key, symbol] of pinnedBombs) {
-      const [col, row] = key.split(',').map(Number);
-      const bomb = imageFor(symbol);
-      if (!bomb) continue;
-      const cell = document.createElement('div');
-      cell.style.cssText = 'position:relative;display:grid;place-items:center;min-width:0;min-height:0;';
-      bomb.className = 'free-game-bomb';
-      bomb.dataset.pinnedBomb = key;
-      bomb.style.cssText = 'display:block;width:132%;height:132%;max-width:none;max-height:none;object-fit:contain;transform:translateY(-10%);z-index:1;pointer-events:none;';
-      cell.style.gridColumn = String(col + 1);
-      cell.style.gridRow = String(row + 1);
-      cell.appendChild(bomb);
-      layer.appendChild(cell);
-    }
+    // 古い全盤面レイヤーが残っている場合は削除する。
+    document.getElementById('pinnedBombLayer')?.remove();
   }
 
   function addFreeGameBomb() {
@@ -228,7 +247,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
 
   function clearFreeGameBombs() {
     pinnedBombs.clear();
-    document.querySelectorAll('[data-pinned-bomb]').forEach(node => node.remove());
+    document.querySelectorAll('.pinned-bomb-layer,[data-pinned-bomb],#pinnedBombLayer').forEach(node => node.remove());
   }
 
   function setCell(cell, file) {

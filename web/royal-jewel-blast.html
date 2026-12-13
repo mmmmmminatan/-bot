@@ -131,36 +131,55 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
     button.disabled = true;
 
     const finalGrid = columns.map(() => Array.from({ length: 5 }, choose));
+    const stagger = 85;
+    const exitDuration = 360;
+    const enterDuration = 420;
 
-    // 既存レーンを左から順番に下へ退場させる。
-    for (let c = 0; c < columns.length; c++) {
-      const reel = columns[c].reel;
-      reel.style.transition = 'transform 360ms cubic-bezier(.55,0,.9,.45)';
-      reel.style.transform = 'translate3d(0,110%,0)';
-      if (c < columns.length - 1) await wait(85);
-    }
-    await waitForTransform(columns[5].reel, 450);
+    // 出目だけを現在の位置から下へ退場させる。レーン背景・枠は固定。
+    columns.forEach(({ cells }, c) => {
+      setTimeout(() => {
+        cells.forEach(cell => {
+          const img = cell.querySelector('img');
+          if (!img) return;
+          img.style.transition = `transform ${exitDuration}ms cubic-bezier(.55,0,.9,.45)`;
+          img.style.transform = 'translate3d(0,120%,0)';
+        });
+      }, c * stagger);
+    });
+    await wait(exitDuration + (columns.length - 1) * stagger + 30);
 
-    // 全レーンが消えた後にだけ絵柄を交換し、各レーンの左外へ配置する。
-    columns.forEach(({ reel, cells }, c) => {
-      cells.forEach((cell, row) => setCell(cell, finalGrid[c][row]));
-      reel.style.transition = 'none';
-      reel.style.transform = 'translate3d(-110%,0,0)';
+    // 全ての出目が下へ抜けてから、新しい出目を各セルの上側に配置。
+    columns.forEach(({ cells }, c) => {
+      cells.forEach((cell, row) => {
+        setCell(cell, finalGrid[c][row]);
+        const img = cell.querySelector('img');
+        if (!img) return;
+        img.style.transition = 'none';
+        img.style.transform = 'translate3d(0,-120%,0)';
+      });
     });
 
-    // 位置の更新を確定してから、左端のレーンから順番に入場させる。
+    // 背景を動かさず、出目だけを上から定位置へ降ろす。
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-    for (let c = 0; c < columns.length; c++) {
-      const reel = columns[c].reel;
-      reel.style.transition = 'transform 420ms cubic-bezier(.16,.82,.2,1)';
-      reel.style.transform = 'translate3d(0,0,0)';
-      if (c < columns.length - 1) await wait(85);
-    }
-    await waitForTransform(columns[5].reel, 520);
+    columns.forEach(({ cells }, c) => {
+      setTimeout(() => {
+        cells.forEach(cell => {
+          const img = cell.querySelector('img');
+          if (!img) return;
+          img.style.transition = `transform ${enterDuration}ms cubic-bezier(.16,.82,.2,1)`;
+          img.style.transform = 'translate3d(0,0,0)';
+        });
+      }, c * stagger);
+    });
+    await wait(enterDuration + (columns.length - 1) * stagger + 40);
 
-    columns.forEach(({ reel }) => {
-      reel.style.transition = '';
-      reel.style.transform = '';
+    columns.forEach(({ cells }) => {
+      cells.forEach(cell => {
+        const img = cell.querySelector('img');
+        if (!img) return;
+        img.style.transition = '';
+        img.style.transform = '';
+      });
     });
     button.disabled = false;
   }

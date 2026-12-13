@@ -144,18 +144,27 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
   }
 
   function renderPinnedBombs() {
+    let layer = document.getElementById('pinnedBombLayer');
+    if (!layer) {
+      layer = document.createElement('div');
+      layer.id = 'pinnedBombLayer';
+      layer.style.cssText = 'position:absolute;inset:0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));grid-template-rows:repeat(5,minmax(0,1fr));z-index:9;pointer-events:none;overflow:visible;';
+      reelsEl.appendChild(layer);
+    }
+    layer.replaceChildren();
     for (const [key, symbol] of pinnedBombs) {
       const [col, row] = key.split(',').map(Number);
-      const slot = columns[col]?.slots[row + 5];
-      if (!slot) continue;
       const bomb = imageFor(symbol);
       if (!bomb) continue;
+      const cell = document.createElement('div');
+      cell.style.cssText = 'position:relative;display:grid;place-items:center;min-width:0;min-height:0;';
       bomb.className = 'free-game-bomb';
       bomb.dataset.pinnedBomb = key;
-      bomb.style.cssText = 'position:absolute;left:50%;top:50%;width:132%;height:132%;max-width:none;max-height:none;object-fit:contain;transform:translate(-50%,-50%);z-index:8;pointer-events:none;';
-      slot.style.position = 'relative';
-      slot.querySelectorAll('[data-pinned-bomb]').forEach(node => node.remove());
-      slot.appendChild(bomb);
+      bomb.style.cssText = 'display:block;width:132%;height:132%;max-width:none;max-height:none;object-fit:contain;z-index:1;pointer-events:none;';
+      cell.style.gridColumn = String(col + 1);
+      cell.style.gridRow = String(row + 1);
+      cell.appendChild(bomb);
+      layer.appendChild(cell);
     }
   }
 

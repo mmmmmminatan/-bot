@@ -58,7 +58,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
     '16_green_hex_gem.png','17_pink_diamond_gem.png','18_purple_teardrop_gem.png',
     '09_crown.png','01_scatter_lollipop.png'
   ];
-  const bombSymbols = ['02_bomb_2x.png','03_bomb_5x.png','04_bomb_10x.png','05_bomb_25x.png','06_bomb_50x.png'];
+  const bombSymbols = ['02_bomb_2x.png','03_bomb_5x.png','04_bomb_10x.png','05_bomb_25x.png','06_bomb_50x.png','07_bomb_100x.png'];
   const reelsEl = document.getElementById('reels');
   const machine = document.getElementById('machine');
   const button = document.getElementById('spinButton');
@@ -455,17 +455,16 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
     });
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 
-    // ロリポップの出現数でフリーゲームを付与（3個=10回、4個=12回、5個以上=15回）。
-    const lollipopCount = finalGrid.flat().filter(symbol => symbol === SCATTER_SYMBOL).length;
+    // 上下左右につながった同一絵柄が4個以上なら消し、上から補充。
+    // 補充で上から落ちてきたロリポップも含め、連鎖終了後の盤面で判定する。
+    const result = await resolveMatches(finalGrid);
+    const lollipopCount = result.grid.flat().filter(symbol => symbol === SCATTER_SYMBOL).length;
     const awardedFreeSpins = lollipopCount >= 5 ? 15 : lollipopCount === 4 ? 12 : lollipopCount === 3 ? 10 : 0;
     if (awardedFreeSpins) {
       freeSpins += awardedFreeSpins;
       button.textContent = `YOU WON ${awardedFreeSpins} FREE GAMES!`;
       await wait(1200);
     }
-
-    // 上下左右につながった同一絵柄が4個以上なら消し、0.75秒待ってから上から補充。
-    const result = await resolveMatches(finalGrid);
     if (freeSpins > 0) {
       addFreeGameBomb();
       renderPinnedBombs();

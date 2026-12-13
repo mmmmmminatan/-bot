@@ -422,6 +422,12 @@ def game_icon_file(filename):
     # CHICKEN ROAD artwork is stored in the web root; expose it through the icon route.
     if filename == "chicken_road.png":
         return send_from_directory(BASE_DIR, "4F0100EA-1040-4D0F-836D-BF9BA47AECB9.png")
+    # Serve the checked-in Chicken Classic Road icon from its actual game-icon directory.
+    direct_icon_dir = os.path.join(BASE_DIR, "game-icon")
+    direct_icon_path = os.path.join(direct_icon_dir, os.path.basename(filename))
+    if os.path.isfile(direct_icon_path):
+        return send_from_directory(direct_icon_dir, os.path.basename(filename))
+
     # First serve an extracted icon when present.
     icon_dir = os.path.join(BASE_DIR, "assets", "game-icons")
     icon_path = os.path.join(icon_dir, os.path.basename(filename))

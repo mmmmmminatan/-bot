@@ -22,7 +22,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:rgba(255,225
 .reel-motion{width:100%;overflow:hidden;contain:layout paint}
 .reel.is-moving > .cell img{visibility:hidden}
 .reel:last-child{border-right:0}
-.cell{display:grid;place-items:center;width:100%;height:100%;min-width:0;min-height:0;overflow:hidden;background:rgba(255,255,255,.18);border-bottom:1px solid rgba(255,255,255,.68);transform:translateY(0);opacity:1}
+.cell{display:grid;place-items:center;width:100%;height:100%;min-width:0;min-height:0;overflow:hidden;background:rgba(255,255,255,.18);border-bottom:1px solid rgba(255,255,255,.68);transform:translateY(0)}
 .cell:last-child{border-bottom:0}
 .cell img{display:block;width:82%;height:82%;object-fit:contain;filter:drop-shadow(0 2px 4px rgba(92,20,90,.18));user-select:none;-webkit-user-drag:none;pointer-events:none}
 .frame{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;pointer-events:none;z-index:3}
@@ -60,41 +60,51 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:rgba(255,225
   const machine = document.getElementById('machine');
   const button = document.getElementById('spinButton');
   const columns = [];
+  const imageCache = new Map();
   const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
-  const loaded = new Map();
 
   const preload = Promise.all(symbols.map(file => new Promise(resolve => {
-    const image = new Image();
-    image.onload = () => { loaded.set(file, true); resolve(); };
-    image.onerror = () => {
+    const img = new Image();
+    img.onload = () => { imageCache.set(file, img); resolve(); };
+    img.onerror = () => {
       const fallback = new Image();
-      fallback.onload = () => { loaded.set(file, true); resolve(); };
-      fallback.onerror = () => {
-        loaded.set(file, false);
-        console.error('Symbol image unavailable:', file);
-        resolve();
-      };
+      fallback.onload = () => { imageCache.set(file, fallback); resolve(); };
+      fallback.onerror = () => { console.error('Symbol image unavailable:', file); resolve(); };
       fallback.src = fallbackRoot + encodeURIComponent(file);
     };
-    image.src = root + encodeURIComponent(file);
+    img.src = root + encodeURIComponent(file);
   })));
 
-  const availableSymbols = () => symbols.filter(file => loaded.get(file));
-  const choose = () => {
-    const available = availableSymbols();
+  function choose() {
+    const available = [...imageCache.keys()];
     return available.length ? available[Math.floor(Math.random() * available.length)] : null;
-  };
+  }
 
   function imageFor(file) {
-    const image = document.createElement('img');
-    image.alt = '';
-    image.draggable = false;
-    image.onerror = () => {
-      image.onerror = null;
-      image.src = fallbackRoot + encodeURIComponent(file);
-    };
-    image.src = root + encodeURIComponent(file);
-    return image;
+    const source = imageCache.get(file);
+    return source ? source.cloneNode(false) : null;
+  }
+
+  function setCell(cell, file) {
+    const img = file ? imageFor(file) : null;
+    cell.replaceChildren();
+    if (img) cell.appendChild(img);
+    cell.dataset.symbol = file || '';
+  }
+
+  function waitForTransform(element, fallbackMs) {
+    return new Promise(resolve => {
+      let done = false;
+      const finish = event => {
+        if (event && (event.target !== element || event.propertyName !== 'transform')) return;
+        if (done) return;
+        done = true;
+        element.removeEventListener('transitionend', finish);
+        resolve();
+      };
+      element.addEventListener('transitionend', finish);
+      setTimeout(() => finish(), fallbackMs);
+    });
   }
 
   async function initialize() {
@@ -103,14 +113,10 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:rgba(255,225
       const reel = document.createElement('div');
       reel.className = 'reel';
       const cells = [];
-      for (let r = 0; r < 5; r++) {
+      for (let row = 0; row < 5; row++) {
         const cell = document.createElement('div');
         cell.className = 'cell';
-        const file = choose();
-        if (file) {
-          cell.appendChild(imageFor(file));
-          cell.dataset.symbol = file;
-        }
+        setCell(cell, choose());
         reel.appendChild(cell);
         cells.push(cell);
       }
@@ -120,96 +126,46 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:rgba(255,225
     button.disabled = false;
   }
 
-  button.disabled = true;
-
-  function makeMotionTrack(upperFiles, lowerFiles) {
-    const track = document.createElement('div');
-    track.className = 'reel-motion';
-    [...upperFiles, ...lowerFiles].forEach(file => {
-      const slot = document.createElement('div');
-      slot.className = 'motion-slot';
-      if (file) slot.appendChild(imageFor(file));
-      track.appendChild(slot);
-    });
-    return track;
-  }
-
-  function waitTransition(element, fallbackMs) {
-    return new Promise(resolve => {
-      let finished = false;
-      const done = () => { if (!finished) { finished = true; element.removeEventListener('transitionend', done); resolve(); } };
-      element.addEventListener('transitionend', done, { once:true });
-      setTimeout(done, fallbackMs);
-    });
-  }
-
   async function spin() {
-    if (button.disabled || !columns.length) return;
+    if (button.disabled || columns.length !== 6) return;
     button.disabled = true;
-    const finalGrid = columns.map(() => Array.from({ length: 5 }, () => choose()));
-    machine.classList.add('spinning');
 
-    // 現在の全レーンを左から順に下へ退場。最後のレーンが消えるまで出目は変更しない。
+    const finalGrid = columns.map(() => Array.from({ length: 5 }, choose));
+
+    // 既存レーンを左から順番に下へ退場させる。
     for (let c = 0; c < columns.length; c++) {
       const reel = columns[c].reel;
       reel.style.transition = 'transform 360ms cubic-bezier(.55,0,.9,.45)';
       reel.style.transform = 'translate3d(0,110%,0)';
       if (c < columns.length - 1) await wait(85);
     }
-    await waitTransition(columns[columns.length - 1].reel, 430);
+    await waitForTransform(columns[5].reel, 450);
 
-    // 全レーンが消えてから新しい出目をセットし、画面左外へ待機。
+    // 全レーンが消えた後にだけ絵柄を交換し、各レーンの左外へ配置する。
     columns.forEach(({ reel, cells }, c) => {
-      cells.forEach((cell, row) => {
-        const file = finalGrid[c][row];
-        cell.replaceChildren();
-        if (file) cell.appendChild(imageFor(file));
-        cell.dataset.symbol = file || '';
-      });
+      cells.forEach((cell, row) => setCell(cell, finalGrid[c][row]));
       reel.style.transition = 'none';
-      reel.style.transform = 'translate3d(-100vw,0,0)';
+      reel.style.transform = 'translate3d(-110%,0,0)';
     });
 
+    // 位置の更新を確定してから、左端のレーンから順番に入場させる。
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-    // 新しいレーンは左から順番に横方向から入場。
     for (let c = 0; c < columns.length; c++) {
       const reel = columns[c].reel;
       reel.style.transition = 'transform 420ms cubic-bezier(.16,.82,.2,1)';
       reel.style.transform = 'translate3d(0,0,0)';
       if (c < columns.length - 1) await wait(85);
     }
-    await waitTransition(columns[columns.length - 1].reel, 500);
-    columns.forEach(({ reel }) => { reel.style.transition = ''; reel.style.transform = ''; });
-    machine.classList.remove('spinning');
+    await waitForTransform(columns[5].reel, 520);
+
+    columns.forEach(({ reel }) => {
+      reel.style.transition = '';
+      reel.style.transform = '';
+    });
     button.disabled = false;
   }
 
-
-    if (button.disabled || !columns.length) return;
-    button.disabled = true;
-
-    // 結果は最初に一度だけ確定。
-    const finalGrid = columns.map(() => Array.from({ length: 5 }, () => choose()));
-    const currentGrid = columns.map(({ cells }) =>
-      cells.map(cell => cell.dataset.symbol || choose())
-    );
-
-    machine.classList.add('spinning');
-
-    // 左から右へ0.15秒間隔で回転開始。各レーンは5マス一体の連続した帯。
-    const jobs = [];
-    for (let c = 0; c < columns.length; c++) {
-      jobs.push(spinLane(columns[c].reel, currentGrid[c], finalGrid[c]).then(() => {
-        columns[c].cells = Array.from(columns[c].reel.querySelectorAll(':scope > .cell'));
-      }));
-      if (c < columns.length - 1) await wait(150);
-    }
-    await Promise.all(jobs);
-
-    machine.classList.remove('spinning');
-    button.disabled = false;
-  }
-
+  button.disabled = true;
   button.addEventListener('click', spin);
   initialize();
 })();

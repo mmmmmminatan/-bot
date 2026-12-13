@@ -45,6 +45,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:rgba(255,225
 <script>
 (() => {
   const root = '/Royal%20Jewel%20Blast/symbols/';
+  const fallbackRoot = 'https://raw.githubusercontent.com/mmmmmminatan/-bot/main/web/Royal%20Jewel%20Blast/symbols/';
   const symbols = [
     '10_heart_gem.png','11_star_gem.png','12_green_teardrop_gem.png',
     '13_red_round_gem.png','14_blue_square_gem.png','15_yellow_triangle_gem.png',
@@ -60,7 +61,12 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:rgba(255,225
   const preload = Promise.all(symbols.map(file => new Promise(resolve => {
     const image = new Image();
     image.onload = () => { loaded.set(file, true); resolve(); };
-    image.onerror = () => { loaded.set(file, false); console.error('Symbol image failed:', root + file); resolve(); };
+    image.onerror = () => {
+      const fallback = new Image();
+      fallback.onload = () => { loaded.set(file, true); resolve(); };
+      fallback.onerror = () => { loaded.set(file, false); console.error('Symbol image unavailable:', file); resolve(); };
+      fallback.src = fallbackRoot + encodeURIComponent(file);
+    };
     image.src = root + encodeURIComponent(file);
   })));
   const choose = () => {
@@ -69,9 +75,13 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:rgba(255,225
   };
   function imageFor(file) {
     const image = document.createElement('img');
-    image.src = root + encodeURIComponent(file);
     image.alt = '';
     image.draggable = false;
+    image.onerror = () => {
+      image.onerror = null;
+      image.src = fallbackRoot + encodeURIComponent(file);
+    };
+    image.src = root + encodeURIComponent(file);
     return image;
   }
   async function initialize() {

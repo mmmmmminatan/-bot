@@ -442,6 +442,8 @@ def game_icon_file(filename):
     requested_names = {requested}
     if requested == "chicken_classic_road.png":
         requested_names.add("CCBD4B37-1B30-4507-B8BB-A179B801A8C4.png")
+    if requested == "chicken_classic_road.webp":
+        requested_names.add("CCBD4B37-1B30-4507-B8BB-A179B801A8C4.webp")
     archive_paths = (
         os.path.join(BASE_DIR, "all-game-icons.zip"),
         os.path.join(os.path.dirname(BASE_DIR), "images.zip"),

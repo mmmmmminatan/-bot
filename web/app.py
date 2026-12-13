@@ -495,12 +495,16 @@ def royal_jewel_blast_page():
 
 @app.get("/royal-jewel-blast/logo.png")
 def royal_jewel_blast_logo():
+    # Serve the checked-in PNG directly; no ZIP extraction or runtime lookup.
     response = send_from_directory(
         os.path.join(BASE_DIR, "Royal Jewel Blast"),
         "50C69E6F-CE64-414D-8661-2746891D8D4D.png",
         mimetype="image/png",
-        max_age=3600,
+        conditional=True,
+        max_age=0,
     )
+    response.headers["Cache-Control"] = "public, max-age=300"
+    response.headers["X-Content-Type-Options"] = "nosniff"
     return response
 
 

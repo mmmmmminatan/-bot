@@ -45,7 +45,6 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:rgba(255,225
 <script>
 (() => {
   const root = '/Royal%20Jewel%20Blast/symbols/';
-  // Standard symbols: nine gems, crown, and lollipop scatter.
   const symbols = [
     '10_heart_gem.png','11_star_gem.png','12_green_teardrop_gem.png',
     '13_red_round_gem.png','14_blue_square_gem.png','15_yellow_triangle_gem.png',
@@ -56,72 +55,72 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:rgba(255,225
   const machine = document.getElementById('machine');
   const button = document.getElementById('spinButton');
   const columns = [];
-  const randomSymbol = () => symbols[Math.floor(Math.random() * symbols.length)];
-  function makeCell(file) {
-    const cell = document.createElement('div');
-    cell.className = 'cell';
-    if (file) {
-      const img = document.createElement('img');
-      img.src = root + file;
-      img.alt = '';
-      img.draggable = false;
-      cell.appendChild(img);
-    }
-    return cell;
-  }
-  for (let c = 0; c < 6; c++) {
-    const reel = document.createElement('div');
-    reel.className = 'reel';
-    const cells = [];
-    for (let r = 0; r < 5; r++) {
-      const cell = makeCell(randomSymbol());
-      reel.appendChild(cell);
-      cells.push(cell);
-    }
-    reelsEl.appendChild(reel);
-    columns.push({reel,cells});
-  }
-
   const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+  const loaded = new Map();
+  const preload = Promise.all(symbols.map(file => new Promise(resolve => {
+    const image = new Image();
+    image.onload = () => { loaded.set(file, true); resolve(); };
+    image.onerror = () => { loaded.set(file, false); console.error('Symbol image failed:', root + file); resolve(); };
+    image.src = root + encodeURIComponent(file);
+  })));
+  const choose = () => {
+    const available = symbols.filter(file => loaded.get(file));
+    return available.length ? available[Math.floor(Math.random() * available.length)] : null;
+  };
+  function imageFor(file) {
+    const image = document.createElement('img');
+    image.src = root + encodeURIComponent(file);
+    image.alt = '';
+    image.draggable = false;
+    return image;
+  }
+  async function initialize() {
+    await preload;
+    for (let c = 0; c < 6; c++) {
+      const reel = document.createElement('div');
+      reel.className = 'reel';
+      const cells = [];
+      for (let r = 0; r < 5; r++) {
+        const cell = document.createElement('div');
+        cell.className = 'cell';
+        const file = choose();
+        if (file) cell.appendChild(imageFor(file));
+        reel.appendChild(cell);
+        cells.push(cell);
+      }
+      reelsEl.appendChild(reel);
+      columns.push({reel,cells});
+    }
+    button.disabled = false;
+  }
+  button.disabled = true;
   async function spin() {
-    if (button.disabled) return;
+    if (button.disabled || !columns.length) return;
     button.disabled = true;
     machine.classList.add('spinning');
-
-    // Phase 1: columns begin from the left and existing symbols drain downward.
-    // No replacement symbols enter from above during this phase.
-    for (let c = 0; c < columns.length; c++) {
-      const {cells} = columns[c];
+    for (const {cells} of columns) {
       cells.forEach(cell => cell.classList.add('sink'));
       await wait(125);
     }
-
-    // Wait until the rightmost reel has started, then refill from left to right.
     await wait(430);
-    for (let c = 0; c < columns.length; c++) {
-      const {cells} = columns[c];
-      cells.forEach((cell, r) => {
+    for (const {cells} of columns) {
+      cells.forEach(cell => {
         cell.classList.remove('sink');
         cell.replaceChildren();
-        const img = document.createElement('img');
-        img.src = root + randomSymbol();
-        img.alt = '';
-        img.draggable = false;
-        cell.appendChild(img);
+        const file = choose();
+        if (file) cell.appendChild(imageFor(file));
         cell.classList.remove('drop');
         void cell.offsetWidth;
         cell.classList.add('drop');
       });
       await wait(145);
     }
-
-    // Stop each reel from left to right.
     await wait(260);
-    for (let c = 0; c < columns.length; c++) {
-      const {cells} = columns[c];
+    for (const {cells} of columns) {
       cells.forEach(cell => {
-        const img = cell.querySelector('img');
-        if (img) img.src = root + randomSymbol();
+        const file = choose();
+        cell.replaceChildren();
+        if (file) cell.appendChild(imageFor(file));
         cell.classList.remove('drop');
       });
       await wait(190);
@@ -130,6 +129,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:rgba(255,225
     button.disabled = false;
   }
   button.addEventListener('click', spin);
+  initialize();
 })();
 </script>
 </body>

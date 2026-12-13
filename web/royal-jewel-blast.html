@@ -521,7 +521,16 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
     } else {
       clearFreeGameBombs();
     }
-    const payout = Math.round(FIXED_BET * result.totalWinMultiplier);
+    // フリーゲーム終了時に、蓄積した全爆弾の倍率合計をBETに掛けて配当に加算する。
+    const bombMultiplierTotal = isFreeSpin && freeSpins === 0
+      ? [...pinnedBombs.values()].reduce((sum, symbol) => {
+          const match = symbol.match(/_(\d+)x\.png$/);
+          return sum + (match ? Number(match[1]) : 0);
+        }, 0)
+      : 0;
+    const totalPayoutMultiplier = result.totalWinMultiplier + bombMultiplierTotal;
+    renderWin(totalPayoutMultiplier, true);
+    const payout = Math.round(FIXED_BET * totalPayoutMultiplier);
     try {
       const settleResponse = await fetch('/api/royal-jewel-blast/settle', {
         method: 'POST',

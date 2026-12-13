@@ -14,7 +14,7 @@
     poker: "/game-icon/poker.png?v=" + version,
     mine: "/game-icon/mine.png?v=" + version,
     chicken_classic_road: "/game-icon/chicken_classic_road.webp?v=" + version,
-    chicken_road: "/game-icon/chicken_road.svg?v=" + version
+    chicken_road: "/4F0100EA-1040-4D0F-836D-BF9BA47AECB9.png?v=" + version
   });
   window.MBOT_GAME_ICONS = icons;
   function applyGameIcons() {

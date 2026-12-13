@@ -806,19 +806,19 @@ async def payment_command(ctx: commands.Context, member: discord.Member, amount:
     if change == 0:
         await ctx.send("金額は0以外を指定してください。")
         return
-    # Neonの最新残高を先に取得してから変更する。古いBotメモリでDB全体を上書きしない。
-    if not refresh_balances_from_neon():
-        await ctx.send("❌ Neonから最新残高を取得できなかったため、変更を中止しました。時間をおいて再試行してください。")
+    try:
+        before, after = web_update_owo_balance(member.id, change=change)
+    except ValueError:
+        before = web_read_owo_balance(member.id)
+        await ctx.send(f"❌ OWO残高不足で減額できません。現在の残高：**{before:,} OWO**")
         return
-
-    before = get_balance(member.id)
-    after = before + change
-    if after < 0:
-        await ctx.send(f"❌ 残高不足で減額できません。現在の残高：**{money(before)}**")
+    except Exception:
+        traceback.print_exc()
+        await ctx.send("❌ NeonのOWO残高を更新できませんでした。")
         return
-    set_balance(member.id, after)
     record_coin({
-        "type": "owner_payment",
+        "type": "owner_payment_owo",
+        "currency": "OWO",
         "timestamp": datetime.now(timezone.utc).timestamp(),
         "guild_id": ctx.guild.id,
         "user_id": str(member.id),
@@ -830,10 +830,10 @@ async def payment_command(ctx: commands.Context, member: discord.Member, amount:
     })
     action = "増加" if change > 0 else "減少"
     await ctx.send(
-        f"✅ {member.mention} の残高を **{money(abs(change))}** {action}しました。\n"
-        f"変更額：**{money_change(change)}**\n"
-        f"変更前：**{money(before)}**\n"
-        f"変更後：**{money(after)}**"
+        f"✅ {member.mention} のOWOスコアを **{abs(change):,} OWO** {action}しました。\n"
+        f"変更額：**{change:+,} OWO**\n"
+        f"変更前：**{before:,} OWO**\n"
+        f"変更後：**{after:,} OWO**"
     )
 
 GLOBAL_GAME_SETTINGS_KEY = "__global_game_settings__"
@@ -4195,15 +4195,19 @@ async def decidecash_command(interaction: discord.Interaction, target: discord.U
         await interaction.response.send_message("残高にマイナスの値は設定できないよ。", ephemeral=True)
         return
 
-    before = get_balance(target.id)
-    set_balance(target.id, amount)
+    try:
+        before, after = web_update_owo_balance(target.id, set_to=amount)
+    except Exception:
+        traceback.print_exc()
+        await interaction.response.send_message("OWO残高の設定に失敗したよ。", ephemeral=True)
+        return
 
     embed = discord.Embed(
         title="💰 残高設定",
         description=(
             f"対象：{target.mention}\n"
-            f"設定金額：**{money(amount)}**\n"
-            f"変更前：**{money(before)}**\n"
+            f"設定金額：**{amount:,} OWO**\n"
+            f"変更前：**{before:,} OWO**\n"
             f"実行者：{interaction.user.mention}"
         ),
         color=discord.Color.gold(),
@@ -4213,7 +4217,8 @@ async def decidecash_command(interaction: discord.Interaction, target: discord.U
 
     # 履歴用データに記録
     record_coin({
-        "type": "decidecash",
+        "type": "decidecash_owo",
+        "currency": "OWO",
         "timestamp": datetime.now(timezone.utc).timestamp(),
         "guild_id": interaction.guild.id,
         "user_id": target.id,
@@ -4511,15 +4516,24 @@ async def payment_command(interaction: discord.Interaction, member: discord.Memb
         await interaction.response.send_message("金額は0以外にしてね。", ephemeral=True)
         return
 
-    before = get_balance(member.id)
-    after = before + amount
-    set_balance(member.id, after)
+    try:
+        before, after = web_update_owo_balance(member.id, change=amount)
+    except ValueError:
+        before = web_read_owo_balance(member.id)
+        await interaction.response.send_message(
+            f"OWO残高が足りないよ。現在：**{before:,} OWO**", ephemeral=True
+        )
+        return
+    except Exception:
+        traceback.print_exc()
+        await interaction.response.send_message("OWO残高の更新に失敗したよ。", ephemeral=True)
+        return
 
     embed = discord.Embed(
         title="💸 Payment",
         description=(
-            f"対象：{member.mention}\n変更額：**{money_change(amount)}**\n"
-            f"変更前：**{money(before)}**\n変更後：**{money(after)}**\n"
+            f"対象：{member.mention}\n変更額：**{amount:+,} OWO**\n"
+            f"変更前：**{before:,} OWO**\n変更後：**{after:,} OWO**\n"
             f"実行者：{interaction.user.mention}"
         ),
         color=discord.Color.blurple(),
@@ -4528,7 +4542,8 @@ async def payment_command(interaction: discord.Interaction, member: discord.Memb
     await interaction.response.send_message(embed=embed, ephemeral=True)
 
     record_coin({
-        "type": "payment",
+        "type": "payment_owo",
+        "currency": "OWO",
         "timestamp": datetime.now(timezone.utc).timestamp(),
         "guild_id": interaction.guild.id,
         "user_id": member.id,
@@ -4547,8 +4562,8 @@ async def payment_command(interaction: discord.Interaction, member: discord.Memb
             description=(
                 f"対象：{member.mention} (`{member.id}`)\n"
                 f"実行者：{interaction.user.mention} (`{interaction.user.id}`)\n"
-                f"変更額：**{money_change(amount)}**\n"
-                f"変更前：**{money(before)}**\n変更後：**{money(after)}**"
+                f"変更額：**{amount:+,} OWO**\n"
+                f"変更前：**{before:,} OWO**\n変更後：**{after:,} OWO**"
             ),
             color=discord.Color.blurple(),
         ),
@@ -6828,6 +6843,41 @@ def web_read_owo_balance(discord_user_id):
             )
             row = cursor.fetchone()
     return int(row[0]) if row else 0
+
+
+def web_update_owo_balance(discord_user_id, *, change=None, set_to=None):
+    """Atomically change or set the shared Web OWO score balance."""
+    if not DATABASE_URL:
+        raise RuntimeError("DATABASE_URL is required")
+    if (change is None) == (set_to is None):
+        raise ValueError("Specify exactly one of change or set_to")
+    uid = str(discord_user_id)
+    with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+        with connection.cursor() as cursor:
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS web_owo_balances (
+                    user_id TEXT PRIMARY KEY,
+                    balance BIGINT NOT NULL DEFAULT 0,
+                    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                )
+            """)
+            cursor.execute(
+                "INSERT INTO web_owo_balances(user_id,balance) VALUES(%s,0) ON CONFLICT(user_id) DO NOTHING",
+                (uid,),
+            )
+            cursor.execute(
+                "SELECT balance FROM web_owo_balances WHERE user_id=%s FOR UPDATE",
+                (uid,),
+            )
+            before = int(cursor.fetchone()[0] or 0)
+            after = int(set_to) if set_to is not None else before + int(change)
+            if after < 0:
+                raise ValueError("insufficient_balance")
+            cursor.execute(
+                "UPDATE web_owo_balances SET balance=%s,updated_at=NOW() WHERE user_id=%s",
+                (after, uid),
+            )
+    return before, after
 
 
 def web_read_balance(discord_user_id):

@@ -9893,6 +9893,39 @@ def api_royal_jewel_blast_spin():
         app.logger.exception("Royal Jewel Blast spin debit failed")
         return jsonify({"ok": False, "error": "spin_debit_failed"}), 503
 
+
+@app.post("/api/royal-jewel-blast/settle")
+def api_royal_jewel_blast_settle():
+    user = session.get("user")
+    if not user:
+        return jsonify({"ok": False, "error": "login_required"}), 401
+    token = session.get("web_csrf_token")
+    supplied_token = request.headers.get("X-CSRF-Token", "")
+    if not token or not supplied_token or not secrets.compare_digest(token, supplied_token):
+        return jsonify({"ok": False, "error": "csrf_failed"}), 403
+    try:
+        data = request.get_json(silent=True) or {}
+        payout = int(data.get("payout", 0))
+        if payout < 0 or payout > 100000000:
+            return jsonify({"ok": False, "error": "invalid_payout"}), 400
+        user_id = str(user["id"])
+        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (user_id,))
+                balance = excavation_read_balance(cursor, user_id, "OWO", lock=True)
+                new_balance = balance + payout
+                if payout:
+                    excavation_write_balance(cursor, user_id, "OWO", new_balance)
+                    verified = excavation_read_balance(cursor, user_id, "OWO", lock=True)
+                    if verified != new_balance:
+                        connection.rollback()
+                        return jsonify({"ok": False, "error": "settlement_failed"}), 503
+            connection.commit()
+        return jsonify({"ok": True, "payout": payout, "balance": new_balance, "currency": "OWO"})
+    except Exception:
+        app.logger.exception("Royal Jewel Blast payout settlement failed")
+        return jsonify({"ok": False, "error": "settlement_failed"}), 503
+
 def record_web_game_activity(cursor, user, game, currency, bet, win_amount, net_result):
     # WIN FEEDはOWOかつ純増1以上の結果だけを保存する。
     if str(currency or "").upper() != "OWO" or int(net_result or 0) <= 0:

@@ -613,7 +613,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
     const spinBet = currentBet;
     const finalGrid = columns.map(() => Array.from({ length: 5 }, choose));
     let jpcStarPosition = null;
-    if (isFreeSpin && Math.random() < 1 / 15) {
+    if (isFreeSpin && Math.random() < 1 / 30) {
       const freeRows = Array.from({length:5}, (_, row) => row).filter(row => !pinnedBombs.has(`5,${row}`));
       if (freeRows.length) {
         const starRow = freeRows[Math.floor(Math.random() * freeRows.length)];

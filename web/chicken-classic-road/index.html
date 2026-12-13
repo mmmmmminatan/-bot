@@ -1250,7 +1250,9 @@
         lastTime: 0,
         rafId: 0,
         inputQueue: [],
-        inputProcessing: false
+        inputProcessing: false,
+        progressSync: Promise.resolve(),
+        progressError: null
       };
 
       const el = {
@@ -1946,13 +1948,17 @@
 
         const nextCoins = state.coins + (targetRow.coins.has(nextCol) ? 1 : 0);
         if (dRow > 0) {
-          try {
-            const progress = await classicRoadPost('/api/classic-road/step', {coins: nextCoins});
-            state.mult = Number(progress.multiplier || 1);
-          } catch (error) {
-            setToast(error.message || '進行を保存できませんでした');
-            return;
-          }
+          // Never block player movement on network latency. Persist steps in order
+          // in the background; settlement waits for this queue to finish.
+          state.progressSync = state.progressSync.then(function () {
+            return classicRoadPost('/api/classic-road/step', {coins: nextCoins});
+          }).then(function (progress) {
+            state.mult = Number(progress.multiplier || state.mult);
+            state.progressError = null;
+          }).catch(function (error) {
+            state.progressError = error;
+            setToast(error.message || '進行の同期に失敗しました');
+          });
         }
 
         state.col = nextCol;
@@ -1983,6 +1989,8 @@
         syncHUD();
         let settled;
         try {
+          await state.progressSync;
+          if (state.progressError) throw state.progressError;
           settled = await classicRoadPost('/api/classic-road/cashout', {coins: state.coins});
         } catch (error) {
           state.serverBusy = false;
@@ -2017,7 +2025,9 @@
         state.phase = 'runover';
         if (state.serverRoundActive) {
           state.serverRoundActive = false;
-          classicRoadPost('/api/classic-road/forfeit', {}).then(function (result) {
+          state.progressSync.then(function () {
+            return classicRoadPost('/api/classic-road/forfeit', {});
+          }).then(function (result) {
             state.balance = Number(result.balance || 0);
             syncHUD();
           }).catch(function (error) {

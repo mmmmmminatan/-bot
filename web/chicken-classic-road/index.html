@@ -1025,7 +1025,7 @@
               <span class="balance-main" id="bal-compact">1.34m</span>
               <span class="balance-sub" id="bal-exact">1,340,000 OWO</span>
             </div>
-            <button type="button" class="refill-btn" id="btn-refill">+補給</button>
+            <button type="button" class="refill-btn" id="btn-refill">更新</button>
           </div>
 
           <button type="button" class="pill-btn" id="btn-open-site" title="別タブでサイト表示">
@@ -1952,10 +1952,24 @@
         setToast(state.row + 'm • 倍率 ' + state.mult.toFixed(2) + 'x（配当 ' + fmtShort(currentPayout()) + ' OWO）');
       }
 
-      function cashOutRun() {
-        if (state.phase !== 'playing') return;
-        const payout = currentPayout();
-        state.balance = Number((state.balance + payout).toFixed(2));
+      async function cashOutRun() {
+        if (state.phase !== 'playing' || state.serverBusy) return;
+        state.serverBusy = true;
+        syncHUD();
+        let settled;
+        try {
+          settled = await classicRoadPost('/api/classic-road/cashout', {});
+        } catch (error) {
+          state.serverBusy = false;
+          syncHUD();
+          setToast(error.message || '精算に失敗しました');
+          return;
+        }
+        state.serverBusy = false;
+        const payout = Number(settled.payout || 0);
+        state.balance = Number(settled.balance || 0);
+        state.mult = Number(settled.multiplier || state.mult);
+        state.serverRoundActive = false;
         state.phase = 'finished';
         audio.cashout();
 
@@ -1976,6 +1990,15 @@
       function beginRunOver(reason, hitX, hitY, dragVx, carColor, isFast) {
         if (state.phase !== 'playing') return;
         state.phase = 'runover';
+        if (state.serverRoundActive) {
+          state.serverRoundActive = false;
+          classicRoadPost('/api/classic-road/forfeit', {}).then(function (result) {
+            state.balance = Number(result.balance || 0);
+            syncHUD();
+          }).catch(function (error) {
+            setToast(error.message || 'BETの精算に失敗しました');
+          });
+        }
         state.mult = 0;
         state.runOverState = {
           timer: isFast ? 0.62 : 0.5,
@@ -2066,11 +2089,9 @@
           el.soundGlyph.textContent = audio.muted ? '🔇' : '🔊';
         });
 
+        el.btnRefill.textContent = '更新';
         el.btnRefill.addEventListener('click', function () {
-          state.balance = Number((state.balance + 10000).toFixed(2));
-          audio.coin();
-          syncHUD();
-          setToast('+10,000 OWO を補給しました');
+          loadClassicRoadWallet();
         });
 
         el.btnOpenSite.addEventListener('click', function () {
@@ -2210,6 +2231,7 @@
       resetRoad();
       syncCanvasSize();
       syncHUD();
+      loadClassicRoadWallet();
       renderScene(0.016, 0);
       state.rafId = requestAnimationFrame(loop);
     })();

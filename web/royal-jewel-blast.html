@@ -69,9 +69,22 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
     img.src = root + encodeURIComponent(file);
   })));
 
+  const boostedSymbols = new Set([
+    '13_red_round_gem.png',
+    '14_blue_square_gem.png',
+    '15_yellow_triangle_gem.png',
+    '16_green_hex_gem.png',
+    '17_pink_diamond_gem.png',
+    '18_purple_teardrop_gem.png'
+  ]);
+
   function choose() {
     const available = [...imageCache.keys()];
-    return available.length ? available[Math.floor(Math.random() * available.length)] : null;
+    if (!available.length) return null;
+    const weighted = available.flatMap(file =>
+      Array(boostedSymbols.has(file) ? 5 : 1).fill(file)
+    );
+    return weighted[Math.floor(Math.random() * weighted.length)];
   }
 
   function imageFor(file) {

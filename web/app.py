@@ -422,9 +422,6 @@ def game_icon_file(filename):
     # CHICKEN ROAD artwork is stored in the web root; expose it through the icon route.
     if filename == "chicken_road.png":
         return send_from_directory(BASE_DIR, "4F0100EA-1040-4D0F-836D-BF9BA47AECB9.png")
-    # CHICKEN CLASSIC ROAD artwork is stored in the web root under its original Git filename.
-    if filename == "chicken_classic_road.png":
-        return send_from_directory(BASE_DIR, "CCBD4B37-1B30-4507-B8BB-A179B801A8C4.png")
     # First serve an extracted icon when present.
     icon_dir = os.path.join(BASE_DIR, "assets", "game-icons")
     icon_path = os.path.join(icon_dir, os.path.basename(filename))
@@ -435,6 +432,10 @@ def game_icon_file(filename):
     # both bundles by basename because the packaging workflow preserves paths
     # and removes loose image files from the checkout.
     requested = os.path.basename(filename)
+    # Friendly lobby icon key maps to the original uploaded image filename inside the ZIP.
+    requested_names = {requested}
+    if requested == "chicken_classic_road.png":
+        requested_names.add("CCBD4B37-1B30-4507-B8BB-A179B801A8C4.png")
     archive_paths = (
         os.path.join(BASE_DIR, "all-game-icons.zip"),
         os.path.join(os.path.dirname(BASE_DIR), "images.zip"),
@@ -445,7 +446,7 @@ def game_icon_file(filename):
             continue
         with zipfile.ZipFile(archive_path) as archive:
             matches = [name for name in archive.namelist()
-                       if not name.endswith("/") and os.path.basename(name) == requested]
+                       if not name.endswith("/") and os.path.basename(name) in requested_names]
             if matches:
                 data = archive.read(matches[0])
                 mime = mimetypes.guess_type(requested)[0] or "application/octet-stream"

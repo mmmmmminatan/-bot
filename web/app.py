@@ -534,6 +534,7 @@ def th_ensure_tables(cursor):
         )
     """)
     cursor.execute("ALTER TABLE web_th_rounds ADD COLUMN IF NOT EXISTS currency TEXT NOT NULL DEFAULT 'OWO'")
+    cursor.execute("UPDATE web_th_rounds SET currency='OWO' WHERE currency <> 'OWO' AND finished=FALSE")
     cursor.execute("""
         CREATE INDEX IF NOT EXISTS web_th_active_user_idx
         ON web_th_rounds(user_id) WHERE finished = FALSE
@@ -719,7 +720,7 @@ def api_th_action():
                 if not row:
                     connection.rollback()
                     return jsonify({"error": "no_active_round"}), 404
-                round_id, bet, raw, currency = int(row[0]), int(row[1]), row[2], row[3]
+                round_id, bet, raw, currency = int(row[0]), int(row[1]), row[2], "OWO"
                 state = raw if isinstance(raw, dict) else json.loads(raw)
                 balance = excavation_read_balance(cursor, user_id, currency, lock=True)
                 if action == "fin":

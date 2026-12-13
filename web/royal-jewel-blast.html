@@ -160,7 +160,8 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
   }
 
   async function resolveMatches(grid) {
-    for (let round = 0; round < 10; round++) {
+    // 補充後も連鎖判定を繰り返す。安全上限は50連鎖。
+    for (let round = 0; round < 50; round++) {
       const matches = findMatches(grid);
       if (!matches.length) break;
 

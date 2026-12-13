@@ -23,20 +23,6 @@ jobs:
         uses: actions/checkout@v4
       - name: Build ZIP
         run: python scripts/package_web_icons.py
-      - name: Commit standalone Classic Road icon
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+users.noreply.github.com"
-          if [ -f web/CCBD4B37-1B30-4507-B8BB-A179B801A8C4.png ]; then
-            git add web/CCBD4B37-1B30-4507-B8BB-A179B801A8C4.png
-            if ! git diff --cached --quiet; then
-              git commit -m "Keep Classic Road lobby icon as standalone PNG"
-              git push
-            fi
-          else
-            echo "Classic Road PNG was not found in all-game-icons.zip"
-            exit 1
-          fi
       - name: Apply M ROYAL victory panel to 3D blackjack
         run: |
           python - <<'PY'

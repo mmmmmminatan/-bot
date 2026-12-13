@@ -1900,7 +1900,6 @@
           } finally {
             state.inputProcessing = false;
             if (state.phase !== 'playing') state.inputQueue.length = 0;
-            else if (state.inputQueue.length) movePlayer(0, 0);
           }
         })();
       }

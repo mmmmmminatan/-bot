@@ -428,11 +428,18 @@ def game_icon_file(filename):
     if os.path.isfile(icon_path):
         return send_from_directory(icon_dir, os.path.basename(filename))
 
-    # The icon pack may remain bundled in all-game-icons.zip. Serve directly
-    # from the archive so the lobby does not depend on extraction layout.
-    archive_path = os.path.join(BASE_DIR, "all-game-icons.zip")
-    if os.path.isfile(archive_path):
-        requested = os.path.basename(filename)
+    # Icons are also stored inside the repository-wide images.zip. Search
+    # both bundles by basename because the packaging workflow preserves paths
+    # and removes loose image files from the checkout.
+    requested = os.path.basename(filename)
+    archive_paths = (
+        os.path.join(BASE_DIR, "all-game-icons.zip"),
+        os.path.join(os.path.dirname(BASE_DIR), "images.zip"),
+        os.path.join(BASE_DIR, "images.zip"),
+    )
+    for archive_path in archive_paths:
+        if not os.path.isfile(archive_path):
+            continue
         with zipfile.ZipFile(archive_path) as archive:
             matches = [name for name in archive.namelist()
                        if not name.endswith("/") and os.path.basename(name) == requested]

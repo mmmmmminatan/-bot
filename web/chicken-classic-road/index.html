@@ -1830,30 +1830,43 @@
       }
 
       function readBet() {
+        if (!state.balanceReady) { setToast('OWO残高を読み込み中です'); return null; }
         const raw = parseFloat(el.betAmount.value);
         if (!Number.isFinite(raw) || raw < 1) {
           setToast('BETは1 OWO以上で入力してください');
           return null;
         }
-        const clean = Math.floor(raw * 100) / 100;
+        const clean = Math.floor(raw);
         if (clean > state.balance) {
-          setToast('残高不足です！+補給を押してください');
+          setToast('OWO残高が足りません');
           return null;
         }
         return clean;
       }
 
-      function startRun() {
+      async function startRun() {
         const bet = readBet();
-        if (bet === null) return;
-
+        if (bet === null || state.serverBusy) return;
+        state.serverBusy = true;
+        syncHUD();
+        let started;
+        try {
+          started = await classicRoadPost('/api/classic-road/start', {bet: bet, difficulty: state.difficulty.toLowerCase()});
+          state.balance = Number(started.balance || 0);
+          state.serverRoundActive = true;
+        } catch (error) {
+          setToast(error.message || 'BETに失敗しました');
+          state.serverBusy = false;
+          syncHUD();
+          return;
+        }
+        state.serverBusy = false;
         audio.ensure();
         audio.hop();
 
         el.resultOverlay.classList.remove('open');
         state.bet = bet;
         el.betAmount.value = String(bet);
-        state.balance = Number((state.balance - bet).toFixed(2));
         state.phase = 'playing';
         state.col = Math.floor(COLS / 2);
         state.row = 0;
@@ -1866,7 +1879,7 @@
         setToast(state.difficulty + ' スタート！奥へ進んでコインを拾おう');
       }
 
-      function movePlayer(dCol, dRow) {
+      async function movePlayer(dCol, dRow) {
         if (state.phase === 'idle') {
           startRun();
           return;
@@ -1903,6 +1916,17 @@
               );
               return;
             }
+          }
+        }
+
+        const nextCoins = state.coins + (targetRow.coins.has(nextCol) ? 1 : 0);
+        if (dRow > 0) {
+          try {
+            const progress = await classicRoadPost('/api/classic-road/step', {coins: nextCoins});
+            state.mult = Number(progress.multiplier || 1);
+          } catch (error) {
+            setToast(error.message || '進行を保存できませんでした');
+            return;
           }
         }
 

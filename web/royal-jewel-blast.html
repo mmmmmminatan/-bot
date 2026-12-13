@@ -24,7 +24,8 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
 .symbol-track{position:absolute;inset:0;display:flex;flex-direction:column;transform:translateY(-600%);transition:transform .82s cubic-bezier(.16,.82,.2,1);will-change:transform}
 .symbol-track img{display:block;flex:0 0 100%;width:82%;height:82%;margin:0 auto;object-fit:contain;filter:drop-shadow(0 2px 4px rgba(92,20,90,.18));user-select:none;-webkit-user-drag:none;pointer-events:none}
 /* 出目の点滅演出は使用しない */
-.spin-wrap{position:fixed;z-index:5;left:50%;bottom:calc(9vh + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(240px,56vw);display:flex;justify-content:center}
+.result-panel{position:fixed;z-index:5;left:50%;bottom:calc(9vh + 66px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(92vw,520px);display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;padding:9px 12px;border:1px solid rgba(255,255,255,.58);border-radius:14px;background:rgba(255,255,255,.22);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 3px 14px rgba(70,10,60,.16);text-align:center;color:#fff}.result-item{min-width:0}.result-label{font-size:10px;font-weight:800;letter-spacing:.12em;opacity:.88}.result-value{margin-top:2px;font-size:16px;font-weight:900;text-shadow:0 1px 3px rgba(80,15,65,.4)}.result-item:nth-child(2) .result-value{font-size:20px;color:#fff3a8}@media (orientation:landscape){.result-panel{bottom:calc(3vh + 56px);width:min(70vw,460px)}}
+  .spin-wrap{position:fixed;z-index:5;left:50%;bottom:calc(9vh + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(240px,56vw);display:flex;justify-content:center}
 .spin-button{width:100%;min-height:54px;border:1px solid rgba(255,255,255,.9);border-radius:16px;background:linear-gradient(180deg,#ffdcf6 0%,#f28ad5 55%,#d94db2 100%);color:#fff;font-weight:900;font-size:19px;letter-spacing:.08em;text-shadow:0 1px 3px rgba(110,25,90,.5);box-shadow:0 5px 0 #a72c83,0 8px 18px rgba(120,20,100,.24),inset 0 1px 2px rgba(255,255,255,.9);cursor:pointer;-webkit-tap-highlight-color:transparent}
 .spin-button:active{transform:translateY(3px);box-shadow:0 2px 0 #a72c83,0 5px 12px rgba(120,20,100,.2)}
 .spin-button:disabled{opacity:.72;cursor:default}
@@ -39,6 +40,11 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
     <img class="frame" src="/royal-jewel-blast/materials/frame.png" alt="">
   </section>
 </main>
+<div class="result-panel" aria-live="polite">
+  <div class="result-item"><div class="result-label">BALANCE</div><div class="result-value" id="balanceValue">—</div></div>
+  <div class="result-item"><div class="result-label">WIN</div><div class="result-value" id="winValue">0x</div></div>
+  <div class="result-item"><div class="result-label">BET</div><div class="result-value" id="betValue">—</div></div>
+</div>
 <div class="spin-wrap"><button class="spin-button" id="spinButton" type="button">SPIN</button></div>
 <script>
 (() => {
@@ -126,9 +132,26 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
     if (img) slot.appendChild(img);
   }
 
+  const rareSymbols = new Set([
+    '10_heart_gem.png',
+    '11_star_gem.png',
+    '12_green_teardrop_gem.png'
+  ]);
+  const colorFamily = {
+    '10_heart_gem.png': 'red',
+    '13_red_round_gem.png': 'red',
+    '11_star_gem.png': 'purple',
+    '18_purple_teardrop_gem.png': 'purple',
+    '12_green_teardrop_gem.png': 'green',
+    '16_green_hex_gem.png': 'green',
+    '14_blue_square_gem.png': 'blue',
+    '15_yellow_triangle_gem.png': 'yellow',
+    '17_pink_diamond_gem.png': 'pink'
+  };
+
   function findMatches(grid) {
     const seen = new Set();
-    const matches = [];
+    const groups = [];
     const rows = 5;
     const cols = 6;
     const key = (col, row) => `${col},${row}`;
@@ -136,7 +159,8 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
     for (let col = 0; col < cols; col++) {
       for (let row = 0; row < rows; row++) {
         const symbol = grid[col][row];
-        if (!symbol || seen.has(key(col, row))) continue;
+        const family = colorFamily[symbol];
+        if (!symbol || !family || seen.has(key(col, row))) continue;
         const stack = [[col, row]];
         const group = [];
         seen.add(key(col, row));
@@ -147,61 +171,66 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
           for (const [nx, ny] of [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]]) {
             if (nx < 0 || nx >= cols || ny < 0 || ny >= rows) continue;
             const k = key(nx, ny);
-            if (!seen.has(k) && grid[nx][ny] === symbol) {
+            if (!seen.has(k) && colorFamily[grid[nx][ny]] === family) {
               seen.add(k);
               stack.push([nx, ny]);
             }
           }
         }
-        if (group.length >= 4) matches.push(...group);
+        if (group.length >= 4) groups.push(group);
       }
     }
-    return matches;
+    return groups;
+  }
+
+  function payoutMultiplier(group, grid) {
+    const rareCount = group.reduce((sum, [col, row]) =>
+      sum + (rareSymbols.has(grid[col][row]) ? 1 : 0), 0);
+    const normalCount = group.length - rareCount;
+    if (rareCount === 0) return group.length;
+    if (group.length === 4) {
+      const table = { '3:1': 10, '2:2': 20, '1:3': 45, '0:4': 75 };
+      return table[`${normalCount}:${rareCount}`] || 0;
+    }
+    // 4個以外のレア混合グループは、指定倍率を基準に個数分を加算。
+    const base = ({1:10, 2:20, 3:45, 4:75})[rareCount] || 75;
+    return base + Math.max(0, group.length - 4) * 5;
   }
 
   async function resolveMatches(grid) {
-    // 補充後も連鎖判定を繰り返す。安全上限は50連鎖。
+    let totalWinMultiplier = 0;
     for (let round = 0; round < 50; round++) {
-      const matches = findMatches(grid);
-      if (!matches.length) break;
+      const groups = findMatches(grid);
+      if (!groups.length) break;
 
+      const matches = groups.flat();
       const matched = new Set(matches.map(([col, row]) => `${col},${row}`));
+      for (const group of groups) totalWinMultiplier += payoutMultiplier(group, grid);
 
-      // 消える宝石だけを下へ抜く。ほかの宝石と背景はその場に残す。
+      // 消える宝石だけを下へ抜く。背景・レーンは固定。
       for (const [col, row] of matches) {
-        const slot = columns[col].slots[row + 5];
-        const img = slot.querySelector('img');
+        const img = columns[col].slots[row + 5].querySelector('img');
         if (img) {
           img.style.transition = 'transform 240ms cubic-bezier(.55,0,.9,.45)';
           img.style.transform = 'translate3d(0,125%,0)';
         }
       }
       await wait(270);
-
-      // 消去完了後、0.75秒間は盤面を動かさない。
-      for (const [col, row] of matches) {
-        columns[col].slots[row + 5].replaceChildren();
-      }
+      for (const [col, row] of matches) columns[col].slots[row + 5].replaceChildren();
       await wait(750);
 
       const nextGrid = Array.from({ length: 6 }, () => Array(5).fill(null));
       const fallAnimations = [];
-
       for (let col = 0; col < 6; col++) {
         const survivors = [];
-        // 下から詰める。各宝石の元の位置を保持して、必要なマス数だけ落とす。
         for (let row = 4; row >= 0; row--) {
           if (!matched.has(`${col},${row}`)) {
             const sourceSlot = columns[col].slots[row + 5];
-            const img = sourceSlot.querySelector('img');
-            survivors.push({ symbol: grid[col][row], img, fromRow: row });
+            survivors.push({ symbol: grid[col][row], img: sourceSlot.querySelector('img'), fromRow: row });
           }
         }
-
         const refillCount = 5 - survivors.length;
         const slots = columns[col].slots;
-
-        // 既存の宝石は消えた穴の分だけ移動。盤面全体は動かさない。
         survivors.forEach(({ symbol, img, fromRow }, indexFromBottom) => {
           const targetRow = 4 - indexFromBottom;
           const targetSlot = slots[targetRow + 5];
@@ -214,17 +243,12 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
             if (dropRows > 0) {
               const distance = dropRows * targetSlot.getBoundingClientRect().height;
               fallAnimations.push(img.animate(
-                [
-                  { transform: `translate3d(0,-${distance}px,0)` },
-                  { transform: 'translate3d(0,0,0)' }
-                ],
+                [{ transform: `translate3d(0,-${distance}px,0)` }, { transform: 'translate3d(0,0,0)' }],
                 { duration: 360, easing: 'cubic-bezier(.16,.82,.2,1)', fill: 'none' }
               ));
             }
           }
         });
-
-        // 新しい宝石は、消えて空いた上側のマスだけに追加する。
         for (let row = 0; row < refillCount; row++) {
           const symbol = choose();
           nextGrid[col][row] = symbol;
@@ -234,21 +258,19 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
           if (img) {
             const distance = (refillCount - row) * targetSlot.getBoundingClientRect().height;
             fallAnimations.push(img.animate(
-              [
-                { transform: `translate3d(0,-${distance}px,0)` },
-                { transform: 'translate3d(0,0,0)' }
-              ],
+              [{ transform: `translate3d(0,-${distance}px,0)` }, { transform: 'translate3d(0,0,0)' }],
               { duration: 360, easing: 'cubic-bezier(.16,.82,.2,1)', fill: 'none' }
             ));
           }
         }
       }
-
       if (fallAnimations.length) {
         await Promise.all(fallAnimations.map(animation => animation.finished.catch(() => {})));
       }
       grid = nextGrid;
     }
+    const winValue = document.getElementById('winValue');
+    if (winValue) winValue.textContent = `${totalWinMultiplier}x`;
     return grid;
   }
 

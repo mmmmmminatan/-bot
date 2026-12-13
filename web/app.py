@@ -302,8 +302,9 @@ def api_owner_maintenance_get():
 def api_owner_maintenance_post():
     if not is_owner():
         return jsonify({"ok": False, "error": "forbidden"}), 403
-    token = session.get("csrf_token")
-    if not token or request.headers.get("X-CSRF-Token") != token:
+    request_origin = request.headers.get("Origin", "").rstrip("/")
+    expected_origin = request.host_url.rstrip("/")
+    if request_origin and request_origin != expected_origin:
         return jsonify({"ok": False, "error": "csrf_failed"}), 403
     data = request.get_json(silent=True) or {}
     try:

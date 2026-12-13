@@ -126,6 +126,106 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
     if (img) slot.appendChild(img);
   }
 
+  function findMatches(grid) {
+    const seen = new Set();
+    const matches = [];
+    const rows = 5;
+    const cols = 6;
+    const key = (col, row) => `${col},${row}`;
+
+    for (let col = 0; col < cols; col++) {
+      for (let row = 0; row < rows; row++) {
+        const symbol = grid[col][row];
+        if (!symbol || seen.has(key(col, row))) continue;
+        const stack = [[col, row]];
+        const group = [];
+        seen.add(key(col, row));
+
+        while (stack.length) {
+          const [x, y] = stack.pop();
+          group.push([x, y]);
+          for (const [nx, ny] of [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]]) {
+            if (nx < 0 || nx >= cols || ny < 0 || ny >= rows) continue;
+            const k = key(nx, ny);
+            if (!seen.has(k) && grid[nx][ny] === symbol) {
+              seen.add(k);
+              stack.push([nx, ny]);
+            }
+          }
+        }
+        if (group.length >= 5) matches.push(...group);
+      }
+    }
+    return matches;
+  }
+
+  async function resolveMatches(grid) {
+    for (let round = 0; round < 10; round++) {
+      const matches = findMatches(grid);
+      if (!matches.length) break;
+
+      // 成立した同じ絵柄のまとまりだけを下方向へ抜き、背景は固定。
+      for (const [col, row] of matches) {
+        const slot = columns[col].slots[row + 5];
+        const img = slot.querySelector('img');
+        if (img) {
+          img.style.transition = 'transform 240ms cubic-bezier(.55,0,.9,.45)';
+          img.style.transform = 'translate3d(0,125%,0)';
+        }
+      }
+      await wait(270);
+
+      const matched = new Set(matches.map(([col, row]) => `${col},${row}`));
+      const nextGrid = Array.from({ length: 6 }, () => Array(5).fill(null));
+
+      // 残った宝石を下へ詰め、空いた上側を新しい出目で補充。
+      for (let col = 0; col < 6; col++) {
+        const survivors = [];
+        for (let row = 4; row >= 0; row--) {
+          if (!matched.has(`${col},${row}`)) survivors.push(grid[col][row]);
+        }
+        const refillCount = 5 - survivors.length;
+        for (let i = 0; i < refillCount; i++) nextGrid[col][i] = choose();
+        survivors.forEach((symbol, i) => {
+          nextGrid[col][refillCount + i] = symbol;
+        });
+      }
+
+      // 新しい配置を上から落とす。レーン背景や枠には触れない。
+      for (let col = 0; col < 6; col++) {
+        for (let row = 0; row < 5; row++) {
+          const slot = columns[col].slots[row + 5];
+          fillSlot(slot, nextGrid[col][row]);
+          const img = slot.querySelector('img');
+          if (img) {
+            img.style.transition = 'none';
+            img.style.transform = 'translate3d(0,-120%,0)';
+          }
+        }
+      }
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      for (const column of columns) {
+        for (let row = 5; row < 10; row++) {
+          const img = column.slots[row].querySelector('img');
+          if (!img) continue;
+          img.style.transition = 'transform 360ms cubic-bezier(.16,.82,.2,1)';
+          img.style.transform = 'translate3d(0,0,0)';
+        }
+      }
+      await wait(390);
+      for (const column of columns) {
+        for (let row = 5; row < 10; row++) {
+          const img = column.slots[row].querySelector('img');
+          if (!img) continue;
+          img.style.transition = '';
+          img.style.transform = '';
+        }
+      }
+      grid = nextGrid;
+    }
+    return grid;
+  }
+
   async function initialize() {
     await preload;
     for (let c = 0; c < 6; c++) {
@@ -184,7 +284,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
     });
     await wait(moveDuration + (columns.length - 1) * stagger + 50);
 
-    // 次回の回転に備え、同じ出目を表示位置に固定する。
+    // 5マスが表示位置に収まった状態へ固定する。
     columns.forEach(({ strip, slots }, c) => {
       for (let row = 0; row < 5; row++) fillSlot(slots[row + 5], finalGrid[c][row]);
       for (let row = 0; row < 5; row++) fillSlot(slots[row], null);
@@ -192,6 +292,9 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
       strip.style.transform = 'translate3d(0,0,0)';
     });
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+
+    // 上下左右につながった同一絵柄が5個以上なら全て消し、上から補充。
+    await resolveMatches(finalGrid);
     button.disabled = false;
   }
 

@@ -15,9 +15,10 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:rgba(255,225
 .machine{position:relative;width:min(96vw,calc(82dvh * 1.2));aspect-ratio:6/5;max-height:82dvh;display:grid;place-items:center}
 .reels{position:absolute;inset:5.2% 2.8%;display:flex;flex-direction:row;overflow:hidden;background:rgba(255,210,235,.22);backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px);border:1px solid rgba(255,255,255,.88);box-shadow:inset 0 0 18px rgba(255,255,255,.22),0 0 12px rgba(255,185,225,.25)}
 .reel{position:relative;display:block;flex:1 1 0;min-width:0;min-height:0;overflow:hidden;border-right:1px solid rgba(255,255,255,.78)}
-.reel-motion{position:absolute;inset:0;display:grid;grid-template-rows:repeat(5,minmax(0,1fr));pointer-events:none;will-change:transform;z-index:2}
+.reel-motion{position:absolute;top:-100%;left:0;right:0;height:200%;display:grid;grid-template-rows:repeat(10,minmax(0,1fr));pointer-events:none;will-change:transform;z-index:2}
 .reel-motion .motion-slot{display:grid;place-items:center;min-width:0;min-height:0;overflow:hidden;background:transparent;border:0}
 .reel-motion img{display:block;width:82%;height:82%;object-fit:contain;filter:drop-shadow(0 2px 4px rgba(92,20,90,.18));user-select:none;-webkit-user-drag:none;pointer-events:none}
+.reel.is-moving > .cell img{visibility:hidden}
 .reel:last-child{border-right:0}
 .cell{display:grid;place-items:center;min-width:0;min-height:0;overflow:hidden;background:rgba(255,232,245,.16);border-bottom:1px solid rgba(255,255,255,.68);transform:translateY(0);opacity:1}
 .cell:last-child{border-bottom:0}
@@ -119,10 +120,10 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:rgba(255,225
 
   button.disabled = true;
 
-  function makeMotionTrack(files) {
+  function makeMotionTrack(upperFiles, lowerFiles) {
     const track = document.createElement('div');
     track.className = 'reel-motion';
-    files.forEach(file => {
+    [...upperFiles, ...lowerFiles].forEach(file => {
       const slot = document.createElement('div');
       slot.className = 'motion-slot';
       if (file) slot.appendChild(imageFor(file));
@@ -131,33 +132,24 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:rgba(255,225
     return track;
   }
 
-  async function clearLane(reel, files) {
-    const track = makeMotionTrack(files);
-    track.style.transform = 'translateY(0)';
+  async function spinLane(reel, currentFiles, resultFiles) {
+    // 下側に現在の5マス、上側に次の5マスを配置。
+    // 10マス分の帯をレーン高ぶん下げ、途切れずに入れ替える。
+    const track = makeMotionTrack(resultFiles, currentFiles);
+    reel.classList.add('is-moving');
     reel.appendChild(track);
-    await wait(30);
+    await wait(20);
     requestAnimationFrame(() => {
       track.style.transition = 'transform 420ms cubic-bezier(.16,.82,.2,1)';
-      track.style.transform = 'translateY(100%)';
+      track.style.transform = 'translateY(50%)';
     });
     await wait(450);
     track.remove();
-  }
+    reel.classList.remove('is-moving');
 
-  async function revealLane(reel, files) {
-    const track = makeMotionTrack(files);
-    track.style.transform = 'translateY(-100%)';
-    reel.appendChild(track);
-    await wait(30);
-    requestAnimationFrame(() => {
-      track.style.transition = 'transform 420ms cubic-bezier(.16,.82,.2,1)';
-      track.style.transform = 'translateY(0)';
-    });
-    await wait(450);
-    track.remove();
     const cells = Array.from(reel.querySelectorAll(':scope > .cell'));
     cells.forEach((cell, row) => {
-      const file = files[row];
+      const file = resultFiles[row];
       cell.replaceChildren();
       if (file) cell.appendChild(imageFor(file));
       cell.dataset.symbol = file || '';
@@ -168,6 +160,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:rgba(255,225
     if (button.disabled || !columns.length) return;
     button.disabled = true;
 
+    // 結果は最初に一度だけ確定。
     const finalGrid = columns.map(() => Array.from({ length: 5 }, () => choose()));
     const currentGrid = columns.map(({ cells }) =>
       cells.map(cell => cell.dataset.symbol || choose())
@@ -175,26 +168,15 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:rgba(255,225
 
     machine.classList.add('spinning');
 
-    // 背景・白いマス枠は固定。シンボルだけを左から0.15秒間隔で下へ退出。
-    const clearJobs = [];
+    // 左から右へ0.15秒間隔で回転開始。各レーンは5マス一体の連続した帯。
+    const jobs = [];
     for (let c = 0; c < columns.length; c++) {
-      clearJobs.push(clearLane(columns[c].reel, currentGrid[c]));
+      jobs.push(spinLane(columns[c].reel, currentGrid[c], finalGrid[c]).then(() => {
+        columns[c].cells = Array.from(columns[c].reel.querySelectorAll(':scope > .cell'));
+      }));
       if (c < columns.length - 1) await wait(150);
     }
-    // 最後のレーンまで完全に消えるのを待つ。
-    await Promise.all(clearJobs);
-
-    // 全レーンが消えた後、確定済みの出目を左から0.15秒間隔で下から表示。
-    const revealJobs = [];
-    for (let c = 0; c < columns.length; c++) {
-      revealJobs.push(
-        revealLane(columns[c].reel, finalGrid[c]).then(() => {
-          columns[c].cells = Array.from(columns[c].reel.querySelectorAll(':scope > .cell'));
-        })
-      );
-      if (c < columns.length - 1) await wait(150);
-    }
-    await Promise.all(revealJobs);
+    await Promise.all(jobs);
 
     machine.classList.remove('spinning');
     button.disabled = false;

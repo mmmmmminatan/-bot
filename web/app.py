@@ -35,13 +35,6 @@ def extract_web_bundles():
                     continue
                 archive.extract(member, BASE_DIR)
 
-    # Some older bundles contain an extra "web/" directory prefix.
-    # Merge that layer back into the actual Flask static root.
-    nested_web = os.path.join(BASE_DIR, "web")
-    if os.path.isdir(nested_web):
-        shutil.copytree(nested_web, BASE_DIR, dirs_exist_ok=True)
-        shutil.rmtree(nested_web)
-
     # Older web images are bundled at web/images.zip. Extract them back into
     # the web root so Flask can serve the original /asset paths.
     web_image_archive = os.path.join(BASE_DIR, "images.zip")

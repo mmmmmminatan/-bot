@@ -59,6 +59,20 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
   const reelsEl = document.getElementById('reels');
   const machine = document.getElementById('machine');
   const button = document.getElementById('spinButton');
+  const FIXED_BET = 250;
+  const balanceValue = document.getElementById('balanceValue');
+  const betValue = document.getElementById('betValue');
+  const balanceStorageKey = 'mbot_royal_jewel_blast_owo_balance';
+  const queryBalance = Number(new URLSearchParams(location.search).get('owo'));
+  let balance = Number.isFinite(queryBalance) && queryBalance >= 0
+    ? queryBalance
+    : Number(localStorage.getItem(balanceStorageKey) || 0);
+  if (!Number.isFinite(balance) || balance < 0) balance = 0;
+  if (betValue) betValue.textContent = `${FIXED_BET.toLocaleString()} OWO`;
+  function renderBalance() {
+    if (balanceValue) balanceValue.textContent = `${balance.toLocaleString()} OWO`;
+  }
+  renderBalance();
   const columns = [];
   const imageCache = new Map();
   const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -297,6 +311,18 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
 
   async function spin() {
     if (button.disabled || columns.length !== 6) return;
+    // BETはSPINを押した瞬間に差し引く。残高不足なら回転しない。
+    if (balance < FIXED_BET) {
+      button.disabled = true;
+      button.textContent = 'NOT ENOUGH OWO';
+      await wait(1100);
+      button.textContent = 'SPIN';
+      button.disabled = false;
+      return;
+    }
+    balance -= FIXED_BET;
+    localStorage.setItem(balanceStorageKey, String(balance));
+    renderBalance();
     button.disabled = true;
 
     const finalGrid = columns.map(() => Array.from({ length: 5 }, choose));

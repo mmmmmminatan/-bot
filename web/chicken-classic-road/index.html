@@ -2,6 +2,9 @@
 <html lang="ja">
 <head>
   <meta charset="UTF-8" />
+  <meta name="theme-color" content="#07090e" />
+  <meta name="color-scheme" content="dark" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>CHICKEN ROAD — MR MBOT ROYAL</title>
   <style>
@@ -748,6 +751,127 @@
     @media (min-width: 601px) {
       .app-frame {
         min-height: calc(100dvh - 72px);
+      }
+    }
+
+
+    /* Responsive full-screen presentation under the shared MR header. */
+    html, body {
+      display: block;
+      width: 100%;
+      min-width: 0;
+      min-height: 100%;
+      margin: 0;
+      padding: 0;
+      background: #07090e !important;
+      color-scheme: dark;
+      overflow-x: hidden;
+    }
+
+    body {
+      min-height: 100dvh;
+      overscroll-behavior-x: none;
+    }
+
+    /* The site-wide MR header replaces this page's duplicate red/legacy header. */
+    .top-header {
+      display: none !important;
+    }
+
+    .app-frame {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      max-width: none;
+      min-width: 0;
+      min-height: calc(100dvh - 64px);
+      margin: 0;
+      padding: 0;
+      border: 0;
+      border-radius: 0;
+      box-shadow: none;
+      background: #101520;
+    }
+
+    .hud-bar,
+    .stage-area,
+    .controls-dock {
+      width: 100%;
+      min-width: 0;
+    }
+
+    .stage-area {
+      height: clamp(230px, 42dvh, 520px);
+      min-height: 0;
+      flex: 0 1 auto;
+    }
+
+    .controls-dock {
+      flex: 0 0 auto;
+      padding: clamp(6px, 1.5vw, 12px);
+      gap: clamp(5px, 1.2vw, 8px);
+    }
+
+    .preset-btn,
+    .diff-btn,
+    .steer-btn {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    #road-canvas {
+      width: 100%;
+      height: 100%;
+    }
+
+    @media (max-width: 600px) {
+      .hud-bar {
+        padding: 6px 9px;
+        gap: 4px;
+        font-size: clamp(9px, 2.6vw, 11px);
+      }
+
+      .hud-label {
+        font-size: clamp(8px, 2.3vw, 10px);
+      }
+
+      .stage-area {
+        height: clamp(220px, 39dvh, 390px);
+      }
+
+      .controls-dock {
+        padding: 7px 9px 10px;
+      }
+
+      .preset-btn {
+        padding: 7px 2px;
+        font-size: clamp(9px, 2.7vw, 11px);
+      }
+
+      .diff-btn {
+        padding: 7px 1px;
+        font-size: clamp(9px, 2.7vw, 11px);
+      }
+
+      .primary-play-btn {
+        padding: 10px 8px;
+      }
+
+      .steer-row {
+        gap: 5px;
+      }
+    }
+
+    @media (max-height: 700px) {
+      .stage-area {
+        height: clamp(190px, 34dvh, 300px);
+      }
+
+      .controls-dock {
+        gap: 5px;
+        padding-top: 6px;
+        padding-bottom: 7px;
       }
     }
 

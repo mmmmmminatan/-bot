@@ -4,6 +4,22 @@ from main import (app, run_web, WEB_DIR, DATABASE_URL, psycopg2, session, reques
 from flask import send_from_directory
 
 
+@app.get("/royal-jewel-blast/materials/<asset_name>")
+def web_royal_jewel_blast_material(asset_name):
+    # Serve the original user-supplied Royal Jewel Blast artwork without moving or renaming files.
+    materials = {
+        "landscape.png": "3DAA9A34-D7F5-438B-ADB7-C0C5AEB88117.png",
+        "portrait.png": "92F1925F-CCE4-4D96-95D6-E4CA54A54934.png",
+        "frame.png": "CB5A8E24-5ABE-4099-BBD6-94E449222C2A.png",
+    }
+    filename = materials.get(asset_name)
+    if not filename:
+        return "Not Found", 404
+    response = send_from_directory(str(WEB_DIR / "Royal Jewel Blast" / "materials"), filename, max_age=0)
+    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+    return response
+
+
 @app.get("/royal-jewel-blast")
 @app.get("/royal-jewel-blast/")
 def web_royal_jewel_blast_page():

@@ -20,6 +20,20 @@ def web_royal_jewel_blast_material(asset_name):
     return response
 
 
+@app.get("/Royal Jewel Blast/<path:asset_path>")
+def web_royal_jewel_blast_asset(asset_path):
+    # Serve the checked-in game assets directly from their existing folder.
+    response = send_from_directory(
+        str(WEB_DIR / "Royal Jewel Blast"),
+        asset_path,
+        conditional=True,
+        max_age=0,
+    )
+    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    return response
+
+
 @app.get("/royal-jewel-blast")
 @app.get("/royal-jewel-blast/")
 def web_royal_jewel_blast_page():

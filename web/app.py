@@ -91,7 +91,7 @@ BIG_WIN_LOG_CHANNEL_ID = 1579623047365791804
 BIG_WIN_PAYOUT_THRESHOLD = 100000
 DISCORD_BOT_TOKEN = os.environ.get("DISCORD_TOKEN", "")
 
-def send_th_final_win_log(user, profit, currency="MTC"):
+def send_th_final_win_log(user, profit, currency="OWO"):
     profit = int(profit)
     if profit <= 0 or not DISCORD_BOT_TOKEN:
         return
@@ -530,10 +530,10 @@ def th_ensure_tables(cursor):
             finished BOOLEAN NOT NULL DEFAULT FALSE,
             created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
             finished_at TIMESTAMPTZ,
-            currency TEXT NOT NULL DEFAULT 'MTC'
+            currency TEXT NOT NULL DEFAULT 'OWO'
         )
     """)
-    cursor.execute("ALTER TABLE web_th_rounds ADD COLUMN IF NOT EXISTS currency TEXT NOT NULL DEFAULT 'MTC'")
+    cursor.execute("ALTER TABLE web_th_rounds ADD COLUMN IF NOT EXISTS currency TEXT NOT NULL DEFAULT 'OWO'")
     cursor.execute("""
         CREATE INDEX IF NOT EXISTS web_th_active_user_idx
         ON web_th_rounds(user_id) WHERE finished = FALSE
@@ -629,8 +629,7 @@ def api_th_state():
     user_id = th_require_user()
     if not user_id:
         return jsonify({"error": "login_required"}), 401
-    requested_currency = request.args.get("currency", "MTC")
-    requested_currency = "OWO" if requested_currency == "OWO" else "MTC"
+    requested_currency = "OWO"
     try:
         with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
             with connection.cursor() as cursor:
@@ -640,7 +639,7 @@ def api_th_state():
                     WHERE user_id=%s AND finished=FALSE ORDER BY round_id DESC LIMIT 1
                 """, (user_id,))
                 row = cursor.fetchone()
-                currency = row[4] if row else requested_currency
+                currency = "OWO"
                 balance = excavation_read_balance(cursor, user_id, currency)
         active = None
         if row:
@@ -658,8 +657,7 @@ def api_th_start():
     if not user_id:
         return jsonify({"error": "login_required"}), 401
     data = request.get_json(silent=True) or {}
-    currency = data.get("currency", "MTC")
-    currency = "OWO" if currency == "OWO" else ("MTC" if currency in ("$", "MTC") else None)
+    currency = "OWO"
     if currency is None:
         return jsonify({"error": "invalid_currency"}), 400
     try:
@@ -811,7 +809,7 @@ def api_th_action():
 
 
 # ==================================================
-# EXCAVATION — MTC / OWO virtual-score game
+# EXCAVATION — OWO-only virtual-score game
 # ==================================================
 EXCAVATION_SYMBOLS = [
     {"icon": "⛏️", "name": "PICKAXE", "power": 3},
@@ -1124,14 +1122,13 @@ def api_plinko_play():
         with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
             with connection.cursor() as cursor:
                 cursor.execute(
-                    "INSERT INTO bot_json_data (data_key,payload) VALUES (%s,'{}'::jsonb) "
-                    "ON CONFLICT (data_key) DO NOTHING",
-                    (BALANCE_DATA_KEY,),
+                    "INSERT INTO web_owo_balances (user_id,balance) VALUES (%s,0) "
+                    "ON CONFLICT (user_id) DO NOTHING",
+                    (user_id,),
                 )
                 cursor.execute(
-                    "SELECT COALESCE((payload ->> %s)::bigint,0) "
-                    "FROM bot_json_data WHERE data_key=%s FOR UPDATE",
-                    (user_id, BALANCE_DATA_KEY),
+                    "SELECT balance FROM web_owo_balances WHERE user_id=%s FOR UPDATE",
+                    (user_id,),
                 )
                 current = int(cursor.fetchone()[0] or 0)
                 if current < bet:
@@ -1141,10 +1138,8 @@ def api_plinko_play():
 
                 new_balance = current - bet + payout
                 cursor.execute(
-                    "UPDATE bot_json_data SET payload=jsonb_set("
-                    "COALESCE(payload,'{}'::jsonb), ARRAY[%s], to_jsonb(%s::bigint), TRUE) "
-                    "WHERE data_key=%s",
-                    (user_id, new_balance, BALANCE_DATA_KEY),
+                    "UPDATE web_owo_balances SET balance=%s, updated_at=NOW() WHERE user_id=%s",
+                    (new_balance, user_id),
                 )
                 cursor.execute("""
                     CREATE TABLE IF NOT EXISTS web_plinko_rounds (
@@ -1163,7 +1158,7 @@ def api_plinko_play():
                     (user_id, bet, pocket, multiplier, payout),
                 )
                 record_web_game_activity(
-                    cursor, user, "PLINKO", "MTC", bet, payout, payout - bet
+                    cursor, user, "PLINKO", "OWO", bet, payout, payout - bet
                 )
             connection.commit()
         return jsonify({"ok": True, "bet": bet, "pocket": pocket,
@@ -1231,7 +1226,7 @@ def api_win_feed():
                         user_id TEXT NOT NULL DEFAULT '',
                         display_name TEXT NOT NULL DEFAULT 'Player',
                         game_name TEXT NOT NULL DEFAULT 'GAME',
-                        currency TEXT NOT NULL DEFAULT 'MTC',
+                        currency TEXT NOT NULL DEFAULT 'OWO',
                         bet BIGINT NOT NULL DEFAULT 0,
                         win_amount BIGINT NOT NULL DEFAULT 0,
                         net_result BIGINT NOT NULL DEFAULT 0,
@@ -1242,7 +1237,7 @@ def api_win_feed():
                 cursor.execute("ALTER TABLE web_game_activity ADD COLUMN IF NOT EXISTS user_id TEXT NOT NULL DEFAULT ''")
                 cursor.execute("ALTER TABLE web_game_activity ADD COLUMN IF NOT EXISTS display_name TEXT NOT NULL DEFAULT 'Player'")
                 cursor.execute("ALTER TABLE web_game_activity ADD COLUMN IF NOT EXISTS game_name TEXT NOT NULL DEFAULT 'GAME'")
-                cursor.execute("ALTER TABLE web_game_activity ADD COLUMN IF NOT EXISTS currency TEXT NOT NULL DEFAULT 'MTC'")
+                cursor.execute("ALTER TABLE web_game_activity ADD COLUMN IF NOT EXISTS currency TEXT NOT NULL DEFAULT 'OWO'")
                 cursor.execute("ALTER TABLE web_game_activity ADD COLUMN IF NOT EXISTS bet BIGINT NOT NULL DEFAULT 0")
                 cursor.execute("ALTER TABLE web_game_activity ADD COLUMN IF NOT EXISTS win_amount BIGINT NOT NULL DEFAULT 0")
                 cursor.execute("ALTER TABLE web_game_activity ADD COLUMN IF NOT EXISTS net_result BIGINT NOT NULL DEFAULT 0")
@@ -2764,8 +2759,7 @@ def crash_ensure_table(cursor):
     cursor.execute("CREATE INDEX IF NOT EXISTS web_crash_active_idx ON web_crash_rounds(user_id) WHERE finished=FALSE")
 
 def crash_currency(data):
-    currency = data.get("currency", "OWO")
-    return currency if currency in ("MTC", "OWO") else None
+    return "OWO"
 
 def crash_multiplier_at(elapsed):
     elapsed = max(0.0, float(elapsed))

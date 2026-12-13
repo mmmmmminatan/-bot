@@ -11,6 +11,15 @@ def web_chicken_page():
     response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
     return response
 
+
+@app.get("/chicken-classic-road")
+@app.get("/chicken-classic-road/")
+def web_chicken_classic_road_page():
+    response = send_from_directory(str(WEB_DIR / "chicken-classic-road"), "index.html", max_age=0)
+    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+    return response
+
+
 @app.get("/clash")
 @app.get("/clash.html")
 def web_clash_page():

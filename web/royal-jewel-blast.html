@@ -278,7 +278,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
           for (const [nx, ny] of [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]]) {
             if (nx < 0 || nx >= cols || ny < 0 || ny >= rows) continue;
             const k = key(nx, ny);
-            if (!seen.has(k) && colorFamily[grid[nx][ny]] === family) {
+            if (!pinnedBombs.has(k) && !seen.has(k) && colorFamily[grid[nx][ny]] === family) {
               seen.add(k);
               stack.push([nx, ny]);
             }
@@ -330,46 +330,59 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
       const nextGrid = Array.from({ length: 6 }, () => Array(5).fill(null));
       const fallAnimations = [];
       for (let col = 0; col < 6; col++) {
-        const survivors = [];
-        for (let row = 4; row >= 0; row--) {
-          if (!matched.has(`${col},${row}`)) {
-            const sourceSlot = columns[col].slots[row + 5];
-            survivors.push({ symbol: grid[col][row], img: sourceSlot.querySelector('img'), fromRow: row });
-          }
-        }
-        const refillCount = 5 - survivors.length;
         const slots = columns[col].slots;
-        survivors.forEach(({ symbol, img, fromRow }, indexFromBottom) => {
-          const targetRow = 4 - indexFromBottom;
-          const targetSlot = slots[targetRow + 5];
-          nextGrid[col][targetRow] = symbol;
-          if (img) {
-            img.style.transition = 'none';
-            img.style.transform = '';
-            targetSlot.replaceChildren(img);
-            const dropRows = targetRow - fromRow;
-            if (dropRows > 0) {
-              const distance = dropRows * targetSlot.getBoundingClientRect().height;
+        // 爆弾マスを壁として列を区切り、宝石が爆弾の位置を通過しないようにする。
+        let segmentStart = 0;
+        while (segmentStart < 5) {
+          if (pinnedBombs.has(`${col},${segmentStart}`)) {
+            nextGrid[col][segmentStart] = null;
+            fillSlot(slots[segmentStart + 5], null);
+            segmentStart++;
+            continue;
+          }
+          let segmentEnd = segmentStart;
+          while (segmentEnd + 1 < 5 && !pinnedBombs.has(`${col},${segmentEnd + 1}`)) segmentEnd++;
+          const survivors = [];
+          for (let row = segmentEnd; row >= segmentStart; row--) {
+            if (!matched.has(`${col},${row}`) && grid[col][row]) {
+              const sourceSlot = slots[row + 5];
+              survivors.push({ symbol: grid[col][row], img: sourceSlot.querySelector('img'), fromRow: row });
+            }
+          }
+          let targetRow = segmentEnd;
+          for (const { symbol, img, fromRow } of survivors) {
+            nextGrid[col][targetRow] = symbol;
+            const targetSlot = slots[targetRow + 5];
+            if (img) {
+              img.style.transition = 'none';
+              img.style.transform = '';
+              targetSlot.replaceChildren(img);
+              const dropRows = targetRow - fromRow;
+              if (dropRows > 0) {
+                const distance = dropRows * targetSlot.getBoundingClientRect().height;
+                fallAnimations.push(img.animate(
+                  [{ transform: `translate3d(0,-${distance}px,0)` }, { transform: 'translate3d(0,0,0)' }],
+                  { duration: 360, easing: 'cubic-bezier(.16,.82,.2,1)', fill: 'none' }
+                ));
+              }
+            }
+            targetRow--;
+          }
+          for (let row = targetRow; row >= segmentStart; row--) {
+            const symbol = choose();
+            nextGrid[col][row] = symbol;
+            const targetSlot = slots[row + 5];
+            fillSlot(targetSlot, symbol);
+            const img = targetSlot.querySelector('img');
+            if (img) {
+              const distance = (row - segmentStart + 1) * targetSlot.getBoundingClientRect().height;
               fallAnimations.push(img.animate(
                 [{ transform: `translate3d(0,-${distance}px,0)` }, { transform: 'translate3d(0,0,0)' }],
                 { duration: 360, easing: 'cubic-bezier(.16,.82,.2,1)', fill: 'none' }
               ));
             }
           }
-        });
-        for (let row = 0; row < refillCount; row++) {
-          const symbol = choose();
-          nextGrid[col][row] = symbol;
-          const targetSlot = slots[row + 5];
-          fillSlot(targetSlot, symbol);
-          const img = targetSlot.querySelector('img');
-          if (img) {
-            const distance = (refillCount - row) * targetSlot.getBoundingClientRect().height;
-            fallAnimations.push(img.animate(
-              [{ transform: `translate3d(0,-${distance}px,0)` }, { transform: 'translate3d(0,0,0)' }],
-              { duration: 360, easing: 'cubic-bezier(.16,.82,.2,1)', fill: 'none' }
-            ));
-          }
+          segmentStart = segmentEnd + 1;
         }
       }
       if (fallAnimations.length) {
@@ -445,6 +458,11 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
     }
 
     const finalGrid = columns.map(() => Array.from({ length: 5 }, choose));
+    // 爆弾の下にある出目は空白にし、配当・連鎖・補充判定に使わない。
+    for (const key of pinnedBombs.keys()) {
+      const [col, row] = key.split(',').map(Number);
+      finalGrid[col][row] = null;
+    }
     const stagger = 85;
     const moveDuration = 520;
     const moveDistance = 'translate3d(0,50%,0)';

@@ -466,11 +466,12 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
 
     // 上下左右につながった同一絵柄が4個以上なら消し、0.75秒待ってから上から補充。
     const result = await resolveMatches(finalGrid);
-    if (isFreeSpin || freeSpins > 0) {
+    if (freeSpins > 0) {
       addFreeGameBomb();
       renderPinnedBombs();
+    } else {
+      clearFreeGameBombs();
     }
-    if (freeSpins <= 0) clearFreeGameBombs();
     const payout = Math.round(FIXED_BET * result.totalWinMultiplier);
     try {
       const settleResponse = await fetch('/api/royal-jewel-blast/settle', {

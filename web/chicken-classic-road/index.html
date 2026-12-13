@@ -1248,7 +1248,9 @@
         sparks: [],
         runOverState: null,
         lastTime: 0,
-        rafId: 0
+        rafId: 0,
+        inputQueue: [],
+        inputProcessing: false
       };
 
       const el = {
@@ -1879,7 +1881,31 @@
         setToast(state.difficulty + ' スタート！奥へ進んでコインを拾おう');
       }
 
-      async function movePlayer(dCol, dRow) {
+      function movePlayer(dCol, dRow) {
+        if (state.phase === 'finished' || state.phase === 'runover') return;
+        // Queue rapid repeated taps so every forward press is processed in order.
+        if (state.inputQueue.length >= 8) {
+          setToast('連続移動を処理中だよ');
+          return;
+        }
+        state.inputQueue.push([dCol, dRow]);
+        if (state.inputProcessing) return;
+        state.inputProcessing = true;
+        (async function drainMoveQueue() {
+          try {
+            while (state.inputQueue.length && state.phase !== 'finished' && state.phase !== 'runover') {
+              const move = state.inputQueue.shift();
+              await executeMovePlayer(move[0], move[1]);
+            }
+          } finally {
+            state.inputProcessing = false;
+            if (state.phase !== 'playing') state.inputQueue.length = 0;
+            else if (state.inputQueue.length) movePlayer(0, 0);
+          }
+        })();
+      }
+
+      async function executeMovePlayer(dCol, dRow) {
         if (state.phase === 'idle') {
           startRun();
           return;

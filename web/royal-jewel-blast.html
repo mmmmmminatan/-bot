@@ -308,7 +308,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
       grid = nextGrid;
     }
     renderWin(totalWinMultiplier, true);
-    return grid;
+    return { grid, totalWinMultiplier };
   }
 
   async function initialize() {
@@ -421,7 +421,25 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 
     // 上下左右につながった同一絵柄が4個以上なら消し、0.75秒待ってから上から補充。
-    await resolveMatches(finalGrid);
+    const result = await resolveMatches(finalGrid);
+    const payout = Math.round(FIXED_BET * result.totalWinMultiplier);
+    try {
+      const settleResponse = await fetch('/api/royal-jewel-blast/settle', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+        body: JSON.stringify({ payout })
+      });
+      const settleData = await settleResponse.json().catch(() => ({}));
+      if (!settleResponse.ok || !settleData.ok) throw new Error(settleData.error || 'settlement_failed');
+      balance = Number(settleData.balance);
+      renderBalance();
+    } catch (error) {
+      console.error('Royal Jewel Blast payout settlement failed:', error);
+      button.textContent = 'PAYOUT ERROR';
+      await wait(1400);
+    }
+    button.textContent = 'SPIN';
     button.disabled = false;
   }
 

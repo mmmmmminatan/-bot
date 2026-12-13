@@ -2586,7 +2586,7 @@ if __name__ == "__main__":
     app.run(host="0.0.0.0", port=int(os.environ.get("PORT", "10000")))
 
 # ==================================================
-# CHICKEN CLASSIC ROAD — shared MTC / OWO score ledger
+# CHICKEN CLASSIC ROAD — OWO score ledger
 # ==================================================
 CHICKEN_CLASSIC_DIFFICULTIES = {
     "easy": {"fail": 0.08, "multipliers": [1.03,1.07,1.12,1.17,1.23,1.29,1.36,1.44,1.53,1.63,1.75,1.88,2.04,2.22,2.45,2.72,3.06,3.50,4.08,4.90]},
@@ -2597,18 +2597,18 @@ CHICKEN_CLASSIC_DIFFICULTIES = {
 
 def chicken_ensure_tables(cursor):
     cursor.execute("""CREATE TABLE IF NOT EXISTS web_chicken_rounds (
-        round_id BIGSERIAL PRIMARY KEY,user_id TEXT NOT NULL,currency TEXT NOT NULL DEFAULT 'MTC',
+        round_id BIGSERIAL PRIMARY KEY,user_id TEXT NOT NULL,currency TEXT NOT NULL DEFAULT 'OWO',
         bet BIGINT NOT NULL,steps INTEGER NOT NULL DEFAULT 0,
         state JSONB NOT NULL DEFAULT '{}'::jsonb,finished BOOLEAN NOT NULL DEFAULT FALSE,
         created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )""")
-    cursor.execute("ALTER TABLE web_chicken_rounds ADD COLUMN IF NOT EXISTS currency TEXT NOT NULL DEFAULT 'MTC'")
+    cursor.execute("ALTER TABLE web_chicken_rounds ADD COLUMN IF NOT EXISTS currency TEXT NOT NULL DEFAULT 'OWO'")
     cursor.execute("ALTER TABLE web_chicken_rounds ADD COLUMN IF NOT EXISTS difficulty TEXT NOT NULL DEFAULT 'easy'")
     cursor.execute("CREATE INDEX IF NOT EXISTS web_chicken_active_idx ON web_chicken_rounds(user_id) WHERE finished=FALSE")
 
 def chicken_currency(data_or_args):
     currency = data_or_args.get("currency", "OWO")
-    return currency if currency in ("MTC", "OWO") else None
+    return "OWO" if currency == "OWO" else None
 
 def chicken_multiplier(difficulty, steps):
     config = CHICKEN_CLASSIC_DIFFICULTIES.get(difficulty, CHICKEN_CLASSIC_DIFFICULTIES["easy"])

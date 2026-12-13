@@ -484,6 +484,14 @@ def home():
 
 
 
+@app.get("/royal-jewel-blast")
+@app.get("/royal-jewel-blast/")
+def royal_jewel_blast_page():
+    response = send_from_directory(BASE_DIR, "royal-jewel-blast.html")
+    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+    return response
+
+
 @app.get("/cheeseslot")
 @app.get("/cheeseslot.html")
 def cheeseslot_page():

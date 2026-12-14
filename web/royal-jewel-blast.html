@@ -834,13 +834,24 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
       balance = Number(settleData.balance);
       renderBalance();
       if (payout >= spinBet * 50) await showBigWin(payout);
-      if (payout > spinBet) {
-        fetch('/api/royal-jewel-blast/log-win', {
-          method: 'POST',
-          credentials: 'same-origin',
-          headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
-          body: JSON.stringify({ bet: spinBet, payout })
-        }).catch(error => console.warn('Royal Jewel Blast win log failed:', error));
+      // 収支が+1 OWO以上なら必ずWIN FEEDとDiscordログへ送信する。
+      if (payout >= spinBet + 1) {
+        try {
+          const logResponse = await fetch('/api/royal-jewel-blast/log-win', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+            body: JSON.stringify({ bet: spinBet, payout })
+          });
+          const logData = await logResponse.json().catch(() => ({}));
+          if (!logResponse.ok || !logData.ok || !logData.logged) {
+            console.warn('Royal Jewel Blast win log rejected:', logData);
+          } else if (logData.discord_channels_sent < 2) {
+            console.warn('Royal Jewel Blast Discord logs partially delivered:', logData);
+          }
+        } catch (error) {
+          console.warn('Royal Jewel Blast win log failed:', error);
+        }
       }
     } catch (error) {
       console.error('Royal Jewel Blast payout settlement failed:', error);

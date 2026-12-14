@@ -775,33 +775,40 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
       strip.style.transform = 'translate3d(0,0,0)';
     });
 
-    // STOPが押されていたら回転演出を飛ばし、最初に決まった出目を即時表示する。
-    if (!stopRequested) {
-      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    // 各レーンの停止アニメーション完了イベントで、そのレーンの停止音を鳴らす。
+    // STOP操作時も短い停止アニメーションを残し、音と停止を同期させる。
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const settleDuration = stopRequested ? 120 : moveDuration;
+    let settledCount = 0;
+    await new Promise(resolve => {
       columns.forEach(({ strip }, c) => {
         setTimeout(() => {
-          if (stopRequested) return;
-          strip.style.transition = `transform ${moveDuration}ms cubic-bezier(.16,.82,.2,1)`;
+          let completed = false;
+          const finishLane = () => {
+            if (completed) return;
+            completed = true;
+            playReelStopSound();
+            settledCount++;
+            if (settledCount === columns.length) resolve();
+          };
+          strip.addEventListener('transitionend', event => {
+            if (event.target === strip && event.propertyName === 'transform') finishLane();
+          }, { once: true });
+          strip.style.transition = `transform ${settleDuration}ms cubic-bezier(.16,.82,.2,1)`;
           strip.style.transform = moveDistance;
+          // transitionend が発火しない環境でも処理が止まらないようにする。
+          setTimeout(finishLane, settleDuration + 120);
         }, c * stagger);
       });
-      await waitSpin(moveDuration + (columns.length - 1) * stagger + 50);
-    }
+    });
 
-    // STOP時も通常時も、同じfinalGridを表示して同じ配当処理へ進む。
+    // 全レーンの停止完了後、同じfinalGridを表示して配当処理へ進む。
     columns.forEach(({ strip, slots }, c) => {
       for (let row = 0; row < 5; row++) fillSlot(slots[row + 5], finalGrid[c][row]);
       for (let row = 0; row < 5; row++) fillSlot(slots[row], null);
       strip.style.transition = 'none';
       strip.style.transform = 'translate3d(0,0,0)';
     });
-    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-
-    // 6レーンの停止確定に合わせて、クリスタル打撃音を左から順に鳴らす。
-    for (let col = 0; col < 6; col++) {
-      playReelStopSound();
-      if (col < 5) await wait(85);
-    }
 
     // 新しい爆弾は停止した出目のマスに固定する。以後の連鎖でも位置を変えない。
     if (newBomb) {

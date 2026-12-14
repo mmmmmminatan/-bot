@@ -180,6 +180,7 @@ GAME_MAINTENANCE = {
     "excavation": {"label": "発掘スロット", "message": "発掘スロットはメンテナンス中です。"},
     "chicken": {"label": "チキンロード", "message": "チキンロードはメンテナンス中です。"},
     "crash": {"label": "クラッシュ", "message": "クラッシュはメンテナンス中です。"},
+    "royaljewelblast": {"label": "ロイヤルジュエルブラスト", "message": "ロイヤルジュエルブラストはメンテナンス中です。"},
 }
 GAME_PAGE_PATHS = {
     "/plinko": "plinko", "/plinko.html": "plinko",
@@ -193,6 +194,8 @@ GAME_PAGE_PATHS = {
     "/excavation": "excavation", "/excavation.html": "excavation",
     "/chicken": "chicken", "/chicken.html": "chicken",
     "/crash": "crash", "/crash.html": "crash",
+    "/royal-jewel-blast": "royaljewelblast", "/royal-jewel-blast/": "royaljewelblast",
+    "/royal-jewel-blast.html": "royaljewelblast",
 }
 GAME_API_PREFIXES = {
     "/api/plinko/": "plinko", "/api/roulette/": "roulette",

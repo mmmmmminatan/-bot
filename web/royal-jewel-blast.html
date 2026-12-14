@@ -539,7 +539,12 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
         }
       }
       if (fallAnimations.length) {
-        await Promise.all(fallAnimations.map(animation => animation.finished.catch(() => {})));
+        // 列ごとに落下完了を待ち、止まった列から順番に停止音を鳴らす。
+        await Promise.all(fallAnimationsByColumn.map(async animations => {
+          if (!animations.length) return;
+          await Promise.all(animations.map(animation => animation.finished.catch(() => {})));
+          playReelStopSound();
+        }));
       }
       grid = nextGrid;
     }

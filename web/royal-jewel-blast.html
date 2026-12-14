@@ -766,50 +766,37 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
     const moveDuration = 520;
     const moveDistance = 'translate3d(0,50%,0)';
 
-    // 5マスを1本の連続したリールとして扱い、ストリップ全体を下へ送る。
-    // 下端から順に表示領域を抜けるため、5マスが一斉には消えない。
-    columns.forEach(({ strip }, c) => {
+    // 各レーンを独立して動かし、そのレーン自身の停止イベントで即座に音を鳴らす。
+    await Promise.all(columns.map(({ strip }, c) => new Promise(resolve => {
+      let completed = false;
+      const finishLane = () => {
+        if (completed) return;
+        completed = true;
+        strip.removeEventListener('transitionend', onEnd);
+        playReelStopSound();
+        resolve();
+      };
+      const onEnd = event => {
+        if (event.target === strip && event.propertyName === 'transform') finishLane();
+      };
       setTimeout(() => {
-        if (stopRequested) return;
+        if (stopRequested) {
+          finishLane();
+          return;
+        }
+        strip.addEventListener('transitionend', onEnd);
         strip.style.transition = `transform ${moveDuration}ms cubic-bezier(.55,0,.9,.45)`;
         strip.style.transform = moveDistance;
+        setTimeout(finishLane, moveDuration + 140);
       }, c * stagger);
-    });
-    await waitSpin(moveDuration + (columns.length - 1) * stagger + 40);
+    })));
 
-    // 上側の5枠に次の出目を配置。背景・レーンは固定したまま。
+    // 全レーンの停止処理が終わった後に、表示用の出目を反映する。
     columns.forEach(({ strip, slots }, c) => {
       for (let row = 0; row < 5; row++) fillSlot(slots[row], finalGrid[c][row]);
       for (let row = 5; row < 10; row++) fillSlot(slots[row], null);
       strip.style.transition = 'none';
       strip.style.transform = 'translate3d(0,0,0)';
-    });
-
-    // 各レーンの停止アニメーション完了イベントで、そのレーンの停止音を鳴らす。
-    // STOP操作時も短い停止アニメーションを残し、音と停止を同期させる。
-    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-    const settleDuration = stopRequested ? 120 : moveDuration;
-    let settledCount = 0;
-    await new Promise(resolve => {
-      columns.forEach(({ strip }, c) => {
-        setTimeout(() => {
-          let completed = false;
-          const finishLane = () => {
-            if (completed) return;
-            completed = true;
-            playReelStopSound();
-            settledCount++;
-            if (settledCount === columns.length) resolve();
-          };
-          strip.addEventListener('transitionend', event => {
-            if (event.target === strip && event.propertyName === 'transform') finishLane();
-          }, { once: true });
-          strip.style.transition = `transform ${settleDuration}ms cubic-bezier(.16,.82,.2,1)`;
-          strip.style.transform = moveDistance;
-          // transitionend が発火しない環境でも処理が止まらないようにする。
-          setTimeout(finishLane, settleDuration + 120);
-        }, c * stagger);
-      });
     });
 
     // 全レーンの停止完了後、同じfinalGridを表示して配当処理へ進む。

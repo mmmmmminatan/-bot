@@ -548,16 +548,31 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
     overlay.classList.add('active');
     overlay.setAttribute('aria-hidden', 'false');
     await wait(120);
-    // JPと×500は表示上のレーンには残し、抽選上の重みだけを小さくする。
-    function weightedIndex(values, rareValue, rareChance) {
-      const rareIndexes = values.map((value, index) => value === rareValue ? index : -1).filter(index => index >= 0);
-      const commonIndexes = values.map((value, index) => value === rareValue ? -1 : index).filter(index => index >= 0);
-      if (!rareIndexes.length) return Math.floor(Math.random() * values.length);
-      if (Math.random() < rareChance) return rareIndexes[Math.floor(Math.random() * rareIndexes.length)];
-      return commonIndexes[Math.floor(Math.random() * commonIndexes.length)];
+    // MINI JPC / BIG JPC 共通の個別確率。重複表示マスの数に確率を左右されない。
+    const LEFT_PROBABILITIES = [
+      [5, 30], [10, 40], [30, 20], [50, 9], ['JP', 1]
+    ];
+    const RIGHT_PROBABILITIES = [
+      [2, 20], [5, 20], [7, 15], [10, 15], [15, 14], [30, 15], [500, 1]
+    ];
+    function weightedValueIndex(values, probabilities) {
+      const roll = Math.random() * 100;
+      let cumulative = 0;
+      let selectedValue = probabilities[probabilities.length - 1][0];
+      for (const [value, probability] of probabilities) {
+        cumulative += probability;
+        if (roll < cumulative) {
+          selectedValue = value;
+          break;
+        }
+      }
+      const matchingIndexes = values
+        .map((value, index) => value === selectedValue ? index : -1)
+        .filter(index => index >= 0);
+      return matchingIndexes[Math.floor(Math.random() * matchingIndexes.length)];
     }
-    const leftIndex = weightedIndex(JPC_LEFT, 'JP', 0.002);
-    const rightIndex = weightedIndex(JPC_RIGHT, 500, 0.001);
+    const leftIndex = weightedValueIndex(JPC_LEFT, LEFT_PROBABILITIES);
+    const rightIndex = weightedValueIndex(JPC_RIGHT, RIGHT_PROBABILITIES);
     const cellHeight = 38;
     const cycles = 5;
     const leftOffset = (cycles * JPC_LEFT.length + leftIndex - 2) * cellHeight;

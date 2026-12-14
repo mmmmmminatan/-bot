@@ -1453,6 +1453,33 @@ def api_royal_jewel_blast_spin():
         return jsonify({"ok": False, "error": "spin_debit_failed"}), 503
 
 
+@app.post("/api/royal-jewel-blast/log-win")
+def api_royal_jewel_blast_log_win():
+    user = session.get("user")
+    if not user:
+        return jsonify({"ok": False, "error": "login_required"}), 401
+    token = session.get("csrf_token")
+    if not token or request.headers.get("X-CSRF-Token") != token:
+        return jsonify({"ok": False, "error": "csrf_failed"}), 403
+    try:
+        data = request.get_json(silent=True) or {}
+        bet = int(data.get("bet", 0))
+        payout = int(data.get("payout", 0))
+        if bet <= 0 or payout <= bet or payout > 10**12:
+            return jsonify({"ok": True, "logged": False})
+        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+            with connection.cursor() as cursor:
+                record_web_game_activity(
+                    cursor, user, "ROYAL JEWEL BLAST", "OWO",
+                    bet, payout, payout - bet
+                )
+            connection.commit()
+        return jsonify({"ok": True, "logged": True})
+    except Exception:
+        app.logger.exception("Royal Jewel Blast win feed logging failed")
+        return jsonify({"ok": False, "error": "win_log_failed"}), 503
+
+
 @app.post("/api/presence")
 def api_presence():
     if not DATABASE_URL:

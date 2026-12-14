@@ -190,7 +190,13 @@
 
 /* More navigation and category screens */
 .more-screen{position:fixed;inset:0;z-index:100000;background:var(--bg);color:var(--text);overflow:auto;padding:24px 18px calc(100px + env(safe-area-inset-bottom));}
-.more-screen-inner{width:min(760px,100%);margin:0 auto}.more-head{display:flex;align-items:center;gap:16px;margin:8px 0 26px}.more-back{width:44px;height:44px;padding:0;border-radius:50%;font-size:24px}.more-title{font-size:25px;font-weight:900;margin:0}.more-group{border-radius:22px;overflow:hidden;background:#242424;margin:0 0 18px}.more-row{width:100%;min-height:76px;display:flex;align-items:center;gap:18px;padding:18px 22px;border:0;border-bottom:1px solid #3b3b3b;border-radius:0;background:transparent;color:var(--text);text-align:left;font-size:20px;font-weight:700}.more-row:last-child{border-bottom:0}.more-row .more-icon{width:36px;flex:0 0 36px;text-align:center;font-size:25px}.more-row .more-arrow{margin-left:auto;font-size:28px;color:#bbb}.more-row:active{background:#333}.more-primary{min-height:104px;border-radius:22px;font-size:24px}.more-primary .more-icon{font-size:32px}.more-accent{color:#ff5368}.more-subtitle{font-size:13px;color:var(--muted);margin:0 0 12px 6px;font-weight:800;letter-spacing:.08em}.more-screen [hidden]{display:none!important}@media(min-width:681px){.more-screen{padding-top:36px}.more-row{min-height:68px;font-size:18px}.more-primary{min-height:88px;font-size:22px}}
+.more-screen-inner{width:min(760px,100%);margin:0 auto}
+.more-profile{display:flex;align-items:center;gap:16px;padding:18px 20px;margin:0 0 20px;border-radius:22px;background:#242424;border:1px solid #353535}
+.more-profile[hidden]{display:none!important}
+.more-profile-avatar{width:68px;height:68px;flex:0 0 68px;border-radius:50%;object-fit:cover;background:#3a3a3a;border:2px solid #555}
+.more-profile-info{min-width:0;display:grid;gap:5px}
+.more-profile-name{font-size:19px;font-weight:900;overflow-wrap:anywhere}
+.more-profile-tag{font-size:13px;color:var(--muted);overflow-wrap:anywhere}.more-head{display:flex;align-items:center;gap:16px;margin:8px 0 26px}.more-back{width:44px;height:44px;padding:0;border-radius:50%;font-size:24px}.more-title{font-size:25px;font-weight:900;margin:0}.more-group{border-radius:22px;overflow:hidden;background:#242424;margin:0 0 18px}.more-row{width:100%;min-height:76px;display:flex;align-items:center;gap:18px;padding:18px 22px;border:0;border-bottom:1px solid #3b3b3b;border-radius:0;background:transparent;color:var(--text);text-align:left;font-size:20px;font-weight:700}.more-row:last-child{border-bottom:0}.more-row .more-icon{width:36px;flex:0 0 36px;text-align:center;font-size:25px}.more-row .more-arrow{margin-left:auto;font-size:28px;color:#bbb}.more-row:active{background:#333}.more-primary{min-height:104px;border-radius:22px;font-size:24px}.more-primary .more-icon{font-size:32px}.more-accent{color:#ff5368}.more-subtitle{font-size:13px;color:var(--muted);margin:0 0 12px 6px;font-weight:800;letter-spacing:.08em}.more-screen [hidden]{display:none!important}@media(min-width:681px){.more-screen{padding-top:36px}.more-row{min-height:68px;font-size:18px}.more-primary{min-height:88px;font-size:22px}}
 </style>
 <link rel="stylesheet" href="/global-header.css?v=8"><script defer src="/global-header.js?v=9"></script></head>
 <body>
@@ -313,6 +319,13 @@
       <div class="more-screen-inner">
         <div class="more-head"><button class="more-back" id="moreClose" type="button" aria-label="Close">×</button><h1 class="more-title" id="moreHeading">More</h1></div>
         <div id="moreHomeView">
+          <section class="more-profile" id="moreProfile" hidden aria-label="ログイン中のアカウント">
+            <img class="more-profile-avatar" id="moreProfileAvatar" alt="Discord avatar">
+            <div class="more-profile-info">
+              <div class="more-profile-name" id="moreProfileName"></div>
+              <div class="more-profile-tag" id="moreProfileTag"></div>
+            </div>
+          </section>
           <div class="more-group"><button class="more-row more-primary" id="openCasinoMenu" type="button"><span class="more-icon">🎰</span><span>カジノ</span><span class="more-arrow">›</span></button></div>
           <div class="more-group">
             <button class="more-row" type="button" id="openBonus"><span class="more-icon">🎁</span><span>ボーナス</span><span class="more-arrow">›</span></button>
@@ -472,6 +485,19 @@
           document.getElementById('welcomeSuffix').textContent = language==='ja' ? 'さん。' : '!';
           document.getElementById('welcomeText').textContent = translations[language].logged;
           document.getElementById('accountName').textContent = displayName;
+          // Mirror the authenticated Discord profile at the top of the More menu.
+          const moreProfile = document.getElementById('moreProfile');
+          const moreProfileAvatar = document.getElementById('moreProfileAvatar');
+          const moreProfileName = document.getElementById('moreProfileName');
+          const moreProfileTag = document.getElementById('moreProfileTag');
+          moreProfileName.textContent = displayName;
+          moreProfileTag.textContent = data.user.username ? '@' + data.user.username : 'Discordアカウント';
+          if (data.user.avatar) {
+            moreProfileAvatar.src = data.user.avatar;
+          } else {
+            moreProfileAvatar.src = 'https://cdn.discordapp.com/embed/avatars/0.png';
+          }
+          moreProfile.hidden = false;
           document.getElementById('loginButton').hidden = true;
           document.getElementById('walletButton').hidden = false;
           document.getElementById('logoutButton').hidden = false;

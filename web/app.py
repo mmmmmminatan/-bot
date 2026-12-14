@@ -1527,8 +1527,8 @@ def api_royal_jewel_blast_log_win():
                     bet, payout, payout - bet
                 )
             connection.commit()
-        send_web_game_win_log(user, "ROYAL JEWEL BLAST", bet, payout, "OWO")
-        return jsonify({"ok": True, "logged": True})
+        discord_channels_sent = send_web_game_win_log(user, "ROYAL JEWEL BLAST", bet, payout, "OWO")
+        return jsonify({"ok": True, "logged": True, "discord_channels_sent": discord_channels_sent})
     except Exception:
         app.logger.exception("Royal Jewel Blast win feed logging failed")
         return jsonify({"ok": False, "error": "win_log_failed"}), 503

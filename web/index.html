@@ -574,13 +574,20 @@
             }
             return result;
           };
-          await send({enabled:document.getElementById('globalMaintenanceEnabled').checked,message:document.getElementById('globalMaintenanceMessage').value});
+          const games={};
           for(const [key] of maintenanceGames){
             const toggle=document.querySelector('[data-game="'+key+'"]');
             const message=document.querySelector('[data-message="'+key+'"]');
-            await send({game:key,enabled:toggle.checked,message:message.value});
+            games[key]={enabled:toggle.checked,message:message.value};
           }
-          status.textContent='保存しました';
+          const saved=await send({
+            enabled:document.getElementById('globalMaintenanceEnabled').checked,
+            message:document.getElementById('globalMaintenanceMessage').value,
+            games
+          });
+          status.textContent=saved.skipped_games?.length
+            ? '一部のゲームがサーバー未登録です：'+saved.skipped_games.join(', ')
+            : '保存しました';
           maintenanceLoaded=true;
         }catch(error){status.textContent=error.message||'保存に失敗しました';}
       });

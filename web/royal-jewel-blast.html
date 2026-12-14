@@ -26,15 +26,16 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
 .symbol-track img{display:block;flex:0 0 100%;width:82%;height:82%;margin:0 auto;object-fit:contain;filter:drop-shadow(0 2px 4px rgba(92,20,90,.18));user-select:none;-webkit-user-drag:none;pointer-events:none}
 /* 出目の点滅演出は使用しない */
 .result-panel{position:fixed;z-index:5;left:50%;top:calc(50% + min(40vw,41dvh) + 10px);bottom:auto;transform:translateX(-50%);width:min(92vw,520px);min-height:48px;display:grid;grid-template-columns:1fr 1.12fr 1fr;gap:0;padding:3px 8px;border:1px solid rgba(255,255,255,.72);border-radius:16px;background:linear-gradient(110deg,rgba(255,255,255,.32),rgba(255,225,248,.24),rgba(255,255,255,.32));backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:0 4px 16px rgba(70,10,60,.2),inset 0 1px 2px rgba(255,255,255,.5);text-align:center;color:#fff;align-items:center}.result-item{min-width:0;padding:4px 3px}.result-item+.result-item{border-left:1px solid rgba(255,255,255,.32)}.result-label{font-size:9px;font-weight:800;letter-spacing:.14em;opacity:.9}.result-value{margin-top:3px;font-size:15px;font-weight:900;text-shadow:0 1px 3px rgba(80,15,65,.4);white-space:nowrap}.result-item:nth-child(2){padding-block:9px;min-height:54px;display:flex;flex-direction:column;justify-content:center}.result-item:nth-child(2) .result-value{font-size:clamp(12px,3.4vw,17px);color:#fff3a8;letter-spacing:-.02em}@media (orientation:landscape){.result-panel{top:calc(50% + min(40vw,41dvh) + 8px);width:min(70vw,460px)}}
-  .spin-wrap{position:fixed;z-index:5;left:50%;bottom:calc(11vh + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(350px,94vw);display:grid;grid-template-columns:1fr 1.18fr 1fr;align-items:center;gap:10px}
-.spin-button{width:100%;aspect-ratio:1/1;max-height:82px;border:1px solid rgba(255,255,255,.95);border-radius:50%;background:linear-gradient(180deg,#ffdcf6 0%,#f28ad5 55%,#d94db2 100%);color:#fff;font-weight:900;font-size:clamp(13px,4vw,18px);letter-spacing:.05em;text-shadow:0 1px 3px rgba(110,25,90,.5);box-shadow:0 5px 0 #a72c83,0 8px 18px rgba(120,20,100,.24),inset 0 1px 2px rgba(255,255,255,.9);cursor:pointer;-webkit-tap-highlight-color:transparent}
-.spin-button:active{transform:translateY(3px);box-shadow:0 2px 0 #a72c83,0 5px 12px rgba(120,20,100,.2)}
-.spin-button:disabled,.control-button:disabled{opacity:.55;cursor:default}
-.side-control{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-width:0}
-.control-button{width:100%;min-height:42px;border:1px solid rgba(255,255,255,.82);border-radius:22px;background:linear-gradient(180deg,rgba(255,238,250,.9),rgba(218,90,183,.92));color:#fff;font-weight:900;font-size:12px;letter-spacing:.04em;box-shadow:0 3px 0 #a72c83,0 5px 12px rgba(120,20,100,.2);cursor:pointer}
-.bet-controls{display:flex;align-items:center;gap:4px;width:100%}.bet-controls .control-button{min-height:36px;padding:0 5px;font-size:11px}
-.control-caption{font-size:9px;font-weight:900;letter-spacing:.08em;color:#fff;text-shadow:0 1px 3px #8e2674}
-@media (orientation:landscape){body::before{background-image:url('/royal-jewel-blast/materials/landscape.png')}.machine{width:min(88vw,calc(82dvh * 1.2));max-height:82dvh;aspect-ratio:6/5}.spin-wrap{bottom:3vh;width:min(350px,65vw)}.spin-button{max-height:64px}.control-button{min-height:36px}}
+  .spin-wrap{position:fixed;z-index:5;left:50%;bottom:calc(9vh + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(350px,94vw);display:grid;grid-template-columns:1fr 1.18fr 1fr;grid-template-rows:auto auto;align-items:center;justify-items:center;column-gap:10px;row-gap:12px}
+ .spin-button{grid-column:2;grid-row:1;width:100%;aspect-ratio:1/1;max-height:82px;border:1px solid rgba(255,255,255,.95);border-radius:50%;background:linear-gradient(180deg,#ffdcf6 0%,#f28ad5 55%,#d94db2 100%);color:#fff;font-weight:900;font-size:clamp(13px,4vw,18px);letter-spacing:.05em;text-shadow:0 1px 3px rgba(110,25,90,.5);box-shadow:0 5px 0 #a72c83,0 8px 18px rgba(120,20,100,.24),inset 0 1px 2px rgba(255,255,255,.9);cursor:pointer;-webkit-tap-highlight-color:transparent}
+ .spin-button:active{transform:translateY(3px);box-shadow:0 2px 0 #a72c83,0 5px 12px rgba(120,20,100,.2)}
+ .spin-button:disabled,.control-button:disabled{opacity:.55;cursor:default}
+ .bet-step{grid-row:1;width:48px;height:48px;border-radius:50%;font-size:27px;line-height:1}
+ #betDown{grid-column:1} #betUp{grid-column:3}
+ .control-button{width:100%;min-height:42px;border:1px solid rgba(255,255,255,.82);border-radius:22px;background:linear-gradient(180deg,rgba(255,238,250,.9),rgba(218,90,183,.92));color:#fff;font-weight:900;font-size:12px;letter-spacing:.04em;box-shadow:0 3px 0 #a72c83,0 5px 12px rgba(120,20,100,.2);cursor:pointer}
+ #autoButton{grid-column:2;grid-row:2;width:88%;min-height:38px;border-radius:20px;font-size:12px;letter-spacing:.1em}
+ .control-caption{font-size:9px;font-weight:900;letter-spacing:.08em;color:#fff;text-shadow:0 1px 3px #8e2674}
+ @media (orientation:landscape){body::before{background-image:url('/royal-jewel-blast/materials/landscape.png')}.machine{width:min(88vw,calc(82dvh * 1.2));max-height:82dvh;aspect-ratio:6/5}.spin-wrap{bottom:3vh;width:min(350px,65vw)}.spin-button{max-height:64px}.control-button{min-height:36px}}
 @media(max-width:520px) and (orientation:portrait){.machine{width:96vw;max-height:82dvh}.spin-wrap{bottom:calc(12vh + env(safe-area-inset-bottom))}}
 @keyframes jpcStarSpin{0%{transform:rotate(0) scale(1)}50%{transform:rotate(360deg) scale(1.35)}100%{transform:rotate(720deg) scale(1)}}
 .jpc-overlay{position:fixed;inset:0;z-index:30;display:none;place-items:center;padding:16px;background:rgba(30,8,28,.78);backdrop-filter:blur(8px)}
@@ -128,7 +129,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
   <div class="result-item"><div class="result-label">BET</div><div class="result-value" id="betValue">—</div></div>
 </div>
 <div class="jpc-overlay" id="jpcOverlay" aria-hidden="true"><div class="jpc-card"><div class="jpc-title" id="jpcTitle">MINI JPC</div><div class="jpc-lanes"><div class="jpc-lane-wrap"><div class="jpc-lane-label">BET LANE</div><div class="jpc-window"><div class="jpc-track" id="jpcLeftTrack"></div><div class="jpc-pointer"></div></div></div><div class="jpc-times">×</div><div class="jpc-lane-wrap"><div class="jpc-lane-label">MULTIPLIER</div><div class="jpc-window"><div class="jpc-track" id="jpcRightTrack"></div><div class="jpc-pointer"></div></div></div></div><div class="jpc-result" id="jpcResult">STOPPING...</div><div class="jpc-sub">2つのレーンの停止位置で結果が決まります</div></div></div>
-<div class="spin-wrap"><div class="side-control"><span class="control-caption">AUTO</span><button class="control-button" id="autoButton" type="button">OFF</button></div><button class="spin-button" id="spinButton" type="button">SPIN</button><div class="side-control"><span class="control-caption">BET</span><div class="bet-controls"><button class="control-button" id="betDown" type="button">−50</button><button class="control-button" id="betUp" type="button">+50</button></div></div></div>
+<div class="spin-wrap"><button class="control-button bet-step" id="betDown" type="button" aria-label="ベットを下げる">−</button><button class="spin-button" id="spinButton" type="button">SPIN</button><button class="control-button bet-step" id="betUp" type="button" aria-label="ベットを上げる">+</button><button class="control-button" id="autoButton" type="button">AUTO：OFF</button></div>
 <script>
 (() => {
   const root = '/Royal%20Jewel%20Blast/symbols/';
@@ -800,7 +801,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
 
   button.disabled = true;
   button.addEventListener('click', spin);
-  autoButton.addEventListener('click', () => { autoEnabled = !autoEnabled; autoButton.textContent = autoEnabled ? 'ON' : 'OFF'; if (autoEnabled && !spinInProgress && !button.disabled && columns.length === 6) spin(); });
+  autoButton.addEventListener('click', () => { autoEnabled = !autoEnabled; autoButton.textContent = autoEnabled ? 'AUTO：ON' : 'AUTO：OFF'; if (autoEnabled && !spinInProgress && !button.disabled && columns.length === 6) spin(); });
   betDownButton.addEventListener('click', () => { if (spinInProgress || button.disabled) return; currentBet = Math.max(50, currentBet - 50); renderBet(); });
   betUpButton.addEventListener('click', () => { if (spinInProgress || button.disabled) return; currentBet = Math.min(100000, currentBet + 50); renderBet(); });
   initialize();

@@ -562,7 +562,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
 
 
   const JPC_LEFT = [10, 30, 10, 5, 'JP', 5, 10, 30, 10, 50];
-  const JPC_RIGHT = [10, 5, 10, 30, 5, 7, 15, 2, 500, 2, 15, 7, 5, 30];
+  const JPC_RIGHT = [2, 3, 5, 7, 10, 500];
 
   async function runJpc(isBig) {
     const overlay = document.getElementById('jpcOverlay');
@@ -592,7 +592,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
       [5, 30], [10, 40], [30, 20], [50, 9], ['JP', 1]
     ];
     const RIGHT_PROBABILITIES = [
-      [2, 20.8], [5, 20], [7, 15], [10, 15], [15, 14], [30, 15], [500, 0.2]
+      [2, 20.8], [3, 29], [5, 20], [7, 15], [10, 15], [500, 0.2]
     ];
     function weightedValueIndex(values, probabilities) {
       const roll = Math.random() * 100;

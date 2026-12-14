@@ -204,6 +204,17 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
   const columns = [];
   const imageCache = new Map();
   const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+  // リール停止時専用のクリスタル打撃音（Royal Jewel Blast 専用素材）
+  const reelStopSound = new Audio('/Royal%20Jewel%20Blast/materials/jewel_slot_stop.wav');
+  reelStopSound.preload = 'auto';
+  reelStopSound.volume = 0.82;
+  function playReelStopSound() {
+    try {
+      const sound = reelStopSound.cloneNode();
+      sound.volume = reelStopSound.volume;
+      sound.play().catch(() => {});
+    } catch (_) {}
+  }
   let spinInProgress = false;
   let stopRequested = false;
   let stopWake = null;
@@ -785,6 +796,12 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
       strip.style.transform = 'translate3d(0,0,0)';
     });
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+
+    // 6レーンの停止確定に合わせて、クリスタル打撃音を左から順に鳴らす。
+    for (let col = 0; col < 6; col++) {
+      playReelStopSound();
+      if (col < 5) await wait(85);
+    }
 
     // 新しい爆弾は停止した出目のマスに固定する。以後の連鎖でも位置を変えない。
     if (newBomb) {

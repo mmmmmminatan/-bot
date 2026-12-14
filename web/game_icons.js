@@ -1,8 +1,9 @@
 /* MBOT WEB game icon registry — refreshed nine-game artwork. */
 (() => {
   "use strict";
-  const version = "20261213-chicken-classic-road-zip-fallback-v9";
+  const version = "20261214-jewelblast-uploaded-icon-v10";
   const icons = Object.freeze({
+    royal_jewel_blast: "/game-icons/20261213203047_96330807.jpeg?v=" + version,
     highlow: "/game-icon/highlow.png?v=" + version,
     excavation: "/game-icon/excavation_slot.png?v=" + version,
     treasure_hunter: "/game-icon/treasure_hunter.png?v=" + version,

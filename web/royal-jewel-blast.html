@@ -477,6 +477,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
 
       const nextGrid = Array.from({ length: 6 }, () => Array(5).fill(null));
       const fallAnimations = [];
+      const fallAnimationsByColumn = Array.from({ length: 6 }, () => []);
       for (let col = 0; col < 6; col++) {
         const slots = columns[col].slots;
         // 爆弾マスを壁として列を区切り、宝石が爆弾の位置を通過しないようにする。
@@ -508,10 +509,12 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
               const dropRows = targetRow - fromRow;
               if (dropRows > 0) {
                 const distance = dropRows * targetSlot.getBoundingClientRect().height;
-                fallAnimations.push(img.animate(
+                const animation = img.animate(
                   [{ transform: `translate3d(0,-${distance}px,0)` }, { transform: 'translate3d(0,0,0)' }],
                   { duration: 360, easing: 'cubic-bezier(.16,.82,.2,1)', fill: 'none' }
-                ));
+                );
+                fallAnimations.push(animation);
+                fallAnimationsByColumn[col].push(animation);
               }
             }
             targetRow--;
@@ -524,10 +527,12 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
             const img = targetSlot.querySelector('img');
             if (img) {
               const distance = (row - segmentStart + 1) * targetSlot.getBoundingClientRect().height;
-              fallAnimations.push(img.animate(
+              const animation = img.animate(
                 [{ transform: `translate3d(0,-${distance}px,0)` }, { transform: 'translate3d(0,0,0)' }],
                 { duration: 360, easing: 'cubic-bezier(.16,.82,.2,1)', fill: 'none' }
-              ));
+              );
+              fallAnimations.push(animation);
+              fallAnimationsByColumn[col].push(animation);
             }
           }
           segmentStart = segmentEnd + 1;

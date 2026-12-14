@@ -40,6 +40,15 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
 @keyframes jpcStarSpin{0%{transform:rotate(0) scale(1)}50%{transform:rotate(360deg) scale(1.35)}100%{transform:rotate(720deg) scale(1)}}
 .jpc-overlay{position:fixed;inset:0;z-index:30;display:none;place-items:center;padding:16px;background:rgba(30,8,28,.78);backdrop-filter:blur(8px)}
 .jpc-overlay.active{display:grid}
+
+.big-win-overlay{position:fixed;inset:0;z-index:80;display:none;place-items:center;padding:18px;background:rgba(22,5,22,.72);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px)}
+.big-win-overlay.active{display:grid;animation:bigWinFadeIn .22s ease-out both}
+.big-win-card{position:relative;width:min(96vw,900px);line-height:0;filter:drop-shadow(0 12px 28px rgba(0,0,0,.35))}
+.big-win-art{display:block;width:100%;height:auto}
+.big-win-amount{position:absolute;left:50%;top:73%;width:78%;transform:translate(-50%,-50%);text-align:center;line-height:1.05;font-size:clamp(25px,7.2vw,68px);font-weight:1000;letter-spacing:-.035em;color:#fff0b0;text-shadow:0 2px 0 #9d4c18,0 4px 10px rgba(30,0,30,.8);white-space:nowrap;font-variant-numeric:tabular-nums}
+@keyframes bigWinFadeIn{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:scale(1)}}
+@media(prefers-reduced-motion:reduce){.big-win-overlay.active{animation:none}}
+
 .jpc-card{width:min(96vw,620px);padding:16px 12px 18px;border:2px solid #ffb8e8;border-radius:20px;background:linear-gradient(145deg,rgba(255,238,250,.98),rgba(244,177,222,.98));box-shadow:0 0 30px rgba(255,85,190,.45);color:#70245c;text-align:center}
 .jpc-title{font-size:clamp(19px,5vw,28px);font-weight:1000;letter-spacing:.12em;margin-bottom:12px;color:#a52b80}
 .jpc-lanes{display:grid;grid-template-columns:minmax(0,1fr) 34px minmax(0,1fr);gap:7px;align-items:center}
@@ -128,6 +137,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
   <div class="result-item"><div class="result-label">WIN</div><div class="result-value" id="winValue">250 × 0</div></div>
   <div class="result-item"><div class="result-label">BET</div><div class="result-value" id="betValue">—</div></div>
 </div>
+<div class="big-win-overlay" id="bigWinOverlay" aria-hidden="true"><div class="big-win-card"><img class="big-win-art" src="/Royal%20Jewel%20Blast/Big-Win-Panel.png" alt="BIG WIN"><div class="big-win-amount" id="bigWinAmount" aria-live="polite"></div></div></div>
 <div class="jpc-overlay" id="jpcOverlay" aria-hidden="true"><div class="jpc-card"><div class="jpc-title" id="jpcTitle">MINI JPC</div><div class="jpc-lanes"><div class="jpc-lane-wrap"><div class="jpc-lane-label">BET LANE</div><div class="jpc-window"><div class="jpc-track" id="jpcLeftTrack"></div><div class="jpc-pointer"></div></div></div><div class="jpc-times">×</div><div class="jpc-lane-wrap"><div class="jpc-lane-label">MULTIPLIER</div><div class="jpc-window"><div class="jpc-track" id="jpcRightTrack"></div><div class="jpc-pointer"></div></div></div></div><div class="jpc-result" id="jpcResult">STOPPING...</div><div class="jpc-sub">2つのレーンの停止位置で結果が決まります</div></div></div>
 <div class="spin-wrap"><button class="control-button bet-step" id="betDown" type="button" aria-label="ベットを下げる">−</button><button class="spin-button" id="spinButton" type="button">SPIN</button><button class="control-button bet-step" id="betUp" type="button" aria-label="ベットを上げる">+</button><button class="control-button" id="autoButton" type="button">AUTO：OFF</button></div>
 <script>
@@ -643,6 +653,29 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
     return runJpc(Math.random() < 0.2);
   }
 
+
+  async function showBigWin(finalPayout) {
+    const overlay = document.getElementById('bigWinOverlay');
+    const amount = document.getElementById('bigWinAmount');
+    if (!overlay || !amount) return;
+    overlay.classList.add('active');
+    overlay.setAttribute('aria-hidden', 'false');
+    const startedAt = performance.now();
+    const duration = 1900;
+    while (performance.now() - startedAt < duration) {
+      const progress = Math.min(1, (performance.now() - startedAt) / duration);
+      const eased = progress * progress;
+      const ceiling = Math.max(10, Math.floor(finalPayout * (0.08 + eased * 1.25)));
+      const rolling = Math.floor(Math.random() * ceiling);
+      amount.textContent = `+${rolling.toLocaleString()} OWO`;
+      await wait(48);
+    }
+    amount.textContent = `+${Math.round(finalPayout).toLocaleString()} OWO`;
+    await wait(2300);
+    overlay.classList.remove('active');
+    overlay.setAttribute('aria-hidden', 'true');
+  }
+
   async function initialize() {
     await preload;
     try {
@@ -814,6 +847,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
       if (!settleResponse.ok || !settleData.ok) throw new Error(settleData.error || 'settlement_failed');
       balance = Number(settleData.balance);
       renderBalance();
+      if (payout >= spinBet * 50) await showBigWin(payout);
       if (payout > spinBet) {
         fetch('/api/royal-jewel-blast/log-win', {
           method: 'POST',

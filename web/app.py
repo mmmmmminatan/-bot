@@ -443,6 +443,12 @@ def game_icon_file(filename):
             return send_from_directory(BASE_DIR, os.path.basename(original_icon),
                                       mimetype="image/png", max_age=3600)
 
+    # Uploaded lobby icons live in the dedicated plural game-icons folder.
+    uploaded_icon_dir = os.path.join(BASE_DIR, "game-icons")
+    uploaded_icon_path = os.path.join(uploaded_icon_dir, os.path.basename(filename))
+    if os.path.isfile(uploaded_icon_path):
+        return send_from_directory(uploaded_icon_dir, os.path.basename(filename))
+
     direct_icon_dir = os.path.join(BASE_DIR, "game-icon")
     direct_icon_path = os.path.join(direct_icon_dir, os.path.basename(filename))
     if os.path.isfile(direct_icon_path):

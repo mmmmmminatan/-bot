@@ -728,7 +728,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
       }
     }
     let jpcStarPosition = null;
-    if (isFreeSpin && Math.random() < 1 / 50) {
+    if (isFreeSpin && Math.random() < 1 / 100) {
       const freeRows = Array.from({length:5}, (_, row) => row).filter(row => !pinnedBombs.has(`5,${row}`) && !(newBomb && newBomb.col === 5 && newBomb.row === row));
       if (freeRows.length) {
         const starRow = freeRows[Math.floor(Math.random() * freeRows.length)];

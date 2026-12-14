@@ -315,10 +315,25 @@ def api_owner_maintenance_post():
         with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
             with connection.cursor() as cursor:
                 config = read_maintenance_config(cursor)
-                if "game" in data:
+                if isinstance(data.get("games"), dict):
+                    skipped_games = []
+                    for game, game_data in data["games"].items():
+                        if game not in GAME_MAINTENANCE or not isinstance(game_data, dict):
+                            skipped_games.append(str(game))
+                            continue
+                        item = config["games"][game]
+                        item["enabled"] = bool(game_data.get("enabled"))
+                        item["message"] = str(game_data.get("message") or item["message"])[:240]
+                    config["enabled"] = bool(data.get("enabled"))
+                    config["message"] = str(data.get("message") or config["message"])[:240]
+                    result = {"ok": True, "enabled": config["enabled"],
+                              "message": config["message"], "skipped_games": skipped_games}
+                elif "game" in data:
                     game = str(data.get("game") or "")
                     if game not in GAME_MAINTENANCE:
-                        return jsonify({"ok": False, "error": "invalid_game"}), 400
+                        return jsonify({"ok": False, "error": "invalid_game",
+                                        "received_game": game,
+                                        "valid_games": list(GAME_MAINTENANCE)}), 400
                     item = config["games"][game]
                     item["enabled"] = bool(data.get("enabled"))
                     item["message"] = str(data.get("message") or item["message"])[:240]

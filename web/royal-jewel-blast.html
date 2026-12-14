@@ -36,7 +36,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
  #autoButton{grid-column:2;grid-row:2;width:88%;min-height:38px;border-radius:20px;font-size:12px;letter-spacing:.1em}
  .control-caption{font-size:9px;font-weight:900;letter-spacing:.08em;color:#fff;text-shadow:0 1px 3px #8e2674}
  @media (orientation:landscape){body::before{background-image:url('/royal-jewel-blast/materials/landscape.png')}.machine{width:min(88vw,calc(82dvh * 1.2));max-height:82dvh;aspect-ratio:6/5}.spin-wrap{bottom:3vh;width:min(350px,65vw)}.spin-button{max-height:64px}.control-button{min-height:36px}}
-@media(max-width:520px) and (orientation:portrait){.machine{width:96vw;max-height:82dvh}.spin-wrap{bottom:calc(12vh + env(safe-area-inset-bottom))}}
+@media(max-width:520px) and (orientation:portrait){.machine{width:96vw;max-height:82dvh;transform:translateY(-4dvh)}.result-panel{top:calc(50% + min(40vw,41dvh) + 10px - 4dvh)}.spin-wrap{bottom:calc(12vh + env(safe-area-inset-bottom))}}
 @keyframes jpcStarSpin{0%{transform:rotate(0) scale(1)}50%{transform:rotate(360deg) scale(1.35)}100%{transform:rotate(720deg) scale(1)}}
 .jpc-overlay{position:fixed;inset:0;z-index:30;display:none;place-items:center;padding:16px;background:rgba(30,8,28,.78);backdrop-filter:blur(8px)}
 .jpc-overlay.active{display:grid}

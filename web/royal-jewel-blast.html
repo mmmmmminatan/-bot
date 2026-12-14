@@ -511,7 +511,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
                 const distance = dropRows * targetSlot.getBoundingClientRect().height;
                 const animation = img.animate(
                   [{ transform: `translate3d(0,-${distance}px,0)` }, { transform: 'translate3d(0,0,0)' }],
-                  { duration: 360, easing: 'cubic-bezier(.16,.82,.2,1)', fill: 'none' }
+                  { duration: 360, delay: col * 115 + targetRow * 42, easing: 'cubic-bezier(.16,.82,.2,1)', fill: 'none' }
                 );
                 fallAnimations.push(animation);
                 fallAnimationsByColumn[col].push(animation);
@@ -529,7 +529,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
               const distance = (row - segmentStart + 1) * targetSlot.getBoundingClientRect().height;
               const animation = img.animate(
                 [{ transform: `translate3d(0,-${distance}px,0)` }, { transform: 'translate3d(0,0,0)' }],
-                { duration: 360, easing: 'cubic-bezier(.16,.82,.2,1)', fill: 'none' }
+                { duration: 360, delay: col * 115 + targetRow * 42, easing: 'cubic-bezier(.16,.82,.2,1)', fill: 'none' }
               );
               fallAnimations.push(animation);
               fallAnimationsByColumn[col].push(animation);

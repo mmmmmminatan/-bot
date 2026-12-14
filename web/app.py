@@ -128,10 +128,14 @@ def send_th_final_win_log(user, profit, currency="OWO"):
         app.logger.exception("TH final win log failed")
 
 def send_web_game_win_log(user, game, bet, payout, currency="OWO"):
-    """Send a positive web-game win to the configured Discord win-log channel."""
+    """Send every positive-net web-game win to both Discord win-log channels."""
     profit = int(payout) - int(bet)
-    if profit <= 0 or not DISCORD_BOT_TOKEN or not DATABASE_URL:
-        return
+    if profit <= 0:
+        return 0
+    if not DISCORD_BOT_TOKEN or not DATABASE_URL:
+        app.logger.error("Web game win log unavailable: Discord token or database URL missing")
+        return 0
+    sent = 0
     try:
         with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
             with connection.cursor() as cursor:
@@ -139,35 +143,42 @@ def send_web_game_win_log(user, game, bet, payout, currency="OWO"):
                 cursor.execute("SELECT setting_value FROM mbot_app_settings WHERE setting_key=%s", (WIN_LOG_SETTING_KEY,))
                 row = cursor.fetchone()
                 win_channel = int(row[0]) if row and row[0] else DEFAULT_WIN_LOG_CHANNEL_ID
+        channel_ids = list(dict.fromkeys([win_channel, BIG_WIN_LOG_CHANNEL_ID]))
         headers = {
             "Authorization": f"Bot {DISCORD_BOT_TOKEN}",
             "Content-Type": "application/json",
             "User-Agent": "MBOT-Web/1.0",
         }
         expected_guild_id = "1553043298023637122"
-        check = Request(f"https://discord.com/api/v10/channels/{win_channel}", headers=headers)
-        with urlopen(check, timeout=8) as response:
-            channel = json.loads(response.read().decode("utf-8"))
-        if str(channel.get("guild_id")) != expected_guild_id:
-            app.logger.error("Web game win log channel guild mismatch: %s", win_channel)
-            return
         player = str(user.get("display_name") or user.get("username") or user.get("id") or "Player")[:80]
         payload = {"embeds": [{
             "title": f"{str(game)[:80]} — WIN",
-            "description": f"**BET**　{int(bet):,} {currency}\n**PAYOUT**　{int(payout):,} {currency}\n**NET**　+{profit:,} {currency}",
+            "description": f"**BET**　{int(bet):,} {currency}\\n**PAYOUT**　{int(payout):,} {currency}\\n**NET**　+{profit:,} {currency}",
             "color": 0xF1C40F,
             "author": {"name": player},
         }]}
-        send = Request(
-            f"https://discord.com/api/v10/channels/{win_channel}/messages",
-            data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
-            headers=headers,
-            method="POST",
-        )
-        with urlopen(send, timeout=8) as response:
-            response.read()
+        for channel_id in channel_ids:
+            try:
+                check = Request(f"https://discord.com/api/v10/channels/{channel_id}", headers=headers)
+                with urlopen(check, timeout=8) as response:
+                    channel = json.loads(response.read().decode("utf-8"))
+                if str(channel.get("guild_id")) != expected_guild_id:
+                    app.logger.error("Web game win log channel guild mismatch: %s", channel_id)
+                    continue
+                send = Request(
+                    f"https://discord.com/api/v10/channels/{channel_id}/messages",
+                    data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+                    headers=headers,
+                    method="POST",
+                )
+                with urlopen(send, timeout=8) as response:
+                    response.read()
+                sent += 1
+            except Exception:
+                app.logger.exception("Web game Discord win log failed: channel=%s", channel_id)
     except Exception:
-        app.logger.exception("Web game Discord win log failed")
+        app.logger.exception("Web game Discord win log setup failed")
+    return sent
 
 def record_web_game_activity(cursor, user, game, currency, bet, win_amount, net_result):
     # WebのWIN FEEDにはOWOゲームの結果のみ登録する。

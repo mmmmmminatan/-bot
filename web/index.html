@@ -746,6 +746,21 @@
           document.getElementById('moreProfileTag').textContent=data.user.username?'@'+data.user.username:'Discordアカウント';
           document.getElementById('moreProfileAvatar').src=data.user.avatar||'https://cdn.discordapp.com/embed/avatars/0.png';
           profile.hidden=false;
+          // Keep the lobby welcome banner in sync with the same authenticated session.
+          const welcomeName=document.getElementById('username');
+          if(welcomeName) welcomeName.textContent=name;
+          const welcomePrefix=document.getElementById('welcomePrefix');
+          const welcomeSuffix=document.getElementById('welcomeSuffix');
+          if(welcomePrefix) welcomePrefix.textContent=(data.language||'ja')==='ja'?'ようこそ、':'Welcome, ';
+          if(welcomeSuffix) welcomeSuffix.textContent=(data.language||'ja')==='ja'?'さん。':'!';
+          const welcomeText=document.getElementById('welcomeText');
+          if(welcomeText) welcomeText.textContent=(data.language||'ja')==='ja'?'プロフィールとスコアを確認できます。':'Your profile and balance are ready.';
+          const accountName=document.getElementById('accountName');
+          if(accountName) accountName.textContent=name;
+          const discordTag=document.getElementById('discordTag');
+          if(discordTag) discordTag.textContent='Discord ID: '+data.user.id;
+          const accountAvatar=document.getElementById('avatar');
+          if(accountAvatar) accountAvatar.src=data.user.avatar||'https://cdn.discordapp.com/embed/avatars/0.png';
         } else if(profile) {
           profile.hidden=true;
         }

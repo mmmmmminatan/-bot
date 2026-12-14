@@ -157,7 +157,19 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
   const autoButton = document.getElementById('autoButton');
   const betDownButton = document.getElementById('betDown');
   const betUpButton = document.getElementById('betUp');
-  let currentBet = 250;
+  const BET_STORAGE_KEY = 'royalJewelBlast.currentBet';
+  function loadSavedBet() {
+    try {
+      const saved = Number(localStorage.getItem(BET_STORAGE_KEY));
+      return Number.isFinite(saved) && saved >= 50 && saved <= 100000 && saved % 50 === 0 ? saved : 250;
+    } catch (_) {
+      return 250;
+    }
+  }
+  function saveCurrentBet() {
+    try { localStorage.setItem(BET_STORAGE_KEY, String(currentBet)); } catch (_) {}
+  }
+  let currentBet = loadSavedBet();
   let autoEnabled = false;
   const balanceValue = document.getElementById('balanceValue');
   const betValue = document.getElementById('betValue');
@@ -172,7 +184,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
   function updateSpinLabel() {
     button.textContent = spinInProgress ? 'STOP' : (freeSpins > 0 ? `FREE GAME (${freeSpins})` : 'SPIN');
   }
-  function renderBet() { if (betValue) betValue.textContent = `${currentBet.toLocaleString()} OWO`; }
+  function renderBet() { if (betValue) betValue.textContent = `${currentBet.toLocaleString()} OWO`; saveCurrentBet(); }
   renderBet();
   function renderWin(multiplier, settled = false) {
     const payout = currentBet * multiplier;

@@ -741,22 +741,24 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
       button.textContent = `YOU WON ${awardedFreeSpins} FREE GAMES!`;
       await wait(1200);
     }
-    if (freeSpins > 0) {
-      addFreeGameBomb();
-      renderPinnedBombs();
-    } else {
-      clearFreeGameBombs();
-    }
-    // フリーゲーム終了時に、蓄積した全爆弾の倍率合計をBETに掛けて配当に加算する。
+    // フリーゲーム終了時の爆弾倍率は、表示を消す前に合計する。
     const bombMultiplierTotal = isFreeSpin && freeSpins === 0
       ? [...pinnedBombs.values()].reduce((sum, symbol) => {
           const match = symbol.match(/_(\d+)x\.png$/);
           return sum + (match ? Number(match[1]) : 0);
         }, 0)
       : 0;
-    const totalPayoutMultiplier = result.totalWinMultiplier + bombMultiplierTotal + jpcMultiplier;
-    renderWin(totalPayoutMultiplier, true);
-    const payout = Math.round(spinBet * totalPayoutMultiplier);
+    if (freeSpins > 0) {
+      addFreeGameBomb();
+      renderPinnedBombs();
+    } else {
+      clearFreeGameBombs();
+    }
+    // 通常連鎖とJPCはBET基準。爆弾配当だけは固定250 OWO × 合計倍率。
+    const regularPayout = spinBet * (result.totalWinMultiplier + jpcMultiplier);
+    const bombPayout = 250 * bombMultiplierTotal;
+    const payout = Math.round(regularPayout + bombPayout);
+    if (winValue) winValue.textContent = `${payout.toLocaleString()} OWO`;
     try {
       const settleResponse = await fetch('/api/royal-jewel-blast/settle', {
         method: 'POST',

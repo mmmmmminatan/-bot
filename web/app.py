@@ -304,7 +304,12 @@ def api_owner_maintenance_get():
 @app.post("/api/owner/maintenance")
 def api_owner_maintenance_post():
     if not is_owner():
-        return jsonify({"ok": False, "error": "forbidden"}), 403
+        current_user = session.get("user") or {}
+        app.logger.warning(
+            "Maintenance save forbidden: session_user_id=%r owner_id_configured=%s",
+            current_user.get("id"), bool(OWNER_DISCORD_ID)
+        )
+        return jsonify({"ok": False, "error": "owner_auth_failed"}), 403
     data = request.get_json(silent=True) or {}
     try:
         with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:

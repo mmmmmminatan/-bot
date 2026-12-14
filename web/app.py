@@ -306,8 +306,15 @@ def api_owner_maintenance_post():
     if not is_owner():
         return jsonify({"ok": False, "error": "forbidden"}), 403
     request_origin = request.headers.get("Origin", "").rstrip("/")
-    expected_origin = request.host_url.rstrip("/")
+    # Railway terminates HTTPS at its proxy. Compare Origin against the public
+    # forwarded host/scheme instead of Flask's internal http:// container URL.
+    forwarded_host = request.headers.get("X-Forwarded-Host", "").split(",")[0].strip()
+    forwarded_proto = request.headers.get("X-Forwarded-Proto", "").split(",")[0].strip()
+    public_host = forwarded_host or request.host
+    public_scheme = forwarded_proto or request.scheme
+    expected_origin = f"{public_scheme}://{public_host}".rstrip("/")
     if request_origin and request_origin != expected_origin:
+        app.logger.warning("Maintenance save rejected: Origin %s did not match %s", request_origin, expected_origin)
         return jsonify({"ok": False, "error": "csrf_failed"}), 403
     data = request.get_json(silent=True) or {}
     try:

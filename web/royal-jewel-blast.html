@@ -787,6 +787,14 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
       if (!settleResponse.ok || !settleData.ok) throw new Error(settleData.error || 'settlement_failed');
       balance = Number(settleData.balance);
       renderBalance();
+      if (payout > spinBet) {
+        fetch('/api/royal-jewel-blast/log-win', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+          body: JSON.stringify({ bet: spinBet, payout })
+        }).catch(error => console.warn('Royal Jewel Blast win log failed:', error));
+      }
     } catch (error) {
       console.error('Royal Jewel Blast payout settlement failed:', error);
       button.textContent = 'PAYOUT ERROR';

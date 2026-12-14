@@ -292,7 +292,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
     document.getElementById('pinnedBombLayer')?.remove();
   }
 
-  function addFreeGameBomb() {
+  async function addFreeGameBomb() {
     // フリーゲーム1回転ごとの出現確率。残り確率では爆弾なし。
     const roll = Math.random();
     const bombOdds = [
@@ -314,7 +314,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
     }
     if (!symbol) return;
 
-    // 爆弾は盤面の上側に少し寄せる（上段ほど選ばれやすい）。
+    // 空きマスを選び、レーン上端から流れてきて、その位置に固定される。
     const available = [];
     for (let col = 0; col < 6; col++) for (let row = 0; row < 5; row++) {
       if (!pinnedBombs.has(`${col},${row}`)) {
@@ -324,7 +324,31 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
     }
     if (!available.length) return;
     const [col, row] = available[Math.floor(Math.random() * available.length)];
+    const reel = columns[col]?.reel;
+    if (!reel) {
+      pinnedBombs.set(`${col},${row}`, symbol);
+      return;
+    }
+
+    const bounds = reel.getBoundingClientRect();
+    const cellHeight = bounds.height / 5;
+    const bomb = imageFor(symbol);
+    if (bomb) {
+      bomb.className = 'free-game-bomb bomb-falling';
+      bomb.style.cssText = `position:absolute;left:50%;top:-${cellHeight * 1.4}px;width:132%;height:${cellHeight * 1.32}px;max-width:none;max-height:none;object-fit:contain;transform:translate(-50%,0);z-index:40;pointer-events:none;`;
+      reel.appendChild(bomb);
+      const animation = bomb.animate(
+        [
+          { transform: 'translate(-50%,0)' },
+          { transform: `translate(-50%,${row * cellHeight}px)` }
+        ],
+        { duration: 620 + row * 90, easing: 'cubic-bezier(.22,.72,.25,1)', fill: 'forwards' }
+      );
+      await animation.finished.catch(() => {});
+      bomb.remove();
+    }
     pinnedBombs.set(`${col},${row}`, symbol);
+    renderPinnedBombs();
   }
 
   function clearFreeGameBombs() {
@@ -770,8 +794,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
         }, 0)
       : 0;
     if (freeSpins > 0) {
-      addFreeGameBomb();
-      renderPinnedBombs();
+      await addFreeGameBomb();
     } else {
       clearFreeGameBombs();
     }

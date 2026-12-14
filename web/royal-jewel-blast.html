@@ -571,8 +571,9 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
     const rightValue = JPC_RIGHT[rightIndex];
     let multiplier;
     if (leftValue === 'JP') {
-      multiplier = isBig ? 150 : 50;
-      resultEl.textContent = `JACKPOT! BET × ${multiplier}`;
+      const jpBaseMultiplier = isBig ? 150 : 50;
+      multiplier = jpBaseMultiplier * rightValue;
+      resultEl.textContent = `JACKPOT! BET × ${jpBaseMultiplier} × ${rightValue} = ×${multiplier}`;
     } else {
       multiplier = leftValue * rightValue;
       resultEl.textContent = `BET × ${leftValue} × ${rightValue} = ×${multiplier}`;

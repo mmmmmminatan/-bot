@@ -6292,10 +6292,14 @@ def web_global_header_css():
 # WebはDiscordログイン済みユーザーが利用可能。管理者専用操作は各API/コマンド側で個別に認可する。
 @app.before_request
 def web_owner_only_gate():
-    allowed_endpoints = {"web_login", "web_callback", "health"}
+    allowed_endpoints = {"web_login", "web_callback", "health", "web_api_me"}
     if request.endpoint in allowed_endpoints or request.endpoint == "static":
         return None
-    if request.path.startswith("/static/") or request.path.startswith("/es-assets/") or request.path == "/favicon.ico":
+    # The lobby must remain viewable by guests. API requests must reach their
+    # own handlers so they can return JSON 401/403 responses instead of an
+    # HTML Discord-login redirect that breaks game clients.
+    if (request.path == "/" or request.path.startswith(("/api/", "/static/", "/es-assets/"))
+            or request.path == "/favicon.ico"):
         return None
     user = session.get("user")
     if not isinstance(user, dict) or not user.get("id"):

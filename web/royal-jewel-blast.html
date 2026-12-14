@@ -45,7 +45,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
 .big-win-overlay.active{display:grid;animation:bigWinFadeIn .22s ease-out both}
 .big-win-card{position:relative;width:min(96vw,900px);line-height:0;filter:drop-shadow(0 12px 28px rgba(0,0,0,.35))}
 .big-win-art{display:block;width:100%;height:auto}
-.big-win-amount{position:absolute;left:50%;top:73%;width:78%;transform:translate(-50%,-50%);text-align:center;line-height:1.05;font-size:clamp(25px,7.2vw,68px);font-weight:1000;letter-spacing:-.035em;color:#fff0b0;text-shadow:0 2px 0 #9d4c18,0 4px 10px rgba(30,0,30,.8);white-space:nowrap;font-variant-numeric:tabular-nums}
+.big-win-amount{position:absolute;left:50%;top:73%;width:92%;padding:0 2%;transform:translate(-50%,-50%);display:grid;place-items:center;text-align:center;line-height:1.08;font-size:clamp(22px,6.4vw,68px);font-weight:1000;letter-spacing:-.02em;color:#fff0b0;text-shadow:0 2px 0 #9d4c18,0 4px 10px rgba(30,0,30,.8);white-space:nowrap;font-variant-numeric:tabular-nums}
 @keyframes bigWinFadeIn{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:scale(1)}}
 @media(prefers-reduced-motion:reduce){.big-win-overlay.active{animation:none}}
 
@@ -302,8 +302,8 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
     document.getElementById('pinnedBombLayer')?.remove();
   }
 
-  async function addFreeGameBomb() {
-    // フリーゲーム1回転ごとの出現確率。残り確率では爆弾なし。
+  function rollFreeGameBomb() {
+    // フリーゲームの爆弾も、他の出目と同じリール上を流れる。
     const roll = Math.random();
     const bombOdds = [
       ['02_bomb_2x.png', 1 / 4],
@@ -314,17 +314,14 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
       ['07_bomb_100x.png', 1 / 200]
     ];
     let threshold = 0;
-    let symbol = null;
     for (const [file, probability] of bombOdds) {
       threshold += probability;
-      if (roll < threshold) {
-        symbol = file;
-        break;
-      }
+      if (roll < threshold) return file;
     }
-    if (!symbol) return;
+    return null;
+  }
 
-    // 空きマスを選び、レーン上端から流れてきて、その位置に固定される。
+  function chooseFreeGameBombPosition() {
     const available = [];
     for (let col = 0; col < 6; col++) for (let row = 0; row < 5; row++) {
       if (!pinnedBombs.has(`${col},${row}`)) {
@@ -332,33 +329,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
         for (let n = 0; n < weight; n++) available.push([col, row]);
       }
     }
-    if (!available.length) return;
-    const [col, row] = available[Math.floor(Math.random() * available.length)];
-    const reel = columns[col]?.reel;
-    if (!reel) {
-      pinnedBombs.set(`${col},${row}`, symbol);
-      return;
-    }
-
-    const bounds = reel.getBoundingClientRect();
-    const cellHeight = bounds.height / 5;
-    const bomb = imageFor(symbol);
-    if (bomb) {
-      bomb.className = 'free-game-bomb bomb-falling';
-      bomb.style.cssText = `position:absolute;left:50%;top:-${cellHeight * 1.4}px;width:132%;height:${cellHeight * 1.32}px;max-width:none;max-height:none;object-fit:contain;transform:translate(-50%,0);z-index:40;pointer-events:none;`;
-      reel.appendChild(bomb);
-      const animation = bomb.animate(
-        [
-          { transform: 'translate(-50%,0)' },
-          { transform: `translate(-50%,${row * cellHeight}px)` }
-        ],
-        { duration: 620 + row * 90, easing: 'cubic-bezier(.22,.72,.25,1)', fill: 'forwards' }
-      );
-      await animation.finished.catch(() => {});
-      bomb.remove();
-    }
-    pinnedBombs.set(`${col},${row}`, symbol);
-    renderPinnedBombs();
+    return available.length ? available[Math.floor(Math.random() * available.length)] : null;
   }
 
   function clearFreeGameBombs() {
@@ -746,6 +717,16 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
     button.textContent = 'STOP';
     const spinBet = currentBet;
     const finalGrid = columns.map(() => Array.from({ length: 5 }, choose));
+    let newBomb = null;
+    if (isFreeSpin) {
+      const bombSymbol = rollFreeGameBomb();
+      const bombPosition = bombSymbol ? chooseFreeGameBombPosition() : null;
+      if (bombSymbol && bombPosition) {
+        const [bombCol, bombRow] = bombPosition;
+        finalGrid[bombCol][bombRow] = bombSymbol;
+        newBomb = { col: bombCol, row: bombRow, symbol: bombSymbol };
+      }
+    }
     let jpcStarPosition = null;
     if (isFreeSpin && Math.random() < 1 / 50) {
       const freeRows = Array.from({length:5}, (_, row) => row).filter(row => !pinnedBombs.has(`5,${row}`));
@@ -805,6 +786,13 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
     });
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 
+    // 新しい爆弾は停止した出目のマスに固定する。以後の連鎖でも位置を変えない。
+    if (newBomb) {
+      pinnedBombs.set(`${newBomb.col},${newBomb.row}`, newBomb.symbol);
+      finalGrid[newBomb.col][newBomb.row] = null;
+      renderPinnedBombs();
+    }
+
     // 上下左右につながった同一絵柄が4個以上なら消し、上から補充。
     // 補充で上から落ちてきたロリポップも含め、連鎖終了後の盤面で判定する。
     const jpcMultiplier = jpcStarPosition !== null
@@ -826,9 +814,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
           return sum + (match ? Number(match[1]) : 0);
         }, 0)
       : 0;
-    if (freeSpins > 0) {
-      await addFreeGameBomb();
-    } else {
+    if (freeSpins <= 0) {
       clearFreeGameBombs();
     }
     // 通常連鎖とJPCはBET基準。爆弾配当だけは固定250 OWO × 合計倍率。

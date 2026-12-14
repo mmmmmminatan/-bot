@@ -326,6 +326,9 @@
               <div class="more-profile-tag" id="moreProfileTag"></div>
             </div>
           </section>
+          <div class="more-group" id="moreOwnerGroup" hidden>
+            <button class="more-row" type="button" id="moreOwnerMaintenance"><span class="more-icon">🛠️</span><span>メンテナンス管理</span><span class="more-arrow">›</span></button>
+          </div>
           <div class="more-group"><button class="more-row more-primary" id="openCasinoMenu" type="button"><span class="more-icon">🎰</span><span>カジノ</span><span class="more-arrow">›</span></button></div>
           <div class="more-group">
             <button class="more-row" type="button" id="openBonus"><span class="more-icon">🎁</span><span>ボーナス</span><span class="more-arrow">›</span></button>
@@ -546,9 +549,11 @@
           maintenanceLoaded=true;status.textContent='';
         }catch(error){status.textContent=error.message||'読み込みに失敗しました';}
       }
-      document.getElementById('ownerControl').addEventListener('click',async()=>{
+      const openMaintenanceManager=async()=>{
         maintenanceDialog.showModal();await loadMaintenanceSettings();
-      });
+      };
+      document.getElementById('ownerControl').addEventListener('click',openMaintenanceManager);
+      document.getElementById('moreOwnerMaintenance').addEventListener('click',openMaintenanceManager);
       document.getElementById('closeMaintenance').addEventListener('click',()=>maintenanceDialog.close());
       document.getElementById('saveMaintenance').addEventListener('click',async()=>{
         const status=document.getElementById('maintenanceStatus');status.textContent='保存中…';
@@ -740,6 +745,8 @@
         const response=await fetch('/api/me',{credentials:'same-origin',cache:'no-store'});
         const data=await response.json();
         const profile=document.getElementById('moreProfile');
+        const ownerGroup=document.getElementById('moreOwnerGroup');
+        if(ownerGroup) ownerGroup.hidden=!data.is_owner;
         if(profile && data.authenticated && data.user){
           const name=data.user.display_name||data.user.global_name||data.user.username||'Discord User';
           document.getElementById('moreProfileName').textContent=name;

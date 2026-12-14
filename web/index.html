@@ -559,7 +559,14 @@
         const status=document.getElementById('maintenanceStatus');status.textContent='保存中…';
         try{
           const send=async payload=>{
-            const response=await fetch('/api/owner/maintenance',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':csrfToken},body:JSON.stringify(payload)});
+            // Refresh the session-bound CSRF token immediately before each save.
+            const meResponse=await fetch('/api/me',{credentials:'same-origin',cache:'no-store'});
+            const me=await meResponse.json().catch(()=>({}));
+            if(!meResponse.ok||!me.authenticated||!me.csrf_token){
+              throw Error('ログインセッションを確認できません。ページを再読み込みしてDiscordで再ログインしてください。');
+            }
+            csrfToken=me.csrf_token;
+            const response=await fetch('/api/owner/maintenance',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json','X-CSRF-Token':csrfToken},body:JSON.stringify(payload)});
             const result=await response.json().catch(()=>({}));
             if(!response.ok){
               const reasons={owner_auth_failed:'オーナー認証に失敗しました。Discordで再ログインしてください。',forbidden:'オーナー権限がありません。',maintenance_save_failed:'データベースへの保存に失敗しました。'};

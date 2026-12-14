@@ -314,9 +314,13 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
     }
     if (!symbol) return;
 
+    // 爆弾は盤面の上側に少し寄せる（上段ほど選ばれやすい）。
     const available = [];
     for (let col = 0; col < 6; col++) for (let row = 0; row < 5; row++) {
-      if (!pinnedBombs.has(`${col},${row}`)) available.push([col, row]);
+      if (!pinnedBombs.has(`${col},${row}`)) {
+        const weight = 5 - row;
+        for (let n = 0; n < weight; n++) available.push([col, row]);
+      }
     }
     if (!available.length) return;
     const [col, row] = available[Math.floor(Math.random() * available.length)];

@@ -9950,14 +9950,20 @@ def api_royal_jewel_blast_log_win():
                 isinstance(payout, bool) or not isinstance(payout, int) or
                 bet <= 0 or payout <= bet or payout > 100000000):
             return jsonify({"ok": True, "logged": False})
-        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
-            with connection.cursor() as cursor:
-                record_web_game_activity(
-                    cursor, user, "ROYAL JEWEL BLAST", "OWO",
-                    bet, payout, payout - bet
-                )
-            connection.commit()
-        return jsonify({"ok": True, "logged": True})
+        # 純増1 OWO以上の勝利を、共通WIN FEEDとDiscord勝利ログの両方へ送る。
+        # schedule_web_coin_log内でOWOの純増を判定し、通常勝利はCasino Win Log、
+        # 大当たりはCasino Win LogとBig Win Logへ送信する。
+        net_profit = payout - bet
+        schedule_web_coin_log(
+            user,
+            "ROYAL JEWEL BLAST",
+            "WIN",
+            net_profit,
+            0,
+            net_profit,
+            details=f"BET: {bet:,} OWO | PAYOUT: {payout:,} OWO",
+        )
+        return jsonify({"ok": True, "logged": True, "queued": True, "net_profit": net_profit})
     except Exception:
         app.logger.exception("Royal Jewel Blast win feed logging failed")
         return jsonify({"ok": False, "error": "win_log_failed"}), 503

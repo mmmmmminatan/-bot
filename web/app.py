@@ -153,7 +153,7 @@ def send_web_game_win_log(user, game, bet, payout, currency="OWO"):
         player = str(user.get("display_name") or user.get("username") or user.get("id") or "Player")[:80]
         payload = {"embeds": [{
             "title": f"{str(game)[:80]} — WIN",
-            "description": f"**BET**　{int(bet):,} {currency}\\n**PAYOUT**　{int(payout):,} {currency}\\n**NET**　+{profit:,} {currency}",
+            "description": f"**BET**　{int(bet):,} {currency}\n**PAYOUT**　{int(payout):,} {currency}\n**NET**　+{profit:,} {currency}",
             "color": 0xF1C40F,
             "author": {"name": player},
         }]}

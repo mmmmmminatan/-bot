@@ -227,6 +227,15 @@
       <div class="online-dialog-head"><h2>Balance</h2><button type="button" id="closeWallet">Close</button></div>
       <div class="wallet-row"><div><div class="muted">OWO score</div><strong id="owoBalanceValue">読み込み中…</strong></div><span class="muted">OWO</span></div>
     </dialog>
+    <dialog id="maintenanceDialog" class="settings-dialog" style="width:min(720px,calc(100% - 28px));max-height:85vh;overflow:auto">
+      <div class="dialog-head"><div><div class="eyebrow">OWNER ONLY</div><h2>メンテナンス管理</h2></div><button class="button" id="closeMaintenance" type="button">閉じる</button></div>
+      <div style="padding:18px 0">
+        <label style="display:flex;align-items:center;gap:12px;font-weight:800"><input id="globalMaintenanceEnabled" type="checkbox"> 全ゲームをメンテナンスモードにする</label>
+        <label style="display:block;margin-top:12px">全体メッセージ<input id="globalMaintenanceMessage" maxlength="240" style="display:block;width:100%;margin-top:6px"></label>
+        <div id="maintenanceGameList" style="display:grid;gap:12px;margin-top:20px"></div>
+        <div style="display:flex;align-items:center;gap:12px;margin-top:18px"><button class="button primary" id="saveMaintenance" type="button">設定を保存</button><span id="maintenanceStatus" class="muted" role="status"></span></div>
+      </div>
+    </dialog>
     <main>
       <section class="hero">
         <div class="eyebrow">MBOT ROYAL · GAME LOBBY</div>
@@ -239,7 +248,7 @@
           <img class="avatar" id="avatar" alt="" src="">
           <div><div class="username" id="accountName"></div><div class="muted" id="discordTag"></div></div>
         </div>
-        <div style="margin-top:16px"><a class="button" id="ownerControl" href="/owner" hidden>Owner control</a></div>
+        <div style="margin-top:16px"><button class="button" id="ownerControl" type="button" hidden>メンテナンス管理</button></div>
       </section>
       <div class="search-wrap"><input id="gameSearch" type="search" placeholder="ゲームを検索..." aria-label="ゲームを検索"></div>
       <nav class="category-tabs" aria-label="ゲームカテゴリ">
@@ -479,6 +488,60 @@
           document.getElementById('welcomeText').textContent = translations[language].accountError;
         }
       }
+      const maintenanceDialog=document.getElementById('maintenanceDialog');
+      const maintenanceGames=[
+        ['plinko','プリンコ'],['roulette','ルーレット'],['poker','ポーカー'],['blackjack','ブラックジャック'],
+        ['highlow','ハイ＆ロー'],['coinflip','コインフリップ'],['treasurehunt','トレジャーハント'],
+        ['excavation','発掘スロット'],['chicken','チキンロード'],['crash','クラッシュ']
+      ];
+      let maintenanceLoaded=false;
+      async function loadMaintenanceSettings(){
+        const status=document.getElementById('maintenanceStatus');
+        status.textContent='読み込み中…';
+        try{
+          const response=await fetch('/api/owner/maintenance',{credentials:'same-origin',cache:'no-store'});
+          if(!response.ok)throw Error('管理者権限またはサーバー接続を確認してください');
+          const config=await response.json();
+          document.getElementById('globalMaintenanceEnabled').checked=!!config.enabled;
+          document.getElementById('globalMaintenanceMessage').value=config.message||'';
+          const list=document.getElementById('maintenanceGameList');list.replaceChildren();
+          maintenanceGames.forEach(([key,label])=>{
+            const item=config.games?.[key]||{};
+            const card=document.createElement('section');
+            card.style.cssText='padding:14px;border:1px solid var(--line);border-radius:12px;display:grid;gap:8px';
+            const title=document.createElement('strong');title.textContent=label;
+            const toggleLabel=document.createElement('label');toggleLabel.style.cssText='display:flex;align-items:center;gap:9px';
+            const toggle=document.createElement('input');toggle.type='checkbox';toggle.dataset.game=key;toggle.checked=!!item.enabled;
+            toggleLabel.append(toggle,document.createTextNode('このゲームだけメンテナンス'));
+            const message=document.createElement('input');message.type='text';message.maxLength=240;message.dataset.message=key;message.placeholder=label+'のメンテナンスメッセージ';message.value=item.message||'';
+            message.style.cssText='width:100%;padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:inherit';
+            card.append(title,toggleLabel,message);list.appendChild(card);
+          });
+          maintenanceLoaded=true;status.textContent='';
+        }catch(error){status.textContent=error.message||'読み込みに失敗しました';}
+      }
+      document.getElementById('ownerControl').addEventListener('click',async()=>{
+        maintenanceDialog.showModal();await loadMaintenanceSettings();
+      });
+      document.getElementById('closeMaintenance').addEventListener('click',()=>maintenanceDialog.close());
+      document.getElementById('saveMaintenance').addEventListener('click',async()=>{
+        const status=document.getElementById('maintenanceStatus');status.textContent='保存中…';
+        try{
+          const send=async payload=>{
+            const response=await fetch('/api/owner/maintenance',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':csrfToken},body:JSON.stringify(payload)});
+            if(!response.ok)throw Error('保存に失敗しました');
+            return response.json();
+          };
+          await send({enabled:document.getElementById('globalMaintenanceEnabled').checked,message:document.getElementById('globalMaintenanceMessage').value});
+          for(const [key] of maintenanceGames){
+            const toggle=document.querySelector('[data-game="'+key+'"]');
+            const message=document.querySelector('[data-message="'+key+'"]');
+            await send({game:key,enabled:toggle.checked,message:message.value});
+          }
+          status.textContent='保存しました';
+          maintenanceLoaded=true;
+        }catch(error){status.textContent=error.message||'保存に失敗しました';}
+      });
       const settingsDialog=document.getElementById('settingsDialog');
       document.getElementById('settingsButton').addEventListener('click',()=>settingsDialog.showModal());
       document.getElementById('closeSettings').addEventListener('click',()=>settingsDialog.close());

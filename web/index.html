@@ -734,7 +734,23 @@
     const screen=document.getElementById('moreScreen');if(!screen)return;
     const home=document.getElementById('moreHomeView'),casino=document.getElementById('moreCasinoView'),info=document.getElementById('moreInfoView'),heading=document.getElementById('moreHeading'),nav=document.getElementById('navMore');
     const show=(view,title)=>{home.hidden=view!=='home';casino.hidden=view!=='casino';info.hidden=view!=='info';heading.textContent=title;};
-    const open=()=>{screen.hidden=false;document.body.style.overflow='hidden';nav?.setAttribute('aria-expanded','true');show('home','More');};
+    const open=async()=>{screen.hidden=false;document.body.style.overflow='hidden';nav?.setAttribute('aria-expanded','true');show('home','More');
+      // Refresh the Discord profile when More opens, independently of lobby initialization.
+      try {
+        const response=await fetch('/api/me',{credentials:'same-origin',cache:'no-store'});
+        const data=await response.json();
+        const profile=document.getElementById('moreProfile');
+        if(profile && data.authenticated && data.user){
+          const name=data.user.display_name||data.user.global_name||data.user.username||'Discord User';
+          document.getElementById('moreProfileName').textContent=name;
+          document.getElementById('moreProfileTag').textContent=data.user.username?'@'+data.user.username:'Discordアカウント';
+          document.getElementById('moreProfileAvatar').src=data.user.avatar||'https://cdn.discordapp.com/embed/avatars/0.png';
+          profile.hidden=false;
+        } else if(profile) {
+          profile.hidden=true;
+        }
+      } catch(error) { console.error('[MORE PROFILE]',error); }
+    };
     const close=()=>{screen.hidden=true;document.body.style.overflow='';nav?.setAttribute('aria-expanded','false');};
     nav?.addEventListener('click',e=>{e.preventDefault();open();});
     document.getElementById('moreClose').addEventListener('click',close);

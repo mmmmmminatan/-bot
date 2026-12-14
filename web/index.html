@@ -560,8 +560,12 @@
         try{
           const send=async payload=>{
             const response=await fetch('/api/owner/maintenance',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':csrfToken},body:JSON.stringify(payload)});
-            if(!response.ok)throw Error('保存に失敗しました');
-            return response.json();
+            const result=await response.json().catch(()=>({}));
+            if(!response.ok){
+              const reasons={owner_auth_failed:'オーナー認証に失敗しました。Discordで再ログインしてください。',forbidden:'オーナー権限がありません。',maintenance_save_failed:'データベースへの保存に失敗しました。'};
+              throw Error(reasons[result.error]||('保存に失敗しました（HTTP '+response.status+' / '+(result.error||'unknown')+'）'));
+            }
+            return result;
           };
           await send({enabled:document.getElementById('globalMaintenanceEnabled').checked,message:document.getElementById('globalMaintenanceMessage').value});
           for(const [key] of maintenanceGames){

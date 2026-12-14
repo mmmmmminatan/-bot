@@ -9933,6 +9933,36 @@ def api_royal_jewel_blast_settle():
         app.logger.exception("Royal Jewel Blast payout settlement failed")
         return jsonify({"ok": False, "error": "settlement_failed"}), 503
 
+@app.post("/api/royal-jewel-blast/log-win")
+def api_royal_jewel_blast_log_win():
+    user = session.get("user")
+    if not user:
+        return jsonify({"ok": False, "error": "login_required"}), 401
+    token = session.get("web_csrf_token")
+    supplied_token = request.headers.get("X-CSRF-Token", "")
+    if not token or not supplied_token or not secrets.compare_digest(token, supplied_token):
+        return jsonify({"ok": False, "error": "csrf_failed"}), 403
+    try:
+        data = request.get_json(silent=True) or {}
+        bet = data.get("bet", 0)
+        payout = data.get("payout", 0)
+        if (isinstance(bet, bool) or not isinstance(bet, int) or
+                isinstance(payout, bool) or not isinstance(payout, int) or
+                bet <= 0 or payout <= bet or payout > 100000000):
+            return jsonify({"ok": True, "logged": False})
+        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+            with connection.cursor() as cursor:
+                record_web_game_activity(
+                    cursor, user, "ROYAL JEWEL BLAST", "OWO",
+                    bet, payout, payout - bet
+                )
+            connection.commit()
+        return jsonify({"ok": True, "logged": True})
+    except Exception:
+        app.logger.exception("Royal Jewel Blast win feed logging failed")
+        return jsonify({"ok": False, "error": "win_log_failed"}), 503
+
+
 def record_web_game_activity(cursor, user, game, currency, bet, win_amount, net_result):
     # WIN FEEDはOWOかつ純増1以上の結果だけを保存する。
     if str(currency or "").upper() != "OWO" or int(net_result or 0) <= 0:

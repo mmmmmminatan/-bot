@@ -475,24 +475,14 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
       for (const group of groups) totalWinMultiplier += payoutMultiplier(group, grid);
       renderWin(totalWinMultiplier);
 
-      // 消える宝石だけを下へ抜く。背景・レーンは固定。
+      // 旧連鎖アニメーションを撤去。まず盤面状態だけを更新する。
       for (const [col, row] of matches) {
-        const img = columns[col].slots[row + 5].querySelector('img');
-        if (img) {
-          img.style.transition = 'transform 240ms cubic-bezier(.55,0,.9,.45)';
-          img.style.transform = 'translate3d(0,125%,0)';
-        }
+        columns[col].slots[row + 5].replaceChildren();
       }
-      await waitSpin(270);
-      for (const [col, row] of matches) columns[col].slots[row + 5].replaceChildren();
-      await waitSpin(750);
 
       const nextGrid = Array.from({ length: 6 }, () => Array(5).fill(null));
-      const fallAnimations = [];
-      const fallAnimationsByColumn = Array.from({ length: 6 }, () => []);
       for (let col = 0; col < 6; col++) {
         const slots = columns[col].slots;
-        // 爆弾マスを壁として列を区切り、宝石が爆弾の位置を通過しないようにする。
         let segmentStart = 0;
         while (segmentStart < 5) {
           if (pinnedBombs.has(`${col},${segmentStart}`)) {
@@ -506,70 +496,22 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
           const survivors = [];
           for (let row = segmentEnd; row >= segmentStart; row--) {
             if (!matched.has(`${col},${row}`) && grid[col][row]) {
-              const sourceSlot = slots[row + 5];
-              survivors.push({ symbol: grid[col][row], img: sourceSlot.querySelector('img'), fromRow: row });
+              survivors.push(grid[col][row]);
             }
           }
           let targetRow = segmentEnd;
-          for (const { symbol, img, fromRow } of survivors) {
+          for (const symbol of survivors) {
             nextGrid[col][targetRow] = symbol;
-            const targetSlot = slots[targetRow + 5];
-            if (img) {
-              img.style.transition = 'none';
-              img.style.transform = '';
-              targetSlot.replaceChildren(img);
-              const dropRows = targetRow - fromRow;
-              // 移動距離が0の宝石も含め、盤面に残る全ての宝石に着地アニメーションを付ける。
-              const cellHeight = targetSlot.getBoundingClientRect().height;
-              const distance = dropRows > 0 ? dropRows * cellHeight : Math.max(10, cellHeight * 0.12);
-              // レーン開始前の画像フラッシュを防ぐ。
-              img.style.opacity = '0';
-              const animation = img.animate(
-                [
-                  { transform: `translate3d(0,-${distance}px,0)`, opacity: 0 },
-                  { transform: 'translate3d(0,0,0)', opacity: 1 }
-                ],
-                { duration: 900, delay: col * 950, easing: 'cubic-bezier(.16,.82,.2,1)', fill: 'both' }
-              );
-              animation.finished.finally(() => { img.style.opacity = ''; });
-              fallAnimations.push(animation);
-              fallAnimationsByColumn[col].push(animation);
-            }
+            fillSlot(slots[targetRow + 5], symbol);
             targetRow--;
           }
           for (let row = targetRow; row >= segmentStart; row--) {
             const symbol = choose();
             nextGrid[col][row] = symbol;
-            const targetSlot = slots[row + 5];
-            fillSlot(targetSlot, symbol);
-            const img = targetSlot.querySelector('img');
-            if (img) {
-              const distance = (row - segmentStart + 1) * targetSlot.getBoundingClientRect().height;
-              // 補充宝石はレーン開始まで隠し、上から自然に流し込む。
-              img.style.opacity = '0';
-              const animation = img.animate(
-                [
-                  { transform: `translate3d(0,-${distance}px,0)`, opacity: 0 },
-                  { transform: 'translate3d(0,0,0)', opacity: 1 }
-                ],
-                // 同じレーンの宝石を一斉に動かし、縦につながった列として流す。
-                { duration: 900, delay: col * 950, easing: 'cubic-bezier(.16,.82,.2,1)', fill: 'both' }
-              );
-              animation.finished.finally(() => { img.style.opacity = ''; });
-              fallAnimations.push(animation);
-              fallAnimationsByColumn[col].push(animation);
-            }
+            fillSlot(slots[row + 5], symbol);
           }
           segmentStart = segmentEnd + 1;
         }
-      }
-      if (fallAnimations.length) {
-        // 列ごとに落下完了を待ち、止まった列から順番に停止音を鳴らす。
-        await Promise.all(fallAnimationsByColumn.map(async animations => {
-          if (!animations.length) return;
-          await Promise.all(animations.map(animation => animation.finished.catch(() => {})));
-          playReelStopSound();
-        }));
       }
       grid = nextGrid;
     }
@@ -787,44 +729,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
       const [col, row] = key.split(',').map(Number);
       finalGrid[col][row] = null;
     }
-    const stagger = 85;
-    const moveDuration = 520;
-    const moveDistance = 'translate3d(0,50%,0)';
-
-    // 各レーンを独立して動かし、そのレーン自身の停止イベントで即座に音を鳴らす。
-    await Promise.all(columns.map(({ strip }, c) => new Promise(resolve => {
-      let completed = false;
-      const finishLane = () => {
-        if (completed) return;
-        completed = true;
-        strip.removeEventListener('transitionend', onEnd);
-        playReelStopSound();
-        resolve();
-      };
-      const onEnd = event => {
-        if (event.target === strip && event.propertyName === 'transform') finishLane();
-      };
-      setTimeout(() => {
-        if (stopRequested) {
-          finishLane();
-          return;
-        }
-        strip.addEventListener('transitionend', onEnd);
-        strip.style.transition = `transform ${moveDuration}ms cubic-bezier(.55,0,.9,.45)`;
-        strip.style.transform = moveDistance;
-        setTimeout(finishLane, moveDuration + 140);
-      }, c * stagger);
-    })));
-
-    // 全レーンの停止処理が終わった後に、表示用の出目を反映する。
-    columns.forEach(({ strip, slots }, c) => {
-      for (let row = 0; row < 5; row++) fillSlot(slots[row], finalGrid[c][row]);
-      for (let row = 5; row < 10; row++) fillSlot(slots[row], null);
-      strip.style.transition = 'none';
-      strip.style.transform = 'translate3d(0,0,0)';
-    });
-
-    // 全レーンの停止完了後、同じfinalGridを表示して配当処理へ進む。
+    // 旧リール落下アニメーションを撤去。新方式を実装するまで結果を直接反映する。
     columns.forEach(({ strip, slots }, c) => {
       for (let row = 0; row < 5; row++) fillSlot(slots[row + 5], finalGrid[c][row]);
       for (let row = 0; row < 5; row++) fillSlot(slots[row], null);

@@ -522,13 +522,16 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
               // 移動距離が0の宝石も含め、盤面に残る全ての宝石に着地アニメーションを付ける。
               const cellHeight = targetSlot.getBoundingClientRect().height;
               const distance = dropRows > 0 ? dropRows * cellHeight : Math.max(10, cellHeight * 0.12);
+              // レーン開始前の画像フラッシュを防ぐ。
+              img.style.opacity = '0';
               const animation = img.animate(
                 [
                   { transform: `translate3d(0,-${distance}px,0)`, opacity: 0 },
                   { transform: 'translate3d(0,0,0)', opacity: 1 }
                 ],
-                { duration: 900, delay: col * 950, easing: 'cubic-bezier(.16,.82,.2,1)', fill: 'backwards' }
+                { duration: 900, delay: col * 950, easing: 'cubic-bezier(.16,.82,.2,1)', fill: 'both' }
               );
+              animation.finished.finally(() => { img.style.opacity = ''; });
               fallAnimations.push(animation);
               fallAnimationsByColumn[col].push(animation);
             }
@@ -542,14 +545,17 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
             const img = targetSlot.querySelector('img');
             if (img) {
               const distance = (row - segmentStart + 1) * targetSlot.getBoundingClientRect().height;
+              // 補充宝石はレーン開始まで隠し、上から自然に流し込む。
+              img.style.opacity = '0';
               const animation = img.animate(
                 [
                   { transform: `translate3d(0,-${distance}px,0)`, opacity: 0 },
                   { transform: 'translate3d(0,0,0)', opacity: 1 }
                 ],
                 // 同じレーンの宝石を一斉に動かし、縦につながった列として流す。
-                { duration: 900, delay: col * 950, easing: 'cubic-bezier(.16,.82,.2,1)', fill: 'backwards' }
+                { duration: 900, delay: col * 950, easing: 'cubic-bezier(.16,.82,.2,1)', fill: 'both' }
               );
+              animation.finished.finally(() => { img.style.opacity = ''; });
               fallAnimations.push(animation);
               fallAnimationsByColumn[col].push(animation);
             }

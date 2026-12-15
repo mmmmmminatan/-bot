@@ -45,8 +45,8 @@ def web_royal_jewel_blast_page():
 @app.get("/chicken")
 @app.get("/chicken.html")
 def web_chicken_page():
-    # Keep /chicken on the original Chicken Road game shown in the reference screenshot.
-    response = send_from_directory(str(WEB_DIR / "chicken-road"), "index.html", max_age=0)
+    # Serve the user's original CHICKEN ROAD 2.0 implementation.
+    response = send_from_directory(str(WEB_DIR / "new-chicken"), "index.html", max_age=0)
     response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
     return response
 

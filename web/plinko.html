@@ -181,8 +181,9 @@ button:disabled{opacity:.55;cursor:wait}
     const frameDt=Math.min(.034,Math.max(.001,(now-previous)/1000));previous=now;
     const substeps=Math.max(1,Math.ceil(frameDt/(1/120))),dt=frameDt/substeps;
     for(let sub=0;sub<substeps;sub++){
+     const previousX=x;
+     let hitPegThisStep=false;
      // Side-dependent gentle inward bias: the farther from center, the stronger it becomes.
-     // It acts only in the lower part of the board and changes velocity, never the landing pocket.
      const sideRatio=Math.min(1,Math.abs(x-center)/(rows*spacing/2));
      const fallProgress=Math.max(0,Math.min(1,(y-(top+rowGap*5))/(slotY-40-(top+rowGap*5))));
      const inwardAcceleration=300*sideRatio*sideRatio*fallProgress;
@@ -193,6 +194,7 @@ button:disabled{opacity:.55;cursor:wait}
        const dx=x-peg.x,dy=y-peg.y,minDistance=ballRadius+peg.r;
        const distanceSquared=dx*dx+dy*dy;
        if(distanceSquared>=minDistance*minDistance)continue;
+       hitPegThisStep=true;
        const distance=Math.sqrt(distanceSquared)||.001,nx=dx/distance,ny=dy/distance;
        const overlap=minDistance-distance;
        x+=nx*overlap;y+=ny*overlap;
@@ -207,6 +209,14 @@ button:disabled{opacity:.55;cursor:wait}
       }
       collideRail(leftRail);
       collideRail(rightRail);
+     }
+     // Limit sideways travel per physics step unless a peg collision caused it.
+     // A larger sideways displacement therefore requires an actual peg contact.
+     const maxFreeHorizontalStep=spacing*.16;
+     const horizontalStep=x-previousX;
+     if(!hitPegThisStep&&Math.abs(horizontalStep)>maxFreeHorizontalStep){
+      x=previousX+Math.sign(horizontalStep)*maxFreeHorizontalStep;
+      vx=Math.sign(vx)*Math.min(Math.abs(vx),maxFreeHorizontalStep/dt);
      }
      vx*=.997;
     }

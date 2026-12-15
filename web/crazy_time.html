@@ -2369,9 +2369,10 @@
         camera.position.set(0, 5.25, 11.6);
         camera.lookAt(0, 0.05, 0.05);
       } else if (cameraState.angle === 'top_wheel_closeup') {
-        // Straight-on broadcast view. No vertical camera tilt or perspective squeeze.
-        camera.position.set(0, 0, 9.6);
-        camera.lookAt(0, 0, 0);
+        // After the 2-second Top Slot hold, zoom into the UPPER wheel arc and pointer area.
+        // Keep the camera face-on so the wheel remains physically circular.
+        camera.position.set(0, 1.55, 7.2);
+        camera.lookAt(0, 1.55, 0);
       } else {
         // Always restore a level, straight-on camera outside the special draw shots.
         // This prevents the elevated Top Slot angle from leaking into later rounds.
@@ -2428,9 +2429,9 @@
         cy = h * 0.59;
         tiltX = 0.96;
       } else if (cameraState.angle === 'top_wheel_closeup') {
-        // Keep the wheel face-on and circular in the fallback renderer too.
-        radius = minDim * 0.46;
-        cy = h * 0.52;
+        // Enlarged upper-wheel crop for the 2D fallback; keep the source wheel circular.
+        radius = minDim * 0.62;
+        cy = h * 0.78;
         tiltX = 1.0;
       }
 
@@ -2636,7 +2637,8 @@
       topSlotState.multLocked = false;
       topSlotState.elapsed = 0;
       topSlotState.lockedHoldElapsed = 0;
-      topSlotState.lockedHoldDuration = 2.4;
+      // Keep the confirmed Top Slot result visible for exactly 2 seconds before the wheel shot.
+      topSlotState.lockedHoldDuration = 2.0;
       topSlotState.spotTick = 0;
       topSlotState.multTick = 0;
       topSlotState.lockedSpotId = null;

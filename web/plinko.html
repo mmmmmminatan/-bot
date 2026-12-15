@@ -132,7 +132,7 @@ button:disabled{opacity:.55;cursor:wait}
  renderBoard();
  function spawnBall(){
   const ball=document.createElementNS('http://www.w3.org/2000/svg','circle');
-  ball.setAttribute('r','10');ball.setAttribute('fill','#f0443e');ball.setAttribute('stroke','#ffd6d2');ball.setAttribute('stroke-width','1.8');
+  ball.setAttribute('r','14');ball.setAttribute('fill','#f0443e');ball.setAttribute('stroke','#ffd6d2');ball.setAttribute('stroke-width','1.8');
   ball.style.filter='drop-shadow(0 2px 3px #000b) drop-shadow(0 0 2px #ff5a4f)';
   const shine=document.createElementNS('http://www.w3.org/2000/svg','circle');
   shine.setAttribute('r','2.8');shine.setAttribute('fill','#ffd8d2');shine.setAttribute('opacity','.95');
@@ -146,41 +146,47 @@ button:disabled{opacity:.55;cursor:wait}
  function animatePhysics(visual){
   return new Promise(resolve=>{
    const move=visual.move;
+   const ballRadius=14,gravity=1850,restitution=.24;
    const firstPocketX=center-rows*spacing/2;
-   let x=center,y=visual.startY,step=0,rights=0;
-   const duration=105;
-   let segmentStart=performance.now();
-   let fromX=x,fromY=y,toX=x,toY=y;
-   function chooseNext(){
-    if(step>=rows){
-     const pocket=rights;
-     move(firstPocketX+pocket*spacing,slotY-5);
-     resolve(pocket);
-     return;
-    }
-    const direction=Math.random()<0.5?-1:1;
-    if(direction>0)rights++;
-    fromX=x;fromY=y;
-    toX=x+direction*spacing/2;
-    toY=top+step*rowGap;
-    segmentStart=performance.now();
-    step++;
-   }
+   const minX=firstPocketX-2+ballRadius,maxX=firstPocketX+rows*spacing+2-ballRadius;
+   let x=visual.startX,y=visual.startY,vx=(Math.random()-.5)*100,vy=0;
+   let previous=performance.now();
    function frame(now){
-    const t=Math.min(1,(now-segmentStart)/duration);
-    const eased=t*t*(3-2*t);
-    const arc=Math.sin(t*Math.PI)*5;
-    x=fromX+(toX-fromX)*eased;
-    y=fromY+(toY-fromY)*eased-arc;
+    const frameDt=Math.min(.034,Math.max(.001,(now-previous)/1000));previous=now;
+    const substeps=Math.max(1,Math.ceil(frameDt/(1/120))),dt=frameDt/substeps;
+    for(let sub=0;sub<substeps;sub++){
+     vy+=gravity*dt;x+=vx*dt;y+=vy*dt;
+     for(let pass=0;pass<4;pass++){
+      for(const peg of pegBodies){
+       const dx=x-peg.x,dy=y-peg.y,minDistance=ballRadius+peg.r;
+       const distanceSquared=dx*dx+dy*dy;
+       if(distanceSquared>=minDistance*minDistance)continue;
+       const distance=Math.sqrt(distanceSquared)||.001,nx=dx/distance,ny=dy/distance;
+       const overlap=minDistance-distance;
+       x+=nx*overlap;y+=ny*overlap;
+       const normalSpeed=vx*nx+vy*ny;
+       if(normalSpeed<0){
+        vx-=(1+restitution)*normalSpeed*nx;
+        vy-=(1+restitution)*normalSpeed*ny;
+        const tangentSpeed=-vx*ny+vy*nx;
+        const friction=Math.min(.28,Math.abs(tangentSpeed)*.0015);
+        vx+=ny*tangentSpeed*friction;vy-=nx*tangentSpeed*friction;
+       }
+      }
+     }
+     if(x<minX){x=minX+(minX-x);vx=Math.abs(vx)*.58}
+     else if(x>maxX){x=maxX-(x-maxX);vx=-Math.abs(vx)*.58}
+     vx*=.997;
+    }
     move(x,y);
-    if(t>=1){
-     x=toX;y=toY;
-     if(step>=rows){chooseNext();return;}
-     chooseNext();
+    if(y>=slotY-ballRadius){
+     const pocket=Math.max(0,Math.min(rows,Math.round((x-firstPocketX)/spacing)));
+     const pocketCenter=firstPocketX+pocket*spacing;
+     move(pocketCenter,slotY-5);
+     resolve(pocket);return;
     }
     requestAnimationFrame(frame);
    }
-   chooseNext();
    requestAnimationFrame(frame);
   });
  }

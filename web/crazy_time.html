@@ -2373,6 +2373,9 @@
         camera.position.set(0, 0, 9.6);
         camera.lookAt(0, 0, 0);
       } else {
+        // Always restore a level, straight-on camera outside the special draw shots.
+        // This prevents the elevated Top Slot angle from leaking into later rounds.
+        camera.up.set(0, 1, 0);
         if (gameState.phase === 'SPINNING') {
           camera.position.set(0, 0.15, 7.6);
           camera.lookAt(0, 0.1, 0);
@@ -2786,6 +2789,20 @@
     }
 
     function nextBettingRound() {
+      // Explicitly clear every special camera transform before accepting bets again.
+      cameraState.angle = 'front';
+      cameraState.spinTimer = 0;
+      cameraState.zoomedIn = false;
+      if (useThree && camera && renderer) {
+        camera.up.set(0, 1, 0);
+        camera.position.set(0, 0, 9.6);
+        camera.lookAt(0, 0, 0);
+        camera.aspect = Math.max(1, wheelStage.clientWidth) / Math.max(1, wheelStage.clientHeight);
+        camera.updateProjectionMatrix();
+        renderer.setScissorTest(false);
+        renderer.setViewport(0, 0, renderer.domElement.width, renderer.domElement.height);
+        renderer.setScissor(0, 0, renderer.domElement.width, renderer.domElement.height);
+      }
       gameState.phase = 'BETTING';
       gameState.betDuration = 12;
       gameState.countdown = gameState.betDuration;

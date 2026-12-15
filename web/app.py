@@ -234,8 +234,10 @@ GAME_MAINTENANCE = {
     "chicken": {"label": "チキンロード", "message": "チキンロードはメンテナンス中です。"},
     "crash": {"label": "クラッシュ", "message": "クラッシュはメンテナンス中です。"},
     "royaljewelblast": {"label": "ロイヤルジュエルブラスト", "message": "ロイヤルジュエルブラストはメンテナンス中です。"},
+    "crazytime": {"label": "CRAZY TIME", "message": "CRAZY TIMEはメンテナンス中です。"},
 }
 GAME_PAGE_PATHS = {
+    "/crazy-time": "crazytime", "/crazy-time/": "crazytime", "/crazy-time.html": "crazytime",
     "/plinko": "plinko", "/plinko.html": "plinko",
     "/roulette": "roulette", "/roulette.html": "roulette",
     "/poker": "poker", "/poker.html": "poker",
@@ -251,6 +253,7 @@ GAME_PAGE_PATHS = {
     "/royal-jewel-blast.html": "royaljewelblast",
 }
 GAME_API_PREFIXES = {
+    "/api/crazy-time/": "crazytime",
     "/api/plinko/": "plinko", "/api/roulette/": "roulette",
     "/api/poker/": "poker",
     "/api/blackjack/": "blackjack", "/api/bj/": "blackjack",

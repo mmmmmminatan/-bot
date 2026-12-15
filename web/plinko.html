@@ -179,7 +179,7 @@ button:disabled{opacity:.55;cursor:wait}
    }
    function frame(now){
     const frameDt=Math.min(.034,Math.max(.001,(now-previous)/1000));previous=now;
-    const substeps=Math.max(1,Math.ceil(frameDt/(1/120))),dt=frameDt/substeps;
+    const substeps=Math.max(1,Math.ceil(frameDt/(1/240))),dt=frameDt/substeps;
     for(let sub=0;sub<substeps;sub++){
      const previousX=x;
      let hitPegThisStep=false;
@@ -189,6 +189,8 @@ button:disabled{opacity:.55;cursor:wait}
      const inwardAcceleration=300*sideRatio*sideRatio*fallProgress;
      vx-=Math.sign(x-center)*inwardAcceleration*dt;
      vy+=gravity*dt;x+=vx*dt;y+=vy*dt;
+     // Test every peg on every substep, including while the ball is rising after a bounce.
+     // The finer 1/240s step reduces the chance of skipping an upper peg between frames.
      for(let pass=0;pass<4;pass++){
       for(const peg of pegBodies){
        const dx=x-peg.x,dy=y-peg.y,minDistance=ballRadius+peg.r;

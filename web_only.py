@@ -306,5 +306,14 @@ def classic_road_forfeit():
 
 
 
+@app.get("/crazy-time")
+@app.get("/crazy-time/")
+def web_crazy_time_page():
+    # Crazy Time is a score-only demo game. Keep its existing page and assets in place.
+    response = send_from_directory(str(WEB_DIR), "crazy_time.html", max_age=0)
+    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+    return response
+
+
 if __name__ == "__main__":
     run_web()

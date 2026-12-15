@@ -2364,10 +2364,10 @@
       if (!useThree || !camera) return;
 
       if (cameraState.angle === 'top_slot') {
-        // Wider broadcast framing: pull back and aim slightly below the wheel center,
-        // so the top-slot display and the complete wheel sit higher in the portrait frame.
-        camera.position.set(0, 3.55, 11.6);
-        camera.lookAt(0, -0.45, 0.05);
+        // Raise the camera physically for the Top Slot reel spin, like the elevated
+        // overhead broadcast angle in the reference. Keep the wheel proportions unchanged.
+        camera.position.set(0, 5.25, 11.6);
+        camera.lookAt(0, 0.05, 0.05);
       } else if (cameraState.angle === 'top_wheel_closeup') {
         // Straight-on broadcast view. No vertical camera tilt or perspective squeeze.
         camera.position.set(0, 0, 9.6);
@@ -2419,10 +2419,10 @@
       let tiltX = 1.0;
 
       if (cameraState.angle === 'top_slot') {
-        // Match the pulled-back upper broadcast composition in the 2D fallback.
+        // Raise the wheel composition in the fallback renderer as well.
         radius = minDim * 0.34;
         cx = w * 0.50;
-        cy = h * 0.63;
+        cy = h * 0.59;
         tiltX = 0.96;
       } else if (cameraState.angle === 'top_wheel_closeup') {
         // Keep the wheel face-on and circular in the fallback renderer too.

@@ -76,11 +76,36 @@
       flex-shrink: 0;
     }
 
+
     .top-header .top-controls {
+      display: grid;
+      grid-template-columns: minmax(0,1fr) auto minmax(0,1fr);
+      align-items: center;
       width: 100%;
-      min-height: 34px;
-      justify-content: flex-start;
+      gap: 6px;
     }
+    .top-controls-left,.game-account-slot {
+      display:flex;align-items:center;gap:5px;min-width:0;
+    }
+    .top-controls-left {justify-content:flex-start}
+    .game-brand-slot {display:flex;align-items:center;justify-content:center;min-width:0}
+    .game-brand-slot .mbot-brand {display:flex!important;align-items:center;justify-content:center;width:clamp(74px,20vw,112px)!important;max-width:112px!important;flex:0 1 112px!important;height:34px!important;padding:0!important;margin:0!important;background:transparent!important;border:0!important}
+    .game-brand-slot .mbot-brand-logo {width:100%!important;height:34px!important;max-width:112px!important;object-fit:contain!important;object-position:center!important}
+    .game-account-slot {justify-content:flex-end}
+    .game-account-slot #mbotWallet {display:flex!important;max-width:116px!important;min-width:0!important;width:auto!important;flex:0 1 auto!important;height:34px!important;padding:3px 7px!important;gap:4px!important}
+    .game-account-slot #mbotWallet strong {font-size:11px!important}
+    .game-account-slot #mbotWallet .mbot-currency-mark {width:25px!important;height:25px!important;flex:0 0 25px!important;font-size:14px!important}
+    .game-account-slot #mbotBack {display:inline-flex!important;padding:6px 7px!important;font-size:10px!important}
+    .top-header .timer-ring {align-self:center;margin-top:5px}
+    @media(max-width:520px){
+      .top-header .top-controls {grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:4px}
+      .top-controls-left,.game-account-slot {gap:3px}
+      .top-header .pill-btn {padding:5px 6px;font-size:9px}
+      .game-brand-slot .mbot-brand {width:clamp(66px,18vw,90px)!important}
+      .game-account-slot #mbotWallet {max-width:94px!important}
+      .game-account-slot #mbotBack {font-size:9px!important;padding:5px 5px!important}
+    }
+
 
     .top-header .timer-ring {
       align-self: flex-end;
@@ -883,8 +908,12 @@
     <!-- Top utility & countdown header -->
     <header class="top-header">
       <div class="top-controls">
-        <button id="camToggleBtn" type="button" class="pill-btn">カメラ: 自動</button>
-        <button id="soundToggleBtn" type="button" class="pill-btn">音 ON</button>
+        <div class="top-controls-left">
+          <button id="camToggleBtn" type="button" class="pill-btn">カメラ: 自動</button>
+          <button id="soundToggleBtn" type="button" class="pill-btn">音 ON</button>
+        </div>
+        <div id="gameBrandSlot" class="game-brand-slot" aria-label="MR"></div>
+        <div id="gameAccountSlot" class="game-account-slot"></div>
       </div>
 
       <div id="timerRing" class="timer-ring" aria-live="polite">
@@ -2901,6 +2930,28 @@
 
       window.addEventListener('resize', handleResize);
     }
+
+
+    function moveSharedHeaderIntoGameBar() {
+      const shared = document.getElementById('mbot-global-header');
+      if (!shared) return false;
+      const brand = shared.querySelector('.mbot-brand');
+      const wallet = shared.querySelector('#mbotWallet');
+      const back = shared.querySelector('#mbotBack');
+      const brandSlot = document.getElementById('gameBrandSlot');
+      const accountSlot = document.getElementById('gameAccountSlot');
+      if (!brandSlot || !accountSlot) return false;
+      if (brand && brand.parentElement !== brandSlot) brandSlot.appendChild(brand);
+      if (wallet && wallet.parentElement !== accountSlot) accountSlot.appendChild(wallet);
+      if (back && back.parentElement !== accountSlot) accountSlot.appendChild(back);
+      shared.style.display = 'none';
+      return !!brand;
+    }
+    const sharedHeaderObserver = new MutationObserver(() => {
+      if (moveSharedHeaderIntoGameBar()) sharedHeaderObserver.disconnect();
+    });
+    sharedHeaderObserver.observe(document.body, {childList:true,subtree:true});
+    document.addEventListener('DOMContentLoaded', moveSharedHeaderIntoGameBar);
 
     window.addEventListener('DOMContentLoaded', () => {
       buildBetGrid();

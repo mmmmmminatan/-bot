@@ -386,9 +386,10 @@
     }
 
     .phone-stage.post-bet .top-slot-overlay {
-      top: 13%;
+      top: 8%;
       width: min(76%, 300px);
-      opacity: 0.94;
+      opacity: 0.96;
+      z-index: 26;
     }
 
     .phone-stage.post-bet .banner-pill {
@@ -2363,9 +2364,10 @@
       if (!useThree || !camera) return;
 
       if (cameraState.angle === 'top_slot') {
-        // Moderate downward broadcast angle: keep the wheel face large and centered.
-        camera.position.set(0, 3.65, 8.35);
-        camera.lookAt(0, 0.35, 0.05);
+        // Wider broadcast framing: pull back and aim slightly below the wheel center,
+        // so the top-slot display and the complete wheel sit higher in the portrait frame.
+        camera.position.set(0, 3.55, 11.6);
+        camera.lookAt(0, -0.45, 0.05);
       } else if (cameraState.angle === 'top_wheel_closeup') {
         // Straight-on broadcast view. No vertical camera tilt or perspective squeeze.
         camera.position.set(0, 0, 9.6);
@@ -2417,10 +2419,11 @@
       let tiltX = 1.0;
 
       if (cameraState.angle === 'top_slot') {
-        radius = minDim * 0.41;
-        cx = w * 0.46;
-        cy = h * 0.77;
-        tiltX = 0.88;
+        // Match the pulled-back upper broadcast composition in the 2D fallback.
+        radius = minDim * 0.34;
+        cx = w * 0.50;
+        cy = h * 0.63;
+        tiltX = 0.96;
       } else if (cameraState.angle === 'top_wheel_closeup') {
         // Keep the wheel face-on and circular in the fallback renderer too.
         radius = minDim * 0.46;

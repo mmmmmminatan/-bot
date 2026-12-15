@@ -147,23 +147,28 @@ button:disabled{opacity:.55;cursor:wait}
   return new Promise(resolve=>{
    const move=visual.move;
    const firstPocketX=center-rows*spacing/2;
-   const duration=105;
-   let rowIndex=0;
+   const duration=125;
    let rightSteps=0;
    let x=visual.startX;
    let y=visual.startY;
    const points=[];
-   // Each row makes one discrete left/right choice. The choice determines
-   // which peg in the next row is approached; no force or collision physics is used.
+   const ballRadius=14;
+   // Each row chooses left/right, then approaches the peg at its upper-side
+   // contact point. Keep the ball center outside the peg's visual radius.
    for(let row=0;row<rows;row++){
     const goRight=Math.random()<.5;
     if(goRight)rightSteps++;
-    const pegRow=row;
     const pegIndex=rightSteps;
-    const visible=pegRow+2;
+    const visible=row+2;
     const pegX=center-visible*spacing/2+pegIndex*spacing;
-    const pegY=top+pegRow*rowGap;
-    points.push({x:pegX,y:pegY});
+    const pegY=top+row*rowGap;
+    const pegRadius=Math.min(5.5,spacing*.125);
+    const clearance=ballRadius+pegRadius+2;
+    const side=goRight?-1:1;
+    points.push({
+     x:pegX+side*clearance*.72,
+     y:pegY-clearance*.694
+    });
    }
    const pocket=Math.max(0,Math.min(rows,rightSteps));
    const pocketCenter=firstPocketX+pocket*spacing;
@@ -188,14 +193,17 @@ button:disabled{opacity:.55;cursor:wait}
      if(t<1){requestAnimationFrame(frame);return}
      x=target.x;y=target.y;
      move(x,y);
-     // Brief impact recoil at each peg before choosing the next segment.
+     // Bounce away from the peg after the ball reaches its clear contact point.
      if(segment<rows){
-      const impactY=y;
+      const impactX=x,impactY=y;
+      const bounceSide=(target.x>=center)?1:-1;
       const recoilStart=performance.now();
       function recoil(now){
-       const p=Math.min(1,(now-recoilStart)/42);
-       move(x,impactY-5*Math.sin(Math.PI*p));
+       const p=Math.min(1,(now-recoilStart)/95);
+       const kick=Math.sin(Math.PI*p);
+       move(impactX+bounceSide*5*kick,impactY-10*kick);
        if(p<1){requestAnimationFrame(recoil);return}
+       x=impactX;y=impactY;
        segment++;
        animateSegment();
       }

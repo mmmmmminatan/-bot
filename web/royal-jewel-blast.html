@@ -740,30 +740,32 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
         fillSlot(slots[row + 5], null);
       }
       void strip.offsetHeight;
-      await new Promise(resolve => {
-        let finished = false;
-        const finish = () => {
-          if (finished) return;
-          finished = true;
-          strip.removeEventListener('transitionend', onEnd);
-          strip.style.transition = 'none';
-          strip.style.transform = 'translate3d(0,0,0)';
-          // 落下完了後、表示位置を確定する。
-          for (let row = 0; row < 5; row++) {
-            fillSlot(slots[row + 5], finalGrid[col][row]);
-            fillSlot(slots[row], null);
-          }
-          playReelStopSound();
-          resolve();
-        };
-        const onEnd = event => {
-          if (event.target === strip && event.propertyName === 'transform') finish();
-        };
-        strip.addEventListener('transitionend', onEnd);
-        strip.style.transition = 'transform 720ms cubic-bezier(.18,.78,.22,1)';
-        strip.style.transform = 'translate3d(0,50%,0)';
-        setTimeout(finish, 950);
-      });
+      // 1マス分ずつ、150ms間隔で5段階に落下させる。
+      for (let step = 1; step <= 5; step++) {
+        await new Promise(resolve => {
+          let finished = false;
+          const finishStep = event => {
+            if (event && (event.target !== strip || event.propertyName !== 'transform')) return;
+            if (finished) return;
+            finished = true;
+            strip.removeEventListener('transitionend', finishStep);
+            resolve();
+          };
+          strip.addEventListener('transitionend', finishStep);
+          strip.style.transition = 'transform 150ms cubic-bezier(.2,.7,.25,1)';
+          // strip全体の高さは表示窓の2倍なので、10%移動でちょうど1マス分。
+          strip.style.transform = `translate3d(0,${step * 10}%,0)`;
+          setTimeout(() => finishStep(), 210);
+        });
+      }
+      strip.style.transition = 'none';
+      strip.style.transform = 'translate3d(0,0,0)';
+      // 5段階の落下完了後、表示位置を確定する。
+      for (let row = 0; row < 5; row++) {
+        fillSlot(slots[row + 5], finalGrid[col][row]);
+        fillSlot(slots[row], null);
+      }
+      playReelStopSound();
     }
     // 1レーン目が完全に止まってから2レーン目へ進み、6レーン目まで繰り返す。
     for (let col = 0; col < 6; col++) {

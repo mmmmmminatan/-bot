@@ -326,9 +326,10 @@ def web_crazy_time_bet_asset(filename):
 # The lobby uses the Crazy Time BET artwork as its game tile artwork.
 @app.get("/game-icon/crazy_time.png")
 def web_crazy_time_lobby_icon():
+    # Use the existing full Crazy Time lobby artwork already stored in web/game-icons.
     response = send_from_directory(
-        str(WEB_DIR / "game-icons" / "crazy-time"),
-        "bet_crazy_time.png",
+        str(WEB_DIR / "game-icons"),
+        "DECBC2C8-B677-4F33-AE16-B4C221DF3BF5.png",
         max_age=0,
     )
     response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"

@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#10091c">
+<title>MR CRAZY TIME</title>
+<style>
+:root{color-scheme:dark;--bg:#10091c;--panel:#1c1230;--line:#51336b;--gold:#ffd36a;--muted:#b9a9c9;--pink:#ff4eaa}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% 0,#42205f 0,#1a102b 42%,#0c0814 100%);color:#fff;font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
+.page{width:min(1180px,100%);margin:auto;padding:18px clamp(12px,3vw,30px) 34px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}.brand{font-size:clamp(22px,4vw,34px);font-weight:1000;letter-spacing:.06em;text-shadow:0 2px 18px #ff4eaa66}.brand span{color:var(--gold)}.back{color:#fff;text-decoration:none;border:1px solid #76528c;border-radius:12px;padding:9px 13px;font-weight:800;background:#241532}
+.status{display:flex;gap:10px;flex-wrap:wrap}.stat{min-width:118px;background:#211432;border:1px solid #684582;border-radius:12px;padding:9px 13px}.stat small{display:block;color:var(--muted);font-size:10px;font-weight:900;letter-spacing:.12em}.stat strong{font-size:18px;color:var(--gold);font-variant-numeric:tabular-nums}
+.stage{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(280px,.85fr);gap:18px;align-items:center;background:linear-gradient(145deg,#27163b,#170e27 72%);border:1px solid #684582;border-radius:24px;padding:clamp(14px,2.5vw,26px);box-shadow:0 18px 55px #0008,inset 0 1px #ffffff12}
+.wheel-wrap{position:relative;width:min(100%,590px);aspect-ratio:1;margin:auto;display:grid;place-items:center;filter:drop-shadow(0 14px 25px #0009)}
+#wheel{width:100%;height:100%;display:block;transition:transform 6.4s cubic-bezier(.08,.72,.12,1);will-change:transform}
+.rim{position:absolute;inset:1.2%;border:8px solid #f7c65b;border-radius:50%;box-shadow:0 0 0 4px #7c4a20,0 0 25px #ffca5c88;pointer-events:none}
+.pointer{position:absolute;z-index:3;top:-1%;left:50%;transform:translateX(-50%);width:0;height:0;border-left:18px solid transparent;border-right:18px solid transparent;border-top:43px solid #fff1a8;filter:drop-shadow(0 4px 3px #000b)}
+.hub{position:absolute;width:19%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 35% 28%,#fff6c8,#e5a62d 42%,#743b16 78%);border:7px solid #fff0b0;box-shadow:0 0 0 4px #713e21,0 4px 12px #000b;display:grid;place-items:center;color:#53230d;font-size:clamp(9px,1.7vw,17px);font-weight:1000;letter-spacing:.04em}
+.wheel-note{text-align:center;color:#d9c5e8;font-size:11px;font-weight:800;letter-spacing:.12em;margin-top:9px}
+.panel{display:flex;flex-direction:column;gap:14px}.panel h1{margin:0;font-size:clamp(23px,3vw,32px);letter-spacing:.02em}.panel p{margin:-7px 0 2px;color:var(--muted);font-size:12px;line-height:1.6}
+.bet-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.bet-tile{position:relative;min-height:62px;border:2px solid #ffffff26;border-radius:12px;color:#fff;font-weight:1000;font-size:clamp(12px,1.5vw,16px);cursor:pointer;box-shadow:inset 0 -4px #0003,0 3px 8px #0005;transition:transform .12s,border-color .12s,filter .12s;background:linear-gradient(145deg,#a83e4b,#651f36)}
+.bet-tile[data-kind="2"]{background:linear-gradient(145deg,#3b9bdb,#174b8c)}.bet-tile[data-kind="5"]{background:linear-gradient(145deg,#4ebc7a,#17623f)}.bet-tile[data-kind="10"]{background:linear-gradient(145deg,#9c6be2,#4b258a)}.bet-tile[data-kind="coin"]{background:linear-gradient(145deg,#f5c84c,#a45c18)}.bet-tile[data-kind="cash"]{background:linear-gradient(145deg,#ec6caa,#8c2868)}.bet-tile[data-kind="pachinko"]{background:linear-gradient(145deg,#37c5c0,#176b76)}.bet-tile[data-kind="crazy"]{background:linear-gradient(145deg,#ff7a35,#a81d37)}
+.bet-tile.selected{border-color:#fff4a8;box-shadow:0 0 0 2px #ffc94a,0 0 20px #ffcc5c88,inset 0 -4px #0003;transform:translateY(-2px);filter:brightness(1.12)}
+.bet-tile small{display:block;font-size:9px;opacity:.85;letter-spacing:.1em;margin-top:3px}
+.amounts{display:flex;gap:7px;flex-wrap:wrap}.amount{flex:1;min-width:52px;border:1px solid #77568c;border-radius:10px;background:#281a39;color:#fff;padding:11px 5px;font-weight:900;cursor:pointer}.amount.selected{background:#ffe09a;color:#44220d;border-color:#fff1c5}
+.bet-total{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border:1px solid #684582;border-radius:12px;background:#120b1e}.bet-total span{font-size:11px;color:var(--muted);font-weight:900;letter-spacing:.1em}.bet-total strong{color:var(--gold);font-size:20px;font-variant-numeric:tabular-nums}
+.spin{width:100%;border:0;border-radius:14px;padding:16px;background:linear-gradient(180deg,#ffe99b,#eaa52e);color:#482309;font-size:19px;font-weight:1000;letter-spacing:.12em;box-shadow:0 5px 0 #8e4d16,0 10px 22px #0006;cursor:pointer}.spin:disabled{opacity:.55;cursor:wait}
+.result{min-height:24px;text-align:center;color:#ffe59b;font-weight:900;font-size:14px}
+.foot{margin-top:15px;text-align:center;color:#9884a9;font-size:10px;line-height:1.6}
+@media(max-width:760px){.stage{grid-template-columns:1fr;gap:18px}.wheel-wrap{width:min(88vw,460px)}.panel{max-width:560px;width:100%;margin:auto}.top{align-items:flex-start}.status{justify-content:flex-end}.stat{min-width:94px}.stat strong{font-size:15px}}
+@media(max-width:390px){.bet-grid{gap:6px}.bet-tile{min-height:55px}.page{padding-inline:10px}.stage{padding:12px}}
+</style>
+</head>
+<body>
+<main class="page">
+  <div class="top">
+    <a class="back" href="/">← LOBBY</a>
+    <div class="brand">MR <span>CRAZY TIME</span></div>
+    <div class="status"><div class="stat"><small>DEMO SCORE</small><strong id="balance">10,000</strong></div></div>
+  </div>
+  <section class="stage">
+    <div>
+      <div class="wheel-wrap">
+        <div class="pointer"></div>
+        <canvas id="wheel" width="1000" height="1000" aria-label="Crazy Time wheel"></canvas>
+        <div class="rim"></div><div class="hub">CRAZY<br>TIME</div>
+      </div>
+      <div class="wheel-note">54 SEGMENTS · WHEEL PREVIEW</div>
+    </div>
+    <div class="panel">
+      <h1>PLACE YOUR BET</h1>
+      <p>止まると思うマスを選択。BETボタン素材は専用フォルダから後で差し替えできます。</p>
+      <div class="bet-grid" id="betGrid">
+        <button class="bet-tile selected" data-kind="1">1<small>21 SEGMENTS</small></button>
+        <button class="bet-tile" data-kind="2">2<small>13 SEGMENTS</small></button>
+        <button class="bet-tile" data-kind="5">5<small>7 SEGMENTS</small></button>
+        <button class="bet-tile" data-kind="10">10<small>4 SEGMENTS</small></button>
+        <button class="bet-tile" data-kind="coin">COIN FLIP<small>4 SEGMENTS</small></button>
+        <button class="bet-tile" data-kind="cash">CASH HUNT<small>2 SEGMENTS</small></button>
+        <button class="bet-tile" data-kind="pachinko">PACHINKO<small>2 SEGMENTS</small></button>
+        <button class="bet-tile" data-kind="crazy">CRAZY TIME<small>1 SEGMENT</small></button>
+      </div>
+      <div><p>BET AMOUNT</p><div class="amounts" id="amounts">
+        <button class="amount selected" data-amount="10">10</button><button class="amount" data-amount="50">50</button><button class="amount" data-amount="100">100</button><button class="amount" data-amount="500">500</button><button class="amount" data-amount="1000">1K</button>
+      </div></div>
+      <div class="bet-total"><span>TOTAL BET</span><strong id="totalBet">10</strong></div>
+      <button class="spin" id="spin">SPIN</button>
+      <div class="result" id="result" aria-live="polite">BETを選択してください</div>
+    </div>
+  </section>
+  <div class="foot">UI / WHEEL PROTOTYPE · DEMO SCORE ONLY · BETは画面内のデモ表示です。既存残高・サーバー処理には接続していません。</div>
+</main>
+<script>
+(() => {
+  const canvas=document.getElementById("wheel"),ctx=canvas.getContext("2d");
+  const defs=[["1",21,"#b83246"],["2",13,"#2779b8"],["5",7,"#29945b"],["10",4,"#7545bd"],["COIN FLIP",4,"#d69a25"],["CASH HUNT",2,"#cb438a"],["PACHINKO",2,"#168b91"],["CRAZY TIME",1,"#e64d26"]];
+  const segments=defs.flatMap(([label,count,color])=>Array.from({length:count},()=>({label,color})));
+  // Keep the 54-piece distribution fixed; visual rotation is independent from the demo selection.
+  const ordered=segments.map((_,i)=>segments[(i*17)%54]);
+  const cx=500,cy=500,r=470,step=Math.PI*2/54;
+  ctx.clearRect(0,0,1000,1000);
+  ordered.forEach((s,i)=>{
+    const a=-Math.PI/2+i*step;
+    ctx.beginPath();ctx.moveTo(cx,cy);ctx.arc(cx,cy,r,a,a+step);ctx.closePath();
+    ctx.fillStyle=s.color;ctx.fill();ctx.strokeStyle="#ffe6a5";ctx.lineWidth=5;ctx.stroke();
+    ctx.save();ctx.translate(cx,cy);ctx.rotate(a+step/2);
+    ctx.textAlign="right";ctx.textBaseline="middle";ctx.fillStyle="#fff";
+    ctx.font=s.label.length>5?"900 18px system-ui":"1000 25px system-ui";
+    ctx.shadowColor="#000";ctx.shadowBlur=5;ctx.fillText(s.label,430,0);ctx.restore();
+  });
+  ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.strokeStyle="#ffe6a5";ctx.lineWidth=13;ctx.stroke();
+  let chosen="1",amount=10,balance=10000,rotation=0,busy=false;
+  const balanceEl=document.getElementById("balance"),totalEl=document.getElementById("totalBet"),result=document.getElementById("result"),spin=document.getElementById("spin");
+  document.querySelectorAll(".bet-tile").forEach(btn=>btn.addEventListener("click",()=>{
+    if(busy)return;document.querySelectorAll(".bet-tile").forEach(b=>b.classList.remove("selected"));
+    btn.classList.add("selected");chosen=btn.dataset.kind;
+  }));
+  document.querySelectorAll(".amount").forEach(btn=>btn.addEventListener("click",()=>{
+    if(busy)return;document.querySelectorAll(".amount").forEach(b=>b.classList.remove("selected"));
+    btn.classList.add("selected");amount=Number(btn.dataset.amount);totalEl.textContent=amount.toLocaleString("en-US");
+  }));
+  spin.addEventListener("click",()=>{
+    if(busy)return;if(amount>balance){result.textContent="DEMO SCOREが足りません";return;}
+    balance-=amount;balanceEl.textContent=balance.toLocaleString("en-US");busy=true;spin.disabled=true;result.textContent="WHEEL SPINNING…";
+    const extra=6*360+Math.random()*360;rotation+=extra;
+    canvas.style.transform="rotate("+rotation+"deg)";
+    window.setTimeout(()=>{
+      busy=false;spin.disabled=false;result.textContent="停止しました · "+chosen.toUpperCase()+" を選択中";
+    },6500);
+  });
+})();
+</script>
+</body>
+</html>

@@ -61,6 +61,15 @@
   .amount{font-size:11px;padding:7px 2px}
 }
 </style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+.wheel-wrap{position:relative;isolation:isolate}
+#wheel{visibility:hidden}
+#mr3d-wheel{position:absolute;inset:0;width:100%;height:100%;z-index:2;display:block;touch-action:pan-y}
+.wheel-wrap .rim{z-index:3}
+.wheel-wrap .pointer{z-index:4}
+.wheel-wrap .hub{display:none}
+</style>
 </head>
 <body>
 <main class="page">
@@ -73,7 +82,7 @@
     <div>
       <div class="wheel-wrap">
         <div class="pointer"></div>
-        <canvas id="wheel" width="1000" height="1000" aria-label="Crazy Time wheel"></canvas>
+        <canvas id="wheel" width="1000" height="1000" aria-label="Crazy Time wheel"></canvas><canvas id="mr3d-wheel" aria-label="3D Crazy Time wheel"></canvas>
         <div class="rim"></div><div class="hub">CRAZY<br>TIME</div>
       </div>
       <div class="wheel-note">54 SEGMENTS · WHEEL PREVIEW</div>
@@ -101,6 +110,99 @@
   </section>
   <div class="foot">OWO SCORE GAME · 現金・เงินจริงの入出金はありません。ゲーム内スコアのみを使用します。</div>
 </main>
+<script>
+/* MR 3D wheel renderer: server outcome remains authoritative. */
+(() => {
+  const canvas=document.getElementById("mr3d-wheel");
+  if(!canvas || !window.THREE) return;
+  const THREE=window.THREE;
+  const counts=[["1",21,"#b83246"],["2",13,"#2779b8"],["5",7,"#29945b"],["10",4,"#7545bd"],["COIN FLIP",4,"#d69a25"],["CASH HUNT",2,"#cb438a"],["PACHINKO",2,"#168b91"],["CRAZY TIME",1,"#e64d26"]];
+  const source=counts.flatMap(([label,count,color])=>Array.from({length:count},()=>({label,color})));
+  const segments=source.map((_,i)=>source[(i*17)%54]);
+  const size=1024, texCanvas=document.createElement("canvas");texCanvas.width=texCanvas.height=size;
+  const c=texCanvas.getContext("2d"),cx=size/2,cy=size/2,r=size*.485,step=Math.PI*2/54;
+  c.clearRect(0,0,size,size);
+  segments.forEach((seg,i)=>{
+    const a=-Math.PI/2+i*step;
+    c.beginPath();c.moveTo(cx,cy);c.arc(cx,cy,r,a,a+step);c.closePath();
+    c.fillStyle=seg.color;c.fill();c.strokeStyle="#ffe6a5";c.lineWidth=5;c.stroke();
+    c.save();c.translate(cx,cy);c.rotate(a+step/2);c.textAlign="right";c.textBaseline="middle";
+    c.fillStyle="#fff";c.shadowColor="#000";c.shadowBlur=7;
+    c.font=seg.label.length>6?"900 17px system-ui":"1000 24px system-ui";
+    c.fillText(seg.label,450,0);c.restore();
+  });
+  const texture=new THREE.CanvasTexture(texCanvas);texture.anisotropy=8;
+  const renderer=new THREE.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:"high-performance"});
+  renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));renderer.setClearColor(0x000000,0);
+  const scene=new THREE.Scene();
+  const camera=new THREE.PerspectiveCamera(35,1,.1,100);
+  camera.position.set(0,3.15,9.1);camera.lookAt(0,0,0);
+  scene.add(new THREE.AmbientLight(0xffffff,.88));
+  const key=new THREE.DirectionalLight(0xffe8b0,1.35);key.position.set(-3,5,7);scene.add(key);
+  const rimLight=new THREE.PointLight(0xb78aff,.8,18);rimLight.position.set(4,1,3);scene.add(rimLight);
+  const wheel=new THREE.Group();scene.add(wheel);
+  const body=new THREE.Mesh(new THREE.CylinderGeometry(3.08,3.08,.32,72),new THREE.MeshStandardMaterial({color:0x3b185f,metalness:.62,roughness:.32}));
+  body.rotation.x=Math.PI/2;wheel.add(body);
+  const face=new THREE.Mesh(new THREE.CircleGeometry(3.02,96),new THREE.MeshBasicMaterial({map:texture}));
+  face.position.z=.18;wheel.add(face);
+  const goldRim=new THREE.Mesh(new THREE.TorusGeometry(3.04,.085,16,96),new THREE.MeshStandardMaterial({color:0xf7c65b,metalness:.82,roughness:.22}));
+  goldRim.position.z=.2;wheel.add(goldRim);
+  const pinMat=new THREE.MeshStandardMaterial({color:0xfff3c4,metalness:.72,roughness:.18});
+  for(let i=0;i<54;i++){
+    const a=-Math.PI/2+i*step;
+    const pin=new THREE.Mesh(new THREE.SphereGeometry(.045,12,12),pinMat);
+    pin.position.set(Math.cos(a)*2.86,Math.sin(a)*2.86,.27);wheel.add(pin);
+  }
+  const hub=new THREE.Mesh(new THREE.CylinderGeometry(.86,.9,.22,48),new THREE.MeshStandardMaterial({color:0xb91c1c,metalness:.68,roughness:.26}));
+  hub.rotation.x=Math.PI/2;hub.position.z=.25;wheel.add(hub);
+  const hubRing=new THREE.Mesh(new THREE.TorusGeometry(.84,.055,12,64),new THREE.MeshStandardMaterial({color:0xffdf76,metalness:.8,roughness:.2}));
+  hubRing.position.z=.38;wheel.add(hubRing);
+  const hubCanvas=document.createElement("canvas");hubCanvas.width=512;hubCanvas.height=256;
+  const hc=hubCanvas.getContext("2d");hc.fillStyle="#fff0a6";hc.font="900 66px Georgia";hc.textAlign="center";hc.fillText("CRAZY TIME",256,150);
+  const hubTex=new THREE.CanvasTexture(hubCanvas);
+  const hubText=new THREE.Mesh(new THREE.CircleGeometry(.7,48),new THREE.MeshBasicMaterial({map:hubTex,transparent:true}));
+  hubText.position.z=.39;wheel.add(hubText);
+  const flapper=new THREE.Group();flapper.position.set(0,3.08,.42);scene.add(flapper);
+  const stick=new THREE.Mesh(new THREE.CylinderGeometry(.035,.07,.43,14),new THREE.MeshStandardMaterial({color:0xe62b36,metalness:.25,roughness:.3}));
+  stick.position.y=-.22;flapper.add(stick);
+  const tip=new THREE.Mesh(new THREE.SphereGeometry(.065,16,16),new THREE.MeshStandardMaterial({color:0xfff5dd,metalness:.4,roughness:.18}));
+  tip.position.y=-.45;flapper.add(tip);
+  let width=1,height=1,flapVelocity=0,flapAngle=0,lastAngle=0,animating=false;
+  function resize(){const box=canvas.getBoundingClientRect();width=Math.max(1,box.width);height=Math.max(1,box.height);renderer.setSize(width,height,false);camera.aspect=width/height;camera.position.set(0,3.15,9.1);camera.lookAt(0,0,0);camera.updateProjectionMatrix();renderer.render(scene,camera);}
+  if(window.ResizeObserver)new ResizeObserver(resize).observe(canvas.parentElement);else window.addEventListener("resize",resize);
+  resize();
+  function draw(){flapper.rotation.z=flapAngle;renderer.render(scene,camera);}
+  function spinTo(index,currentRotation){
+    if(animating)return Promise.reject(new Error("wheel_busy"));
+    animating=true;
+    const center=-90+(index+.5)*360/54;
+    const target=(((-center-(currentRotation%360))+360)%360);
+    const travel=6*360+target;
+    const startRotation=currentRotation,start=performance.now(),duration=6400;
+    let previousSegment=Math.floor((startRotation%360)/ (360/54));
+    return new Promise(resolve=>{
+      function frame(now){
+        const t=Math.min(1,(now-start)/duration);
+        const eased=1-Math.pow(1-t,3.25);
+        const next=startRotation+travel*eased;
+        const segment=Math.floor((next%(360))/(360/54));
+        if(segment!==previousSegment){
+          flapVelocity+=Math.sign(travel)*(.22+Math.min(1,travel/3000)*.18);
+          previousSegment=segment;
+        }
+        const dt=1/60;flapVelocity+=(-flapAngle*95-flapVelocity*13)*dt;flapAngle+=flapVelocity*dt;
+        wheel.rotation.z=next*Math.PI/180;draw();
+        if(t<1){requestAnimationFrame(frame);return;}
+        wheel.rotation.z=(startRotation+travel)*Math.PI/180;flapAngle=0;flapVelocity=0;draw();
+        animating=false;resolve(startRotation+travel);
+      }
+      requestAnimationFrame(frame);
+    });
+  }
+  window.mrCrazy3D={spinTo,segments};
+})();
+</script>
+
 <script>
 (() => {
   const canvas=document.getElementById("wheel"),ctx=canvas.getContext("2d");
@@ -163,29 +265,19 @@
       const target=(((-centerAngle-(rotation%360))+360)%360);
       // Integrate angular velocity with frictional deceleration to land on the server result.
       const travel=(6*360+target)*Math.PI/180;
-      const duration=6200;
-      const omega0=2*travel/(duration/1000);
-      const alpha=omega0/(duration/1000);
-      const start=performance.now();
+      if(!window.mrCrazy3D)throw new Error("3Dホイールを初期化できませんでした");
       const startRotation=rotation;
-      function animateWheel(now){
-        const elapsed=Math.min((now-start)/1000,duration/1000);
-        const angle=omega0*elapsed-.5*alpha*elapsed*elapsed;
-        rotation=startRotation+angle*180/Math.PI;
-        canvas.style.transform="rotate("+rotation+"deg)";
-        if(elapsed<duration/1000){
-          requestAnimationFrame(animateWheel);
-          return;
-        }
-        rotation=startRotation+travel*180/Math.PI;
-        canvas.style.transform="rotate("+rotation+"deg)";
+      window.mrCrazy3D.spinTo(index,rotation).then(finalRotation=>{
+        rotation=finalRotation;
         const label=data.outcome.toUpperCase();
         result.textContent=data.hit
           ? "WIN · "+label+" · "+fmt(data.payout)+" OWO"
           : "RESULT · "+label+" · "+fmt(data.payout)+" OWO";
         busy=false;spin.disabled=false;
-      }
-      requestAnimationFrame(animateWheel);
+      }).catch(()=>{
+        result.textContent="ホイール演出に失敗しました。残高を再読込します";
+        busy=false;spin.disabled=false;loadAccount();
+      });
     }catch(error){
       result.textContent=error.message||"処理に失敗しました";
       busy=false;spin.disabled=false;

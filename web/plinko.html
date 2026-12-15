@@ -146,7 +146,7 @@ button:disabled{opacity:.55;cursor:wait}
  function animatePhysics(visual){
   return new Promise(resolve=>{
    const move=visual.move;
-   const ballRadius=14,gravity=1850,restitution=.30,wallRestitution=.34;
+   const ballRadius=14,gravity=1850,restitution=.20,wallRestitution=.34;
    const firstPocketX=center-rows*spacing/2;
    // Funnel rails follow the visible sloped red boundaries instead of using
    // a fixed vertical clamp at the outermost pocket positions.

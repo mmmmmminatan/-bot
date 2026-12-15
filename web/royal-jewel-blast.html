@@ -481,6 +481,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
       }
 
       const nextGrid = Array.from({ length: 6 }, () => Array(5).fill(null));
+      const fallAnimationsByColumn = Array.from({ length: 6 }, () => []);
       for (let col = 0; col < 6; col++) {
         const slots = columns[col].slots;
         let segmentStart = 0;
@@ -496,23 +497,64 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
           const survivors = [];
           for (let row = segmentEnd; row >= segmentStart; row--) {
             if (!matched.has(`${col},${row}`) && grid[col][row]) {
-              survivors.push(grid[col][row]);
+              const sourceSlot = slots[row + 5];
+              survivors.push({ symbol: grid[col][row], img: sourceSlot.querySelector('img'), fromRow: row });
             }
           }
           let targetRow = segmentEnd;
-          for (const symbol of survivors) {
+          for (const { symbol, img, fromRow } of survivors) {
             nextGrid[col][targetRow] = symbol;
-            fillSlot(slots[targetRow + 5], symbol);
+            const targetSlot = slots[targetRow + 5];
+            if (img) {
+              img.style.transition = 'none';
+              img.style.transform = '';
+              targetSlot.replaceChildren(img);
+              const cellHeight = targetSlot.getBoundingClientRect().height;
+              const dropRows = targetRow - fromRow;
+              const distance = dropRows > 0 ? dropRows * cellHeight : Math.max(10, cellHeight * 0.12);
+              img.style.opacity = '0';
+              const animation = img.animate(
+                [
+                  { transform: `translate3d(0,-${distance}px,0)`, opacity: 0 },
+                  { transform: 'translate3d(0,0,0)', opacity: 1 }
+                ],
+                { duration: 900, delay: col * 950, easing: 'cubic-bezier(.16,.82,.2,1)', fill: 'both' }
+              );
+              animation.finished.finally(() => { img.style.opacity = ''; });
+              fallAnimationsByColumn[col].push(animation);
+            } else {
+              fillSlot(targetSlot, symbol);
+            }
             targetRow--;
           }
           for (let row = targetRow; row >= segmentStart; row--) {
             const symbol = choose();
             nextGrid[col][row] = symbol;
-            fillSlot(slots[row + 5], symbol);
+            const targetSlot = slots[row + 5];
+            fillSlot(targetSlot, symbol);
+            const img = targetSlot.querySelector('img');
+            if (img) {
+              const distance = (row - segmentStart + 1) * targetSlot.getBoundingClientRect().height;
+              img.style.opacity = '0';
+              const animation = img.animate(
+                [
+                  { transform: `translate3d(0,-${distance}px,0)`, opacity: 0 },
+                  { transform: 'translate3d(0,0,0)', opacity: 1 }
+                ],
+                { duration: 900, delay: col * 950, easing: 'cubic-bezier(.16,.82,.2,1)', fill: 'both' }
+              );
+              animation.finished.finally(() => { img.style.opacity = ''; });
+              fallAnimationsByColumn[col].push(animation);
+            }
           }
           segmentStart = segmentEnd + 1;
         }
       }
+      await Promise.all(fallAnimationsByColumn.map(async animations => {
+        if (!animations.length) return;
+        await Promise.all(animations.map(animation => animation.finished.catch(() => {})));
+        playReelStopSound();
+      }));
       grid = nextGrid;
     }
     renderWin(totalWinMultiplier, true);

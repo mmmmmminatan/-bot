@@ -4,7 +4,7 @@
   const version = "20261214-jewelblast-uploaded-icon-v10";
   const icons = Object.freeze({
     royal_jewel_blast: "/game-icon/20261213203047_96330807.jpeg?v=" + version,
-    crazy_time: "/game-icon/DECBC2C8-B677-4F33-AE16-B4C221DF3BF5.png?v=" + version,
+    crazy_time: "/game-icons/crazy-time/bet_crazy_time.png?v=" + version,
     highlow: "/game-icon/highlow.png?v=" + version,
     excavation: "/game-icon/excavation_slot.png?v=" + version,
     treasure_hunter: "/game-icon/treasure_hunter.png?v=" + version,

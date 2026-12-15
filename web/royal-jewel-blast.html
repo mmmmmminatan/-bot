@@ -9,7 +9,7 @@
 *{box-sizing:border-box}
 html,body{margin:0;width:100%;height:100%;min-height:100%;overflow:hidden;font-family:Inter,system-ui,sans-serif;background:#08080b;color:#593b4d}
 body{position:relative;isolation:isolate;background:#08080b}
-body::before{content:"";position:fixed;inset:-18px;z-index:-2;background-image:url('/royal-jewel-blast/materials/portrait.png');background-size:cover;background-position:center;background-repeat:no-repeat;filter:blur(11px) saturate(1.08);transform:scale(1.035)}
+body::before{content:"";position:fixed;inset:0;z-index:-2;background-image:url('/royal-jewel-blast/materials/portrait.png');background-size:cover;background-position:center;background-repeat:no-repeat;filter:saturate(1.08)}
 body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradient(to bottom,#08080b 0 36px,rgba(255,225,245,.10) 36px 100%);pointer-events:none}
 .stage{position:relative;z-index:0;width:100%;height:100dvh;display:grid;place-items:center;padding:clamp(10px,3vw,34px)}
 .game-logo{position:fixed;z-index:4;left:50%;top:8dvh;transform:translateX(-50%);display:block;width:min(88vw,560px);height:20dvh;object-fit:contain;object-position:center;pointer-events:none;filter:drop-shadow(0 3px 8px rgba(170,30,120,.22))}
@@ -541,7 +541,8 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
               const distance = (row - segmentStart + 1) * targetSlot.getBoundingClientRect().height;
               const animation = img.animate(
                 [{ transform: `translate3d(0,-${distance}px,0)` }, { transform: 'translate3d(0,0,0)' }],
-                { duration: 360, delay: col * 115 + targetRow * 42, easing: 'cubic-bezier(.16,.82,.2,1)', fill: 'none' }
+                // 新しく補充する宝石だけ、上の段から順番に時間差をつけて落とす。
+                { duration: 500, delay: (row - segmentStart) * 145, easing: 'cubic-bezier(.16,.82,.2,1)', fill: 'none' }
               );
               fallAnimations.push(animation);
               fallAnimationsByColumn[col].push(animation);

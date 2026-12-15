@@ -563,6 +563,13 @@ def home():
 
 
 
+@app.get("/crazy-time")
+@app.get("/crazy-time/")
+@app.get("/crazy-time.html")
+def crazy_time_page():
+    return send_from_directory(BASE_DIR, "crazy_time.html")
+
+
 @app.get("/royal-jewel-blast")
 @app.get("/royal-jewel-blast/")
 def royal_jewel_blast_page():
@@ -1023,6 +1030,56 @@ def excavation_write_balance(cursor, user_id, currency, balance):
                 ARRAY[%s],to_jsonb(%s::bigint),TRUE)
             WHERE data_key=%s
         """, (user_id, int(balance), BALANCE_DATA_KEY))
+
+@app.post("/api/crazy-time/spin")
+def api_crazy_time_spin():
+    user = session.get("user")
+    if not user:
+        return jsonify({"ok": False, "error": "login_required"}), 401
+    token = session.get("csrf_token")
+    if not token or request.headers.get("X-CSRF-Token") != token:
+        return jsonify({"ok": False, "error": "csrf_failed"}), 403
+    data = request.get_json(silent=True) or {}
+    kind = str(data.get("kind", ""))
+    try:
+        bet = int(data.get("bet", 0))
+    except (TypeError, ValueError):
+        return jsonify({"ok": False, "error": "invalid_bet"}), 400
+    counts = {"1": 21, "2": 13, "5": 7, "10": 4,
+              "coin": 4, "cash": 2, "pachinko": 2, "crazy": 1}
+    if kind not in counts or bet < 1 or bet > 1000000:
+        return jsonify({"ok": False, "error": "invalid_request"}), 400
+    import random
+    wheel = [label for label, count in counts.items() for _ in range(count)]
+    outcome = random.choice(wheel)
+    hit = outcome == kind
+    # The four bonus spaces are visual placeholders until their bonus rounds are built.
+    multiplier = int(kind) if hit and kind.isdigit() else (1 if hit else 0)
+    payout = bet * multiplier
+    user_id = str(user["id"])
+    try:
+        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (user_id,))
+                balance = excavation_read_balance(cursor, user_id, "OWO", lock=True)
+                if balance < bet:
+                    connection.rollback()
+                    return jsonify({"ok": False, "error": "insufficient_balance",
+                                    "balance": balance}), 400
+                new_balance = balance - bet + payout
+                excavation_write_balance(cursor, user_id, "OWO", new_balance)
+                record_web_game_activity(cursor, user, "CRAZY TIME", "OWO",
+                                          bet, payout, payout - bet)
+            connection.commit()
+        if payout > bet:
+            send_web_game_win_log(user, "CRAZY TIME", bet, payout, "OWO")
+        return jsonify({"ok": True, "kind": kind, "outcome": outcome,
+                        "hit": hit, "bet": bet, "multiplier": multiplier,
+                        "payout": payout, "balance": new_balance, "currency": "OWO"})
+    except Exception:
+        app.logger.exception("Crazy Time spin failed")
+        return jsonify({"ok": False, "error": "spin_failed"}), 503
+
 
 @app.get("/excavation")
 @app.get("/excavation.html")

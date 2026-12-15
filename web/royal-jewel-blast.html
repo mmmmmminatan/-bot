@@ -730,7 +730,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
       finalGrid[col][row] = null;
     }
     // 6レーンを左から右へ150ms間隔で動かす。まず現在の宝石を落とし、その後に新しい宝石を上から落とす。
-    const laneDropDuration = 900;
+    const laneDropDuration = 500;
     async function runStaggeredDrop(prepareLane, finishLane) {
       const drops = [];
       for (let col = 0; col < 6; col++) {
@@ -804,7 +804,8 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
     const jpcMultiplier = jpcStarPosition !== null
       ? await triggerJpcStar(5, jpcStarPosition)
       : 0;
-    const result = await resolveMatches(finalGrid);
+    // 停止後の盤面は固定し、マッチ消去・連鎖補充による絵柄の入れ替えを行わない。
+    const result = { grid: finalGrid, totalWinMultiplier: 0 };
     suppressLollipopsThisSpin = false;
     const lollipopCount = result.grid.flat().filter(symbol => symbol === SCATTER_SYMBOL).length;
     const awardedFreeSpins = lollipopCount >= 4 ? 6 : 0;

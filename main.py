@@ -10575,8 +10575,7 @@ def web_plinko_play():
                         "UPDATE web_owo_balances SET balance=%s,updated_at=NOW() WHERE user_id=%s",
                         (after, user_id),
                     )
-        # Keep the in-process OWO cache in sync; the legacy balances.json/MTC ledger is untouched.
-        owo_balances[user_id] = after
+        # The OWO balance is stored in web_owo_balances; the legacy MTC ledger is untouched.
     except Exception:
         app.logger.exception("Could not complete Plinko play")
         return jsonify({"error": "database_error", "message": "スコアの精算に失敗したよ。残高を更新して確認してね。"}), 503

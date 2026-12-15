@@ -371,6 +371,58 @@
       min-height: 290px;
     }
 
+    /* Live betting layout: compact wheel above a large 2x4 betting board. */
+    .phone-stage.betting-phase .wheel-stage {
+      flex: 0 0 30%;
+      min-height: 170px;
+    }
+
+    .phone-stage.betting-phase .bet-area {
+      flex: 1 1 0;
+      min-height: 0;
+      padding: 4px 9px 6px;
+      background:
+        radial-gradient(ellipse at 50% 30%, rgba(23, 110, 66, 0.42), rgba(8, 48, 34, 0.94) 78%),
+        linear-gradient(180deg, #123f31, #071b18);
+      border-top: 1px solid rgba(104, 224, 153, 0.38);
+    }
+
+    .phone-stage.betting-phase .bet-grid {
+      flex: 1 1 0;
+      min-height: 0;
+      grid-template-rows: repeat(4, minmax(0, 1fr));
+      gap: 6px;
+    }
+
+    .phone-stage.betting-phase .spot-card {
+      height: 100%;
+      min-height: 0;
+      border-radius: 3px;
+      border-width: 2px;
+      box-shadow: 0 3px 9px rgba(0, 0, 0, 0.42);
+    }
+
+    .phone-stage.betting-phase .spot-card-img {
+      object-fit: fill;
+    }
+
+    .phone-stage.betting-phase .action-bar {
+      flex: 0 0 auto;
+      background: rgba(5, 30, 24, 0.92);
+      border-color: rgba(116, 224, 163, 0.25);
+    }
+
+    .phone-stage.betting-phase .stats-row {
+      flex: 0 0 auto;
+      color: #f0fdf4;
+    }
+
+    @media (max-height: 740px) {
+      .phone-stage.betting-phase .wheel-stage { flex-basis: 27%; min-height: 145px; }
+      .phone-stage.betting-phase .bet-area { gap: 4px; }
+      .phone-stage.betting-phase .bet-grid { gap: 4px; }
+    }
+
     #threeCanvas,
     #fallbackCanvas {
       position: absolute;
@@ -2793,6 +2845,7 @@
     function updateUI() {
       const isBetting = gameState.phase === 'BETTING';
       phoneStage.classList.toggle('post-bet', !isBetting);
+      phoneStage.classList.toggle('betting-phase', isBetting);
       syncCountdownVisual();
       syncOutcomeEmblem();
 

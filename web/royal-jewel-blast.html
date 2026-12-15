@@ -740,23 +740,12 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
         fillSlot(slots[row + 5], null);
       }
       void strip.offsetHeight;
-      // 1マス分ずつ、150ms間隔で5段階に落下させる。
+      // アニメーションは付けず、1マス分ずつ瞬時に位置を更新して150ms待つ。
+      strip.style.transition = 'none';
       for (let step = 1; step <= 5; step++) {
-        await new Promise(resolve => {
-          let finished = false;
-          const finishStep = event => {
-            if (event && (event.target !== strip || event.propertyName !== 'transform')) return;
-            if (finished) return;
-            finished = true;
-            strip.removeEventListener('transitionend', finishStep);
-            resolve();
-          };
-          strip.addEventListener('transitionend', finishStep);
-          strip.style.transition = 'transform 150ms cubic-bezier(.2,.7,.25,1)';
-          // strip全体の高さは表示窓の2倍なので、10%移動でちょうど1マス分。
-          strip.style.transform = `translate3d(0,${step * 10}%,0)`;
-          setTimeout(() => finishStep(), 210);
-        });
+        // strip全体の高さは表示窓の2倍なので、10%で1マス分。
+        strip.style.transform = `translate3d(0,${step * 10}%,0)`;
+        await wait(150);
       }
       strip.style.transition = 'none';
       strip.style.transform = 'translate3d(0,0,0)';

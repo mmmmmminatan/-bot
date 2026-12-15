@@ -181,6 +181,12 @@ button:disabled{opacity:.55;cursor:wait}
     const frameDt=Math.min(.034,Math.max(.001,(now-previous)/1000));previous=now;
     const substeps=Math.max(1,Math.ceil(frameDt/(1/120))),dt=frameDt/substeps;
     for(let sub=0;sub<substeps;sub++){
+     // Side-dependent gentle inward bias: the farther from center, the stronger it becomes.
+     // It acts only in the lower part of the board and changes velocity, never the landing pocket.
+     const sideRatio=Math.min(1,Math.abs(x-center)/(rows*spacing/2));
+     const fallProgress=Math.max(0,Math.min(1,(y-(top+rowGap*5))/(slotY-40-(top+rowGap*5))));
+     const inwardAcceleration=300*sideRatio*sideRatio*fallProgress;
+     vx-=Math.sign(x-center)*inwardAcceleration*dt;
      vy+=gravity*dt;x+=vx*dt;y+=vy*dt;
      for(let pass=0;pass<4;pass++){
       for(const peg of pegBodies){

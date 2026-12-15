@@ -2367,9 +2367,9 @@
         camera.position.set(0, 3.65, 8.35);
         camera.lookAt(0, 0.35, 0.05);
       } else if (cameraState.angle === 'top_wheel_closeup') {
-        // Broadcast-style close-up: frame the upper wheel face and pointer for portrait screens.
-        camera.position.set(0, 1.72, 4.9);
-        camera.lookAt(0, 1.05, 0.05);
+        // Keep the wheel physically circular; use a wider lens and step back instead of cropping it.
+        camera.position.set(0, 0.85, 9.6);
+        camera.lookAt(0, 0.05, 0.05);
       } else {
         if (gameState.phase === 'SPINNING') {
           camera.position.set(0, 0.15, 7.6);
@@ -2379,6 +2379,8 @@
           camera.lookAt(0, 0, 0);
         }
       }
+      // A wider lens keeps the full circular wheel visible on narrow portrait screens.
+      camera.fov = cameraState.angle === 'top_wheel_closeup' ? 70 : 42;
       camera.updateProjectionMatrix();
     }
 
@@ -2416,8 +2418,10 @@
         cy = h * 0.77;
         tiltX = 0.88;
       } else if (cameraState.angle === 'top_wheel_closeup') {
-        radius = minDim * 0.74;
-        cy = h * 0.86;
+        // Match the normal wheel scale; do not stretch or crop the wheel vertically.
+        radius = minDim * 0.43;
+        cy = h * 0.50;
+        tiltX = 0.98;
       }
 
       fallbackCtx.save();

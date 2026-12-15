@@ -100,7 +100,7 @@ button:disabled{opacity:.55;cursor:wait}
  function renderBoard(){
   rows=16;
   spacing=Math.min(60,1000/(rows+1));
-  rowGap=spacing*.62+8;
+  rowGap=spacing*.90+8;
   top=slotY-(rows-1)*rowGap;
   $('pegs').replaceChildren();$('slots').replaceChildren();pegBodies.length=0;
   for(let row=0;row<rows;row++){

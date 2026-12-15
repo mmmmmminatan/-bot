@@ -1780,7 +1780,7 @@ def send_web_coin_log_sync(user, game, event, change, before, after, details="",
             )
             win_embed = {
                 "description": win_description,
-                "color": 0x2ECC71,
+                "color": 0xFFD700 if is_big_win else 0x2ECC71,
             }
             payload_data = {"embeds": [win_embed]}
         else:

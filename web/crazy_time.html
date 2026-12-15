@@ -2379,15 +2379,18 @@
           camera.lookAt(0, 0, 0);
         }
       }
-      // A wider lens keeps the full circular wheel visible on narrow portrait screens.
-      // Portrait canvas needs a wider vertical FOV to fit the wheel's full circular width.
-      camera.fov = cameraState.angle === 'top_wheel_closeup' ? 65 : 42;
+      // The live wheel is rendered through a square viewport (see handleResize),
+      // so its projection must stay square too. Never compensate by stretching the model.
+      camera.fov = 42;
+      camera.aspect = cameraState.angle === 'top_wheel_closeup' ? 1 : camera.aspect;
       camera.updateProjectionMatrix();
     }
 
     function cutCamera(nextAngle) {
       cameraState.angle = nextAngle;
       applyCameraAngleInstant();
+      // Recalculate the square live viewport immediately on camera changes.
+      if (useThree && renderer) handleResize();
       renderScene();
     }
 
@@ -3011,7 +3014,23 @@
 
       if (useThree && renderer && camera) {
         renderer.setSize(w, h, false);
-        camera.aspect = w / h;
+        if (cameraState.angle === 'top_wheel_closeup') {
+          // IMPORTANT: use a centered 1:1 viewport while spinning.
+          // The wheel remains a true circle on a tall phone screen; only the
+          // surrounding stage is portrait. Viewport coordinates use bottom-left origin.
+          const side = Math.min(w, h);
+          const left = Math.round((w - side) / 2);
+          const bottom = Math.round((h - side) / 2);
+          renderer.setScissorTest(true);
+          renderer.setViewport(left, bottom, side, side);
+          renderer.setScissor(left, bottom, side, side);
+          camera.aspect = 1;
+        } else {
+          renderer.setScissorTest(false);
+          renderer.setViewport(0, 0, w, h);
+          renderer.setScissor(0, 0, w, h);
+          camera.aspect = w / h;
+        }
         applyCameraAngleInstant();
       } else {
         const dpr = Math.min(window.devicePixelRatio || 1, 2);

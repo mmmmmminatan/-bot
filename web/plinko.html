@@ -91,7 +91,7 @@ button:disabled{opacity:.55;cursor:wait}
  const csrfTokenPromise=fetch('/api/me',{credentials:'same-origin'}).then(r=>r.json()).then(d=>{
    if(!d.authenticated){location.href='/login';throw new Error('Discord連携してね')}
    if(d.error) throw new Error('残高を読み込めませんでした');
-   displayedBalance=Number(d.balance);language=d.language||'en';$('languageSelect').value=language;applyLanguage();
+   displayedBalance=Number(d.owo_balance);language=d.language||'en';$('languageSelect').value=language;applyLanguage();
    $('balance').textContent='OWO '+displayedBalance.toLocaleString(language==='ja'?'ja-JP':'en-US');
    csrfToken=d.csrf_token;
    return csrfToken;
@@ -227,8 +227,8 @@ button:disabled{opacity:.55;cursor:wait}
   try{
    const response=await fetch('/api/me',{credentials:'same-origin'});
    const data=await response.json();
-   if(pending===0&&data.authenticated&&Number.isFinite(Number(data.balance))){
-    displayedBalance=Number(data.balance);
+   if(pending===0&&data.authenticated&&Number.isFinite(Number(data.owo_balance))){
+    displayedBalance=Number(data.owo_balance);
     $('balance').textContent='OWO '+displayedBalance.toLocaleString(language==='ja'?'ja-JP':'en-US');
    }
   }catch(_){}

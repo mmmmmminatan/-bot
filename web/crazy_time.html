@@ -34,7 +34,7 @@
   <div class="top">
     <a class="back" href="/">← LOBBY</a>
     <div class="brand">MR <span>CRAZY TIME</span></div>
-    <div class="status"><div class="stat"><small>DEMO SCORE</small><strong id="balance">10,000</strong></div></div>
+    <div class="status"><div class="stat"><small>OWO SCORE</small><strong id="balance">10,000</strong></div></div>
   </div>
   <section class="stage">
     <div>
@@ -66,7 +66,7 @@
       <div class="result" id="result" aria-live="polite">BETを選択してください</div>
     </div>
   </section>
-  <div class="foot">UI / WHEEL PROTOTYPE · DEMO SCORE ONLY · BETは画面内のデモ表示です。既存残高・サーバー処理には接続していません。</div>
+  <div class="foot">OWO SCORE GAME · 現金・เงินจริงの入出金はありません。ゲーム内スコアのみを使用します。</div>
 </main>
 <script>
 (() => {
@@ -87,8 +87,21 @@
     ctx.shadowColor="#000";ctx.shadowBlur=5;ctx.fillText(s.label,430,0);ctx.restore();
   });
   ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.strokeStyle="#ffe6a5";ctx.lineWidth=13;ctx.stroke();
-  let chosen="1",amount=10,balance=10000,rotation=0,busy=false;
+  let chosen="1",amount=10,balance=0,rotation=0,busy=false,csrfToken="";
   const balanceEl=document.getElementById("balance"),totalEl=document.getElementById("totalBet"),result=document.getElementById("result"),spin=document.getElementById("spin");
+  const fmt=n=>Number(n||0).toLocaleString("en-US");
+  async function loadAccount(){
+    try{
+      const res=await fetch("/api/me",{credentials:"same-origin"});
+      const data=await res.json();
+      if(!data.authenticated){result.textContent="BETするにはDiscordログインが必要です";spin.disabled=true;return;}
+      if(data.error){result.textContent="スコアを読み込めません";spin.disabled=true;return;}
+      balance=Number(data.owo_balance||0);csrfToken=data.csrf_token||"";
+      balanceEl.textContent=fmt(balance);spin.disabled=false;
+      result.textContent="BETを選択してください";
+    }catch(e){result.textContent="アカウント情報を取得できません";spin.disabled=true;}
+  }
+  loadAccount();
   document.querySelectorAll(".bet-tile").forEach(btn=>btn.addEventListener("click",()=>{
     if(busy)return;document.querySelectorAll(".bet-tile").forEach(b=>b.classList.remove("selected"));
     btn.classList.add("selected");chosen=btn.dataset.kind;
@@ -97,14 +110,35 @@
     if(busy)return;document.querySelectorAll(".amount").forEach(b=>b.classList.remove("selected"));
     btn.classList.add("selected");amount=Number(btn.dataset.amount);totalEl.textContent=amount.toLocaleString("en-US");
   }));
-  spin.addEventListener("click",()=>{
-    if(busy)return;if(amount>balance){result.textContent="DEMO SCOREが足りません";return;}
-    balance-=amount;balanceEl.textContent=balance.toLocaleString("en-US");busy=true;spin.disabled=true;result.textContent="WHEEL SPINNING…";
-    const extra=6*360+Math.random()*360;rotation+=extra;
-    canvas.style.transform="rotate("+rotation+"deg)";
-    window.setTimeout(()=>{
-      busy=false;spin.disabled=false;result.textContent="停止しました · "+chosen.toUpperCase()+" を選択中";
-    },6500);
+  spin.addEventListener("click",async()=>{
+    if(busy)return;
+    if(amount>balance){result.textContent="OWOスコアが足りません";return;}
+    busy=true;spin.disabled=true;result.textContent="WHEEL SPINNING…";
+    try{
+      const response=await fetch("/api/crazy-time/spin",{method:"POST",credentials:"same-origin",
+        headers:{"Content-Type":"application/json","X-CSRF-Token":csrfToken},
+        body:JSON.stringify({kind:chosen,bet:amount})});
+      const data=await response.json();
+      if(!response.ok)throw new Error(data.error==="login_required"?"Discordログインが必要です":data.error==="insufficient_balance"?"OWOスコアが足りません":"BET処理に失敗しました");
+      balance=Number(data.balance);balanceEl.textContent=fmt(balance);
+      const candidates=ordered.map((s,i)=>s.label===data.outcome?i:-1).filter(i=>i>=0);
+      const index=candidates[Math.floor(Math.random()*candidates.length)];
+      const centerAngle=-90+(index+.5)*360/54;
+      const target=(((-centerAngle-(rotation%360))+360)%360);
+      rotation+=6*360+target;
+      canvas.style.transform="rotate("+rotation+"deg)";
+      window.setTimeout(()=>{
+        const label=data.outcome.toUpperCase();
+        result.textContent=data.hit
+          ? "WIN · "+label+" · "+fmt(data.payout)+" OWO"
+          : "RESULT · "+label+" · "+fmt(data.payout)+" OWO";
+        busy=false;spin.disabled=false;
+      },6500);
+    }catch(error){
+      result.textContent=error.message||"処理に失敗しました";
+      busy=false;spin.disabled=false;
+      loadAccount();
+    }
   });
 })();
 </script>

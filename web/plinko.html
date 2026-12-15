@@ -146,11 +146,37 @@ button:disabled{opacity:.55;cursor:wait}
  function animatePhysics(visual){
   return new Promise(resolve=>{
    const move=visual.move;
-   const ballRadius=14,gravity=1850,restitution=.24;
+   const ballRadius=14,gravity=1850,restitution=.30,wallRestitution=.34;
    const firstPocketX=center-rows*spacing/2;
-   const minX=firstPocketX-2+ballRadius,maxX=firstPocketX+rows*spacing+2-ballRadius;
+   // Funnel rails follow the visible sloped red boundaries instead of using
+   // a fixed vertical clamp at the outermost pocket positions.
+   const railTopY=top-78,railBottomY=slotY-28;
+   const railTopOffset=spacing*2.75;
+   const railBottomOffset=rows*spacing/2+34;
+   const leftRail={ax:center-railTopOffset,ay:railTopY,bx:center-railBottomOffset,by:railBottomY};
+   const rightRail={ax:center+railTopOffset,ay:railTopY,bx:center+railBottomOffset,by:railBottomY};
    let x=visual.startX,y=visual.startY,vx=(Math.random()-.5)*100,vy=0;
    let previous=performance.now();
+   function collideRail(rail){
+    const sx=rail.bx-rail.ax,sy=rail.by-rail.ay;
+    const lengthSquared=sx*sx+sy*sy;
+    const t=Math.max(0,Math.min(1,((x-rail.ax)*sx+(y-rail.ay)*sy)/lengthSquared));
+    const px=rail.ax+t*sx,py=rail.ay+t*sy,dx=x-px,dy=y-py;
+    const distanceSquared=dx*dx+dy*dy;
+    if(distanceSquared>=ballRadius*ballRadius)return;
+    const distance=Math.sqrt(distanceSquared)||.001;
+    let nx=dx/distance,ny=dy/distance;
+    // Keep the normal pointing into the playable area.
+    if(rail===leftRail&&nx<0){nx=-nx;ny=-ny}
+    if(rail===rightRail&&nx>0){nx=-nx;ny=-ny}
+    const overlap=ballRadius-distance;
+    x+=nx*overlap;y+=ny*overlap;
+    const normalSpeed=vx*nx+vy*ny;
+    if(normalSpeed<0){
+     vx-=(1+wallRestitution)*normalSpeed*nx;
+     vy-=(1+wallRestitution)*normalSpeed*ny;
+    }
+   }
    function frame(now){
     const frameDt=Math.min(.034,Math.max(.001,(now-previous)/1000));previous=now;
     const substeps=Math.max(1,Math.ceil(frameDt/(1/120))),dt=frameDt/substeps;
@@ -169,13 +195,13 @@ button:disabled{opacity:.55;cursor:wait}
         vx-=(1+restitution)*normalSpeed*nx;
         vy-=(1+restitution)*normalSpeed*ny;
         const tangentSpeed=-vx*ny+vy*nx;
-        const friction=Math.min(.28,Math.abs(tangentSpeed)*.0015);
+        const friction=Math.min(.24,Math.abs(tangentSpeed)*.00125);
         vx+=ny*tangentSpeed*friction;vy-=nx*tangentSpeed*friction;
        }
       }
+      collideRail(leftRail);
+      collideRail(rightRail);
      }
-     if(x<minX){x=minX+(minX-x);vx=Math.abs(vx)*.58}
-     else if(x>maxX){x=maxX-(x-maxX);vx=-Math.abs(vx)*.58}
      vx*=.997;
     }
     move(x,y);

@@ -542,7 +542,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
               const animation = img.animate(
                 [{ transform: `translate3d(0,-${distance}px,0)` }, { transform: 'translate3d(0,0,0)' }],
                 // 新しく補充する宝石だけ、上の段から順番に時間差をつけて落とす。
-                { duration: 500, delay: (row - segmentStart) * 145, easing: 'cubic-bezier(.16,.82,.2,1)', fill: 'none' }
+                { duration: 620, delay: (row - segmentStart) * 165, easing: 'cubic-bezier(.16,.82,.2,1)', fill: 'backwards' }
               );
               fallAnimations.push(animation);
               fallAnimationsByColumn[col].push(animation);

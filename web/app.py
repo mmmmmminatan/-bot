@@ -482,6 +482,15 @@ def read_balance(discord_user_id):
 
 @app.get("/game-icon/<path:filename>")
 def game_icon_file(filename):
+    # Serve game-specific uploaded artwork from nested folders (e.g. game-icons/crazy-time).
+    if "/" in filename or "\\" in filename:
+        requested_path = os.path.abspath(os.path.join(BASE_DIR, "game-icons", filename))
+        icon_root = os.path.abspath(os.path.join(BASE_DIR, "game-icons"))
+        if os.path.commonpath([requested_path, icon_root]) == icon_root and os.path.isfile(requested_path):
+            return send_from_directory(os.path.dirname(requested_path),
+                                       os.path.basename(requested_path),
+                                       mimetype=mimetypes.guess_type(requested_path)[0] or "application/octet-stream",
+                                       max_age=3600)
     # MINE artwork was uploaded to the web root; expose it through the icon route.
     if filename == "mine.png":
         return send_from_directory(BASE_DIR, "1F9C59F1-3EC4-427B-B4BA-2EC4FFD1EB46.png")

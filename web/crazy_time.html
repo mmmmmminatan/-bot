@@ -19,10 +19,7 @@
 .hub{position:absolute;width:19%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 35% 28%,#fff6c8,#e5a62d 42%,#743b16 78%);border:7px solid #fff0b0;box-shadow:0 0 0 4px #713e21,0 4px 12px #000b;display:grid;place-items:center;color:#53230d;font-size:clamp(9px,1.7vw,17px);font-weight:1000;letter-spacing:.04em}
 .wheel-note{text-align:center;color:#d9c5e8;font-size:11px;font-weight:800;letter-spacing:.12em;margin-top:9px}
 .panel{display:flex;flex-direction:column;gap:14px}.panel h1{margin:0;font-size:clamp(23px,3vw,32px);letter-spacing:.02em}.panel p{margin:-7px 0 2px;color:var(--muted);font-size:12px;line-height:1.6}
-.bet-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.bet-tile{position:relative;min-height:62px;border:2px solid #ffffff26;border-radius:12px;color:#fff;font-weight:1000;font-size:clamp(12px,1.5vw,16px);cursor:pointer;box-shadow:inset 0 -4px #0003,0 3px 8px #0005;transition:transform .12s,border-color .12s,filter .12s;background:linear-gradient(145deg,#a83e4b,#651f36)}
-.bet-tile[data-kind="2"]{background:linear-gradient(145deg,#3b9bdb,#174b8c)}.bet-tile[data-kind="5"]{background:linear-gradient(145deg,#4ebc7a,#17623f)}.bet-tile[data-kind="10"]{background:linear-gradient(145deg,#9c6be2,#4b258a)}.bet-tile[data-kind="coin"]{background:linear-gradient(145deg,#f5c84c,#a45c18)}.bet-tile[data-kind="cash"]{background:linear-gradient(145deg,#ec6caa,#8c2868)}.bet-tile[data-kind="pachinko"]{background:linear-gradient(145deg,#37c5c0,#176b76)}.bet-tile[data-kind="crazy"]{background:linear-gradient(145deg,#ff7a35,#a81d37)}
-.bet-tile.selected{border-color:#fff4a8;box-shadow:0 0 0 2px #ffc94a,0 0 20px #ffcc5c88,inset 0 -4px #0003;transform:translateY(-2px);filter:brightness(1.12)}
-.bet-tile small{display:block;font-size:9px;opacity:.85;letter-spacing:.1em;margin-top:3px}
+.bet-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.bet-tile{position:relative;display:block;width:100%;aspect-ratio:2.05/1;min-height:0;padding:0;border:2px solid transparent;border-radius:10px;overflow:hidden;background:#160d22;cursor:pointer;box-shadow:0 4px 10px #0007;transition:transform .12s,border-color .12s,filter .12s}.bet-tile img{display:block;width:100%;height:100%;object-fit:contain}.bet-tile.selected{border-color:#fff0a2;box-shadow:0 0 0 2px #ffc94a,0 0 18px #ffcc5c88;transform:translateY(-2px);filter:brightness(1.12)}.bet-tile:disabled{opacity:.55;cursor:wait}
 .amounts{display:flex;gap:7px;flex-wrap:wrap}.amount{flex:1;min-width:52px;border:1px solid #77568c;border-radius:10px;background:#281a39;color:#fff;padding:11px 5px;font-weight:900;cursor:pointer}.amount.selected{background:#ffe09a;color:#44220d;border-color:#fff1c5}
 .bet-total{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border:1px solid #684582;border-radius:12px;background:#120b1e}.bet-total span{font-size:11px;color:var(--muted);font-weight:900;letter-spacing:.1em}.bet-total strong{color:var(--gold);font-size:20px;font-variant-numeric:tabular-nums}
 .spin{width:100%;border:0;border-radius:14px;padding:16px;background:linear-gradient(180deg,#ffe99b,#eaa52e);color:#482309;font-size:19px;font-weight:1000;letter-spacing:.12em;box-shadow:0 5px 0 #8e4d16,0 10px 22px #0006;cursor:pointer}.spin:disabled{opacity:.55;cursor:wait}
@@ -50,16 +47,16 @@
     </div>
     <div class="panel">
       <h1>PLACE YOUR BET</h1>
-      <p>止まると思うマスを選択。BETボタン素材は専用フォルダから後で差し替えできます。</p>
+      <p>止まると思うマスを選択。8種類のBETパネルから選択してください。</p>
       <div class="bet-grid" id="betGrid">
-        <button class="bet-tile selected" data-kind="1">1<small>21 SEGMENTS</small></button>
-        <button class="bet-tile" data-kind="2">2<small>13 SEGMENTS</small></button>
-        <button class="bet-tile" data-kind="5">5<small>7 SEGMENTS</small></button>
-        <button class="bet-tile" data-kind="10">10<small>4 SEGMENTS</small></button>
-        <button class="bet-tile" data-kind="coin">COIN FLIP<small>4 SEGMENTS</small></button>
-        <button class="bet-tile" data-kind="cash">CASH HUNT<small>2 SEGMENTS</small></button>
-        <button class="bet-tile" data-kind="pachinko">PACHINKO<small>2 SEGMENTS</small></button>
-        <button class="bet-tile" data-kind="crazy">CRAZY TIME<small>1 SEGMENT</small></button>
+        <button class="bet-tile selected" data-kind="1" aria-label="1"><img src="/game-icons/crazy-time/bet_1.png" alt="1"></button>
+        <button class="bet-tile" data-kind="2" aria-label="2"><img src="/game-icons/crazy-time/bet_2.png" alt="2"></button>
+        <button class="bet-tile" data-kind="5" aria-label="5"><img src="/game-icons/crazy-time/bet_5.png" alt="5"></button>
+        <button class="bet-tile" data-kind="10" aria-label="10"><img src="/game-icons/crazy-time/bet_10.png" alt="10"></button>
+        <button class="bet-tile" data-kind="coin" aria-label="Coin Flip"><img src="/game-icons/crazy-time/bet_coin_flip.png" alt="COIN FLIP"></button>
+        <button class="bet-tile" data-kind="pachinko" aria-label="Pachinko"><img src="/game-icons/crazy-time/bet_pachinko.png" alt="Pachinko"></button>
+        <button class="bet-tile" data-kind="cash" aria-label="Cash Hunt"><img src="/game-icons/crazy-time/bet_cash_hunt.png" alt="CASH HUNT"></button>
+        <button class="bet-tile" data-kind="crazy" aria-label="Crazy Time"><img src="/game-icons/crazy-time/bet_crazy_time.png" alt="CRAZY TIME"></button>
       </div>
       <div><p>BET AMOUNT</p><div class="amounts" id="amounts">
         <button class="amount selected" data-amount="10">10</button><button class="amount" data-amount="50">50</button><button class="amount" data-amount="100">100</button><button class="amount" data-amount="500">500</button><button class="amount" data-amount="1000">1K</button>

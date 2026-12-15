@@ -524,8 +524,8 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
               const distance = dropRows > 0 ? dropRows * cellHeight : Math.max(10, cellHeight * 0.12);
               const animation = img.animate(
                 [
-                  { transform: `translate3d(0,-${distance}px,0)` },
-                  { transform: 'translate3d(0,0,0)' }
+                  { transform: `translate3d(0,-${distance}px,0)`, opacity: 0 },
+                  { transform: 'translate3d(0,0,0)', opacity: 1 }
                 ],
                 { duration: 900, delay: col * 950, easing: 'cubic-bezier(.16,.82,.2,1)', fill: 'backwards' }
               );
@@ -543,7 +543,10 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
             if (img) {
               const distance = (row - segmentStart + 1) * targetSlot.getBoundingClientRect().height;
               const animation = img.animate(
-                [{ transform: `translate3d(0,-${distance}px,0)` }, { transform: 'translate3d(0,0,0)' }],
+                [
+                  { transform: `translate3d(0,-${distance}px,0)`, opacity: 0 },
+                  { transform: 'translate3d(0,0,0)', opacity: 1 }
+                ],
                 // 同じレーンの宝石を一斉に動かし、縦につながった列として流す。
                 { duration: 900, delay: col * 950, easing: 'cubic-bezier(.16,.82,.2,1)', fill: 'backwards' }
               );

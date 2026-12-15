@@ -10545,17 +10545,25 @@ def web_plinko_play():
     payout, vip_cashback, is_vip = web_vip_adjust_settlement(user_id, stake, payout)
     before = after = None
     try:
+        if not DATABASE_URL:
+            raise RuntimeError("DATABASE_URL is required")
         with WEB_BALANCE_LOCK:
             with psycopg2.connect(DATABASE_URL, connect_timeout=10) as connection:
                 with connection.cursor() as cursor:
-                    _ensure_json_table(cursor)
+                    cursor.execute("""
+                        CREATE TABLE IF NOT EXISTS web_owo_balances (
+                            user_id TEXT PRIMARY KEY,
+                            balance BIGINT NOT NULL DEFAULT 0,
+                            updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                        )
+                    """)
                     cursor.execute(
-                        "INSERT INTO bot_json_data (data_key, payload, updated_at) VALUES (%s, '{}'::jsonb, NOW()) ON CONFLICT (data_key) DO NOTHING",
-                        (BALANCE_DATA_KEY,),
+                        "INSERT INTO web_owo_balances(user_id,balance) VALUES(%s,0) ON CONFLICT(user_id) DO NOTHING",
+                        (user_id,),
                     )
                     cursor.execute(
-                        "SELECT COALESCE((payload ->> %s)::bigint, 0) FROM bot_json_data WHERE data_key = %s FOR UPDATE",
-                        (user_id, BALANCE_DATA_KEY),
+                        "SELECT balance FROM web_owo_balances WHERE user_id=%s FOR UPDATE",
+                        (user_id,),
                     )
                     row = cursor.fetchone()
                     before = int(row[0] or 0)
@@ -10564,15 +10572,11 @@ def web_plinko_play():
                                         "required": stake, "message": "残高が足りないよ。"}), 400
                     after = before - stake + payout + vip_cashback
                     cursor.execute(
-                        """
-                        UPDATE bot_json_data
-                        SET payload = jsonb_set(COALESCE(payload, '{}'::jsonb), ARRAY[%s]::text[], to_jsonb(%s::bigint), true),
-                            updated_at = NOW()
-                        WHERE data_key = %s
-                        """,
-                        (user_id, after, BALANCE_DATA_KEY),
+                        "UPDATE web_owo_balances SET balance=%s,updated_at=NOW() WHERE user_id=%s",
+                        (after, user_id),
                     )
-        balances[user_id] = after
+        # Keep the in-process OWO cache in sync; the legacy balances.json/MTC ledger is untouched.
+        owo_balances[user_id] = after
     except Exception:
         app.logger.exception("Could not complete Plinko play")
         return jsonify({"error": "database_error", "message": "スコアの精算に失敗したよ。残高を更新して確認してね。"}), 503

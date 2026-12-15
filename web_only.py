@@ -306,6 +306,35 @@ def classic_road_forfeit():
 
 
 
+# Serve Crazy Time's nested BET artwork explicitly. The app's normal static route
+# does not expose arbitrary nested web/ paths, so these URLs otherwise return 404.
+@app.get("/game-icons/crazy-time/<path:filename>")
+def web_crazy_time_bet_asset(filename):
+    allowed = {
+        "bet_1.png", "bet_2.png", "bet_5.png", "bet_10.png",
+        "bet_coin_flip.png", "bet_pachinko.png",
+        "bet_cash_hunt.png", "bet_crazy_time.png",
+    }
+    if filename not in allowed:
+        return "Not Found", 404
+    response = send_from_directory(str(WEB_DIR / "game-icons" / "crazy-time"), filename, max_age=0)
+    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    return response
+
+
+# The lobby uses the Crazy Time BET artwork as its game tile artwork.
+@app.get("/game-icon/crazy_time.png")
+def web_crazy_time_lobby_icon():
+    response = send_from_directory(
+        str(WEB_DIR / "game-icons" / "crazy-time"),
+        "bet_crazy_time.png",
+        max_age=0,
+    )
+    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+    return response
+
+
 @app.get("/crazy-time")
 @app.get("/crazy-time/")
 def web_crazy_time_page():

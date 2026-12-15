@@ -729,8 +729,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
       const [col, row] = key.split(',').map(Number);
       finalGrid[col][row] = null;
     }
-    // 左端から150ms間隔で各レーンの5個をひとかたまりのまま滑らかに落とす。
-    const laneDrops = [];
+    // 左から右へ150ms間隔で開始し、各レーンの5個を一体のまま連続的に落下させる。
     for (let col = 0; col < 6; col++) {
       const { strip, slots } = columns[col];
       strip.style.transition = 'none';
@@ -740,36 +739,30 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
         fillSlot(slots[row + 5], null);
       }
     }
-    // 全レーンの初期配置を反映してから、150msずつずらして落下を開始。
     void columns[0].strip.offsetHeight;
+    const laneDrops = [];
     for (let col = 0; col < 6; col++) {
       const { strip, slots } = columns[col];
-      const drop = new Promise(resolve => {
-        let finished = false;
-        const finish = event => {
-          if (event && (event.target !== strip || event.propertyName !== 'transform')) return;
-          if (finished) return;
-          finished = true;
-          strip.removeEventListener('transitionend', finish);
-          strip.style.transition = 'none';
-          strip.style.transform = 'translate3d(0,0,0)';
-          for (let row = 0; row < 5; row++) {
-            fillSlot(slots[row + 5], finalGrid[col][row]);
-            fillSlot(slots[row], null);
-          }
-          playReelStopSound();
-          resolve();
-        };
-        strip.addEventListener('transitionend', finish);
-        strip.style.transition = 'transform 700ms cubic-bezier(.18,.78,.22,1)';
-        strip.style.transform = 'translate3d(0,50%,0)';
-        setTimeout(() => finish(), 900);
+      const animation = strip.animate(
+        [
+          { transform: 'translate3d(0,0,0)' },
+          { transform: 'translate3d(0,50%,0)' }
+        ],
+        { duration: 900, easing: 'cubic-bezier(.22,.61,.36,1)', fill: 'forwards' }
+      );
+      const drop = animation.finished.catch(() => {}).then(() => {
+        strip.style.transition = 'none';
+        strip.style.transform = 'translate3d(0,0,0)';
+        for (let row = 0; row < 5; row++) {
+          fillSlot(slots[row + 5], finalGrid[col][row]);
+          fillSlot(slots[row], null);
+        }
+        playReelStopSound();
       });
       laneDrops.push(drop);
       if (col < 5) await wait(150);
     }
     await Promise.all(laneDrops);
-
 
     // 新しい爆弾は停止した出目のマスに固定する。以後の連鎖でも位置を変えない。
     if (newBomb) {

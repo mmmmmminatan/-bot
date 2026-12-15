@@ -146,92 +146,68 @@ button:disabled{opacity:.55;cursor:wait}
  function animatePhysics(visual){
   return new Promise(resolve=>{
    const move=visual.move;
-   const ballRadius=14,gravity=1850,restitution=.30,wallRestitution=.34;
    const firstPocketX=center-rows*spacing/2;
-   // Funnel rails follow the visible sloped red boundaries instead of using
-   // a fixed vertical clamp at the outermost pocket positions.
-   const railTopY=top-78,railBottomY=slotY-28;
-   const railTopOffset=spacing*2.75;
-   const railBottomOffset=rows*spacing/2+34;
-   const leftRail={ax:center-railTopOffset,ay:railTopY,bx:center-railBottomOffset,by:railBottomY};
-   const rightRail={ax:center+railTopOffset,ay:railTopY,bx:center+railBottomOffset,by:railBottomY};
-   let x=visual.startX,y=visual.startY,vx=(Math.random()-.5)*100,vy=0;
-   let previous=performance.now();
-   function collideRail(rail){
-    const sx=rail.bx-rail.ax,sy=rail.by-rail.ay;
-    const lengthSquared=sx*sx+sy*sy;
-    const t=Math.max(0,Math.min(1,((x-rail.ax)*sx+(y-rail.ay)*sy)/lengthSquared));
-    const px=rail.ax+t*sx,py=rail.ay+t*sy,dx=x-px,dy=y-py;
-    const distanceSquared=dx*dx+dy*dy;
-    if(distanceSquared>=ballRadius*ballRadius)return;
-    const distance=Math.sqrt(distanceSquared)||.001;
-    let nx=dx/distance,ny=dy/distance;
-    // Keep the normal pointing into the playable area.
-    if(rail===leftRail&&nx<0){nx=-nx;ny=-ny}
-    if(rail===rightRail&&nx>0){nx=-nx;ny=-ny}
-    const overlap=ballRadius-distance;
-    x+=nx*overlap;y+=ny*overlap;
-    const normalSpeed=vx*nx+vy*ny;
-    if(normalSpeed<0){
-     vx-=(1+wallRestitution)*normalSpeed*nx;
-     vy-=(1+wallRestitution)*normalSpeed*ny;
-    }
+   const duration=105;
+   let rowIndex=0;
+   let rightSteps=0;
+   let x=visual.startX;
+   let y=visual.startY;
+   const points=[];
+   // Each row makes one discrete left/right choice. The choice determines
+   // which peg in the next row is approached; no force or collision physics is used.
+   for(let row=0;row<rows;row++){
+    const goRight=Math.random()<.5;
+    if(goRight)rightSteps++;
+    const pegRow=row;
+    const pegIndex=rightSteps;
+    const visible=pegRow+2;
+    const pegX=center-visible*spacing/2+pegIndex*spacing;
+    const pegY=top+pegRow*rowGap;
+    points.push({x:pegX,y:pegY});
    }
-   function frame(now){
-    const frameDt=Math.min(.034,Math.max(.001,(now-previous)/1000));previous=now;
-    const substeps=Math.max(1,Math.ceil(frameDt/(1/240))),dt=frameDt/substeps;
-    for(let sub=0;sub<substeps;sub++){
-     const previousX=x;
-     let hitPegThisStep=false;
-     // Side-dependent gentle inward bias: the farther from center, the stronger it becomes.
-     const sideRatio=Math.min(1,Math.abs(x-center)/(rows*spacing/2));
-     const fallProgress=Math.max(0,Math.min(1,(y-(top+rowGap*5))/(slotY-40-(top+rowGap*5))));
-     const inwardAcceleration=300*sideRatio*sideRatio*fallProgress;
-     vx-=Math.sign(x-center)*inwardAcceleration*dt;
-     vy+=gravity*dt;x+=vx*dt;y+=vy*dt;
-     // Test every peg on every substep, including while the ball is rising after a bounce.
-     // The finer 1/240s step reduces the chance of skipping an upper peg between frames.
-     for(let pass=0;pass<4;pass++){
-      for(const peg of pegBodies){
-       const dx=x-peg.x,dy=y-peg.y,minDistance=ballRadius+peg.r;
-       const distanceSquared=dx*dx+dy*dy;
-       if(distanceSquared>=minDistance*minDistance)continue;
-       hitPegThisStep=true;
-       const distance=Math.sqrt(distanceSquared)||.001,nx=dx/distance,ny=dy/distance;
-       const overlap=minDistance-distance;
-       x+=nx*overlap;y+=ny*overlap;
-       const normalSpeed=vx*nx+vy*ny;
-       if(normalSpeed<0){
-        vx-=(1+restitution)*normalSpeed*nx;
-        vy-=(1+restitution)*normalSpeed*ny;
-        const tangentSpeed=-vx*ny+vy*nx;
-        const friction=Math.min(.24,Math.abs(tangentSpeed)*.00125);
-        vx+=ny*tangentSpeed*friction;vy-=nx*tangentSpeed*friction;
-       }
-      }
-      collideRail(leftRail);
-      collideRail(rightRail);
-     }
-     // Limit sideways travel per physics step unless a peg collision caused it.
-     // A larger sideways displacement therefore requires an actual peg contact.
-     const maxFreeHorizontalStep=spacing*.16;
-     const horizontalStep=x-previousX;
-     if(!hitPegThisStep&&Math.abs(horizontalStep)>maxFreeHorizontalStep){
-      x=previousX+Math.sign(horizontalStep)*maxFreeHorizontalStep;
-      vx=Math.sign(vx)*Math.min(Math.abs(vx),maxFreeHorizontalStep/dt);
-     }
-     vx*=.997;
-    }
-    move(x,y);
-    if(y>=slotY-ballRadius){
-     const pocket=Math.max(0,Math.min(rows,Math.round((x-firstPocketX)/spacing)));
-     const pocketCenter=firstPocketX+pocket*spacing;
+   const pocket=Math.max(0,Math.min(rows,rightSteps));
+   const pocketCenter=firstPocketX+pocket*spacing;
+   points.push({x:pocketCenter,y:slotY-5});
+   let segment=0;
+   function animateSegment(){
+    if(segment>=points.length){
      move(pocketCenter,slotY-5);
-     resolve(pocket);return;
+     resolve(pocket);
+     return;
+    }
+    const target=points[segment];
+    const fromX=x,fromY=y;
+    const started=performance.now();
+    function frame(now){
+     const t=Math.min(1,(now-started)/duration);
+     const eased=t*t*(3-2*t);
+     const bounce=Math.sin(Math.PI*t)*(segment===points.length-1?5:9);
+     x=fromX+(target.x-fromX)*eased;
+     y=fromY+(target.y-fromY)*eased-bounce;
+     move(x,y);
+     if(t<1){requestAnimationFrame(frame);return}
+     x=target.x;y=target.y;
+     move(x,y);
+     // Brief impact recoil at each peg before choosing the next segment.
+     if(segment<rows){
+      const impactY=y;
+      const recoilStart=performance.now();
+      function recoil(now){
+       const p=Math.min(1,(now-recoilStart)/42);
+       move(x,impactY-5*Math.sin(Math.PI*p));
+       if(p<1){requestAnimationFrame(recoil);return}
+       segment++;
+       animateSegment();
+      }
+      requestAnimationFrame(recoil);
+     }else{
+      segment++;
+      animateSegment();
+     }
     }
     requestAnimationFrame(frame);
    }
-   requestAnimationFrame(frame);
+   animateSegment();
   });
  }
  async function refreshBalance(){

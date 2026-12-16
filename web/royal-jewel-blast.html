@@ -9,9 +9,9 @@
 *{box-sizing:border-box}
 #rjb-loader{position:fixed;inset:0;z-index:99998;display:grid;place-items:center;background:radial-gradient(ellipse at center,#fff8fc 0%,#ffedf6 58%,#fbe3f0 100%);opacity:1;visibility:visible;transition:opacity .35s ease,visibility .35s ease}
 #rjb-loader.is-hidden{opacity:0;visibility:hidden;pointer-events:none}
-.rjb-loader-inner{width:min(76vw,620px);display:flex;flex-direction:column;align-items:center;gap:30px}
+.rjb-loader-inner{width:min(88vw,760px);display:flex;flex-direction:column;align-items:center;gap:30px}
 .rjb-loader-logo{display:block;width:100%;height:auto;overflow:visible}
-.rjb-loader-track{position:relative;width:100%;height:7px;border-radius:999px;background:rgba(120,85,108,.19);overflow:visible}
+.rjb-loader-track{position:relative;width:70%;height:7px;border-radius:999px;background:rgba(120,85,108,.19);overflow:visible}
 .rjb-loader-progress{height:100%;width:3%;border-radius:inherit;background:linear-gradient(90deg,#ff4fa7,#e91e78);box-shadow:0 0 12px rgba(239,43,137,.42);transition:width .22s ease}
 .rjb-loader-dot{position:absolute;left:0;top:50%;width:12px;height:12px;border-radius:50%;background:#ed287f;box-shadow:0 0 8px 3px rgba(237,40,127,.28);transform:translate(-50%,-50%);transition:left .22s ease}
 .rjb-loader-status{font-size:11px;font-weight:800;letter-spacing:.12em;color:#b75a89;min-height:14px}
@@ -136,7 +136,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
 <body>
 <div id="rjb-loader" role="status" aria-live="polite" aria-label="ゲームを読み込み中">
   <div class="rjb-loader-inner">
-    <svg class="rjb-loader-logo" viewBox="0 0 660 150" xmlns="http://www.w3.org/2000/svg" aria-label="MROYAL PLAY">
+    <svg class="rjb-loader-logo" viewBox="0 0 530 150" xmlns="http://www.w3.org/2000/svg" aria-label="MROYAL PLAY">
       <text x="0" y="104" fill="#08080b" font-family="Inter,Arial,sans-serif" font-size="76" font-weight="900" letter-spacing="-4">MROYAL</text>
       <g transform="translate(365 7)" fill="none" stroke="#ed287f" stroke-width="8" stroke-linecap="round" stroke-linejoin="round">
         <path d="M12 46 Q13 3 27 5 L57 31 L104 31 L134 5 Q148 3 149 46 L149 113 Q148 132 130 132 L31 132 Q13 132 12 113 Z"/>
@@ -144,7 +144,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
         <path d="M42 66 H61 M101 66 H120" />
         <path d="M75 76 Q71 88 81 88 Q88 88 88 81 Q88 88 96 88 Q106 88 101 76" />
       </g>
-      <text x="535" y="105" fill="#08080b" font-family="Inter,Arial,sans-serif" font-size="42" font-weight="900" letter-spacing="-2">PLAY</text>
+      <text x="380" y="105" fill="#08080b" font-family="Inter,Arial,sans-serif" font-size="40" font-weight="900" letter-spacing="-2">PLAY</text>
     </svg>
     <div class="rjb-loader-track"><div class="rjb-loader-progress" id="rjb-loader-progress"></div><div class="rjb-loader-dot" id="rjb-loader-dot"></div></div>
     <div class="rjb-loader-status" id="rjb-loader-status">LOADING GAME DATA</div>

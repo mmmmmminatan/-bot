@@ -483,6 +483,17 @@ def read_balance(discord_user_id):
         return 0
 
 
+@app.get("/mroyal-play-load-icon.png")
+def mroyal_play_load_icon():
+    # Stable direct URL for the shared MROYAL PLAY loading image.
+    return send_from_directory(
+        os.path.join(BASE_DIR, "common-assets"),
+        "B7C3765F-233B-4745-A704-B451E87B6917.png",
+        mimetype="image/png",
+        max_age=3600,
+    )
+
+
 @app.get("/common-assets/<path:filename>")
 def common_game_asset(filename):
     # Shared images, icons, audio and fonts used by every Mbot Web game.

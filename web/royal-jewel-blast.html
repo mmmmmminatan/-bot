@@ -731,22 +731,10 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
   async function initialize() {
     setLoaderProgress(88, 'CONNECTING TO GAME');
     await preload;
-    setLoaderProgress(92, 'CHECKING PLAYER SESSION');
-    try {
-      const balanceReady = await refreshBalance();
-      if (!balanceReady) {
-        button.textContent = 'LOGIN REQUIRED';
-        button.disabled = true;
-        finishLoader();
-        return;
-      }
-    } catch (error) {
-      button.textContent = 'BALANCE ERROR';
-      button.disabled = true;
-      finishLoader();
-      return;
-    }
-    setLoaderProgress(96, 'PREPARING GAME BOARD');
+
+    // Prepare the board before checking the player session so a slow API
+    // cannot leave the loading screen covering an otherwise ready game.
+    setLoaderProgress(92, 'PREPARING GAME BOARD');
     for (let c = 0; c < 6; c++) {
       const reel = document.createElement('div');
       reel.className = 'reel';
@@ -763,7 +751,48 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
       reelsEl.appendChild(reel);
       columns.push({ reel, strip, slots });
     }
-    button.disabled = false;
+
+    setLoaderProgress(96, 'CHECKING PLAYER SESSION');
+    let balanceReady = false;
+    try {
+      const controller = new AbortController();
+      const timeoutId = window.setTimeout(() => controller.abort(), 10000);
+      try {
+        const response = await fetch('/api/me', {
+          credentials: 'same-origin',
+          cache: 'no-store',
+          signal: controller.signal
+        });
+        const data = await response.json();
+        if (response.ok && data.authenticated && Number.isFinite(Number(data.owo_balance))) {
+          authenticated = true;
+          balance = Number(data.owo_balance);
+          csrfToken = data.csrf_token || '';
+          renderBalance();
+          balanceReady = true;
+        } else {
+          authenticated = false;
+          balance = null;
+          csrfToken = '';
+          renderBalance();
+        }
+      } finally {
+        window.clearTimeout(timeoutId);
+      }
+    } catch (error) {
+      console.error('Royal Jewel Blast session check failed:', error);
+      authenticated = false;
+      balance = null;
+      csrfToken = '';
+      renderBalance();
+    }
+
+    if (!balanceReady) {
+      button.textContent = 'LOGIN REQUIRED';
+      button.disabled = true;
+    } else {
+      button.disabled = false;
+    }
     finishLoader();
   }
 

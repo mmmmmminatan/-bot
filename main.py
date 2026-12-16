@@ -9910,7 +9910,7 @@ REWARD_DAYS = {
     23: {"score": 100000, "label": "100,000 OWO"},
     24: {"chest": "diamond", "label": "ダイヤ宝箱"},
     25: {"chest": "royal", "label": "ロイヤル宝箱"},
-    26: {"score": 10000000, "chest": "legendary", "label": "10,000,000 OWO + 伝説の宝箱"},
+    26: {"score": 5000000, "chest": "legendary", "label": "5,000,000 OWO + 伝説の宝箱"},
 }
 CHEST_PAYOUTS = {
     "wooden": (5000, 25000),

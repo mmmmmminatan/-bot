@@ -483,6 +483,23 @@ def read_balance(discord_user_id):
         return 0
 
 
+@app.get("/common-assets/<path:filename>")
+def common_game_asset(filename):
+    # Shared images, icons, audio and fonts used by every Mbot Web game.
+    asset_root = os.path.abspath(os.path.join(BASE_DIR, "common-assets"))
+    requested_path = os.path.abspath(os.path.join(asset_root, filename))
+    if os.path.commonpath([requested_path, asset_root]) != asset_root:
+        return ("Not found", 404)
+    if not os.path.isfile(requested_path):
+        return ("Common asset not found", 404)
+    return send_from_directory(
+        os.path.dirname(requested_path),
+        os.path.basename(requested_path),
+        mimetype=mimetypes.guess_type(requested_path)[0] or "application/octet-stream",
+        max_age=3600,
+    )
+
+
 @app.get("/game-icon/<path:filename>")
 def game_icon_file(filename):
     # Serve game-specific uploaded artwork from nested folders (e.g. game-icons/crazy-time).

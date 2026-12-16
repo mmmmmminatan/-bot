@@ -13619,23 +13619,39 @@ async def roulette_command(ctx, bet_text: str = None, target: str = None):
 
 @bot.tree.command(
     name="servers",
-    description="Botが現在参加しているサーバー数を表示する",
+    description="Botが現在参加しているサーバー一覧を表示する",
 )
 async def servers_command(interaction: discord.Interaction):
     if not await require_owner(interaction):
         return
 
+    guilds = sorted(bot.guilds, key=lambda guild: guild.name.casefold())
     embed = discord.Embed(
-        title="🤖 Bot サーバー情報",
-        description=f"現在参加しているサーバー数：\n## {len(bot.guilds):,} サーバー",
+        title="🤖 Bot 参加サーバー一覧",
+        description=f"現在 **{len(guilds):,} サーバー** に参加しています。",
         color=discord.Color.blurple(),
     )
-    embed.set_footer(text="コマンド実行時点の最新情報")
 
-    await interaction.response.send_message(
-        embed=embed,
-        ephemeral=True,
-    )
+    for index, guild in enumerate(guilds, start=1):
+        owner_name = "取得できません"
+        try:
+            owner = guild.owner or await guild.fetch_member(guild.owner_id)
+            owner_name = f"{owner}（ID: {guild.owner_id}）"
+        except (discord.NotFound, discord.Forbidden, discord.HTTPException):
+            owner_name = f"ID: {guild.owner_id}"
+
+        embed.add_field(
+            name=f"{index}. {guild.name}",
+            value=(
+                f"**サーバーID:** `{guild.id}`\n"
+                f"**メンバー数:** {guild.member_count if guild.member_count is not None else '不明'}\n"
+                f"**オーナー:** {owner_name}"
+            ),
+            inline=False,
+        )
+
+    embed.set_footer(text="オーナー専用表示 • 実行時点の情報")
+    await interaction.response.send_message(embed=embed, ephemeral=True)
 
 
 # ==================================================

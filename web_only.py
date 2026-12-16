@@ -4,6 +4,19 @@ from main import (app, run_web, WEB_DIR, DATABASE_URL, psycopg2, session, reques
 from flask import send_from_directory
 
 
+@app.get("/mroyal-play-load-icon.png")
+def web_mroyal_play_load_icon():
+    # Serve the shared MROYAL PLAY loading artwork from the checked-in web assets.
+    response = send_from_directory(
+        str(WEB_DIR / "common-assets"),
+        "B7C3765F-233B-4745-A704-B451E87B6917.png",
+        mimetype="image/png",
+        max_age=0,
+    )
+    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+    return response
+
+
 @app.get("/royal-jewel-blast/materials/<asset_name>")
 def web_royal_jewel_blast_material(asset_name):
     # Serve the original user-supplied Royal Jewel Blast artwork without moving or renaming files.

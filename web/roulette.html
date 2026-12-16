@@ -766,8 +766,22 @@ window.animatePhysicalRoulette=function(){
     let settled=false;
     const watchdog=setTimeout(()=>{
       if(settled)return;
+      // iPhoneでrequestAnimationFrameが停止・大幅に遅延しても、最後のボール位置から結果を確定する。
+      const localAngle=Math.atan2(bz,bx)+currentRotorRot;
+      const relative=((localAngle+Math.PI/2)%(Math.PI*2)+Math.PI*2)%(Math.PI*2);
+      const finalIndex=Math.floor(relative/STEP)%COUNT;
       settled=true;
-      reject(new Error('ルーレットの描画が停止しました。もう一度SPINしてください。'));
+      try{
+        placeBallInPocket(finalIndex,currentRotorRot);
+        renderer.render(scene,camera);
+        followCamera.position.set(bx,ball.position.y+5.2,bz);
+        followCamera.up.set(bx,0,bz).normalize();
+        followCamera.lookAt(bx,ball.position.y,bz);
+        followRenderer.render(scene,followCamera);
+      }catch(renderError){
+        console.warn('Roulette fallback render skipped:',renderError);
+      }
+      resolve(nums[finalIndex]);
     },36000);
     function frame(now){
       if(settled)return;

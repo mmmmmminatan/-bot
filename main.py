@@ -13625,6 +13625,10 @@ async def servers_command(interaction: discord.Interaction):
     if not await require_owner(interaction):
         return
 
+    # 先に応答を確保し、サーバー情報取得中のタイムアウトや二重応答を防ぐ
+    if not interaction.response.is_done():
+        await interaction.response.defer(ephemeral=True)
+
     guilds = sorted(bot.guilds, key=lambda guild: guild.name.casefold())
     embed = discord.Embed(
         title="🤖 Bot 参加サーバー一覧",
@@ -13651,7 +13655,7 @@ async def servers_command(interaction: discord.Interaction):
         )
 
     embed.set_footer(text="オーナー専用表示 • 実行時点の情報")
-    await interaction.response.send_message(embed=embed, ephemeral=True)
+    await interaction.followup.send(embed=embed, ephemeral=True)
 
 
 # ==================================================

@@ -923,7 +923,7 @@
     }
     async function claim(){
       $('rewardClaim').disabled=true;$('rewardMessage').textContent='受取処理中…';
-      try{const r=await fetch('/api/rewards/claim',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':csrf},body:'{}'});const d=await r.json();if(!r.ok)throw Error(d.message||'受取に失敗しました');$('rewardMessage').textContent=d.message||'受け取りました。';await load();window.dispatchEvent(new Event('mbot:balance-updated'));}
+      try{const r=await fetch('/api/rewards/claim',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':csrf},body:'{}'});const d=await r.json();if(!r.ok)throw Error(d.message||'受取に失敗しました');$('rewardMessage').textContent=d.message||'受け取りました。';await load();document.dispatchEvent(new Event('mbot:balance-updated'));}
       catch(e){$('rewardMessage').textContent=e.message||'通信エラー';$('rewardClaim').disabled=false;}
     }
     async function openChest(type,button){

@@ -7,6 +7,15 @@
 <title>ROYAL JEWEL BLAST | MBOT ROYAL</title>
 <style>
 *{box-sizing:border-box}
+#rjb-loader{position:fixed;inset:0;z-index:999999;display:grid;place-items:center;background:radial-gradient(ellipse at center,#fff8fc 0%,#ffedf6 58%,#fbe3f0 100%);opacity:1;visibility:visible;transition:opacity .35s ease,visibility .35s ease}
+#rjb-loader.is-hidden{opacity:0;visibility:hidden;pointer-events:none}
+.rjb-loader-inner{width:min(76vw,620px);display:flex;flex-direction:column;align-items:center;gap:30px}
+.rjb-loader-logo{display:block;width:100%;height:auto;overflow:visible}
+.rjb-loader-track{position:relative;width:100%;height:7px;border-radius:999px;background:rgba(120,85,108,.19);overflow:visible}
+.rjb-loader-progress{height:100%;width:3%;border-radius:inherit;background:linear-gradient(90deg,#ff4fa7,#e91e78);box-shadow:0 0 12px rgba(239,43,137,.42);transition:width .22s ease}
+.rjb-loader-dot{position:absolute;left:0;top:50%;width:12px;height:12px;border-radius:50%;background:#ed287f;box-shadow:0 0 8px 3px rgba(237,40,127,.28);transform:translate(-50%,-50%);transition:left .22s ease}
+.rjb-loader-status{font-size:11px;font-weight:800;letter-spacing:.12em;color:#b75a89;min-height:14px}
+@media(prefers-reduced-motion:reduce){#rjb-loader,.rjb-loader-progress,.rjb-loader-dot{transition:none}}
 html,body{margin:0;width:100%;height:100%;min-height:100%;overflow:hidden;font-family:Inter,system-ui,sans-serif;background:#08080b;color:#593b4d}
 body{position:relative;isolation:isolate;background:#08080b}
 body::before{content:"";position:fixed;inset:0;z-index:-2;background-image:url('/royal-jewel-blast/materials/portrait.png');background-size:cover;background-position:center;background-repeat:no-repeat;filter:saturate(1.08)}
@@ -125,6 +134,22 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
 </style>
 </head>
 <body>
+<div id="rjb-loader" role="status" aria-live="polite" aria-label="ゲームを読み込み中">
+  <div class="rjb-loader-inner">
+    <svg class="rjb-loader-logo" viewBox="0 0 620 150" xmlns="http://www.w3.org/2000/svg" aria-label="MROYAL PLAY">
+      <text x="0" y="104" fill="#08080b" font-family="Inter,Arial,sans-serif" font-size="76" font-weight="900" letter-spacing="-4">MROYAL</text>
+      <g transform="translate(365 7)" fill="none" stroke="#ed287f" stroke-width="8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 46 Q13 3 27 5 L57 31 L104 31 L134 5 Q148 3 149 46 L149 113 Q148 132 130 132 L31 132 Q13 132 12 113 Z"/>
+        <path d="M12 80 L-1 77 M12 96 L-1 96 M149 80 L162 77 M149 96 L162 96"/>
+        <path d="M42 66 H61 M101 66 H120" />
+        <path d="M75 76 Q71 88 81 88 Q88 88 88 81 Q88 88 96 88 Q106 88 101 76" />
+      </g>
+      <text x="388" y="111" fill="#08080b" font-family="Inter,Arial,sans-serif" font-size="48" font-weight="900" letter-spacing="-2">PLAY</text>
+    </svg>
+    <div class="rjb-loader-track"><div class="rjb-loader-progress" id="rjb-loader-progress"></div><div class="rjb-loader-dot" id="rjb-loader-dot"></div></div>
+    <div class="rjb-loader-status" id="rjb-loader-status">LOADING GAME DATA</div>
+  </div>
+</div>
 <main class="stage">
   <img class="game-logo" src="/Royal%20Jewel%20Blast/50C69E6F-CE64-414D-8661-2746891D8D4D.png" alt="ROYAL JEWEL BLAST ×500">
   <section class="machine" id="machine" aria-label="Royal Jewel Blast 5 rows by 6 columns">
@@ -246,17 +271,51 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
     if (stopWake) stopWake();
   }
 
-  const preload = Promise.all([...symbols, ...bombSymbols].map(file => new Promise(resolve => {
-    const img = new Image();
-    img.onload = () => { imageCache.set(file, img); resolve(); };
-    img.onerror = () => {
-      const fallback = new Image();
-      fallback.onload = () => { imageCache.set(file, fallback); resolve(); };
-      fallback.onerror = () => { console.error('Symbol image unavailable:', file); resolve(); };
-      fallback.src = fallbackRoot + encodeURIComponent(file);
-    };
-    img.src = root + encodeURIComponent(file);
-  })));
+  const loaderProgress = document.getElementById('rjb-loader-progress');
+  const loaderDot = document.getElementById('rjb-loader-dot');
+  const loaderStatus = document.getElementById('rjb-loader-status');
+  function setLoaderProgress(value, message) {
+    const progress = Math.max(0, Math.min(100, value));
+    if (loaderProgress) loaderProgress.style.width = progress + '%';
+    if (loaderDot) loaderDot.style.left = progress + '%';
+    if (loaderStatus && message) loaderStatus.textContent = message;
+  }
+  function finishLoader() {
+    setLoaderProgress(100, 'READY');
+    window.setTimeout(() => document.getElementById('rjb-loader')?.classList.add('is-hidden'), 120);
+  }
+  const preloadFiles = [...symbols, ...bombSymbols];
+  const preload = Promise.all([
+    ...preloadFiles.map((file, index) => new Promise(resolve => {
+      const img = new Image();
+      const done = () => {
+        const progress = 8 + Math.round(((index + 1) / (preloadFiles.length + 2)) * 78);
+        setLoaderProgress(progress, 'LOADING GAME ASSETS');
+        resolve();
+      };
+      img.onload = () => { imageCache.set(file, img); done(); };
+      img.onerror = () => {
+        const fallback = new Image();
+        fallback.onload = () => { imageCache.set(file, fallback); done(); };
+        fallback.onerror = () => { console.error('Symbol image unavailable:', file); done(); };
+        fallback.src = fallbackRoot + encodeURIComponent(file);
+      };
+      img.src = root + encodeURIComponent(file);
+    })),
+    ...[
+      '/Royal%20Jewel%20Blast/50C69E6F-CE64-414D-8661-2746891D8D4D.png',
+      '/royal-jewel-blast/materials/frame.png'
+    ].map((src, index) => new Promise(resolve => {
+      const img = new Image();
+      const done = () => {
+        setLoaderProgress(8 + Math.round(((preloadFiles.length + index + 1) / (preloadFiles.length + 2)) * 78), 'LOADING GAME ASSETS');
+        resolve();
+      };
+      img.onload = done;
+      img.onerror = () => { console.warn('Optional game artwork unavailable:', src); done(); };
+      img.src = src;
+    }))
+  ]);
 
   const boostedSymbols = new Set([
     '13_red_round_gem.png',
@@ -678,19 +737,24 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
   }
 
   async function initialize() {
+    setLoaderProgress(88, 'CONNECTING TO GAME');
     await preload;
+    setLoaderProgress(92, 'CHECKING PLAYER SESSION');
     try {
       const balanceReady = await refreshBalance();
       if (!balanceReady) {
         button.textContent = 'LOGIN REQUIRED';
         button.disabled = true;
+        finishLoader();
         return;
       }
     } catch (error) {
       button.textContent = 'BALANCE ERROR';
       button.disabled = true;
+      finishLoader();
       return;
     }
+    setLoaderProgress(96, 'PREPARING GAME BOARD');
     for (let c = 0; c < 6; c++) {
       const reel = document.createElement('div');
       reel.className = 'reel';
@@ -708,6 +772,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
       columns.push({ reel, strip, slots });
     }
     button.disabled = false;
+    finishLoader();
   }
 
   async function spin() {

@@ -9891,6 +9891,194 @@ def excavation_write_balance(cursor, user_id, currency, balance):
         """, (user_id, int(balance), BALANCE_DATA_KEY))
 
 
+
+# ==================================================
+# DAILY REWARDS — 16–26 December 2026
+# These routes live in main.py because Railway starts web_only.py,
+# which imports the Flask app from this module.
+# ==================================================
+REWARD_START = datetime(2026, 12, 16, tzinfo=timezone(timedelta(hours=9))).date()
+REWARD_END = datetime(2026, 12, 26, tzinfo=timezone(timedelta(hours=9))).date()
+REWARD_DAYS = {
+    16: {"score": 10000, "label": "10,000 OWO"},
+    17: {"score": 20000, "label": "20,000 OWO"},
+    18: {"chest": "wooden", "label": "木の宝箱"},
+    19: {"score": 30000, "label": "30,000 OWO"},
+    20: {"chest": "silver", "label": "銀の宝箱"},
+    21: {"score": 50000, "label": "50,000 OWO"},
+    22: {"chest": "gold", "label": "金の宝箱"},
+    23: {"score": 100000, "label": "100,000 OWO"},
+    24: {"chest": "diamond", "label": "ダイヤ宝箱"},
+    25: {"chest": "royal", "label": "ロイヤル宝箱"},
+    26: {"score": 10000000, "chest": "legendary", "label": "10,000,000 OWO + 伝説の宝箱"},
+}
+CHEST_PAYOUTS = {
+    "wooden": (5000, 25000),
+    "silver": (20000, 75000),
+    "gold": (50000, 200000),
+    "diamond": (100000, 500000),
+    "royal": (250000, 1000000),
+    "legendary": (1000000, 5000000),
+}
+
+def rewards_ensure_tables(cursor):
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS web_daily_reward_claims (
+            user_id TEXT NOT NULL,
+            reward_date DATE NOT NULL,
+            score_amount BIGINT NOT NULL DEFAULT 0,
+            chest_type TEXT,
+            claimed_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            PRIMARY KEY(user_id, reward_date)
+        )
+    """)
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS web_reward_chests (
+            chest_id BIGSERIAL PRIMARY KEY,
+            user_id TEXT NOT NULL,
+            chest_type TEXT NOT NULL,
+            claimed_date DATE NOT NULL,
+            opened_at TIMESTAMPTZ,
+            payout BIGINT,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+    """)
+    cursor.execute("""
+        CREATE INDEX IF NOT EXISTS idx_web_reward_chests_user_unopened
+        ON web_reward_chests(user_id, chest_type) WHERE opened_at IS NULL
+    """)
+
+def rewards_today():
+    return datetime.now(timezone(timedelta(hours=9))).date()
+
+def rewards_user_id():
+    user = session.get("user")
+    return str(user.get("id")) if isinstance(user, dict) and user.get("id") else None
+
+@app.get("/api/rewards/state")
+def api_rewards_state():
+    user_id = rewards_user_id()
+    if not user_id:
+        return jsonify({"error": "login_required", "message": "Discordでログインしてください。"}), 401
+    today = rewards_today()
+    try:
+        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+            with connection.cursor() as cursor:
+                rewards_ensure_tables(cursor)
+                balance = excavation_read_balance(cursor, user_id, "OWO")
+                cursor.execute("SELECT reward_date FROM web_daily_reward_claims WHERE user_id=%s", (user_id,))
+                claimed = {row[0].isoformat() for row in cursor.fetchall()}
+                cursor.execute("""
+                    SELECT chest_type, COUNT(*) FROM web_reward_chests
+                    WHERE user_id=%s AND opened_at IS NULL GROUP BY chest_type
+                """, (user_id,))
+                chest_counts = {row[0]: int(row[1]) for row in cursor.fetchall()}
+            connection.commit()
+        days = []
+        for day, reward in REWARD_DAYS.items():
+            reward_date = datetime(2026, 12, day).date()
+            days.append({
+                "day": day, "date": reward_date.isoformat(),
+                "label": reward["label"], "chest": bool(reward.get("chest")),
+                "claimed": reward_date.isoformat() in claimed
+            })
+        chests = [{"type": kind, "count": count} for kind, count in chest_counts.items() if count]
+        return jsonify({
+            "today": today.isoformat(), "balance": balance, "days": days, "chests": chests,
+            "today_available": REWARD_START <= today <= REWARD_END,
+            "today_claimed": today.isoformat() in claimed
+        })
+    except Exception:
+        app.logger.exception("Daily rewards state failed")
+        return jsonify({"error": "rewards_unavailable", "message": "ログインボーナスを取得できませんでした。"}), 503
+
+@app.post("/api/rewards/claim")
+def api_rewards_claim():
+    user_id = rewards_user_id()
+    if not user_id:
+        return jsonify({"ok": False, "error": "login_required", "message": "Discordでログインしてください。"}), 401
+    if not web_th_csrf_ok():
+        return jsonify({"ok": False, "error": "csrf_failed", "message": "ページを再読み込みしてください。"}), 403
+    today = rewards_today()
+    if not REWARD_START <= today <= REWARD_END:
+        return jsonify({"ok": False, "error": "outside_event", "message": "ログインボーナスの開催期間外です。"}), 400
+    reward = REWARD_DAYS[today.day]
+    score = int(reward.get("score", 0))
+    chest = reward.get("chest")
+    try:
+        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+            with connection.cursor() as cursor:
+                rewards_ensure_tables(cursor)
+                cursor.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (user_id + ":daily-reward",))
+                cursor.execute(
+                    "SELECT 1 FROM web_daily_reward_claims WHERE user_id=%s AND reward_date=%s",
+                    (user_id, today)
+                )
+                if cursor.fetchone():
+                    connection.rollback()
+                    return jsonify({"ok": False, "error": "already_claimed", "message": "今日は受取済みです。"}), 409
+                balance = excavation_read_balance(cursor, user_id, "OWO", lock=True)
+                if score:
+                    balance += score
+                    excavation_write_balance(cursor, user_id, "OWO", balance)
+                if chest:
+                    cursor.execute(
+                        "INSERT INTO web_reward_chests(user_id,chest_type,claimed_date) VALUES(%s,%s,%s)",
+                        (user_id, chest, today)
+                    )
+                cursor.execute("""
+                    INSERT INTO web_daily_reward_claims(user_id,reward_date,score_amount,chest_type)
+                    VALUES(%s,%s,%s,%s)
+                """, (user_id, today, score, chest))
+            connection.commit()
+        message = f"{score:,} OWOを受け取りました。" if score else "宝箱を獲得しました。"
+        if chest:
+            message += f" {chest} chestも追加！"
+        return jsonify({"ok": True, "score": score, "chest": chest, "balance": balance, "message": message})
+    except Exception:
+        app.logger.exception("Daily rewards claim failed")
+        return jsonify({"ok": False, "error": "claim_failed", "message": "受取処理に失敗しました。"}), 503
+
+@app.post("/api/rewards/open-chest")
+def api_rewards_open_chest():
+    user_id = rewards_user_id()
+    if not user_id:
+        return jsonify({"ok": False, "error": "login_required", "message": "Discordでログインしてください。"}), 401
+    if not web_th_csrf_ok():
+        return jsonify({"ok": False, "error": "csrf_failed", "message": "ページを再読み込みしてください。"}), 403
+    data = request.get_json(silent=True) or {}
+    chest_type = str(data.get("type") or "")
+    if chest_type not in CHEST_PAYOUTS:
+        return jsonify({"ok": False, "error": "invalid_chest", "message": "宝箱の種類が不正です。"}), 400
+    try:
+        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+            with connection.cursor() as cursor:
+                rewards_ensure_tables(cursor)
+                cursor.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (user_id + ":daily-reward",))
+                cursor.execute("""
+                    SELECT chest_id FROM web_reward_chests
+                    WHERE user_id=%s AND chest_type=%s AND opened_at IS NULL
+                    ORDER BY chest_id LIMIT 1 FOR UPDATE
+                """, (user_id, chest_type))
+                row = cursor.fetchone()
+                if not row:
+                    connection.rollback()
+                    return jsonify({"ok": False, "error": "no_chest", "message": "その宝箱を持っていません。"}), 404
+                low, high = CHEST_PAYOUTS[chest_type]
+                payout = low + secrets.randbelow(high - low + 1)
+                balance = excavation_read_balance(cursor, user_id, "OWO", lock=True) + payout
+                excavation_write_balance(cursor, user_id, "OWO", balance)
+                cursor.execute(
+                    "UPDATE web_reward_chests SET opened_at=NOW(),payout=%s WHERE chest_id=%s",
+                    (payout, int(row[0]))
+                )
+            connection.commit()
+        return jsonify({"ok": True, "payout": payout, "balance": balance})
+    except Exception:
+        app.logger.exception("Daily reward chest opening failed")
+        return jsonify({"ok": False, "error": "open_failed", "message": "宝箱を開けられませんでした。"}), 503
+
+
 @app.post("/api/royal-jewel-blast/spin")
 def api_royal_jewel_blast_spin():
     user = session.get("user")

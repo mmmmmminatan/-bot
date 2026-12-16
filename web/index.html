@@ -873,12 +873,6 @@
       input?.scrollIntoView({behavior:'smooth',block:'center'});
       setTimeout(()=>input?.focus(),300);
     });
-    document.getElementById('navTables').addEventListener('click',e=>{
-      // Open the actual table lobby route rather than merely scrolling the home page.
-      if(!window.location.pathname.startsWith('/blackjack/tables')) return;
-      e.preventDefault();
-      document.querySelector('main')?.scrollIntoView({behavior:'smooth',block:'start'});
-    });
     document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!screen.hidden)close();});
   })();
   </script>

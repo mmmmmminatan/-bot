@@ -39,6 +39,42 @@ bot = commands.Bot(
     case_insensitive=True,
 )
 
+# 特定サーバーではゲーム・カジノ系コマンドを無効化
+CASINO_DISABLED_GUILD_IDS = {1558869713529086052}
+CASINO_DISABLED_COMMANDS = {
+    "daily", "jackpot", "color", "dice", "mine", "cash", "balance", "bal",
+    "slot", "scratch", "give", "bj", "blackjack", "roulette", "r",
+    "th", "treasure_hunt", "hl", "highlow", "guess", "payment",
+}
+
+def is_casino_disabled_guild(guild_id):
+    return guild_id is not None and int(guild_id) in CASINO_DISABLED_GUILD_IDS
+
+async def casino_guild_prefix_check(ctx):
+    if is_casino_disabled_guild(ctx.guild.id if ctx.guild else None):
+        command_name = (ctx.command.qualified_name if ctx.command else "").lower()
+        if command_name in CASINO_DISABLED_COMMANDS:
+            await ctx.reply("このサーバーではゲーム・カジノ機能を利用できません。", mention_author=False)
+            return False
+    return True
+
+bot.add_check(casino_guild_prefix_check)
+
+async def casino_guild_app_check(interaction):
+    if is_casino_disabled_guild(interaction.guild_id):
+        command = getattr(interaction, "command", None)
+        command_name = (getattr(command, "qualified_name", None) or getattr(command, "name", "")).lower()
+        if command_name in CASINO_DISABLED_COMMANDS:
+            if interaction.response.is_done():
+                await interaction.followup.send("このサーバーではゲーム・カジノ機能を利用できません。", ephemeral=True)
+            else:
+                await interaction.response.send_message("このサーバーではゲーム・カジノ機能を利用できません。", ephemeral=True)
+            return False
+    return True
+
+# CommandTreeの全スラッシュコマンドに共通適用
+bot.tree.interaction_check = casino_guild_app_check
+
 # Discord Botの実行ループをon_ready内で保持し、Flaskスレッドから安全にログを送る
 WEB_BOT_LOOP = None
 

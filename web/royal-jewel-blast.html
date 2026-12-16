@@ -526,7 +526,33 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
       for (const group of groups) totalWinMultiplier += payoutMultiplier(group, grid);
       renderWin(totalWinMultiplier);
 
-      // 旧連鎖アニメーションを撤去。まず盤面状態だけを更新する。
+      // 揃った宝石は消す前に、現在のマスから盤面の下方向へ落下させる。
+      // 上から補充する演出と同じ Web Animations API を使い、移動量はマスの高さから算出する。
+      const matchedFallAnimations = [];
+      for (const [col, row] of matches) {
+        const slot = columns[col].slots[row + 5];
+        const img = slot.querySelector('img');
+        if (!img) {
+          slot.replaceChildren();
+          continue;
+        }
+        const cellHeight = slot.getBoundingClientRect().height;
+        const distance = Math.max(cellHeight, (5 - row) * cellHeight);
+        const animation = img.animate(
+          [
+            { transform: 'translate3d(0,0,0)', opacity: 1 },
+            { transform: `translate3d(0,${distance}px,0)`, opacity: 0 }
+          ],
+          {
+            duration: 900,
+            delay: col * 90,
+            easing: 'cubic-bezier(.55,0,1,.45)',
+            fill: 'forwards'
+          }
+        );
+        matchedFallAnimations.push(animation);
+      }
+      await Promise.all(matchedFallAnimations.map(animation => animation.finished.catch(() => {})));
       for (const [col, row] of matches) {
         columns[col].slots[row + 5].replaceChildren();
       }

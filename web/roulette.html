@@ -924,12 +924,12 @@ window.animatePhysicalRoulette=function(){
       const insidePocketBand=finalRadius>POCKET_R_INNER*CENTER_WHEEL_SCALE+BALL_R*.8&&finalRadius<POCKET_R_OUTER*CENTER_WHEEL_SCALE-BALL_R*.8;
       const betweenDividers=finalDividerGap*finalRadius>BALL_R+.055;
       const ballSpeed=Math.hypot(vx,vz);
-      const inPocketAndSettled=insidePocketBand&&betweenDividers&&ballSpeed<1.25;
+      const inPocketAndSettled=insidePocketBand&&betweenDividers&&ballSpeed<2.0;
       if(inPocketAndSettled){
         const localAngle=Math.atan2(bz,bx)+currentRotorRot;
         const relative=((localAngle+Math.PI/2)%(Math.PI*2)+Math.PI*2)%(Math.PI*2);
         const candidatePocketIndex=Math.floor(relative/STEP)%COUNT;
-        // 同じポケット内で低速状態が3秒続いた場合のみ確定。移動したらカウントをリセット。
+        // 同じポケット内で低速状態が1.5秒続いたら確定。
         if(candidatePocketIndex===stablePocketIndex){
           stablePocketTime+=dt;
         }else{
@@ -940,11 +940,16 @@ window.animatePhysicalRoulette=function(){
         stablePocketTime=0;
         stablePocketIndex=null;
       }
-      // 21秒の演出時間を待たず、実際の停止位置が3秒安定した時点で精算へ進む。
-      if(stablePocketTime<3||stablePocketIndex===null)requestAnimationFrame(frame);
+      // 自然停止を優先しつつ、物理演算が収束しない場合も27秒で必ず結果を確定する。
+      const naturallySettled=stablePocketTime>=1.5&&stablePocketIndex!==null;
+      const hardStop=elapsed>=27000;
+      if(!naturallySettled&&!hardStop)requestAnimationFrame(frame);
       else{
-        // ボールが実際にポケット帯へ入り、仕切りの間で低速になった自然停止位置だけを採用。
-        const finalIndex=stablePocketIndex;
+        // 通常は実際に停止したポケットを採用。タイムアウト時はボールの現在角度に最も近いポケットで確定。
+        const localAngle=Math.atan2(bz,bx)+currentRotorRot;
+        const relative=((localAngle+Math.PI/2)%(Math.PI*2)+Math.PI*2)%(Math.PI*2);
+        const finalIndex=naturallySettled?stablePocketIndex:Math.floor(relative/STEP)%COUNT;
+        if(hardStop&&!naturallySettled)placeBallInPocket(finalIndex,currentRotorRot);
         renderer.render(scene,camera);
         followCamera.position.set(bx,ball.position.y+5.2,bz);
       // Radial outward points toward the numbered pockets; inner silver wheel stays below.

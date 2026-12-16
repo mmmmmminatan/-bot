@@ -6568,14 +6568,21 @@ def web_set_maintenance_state(enabled, message):
     web_set_setting("maintenance_mode", enabled, message)
 
 
+WEB_MAINTENANCE_GAMES = (
+    "plinko", "roulette", "poker", "blackjack", "highlow", "coinflip",
+    "treasurehunt", "excavation", "chicken", "crash", "royaljewelblast",
+    "crazytime", "videoslot", "th",
+)
+
+
 def web_get_game_maintenance(game):
-    if game not in ("plinko", "roulette", "poker", "videoslot", "blackjack", "highlow", "th"):
+    if game not in WEB_MAINTENANCE_GAMES:
         raise ValueError("Unknown game")
     return web_get_setting(f"maintenance_{game}", f"{game.title()} is temporarily under maintenance.")
 
 
 def web_set_game_maintenance(game, enabled, message):
-    if game not in ("plinko", "roulette", "poker", "videoslot", "blackjack", "highlow", "th"):
+    if game not in WEB_MAINTENANCE_GAMES:
         raise ValueError("Unknown game")
     web_set_setting(f"maintenance_{game}", enabled, message)
 
@@ -6669,13 +6676,8 @@ def web_owner_maintenance_api():
                 "ok": True,
                 **web_get_maintenance_state(),
                 "games": {
-                    "plinko": web_get_game_maintenance("plinko"),
-                    "roulette": web_get_game_maintenance("roulette"),
-                    "poker": web_get_game_maintenance("poker"),
-                    "videoslot": web_get_game_maintenance("videoslot"),
-                    "blackjack": web_get_game_maintenance("blackjack"),
-                    "highlow": web_get_game_maintenance("highlow"),
-                    "th": web_get_game_maintenance("th"),
+                    game: web_get_game_maintenance(game)
+                    for game in WEB_MAINTENANCE_GAMES
                 },
             })
         except Exception:
@@ -6692,11 +6694,37 @@ def web_owner_maintenance_api():
     game = payload.get("game")
     if not isinstance(enabled, bool) or not isinstance(message, str) or len(message) > 240:
         return jsonify({"error": "invalid_request"}), 400
-    if game is not None and game not in ("plinko", "roulette", "poker", "videoslot", "blackjack", "highlow"):
+    games = payload.get("games")
+    if game is not None and game not in WEB_MAINTENANCE_GAMES:
         return jsonify({"error": "invalid_game"}), 400
+    if games is not None:
+        if not isinstance(games, dict):
+            return jsonify({"error": "invalid_games"}), 400
+        for game_key, game_value in games.items():
+            if game_key not in WEB_MAINTENANCE_GAMES or not isinstance(game_value, dict):
+                return jsonify({"error": "invalid_game", "game": game_key}), 400
+            if not isinstance(game_value.get("enabled"), bool):
+                return jsonify({"error": "invalid_game_setting", "game": game_key}), 400
+            game_message = game_value.get("message", message)
+            if not isinstance(game_message, str) or len(game_message) > 240:
+                return jsonify({"error": "invalid_game_message", "game": game_key}), 400
     try:
         clean_message = message.strip() or "The games are temporarily unavailable for maintenance."
-        if game:
+        if games is not None:
+            # Save the global switch and every per-game switch in the same request.
+            web_set_maintenance_state(enabled, clean_message)
+            for game_key, game_value in games.items():
+                game_message = game_value.get("message", clean_message).strip() or clean_message
+                web_set_game_maintenance(game_key, game_value["enabled"], game_message)
+            state = {
+                "enabled": web_get_maintenance_state()["enabled"],
+                "message": web_get_maintenance_state()["message"],
+                "games": {
+                    game_key: web_get_game_maintenance(game_key)
+                    for game_key in WEB_MAINTENANCE_GAMES
+                },
+            }
+        elif game:
             web_set_game_maintenance(game, enabled, clean_message)
             state = web_get_game_maintenance(game)
         else:

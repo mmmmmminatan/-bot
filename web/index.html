@@ -197,7 +197,39 @@
 .more-profile-info{min-width:0;display:grid;gap:5px}
 .more-profile-name{font-size:19px;font-weight:900;overflow-wrap:anywhere}
 .more-profile-tag{font-size:13px;color:var(--muted);overflow-wrap:anywhere}.more-head{display:flex;align-items:center;gap:16px;margin:8px 0 26px}.more-back{width:44px;height:44px;padding:0;border-radius:50%;font-size:24px}.more-title{font-size:25px;font-weight:900;margin:0}.more-group{border-radius:22px;overflow:hidden;background:#242424;margin:0 0 18px}.more-row{width:100%;min-height:76px;display:flex;align-items:center;gap:18px;padding:18px 22px;border:0;border-bottom:1px solid #3b3b3b;border-radius:0;background:transparent;color:var(--text);text-align:left;font-size:20px;font-weight:700}.more-row:last-child{border-bottom:0}.more-row .more-icon{width:36px;flex:0 0 36px;text-align:center;font-size:25px}.more-row .more-arrow{margin-left:auto;font-size:28px;color:#bbb}.more-row:active{background:#333}.more-primary{min-height:104px;border-radius:22px;font-size:24px}.more-primary .more-icon{font-size:32px}.more-accent{color:#ff5368}.more-subtitle{font-size:13px;color:var(--muted);margin:0 0 12px 6px;font-weight:800;letter-spacing:.08em}.more-screen [hidden]{display:none!important}@media(min-width:681px){.more-screen{padding-top:36px}.more-row{min-height:68px;font-size:18px}.more-primary{min-height:88px;font-size:22px}}
-</style>
+
+    /* Daily rewards */
+    .reward-screen{position:fixed;inset:0;z-index:100001;overflow:auto;background:var(--bg);color:var(--text);padding:22px 16px calc(105px + env(safe-area-inset-bottom))}
+    .reward-inner{width:min(920px,100%);margin:0 auto}
+    .reward-head{display:flex;align-items:center;gap:12px;margin:8px 0 20px}
+    .reward-close{width:42px;height:42px;padding:0;border-radius:50%;font-size:22px}
+    .reward-title{font-size:25px;font-weight:950;margin:0}
+    .reward-balance{padding:18px 20px;border:1px solid #3b3330;border-radius:18px;background:linear-gradient(120deg,#34200f,#201914);margin-bottom:18px}
+    .reward-balance small{color:#e8c28c;font-weight:800;letter-spacing:.12em}
+    .reward-balance strong{display:block;font-size:27px;margin-top:5px}
+    .reward-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+    .reward-day{min-height:116px;border:1px solid #493a2b;border-radius:14px;background:linear-gradient(155deg,#352516,#211a16);padding:11px;display:flex;flex-direction:column;gap:7px}
+    .reward-day.today{border:2px solid #f4bd55;box-shadow:0 0 0 2px #f4bd5522}
+    .reward-day.claimed{opacity:.55}
+    .reward-day .day-no{font-size:11px;color:#e6c28f;font-weight:900}
+    .reward-day .day-icon{font-size:27px;line-height:1.1}
+    .reward-day .day-reward{font-size:12px;font-weight:850;line-height:1.35}
+    .reward-day .day-state{font-size:10px;color:#b6a18a;margin-top:auto}
+    .reward-claim{width:100%;margin:16px 0 22px;padding:15px;background:#f5bd55;color:#251607;border:0;border-radius:13px;font-weight:950}
+    .reward-claim:disabled{opacity:.45;cursor:not-allowed}
+    .reward-section-title{font-size:18px;font-weight:950;margin:22px 0 12px}
+    .reward-chests{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+    .reward-chest{display:flex;align-items:center;gap:12px;padding:13px;border:1px solid var(--line);border-radius:14px;background:var(--card)}
+    .reward-chest .chest-icon{font-size:34px}
+    .reward-chest .chest-info{min-width:0;flex:1}
+    .reward-chest strong{display:block;font-size:13px}
+    .reward-chest small{display:block;color:var(--muted);font-size:11px;margin-top:3px}
+    .reward-chest button{padding:9px 12px;background:#f5bd55;color:#251607;border:0;border-radius:10px;font-size:11px}
+    .reward-empty{padding:20px;border:1px dashed var(--line);border-radius:14px;color:var(--muted);text-align:center}
+    .reward-message{min-height:22px;color:#f5bd55;font-weight:800;font-size:13px;margin:8px 0}
+    @media(max-width:560px){.reward-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.reward-day{min-height:108px;padding:9px}.reward-day .day-reward{font-size:11px}.reward-chests{grid-template-columns:1fr}}
+
+  </style>
 <link rel="stylesheet" href="/global-header.css?v=8"><script defer src="/global-header.js?v=10"></script></head>
 <body>
   <div class="shell">
@@ -366,10 +398,23 @@
         <div id="moreInfoView" hidden><div class="more-group"><div class="more-row" id="moreInfoText">この項目は現在利用できません。</div><section id="moreRedeemPanel" style="display:none;padding:20px;background:#242424"><label for="moreRedeemInput" style="display:block;font-weight:800;margin-bottom:10px">🎁 コードを入力</label><div style="display:flex;gap:10px;flex-wrap:wrap"><input id="moreRedeemInput" type="text" maxlength="32" autocomplete="off" placeholder="コードを入力" style="flex:1;min-width:0;padding:14px;border-radius:12px;border:1px solid #555;background:#111;color:#fff;font-size:16px"><button id="moreRedeemButton" type="button" style="padding:14px 18px;border:0;border-radius:12px;background:#f0b429;color:#171717;font-weight:900">引き換え</button></div><p id="moreRedeemStatus" role="status" aria-live="polite" style="margin:12px 0 0;color:#ddd"></p></section></div></div>
       </div>
     </section>
+    
+    <section class="reward-screen" id="rewardScreen" hidden aria-label="Daily rewards">
+      <div class="reward-inner">
+        <div class="reward-head"><button class="reward-close" id="rewardClose" type="button" aria-label="Close">×</button><h1 class="reward-title">🎁 DAILY REWARDS</h1></div>
+        <div class="reward-balance"><small>YOUR OWO SCORE</small><strong id="rewardBalance">読み込み中…</strong></div>
+        <div class="reward-grid" id="rewardCalendar"></div>
+        <button class="reward-claim" id="rewardClaim" type="button" disabled>ログインして受け取る</button>
+        <p class="reward-message" id="rewardMessage" role="status" aria-live="polite"></p>
+        <h2 class="reward-section-title">🎁 CHEST INVENTORY</h2>
+        <div class="reward-chests" id="rewardChests"><div class="reward-empty">読み込み中…</div></div>
+      </div>
+    </section>
+
     <nav class="mobile-nav" aria-label="メインメニュー">
       <a href="/" class="active"><span>⌂</span><span>Lobby</span></a>
       <a href="#gameSearch" id="navGames"><span>🎰</span><span>Games</span></a>
-      <a href="/blackjack/tables" id="navTables"><span>♠</span><span>Tables</span></a>
+      <a href="#rewards" id="navReward"><span>🎁</span><span>Reward</span></a>
       <a href="#gameSearch" id="navSearch"><span>⌕</span><span>Search</span></a>
       <a href="#more" id="navMore" aria-expanded="false"><span>▤</span><span>More</span></a>
     </nav>
@@ -837,5 +882,64 @@
     document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!screen.hidden)close();});
   })();
   </script>
+
+  <script>
+  (() => {
+    const screen=document.getElementById('rewardScreen');
+    const nav=document.getElementById('navReward');
+    if(!screen||!nav)return;
+    let csrf='', loggedIn=false;
+    const $=id=>document.getElementById(id);
+    const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const chestNames={wooden:'木の宝箱',silver:'銀の宝箱',gold:'金の宝箱',diamond:'ダイヤ宝箱',royal:'ロイヤル宝箱',legendary:'伝説の宝箱'};
+    const chestIcons={wooden:'🪵',silver:'🥈',gold:'🟨',diamond:'💎',royal:'👑',legendary:'🌟'};
+    function open(){screen.hidden=false;document.body.style.overflow='hidden';nav.classList.add('active');load();}
+    function close(){screen.hidden=true;document.body.style.overflow='';nav.classList.remove('active');}
+    nav.addEventListener('click',e=>{e.preventDefault();open();});
+    $('rewardClose').addEventListener('click',close);
+    async function load(){
+      $('rewardCalendar').innerHTML='<div class="reward-empty">読み込み中…</div>';
+      $('rewardChests').innerHTML='<div class="reward-empty">読み込み中…</div>';
+      try{
+        const me=await fetch('/api/me',{credentials:'same-origin',cache:'no-store'}).then(r=>r.json());
+        loggedIn=!!me.authenticated;csrf=me.csrf_token||'';
+        if(!loggedIn){$('rewardBalance').textContent='Discordログインが必要です';$('rewardClaim').disabled=true;$('rewardClaim').textContent='Discordでログイン';$('rewardClaim').onclick=()=>location.href='/login';$('rewardCalendar').innerHTML='<div class="reward-empty">ログインするとログインボーナスを受け取れます。</div>';$('rewardChests').innerHTML='<div class="reward-empty">ログインすると所持宝箱が表示されます。</div>';return;}
+        const response=await fetch('/api/rewards/state',{credentials:'same-origin',cache:'no-store'});
+        const data=await response.json();if(!response.ok)throw Error(data.message||'取得できませんでした');
+        $('rewardBalance').textContent=Number(data.balance||0).toLocaleString()+' OWO';
+        renderCalendar(data);renderChests(data.chests||[]);
+        const canClaim=data.today_available&&!data.today_claimed;
+        $('rewardClaim').disabled=!canClaim;
+        $('rewardClaim').textContent=data.today_claimed?'本日の受取済み':canClaim?'今日のログインボーナスを受け取る':'開催期間外';
+        $('rewardClaim').onclick=claim;
+      }catch(err){$('rewardCalendar').innerHTML='<div class="reward-empty">ログインボーナスを読み込めませんでした。</div>';$('rewardChests').innerHTML='';$('rewardMessage').textContent=err.message||'通信エラー';}
+    }
+    function renderCalendar(data){
+      $('rewardCalendar').innerHTML=(data.days||[]).map(d=>{
+        const isToday=d.date===data.today;
+        const icon=d.chest?'🎁':'🪙';
+        const status=d.claimed?'受取済み':isToday?'TODAY':d.date<data.today?'終了':'未受取';
+        return '<div class="reward-day '+(isToday?'today ':'')+(d.claimed?'claimed':'')+'"><span class="day-no">'+esc(d.day)+'日目</span><span class="day-icon">'+icon+'</span><span class="day-reward">'+esc(d.label)+'</span><span class="day-state">'+status+'</span></div>';
+      }).join('');
+    }
+    function renderChests(chests){
+      if(!chests.length){$('rewardChests').innerHTML='<div class="reward-empty">まだ宝箱を持っていません。ログインボーナスで集めよう。</div>';return;}
+      $('rewardChests').innerHTML=chests.map(c=>'<div class="reward-chest"><span class="chest-icon">'+(chestIcons[c.type]||'🎁')+'</span><div class="chest-info"><strong>'+esc(chestNames[c.type]||'宝箱')+'</strong><small>所持数 '+Number(c.count||0)+' 個</small></div><button type="button" data-open-chest="'+esc(c.type)+'">開ける</button></div>').join('');
+      $('rewardChests').querySelectorAll('[data-open-chest]').forEach(b=>b.addEventListener('click',()=>openChest(b.dataset.openChest,b)));
+    }
+    async function claim(){
+      $('rewardClaim').disabled=true;$('rewardMessage').textContent='受取処理中…';
+      try{const r=await fetch('/api/rewards/claim',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':csrf},body:'{}'});const d=await r.json();if(!r.ok)throw Error(d.message||'受取に失敗しました');$('rewardMessage').textContent=d.message||'受け取りました。';await load();window.dispatchEvent(new Event('mbot:balance-updated'));}
+      catch(e){$('rewardMessage').textContent=e.message||'通信エラー';$('rewardClaim').disabled=false;}
+    }
+    async function openChest(type,button){
+      button.disabled=true;$('rewardMessage').textContent='宝箱を開封中…';
+      try{const r=await fetch('/api/rewards/open-chest',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':csrf},body:JSON.stringify({type})});const d=await r.json();if(!r.ok)throw Error(d.message||'開封できませんでした');$('rewardMessage').textContent=(chestNames[type]||'宝箱')+'から '+Number(d.payout||0).toLocaleString()+' OWO 獲得！';await load();window.dispatchEvent(new Event('mbot:balance-updated'));}
+      catch(e){$('rewardMessage').textContent=e.message||'通信エラー';button.disabled=false;}
+    }
+    document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!screen.hidden)close();});
+  })();
+  </script>
+
 </body>
 </html>

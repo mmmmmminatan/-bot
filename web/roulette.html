@@ -943,7 +943,7 @@ window.animatePhysicalRoulette=function(){
         const localAngle=Math.atan2(bz,bx)+currentRotorRot;
         const relative=((localAngle+Math.PI/2)%(Math.PI*2)+Math.PI*2)%(Math.PI*2);
         const candidatePocketIndex=Math.floor(relative/STEP)%COUNT;
-        // 同じポケット内で低速状態が1.5秒続いたら確定。
+        // 同じポケット内で低速状態が0.35秒続いたら即座に確定。
         if(candidatePocketIndex===stablePocketIndex){
           stablePocketTime+=dt;
         }else{
@@ -955,7 +955,7 @@ window.animatePhysicalRoulette=function(){
         stablePocketIndex=null;
       }
       // 自然停止を優先しつつ、物理演算が収束しない場合も27秒で必ず結果を確定する。
-      const naturallySettled=stablePocketTime>=1.5&&stablePocketIndex!==null;
+      const naturallySettled=stablePocketTime>=.35&&stablePocketIndex!==null;
       const hardStop=elapsed>=27000;
       if(!naturallySettled&&!hardStop)requestAnimationFrame(frame);
       else{

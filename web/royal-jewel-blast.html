@@ -874,7 +874,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
       finalGrid[col][row] = null;
     }
     // 6レーンを左から右へ150ms間隔で動かす。まず現在の宝石を落とし、その後に新しい宝石を上から落とす。
-    const laneDropDuration = 500;
+    const laneDropDuration = 360;
     async function runStaggeredDrop(prepareLane, finishLane) {
       const drops = [];
       for (let col = 0; col < 6; col++) {
@@ -891,7 +891,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
             { transform: 'translate3d(0,0,0)' },
             { transform: 'translate3d(0,50%,0)' }
           ],
-          { duration: laneDropDuration, easing: 'cubic-bezier(.22,.61,.36,1)', fill: 'forwards' }
+          { duration: laneDropDuration, easing: 'cubic-bezier(.16,.82,.2,1)', fill: 'forwards' }
         );
         drops.push(animation.finished.catch(() => {}).then(() => {
           // fill:forwards のアニメーション効果を解除してから表示位置を確定する。

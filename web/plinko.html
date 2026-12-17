@@ -18,9 +18,9 @@ html,body{width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(
 .logo-text{font-size:17px;font-weight:900;letter-spacing:2px;background:linear-gradient(90deg,#fff,#67e8f9 60%,#f472b6);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
 .top-actions{display:flex;align-items:center;gap:6px}.balance-chip{display:flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;background:rgba(7,11,20,.9);border:1px solid rgba(251,191,36,.42);color:var(--gold);font-size:13px;font-weight:800;font-variant-numeric:tabular-nums}
 .icon-action{width:30px;height:30px;border-radius:50%;border:1px solid var(--line);background:var(--raised);color:var(--text);font-size:13px;display:grid;place-items:center;cursor:pointer}
-.history-bar{flex-shrink:0;display:flex;align-items:center;gap:6px;padding:6px 14px;min-height:32px;overflow-x:auto;scrollbar-width:none;background:rgba(15,23,42,.45)}.history-bar::-webkit-scrollbar{display:none}
+.history-bar{display:flex;align-items:center;gap:6px;padding:4px 8px;min-height:25px;overflow-x:auto;scrollbar-width:none;background:rgba(7,11,20,.78);border:1px solid rgba(148,163,184,.16);border-radius:9px;scrollbar-width:none}.history-bar::-webkit-scrollbar{display:none}
 .history-placeholder{font-size:11px;color:var(--muted)}.history-badge{flex-shrink:0;padding:3px 8px;border-radius:999px;font-size:11px;font-weight:900;color:#070b14;box-shadow:0 2px 8px #0006,inset 0 1px 0 #ffffff59}
-.board-stage{flex:0 0 auto;min-height:0;width:100%;position:relative;display:flex;align-items:stretch;justify-content:center;padding:4px 6px 2px}
+.board-stage{flex:0 0 auto;min-height:0;width:100%;position:relative;display:flex;align-items:stretch;justify-content:center;padding:4px 6px 2px}#history-bar{position:absolute;z-index:4;top:8px;left:14px;right:14px;min-height:25px;padding:3px 7px;background:rgba(7,11,20,.86);border:1px solid rgba(34,211,238,.2)}
 #plinko-canvas{width:100%;height:100%;display:block;border-radius:14px;background:#090e1a;border:1px solid rgba(56,189,248,.14);box-shadow:inset 0 0 36px rgba(14,165,233,.08)}
 .status-toast{position:absolute;top:12px;left:50%;transform:translateX(-50%) translateY(-8px);background:rgba(15,23,42,.94);border:1px solid rgba(34,211,238,.5);color:var(--text);padding:6px 14px;border-radius:999px;font-size:12px;font-weight:800;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;white-space:nowrap;z-index:8}.status-toast.visible{opacity:1;transform:translateX(-50%) translateY(0)}
 .control-deck{flex-shrink:0;background:var(--surface);border-top:1px solid var(--line);border-radius:18px 18px 0 0;padding:9px 14px max(11px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px;box-shadow:0 -10px 28px #0007;z-index:5}
@@ -39,6 +39,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(
 #drop-button,#auto-button{height:45px;border-radius:12px;font-weight:900;cursor:pointer;touch-action:manipulation}
 #drop-button{border:0;background:linear-gradient(135deg,#06b6d4,#3b82f6 55%,#6366f1);color:#fff;font-size:15px;letter-spacing:1.8px;box-shadow:0 4px 18px rgba(59,130,246,.4),inset 0 1px 0 #ffffff59}
 #drop-button:disabled{opacity:.55;cursor:wait}
+.balance-chart{flex-shrink:0;margin-top:2px;padding:8px 10px;border:1px solid var(--line);border-radius:11px;background:#080d18}.chart-head{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:10px;font-weight:850;color:var(--muted);letter-spacing:.5px}.chart-delta{font-size:12px;font-weight:900}.chart-svg{display:block;width:100%;height:66px;margin-top:5px;overflow:visible}.chart-foot{display:flex;justify-content:space-between;font-size:9px;color:var(--muted);font-variant-numeric:tabular-nums}
 #auto-button{border:1px solid var(--line);background:var(--raised);color:var(--text);font-size:12px;letter-spacing:1px}
 #auto-button.running{background:linear-gradient(135deg,#ec4899,#8b5cf6);color:#fff}
 @media(max-height:650px){.control-deck{gap:6px;padding-top:6px}.board-stage{min-height:145px}.history-bar{min-height:27px;padding-top:4px;padding-bottom:4px}}
@@ -73,7 +74,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(
 
 /* PLINKO: remove non-game header rows so the board and controls remain playable on mobile. */
 @media(max-width:600px){
-  .top-bar,.history-bar{display:none!important}
+  .top-bar{display:none!important}
   body{padding:0!important}
   body.mbot-has-global-nav{padding-bottom:0!important}
   .game-shell{
@@ -93,8 +94,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(
  <div class="logo-group"><div class="logo-badge">P</div><div class="logo-text">PLINKO</div></div>
  <div class="top-actions"><div class="balance-chip"><span>OWO</span><span id="balance-value">読み込み中…</span></div><button id="sound-toggle" class="icon-action" type="button" aria-label="サウンド切替">🔊</button></div>
 </header>
-<div id="history-bar" class="history-bar"><span class="history-placeholder">玉を落としてスタート</span></div>
-<main id="board-stage" class="board-stage"><canvas id="plinko-canvas"></canvas><div id="status-toast" class="status-toast"></div></main>
+<main id="board-stage" class="board-stage"><div id="history-bar" class="history-bar"><span class="history-placeholder">DROPの結果がここに表示されます</span></div><canvas id="plinko-canvas"></canvas><div id="status-toast" class="status-toast"></div></main>
 <section class="control-deck">
  <div><div class="control-label-row"><span>BET · OWO</span></div><div class="bet-controls">
   <button id="bet-dec" class="mini-btn" type="button">−</button><div class="bet-box"><span class="bet-currency">OWO</span><input id="bet-amount" type="number" min="1" max="1000000" step="1" value="100" inputmode="numeric"></div>
@@ -109,6 +109,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(
   </div>
  </div>
  <div class="primary-actions"><button id="drop-button" type="button">DROP</button><button id="auto-button" type="button">AUTO</button></div>
+ <section class="balance-chart"><div class="chart-head"><span>開始時からのスコア推移</span><strong id="chart-delta" class="chart-delta">±0 OWO</strong></div><svg id="balance-chart-svg" class="chart-svg" viewBox="0 0 320 66" preserveAspectRatio="none" aria-label="開始時からの残高推移"><path d="M0 33H320" stroke="#475569" stroke-dasharray="3 4" fill="none"/><polyline id="balance-chart-line" points="0,33 320,33" fill="none" stroke="#22d3ee" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg><div class="chart-foot"><span id="chart-start">開始 —</span><span id="chart-current">現在 —</span></div></section>
 </section>
 </div>
 <script>
@@ -117,7 +118,7 @@ const $=id=>document.getElementById(id);
 const canvas=$('plinko-canvas'),stage=$('board-stage'),ctx=canvas.getContext('2d');
 // Prevent iOS Safari double-tap zoom on the DROP control only.
 $('drop-button').addEventListener('dblclick',e=>e.preventDefault());
-const state={balance:null,bet:100,rows:12,risk:'med',sound:true,auto:false,autoTimer:null,busy:false,csrf:'',history:[]};
+const state={balance:null,startBalance:null,chartValues:[],bet:100,rows:12,risk:'med',sound:true,auto:false,autoTimer:null,busy:false,csrf:'',history:[]};
 let W=360,H=380,dpr=1,pegs=[],slots=[],balls=[],particles=[],lastTime=0,audio=null,toastTimer=null;
 const configs={low:{base:.52,s8:8.5,s16:42,curve:2.3},med:{base:.26,s8:22,s16:260,curve:3.4},high:{base:.12,s8:55,s16:1200,curve:4.5}};
 function money(n){return Math.floor(n).toLocaleString('ja-JP')}
@@ -156,8 +157,9 @@ function size(){const r=stage.getBoundingClientRect();W=Math.max(260,Math.floor(
 function setRows(v){if(state.busy||balls.length)return;state.rows=Math.max(8,Math.min(16,Math.round(v)));$('rows-range').value=state.rows;$('rows-value').textContent=state.rows;$('rows-dec').disabled=state.rows<=8;$('rows-inc').disabled=state.rows>=16;balls=[];size()}
 function setRisk(v){if(!configs[v]||state.busy||balls.length)return;state.risk=v;document.querySelectorAll('.risk-option').forEach(b=>{b.classList.remove('active-low','active-med','active-high');if(b.dataset.risk===v)b.classList.add('active-'+v)});layout()}
 function renderBalance(){$('balance-value').textContent=state.balance===null?'—':money(state.balance)}
+function updateBalanceChart(){if(state.balance===null)return;if(state.startBalance===null)state.startBalance=state.balance;if(!state.chartValues.length)state.chartValues=[state.startBalance];const vals=state.chartValues.slice(-30),delta=state.balance-state.startBalance;const min=Math.min(...vals,state.startBalance),max=Math.max(...vals,state.startBalance),range=Math.max(1,max-min),pad=6;const pts=vals.map((v,i)=>{const x=vals.length===1?0:i/(vals.length-1)*320;const y=pad+(max-v)/range*(66-pad*2);return x.toFixed(1)+','+y.toFixed(1)}).join(' ');$('balance-chart-line').setAttribute('points',pts);$('chart-delta').textContent=(delta>0?'+':delta<0?'−':'±')+money(Math.abs(delta))+' OWO';$('chart-delta').style.color=delta>0?'#22c55e':delta<0?'#f87171':'#cbd5e1';$('chart-start').textContent='開始 '+money(state.startBalance);$('chart-current').textContent='現在 '+money(state.balance)}
 function historyAdd(slot,mult){state.history.unshift({slot,mult});state.history=state.history.slice(0,16);const el=$('history-bar');el.replaceChildren();state.history.forEach(x=>{const b=document.createElement('span');b.className='history-badge';b.textContent=Number(x.mult).toFixed(2).replace(/0+$/,'').replace(/\.$/,'')+'x';b.style.background=colorAt(x.slot,state.rows+1);el.appendChild(b)})}
-async function loadWallet(){const r=await fetch('/api/me',{credentials:'same-origin',cache:'no-store'});const d=await r.json().catch(()=>({}));if(!d.authenticated){location.href='/login';throw Error('Discord連携が必要です')};if(!r.ok||d.error)throw Error('OWO残高を読み込めません：'+(d.error||('HTTP '+r.status)));if(!Number.isFinite(Number(d.owo_balance))||!d.csrf_token)throw Error('残高または認証情報を取得できません');state.balance=Number(d.owo_balance);state.csrf=d.csrf_token;renderBalance()}
+async function loadWallet(){const r=await fetch('/api/me',{credentials:'same-origin',cache:'no-store'});const d=await r.json().catch(()=>({}));if(!d.authenticated){location.href='/login';throw Error('Discord連携が必要です')};if(!r.ok||d.error)throw Error('OWO残高を読み込めません：'+(d.error||('HTTP '+r.status)));if(!Number.isFinite(Number(d.owo_balance))||!d.csrf_token)throw Error('残高または認証情報を取得できません');state.balance=Number(d.owo_balance);state.startBalance=state.balance;state.chartValues=[state.balance];state.csrf=d.csrf_token;renderBalance();updateBalanceChart()}
 function pathFor(steps,slotIdx){
  const nodes=[],topPeg=pegs[0][1],sx=topPeg.x+(Math.random()-.5)*3,sy=Math.max(8,topPeg.y-24);
  nodes.push({x:sx,y:sy,row:-1,col:-1});let col=1;
@@ -174,7 +176,7 @@ function dropBall(){
  fetch('/api/plinko/play',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':state.csrf},body:JSON.stringify({bet,rows:state.rows,risk:state.risk})})
  .then(async r=>{const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.message||d.error||('HTTP '+r.status+'：プレイに失敗しました'));return d})
  .then(d=>{
-  state.balance=Math.max(0,Number(state.balance)+Number(d.net));renderBalance();
+  state.balance=Math.max(0,Number(state.balance)+Number(d.net));state.chartValues.push(state.balance);renderBalance();updateBalanceChart();
   const steps=d.steps;if(!Array.isArray(steps)||steps.length!==state.rows)throw Error('サーバー結果が不正です');
   window.lastMultipliers=makeMultipliers(state.rows,state.risk);slots.forEach((slot,i)=>slot.mult=window.lastMultipliers[i]);
   const nodes=pathFor(steps,d.pocket);

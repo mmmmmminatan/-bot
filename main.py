@@ -10778,28 +10778,37 @@ def _simulate_plinko_2d(rows=16):
 
 
 def _plinko_multipliers(rows=16, risk="medium"):
-    """Return a symmetric multiplier curve for the selected risk and row count."""
+    """Return symmetric multipliers calibrated to about 95% RTP where the base RTP exceeds 100%."""
     curves = {
         "low":    [3.0, 2.2, 1.8, 1.5, 1.3, 1.15, 1.05, 0.95, 0.85, 0.95, 1.05, 1.15, 1.3, 1.5, 1.8, 2.2, 3.0],
         "medium": [16, 9, 4, 2, 1.5, 1.2, 1, 0.75, 0.5, 0.75, 1, 1.2, 1.5, 2, 4, 9, 16],
         "high":   [100, 40, 15, 6, 3, 1.5, 0.8, 0.4, 0.2, 0.4, 0.8, 1.5, 3, 6, 15, 40, 100],
     }
+    # Per-row/risk scaling factors; only configurations whose original RTP exceeded 100% are adjusted.
+    rtp_scales = {
+        "low": {8: 0.854233, 9: 0.860672, 10: 0.885813, 11: 0.889409, 12: 0.908013, 13: 0.912262, 14: 0.924642, 15: 0.925679, 16: 0.936805},
+        "medium": {9: 0.785657, 10: 0.861342, 11: 0.887073, 12: 0.945434},
+        "high": {9: 0.408410, 10: 0.502168, 11: 0.584970, 12: 0.676766, 13: 0.752328, 14: 0.834635, 15: 0.908002},
+    }
     risk = str(risk).lower()
+    risk = {"med": "medium", "mid": "medium", "normal": "medium"}.get(risk, risk)
     rows = max(8, min(24, int(rows)))
-    if rows == 8 and risk in ("medium", "med"):
-        return [3.8, 2.4, 1.4, 0.75, 0.45, 0.75, 1.4, 2.4, 3.8]
-    if rows == 8 and risk == "high":
-        return [5.2, 2.6, 1.5, 0.7, 0.25, 0.7, 1.5, 2.6, 5.2]
-    base = curves.get(risk, curves["medium"])
-    count = rows + 1
-    values = []
-    for index in range(count):
-        position = index * 16 / (count - 1)
-        low = int(position)
-        high = min(16, low + 1)
-        fraction = position - low
-        values.append(round(base[low] * (1 - fraction) + base[high] * fraction, 2))
-    return values
+    if rows == 8 and risk == "medium":
+        values = [3.8, 2.4, 1.4, 0.75, 0.45, 0.75, 1.4, 2.4, 3.8]
+    elif rows == 8 and risk == "high":
+        values = [5.2, 2.6, 1.1, 0.5, 0.25, 0.5, 1.1, 2.6, 5.2]
+    else:
+        base = curves.get(risk, curves["medium"])
+        count = rows + 1
+        values = []
+        for index in range(count):
+            position = index * 16 / (count - 1)
+            low = int(position)
+            high = min(16, low + 1)
+            fraction = position - low
+            values.append(base[low] * (1 - fraction) + base[high] * fraction)
+    scale = rtp_scales.get(risk, {}).get(rows, 1.0)
+    return [round(value * scale, 2) for value in values]
 
 
 @app.route("/api/plinko/play", methods=["POST"])

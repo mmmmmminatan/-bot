@@ -178,7 +178,7 @@ function dropBall(){
  fetch('/api/plinko/play',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':state.csrf},body:JSON.stringify({bet,rows:state.rows,risk:state.risk})})
  .then(async r=>{const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.message||d.error||('HTTP '+r.status+'：プレイに失敗しました'));return d})
  .then(d=>{
-  state.balance=Math.max(0,Number(state.balance)+Number(d.net));state.chartValues.push(state.balance);renderBalance();updateBalanceChart();
+  state.balance=Math.max(0,Number(state.balance)+Number(d.net));renderBalance();
   const steps=d.steps;if(!Array.isArray(steps)||steps.length!==state.rows)throw Error('サーバー結果が不正です');
   window.lastMultipliers=makeMultipliers(state.rows,state.risk);slots.forEach((slot,i)=>slot.mult=window.lastMultipliers[i]);
   const nodes=pathFor(steps,d.pocket);
@@ -189,7 +189,7 @@ function dropBall(){
 }
 function toggleAuto(){state.auto=!state.auto;$('auto-button').classList.toggle('running',state.auto);$('auto-button').textContent=state.auto?'STOP':'AUTO';if(state.auto)dropBall()}
 function arrive(b){const s=slots[b.slotIdx];if(s){s.bounce=1;s.flash=1;for(let i=0;i<(b.mult>=5?24: b.mult>=2?12:0);i++){const a=-Math.PI*.15-Math.random()*Math.PI*.7,v=70+Math.random()*180;particles.push({x:s.cx,y:s.y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:1,color:i%2?'#fde047':'#38bdf8'})}}
- const p=document.createElement('span');p.className='history-badge';historyAdd(b.slotIdx,b.mult);winSound(b.mult);toast(b.mult+'x · '+(b.payout>=b.bet?'+':'')+money(b.net)+' OWO');}
+ state.chartValues.push(state.balance);updateBalanceChart();const p=document.createElement('span');p.className='history-badge';historyAdd(b.slotIdx,b.mult);winSound(b.mult);toast(b.mult+'x · '+(b.payout>=b.bet?'+':'')+money(b.net)+' OWO');}
 function step(dt){
  pegs.forEach(row=>row.forEach(p=>p.glow=Math.max(0,p.glow-dt*5)));
  slots.forEach(s=>{s.bounce=Math.max(0,s.bounce-dt*6);s.flash=Math.max(0,s.flash-dt*3.4)});

@@ -215,9 +215,8 @@ async function refreshBalance(){
   if(displayedBalance===null||!Number.isFinite(displayedBalance)){$("result").innerHTML='<div class="hint">'+L[language].loading+'</div>';return}
   if(displayedBalance<stake){$("result").innerHTML='<div class="hint">'+L[language].insufficient+'</div>';return}
 
-  if(pending>0)return;
   pending++;
-  $("drop").disabled=true;
+  $("drop").disabled=false;
   displayedBalance-=stake;
   $("balance").textContent="OWO "+displayedBalance.toLocaleString(language==="ja"?"ja-JP":"en-US");
   const visual=spawnBall();
@@ -229,15 +228,11 @@ async function refreshBalance(){
    const response=await csrfTokenPromise.then(csrf=>fetch("/api/plinko/play",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json","X-CSRF-Token":csrf},body:JSON.stringify({stake,rows,risk})}));
    const prepared=await response.json();
    if(!response.ok)throw new Error(prepared.message||"ゲームの開始に失敗したよ。");
-   displayedBalance=Number(prepared.balance);
-   $("balance").textContent="OWO "+displayedBalance.toLocaleString(language==="ja"?"ja-JP":"en-US");
    await animatePhysics(visual,prepared.frames);
    const settleResponse=await fetch("/api/plinko/settle",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json","X-CSRF-Token":csrfToken},body:JSON.stringify({settlement_id:prepared.settlement_id})});
    const settled=await settleResponse.json();
    if(!settleResponse.ok)throw new Error(settled.message||"払い戻しの精算に失敗したよ。");
-   displayedBalance=Number(settled.balance);
-   // Credit the payout only after the ball has reached its pocket.
-   $("balance").textContent="OWO "+displayedBalance.toLocaleString(language==="ja"?"ja-JP":"en-US");
+   // Keep the local balance optimistic while other balls are still settling.
    const pocket=Number(settled.pocket),multiplier=Number(settled.multiplier),payout=Number(settled.payout);
    visual.ball.remove();visual.shine.remove();activeBalls.delete(visual);completed++;updateQueue();
    const netChange=payout-stake;
@@ -256,7 +251,7 @@ async function refreshBalance(){
    pending=Math.max(0,pending-1);
    updateQueue();
    $("drop").textContent=L[language].drop;
-   $("drop").disabled=pending>0;
+   $("drop").disabled=false;
    if(pending===0)await refreshBalance();
   }
  }

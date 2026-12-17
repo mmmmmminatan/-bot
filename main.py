@@ -10772,9 +10772,8 @@ def _plinko_multipliers(rows=16):
     return values
 
 @app.route("/api/plinko/play", methods=["POST"])
-# Plinko API route is registered once; keep payout handling in this endpoint.
 def web_plinko_play():
-    """Atomically debit the stake and credit the browser-animated Plinko result."""
+    """Simulate one Plinko ball, then atomically settle its server-authoritative result."""
     user = session.get("user")
     if not user:
         return jsonify({"error": "login_required", "message": "Discord連携が必要です。"}), 401
@@ -10785,15 +10784,16 @@ def web_plinko_play():
     payload = request.get_json(silent=True) or {}
     try:
         stake = int(payload.get("stake", 0))
-        pocket = int(payload.get("pocket"))
     except (TypeError, ValueError, OverflowError):
         return jsonify({"error": "invalid_input", "message": "入力内容が不正だよ。"}), 400
-    if stake < 1 or stake > 1000000 or not 0 <= pocket <= 16:
-        return jsonify({"error": "invalid_result", "message": "BETまたはポケット情報が不正だよ。"}), 400
+    if stake < 1 or stake > 1000000:
+        return jsonify({"error": "invalid_result", "message": "BETが不正だよ。"}), 400
 
-    user_id = str(user["id"])
+    # The same physical simulation supplies both the animation path and the payout pocket.
+    frames, pocket = _simulate_plinko_2d(16)
     multiplier = _plinko_multipliers(16)[pocket]
     payout = int(stake * multiplier)
+    user_id = str(user["id"])
     payout, vip_cashback, is_vip = web_vip_adjust_settlement(user_id, stake, payout)
     before = after = None
     try:
@@ -10813,21 +10813,15 @@ def web_plinko_play():
                         "INSERT INTO web_owo_balances(user_id,balance) VALUES(%s,0) ON CONFLICT(user_id) DO NOTHING",
                         (user_id,),
                     )
-                    cursor.execute(
-                        "SELECT balance FROM web_owo_balances WHERE user_id=%s FOR UPDATE",
-                        (user_id,),
-                    )
+                    cursor.execute("SELECT balance FROM web_owo_balances WHERE user_id=%s FOR UPDATE", (user_id,))
                     row = cursor.fetchone()
                     before = int(row[0] or 0)
                     if before < stake:
                         return jsonify({"error": "insufficient_score", "balance": before,
                                         "required": stake, "message": "残高が足りないよ。"}), 400
                     after = before - stake + payout + vip_cashback
-                    cursor.execute(
-                        "UPDATE web_owo_balances SET balance=%s,updated_at=NOW() WHERE user_id=%s",
-                        (after, user_id),
-                    )
-        # The OWO balance is stored in web_owo_balances; the legacy MTC ledger is untouched.
+                    cursor.execute("UPDATE web_owo_balances SET balance=%s,updated_at=NOW() WHERE user_id=%s",
+                                   (after, user_id))
     except Exception:
         app.logger.exception("Could not complete Plinko play")
         return jsonify({"error": "database_error", "message": "スコアの精算に失敗したよ。残高を更新して確認してね。"}), 503
@@ -10842,9 +10836,8 @@ def web_plinko_play():
         payout=payout,
     )
     return jsonify({"ok": True, "stake": stake, "payout": payout, "vip_cashback": vip_cashback, "is_vip": is_vip,
-                    "multiplier": float(multiplier), "pocket": pocket,
+                    "multiplier": float(multiplier), "pocket": pocket, "frames": frames,
                     "net_change": net_change, "balance": after})
-
 
 @app.route("/roulette")
 def web_roulette_page():

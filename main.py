@@ -10788,6 +10788,8 @@ def _plinko_multipliers(rows=16, risk="medium"):
     rows = max(8, min(24, int(rows)))
     if rows == 8 and risk in ("medium", "med"):
         return [3.8, 2.4, 1.4, 0.75, 0.45, 0.75, 1.4, 2.4, 3.8]
+    if rows == 8 and risk == "high":
+        return [5.2, 2.6, 1.5, 0.7, 0.25, 0.7, 1.5, 2.6, 5.2]
     base = curves.get(risk, curves["medium"])
     count = rows + 1
     values = []

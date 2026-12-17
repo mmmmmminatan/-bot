@@ -10772,11 +10772,17 @@ def _simulate_plinko_2d(rows=16):
     return frames, pocket
 
 
-def _plinko_multipliers(rows=16):
-    """Interpolate the existing symmetric multiplier curve for rows + 1 pockets."""
-    # Keep server payouts identical to the multiplier labels rendered in plinko.html.
-    base = [16, 9, 2, 1.4, 1.4, 1.2, 1.1, 1, 0.5, 1, 1.1, 1.2, 1.4, 1.4, 2, 9, 16]
-    count = max(8, min(24, int(rows))) + 1
+def _plinko_multipliers(rows=16, risk="medium"):
+    """Return a symmetric multiplier curve for the selected risk and row count."""
+    curves = {
+        "low":    [3.0, 2.2, 1.8, 1.5, 1.3, 1.15, 1.05, 0.95, 0.85, 0.95, 1.05, 1.15, 1.3, 1.5, 1.8, 2.2, 3.0],
+        "medium": [16, 9, 4, 2, 1.5, 1.2, 1, 0.75, 0.5, 0.75, 1, 1.2, 1.5, 2, 4, 9, 16],
+        "high":   [100, 40, 15, 6, 3, 1.5, 0.8, 0.4, 0.2, 0.4, 0.8, 1.5, 3, 6, 15, 40, 100],
+    }
+    risk = str(risk).lower()
+    base = curves.get(risk, curves["medium"])
+    rows = max(8, min(24, int(rows)))
+    count = rows + 1
     values = []
     for index in range(count):
         position = index * 16 / (count - 1)
@@ -10785,6 +10791,7 @@ def _plinko_multipliers(rows=16):
         fraction = position - low
         values.append(round(base[low] * (1 - fraction) + base[high] * fraction, 2))
     return values
+
 
 @app.route("/api/plinko/play", methods=["POST"])
 def web_plinko_play():
@@ -10799,14 +10806,16 @@ def web_plinko_play():
     payload = request.get_json(silent=True) or {}
     try:
         stake = int(payload.get("stake", 0))
+        rows = int(payload.get("rows", 16))
     except (TypeError, ValueError, OverflowError):
         return jsonify({"error": "invalid_input", "message": "入力内容が不正だよ。"}), 400
-    if stake < 1 or stake > 1000000:
-        return jsonify({"error": "invalid_result", "message": "BETが不正だよ。"}), 400
+    risk = str(payload.get("risk", "medium")).lower()
+    if stake < 1 or stake > 1000000 or rows not in (8, 12, 16, 20, 24) or risk not in ("low", "medium", "high"):
+        return jsonify({"error": "invalid_result", "message": "BET・段数・リスク設定が不正だよ。"}), 400
 
-    # The same physical simulation supplies both the animation path and the payout pocket.
-    frames, pocket = _simulate_plinko_2d(16)
-    multiplier = _plinko_multipliers(16)[pocket]
+    # Risk changes the displayed multiplier curve, not the physical ball path.
+    frames, pocket = _simulate_plinko_2d(rows)
+    multiplier = _plinko_multipliers(rows, risk)[pocket]
     payout = int(stake * multiplier)
     user_id = str(user["id"])
     payout, vip_cashback, is_vip = web_vip_adjust_settlement(user_id, stake, payout)
@@ -10851,7 +10860,7 @@ def web_plinko_play():
         payout=payout,
     )
     return jsonify({"ok": True, "stake": stake, "payout": payout, "vip_cashback": vip_cashback, "is_vip": is_vip,
-                    "multiplier": float(multiplier), "pocket": pocket, "frames": frames,
+                    "multiplier": float(multiplier), "pocket": pocket, "frames": frames, "rows": rows, "risk": risk,
                     "net_change": net_change, "balance": after})
 
 @app.route("/roulette")

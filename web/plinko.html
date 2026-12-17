@@ -215,7 +215,9 @@ async function refreshBalance(){
   if(displayedBalance===null||!Number.isFinite(displayedBalance)){$("result").innerHTML='<div class="hint">'+L[language].loading+'</div>';return}
   if(displayedBalance<stake){$("result").innerHTML='<div class="hint">'+L[language].insufficient+'</div>';return}
 
+  if(pending>0)return;
   pending++;
+  $("drop").disabled=true;
   displayedBalance-=stake;
   $("balance").textContent="OWO "+displayedBalance.toLocaleString(language==="ja"?"ja-JP":"en-US");
   const visual=spawnBall();
@@ -251,23 +253,16 @@ async function refreshBalance(){
    $("result").innerHTML='<div class="hint">'+String(e.message).replace(/[<>&"]/g,c=>({"<":"&lt;",">":"&gt;","&":"&amp;",'"':"&quot;"}[c]))+'</div>';
    if(e.message.includes("連携"))setTimeout(()=>location.href="/login",800);
   }finally{
-   pending--;updateQueue();$("drop").textContent=L[language].drop;
+   pending=Math.max(0,pending-1);
+   updateQueue();
+   $("drop").textContent=L[language].drop;
+   $("drop").disabled=pending>0;
    if(pending===0)await refreshBalance();
   }
  }
  $('languageSelect').addEventListener('change',async()=>{const next=$('languageSelect').value;try{const r=await fetch('/api/preferences/language',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':csrfToken},body:JSON.stringify({language:next})});if(!r.ok)throw Error();language=next;applyLanguage();}catch(e){$('languageSelect').value=language}});
  applyLanguage();
- let holdTimer=null;
- function stopHolding(){if(holdTimer!==null){clearInterval(holdTimer);holdTimer=null}}
- $('drop').addEventListener('pointerdown',event=>{
-  if(event.button!==undefined&&event.button!==0)return;
-  event.preventDefault();
-  if(holdTimer!==null)return;
-  launchOne();
-  holdTimer=setInterval(launchOne,180);
- });
- ['pointerup','pointercancel','pointerleave','lostpointercapture'].forEach(name=>$('drop').addEventListener(name,stopHolding));
- $('drop').addEventListener('click',event=>{if(event.detail===0)launchOne()});
+ $('drop').addEventListener('click',()=>launchOne());
   async function sendPresence(){try{await fetch('/api/presence',{method:'POST',credentials:'same-origin'})}catch(e){}}
   sendPresence();setInterval(sendPresence,30000);
 })();

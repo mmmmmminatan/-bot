@@ -225,11 +225,16 @@ async function refreshBalance(){
   $("result").innerHTML='<div class="hint">'+L[language].falling+'</div>';
   try{
    const response=await csrfTokenPromise.then(csrf=>fetch("/api/plinko/play",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json","X-CSRF-Token":csrf},body:JSON.stringify({stake,rows,risk})}));
-   const settled=await response.json();
-   if(!response.ok)throw new Error(settled.message||"払い戻しの保存に失敗したよ。");
+   const prepared=await response.json();
+   if(!response.ok)throw new Error(prepared.message||"ゲームの開始に失敗したよ。");
+   displayedBalance=Number(prepared.balance);
+   $("balance").textContent="OWO "+displayedBalance.toLocaleString(language==="ja"?"ja-JP":"en-US");
+   await animatePhysics(visual,prepared.frames);
+   const settleResponse=await fetch("/api/plinko/settle",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json","X-CSRF-Token":csrfToken},body:JSON.stringify({settlement_id:prepared.settlement_id})});
+   const settled=await settleResponse.json();
+   if(!settleResponse.ok)throw new Error(settled.message||"払い戻しの精算に失敗したよ。");
    displayedBalance=Number(settled.balance);
-   await animatePhysics(visual,settled.frames);
-   // Show the confirmed multiplier and balance on pocket entry without an extra delay.
+   // Credit the payout only after the ball has reached its pocket.
    $("balance").textContent="OWO "+displayedBalance.toLocaleString(language==="ja"?"ja-JP":"en-US");
    const pocket=Number(settled.pocket),multiplier=Number(settled.multiplier),payout=Number(settled.payout);
    visual.ball.remove();visual.shine.remove();activeBalls.delete(visual);completed++;updateQueue();

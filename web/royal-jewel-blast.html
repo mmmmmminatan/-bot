@@ -894,12 +894,12 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
           { duration: laneDropDuration, easing: 'cubic-bezier(.4,0,1,1)', fill: 'forwards' }
         );
         drops.push(animation.finished.catch(() => {}).then(() => {
-          // fill:forwards のアニメーション効果を解除してから表示位置を確定する。
-          // 解除しないと古い transform が残り、下段へ配置した宝石まで画面外に隠れる。
+          // アニメーション最終位置にいる間に出目を確定し、その後で位置を戻す。
+          // 先に cancel すると旧出目が一瞬見えて点滅するため、DOM更新と位置リセットの順序を固定する。
+          finishLane(col, slots);
           animation.cancel();
           strip.style.transition = 'none';
           strip.style.transform = 'translate3d(0,0,0)';
-          finishLane(col, slots);
         }));
         if (col < 5) await wait(150);
       }

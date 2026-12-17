@@ -10713,9 +10713,10 @@ def _simulate_plinko_2d(rows=16):
     pocket = None
     pocket_left = pocket_right = None
 
-    # Simulate every peg collision. If numerical jitter traps the ball,
-    # switch to continuous free fall from its current position, never teleport.
-    for tick in range(240 * 8):
+    # Continue the actual physics until the ball clears the final peg row.
+    # There is no elapsed-time or frame-count cutoff.
+    tick = 0
+    while y < slot_y + radius + peg_radius:
         vy += gravity * dt
         x += vx * dt
         y += vy * dt
@@ -10749,8 +10750,7 @@ def _simulate_plinko_2d(rows=16):
         if tick % 2 == 0:
             frames.append([round(x, 2), round(y, 2)])
         # Keep peg collisions active through the lowest peg row.
-        if y >= slot_y + radius + peg_radius:
-            break
+        tick += 1
 
     left_edge = center - (rows + 1) * spacing / 2
     pocket = max(0, min(rows, int(math.floor((x - left_edge) / spacing))))
@@ -10759,7 +10759,8 @@ def _simulate_plinko_2d(rows=16):
 
     # Continue the same trajectory down inside the selected pocket until the
     # whole ball clears the 43px pocket body. Side walls prevent crossing bins.
-    for _ in range(240 * 3):
+    pocket_tick = 0
+    while y < slot_y + 43 + radius + 2:
         vy += gravity * dt
         x += vx * dt
         y += vy * dt
@@ -10769,8 +10770,7 @@ def _simulate_plinko_2d(rows=16):
             x, vx = pocket_right, -abs(vx) * 0.22
         if _ % 2 == 0:
             frames.append([round(x, 2), round(y, 2)])
-        if y >= slot_y + 43 + radius + 2:
-            break
+        pocket_tick += 1
 
     if not frames or frames[-1] != [round(x, 2), round(y, 2)]:
         frames.append([round(x, 2), round(y, 2)])

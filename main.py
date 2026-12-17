@@ -10768,7 +10768,7 @@ def _simulate_plinko_2d(rows=16):
             x, vx = pocket_left, abs(vx) * 0.22
         elif x > pocket_right:
             x, vx = pocket_right, -abs(vx) * 0.22
-        if _ % 2 == 0:
+        if pocket_tick % 2 == 0:
             frames.append([round(x, 2), round(y, 2)])
         pocket_tick += 1
 

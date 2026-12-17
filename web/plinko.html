@@ -143,36 +143,54 @@ button:disabled{opacity:.55;cursor:wait}
   move(startX,startY);
   return {ball,shine,move,startX,startY};
  }
- function animateIntro(visual,duration=110){
-  return new Promise(resolve=>{
-   const x=visual.startX,y=visual.startY,started=performance.now();
-   function frame(now){
-    const t=Math.min(1,(now-started)/duration);
-    visual.move(x,y+18*t*t);
-    if(t<1){requestAnimationFrame(frame);return}
-    visual.startY=y+18;resolve();
+ function startPreviewPhysics(visual){
+  let x=visual.startX,y=visual.startY,vx=(Math.random()-.5)*34,vy=0,last=performance.now(),active=true;
+  const radius=14;
+  function tick(now){
+   if(!active)return;
+   const dt=Math.min(.032,(now-last)/1000);last=now;
+   const steps=Math.max(1,Math.ceil(dt/(1/240))),step=dt/steps;
+   for(let n=0;n<steps;n++){
+    vy+=1550*step;x+=vx*step;y+=vy*step;
+    for(const peg of pegBodies){
+     const dx=x-peg.x,dy=y-peg.y,dist=Math.hypot(dx,dy),min=radius+peg.r;
+     if(dist>0&&dist<min){
+      const nx=dx/dist,ny=dy/dist,overlap=min-dist;
+      x+=nx*overlap;y+=ny*overlap;
+      const vn=vx*nx+vy*ny;
+      if(vn<0){vx-=(1.28*vn)*nx;vy-=(1.28*vn)*ny;vx*=.985}
+     }
+    }
    }
-   requestAnimationFrame(frame);
-  });
+   visual.move(x,y);
+   visual.previewPosition={x,y};
+   visual.previewVelocity={x:vx,y:vy};
+   requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+  return {stop(){active=false;return {x,y,vx,vy}}};
  }
- function animatePhysics(visual,frames){
+ function animatePhysics(visual,frames,start){
   return new Promise(resolve=>{
    if(!Array.isArray(frames)||frames.length<2){resolve(false);return}
-   const points=frames;
-   const first=points[0];
-   const fromX=visual.startX,fromY=visual.startY;
-   const bridgeStart=performance.now(),bridgeDuration=130;
+   // Join the authoritative path at the nearest point to the live preview position.
+   let join=0,best=Infinity;
+   for(let i=0;i<frames.length;i++){
+    const dx=frames[i][0]-start.x,dy=frames[i][1]-start.y;
+    const score=dx*dx+dy*dy*.7;
+    if(score<best){best=score;join=i}
+   }
+   const target=frames[join],fromX=start.x,fromY=start.y,bridgeStart=performance.now(),bridgeDuration=100;
    function bridge(now){
-    const t=Math.min(1,(now-bridgeStart)/bridgeDuration);
-    const eased=t*t*(3-2*t);
-    visual.move(fromX+(first[0]-fromX)*eased,fromY+(first[1]-fromY)*eased);
+    const t=Math.min(1,(now-bridgeStart)/bridgeDuration),eased=t*t*(3-2*t);
+    visual.move(fromX+(target[0]-fromX)*eased,fromY+(target[1]-fromY)*eased);
     if(t<1){requestAnimationFrame(bridge);return}
-    const duration=(points.length-1)*(1000/240);
+    const points=frames.slice(join);
+    const duration=Math.max(180,(points.length-1)*(1000/240));
     const pathStart=performance.now();
     function frame(time){
      const progress=Math.min(1,(time-pathStart)/duration);
-     const index=progress*(points.length-1);
-     const low=Math.floor(index),high=Math.min(points.length-1,low+1),part=index-low;
+     const index=progress*(points.length-1),low=Math.floor(index),high=Math.min(points.length-1,low+1),part=index-low;
      const a=points[low],b=points[high];
      visual.move(a[0]+(b[0]-a[0])*part,a[1]+(b[1]-a[1])*part);
      if(progress<1){requestAnimationFrame(frame);return}
@@ -209,16 +227,17 @@ button:disabled{opacity:.55;cursor:wait}
   $("drop").textContent=L[language].dropping;
   $("result").innerHTML='<div class="hint">'+L[language].falling+'</div>';
   try{
-   // Start the ball moving immediately while the server calculates and settles.
+   // Run live gravity and peg collisions immediately; do not wait for the API response.
+   const preview=startPreviewPhysics(visual);
    const requestPromise=csrfTokenPromise.then(csrf=>fetch("/api/plinko/play",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json","X-CSRF-Token":csrf},body:JSON.stringify({stake})}));
-   await animateIntro(visual,110);
    const response=await requestPromise;
    const settled=await response.json();
+   const previewPosition=preview.stop();
    if(!response.ok)throw new Error(settled.message||"払い戻しの保存に失敗したよ。");
    // The score is already settled; show the confirmed balance while the physical path plays.
    displayedBalance=Number(settled.balance);
    $("balance").textContent="OWO "+displayedBalance.toLocaleString(language==="ja"?"ja-JP":"en-US");
-   await animatePhysics(visual,settled.frames);
+   await animatePhysics(visual,settled.frames,previewPosition);
    // Hold the ball visibly inside its pocket before clearing the animation.
    await new Promise(resolve=>setTimeout(resolve,320));
    visual.ball.remove();visual.shine.remove();activeBalls.delete(visual);completed++;updateQueue();

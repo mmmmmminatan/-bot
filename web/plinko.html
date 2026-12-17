@@ -226,9 +226,10 @@ button:disabled{opacity:.55;cursor:wait}
   updateQueue();
   $("drop").textContent=L[language].dropping;
   $("result").innerHTML='<div class="hint">'+L[language].falling+'</div>';
+  let preview=null;
   try{
    // Run live gravity and peg collisions immediately; do not wait for the API response.
-   const preview=startPreviewPhysics(visual);
+   preview=startPreviewPhysics(visual);
    const requestPromise=csrfTokenPromise.then(csrf=>fetch("/api/plinko/play",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json","X-CSRF-Token":csrf},body:JSON.stringify({stake})}));
    const response=await requestPromise;
    const settled=await response.json();
@@ -250,6 +251,7 @@ button:disabled{opacity:.55;cursor:wait}
    $("history").prepend(chip);while($("history").children.length>12)$("history").lastElementChild.remove();
    $("result").innerHTML='<div class="mult">'+multiplier+'x</div><div>'+L[language].stake+stake.toLocaleString(language==="ja"?"ja-JP":"en-US")+L[language].payout+payout.toLocaleString(language==="ja"?"ja-JP":"en-US")+'</div><div class="hint">'+L[language].completed+completed+L[language].net+sign+Number(netChange).toLocaleString(language==="ja"?"ja-JP":"en-US")+'</div>';
   }catch(e){
+   if(preview)preview.stop();
    visual.ball.remove();visual.shine.remove();activeBalls.delete(visual);updateQueue();
    await refreshBalance();
    $("result").innerHTML='<div class="hint">'+String(e.message).replace(/[<>&"]/g,c=>({"<":"&lt;",">":"&gt;","&":"&amp;",'"':"&quot;"}[c]))+'</div>';

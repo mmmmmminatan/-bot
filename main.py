@@ -10752,8 +10752,18 @@ def _simulate_plinko_2d(rows=16):
     # Never steer the ball toward a separately selected pocket after the physics simulation.
     left_edge = center - (rows + 1) * spacing / 2
     pocket = max(0, min(rows, int(math.floor((x - left_edge) / spacing))))
-    # Continue straight down from the actual landing x-coordinate.
-    frames.append([round(x, 2), 747.0])
+    # Keep the ball visible through the pocket mouth. The pocket index is
+    # still determined exclusively by the simulated landing x-coordinate.
+    pocket_center = center - rows * spacing / 2 + pocket * spacing
+    start_x, start_y = x, y
+    pocket_y = slot_y + 22.0
+    for step in range(1, 19):
+        t = step / 18.0
+        eased = t * t * (3.0 - 2.0 * t)
+        frames.append([
+            round(start_x + (pocket_center - start_x) * eased, 2),
+            round(start_y + (pocket_y - start_y) * t, 2),
+        ])
     return frames, pocket
 
 

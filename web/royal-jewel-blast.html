@@ -873,7 +873,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
       const [col, row] = key.split(',').map(Number);
       finalGrid[col][row] = null;
     }
-    // 6レーンを左から右へ100ms間隔で動かす。旧絵柄を残したまま新しい宝石を上から連続して流し、空白フレームを作らない。
+    // 6レーンを左から右へ150ms間隔で動かす。旧絵柄を残したまま新しい宝石を上から連続して流し、空白フレームを作らない。
     const laneDropDuration = 500;
     const drops = [];
     for (let col = 0; col < 6; col++) {
@@ -906,7 +906,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
         }
         playReelStopSound();
       }));
-      if (col < 5) await wait(100);
+      if (col < 5) await wait(150);
     }
     await Promise.all(drops);
 

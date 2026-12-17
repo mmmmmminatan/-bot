@@ -1617,10 +1617,11 @@ def api_me():
     if not DATABASE_URL:
         return jsonify({"authenticated": True, "user": user, "error": "database_unavailable"}), 503
     try:
-        balance = read_balance(user["id"])
+        # PLINKO uses OWO only. Do not query the legacy non-OWO balance store here:
+        # an unrelated wallet/database failure must not block OWO login or play.
         owo_balance = read_owo_balance(user["id"])
         csrf_token = session.setdefault("csrf_token", secrets.token_urlsafe(32))
-        return jsonify({"authenticated": True, "user": user, "balance": balance,
+        return jsonify({"authenticated": True, "user": user,
                         "owo_balance": owo_balance, "is_owner": is_owner(),
                         "csrf_token": csrf_token})
     except Exception:

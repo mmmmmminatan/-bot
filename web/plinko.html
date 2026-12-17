@@ -142,7 +142,7 @@ function layout(){
  // Use one pitch for both axes so the peg grid is evenly spaced.
  const sy=sx,pr=Math.max(2.4,Math.min(5.2,sx*.16));
  const contentH=(n-1)*sy+pr+gap+slotH+bottom;
- const top=Math.max(8,(H-contentH)/2);
+ const top=matchMedia('(max-width:600px)').matches?32:Math.max(8,(H-contentH)/2);
  pegs=[];
  for(let r=0;r<n;r++){const count=r+3,start=(W-(count-1)*sx)/2,row=[];for(let c=0;c<count;c++)row.push({x:start+c*sx,y:top+r*sy,r:pr,glow:0});pegs.push(row)}
  const last=pegs[n-1],slotY=last[0].y+pr+gap,slotGap=n>=14?2:3,mults=makeMultipliers(n,state.risk);window.lastMultipliers=mults;

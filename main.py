@@ -10695,9 +10695,9 @@ def _simulate_plinko_2d(rows=16):
     center, top, slot_y = 540.0, 41.0, 726.0
     spacing = min(44.0, 760.0 / (rows + 1))
     row_gap = (slot_y - top) / (rows - 1)
-    x = center + rng.choice((-1.0, 1.0)) * rng.uniform(18.0, 21.0)
+    x = center
     y = 12.0
-    vx, vy = rng.uniform(-8.0, 8.0), 0.0
+    vx, vy = rng.uniform(-4.0, 4.0), 0.0
     radius, peg_radius = 14.0, min(5.5, spacing * 0.125)
     gravity, restitution = 1550.0, 0.28
     dt, sample_every = 1.0 / 480.0, 2
@@ -10708,7 +10708,7 @@ def _simulate_plinko_2d(rows=16):
         for j in range(visible + 1):
             pegs.append((center - visible * spacing / 2 + j * spacing, py))
 
-    frames = []
+    frames = [[round(x, 2), round(y, 2)]]
     left_bound = center - (rows + 1) * spacing / 2 - 24.0
     right_bound = center + (rows + 1) * spacing / 2 + 24.0
     pocket = None

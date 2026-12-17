@@ -1308,6 +1308,35 @@ def api_excavation_reset():
         return jsonify({"error":"reset_failed"}), 503
 
 
+def plinko_multiplier_row(rows, risk):
+    configs = {
+        "low":  {"base": 0.52, "spread8": 8.5, "spread16": 42.0, "curve": 2.3},
+        "med":  {"base": 0.26, "spread8": 22.0, "spread16": 260.0, "curve": 3.4},
+        "high": {"base": 0.12, "spread8": 55.0, "spread16": 1200.0, "curve": 4.5},
+    }
+    cfg = configs[risk]
+    probs = [math.comb(rows, k) / (2 ** rows) for k in range(rows + 1)]
+    progress = (rows - 8) / 8
+    spread = cfg["spread8"] * ((cfg["spread16"] / cfg["spread8"]) ** progress)
+    half_span = rows / 2
+    raw = []
+    for k in range(rows + 1):
+        edge_ratio = abs(k - half_span) / half_span
+        raw.append(cfg["base"] + spread * (edge_ratio ** cfg["curve"]))
+    scale = 0.95 / sum(p * w for p, w in zip(probs, raw))
+    values = []
+    for weight in raw:
+        value = max(0.05, weight * scale)
+        digits = 1 if value >= 100 else 2
+        values.append(math.floor(value * (10 ** digits) + 0.5) / (10 ** digits))
+    center = rows // 2
+    other_ev = sum(probs[k] * values[k] for k in range(rows + 1) if k != center)
+    exact_center = (0.95 - other_ev) / probs[center]
+    if exact_center >= 0.02:
+        values[center] = math.floor(exact_center * 10000 + 0.5) / 10000
+    return values
+
+
 @app.post("/api/plinko/play")
 def api_plinko_play():
     user = session.get("user")
@@ -1321,22 +1350,23 @@ def api_plinko_play():
 
     data = request.get_json(silent=True) or {}
     try:
-        bet = int(data.get("stake"))
-        pocket = int(data.get("pocket"))
+        bet = int(data.get("bet", data.get("stake")))
+        rows = int(data.get("rows", 12))
+        risk = str(data.get("risk", "med")).lower()
     except (TypeError, ValueError):
-        return jsonify({"error": "invalid_request", "message": "BETまたはポケットが不正です。"}), 400
-    if bet < 1 or bet > 1000000 or pocket < 0 or pocket > 16:
-        return jsonify({"error": "invalid_request", "message": "BETまたはポケットが範囲外です。"}), 400
+        return jsonify({"error": "invalid_request", "message": "BETまたは設定が不正です。"}), 400
+    if bet < 1 or bet > 1000000 or rows < 8 or rows > 16 or risk not in ("low", "med", "high"):
+        return jsonify({"error": "invalid_request", "message": "BET・段数・RISKの範囲が不正です。"}), 400
 
-    # Keep this table identical to the multipliers rendered by plinko.html.
-    multipliers = [16.8626, 9.4852, 4.2157, 2.1078, 1.5809, 1.2647, 1.0539,
-                   0.7904, 0.5270, 0.7904, 1.0539, 1.2647, 1.5809, 2.1078,
-                   4.2157, 9.4852, 16.8626]
-    multiplier = multipliers[pocket]
-    payout = int(bet * multiplier + 0.5)
     user_id = str(user.get("id") or "")
     if not user_id:
         return jsonify({"error": "login_required"}), 401
+
+    # The server determines every bounce. The browser receives only the path to animate.
+    steps = [1 if secrets.randbelow(2) else 0 for _ in range(rows)]
+    pocket = sum(steps)
+    multiplier = plinko_multiplier_row(rows, risk)[pocket]
+    payout = int(math.floor(bet * multiplier + 0.5))
 
     try:
         with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
@@ -1354,11 +1384,11 @@ def api_plinko_play():
                 if current < bet:
                     connection.rollback()
                     return jsonify({"error": "insufficient_balance",
-                                    "message": "残高が足りません。"}), 400
+                                    "message": "OWO残高が足りません。"}), 400
 
                 new_balance = current - bet + payout
                 cursor.execute(
-                    "UPDATE web_owo_balances SET balance=%s WHERE user_id=%s",
+                    "UPDATE web_owo_balances SET balance=%s, updated_at=NOW() WHERE user_id=%s",
                     (new_balance, user_id),
                 )
                 cursor.execute("""
@@ -1367,7 +1397,7 @@ def api_plinko_play():
                         user_id TEXT NOT NULL,
                         bet BIGINT NOT NULL,
                         pocket INTEGER NOT NULL,
-                        multiplier NUMERIC(8,2) NOT NULL,
+                        multiplier NUMERIC(12,4) NOT NULL,
                         payout BIGINT NOT NULL,
                         created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
                     )
@@ -1381,13 +1411,17 @@ def api_plinko_play():
                     cursor, user, "PLINKO", "OWO", bet, payout, payout - bet
                 )
             connection.commit()
-        return jsonify({"ok": True, "bet": bet, "pocket": pocket,
-                        "multiplier": multiplier, "payout": payout,
-                        "net": payout - bet, "balance": new_balance})
+        if payout > bet:
+            send_web_game_win_log(user, "PLINKO", bet, payout, "OWO")
+        return jsonify({
+            "ok": True, "bet": bet, "rows": rows, "risk": risk,
+            "steps": steps, "pocket": pocket, "multiplier": multiplier,
+            "payout": payout, "net": payout - bet, "balance": new_balance,
+        })
     except Exception:
         app.logger.exception("Plinko play failed")
         return jsonify({"error": "play_failed",
-                        "message": "プリンコの結果保存に失敗しました。残高を再確認してください。"}), 503
+                        "message": "プリンコの精算に失敗しました。残高を再確認してください。"}), 503
 
 
 @app.get('/api/win-feed/stream')

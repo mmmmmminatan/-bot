@@ -173,6 +173,7 @@ function winSound(mult){const a=audioCtx();if(!a)return;try{[523,659,784].forEac
 function colorAt(i,total){const d=Math.abs(i-(total-1)/2)/Math.max(1,(total-1)/2);return 'hsl('+Math.round(Math.pow(d,.85)*135)+',90%,52%)'}
 function makeMultipliers(rows,risk){
  if(rows===8&&risk==='med')return [3.8,2.4,1.4,.75,.45,.75,1.4,2.4,3.8];
+ if(rows===8&&risk==='high')return [5.2,2.6,1.5,.7,.25,.7,1.5,2.6,5.2];
  const c=configs[risk],comb=[1];
  for(let k=1;k<=rows;k++)comb[k]=comb[k-1]*(rows-k+1)/k;
  const probs=comb.map(v=>v/(2**rows)),progress=(rows-8)/8;

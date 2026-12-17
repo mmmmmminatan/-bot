@@ -36,7 +36,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(
 .stepper-btn:disabled{opacity:.3}#rows-range{appearance:none;width:100%;height:4px;border-radius:999px;background:#94a3b852;outline:0}
 #rows-range::-webkit-slider-thumb{appearance:none;width:16px;height:16px;border-radius:50%;background:linear-gradient(135deg,var(--cyan),var(--blue));border:2px solid var(--bg);box-shadow:0 0 10px rgba(34,211,238,.75)}
 .primary-actions{display:grid;grid-template-columns:1fr 94px;gap:8px}
-#drop-button,#auto-button{height:45px;border-radius:12px;font-weight:900;cursor:pointer}
+#drop-button,#auto-button{height:45px;border-radius:12px;font-weight:900;cursor:pointer;touch-action:manipulation}
 #drop-button{border:0;background:linear-gradient(135deg,#06b6d4,#3b82f6 55%,#6366f1);color:#fff;font-size:15px;letter-spacing:1.8px;box-shadow:0 4px 18px rgba(59,130,246,.4),inset 0 1px 0 #ffffff59}
 #drop-button:disabled{opacity:.55;cursor:wait}
 #auto-button{border:1px solid var(--line);background:var(--raised);color:var(--text);font-size:12px;letter-spacing:1px}
@@ -115,6 +115,8 @@ html,body{width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(
 (()=>{'use strict';
 const $=id=>document.getElementById(id);
 const canvas=$('plinko-canvas'),stage=$('board-stage'),ctx=canvas.getContext('2d');
+// Prevent iOS Safari double-tap zoom on the DROP control only.
+$('drop-button').addEventListener('dblclick',e=>e.preventDefault());
 const state={balance:null,bet:100,rows:12,risk:'med',sound:true,auto:false,autoTimer:null,busy:false,csrf:'',history:[]};
 let W=360,H=380,dpr=1,pegs=[],slots=[],balls=[],particles=[],lastTime=0,audio=null,toastTimer=null;
 const configs={low:{base:.52,s8:8.5,s16:42,curve:2.3},med:{base:.26,s8:22,s16:260,curve:3.4},high:{base:.12,s8:55,s16:1200,curve:4.5}};

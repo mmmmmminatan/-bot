@@ -11114,11 +11114,6 @@ def web_coinflip_play():
                 cursor.execute("SELECT last_bet,last_won FROM web_coinflip_limits WHERE user_id=%s AND currency=%s FOR UPDATE",
                                (user_id, currency))
                 limit_row = cursor.fetchone()
-                if limit_row and not bool(limit_row[1]) and bet > int(limit_row[0]):
-                    connection.rollback()
-                    return jsonify({"error": "martingale_blocked",
-                                    "message": f"前回負けているため、次のBETは前回以下にしてね（上限 {int(limit_row[0]):,}）。"}), 409
-
                 if currency == "$":
                     cursor.execute("INSERT INTO bot_json_data (data_key,payload) VALUES (%s,'{}'::jsonb) ON CONFLICT (data_key) DO NOTHING",
                                    (BALANCE_DATA_KEY,))

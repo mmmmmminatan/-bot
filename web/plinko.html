@@ -121,7 +121,7 @@ button:disabled{opacity:.55;cursor:wait}
   });
   values.forEach((m,i)=>{
    const g=document.createElementNS(svgNS,'g');g.setAttribute('class','slot');
-   const x=center-(rows+1)*spacing/2+i*spacing-w/2,y=slotY;
+   const x=center-rows*spacing/2+i*spacing-w/2,y=slotY;
    const rect=document.createElementNS(svgNS,'rect');rect.setAttribute('x',x);rect.setAttribute('y',y);rect.setAttribute('width',w);rect.setAttribute('height',43);rect.setAttribute('rx',5);
    rect.setAttribute('fill',(i===0||i===count-1)?'#f00046':(Math.abs(i-(count-1)/2)<=2?'#ffbd22':'#ff6427'));g.appendChild(rect);
    const label=document.createElementNS(svgNS,'text');label.setAttribute('x',x+w/2);label.setAttribute('y',y+27);label.setAttribute('text-anchor','middle');label.setAttribute('font-size',Math.max(9,Math.min(17,w*.43)));label.setAttribute('font-weight','900');label.setAttribute('fill','#101f2a');label.textContent=m+'x';g.appendChild(label);
@@ -195,6 +195,8 @@ button:disabled{opacity:.55;cursor:wait}
    displayedBalance=Number(settled.balance);
    $("balance").textContent="OWO "+displayedBalance.toLocaleString(language==="ja"?"ja-JP":"en-US");
    await animatePhysics(visual,settled.frames);
+   // Hold the ball visibly inside its pocket before clearing the animation.
+   await new Promise(resolve=>setTimeout(resolve,320));
    visual.ball.remove();visual.shine.remove();activeBalls.delete(visual);completed++;updateQueue();
    const pocket=Number(settled.pocket),multiplier=Number(settled.multiplier),payout=Number(settled.payout);
    const netChange=payout-stake;

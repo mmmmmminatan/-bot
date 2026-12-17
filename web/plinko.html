@@ -163,6 +163,12 @@ const canvas=$('plinko-canvas'),stage=$('board-stage'),ctx=canvas.getContext('2d
 $('drop-button').addEventListener('dblclick',e=>e.preventDefault());
 const controlDeck=$('drop-button').closest('.control-deck');controlDeck.addEventListener('dblclick',e=>e.preventDefault());
 const state={balance:null,startBalance:null,chartValues:[],bet:100,rows:12,risk:'med',sound:true,auto:false,autoTimer:null,busy:false,csrf:'',history:[]};
+const BET_STORAGE_KEY='mbot_plinko_bet_v1';
+function normalizeBet(value){return Math.max(1,Math.min(1000000,Math.floor(Number(value)||1)))}
+function saveBet(){try{localStorage.setItem(BET_STORAGE_KEY,String(normalizeBet($('bet-amount').value)))}catch(e){}}
+function setBetInput(value){$('bet-amount').value=normalizeBet(value);saveBet()}
+try{const savedBet=localStorage.getItem(BET_STORAGE_KEY);if(savedBet!==null)$('bet-amount').value=normalizeBet(savedBet)}catch(e){}
+
 let W=360,H=380,dpr=1,pegs=[],slots=[],balls=[],particles=[],lastTime=0,audio=null,toastTimer=null;
 const configs={low:{base:.52,s8:8.5,s16:42,curve:2.3},med:{base:.26,s8:22,s16:260,curve:3.4},high:{base:.12,s8:55,s16:1200,curve:4.5}};
 function money(n){return Math.floor(n).toLocaleString('ja-JP')}
@@ -264,11 +270,12 @@ function render(){
 function loop(t){if(!lastTime)lastTime=t;const dt=Math.min(.05,Math.max(.001,(t-lastTime)/1000));lastTime=t;step(dt);render();requestAnimationFrame(loop)}
 $('drop-button').addEventListener('click',dropBall);$('auto-button').addEventListener('click',toggleAuto);
 $('sound-toggle').addEventListener('click',()=>{state.sound=!state.sound;$('sound-toggle').textContent=state.sound?'🔊':'🔇';$('sound-toggle').classList.toggle('muted',!state.sound);if(state.sound)audioCtx()});
-$('bet-dec').addEventListener('click',()=>{$('bet-amount').value=Math.max(1,(Number($('bet-amount').value)||1)-10)});
-$('bet-inc').addEventListener('click',()=>{$('bet-amount').value=Math.min(1000000,(Number($('bet-amount').value)||1)+10)});
-$('bet-half').addEventListener('click',()=>{$('bet-amount').value=Math.max(1,Math.floor((Number($('bet-amount').value)||1)/2))});
-$('bet-double').addEventListener('click',()=>{$('bet-amount').value=Math.min(1000000,(Number($('bet-amount').value)||1)*2)});
-$('bet-amount').addEventListener('change',()=>{$('bet-amount').value=Math.max(1,Math.min(1000000,Math.floor(Number($('bet-amount').value)||1)))});
+$('bet-dec').addEventListener('click',()=>setBetInput(Number($('bet-amount').value)-10));
+$('bet-inc').addEventListener('click',()=>setBetInput(Number($('bet-amount').value)+10));
+$('bet-half').addEventListener('click',()=>setBetInput(Math.floor(Number($('bet-amount').value)/2)));
+$('bet-double').addEventListener('click',()=>setBetInput(Number($('bet-amount').value)*2));
+$('bet-amount').addEventListener('input',saveBet);
+$('bet-amount').addEventListener('change',()=>setBetInput($('bet-amount').value));
 document.querySelectorAll('.risk-option').forEach(b=>b.addEventListener('click',()=>setRisk(b.dataset.risk)));
 $('rows-range').addEventListener('input',e=>setRows(Number(e.target.value)));
 $('rows-dec').addEventListener('click',()=>setRows(state.rows-1));$('rows-inc').addEventListener('click',()=>setRows(state.rows+1));

@@ -901,7 +901,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
           strip.style.transform = 'translate3d(0,0,0)';
           finishLane(col, slots);
         }));
-        if (col < 5) await wait(100);
+        if (col < 5) await wait(150);
       }
       await Promise.all(drops);
     }

@@ -1353,6 +1353,8 @@ def api_plinko_play():
         bet = int(data.get("bet", data.get("stake")))
         rows = int(data.get("rows", 12))
         risk = str(data.get("risk", "med")).lower()
+        if risk == "medium":
+            risk = "med"
     except (TypeError, ValueError):
         return jsonify({"error": "invalid_request", "message": "BETまたは設定が不正です。"}), 400
     if bet < 1 or bet > 1000000 or rows < 8 or rows > 16 or risk not in ("low", "med", "high"):

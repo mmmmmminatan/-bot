@@ -143,22 +143,44 @@ button:disabled{opacity:.55;cursor:wait}
   move(startX,startY);
   return {ball,shine,move,startX,startY};
  }
- function animatePhysics(visual,frames){
+ function animateIntro(visual,duration=110){
   return new Promise(resolve=>{
-   if(!Array.isArray(frames)||frames.length<2){resolve(0);return}
-   const points=frames;
-   const started=performance.now();
-   const duration=(points.length-1)*(1000/240);
+   const x=visual.startX,y=visual.startY,started=performance.now();
    function frame(now){
-    const progress=Math.min(1,(now-started)/duration);
-    const index=progress*(points.length-1);
-    const low=Math.floor(index),high=Math.min(points.length-1,low+1),part=index-low;
-    const a=points[low],b=points[high];
-    visual.move(a[0]+(b[0]-a[0])*part,a[1]+(b[1]-a[1])*part);
-    if(progress<1){requestAnimationFrame(frame);return}
-    const last=points[points.length-1];visual.move(last[0],last[1]);resolve(true);
+    const t=Math.min(1,(now-started)/duration);
+    visual.move(x,y+18*t*t);
+    if(t<1){requestAnimationFrame(frame);return}
+    visual.startY=y+18;resolve();
    }
    requestAnimationFrame(frame);
+  });
+ }
+ function animatePhysics(visual,frames){
+  return new Promise(resolve=>{
+   if(!Array.isArray(frames)||frames.length<2){resolve(false);return}
+   const points=frames;
+   const first=points[0];
+   const fromX=visual.startX,fromY=visual.startY;
+   const bridgeStart=performance.now(),bridgeDuration=130;
+   function bridge(now){
+    const t=Math.min(1,(now-bridgeStart)/bridgeDuration);
+    const eased=t*t*(3-2*t);
+    visual.move(fromX+(first[0]-fromX)*eased,fromY+(first[1]-fromY)*eased);
+    if(t<1){requestAnimationFrame(bridge);return}
+    const duration=(points.length-1)*(1000/240);
+    const pathStart=performance.now();
+    function frame(time){
+     const progress=Math.min(1,(time-pathStart)/duration);
+     const index=progress*(points.length-1);
+     const low=Math.floor(index),high=Math.min(points.length-1,low+1),part=index-low;
+     const a=points[low],b=points[high];
+     visual.move(a[0]+(b[0]-a[0])*part,a[1]+(b[1]-a[1])*part);
+     if(progress<1){requestAnimationFrame(frame);return}
+     const last=points[points.length-1];visual.move(last[0],last[1]);resolve(true);
+    }
+    requestAnimationFrame(frame);
+   }
+   requestAnimationFrame(bridge);
   });
  }
  async function refreshBalance(){
@@ -187,8 +209,10 @@ button:disabled{opacity:.55;cursor:wait}
   $("drop").textContent=L[language].dropping;
   $("result").innerHTML='<div class="hint">'+L[language].falling+'</div>';
   try{
-   const csrf=await csrfTokenPromise;
-   const response=await fetch("/api/plinko/play",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json","X-CSRF-Token":csrf},body:JSON.stringify({stake})});
+   // Start the ball moving immediately while the server calculates and settles.
+   const requestPromise=csrfTokenPromise.then(csrf=>fetch("/api/plinko/play",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json","X-CSRF-Token":csrf},body:JSON.stringify({stake})}));
+   await animateIntro(visual,110);
+   const response=await requestPromise;
    const settled=await response.json();
    if(!response.ok)throw new Error(settled.message||"払い戻しの保存に失敗したよ。");
    // The score is already settled; show the confirmed balance while the physical path plays.

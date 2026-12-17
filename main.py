@@ -10800,34 +10800,45 @@ def _plinko_multipliers(rows=16, risk="medium"):
 
 @app.route("/api/plinko/play", methods=["POST"])
 def web_plinko_play():
-    """Reserve the stake and prepare a result; pay out only after the ball visibly lands."""
+    """OWO-only PLINKO play endpoint; response matches web/plinko.html."""
     user = session.get("user")
-    if not user:
+    if not isinstance(user, dict) or not user.get("id"):
         return jsonify({"error": "login_required", "message": "Discord連携が必要です。"}), 401
+
     csrf = session.get("web_csrf_token")
     supplied_csrf = request.headers.get("X-CSRF-Token", "")
     if not csrf or not supplied_csrf or not secrets.compare_digest(csrf, supplied_csrf):
         return jsonify({"error": "csrf_failed", "message": "ページを再読み込みしてね。"}), 403
+    if not DATABASE_URL:
+        return jsonify({"error": "database_unavailable", "message": "OWOデータベースに接続できません。"}), 503
+
     payload = request.get_json(silent=True) or {}
     try:
-        stake = int(payload.get("stake", 0))
-        rows = int(payload.get("rows", 16))
+        raw_bet = payload.get("bet", payload.get("stake", payload.get("amount", 100)))
+        if isinstance(raw_bet, str):
+            raw_bet = raw_bet.replace(",", "").replace("OWO", "").strip()
+        bet = int(float(raw_bet))
+        rows = int(float(payload.get("rows", 12)))
     except (TypeError, ValueError, OverflowError):
-        return jsonify({"error": "invalid_input", "message": "入力内容が不正だよ。"}), 400
-    risk = str(payload.get("risk", "medium")).lower()
-    if stake < 1 or stake > 1000000 or rows not in (8, 12, 16, 20, 24) or risk not in ("low", "medium", "high"):
-        return jsonify({"error": "invalid_result", "message": "BET・段数・リスク設定が不正だよ。"}), 400
+        return jsonify({"error": "invalid_input", "message": "BETとROWSは数値で指定してください。"}), 400
 
-    frames, pocket = _simulate_plinko_2d(rows)
+    risk = str(payload.get("risk", "med") or "med").strip().lower()
+    risk = {"med": "medium", "mid": "medium", "normal": "medium"}.get(risk, risk)
+    if risk not in ("low", "medium", "high"):
+        risk = "medium"
+    if bet < 1 or bet > 1000000:
+        return jsonify({"error": "invalid_bet", "message": "BETは1〜1,000,000 OWOにしてください。"}), 400
+    if rows < 8 or rows > 16:
+        return jsonify({"error": "invalid_rows", "message": "ROWSは8〜16にしてください。"}), 400
+
+    # The UI expects one left/right decision per row.
+    steps = [secrets.randbelow(2) for _ in range(rows)]
+    pocket = sum(steps)
     multiplier = _plinko_multipliers(rows, risk)[pocket]
-    payout = int(stake * multiplier)
+    payout = int(math.floor(bet * multiplier + 0.5))
     user_id = str(user["id"])
-    payout, vip_cashback, is_vip = web_vip_adjust_settlement(user_id, stake, payout)
-    settlement_id = secrets.token_urlsafe(32)
-    before = after = None
+
     try:
-        if not DATABASE_URL:
-            raise RuntimeError("DATABASE_URL is required")
         with WEB_BALANCE_LOCK:
             with psycopg2.connect(DATABASE_URL, connect_timeout=10) as connection:
                 with connection.cursor() as cursor:
@@ -10838,46 +10849,32 @@ def web_plinko_play():
                             updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
                         )
                     """)
-                    cursor.execute("""
-                        CREATE TABLE IF NOT EXISTS web_plinko_pending (
-                            settlement_id TEXT PRIMARY KEY,
-                            user_id TEXT NOT NULL,
-                            stake BIGINT NOT NULL,
-                            payout BIGINT NOT NULL,
-                            vip_cashback BIGINT NOT NULL DEFAULT 0,
-                            multiplier DOUBLE PRECISION NOT NULL,
-                            pocket INTEGER NOT NULL,
-                            status TEXT NOT NULL DEFAULT 'pending',
-                            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-                            settled_at TIMESTAMPTZ
-                        )
-                    """)
                     cursor.execute(
                         "INSERT INTO web_owo_balances(user_id,balance) VALUES(%s,0) ON CONFLICT(user_id) DO NOTHING",
                         (user_id,),
                     )
-                    cursor.execute("SELECT balance FROM web_owo_balances WHERE user_id=%s FOR UPDATE", (user_id,))
-                    row = cursor.fetchone()
-                    before = int(row[0] or 0)
-                    if before < stake:
+                    cursor.execute(
+                        "SELECT balance FROM web_owo_balances WHERE user_id=%s FOR UPDATE",
+                        (user_id,),
+                    )
+                    before = int((cursor.fetchone() or [0])[0] or 0)
+                    if before < bet:
                         connection.rollback()
-                        return jsonify({"error": "insufficient_score", "balance": before,
-                                        "required": stake, "message": "残高が足りないよ。"}), 400
-                    after = before - stake
-                    cursor.execute("UPDATE web_owo_balances SET balance=%s,updated_at=NOW() WHERE user_id=%s",
-                                   (after, user_id))
-                    cursor.execute("""
-                        INSERT INTO web_plinko_pending
-                        (settlement_id,user_id,stake,payout,vip_cashback,multiplier,pocket)
-                        VALUES(%s,%s,%s,%s,%s,%s,%s)
-                    """, (settlement_id, user_id, stake, payout, vip_cashback, float(multiplier), pocket))
+                        return jsonify({"error": "insufficient_balance", "message": "OWO残高が足りません。", "balance": before}), 400
+                    after = before - bet + payout
+                    cursor.execute(
+                        "UPDATE web_owo_balances SET balance=%s,updated_at=NOW() WHERE user_id=%s",
+                        (after, user_id),
+                    )
                 connection.commit()
+        return jsonify({
+            "ok": True, "bet": bet, "rows": rows, "risk": risk,
+            "steps": steps, "pocket": pocket, "multiplier": multiplier,
+            "payout": payout, "net": payout - bet, "balance": after,
+        })
     except Exception:
-        app.logger.exception("Could not prepare Plinko play")
-        return jsonify({"error": "database_error", "message": "ゲームの開始に失敗したよ。残高を確認してね。"}), 503
-
-    return jsonify({"ok": True, "settlement_id": settlement_id, "stake": stake,
-                    "balance": after, "frames": frames, "rows": rows, "risk": risk})
+        app.logger.exception("OWO PLINKO play failed")
+        return jsonify({"error": "play_failed", "message": "OWOの精算に失敗しました。残高を確認してください。"}), 503
 
 
 @app.route("/api/plinko/settle", methods=["POST"])

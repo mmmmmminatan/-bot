@@ -972,8 +972,8 @@ async function initBlackjackWallet(){
  const data=await response.json();
  if(!data.authenticated||!data.csrf_token)throw new Error('ログイン状態を確認できません');
  blackjackCsrfToken=data.csrf_token;
- blackjackBalance=Number(data.balance);
-  if(!Number.isFinite(blackjackBalance))throw new Error('残高を取得できません');
+ blackjackBalance=Number(data.owo_balance);
+  if(!Number.isFinite(blackjackBalance))throw new Error('OWO残高を取得できません');
  window.parent.postMessage({type:'mbot:balance-updated',balance:blackjackBalance},location.origin);
 }
 async function chargeBlackjackWager(amount){
@@ -981,7 +981,7 @@ async function chargeBlackjackWager(amount){
  if(!blackjackCsrfToken)await initBlackjackWallet();
  wagerRequestBusy=true;
  try{
-  const response=await fetch('/api/blackjack/wager',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':blackjackCsrfToken},body:JSON.stringify({amount})});
+  const response=await fetch('/api/blackjack/wager',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':blackjackCsrfToken},body:JSON.stringify({amount,currency:'OWO'})});
   const data=await response.json();
   if(!response.ok)throw new Error(data.message||'残高が足りません');
   blackjackBalance=Number(data.balance);

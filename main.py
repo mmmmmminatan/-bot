@@ -10748,21 +10748,9 @@ def _simulate_plinko_2d(rows=16):
 
         if tick % 2 == 0:
             frames.append([round(x, 2), round(y, 2)])
-        if y >= slot_y - 8:
+        # Keep peg collisions active through the lowest peg row.
+        if y >= slot_y + radius + peg_radius:
             break
-
-    # Guaranteed continuous fall from the last simulated position to the pocket.
-    # No coordinate jump: gravity continues and the ball remains visible.
-    if y < slot_y - 8:
-        for _ in range(240 * 5):
-            vy += gravity * dt
-            x += vx * dt
-            y += vy * dt
-            if tick % 2 == 0:
-                frames.append([round(x, 2), round(y, 2)])
-            tick += 1
-            if y >= slot_y - 8:
-                break
 
     left_edge = center - (rows + 1) * spacing / 2
     pocket = max(0, min(rows, int(math.floor((x - left_edge) / spacing))))

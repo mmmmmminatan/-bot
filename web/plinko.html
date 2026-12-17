@@ -123,6 +123,10 @@ html,body{width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(
   .chart-head{font-size:9px}.chart-delta{font-size:10px}
   .chart-foot{font-size:8px}
 }
+/* Portrait only: prevent repeated taps in the entire betting/control panel from triggering iOS zoom. */
+@media (max-width:600px) and (orientation:portrait){
+  .control-deck,.control-deck *{touch-action:manipulation}
+}
 /* PLINKO page: pure black shared MR header. */
 #mbot-global-header{background:#000!important;backdrop-filter:none!important;border-bottom-color:#171717!important}
 </style>
@@ -157,6 +161,7 @@ const $=id=>document.getElementById(id);
 const canvas=$('plinko-canvas'),stage=$('board-stage'),ctx=canvas.getContext('2d');
 // Prevent iOS Safari double-tap zoom on the DROP control only.
 $('drop-button').addEventListener('dblclick',e=>e.preventDefault());
+const controlDeck=$('drop-button').closest('.control-deck');controlDeck.addEventListener('dblclick',e=>e.preventDefault());
 const state={balance:null,startBalance:null,chartValues:[],bet:100,rows:12,risk:'med',sound:true,auto:false,autoTimer:null,busy:false,csrf:'',history:[]};
 let W=360,H=380,dpr=1,pegs=[],slots=[],balls=[],particles=[],lastTime=0,audio=null,toastTimer=null;
 const configs={low:{base:.52,s8:8.5,s16:42,curve:2.3},med:{base:.26,s8:22,s16:260,curve:3.4},high:{base:.12,s8:55,s16:1200,curve:4.5}};

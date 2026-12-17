@@ -99,9 +99,9 @@ button:disabled{opacity:.55;cursor:wait}
  const svgNS='http://www.w3.org/2000/svg';
  function renderBoard(){
   rows=16;
-  spacing=Math.min(60,1000/(rows+1));
-  rowGap=spacing*.90+8;
-  top=slotY-(rows-1)*rowGap;
+  spacing=44;
+  rowGap=(slotY-41)/(rows-1);
+  top=41;
   $('pegs').replaceChildren();$('slots').replaceChildren();pegBodies.length=0;
   for(let row=0;row<rows;row++){
    const visible=row+2;
@@ -121,7 +121,7 @@ button:disabled{opacity:.55;cursor:wait}
   });
   values.forEach((m,i)=>{
    const g=document.createElementNS(svgNS,'g');g.setAttribute('class','slot');
-   const x=center-rows*spacing/2+i*spacing-w/2,y=slotY;
+   const x=center-(rows+1)*spacing/2+i*spacing-w/2,y=slotY;
    const rect=document.createElementNS(svgNS,'rect');rect.setAttribute('x',x);rect.setAttribute('y',y);rect.setAttribute('width',w);rect.setAttribute('height',43);rect.setAttribute('rx',5);
    rect.setAttribute('fill',(i===0||i===count-1)?'#f00046':(Math.abs(i-(count-1)/2)<=2?'#ffbd22':'#ff6427'));g.appendChild(rect);
    const label=document.createElementNS(svgNS,'text');label.setAttribute('x',x+w/2);label.setAttribute('y',y+27);label.setAttribute('text-anchor','middle');label.setAttribute('font-size',Math.max(9,Math.min(17,w*.43)));label.setAttribute('font-weight','900');label.setAttribute('fill','#101f2a');label.textContent=m+'x';g.appendChild(label);
@@ -139,83 +139,26 @@ button:disabled{opacity:.55;cursor:wait}
   board.appendChild(ball);board.appendChild(shine);
   function move(x,y){ball.setAttribute('cx',x);ball.setAttribute('cy',y);shine.setAttribute('cx',x-2.2);shine.setAttribute('cy',y-2.4)}
   const startX=center+(Math.random()-.5)*6;
-  const startY=top-65;
+  const startY=12;
   move(startX,startY);
   return {ball,shine,move,startX,startY};
  }
- function animatePhysics(visual){
+ function animatePhysics(visual,frames){
   return new Promise(resolve=>{
-   const move=visual.move;
-   const firstPocketX=center-rows*spacing/2;
-   const duration=125;
-   let rightSteps=0;
-   let x=visual.startX;
-   let y=visual.startY;
-   const points=[];
-   const ballRadius=14;
-   // Each row chooses left/right, then approaches the peg at its upper-side
-   // contact point. Keep the ball center outside the peg's visual radius.
-   for(let row=0;row<rows;row++){
-    const goRight=Math.random()<.5;
-    if(goRight)rightSteps++;
-    const pegIndex=rightSteps;
-    const visible=row+2;
-    const pegX=center-visible*spacing/2+pegIndex*spacing;
-    const pegY=top+row*rowGap;
-    const pegRadius=Math.min(5.5,spacing*.125);
-    const clearance=ballRadius+pegRadius+2;
-    const side=goRight?-1:1;
-    points.push({
-     x:pegX+side*clearance*.72,
-     y:pegY-clearance*.694
-    });
+   if(!Array.isArray(frames)||frames.length<2){resolve(0);return}
+   const points=frames;
+   const started=performance.now();
+   const duration=(points.length-1)*(1000/240);
+   function frame(now){
+    const progress=Math.min(1,(now-started)/duration);
+    const index=progress*(points.length-1);
+    const low=Math.floor(index),high=Math.min(points.length-1,low+1),part=index-low;
+    const a=points[low],b=points[high];
+    visual.move(a[0]+(b[0]-a[0])*part,a[1]+(b[1]-a[1])*part);
+    if(progress<1){requestAnimationFrame(frame);return}
+    const last=points[points.length-1];visual.move(last[0],last[1]);resolve(true);
    }
-   const pocket=Math.max(0,Math.min(rows,rightSteps));
-   const pocketCenter=firstPocketX+pocket*spacing;
-   points.push({x:pocketCenter,y:slotY-5});
-   let segment=0;
-   function animateSegment(){
-    if(segment>=points.length){
-     move(pocketCenter,slotY-5);
-     resolve(pocket);
-     return;
-    }
-    const target=points[segment];
-    const fromX=x,fromY=y;
-    const started=performance.now();
-    function frame(now){
-     const t=Math.min(1,(now-started)/duration);
-     const eased=t*t*(3-2*t);
-     const bounce=Math.sin(Math.PI*t)*(segment===points.length-1?5:9);
-     x=fromX+(target.x-fromX)*eased;
-     y=fromY+(target.y-fromY)*eased-bounce;
-     move(x,y);
-     if(t<1){requestAnimationFrame(frame);return}
-     x=target.x;y=target.y;
-     move(x,y);
-     // Bounce away from the peg after the ball reaches its clear contact point.
-     if(segment<rows){
-      const impactX=x,impactY=y;
-      const bounceSide=(target.x>=center)?1:-1;
-      const recoilStart=performance.now();
-      function recoil(now){
-       const p=Math.min(1,(now-recoilStart)/95);
-       const kick=Math.sin(Math.PI*p);
-       move(impactX+bounceSide*5*kick,impactY-10*kick);
-       if(p<1){requestAnimationFrame(recoil);return}
-       x=impactX;y=impactY;
-       segment++;
-       animateSegment();
-      }
-      requestAnimationFrame(recoil);
-     }else{
-      segment++;
-      animateSegment();
-     }
-    }
-    requestAnimationFrame(frame);
-   }
-   animateSegment();
+   requestAnimationFrame(frame);
   });
  }
  async function refreshBalance(){
@@ -230,61 +173,47 @@ button:disabled{opacity:.55;cursor:wait}
   }catch(_){}
  }
  async function launchOne(){
-  const stake=Number($('stake').value);
-  if(!Number.isSafeInteger(stake)||stake<1||stake>1000000){$('result').innerHTML='<div class="hint">'+L[language].invalid+'</div>';return}
-  if(displayedBalance===null||!Number.isFinite(displayedBalance)){$('result').innerHTML='<div class="hint">'+L[language].loading+'</div>';return}
-  if(displayedBalance<stake){$('result').innerHTML='<div class="hint">'+L[language].insufficient+'</div>';return}
+  const stake=Number($("stake").value);
+  if(!Number.isSafeInteger(stake)||stake<1||stake>1000000){$("result").innerHTML='<div class="hint">'+L[language].invalid+'</div>';return}
+  if(displayedBalance===null||!Number.isFinite(displayedBalance)){$("result").innerHTML='<div class="hint">'+L[language].loading+'</div>';return}
+  if(displayedBalance<stake){$("result").innerHTML='<div class="hint">'+L[language].insufficient+'</div>';return}
 
   pending++;
   displayedBalance-=stake;
-  $('balance').textContent='OWO '+displayedBalance.toLocaleString(language==='ja'?'ja-JP':'en-US');
+  $("balance").textContent="OWO "+displayedBalance.toLocaleString(language==="ja"?"ja-JP":"en-US");
   const visual=spawnBall();
-  
   activeBalls.add(visual);
   updateQueue();
-  $('drop').textContent=L[language].dropping;
-  $('result').innerHTML='<div class="hint">'+L[language].falling+'</div>';
-
-  const animationDone=(async()=>{
-   const pocket=await animatePhysics(visual);
-   // ポケット到達直後にサーバー精算APIを呼び出し、確定した倍率・払戻額・残高を即時反映する。
-   const landedSlot=document.querySelectorAll('#slots .slot')[pocket];
-   const landedMultiplier=Number((landedSlot?.textContent||'0').replace('x',''));
-   const previewPayout=Math.round(stake*landedMultiplier);
-   if(Number.isFinite(previewPayout)&&previewPayout>=0&&displayedBalance!==null){
-    displayedBalance+=previewPayout;
-    $('balance').textContent='OWO '+displayedBalance.toLocaleString(language==='ja'?'ja-JP':'en-US');
-   }
+  $("drop").textContent=L[language].dropping;
+  $("result").innerHTML='<div class="hint">'+L[language].falling+'</div>';
+  try{
    const csrf=await csrfTokenPromise;
-   const response=await fetch('/api/plinko/play',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':csrf},body:JSON.stringify({stake,pocket})});
-   const settled=await response.json(); if(!response.ok)throw new Error(settled.message||'払い戻しの保存に失敗したよ。');
-   const {multiplier,payout}=settled, netChange=payout-stake;
-   visual.ball.remove();visual.shine.remove();activeBalls.delete(visual);completed++;
-   displayedBalance=Number(settled.balance);$('balance').textContent='OWO '+displayedBalance.toLocaleString(language==='ja'?'ja-JP':'en-US');updateQueue();
-   const slot=document.querySelectorAll('#slots .slot')[pocket];if(slot){slot.querySelector('rect').setAttribute('stroke','#fff');slot.querySelector('rect').setAttribute('stroke-width','4');setTimeout(()=>{slot.querySelector('rect').removeAttribute('stroke');slot.querySelector('rect').removeAttribute('stroke-width')},700)}
-   const sign=netChange>=0?'+':'';const chip=document.createElement('span');chip.textContent=multiplier+'x ('+sign+Number(netChange).toLocaleString(language==='ja'?'ja-JP':'en-US')+')';$('history').prepend(chip);while($('history').children.length>12)$('history').lastElementChild.remove();
-   $('result').innerHTML='<div class="mult">'+multiplier+'x</div><div>'+L[language].stake+stake.toLocaleString(language==='ja'?'ja-JP':'en-US')+L[language].payout+payout.toLocaleString(language==='ja'?'ja-JP':'en-US')+'</div><div class="hint">'+L[language].completed+completed+L[language].net+sign+Number(netChange).toLocaleString(language==='ja'?'ja-JP':'en-US')+'</div>';
-  })();
-  try{await animationDone;
+   const response=await fetch("/api/plinko/play",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json","X-CSRF-Token":csrf},body:JSON.stringify({stake})});
+   const settled=await response.json();
+   if(!response.ok)throw new Error(settled.message||"払い戻しの保存に失敗したよ。");
+   // The score is already settled; show the confirmed balance while the physical path plays.
+   displayedBalance=Number(settled.balance);
+   $("balance").textContent="OWO "+displayedBalance.toLocaleString(language==="ja"?"ja-JP":"en-US");
+   await animatePhysics(visual,settled.frames);
+   visual.ball.remove();visual.shine.remove();activeBalls.delete(visual);completed++;updateQueue();
+   const pocket=Number(settled.pocket),multiplier=Number(settled.multiplier),payout=Number(settled.payout);
+   const netChange=payout-stake;
+   const slot=document.querySelectorAll("#slots .slot")[pocket];
+   if(slot){slot.querySelector("rect").setAttribute("stroke","#fff");slot.querySelector("rect").setAttribute("stroke-width","4");setTimeout(()=>{slot.querySelector("rect").removeAttribute("stroke");slot.querySelector("rect").removeAttribute("stroke-width")},700)}
+   const sign=netChange>=0?"+":"";
+   const chip=document.createElement("span");chip.textContent=multiplier+"x ("+sign+Number(netChange).toLocaleString(language==="ja"?"ja-JP":"en-US")+")";
+   $("history").prepend(chip);while($("history").children.length>12)$("history").lastElementChild.remove();
+   $("result").innerHTML='<div class="mult">'+multiplier+'x</div><div>'+L[language].stake+stake.toLocaleString(language==="ja"?"ja-JP":"en-US")+L[language].payout+payout.toLocaleString(language==="ja"?"ja-JP":"en-US")+'</div><div class="hint">'+L[language].completed+completed+L[language].net+sign+Number(netChange).toLocaleString(language==="ja"?"ja-JP":"en-US")+'</div>';
   }catch(e){
-   await animationDone.catch(()=>{});
-   // 受付前に失敗した場合は仮表示をサーバー残高へ戻す。
-   if(activeBalls.has(visual)){
-    await Promise.resolve();
-    visual.ball.remove();visual.shine.remove();
-    activeBalls.delete(visual);
-    updateQueue();
-   }
-   $('result').innerHTML='<div class="hint">'+String(e.message).replace(/[<>&"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]))+'</div>';
-   if(e.message.includes('連携'))setTimeout(()=>location.href='/login',800);
+   visual.ball.remove();visual.shine.remove();activeBalls.delete(visual);updateQueue();
+   await refreshBalance();
+   $("result").innerHTML='<div class="hint">'+String(e.message).replace(/[<>&"]/g,c=>({"<":"&lt;",">":"&gt;","&":"&amp;",'"':"&quot;"}[c]))+'</div>';
+   if(e.message.includes("連携"))setTimeout(()=>location.href="/login",800);
   }finally{
-   pending--;
-   updateQueue();
-   $('drop').textContent=L[language].drop;
+   pending--;updateQueue();$("drop").textContent=L[language].drop;
    if(pending===0)await refreshBalance();
   }
  }
-
  $('languageSelect').addEventListener('change',async()=>{const next=$('languageSelect').value;try{const r=await fetch('/api/preferences/language',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':csrfToken},body:JSON.stringify({language:next})});if(!r.ok)throw Error();language=next;applyLanguage();}catch(e){$('languageSelect').value=language}});
  applyLanguage();
  let holdTimer=null;

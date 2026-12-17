@@ -10800,7 +10800,7 @@ def _plinko_multipliers(rows=16, risk="medium"):
 
 @app.route("/api/plinko/play", methods=["POST"])
 def web_plinko_play():
-    """Simulate one Plinko ball, then atomically settle its server-authoritative result."""
+    """Reserve the stake and prepare a result; pay out only after the ball visibly lands."""
     user = session.get("user")
     if not user:
         return jsonify({"error": "login_required", "message": "Discord連携が必要です。"}), 401
@@ -10818,12 +10818,12 @@ def web_plinko_play():
     if stake < 1 or stake > 1000000 or rows not in (8, 12, 16, 20, 24) or risk not in ("low", "medium", "high"):
         return jsonify({"error": "invalid_result", "message": "BET・段数・リスク設定が不正だよ。"}), 400
 
-    # Risk changes the displayed multiplier curve, not the physical ball path.
     frames, pocket = _simulate_plinko_2d(rows)
     multiplier = _plinko_multipliers(rows, risk)[pocket]
     payout = int(stake * multiplier)
     user_id = str(user["id"])
     payout, vip_cashback, is_vip = web_vip_adjust_settlement(user_id, stake, payout)
+    settlement_id = secrets.token_urlsafe(32)
     before = after = None
     try:
         if not DATABASE_URL:
@@ -10838,6 +10838,20 @@ def web_plinko_play():
                             updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
                         )
                     """)
+                    cursor.execute("""
+                        CREATE TABLE IF NOT EXISTS web_plinko_pending (
+                            settlement_id TEXT PRIMARY KEY,
+                            user_id TEXT NOT NULL,
+                            stake BIGINT NOT NULL,
+                            payout BIGINT NOT NULL,
+                            vip_cashback BIGINT NOT NULL DEFAULT 0,
+                            multiplier DOUBLE PRECISION NOT NULL,
+                            pocket INTEGER NOT NULL,
+                            status TEXT NOT NULL DEFAULT 'pending',
+                            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                            settled_at TIMESTAMPTZ
+                        )
+                    """)
                     cursor.execute(
                         "INSERT INTO web_owo_balances(user_id,balance) VALUES(%s,0) ON CONFLICT(user_id) DO NOTHING",
                         (user_id,),
@@ -10846,27 +10860,90 @@ def web_plinko_play():
                     row = cursor.fetchone()
                     before = int(row[0] or 0)
                     if before < stake:
+                        connection.rollback()
                         return jsonify({"error": "insufficient_score", "balance": before,
                                         "required": stake, "message": "残高が足りないよ。"}), 400
-                    after = before - stake + payout + vip_cashback
+                    after = before - stake
                     cursor.execute("UPDATE web_owo_balances SET balance=%s,updated_at=NOW() WHERE user_id=%s",
                                    (after, user_id))
+                    cursor.execute("""
+                        INSERT INTO web_plinko_pending
+                        (settlement_id,user_id,stake,payout,vip_cashback,multiplier,pocket)
+                        VALUES(%s,%s,%s,%s,%s,%s,%s)
+                    """, (settlement_id, user_id, stake, payout, vip_cashback, float(multiplier), pocket))
+                connection.commit()
     except Exception:
-        app.logger.exception("Could not complete Plinko play")
-        return jsonify({"error": "database_error", "message": "スコアの精算に失敗したよ。残高を更新して確認してね。"}), 503
+        app.logger.exception("Could not prepare Plinko play")
+        return jsonify({"error": "database_error", "message": "ゲームの開始に失敗したよ。残高を確認してね。"}), 503
 
-    net_change = payout + vip_cashback - stake
-    record_coin({"type": "web_plinko_play", "user_id": user_id, "stake": stake,
-                 "multiplier": float(multiplier), "payout": payout, "vip_cashback": vip_cashback, "is_vip": is_vip, "before": before,
-                 "after": after, "net_change": net_change, "pocket": pocket, "source": "web"})
-    schedule_web_coin_log(
-        user, "プリンコ", "結果", net_change, before, after,
-        f"投入: {stake:,} score / 払い戻し: {payout:,} score / 倍率: x{float(multiplier):g} / 純増減: {net_change:+,} score / ポケット: {pocket}",
-        payout=payout,
-    )
-    return jsonify({"ok": True, "stake": stake, "payout": payout, "vip_cashback": vip_cashback, "is_vip": is_vip,
-                    "multiplier": float(multiplier), "pocket": pocket, "frames": frames, "rows": rows, "risk": risk,
-                    "net_change": net_change, "balance": after})
+    return jsonify({"ok": True, "settlement_id": settlement_id, "stake": stake,
+                    "balance": after, "frames": frames, "rows": rows, "risk": risk})
+
+
+@app.route("/api/plinko/settle", methods=["POST"])
+def web_plinko_settle():
+    """Credit the payout once, after the client has completed the landing animation."""
+    user = session.get("user")
+    if not user:
+        return jsonify({"error": "login_required", "message": "Discord連携が必要です。"}), 401
+    csrf = session.get("web_csrf_token")
+    supplied_csrf = request.headers.get("X-CSRF-Token", "")
+    if not csrf or not supplied_csrf or not secrets.compare_digest(csrf, supplied_csrf):
+        return jsonify({"error": "csrf_failed", "message": "ページを再読み込みしてね。"}), 403
+    payload = request.get_json(silent=True) or {}
+    settlement_id = str(payload.get("settlement_id") or "")
+    if not settlement_id or len(settlement_id) > 128:
+        return jsonify({"error": "invalid_settlement", "message": "精算情報が不正だよ。"}), 400
+
+    user_id = str(user["id"])
+    try:
+        with WEB_BALANCE_LOCK:
+            with psycopg2.connect(DATABASE_URL, connect_timeout=10) as connection:
+                with connection.cursor() as cursor:
+                    cursor.execute("""
+                        SELECT stake,payout,vip_cashback,multiplier,pocket,status
+                        FROM web_plinko_pending
+                        WHERE settlement_id=%s AND user_id=%s
+                        FOR UPDATE
+                    """, (settlement_id, user_id))
+                    row = cursor.fetchone()
+                    if not row:
+                        connection.rollback()
+                        return jsonify({"error": "settlement_not_found", "message": "精算情報が見つからないよ。"}), 404
+                    stake, payout, vip_cashback = int(row[0]), int(row[1]), int(row[2])
+                    multiplier, pocket, status = float(row[3]), int(row[4]), str(row[5])
+                    cursor.execute("SELECT balance FROM web_owo_balances WHERE user_id=%s FOR UPDATE", (user_id,))
+                    balance_row = cursor.fetchone()
+                    before = int(balance_row[0] or 0) if balance_row else 0
+                    if status == "settled":
+                        connection.commit()
+                        return jsonify({"ok": True, "already_settled": True, "balance": before,
+                                        "stake": stake, "payout": payout, "vip_cashback": vip_cashback,
+                                        "multiplier": multiplier, "pocket": pocket})
+                    after = before + payout + vip_cashback
+                    cursor.execute("UPDATE web_owo_balances SET balance=%s,updated_at=NOW() WHERE user_id=%s",
+                                   (after, user_id))
+                    cursor.execute("""
+                        UPDATE web_plinko_pending SET status='settled',settled_at=NOW()
+                        WHERE settlement_id=%s AND user_id=%s
+                    """, (settlement_id, user_id))
+                connection.commit()
+        net_change = payout + vip_cashback - stake
+        record_coin({"type": "web_plinko_play", "user_id": user_id, "stake": stake,
+                     "multiplier": multiplier, "payout": payout, "vip_cashback": vip_cashback,
+                     "is_vip": bool(vip_cashback), "before": before - stake,
+                     "after": after, "net_change": net_change, "pocket": pocket, "source": "web"})
+        schedule_web_coin_log(
+            user, "プリンコ", "結果", net_change, before - stake, after,
+            f"投入: {stake:,} score / 払い戻し: {payout:,} score / 倍率: x{multiplier:g} / 純増減: {net_change:+,} score / ポケット: {pocket}",
+            payout=payout,
+        )
+        return jsonify({"ok": True, "stake": stake, "payout": payout, "vip_cashback": vip_cashback,
+                        "multiplier": multiplier, "pocket": pocket, "balance": after,
+                        "net_change": net_change})
+    except Exception:
+        app.logger.exception("Could not settle Plinko play")
+        return jsonify({"error": "settlement_failed", "message": "払い戻しの精算に失敗したよ。再読み込みして確認してね。"}), 503
 
 @app.route("/roulette")
 def web_roulette_page():

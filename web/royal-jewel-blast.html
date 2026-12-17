@@ -874,7 +874,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
       finalGrid[col][row] = null;
     }
     // 6レーンを左から右へ150ms間隔で動かす。旧絵柄を残したまま新しい宝石を上から連続して流し、空白フレームを作らない。
-    const laneDropDuration = 500;
+    const laneDropDuration = 150;
     const drops = [];
     for (let col = 0; col < 6; col++) {
       const { strip, slots } = columns[col];

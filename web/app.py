@@ -1360,22 +1360,30 @@ def api_plinko_play():
         return jsonify({"error": "database_unavailable"}), 503
 
     data = request.get_json(silent=True) or {}
+    # Normalize values from mobile clients and older PLINKO page versions.
+    raw_bet = data.get("bet", data.get("stake", data.get("amount", 100)))
+    if isinstance(raw_bet, str):
+        raw_bet = raw_bet.replace(",", "").replace("OWO", "").strip()
     try:
-        # Accept the current UI keys and older aliases; normalize mobile form values.
-        raw_bet = data.get("bet", data.get("stake", data.get("amount")))
-        if isinstance(raw_bet, str):
-            raw_bet = raw_bet.replace(",", "").replace("OWO", "").strip()
         bet = int(float(raw_bet))
-        raw_rows = data.get("rows", data.get("row", data.get("levels", 12)))
-        rows = int(float(raw_rows))
-        risk = str(data.get("risk", data.get("difficulty", "med"))).strip().lower()
-        risk = {"medium": "med", "mid": "med", "normal": "med"}.get(risk, risk)
     except (TypeError, ValueError, OverflowError):
-        app.logger.warning("PLINKO invalid payload: %r", data)
-        return jsonify({"error": "invalid_request", "message": "BET・段数・リスク設定を確認してください。"}), 400
-    if bet < 1 or bet > 1000000 or rows < 8 or rows > 16 or risk not in ("low", "med", "high"):
-        app.logger.warning("PLINKO out-of-range payload: bet=%r rows=%r risk=%r raw=%r", bet, rows, risk, data)
-        return jsonify({"error": "invalid_request", "message": "BET・段数・リスク設定を確認してください。"}), 400
+        app.logger.warning("PLINKO invalid bet payload: %r", data)
+        return jsonify({"error": "invalid_bet", "message": "BETは1〜1,000,000の整数で入力してください。"}), 400
+
+    raw_rows = data.get("rows", data.get("row", data.get("levels", 12)))
+    try:
+        rows = int(float(raw_rows))
+    except (TypeError, ValueError, OverflowError):
+        rows = 12
+    rows = max(8, min(16, rows))
+
+    risk = str(data.get("risk", data.get("difficulty", "med")) or "med").strip().lower()
+    risk = {"medium": "med", "mid": "med", "normal": "med", "": "med"}.get(risk, risk)
+    if risk not in ("low", "med", "high"):
+        risk = "med"
+
+    if bet < 1 or bet > 1000000:
+        return jsonify({"error": "invalid_bet", "message": "BETは1〜1,000,000の範囲で入力してください。"}), 400
 
     user_id = str(user.get("id") or "")
     if not user_id:

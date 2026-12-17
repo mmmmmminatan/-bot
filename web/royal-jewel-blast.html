@@ -874,7 +874,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
       finalGrid[col][row] = null;
     }
     // 6レーンを左から右へ150ms間隔で動かす。まず現在の宝石を落とし、その後に新しい宝石を上から落とす。
-    const laneDropDuration = 500;
+    const laneDropDuration = 400;
     async function runStaggeredDrop(prepareLane, finishLane) {
       const drops = [];
       for (let col = 0; col < 6; col++) {

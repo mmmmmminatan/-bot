@@ -6,8 +6,8 @@
 <meta name="theme-color" content="#070b14">
 <title>PLINKO | MBOT</title>
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-<link rel="stylesheet" href="/global-header.css?v=8">
-<script defer src="/global-header.js?v=9"></script>
+<link rel="stylesheet" href="/global-header.css?v=11">
+<script defer src="/global-header.js?v=11"></script>
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;user-select:none}
 :root{--bg:#070b14;--surface:#0f172a;--raised:#1e293b;--line:rgba(148,163,184,.16);--text:#f8fafc;--muted:#94a3b8;--cyan:#22d3ee;--blue:#3b82f6;--pink:#ec4899;--gold:#fbbf24}
@@ -43,34 +43,32 @@ html,body{width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(
 #auto-button.running{background:linear-gradient(135deg,#ec4899,#8b5cf6);color:#fff}
 @media(max-height:650px){.control-deck{gap:6px;padding-top:6px}.board-stage{min-height:145px}.history-bar{min-height:27px;padding-top:4px;padding-bottom:4px}}
 
-/* Mobile viewport fit: account for the shared header and fixed bottom navigation. */
+/* Mobile viewport: fixed shared header (72px) + nav (76px), game fills the space between. */
 @media(max-width:600px){
-  html,body{height:100%;min-height:0}
+  html,body{width:100%;height:100%;min-height:0;overflow:hidden}
+  body{display:flex;flex-direction:column;padding:0!important}
   body.mbot-has-global-nav{padding-bottom:0!important}
+  #mbot-global-header{flex:0 0 72px;height:72px;min-height:72px}
   .game-shell{
-    height:calc(100dvh - 64px - 76px - env(safe-area-inset-bottom));
-    min-height:0;
-    max-height:calc(100dvh - 64px - 76px - env(safe-area-inset-bottom));
+    flex:1 1 0;width:100%;max-width:none;
+    height:auto!important;min-height:0!important;max-height:none!important;
+    margin:0!important;overflow:hidden;
   }
-  .top-bar{padding:5px 12px 4px;min-height:42px}
-  .history-bar{min-height:24px;padding:3px 12px}
-  .board-stage{min-height:0;flex:1 1 0;padding:3px 6px 2px}
-  .control-deck{gap:6px;padding:6px 10px max(7px,env(safe-area-inset-bottom))}
+  .top-bar{flex:0 0 42px;min-height:42px;padding:4px 12px}
+  .history-bar{flex:0 0 25px;min-height:25px;padding:2px 10px}
+  .board-stage{flex:1 1 0;min-height:0!important;padding:2px 4px}
+  .control-deck{flex:0 0 auto;gap:5px;padding:5px 9px 7px}
   .control-label-row{margin-bottom:2px}
-  .mini-btn,.bet-box,.risk-segmented,.rows-stepper{height:32px}
-  #drop-button,#auto-button{height:40px}
+  .mini-btn,.bet-box,.risk-segmented,.rows-stepper{height:31px}
+  #drop-button,#auto-button{height:38px}
+  .primary-actions{gap:6px}
 }
-
-/* Final mobile fit: the shared header and bottom bar are outside this game shell. */
-@media(max-width:600px){
-  .game-shell{
-    height:calc(100dvh - 64px - 76px)!important;
-    max-height:calc(100dvh - 64px - 76px)!important;
-    min-height:0!important;
-    margin:0 auto!important;
-  }
-  .board-stage{flex:1 1 0!important;min-height:0!important}
-  .control-deck{flex:0 0 auto!important}
+@media(max-width:600px) and (max-height:700px){
+  .control-deck{gap:4px;padding:4px 8px 5px}
+  .top-bar{flex-basis:38px;min-height:38px}
+  .history-bar{flex-basis:22px;min-height:22px}
+  .mini-btn,.bet-box,.risk-segmented,.rows-stepper{height:29px}
+  #drop-button,#auto-button{height:35px}
 }
 </style>
 </head>
@@ -137,7 +135,7 @@ function setRows(v){if(state.busy||balls.length)return;state.rows=Math.max(8,Mat
 function setRisk(v){if(!configs[v]||state.busy||balls.length)return;state.risk=v;document.querySelectorAll('.risk-option').forEach(b=>{b.classList.remove('active-low','active-med','active-high');if(b.dataset.risk===v)b.classList.add('active-'+v)});layout()}
 function renderBalance(){$('balance-value').textContent=state.balance===null?'—':money(state.balance)}
 function historyAdd(slot,mult){state.history.unshift({slot,mult});state.history=state.history.slice(0,16);const el=$('history-bar');el.replaceChildren();state.history.forEach(x=>{const b=document.createElement('span');b.className='history-badge';b.textContent=Number(x.mult).toFixed(2).replace(/0+$/,'').replace(/\.$/,'')+'x';b.style.background=colorAt(x.slot,state.rows+1);el.appendChild(b)})}
-async function loadWallet(){const r=await fetch('/api/me',{credentials:'same-origin'}),d=await r.json();if(!d.authenticated){location.href='/login';throw Error('Discord連携が必要です')};if(d.error)throw Error('OWO残高を読み込めません');state.balance=Number(d.owo_balance);state.csrf=d.csrf_token||'';renderBalance()}
+async function loadWallet(){const r=await fetch('/api/me',{credentials:'same-origin',cache:'no-store'});const d=await r.json().catch(()=>({}));if(!d.authenticated){location.href='/login';throw Error('Discord連携が必要です')};if(!r.ok||d.error)throw Error('OWO残高を読み込めません：'+(d.error||('HTTP '+r.status)));if(!Number.isFinite(Number(d.owo_balance))||!d.csrf_token)throw Error('残高または認証情報を取得できません');state.balance=Number(d.owo_balance);state.csrf=d.csrf_token;renderBalance()}
 function pathFor(steps,slotIdx){
  const nodes=[],topPeg=pegs[0][1],sx=topPeg.x+(Math.random()-.5)*3,sy=Math.max(8,topPeg.y-24);
  nodes.push({x:sx,y:sy,row:-1,col:-1});let col=1;

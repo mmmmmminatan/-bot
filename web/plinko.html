@@ -174,15 +174,16 @@ function colorAt(i,total){const d=Math.abs(i-(total-1)/2)/Math.max(1,(total-1)/2
 function makeMultipliers(rows,risk){
  if(rows===8&&risk==='med')return [3.8,2.4,1.4,.75,.45,.75,1.4,2.4,3.8];
  if(rows===8&&risk==='high')return [5.2,2.6,1.5,.7,.25,.7,1.5,2.6,5.2];
- const c=configs[risk],comb=[1];
- for(let k=1;k<=rows;k++)comb[k]=comb[k-1]*(rows-k+1)/k;
- const probs=comb.map(v=>v/(2**rows)),progress=(rows-8)/8;
- const spread=c.s8*((c.s16/c.s8)**progress),half=rows/2;
- const raw=Array.from({length:rows+1},(_,k)=>c.base+spread*(Math.abs(k-half)/half)**c.curve);
- const ev=raw.reduce((sum,v,k)=>sum+probs[k]*v,0),scale=.95/ev;
- const values=raw.map(v=>{const x=Math.max(.05,v*scale),d=x>=100?10:100;return Math.round(x*d)/d});
- const center=Math.floor(rows/2),other=values.reduce((sum,v,k)=>sum+(k===center?0:probs[k]*v),0);
- const exact=(.95-other)/probs[center];if(exact>=.02)values[center]=Math.round(exact*10000)/10000;
+ const curves={
+  low:[3.0,2.2,1.8,1.5,1.3,1.15,1.05,.95,.85,.95,1.05,1.15,1.3,1.5,1.8,2.2,3.0],
+  med:[16,9,4,2,1.5,1.2,1,.75,.5,.75,1,1.2,1.5,2,4,9,16],
+  high:[100,40,15,6,3,1.5,.8,.4,.2,.4,.8,1.5,3,6,15,40,100]
+ };
+ const base=curves[risk]||curves.med,count=rows+1,values=[];
+ for(let index=0;index<count;index++){
+  const position=index*16/(count-1),low=Math.floor(position),high=Math.min(16,low+1),fraction=position-low;
+  values.push(Math.round((base[low]*(1-fraction)+base[high]*fraction)*100)/100);
+ }
  return values;
 }
 function layout(){

@@ -172,6 +172,7 @@ function pegSound(row){const a=audioCtx();if(!a)return;try{const o=a.createOscil
 function winSound(mult){const a=audioCtx();if(!a)return;try{[523,659,784].forEach((f,i)=>{const o=a.createOscillator(),g=a.createGain(),t=a.currentTime+i*.055;o.frequency.value=f;o.connect(g);g.connect(a.destination);g.gain.setValueAtTime(.06,t);g.gain.exponentialRampToValueAtTime(.001,t+.15);o.start(t);o.stop(t+.16)})}catch(e){}}
 function colorAt(i,total){const d=Math.abs(i-(total-1)/2)/Math.max(1,(total-1)/2);return 'hsl('+Math.round(Math.pow(d,.85)*135)+',90%,52%)'}
 function makeMultipliers(rows,risk){
+ if(rows===8&&risk==='med')return [3.8,2.4,1.4,.75,.45,.75,1.4,2.4,3.8];
  const c=configs[risk],comb=[1];
  for(let k=1;k<=rows;k++)comb[k]=comb[k-1]*(rows-k+1)/k;
  const probs=comb.map(v=>v/(2**rows)),progress=(rows-8)/8;

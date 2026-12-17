@@ -10761,7 +10761,8 @@ def _simulate_plinko_2d(rows=16):
 
         if tick % sample_every == 0:
             frames.append([round(x, 2), round(y, 2)])
-        if pocket is not None and y >= slot_y + 22:
+        # Keep animating until the ball has completely crossed the bottom of the pocket slot.
+        if pocket is not None and y >= slot_y + 43 + radius + 2:
             break
 
     if pocket is None:

@@ -603,6 +603,17 @@ def home():
 
 
 
+@app.get("/plinko")
+@app.get("/plinko.html")
+def plinko_page():
+    # Always serve the current PLINKO page; mobile Safari must not reuse stale HTML.
+    response = send_from_directory(BASE_DIR, "plinko.html")
+    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+    response.headers["Pragma"] = "no-cache"
+    response.headers["Expires"] = "0"
+    return response
+
+
 @app.get("/crazy-time")
 @app.get("/crazy-time/")
 @app.get("/crazy-time.html")

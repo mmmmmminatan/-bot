@@ -80,18 +80,30 @@ function audioCtx(){if(!state.sound)return null;try{const A=window.AudioContext|
 function pegSound(row){const a=audioCtx();if(!a)return;try{const o=a.createOscillator(),g=a.createGain(),t=a.currentTime,f=500+row*26;o.type='triangle';o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(f*.65,t+.045);g.gain.setValueAtTime(.05,t);g.gain.exponentialRampToValueAtTime(.001,t+.05);o.connect(g);g.connect(a.destination);o.start(t);o.stop(t+.05)}catch(e){}}
 function winSound(mult){const a=audioCtx();if(!a)return;try{[523,659,784].forEach((f,i)=>{const o=a.createOscillator(),g=a.createGain(),t=a.currentTime+i*.055;o.frequency.value=f;o.connect(g);g.connect(a.destination);g.gain.setValueAtTime(.06,t);g.gain.exponentialRampToValueAtTime(.001,t+.15);o.start(t);o.stop(t+.16)})}catch(e){}}
 function colorAt(i,total){const d=Math.abs(i-(total-1)/2)/Math.max(1,(total-1)/2);return 'hsl('+Math.round(Math.pow(d,.85)*135)+',90%,52%)'}
+function makeMultipliers(rows,risk){
+ const c=configs[risk],comb=[1];
+ for(let k=1;k<=rows;k++)comb[k]=comb[k-1]*(rows-k+1)/k;
+ const probs=comb.map(v=>v/(2**rows)),progress=(rows-8)/8;
+ const spread=c.s8*((c.s16/c.s8)**progress),half=rows/2;
+ const raw=Array.from({length:rows+1},(_,k)=>c.base+spread*(Math.abs(k-half)/half)**c.curve);
+ const ev=raw.reduce((sum,v,k)=>sum+probs[k]*v,0),scale=.95/ev;
+ const values=raw.map(v=>{const x=Math.max(.05,v*scale),d=x>=100?10:100;return Math.round(x*d)/d});
+ const center=Math.floor(rows/2),other=values.reduce((sum,v,k)=>sum+(k===center?0:probs[k]*v),0);
+ const exact=(.95-other)/probs[center];if(exact>=.02)values[center]=Math.round(exact*10000)/10000;
+ return values;
+}
 function layout(){
  const n=state.rows,side=Math.max(10,W*.032),top=Math.max(22,H*.065),slotH=Math.max(25,Math.min(35,H*.095)),gap=11,bottom=7;
  const gridH=Math.max(100,H-top-slotH-bottom-gap),bottomCols=n+2,usable=Math.max(180,W-side*2),sx=usable/(bottomCols-1),sy=gridH/Math.max(1,n-1),pr=Math.max(2.4,Math.min(5.2,sx*.16));
  pegs=[];
  for(let r=0;r<n;r++){const count=r+3,start=(W-(count-1)*sx)/2,row=[];for(let c=0;c<count;c++)row.push({x:start+c*sx,y:top+r*sy,r:pr,glow:0});pegs.push(row)}
- const last=pegs[n-1],slotY=last[0].y+pr+gap,slotGap=n>=14?2:3,mults=window.lastMultipliers||[];
+ const last=pegs[n-1],slotY=last[0].y+pr+gap,slotGap=n>=14?2:3,mults=makeMultipliers(n,state.risk);window.lastMultipliers=mults;
  slots=[];
  for(let i=0;i<=n;i++){const x0=last[i].x,x1=last[i+1].x,w=Math.max(9,x1-x0-slotGap);slots.push({x:x0+slotGap/2,y:slotY,w,h:slotH,cx:(x0+x1)/2,mult:mults[i]||0,bounce:0,flash:0})}
 }
 function size(){const r=stage.getBoundingClientRect();W=Math.max(260,Math.floor(r.width-12));H=Math.max(190,Math.floor(r.height-6));dpr=Math.min(devicePixelRatio||1,2);canvas.width=Math.floor(W*dpr);canvas.height=Math.floor(H*dpr);canvas.style.width=W+'px';canvas.style.height=H+'px';ctx.setTransform(dpr,0,0,dpr,0,0);layout()}
-function setRows(v){state.rows=Math.max(8,Math.min(16,Math.round(v)));$('rows-range').value=state.rows;$('rows-value').textContent=state.rows;$('rows-dec').disabled=state.rows<=8;$('rows-inc').disabled=state.rows>=16;balls=[];layout()}
-function setRisk(v){if(!configs[v])return;state.risk=v;document.querySelectorAll('.risk-option').forEach(b=>{b.classList.remove('active-low','active-med','active-high');if(b.dataset.risk===v)b.classList.add('active-'+v)});layout()}
+function setRows(v){if(balls.length)return;state.rows=Math.max(8,Math.min(16,Math.round(v)));$('rows-range').value=state.rows;$('rows-value').textContent=state.rows;$('rows-dec').disabled=state.rows<=8;$('rows-inc').disabled=state.rows>=16;balls=[];layout()}
+function setRisk(v){if(!configs[v]||balls.length)return;state.risk=v;document.querySelectorAll('.risk-option').forEach(b=>{b.classList.remove('active-low','active-med','active-high');if(b.dataset.risk===v)b.classList.add('active-'+v)});layout()}
 function renderBalance(){$('balance-value').textContent=state.balance===null?'—':money(state.balance)}
 function historyAdd(slot,mult){state.history.unshift({slot,mult});state.history=state.history.slice(0,16);const el=$('history-bar');el.replaceChildren();state.history.forEach(x=>{const b=document.createElement('span');b.className='history-badge';b.textContent=Number(x.mult).toFixed(2).replace(/0+$/,'').replace(/\.$/,'')+'x';b.style.background=colorAt(x.slot,state.rows+1);el.appendChild(b)})}
 async function loadWallet(){const r=await fetch('/api/me',{credentials:'same-origin'}),d=await r.json();if(!d.authenticated){location.href='/login';throw Error('Discord連携が必要です')};if(d.error)throw Error('OWO残高を読み込めません');state.balance=Number(d.owo_balance);state.csrf=d.csrf_token||'';renderBalance()}
@@ -111,9 +123,9 @@ function dropBall(){
  fetch('/api/plinko/play',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':state.csrf},body:JSON.stringify({bet,rows:state.rows,risk:state.risk})})
  .then(async r=>{const d=await r.json();if(!r.ok)throw Error(d.message||d.error||'プレイに失敗しました');return d})
  .then(d=>{
-  state.balance=Number(d.balance);renderBalance();
+  state.balance=Math.max(0,Number(state.balance)+Number(d.net));renderBalance();
   const steps=d.steps;if(!Array.isArray(steps)||steps.length!==state.rows)throw Error('サーバー結果が不正です');
-  window.lastMultipliers=window.lastMultipliers||[];window.lastMultipliers[d.pocket]=d.multiplier;slots[d.pocket].mult=d.multiplier;
+  window.lastMultipliers=makeMultipliers(state.rows,state.risk);slots.forEach((slot,i)=>slot.mult=window.lastMultipliers[i]);
   const nodes=pathFor(steps,d.pocket);
   balls.push({nodes,nodeIdx:0,progress:0,stepTime:state.rows>=14?.10:.12,x:nodes[0].x,y:nodes[0].y,r:Math.max(4.2,Math.min(7.5,pegs[0][0].r*1.45)),trail:[],bet:d.bet,slotIdx:d.pocket,mult:d.multiplier,payout:d.payout,net:d.net});
  })

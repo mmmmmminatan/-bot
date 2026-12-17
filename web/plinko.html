@@ -137,8 +137,12 @@ function makeMultipliers(rows,risk){
  return values;
 }
 function layout(){
- const n=state.rows,side=Math.max(10,W*.032),top=Math.max(22,H*.065),slotH=Math.max(25,Math.min(35,H*.095)),gap=11,bottom=7;
- const gridH=Math.max(100,H-top-slotH-bottom-gap),bottomCols=n+2,usable=Math.max(180,W-side*2),sx=usable/(bottomCols-1),sy=gridH/Math.max(1,n-1),pr=Math.max(2.4,Math.min(5.2,sx*.16));
+ const n=state.rows,side=Math.max(10,W*.032),slotH=Math.max(25,Math.min(35,H*.095)),gap=11,bottom=7;
+ const bottomCols=n+2,usable=Math.max(180,W-side*2),sx=usable/(bottomCols-1);
+ // Use one pitch for both axes so the peg grid is evenly spaced.
+ const sy=sx,pr=Math.max(2.4,Math.min(5.2,sx*.16));
+ const contentH=(n-1)*sy+pr+gap+slotH+bottom;
+ const top=Math.max(8,(H-contentH)/2);
  pegs=[];
  for(let r=0;r<n;r++){const count=r+3,start=(W-(count-1)*sx)/2,row=[];for(let c=0;c<count;c++)row.push({x:start+c*sx,y:top+r*sy,r:pr,glow:0});pegs.push(row)}
  const last=pegs[n-1],slotY=last[0].y+pr+gap,slotGap=n>=14?2:3,mults=makeMultipliers(n,state.risk);window.lastMultipliers=mults;

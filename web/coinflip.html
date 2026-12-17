@@ -41,18 +41,19 @@ async function animateFlip(result){
  const gravity=9.81, initialY=.18, launchSpeed=7.0;
  const flight=2*launchSpeed/gravity;
  const drift=.65;
- const fullTurns=result==='heads'?3:3.5;
- const startAngle=Math.PI/2;
+ const fullTurns=3;
+ const startAngle=0;
+ const endAngle=result==='heads'?0:Math.PI;
  return new Promise(resolve=>{
   function frame(now){
    const t=Math.min(flight,(now-start)/1000);
    const y=initialY+launchSpeed*t-.5*gravity*t*t;
    const progress=t/flight;
    coin.position.set(-drift/2+drift*progress,Math.max(initialY,y),0);
-   coin.rotation.set(startAngle+fullTurns*Math.PI*2*progress,0,0);
+   coin.rotation.set(startAngle+(fullTurns*Math.PI*2+endAngle)*progress,0,0);
    if(t<flight){requestAnimationFrame(frame);return}
    coin.position.set(drift/2,initialY,0);
-   coin.rotation.set(result==='heads'?Math.PI/2:-Math.PI/2,0,0);
+   coin.rotation.set(endAngle,0,0);
    resolve();
   }
   requestAnimationFrame(frame);

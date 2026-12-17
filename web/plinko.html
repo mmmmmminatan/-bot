@@ -24,6 +24,13 @@ svg{display:block;width:100%;height:auto;max-height:none;flex:0 0 auto}
 .slot.mid{background:linear-gradient(180deg,#ffd34c,#ffae28)}
 .slot.selected{outline:2px solid #fff;filter:brightness(1.25)}
 @media(max-width:480px){.slots{gap:2px}.slot{height:30px;font-size:clamp(6px,1.65vw,9px);border-radius:3px}}
+.plinko-options{display:grid;grid-template-columns:1fr auto;gap:12px;margin-top:14px;align-items:end}
+.option-group{min-width:0}.option-title{display:block;color:var(--muted);font-size:11px;font-weight:800;letter-spacing:.12em;margin:0 0 7px}
+.risk-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.risk-options button{min-height:42px;padding:0 8px;background:#263944;color:#dce5e9;font-size:12px;border:1px solid #40545e}
+.risk-options button.active{background:#f4c542;color:#17212a;border-color:#f4c542}
+#rowsSelect{width:82px;height:42px;background:#172a35;color:#fff;border:1px solid #40545e;border-radius:9px;padding:0 10px;font-weight:800}
+@media(max-width:600px){.plinko-options{grid-template-columns:1fr 88px;gap:8px}.risk-options button{font-size:11px;padding:0 4px}}
 .controls{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;margin-top:12px;align-items:center}
 .bet-control{display:flex;align-items:stretch;gap:8px;min-width:0;padding:6px;border:2px solid #40565e;border-radius:15px;background:#101d24}
 .bet-control input{flex:1;width:100%;min-width:0;border:0;background:transparent;padding:10px 14px;font-size:clamp(26px,5vw,38px);font-weight:900;outline:none}
@@ -55,6 +62,12 @@ button:disabled{opacity:.55;cursor:wait}
 </svg>
 
 </div>
+<div class="plinko-options">
+ <div class="option-group"><div class="option-title">RISK</div><div class="risk-options" id="riskOptions">
+  <button type="button" data-risk="low">LOW</button><button type="button" data-risk="medium" class="active">MEDIUM</button><button type="button" data-risk="high">HIGH</button>
+ </div></div>
+ <div class="option-group"><label class="option-title" for="rowsSelect">ROWS</label><select id="rowsSelect"><option value="8">8</option><option value="12">12</option><option value="16" selected>16</option><option value="20">20</option><option value="24">24</option></select></div>
+</div>
 <div class="controls"><div class="bet-control"><input id="stake" type="number" min="1" max="1000000" step="1" value="100" aria-label="BET額"><div class="bet-adjust"><button type="button" id="stakeHalf" aria-label="BETを半分にする">½</button><button type="button" id="stakeDouble" aria-label="BETを2倍にする">2×</button></div></div><button id="drop">1球落とす</button></div>
 <div class="queue" id="queue">Starts below the top two rows.</div>
 <div class="result" id="result"><div class="hint">Enter the amount per ball to start.</div></div>
@@ -69,10 +82,27 @@ button:disabled{opacity:.55;cursor:wait}
  function adjustStake(factor){const current=Math.max(1,Math.min(1000000,Math.floor(Number($('stake').value)||1)));const next=Math.max(1,Math.min(1000000,Math.floor(current*factor)));$('stake').value=next;localStorage.setItem('mbot-bet-plinko',String(next))}
  $('stakeHalf').addEventListener('click',()=>adjustStake(.5));
  $('stakeDouble').addEventListener('click',()=>adjustStake(2));
- const multipliers=[16.8626,9.4852,4.2157,2.1078,1.5809,1.2647,1.0539,0.7904,0.5270,0.7904,1.0539,1.2647,1.5809,2.1078,4.2157,9.4852,16.8626];
+ const riskCurves={
+  low:[3,2.2,1.8,1.5,1.3,1.15,1.05,.95,.85,.95,1.05,1.15,1.3,1.5,1.8,2.2,3],
+  medium:[16,9,4,2,1.5,1.2,1,.75,.5,.75,1,1.2,1.5,2,4,9,16],
+  high:[100,40,15,6,3,1.5,.8,.4,.2,.4,.8,1.5,3,6,15,40,100]
+ };
  const center=540,slotY=726;
  let top=41;
- let rows=16,spacing=44,rowGap=43.6;
+ let rows=16,spacing=44,rowGap=43.6,risk='medium';
+ function getMultipliers(){
+  const base=riskCurves[risk],count=rows+1;
+  return Array.from({length:count},(_,i)=>{
+   const p=i*16/(count-1),lo=Math.floor(p),hi=Math.min(16,lo+1),f=p-lo;
+   return Math.round((base[lo]*(1-f)+base[hi]*f)*100)/100;
+  });
+ }
+ function updateOptionState(){
+  $('riskOptions').querySelectorAll('[data-risk]').forEach(button=>{
+   button.classList.toggle('active',button.dataset.risk===risk);
+  });
+  $('rowsSelect').value=String(rows);
+ }
  let csrfToken='',pending=0,completed=0,displayedBalance=null,language='en';
  const L={
  en:{title:'Plinko',sub:'Drop a ball and win the multiplier of the pocket it lands in.',back:'← MBOT WEB',start:'Starts below the top two rows.',ready:'Enter the amount per ball to start.',drop:'Drop 1 ball',dropping:'Dropping…',board:'Balls on board: ',settling:' · Settling: ',note:'The ball falls under gravity and bounces off each peg using circle collision physics.',loading:'Loading balance…',insufficient:'Not enough balance.',invalid:'Enter a value from 1 to 1,000,000.',falling:'Ball in motion…',stake:'Stake OWO ',payout:' · Payout OWO ',completed:'Completed ',net:' balls · Net ',saved:'Could not confirm save. Checking balance…'},
@@ -98,7 +128,6 @@ button:disabled{opacity:.55;cursor:wait}
  });
  const svgNS='http://www.w3.org/2000/svg';
  function renderBoard(){
-  rows=16;
   spacing=44;
   rowGap=(slotY-41)/(rows-1);
   top=41;
@@ -113,12 +142,8 @@ button:disabled{opacity:.55;cursor:wait}
     $('pegs').appendChild(peg);
    }
   }
-  const base=[16,9,4,2,1.5,1.2,1,.75,.5,.75,1,1.2,1.5,2,4,9,16];
   const count=rows+1,w=Math.min(36,spacing*.82);
-  const values=Array.from({length:count},(_,i)=>{
-   const p=i*16/(count-1),lo=Math.floor(p),hi=Math.min(16,lo+1),f=p-lo;
-   return Math.round((base[lo]*(1-f)+base[hi]*f)*100)/100;
-  });
+  const values=getMultipliers();
   values.forEach((m,i)=>{
    const g=document.createElementNS(svgNS,'g');g.setAttribute('class','slot');
    const x=center-rows*spacing/2+i*spacing-w/2,y=slotY;
@@ -127,9 +152,20 @@ button:disabled{opacity:.55;cursor:wait}
    const label=document.createElementNS(svgNS,'text');label.setAttribute('x',x+w/2);label.setAttribute('y',y+27);label.setAttribute('text-anchor','middle');label.setAttribute('font-size',Math.max(9,Math.min(17,w*.43)));label.setAttribute('font-weight','900');label.setAttribute('fill','#101f2a');label.textContent=m+'x';g.appendChild(label);
    $('slots').appendChild(g);
   });
-  $('pocketCount').textContent=count+' POCKETS';
+  $('pocketCount').textContent=rows+' ROWS · '+count+' POCKETS';
  }
  renderBoard();
+ updateOptionState();
+ function setOptions(nextRisk,nextRows){
+  if(pending>0)return;
+  risk=nextRisk;rows=nextRows;
+  renderBoard();updateOptionState();
+ }
+ $('riskOptions').addEventListener('click',event=>{
+  const button=event.target.closest('[data-risk]');
+  if(button)setOptions(button.dataset.risk,rows);
+ });
+ $('rowsSelect').addEventListener('change',()=>setOptions(risk,Number($('rowsSelect').value)));
  function spawnBall(){
   const ball=document.createElementNS('http://www.w3.org/2000/svg','circle');
   ball.setAttribute('r','14');ball.setAttribute('fill','#f0443e');ball.setAttribute('stroke','#ffd6d2');ball.setAttribute('stroke-width','1.8');
@@ -230,7 +266,7 @@ button:disabled{opacity:.55;cursor:wait}
   try{
    // Run live gravity and peg collisions immediately; do not wait for the API response.
    preview=startPreviewPhysics(visual);
-   const requestPromise=csrfTokenPromise.then(csrf=>fetch("/api/plinko/play",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json","X-CSRF-Token":csrf},body:JSON.stringify({stake})}));
+   const requestPromise=csrfTokenPromise.then(csrf=>fetch("/api/plinko/play",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json","X-CSRF-Token":csrf},body:JSON.stringify({stake,rows,risk})}));
    const response=await requestPromise;
    const settled=await response.json();
    const previewPosition=preview.stop();

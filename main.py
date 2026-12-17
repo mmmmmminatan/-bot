@@ -10686,7 +10686,7 @@ def web_plinko_page():
 
 
 def _simulate_plinko_2d(rows=16):
-    """Server-authoritative Plinko simulation with a selectable number of peg rows."""
+    """Simulate a continuous, server-authoritative Plinko path through the pocket."""
     import math
     import random
 
@@ -10699,7 +10699,7 @@ def _simulate_plinko_2d(rows=16):
     y = 12.0
     vx, vy = rng.uniform(-8.0, 8.0), 0.0
     radius, peg_radius = min(11.5, spacing * 0.27), min(5.5, spacing * 0.125)
-    gravity, restitution = 1550.0, 0.16
+    gravity, restitution = 1550.0, 0.28
     dt, sample_every = 1.0 / 480.0, 2
     pegs = []
     for row in range(rows):
@@ -10707,63 +10707,68 @@ def _simulate_plinko_2d(rows=16):
         py = top + row * row_gap
         for j in range(visible + 1):
             pegs.append((center - visible * spacing / 2 + j * spacing, py))
+
     frames = []
     left_bound = center - (rows + 1) * spacing / 2 - 24.0
     right_bound = center + (rows + 1) * spacing / 2 + 24.0
+    pocket = None
+    pocket_left = pocket_right = None
+
     for tick in range(240 * 12):
         vy += gravity * dt
         x += vx * dt
         y += vy * dt
-        if x < left_bound + radius:
-            x, vx = left_bound + radius, abs(vx) * restitution
-        elif x > right_bound - radius:
-            x, vx = right_bound - radius, -abs(vx) * restitution
-        for px, py in pegs:
-            dx, dy = x - px, y - py
-            min_dist = radius + peg_radius
-            d2 = dx * dx + dy * dy
-            if d2 < min_dist * min_dist:
-                dist = math.sqrt(d2)
-                if dist < 1e-6:
-                    # 玉の中心が釘の中心と完全に重なった場合、法線がゼロになり
-                    # 反発 impulse が発生しない不具合を防ぐ。
-                    speed = math.hypot(vx, vy)
-                    if speed > 1e-6:
-                        nx, ny = -vx / speed, -vy / speed
+
+        if pocket is None:
+            if x < left_bound + radius:
+                x, vx = left_bound + radius, abs(vx) * restitution
+            elif x > right_bound - radius:
+                x, vx = right_bound - radius, -abs(vx) * restitution
+
+            for px, py in pegs:
+                dx, dy = x - px, y - py
+                min_dist = radius + peg_radius
+                d2 = dx * dx + dy * dy
+                if d2 < min_dist * min_dist:
+                    dist = math.sqrt(d2)
+                    if dist < 1e-6:
+                        speed = math.hypot(vx, vy)
+                        nx, ny = (-vx / speed, -vy / speed) if speed > 1e-6 else (0.0, -1.0)
                     else:
-                        nx, ny = 0.0, -1.0
-                else:
-                    nx, ny = dx / dist, dy / dist
-                overlap = min_dist - dist
-                x += nx * overlap
-                y += ny * overlap
-                vn = vx * nx + vy * ny
-                if vn < 0:
-                    impulse = (1.0 + restitution) * vn
-                    vx -= impulse * nx
-                    vy -= impulse * ny
-                    # Remove tangential kick: pegs should guide the ball, not launch it sideways.
-                    vx *= 0.96
+                        nx, ny = dx / dist, dy / dist
+                    overlap = min_dist - dist
+                    x += nx * overlap
+                    y += ny * overlap
+                    vn = vx * nx + vy * ny
+                    if vn < 0:
+                        impulse = (1.0 + restitution) * vn
+                        vx -= impulse * nx
+                        vy -= impulse * ny
+                        vx *= 0.985
+
+            if y >= slot_y - 8:
+                left_edge = center - (rows + 1) * spacing / 2
+                pocket = max(0, min(rows, int(math.floor((x - left_edge) / spacing))))
+                pocket_left = left_edge + pocket * spacing + radius * 0.35
+                pocket_right = pocket_left + spacing - radius * 0.7
+        else:
+            # Once inside the selected pocket, keep moving under gravity.
+            # Pocket side walls prevent crossing into a neighboring payout.
+            if x < pocket_left:
+                x, vx = pocket_left, abs(vx) * 0.22
+            elif x > pocket_right:
+                x, vx = pocket_right, -abs(vx) * 0.22
+
         if tick % sample_every == 0:
             frames.append([round(x, 2), round(y, 2)])
-        if y >= slot_y - 8:
+        if pocket is not None and y >= slot_y + 22:
             break
-    # Determine the payout only from the ball's real x-position at the pocket entrance.
-    # Never steer the ball toward a separately selected pocket after the physics simulation.
-    left_edge = center - (rows + 1) * spacing / 2
-    pocket = max(0, min(rows, int(math.floor((x - left_edge) / spacing))))
-    # Keep the ball visible through the pocket mouth. The pocket index is
-    # still determined exclusively by the simulated landing x-coordinate.
-    pocket_center = center - rows * spacing / 2 + pocket * spacing
-    start_x, start_y = x, y
-    pocket_y = slot_y + 22.0
-    for step in range(1, 19):
-        t = step / 18.0
-        eased = t * t * (3.0 - 2.0 * t)
-        frames.append([
-            round(start_x + (pocket_center - start_x) * eased, 2),
-            round(start_y + (pocket_y - start_y) * t, 2),
-        ])
+
+    if pocket is None:
+        left_edge = center - (rows + 1) * spacing / 2
+        pocket = max(0, min(rows, int(math.floor((x - left_edge) / spacing))))
+    if not frames or frames[-1] != [round(x, 2), round(y, 2)]:
+        frames.append([round(x, 2), round(y, 2)])
     return frames, pocket
 
 

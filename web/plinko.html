@@ -55,7 +55,7 @@ button:disabled{opacity:.55;cursor:wait}
 <header><a class="back" href="/" id="backLink">← MBOT WEB</a><div style="display:flex;align-items:center;gap:10px"><select id="languageSelect" aria-label="Language"><option value="en">English</option><option value="ja">日本語</option></select><div class="label">ARCADE GAME</div></div></header>
 <h1 id="pageTitle">Plinko</h1><div class="sub" id="pageSub">Drop a ball and win the multiplier of the pocket it lands in.</div>
 <section class="panel">
-<div class="top"><div><div class="label" id="balanceLabel">YOUR BALANCE</div><div class="balance" id="balance">読み込み中…</div></div><div style="text-align:right"><div class="label">STEP PATH</div><div class="label" style="margin-top:8px">16 ROWS</div><div class="label" id="pocketCount">17 POCKETS</div></div></div>
+<div class="top"><div><div class="label" id="balanceLabel">YOUR BALANCE</div><div class="balance" id="balance">読み込み中…</div></div><div style="text-align:right"><div class="label">STEP PATH</div><div class="label" id="rowsLabel" style="margin-top:8px">16 ROWS</div><div class="label" id="pocketCount">17 POCKETS</div></div></div>
 <div class="board">
 <svg id="board" viewBox="0 -145 1080 933" role="img" aria-label="2D physics board with pegs and 17 multiplier pockets">
 <g class="pegs" id="pegs"></g><g id="slots"></g>
@@ -128,7 +128,7 @@ button:disabled{opacity:.55;cursor:wait}
  });
  const svgNS='http://www.w3.org/2000/svg';
  function renderBoard(){
-  spacing=44;
+  spacing=Math.min(44,760/(rows+1));
   rowGap=(slotY-41)/(rows-1);
   top=41;
   $('pegs').replaceChildren();$('slots').replaceChildren();pegBodies.length=0;
@@ -152,7 +152,8 @@ button:disabled{opacity:.55;cursor:wait}
    const label=document.createElementNS(svgNS,'text');label.setAttribute('x',x+w/2);label.setAttribute('y',y+27);label.setAttribute('text-anchor','middle');label.setAttribute('font-size',Math.max(9,Math.min(17,w*.43)));label.setAttribute('font-weight','900');label.setAttribute('fill','#101f2a');label.textContent=m+'x';g.appendChild(label);
    $('slots').appendChild(g);
   });
-  $('pocketCount').textContent=rows+' ROWS · '+count+' POCKETS';
+  $('rowsLabel').textContent=rows+' ROWS';
+  $('pocketCount').textContent=count+' POCKETS';
  }
  renderBoard();
  updateOptionState();

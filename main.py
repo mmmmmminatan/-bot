@@ -10686,7 +10686,7 @@ def web_plinko_page():
 
 
 def _simulate_plinko_2d(rows=16):
-    """Simulate a continuous, server-authoritative Plinko path through the pocket."""
+    """Simulate a continuous Plinko path and never finish above the pockets."""
     import math
     import random
 
@@ -10695,12 +10695,11 @@ def _simulate_plinko_2d(rows=16):
     center, top, slot_y = 540.0, 41.0, 726.0
     spacing = min(44.0, 760.0 / (rows + 1))
     row_gap = (slot_y - top) / (rows - 1)
-    x = center
-    y = 12.0
+    x, y = center, 12.0
     vx, vy = rng.uniform(-4.0, 4.0), 0.0
     radius, peg_radius = 14.0, min(5.5, spacing * 0.125)
     gravity, restitution = 1550.0, 0.28
-    dt, sample_every = 1.0 / 480.0, 2
+    dt = 1.0 / 480.0
     pegs = []
     for row in range(rows):
         visible = row + 2
@@ -10714,60 +10713,77 @@ def _simulate_plinko_2d(rows=16):
     pocket = None
     pocket_left = pocket_right = None
 
-    for tick in range(240 * 12):
+    # Simulate every peg collision. If numerical jitter traps the ball,
+    # switch to continuous free fall from its current position, never teleport.
+    for tick in range(240 * 8):
         vy += gravity * dt
         x += vx * dt
         y += vy * dt
 
-        if pocket is None:
-            if x < left_bound + radius:
-                x, vx = left_bound + radius, abs(vx) * restitution
-            elif x > right_bound - radius:
-                x, vx = right_bound - radius, -abs(vx) * restitution
+        if x < left_bound + radius:
+            x, vx = left_bound + radius, abs(vx) * restitution
+        elif x > right_bound - radius:
+            x, vx = right_bound - radius, -abs(vx) * restitution
 
-            for px, py in pegs:
-                dx, dy = x - px, y - py
-                min_dist = radius + peg_radius
-                d2 = dx * dx + dy * dy
-                if d2 < min_dist * min_dist:
-                    dist = math.sqrt(d2)
-                    if dist < 1e-6:
-                        speed = math.hypot(vx, vy)
-                        nx, ny = (-vx / speed, -vy / speed) if speed > 1e-6 else (0.0, -1.0)
-                    else:
-                        nx, ny = dx / dist, dy / dist
-                    overlap = min_dist - dist
-                    x += nx * overlap
-                    y += ny * overlap
-                    vn = vx * nx + vy * ny
-                    if vn < 0:
-                        impulse = (1.0 + restitution) * vn
-                        vx -= impulse * nx
-                        vy -= impulse * ny
-                        vx *= 0.985
+        for px, py in pegs:
+            dx, dy = x - px, y - py
+            min_dist = radius + peg_radius
+            d2 = dx * dx + dy * dy
+            if d2 < min_dist * min_dist:
+                dist = math.sqrt(d2)
+                if dist < 1e-6:
+                    speed = math.hypot(vx, vy)
+                    nx, ny = (-vx / speed, -vy / speed) if speed > 1e-6 else (0.0, -1.0)
+                else:
+                    nx, ny = dx / dist, dy / dist
+                overlap = min_dist - dist
+                x += nx * overlap
+                y += ny * overlap
+                vn = vx * nx + vy * ny
+                if vn < 0:
+                    impulse = (1.0 + restitution) * vn
+                    vx -= impulse * nx
+                    vy -= impulse * ny
+                    vx *= 0.985
 
-            if y >= slot_y - 8:
-                left_edge = center - (rows + 1) * spacing / 2
-                pocket = max(0, min(rows, int(math.floor((x - left_edge) / spacing))))
-                pocket_left = left_edge + pocket * spacing + radius * 0.35
-                pocket_right = pocket_left + spacing - radius * 0.7
-        else:
-            # Once inside the selected pocket, keep moving under gravity.
-            # Pocket side walls prevent crossing into a neighboring payout.
-            if x < pocket_left:
-                x, vx = pocket_left, abs(vx) * 0.22
-            elif x > pocket_right:
-                x, vx = pocket_right, -abs(vx) * 0.22
-
-        if tick % sample_every == 0:
+        if tick % 2 == 0:
             frames.append([round(x, 2), round(y, 2)])
-        # Keep animating until the ball has completely crossed the bottom of the pocket slot.
-        if pocket is not None and y >= slot_y + 43 + radius + 2:
+        if y >= slot_y - 8:
             break
 
-    if pocket is None:
-        left_edge = center - (rows + 1) * spacing / 2
-        pocket = max(0, min(rows, int(math.floor((x - left_edge) / spacing))))
+    # Guaranteed continuous fall from the last simulated position to the pocket.
+    # No coordinate jump: gravity continues and the ball remains visible.
+    if y < slot_y - 8:
+        for _ in range(240 * 5):
+            vy += gravity * dt
+            x += vx * dt
+            y += vy * dt
+            if tick % 2 == 0:
+                frames.append([round(x, 2), round(y, 2)])
+            tick += 1
+            if y >= slot_y - 8:
+                break
+
+    left_edge = center - (rows + 1) * spacing / 2
+    pocket = max(0, min(rows, int(math.floor((x - left_edge) / spacing))))
+    pocket_left = left_edge + pocket * spacing + radius * 0.35
+    pocket_right = pocket_left + spacing - radius * 0.7
+
+    # Continue the same trajectory down inside the selected pocket until the
+    # whole ball clears the 43px pocket body. Side walls prevent crossing bins.
+    for _ in range(240 * 3):
+        vy += gravity * dt
+        x += vx * dt
+        y += vy * dt
+        if x < pocket_left:
+            x, vx = pocket_left, abs(vx) * 0.22
+        elif x > pocket_right:
+            x, vx = pocket_right, -abs(vx) * 0.22
+        if _ % 2 == 0:
+            frames.append([round(x, 2), round(y, 2)])
+        if y >= slot_y + 43 + radius + 2:
+            break
+
     if not frames or frames[-1] != [round(x, 2), round(y, 2)]:
         frames.append([round(x, 2), round(y, 2)])
     return frames, pocket

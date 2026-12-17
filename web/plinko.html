@@ -1,265 +1,159 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="ja">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#101f2a">
-<title>MBOT · プリンコ</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#070b14">
+<title>PLINKO | MBOT</title>
+<link rel="stylesheet" href="/global-header.css?v=8">
+<script defer src="/global-header.js?v=9"></script>
 <style>
-:root{color-scheme:dark;--bg:#102330;--panel:#102330;--line:#203744;--text:#f4f5f7;--muted:#a8b7c1;--accent:#f4c542;--green:#55d69e}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
-.wrap{width:min(1180px,100%);margin:auto;padding:12px;min-height:100dvh;display:flex;flex-direction:column}
-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:24px}
-a{color:inherit;text-decoration:none}.back{color:var(--muted);font-size:13px}
-h1{font-size:25px;margin:0}.sub{color:var(--muted);font-size:13px;margin-top:7px}
-.panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:12px;margin-top:12px;flex:1;display:flex;flex-direction:column}
-.top{display:flex;justify-content:space-between;gap:12px;align-items:center}.balance{font-size:20px;font-weight:800}.label{font-size:11px;color:var(--muted);letter-spacing:.12em}
- .board{margin-top:12px;background:#0d202d;border-radius:12px;padding:8px 4px;overflow:visible;flex:0 0 auto;display:flex;align-items:flex-start;min-height:0}
-svg{display:block;width:100%;height:auto;max-height:none;flex:0 0 auto}
-.pegs circle{fill:#f4f6f7;stroke:#f4f6f7;stroke-width:.7}
-.slots{display:grid;grid-template-columns:repeat(17,minmax(0,1fr));gap:3px;margin-top:8px}
-.slot{height:34px;display:flex;align-items:center;justify-content:center;background:linear-gradient(180deg,#ffb32e,#f05a25);border:0;border-radius:5px;text-align:center;padding:0 1px;font-size:clamp(7px,1.75vw,12px);font-weight:950;color:#17212a;box-shadow:0 3px 0 #a92f20;white-space:nowrap;letter-spacing:-.04em}
-.slot.hot{color:#fff;background:linear-gradient(180deg,#ff2452,#ed0045);box-shadow:0 3px 0 #9c1238}
-.slot.mid{background:linear-gradient(180deg,#ffd34c,#ffae28)}
-.slot.selected{outline:2px solid #fff;filter:brightness(1.25)}
-@media(max-width:480px){.slots{gap:2px}.slot{height:30px;font-size:clamp(6px,1.65vw,9px);border-radius:3px}}
-.plinko-options{display:grid;grid-template-columns:1fr auto;gap:12px;margin-top:14px;align-items:end}
-.option-group{min-width:0}.option-title{display:block;color:var(--muted);font-size:11px;font-weight:800;letter-spacing:.12em;margin:0 0 7px}
-.risk-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
-.risk-options button{min-height:42px;padding:0 8px;background:#263944;color:#dce5e9;font-size:12px;border:1px solid #40545e}
-.risk-options button.active{background:#f4c542;color:#17212a;border-color:#f4c542}
-#rowsSelect{width:82px;height:42px;background:#172a35;color:#fff;border:1px solid #40545e;border-radius:9px;padding:0 10px;font-weight:800}
-@media(max-width:600px){.plinko-options{grid-template-columns:1fr 88px;gap:8px}.risk-options button{font-size:11px;padding:0 4px}}
-.controls{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;margin-top:12px;align-items:center}
-.bet-control{display:flex;align-items:stretch;gap:8px;min-width:0;padding:6px;border:2px solid #40565e;border-radius:15px;background:#101d24}
-.bet-control input{flex:1;width:100%;min-width:0;border:0;background:transparent;padding:10px 14px;font-size:clamp(26px,5vw,38px);font-weight:900;outline:none}
-.bet-adjust{display:flex;gap:8px}
-.bet-adjust button{min-width:74px;min-height:66px;padding:0 14px;border-radius:12px;background:#293b45;color:#f3f6f7;font-size:clamp(23px,4vw,32px);font-weight:850}
-.bet-adjust button:active{filter:brightness(1.2)}
-@media(max-width:600px){.controls{grid-template-columns:1fr}.bet-control{min-height:78px}.bet-adjust button{min-width:68px;min-height:62px}}
-input{width:100%;min-width:0;background:#101217;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:13px;font-size:16px}
-button{border:0;border-radius:10px;padding:0 20px;background:var(--accent);color:#171717;font-weight:850;font-size:16px;cursor:pointer;min-height:54px;touch-action:manipulation}
-button:disabled{opacity:.55;cursor:wait}
-.queue{font-size:12px;color:var(--muted);margin-top:8px;text-align:right}
-.result{margin-top:14px;border-radius:12px;background:#11141a;padding:14px;text-align:center;min-height:70px}
-.mult{font-size:25px;font-weight:900;color:var(--green)}.hint{font-size:12px;color:var(--muted);margin-top:5px}
-.history{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
-.history span{font-size:11px;padding:5px 8px;border-radius:7px;background:#292d37;color:#d7dbe4}
-.note{font-size:11px;color:var(--muted);line-height:1.7;margin-top:12px}
-@media(max-width:600px){.wrap{padding:7px}.panel{padding:8px}.board{padding:4px 1px;min-height:0}svg{max-height:none;min-height:0}.controls{grid-template-columns:1fr}.top .balance{font-size:18px}}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;user-select:none}
+:root{--bg:#070b14;--surface:#0f172a;--raised:#1e293b;--line:rgba(148,163,184,.16);--text:#f8fafc;--muted:#94a3b8;--cyan:#22d3ee;--blue:#3b82f6;--pink:#ec4899;--gold:#fbbf24}
+html,body{width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif}
+.game-shell{width:100%;max-width:480px;height:100dvh;margin:auto;display:flex;flex-direction:column;overflow:hidden;position:relative;background:radial-gradient(circle at 50% 12%,rgba(56,189,248,.14),transparent 45%),radial-gradient(circle at 18% 82%,rgba(236,72,153,.08),transparent 40%),var(--bg)}
+.top-bar{flex-shrink:0;display:flex;align-items:center;justify-content:space-between;padding:9px 14px 7px;border-bottom:1px solid var(--line);background:rgba(15,23,42,.85);backdrop-filter:blur(10px);z-index:5}
+.logo-group{display:flex;align-items:center;gap:8px}.logo-badge{width:28px;height:28px;border-radius:9px;background:linear-gradient(135deg,var(--cyan),var(--blue),var(--pink));display:grid;place-items:center;font-size:13px;font-weight:900;color:#070b14;box-shadow:0 0 14px rgba(34,211,238,.45)}
+.logo-text{font-size:17px;font-weight:900;letter-spacing:2px;background:linear-gradient(90deg,#fff,#67e8f9 60%,#f472b6);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.top-actions{display:flex;align-items:center;gap:6px}.balance-chip{display:flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;background:rgba(7,11,20,.9);border:1px solid rgba(251,191,36,.42);color:var(--gold);font-size:13px;font-weight:800;font-variant-numeric:tabular-nums}
+.icon-action{width:30px;height:30px;border-radius:50%;border:1px solid var(--line);background:var(--raised);color:var(--text);font-size:13px;display:grid;place-items:center;cursor:pointer}
+.history-bar{flex-shrink:0;display:flex;align-items:center;gap:6px;padding:6px 14px;min-height:32px;overflow-x:auto;scrollbar-width:none;background:rgba(15,23,42,.45)}.history-bar::-webkit-scrollbar{display:none}
+.history-placeholder{font-size:11px;color:var(--muted)}.history-badge{flex-shrink:0;padding:3px 8px;border-radius:999px;font-size:11px;font-weight:900;color:#070b14;box-shadow:0 2px 8px #0006,inset 0 1px 0 #ffffff59}
+.board-stage{flex:1 1 auto;min-height:180px;width:100%;position:relative;display:flex;align-items:stretch;justify-content:center;padding:4px 6px 2px}
+#plinko-canvas{width:100%;height:100%;display:block;border-radius:14px;background:#090e1a;border:1px solid rgba(56,189,248,.14);box-shadow:inset 0 0 36px rgba(14,165,233,.08)}
+.status-toast{position:absolute;top:12px;left:50%;transform:translateX(-50%) translateY(-8px);background:rgba(15,23,42,.94);border:1px solid rgba(34,211,238,.5);color:var(--text);padding:6px 14px;border-radius:999px;font-size:12px;font-weight:800;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;white-space:nowrap;z-index:8}.status-toast.visible{opacity:1;transform:translateX(-50%) translateY(0)}
+.control-deck{flex-shrink:0;background:var(--surface);border-top:1px solid var(--line);border-radius:18px 18px 0 0;padding:9px 14px max(11px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px;box-shadow:0 -10px 28px #0007;z-index:5}
+.control-label-row{display:flex;align-items:center;justify-content:space-between;font-size:10px;font-weight:800;letter-spacing:.9px;color:var(--muted);margin-bottom:3px}
+.bet-controls{display:grid;grid-template-columns:36px 1fr 42px 42px 36px;gap:5px;align-items:center}
+.mini-btn{height:35px;border-radius:9px;border:1px solid var(--line);background:var(--raised);color:var(--text);font-size:12px;font-weight:800;cursor:pointer;display:grid;place-items:center}
+.bet-box{height:35px;border-radius:9px;border:1px solid var(--line);background:var(--bg);display:flex;align-items:center;padding:0 9px;gap:4px}.bet-currency{color:var(--gold);font-size:12px;font-weight:900}
+#bet-amount{width:100%;background:transparent;border:0;outline:0;color:var(--text);font-size:14px;font-weight:800;text-align:center;font-variant-numeric:tabular-nums;user-select:text}
+.mid-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.risk-segmented{height:35px;background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:3px;display:grid;grid-template-columns:repeat(3,1fr);gap:3px}
+.risk-option{border:0;border-radius:6px;background:transparent;color:var(--muted);font-size:11px;font-weight:800;cursor:pointer}.risk-option.active-low{background:#22c55e;color:#052e16}.risk-option.active-med{background:#f59e0b;color:#271502}.risk-option.active-high{background:#ef4444;color:#fff}
+.rows-stepper{height:35px;background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:0 6px;display:flex;align-items:center;gap:6px}
+.stepper-btn{width:24px;height:24px;border-radius:6px;border:0;background:var(--raised);color:var(--text);font-size:15px;font-weight:900;display:grid;place-items:center;cursor:pointer;flex-shrink:0}
+.stepper-btn:disabled{opacity:.3}#rows-range{appearance:none;width:100%;height:4px;border-radius:999px;background:#94a3b852;outline:0}
+#rows-range::-webkit-slider-thumb{appearance:none;width:16px;height:16px;border-radius:50%;background:linear-gradient(135deg,var(--cyan),var(--blue));border:2px solid var(--bg);box-shadow:0 0 10px rgba(34,211,238,.75)}
+.primary-actions{display:grid;grid-template-columns:1fr 94px;gap:8px}
+#drop-button,#auto-button{height:45px;border-radius:12px;font-weight:900;cursor:pointer}
+#drop-button{border:0;background:linear-gradient(135deg,#06b6d4,#3b82f6 55%,#6366f1);color:#fff;font-size:15px;letter-spacing:1.8px;box-shadow:0 4px 18px rgba(59,130,246,.4),inset 0 1px 0 #ffffff59}
+#drop-button:disabled{opacity:.55;cursor:wait}
+#auto-button{border:1px solid var(--line);background:var(--raised);color:var(--text);font-size:12px;letter-spacing:1px}
+#auto-button.running{background:linear-gradient(135deg,#ec4899,#8b5cf6);color:#fff}
+@media(max-height:650px){.control-deck{gap:6px;padding-top:6px}.board-stage{min-height:145px}.history-bar{min-height:27px;padding-top:4px;padding-bottom:4px}}
 </style>
-<link rel="stylesheet" href="/global-header.css?v=8"><script defer src="/global-header.js?v=9"></script></head>
+</head>
 <body>
-<div class="wrap">
-<header><a class="back" href="/" id="backLink">← MBOT WEB</a><div style="display:flex;align-items:center;gap:10px"><select id="languageSelect" aria-label="Language"><option value="en">English</option><option value="ja">日本語</option></select><div class="label">ARCADE GAME</div></div></header>
-<h1 id="pageTitle">Plinko</h1><div class="sub" id="pageSub">Drop a ball and win the multiplier of the pocket it lands in.</div>
-<section class="panel">
-<div class="top"><div><div class="label" id="balanceLabel">YOUR BALANCE</div><div class="balance" id="balance">読み込み中…</div></div><div style="text-align:right"><div class="label">STEP PATH</div><div class="label" id="rowsLabel" style="margin-top:8px">16 ROWS</div><div class="label" id="pocketCount">17 POCKETS</div></div></div>
-<div class="board">
-<svg id="board" viewBox="0 -145 1080 1010" role="img" aria-label="2D physics board with pegs and 17 multiplier pockets">
-<g class="pegs" id="pegs"></g><g id="slots"></g>
-</svg>
-
-</div>
-<div class="plinko-options">
- <div class="option-group"><div class="option-title">RISK</div><div class="risk-options" id="riskOptions">
-  <button type="button" data-risk="low">LOW</button><button type="button" data-risk="medium" class="active">MEDIUM</button><button type="button" data-risk="high">HIGH</button>
+<div class="game-shell">
+<header class="top-bar">
+ <div class="logo-group"><div class="logo-badge">P</div><div class="logo-text">PLINKO</div></div>
+ <div class="top-actions"><div class="balance-chip"><span>OWO</span><span id="balance-value">読み込み中…</span></div><button id="sound-toggle" class="icon-action" type="button" aria-label="サウンド切替">🔊</button></div>
+</header>
+<div id="history-bar" class="history-bar"><span class="history-placeholder">玉を落としてスタート</span></div>
+<main id="board-stage" class="board-stage"><canvas id="plinko-canvas"></canvas><div id="status-toast" class="status-toast"></div></main>
+<section class="control-deck">
+ <div><div class="control-label-row"><span>BET · OWO</span></div><div class="bet-controls">
+  <button id="bet-dec" class="mini-btn" type="button">−</button><div class="bet-box"><span class="bet-currency">OWO</span><input id="bet-amount" type="number" min="1" max="1000000" step="1" value="100" inputmode="numeric"></div>
+  <button id="bet-half" class="mini-btn" type="button">½</button><button id="bet-double" class="mini-btn" type="button">2×</button><button id="bet-inc" class="mini-btn" type="button">＋</button>
  </div></div>
- <div class="option-group"><label class="option-title" for="rowsSelect">ROWS</label><select id="rowsSelect"><option value="8">8</option><option value="12">12</option><option value="16" selected>16</option><option value="20">20</option><option value="24">24</option></select></div>
-</div>
-<div class="controls"><div class="bet-control"><input id="stake" type="number" min="1" max="1000000" step="1" value="100" aria-label="BET額"><div class="bet-adjust"><button type="button" id="stakeHalf" aria-label="BETを半分にする">½</button><button type="button" id="stakeDouble" aria-label="BETを2倍にする">2×</button></div></div><button id="drop">1球落とす</button></div>
-<div class="queue" id="queue">Starts below the top two rows.</div>
-<div class="result" id="result"><div class="hint">Enter the amount per ball to start.</div></div>
-<div class="history" id="history" aria-label="Recent results"></div>
-<div class="note" id="note">Multipliers: 0.5x in the center and 16x at both ends. Landing pockets are determined by local 2D physics.</div>
+ <div class="mid-grid">
+  <div><div class="control-label-row"><span>RISK</span></div><div class="risk-segmented">
+   <button class="risk-option" data-risk="low" type="button">LOW</button><button class="risk-option active-med" data-risk="med" type="button">MED</button><button class="risk-option" data-risk="high" type="button">HIGH</button>
+  </div></div>
+  <div><div class="control-label-row"><span>ROWS</span><span id="rows-value" style="color:#22d3ee;font-variant-numeric:tabular-nums">12</span></div>
+   <div class="rows-stepper"><button id="rows-dec" class="stepper-btn" type="button" aria-label="段数を減らす">−</button><input id="rows-range" type="range" min="8" max="16" step="1" value="12" aria-label="段数"><button id="rows-inc" class="stepper-btn" type="button" aria-label="段数を増やす">＋</button></div>
+  </div>
+ </div>
+ <div class="primary-actions"><button id="drop-button" type="button">DROP</button><button id="auto-button" type="button">AUTO</button></div>
 </section>
 </div>
 <script>
-(() => {
- const $=id=>document.getElementById(id);
-  const savedStake=Number(localStorage.getItem('mbot-bet-plinko'))||100;$('stake').value=savedStake;$('stake').addEventListener('input',()=>{const n=Number($('stake').value);if(Number.isSafeInteger(n)&&n>=1&&n<=1000000)localStorage.setItem('mbot-bet-plinko',String(n))});
- function adjustStake(factor){const current=Math.max(1,Math.min(1000000,Math.floor(Number($('stake').value)||1)));const next=Math.max(1,Math.min(1000000,Math.floor(current*factor)));$('stake').value=next;localStorage.setItem('mbot-bet-plinko',String(next))}
- $('stakeHalf').addEventListener('click',()=>adjustStake(.5));
- $('stakeDouble').addEventListener('click',()=>adjustStake(2));
- const riskCurves={
-  low:[3,2.2,1.8,1.5,1.3,1.15,1.05,.95,.85,.95,1.05,1.15,1.3,1.5,1.8,2.2,3],
-  medium:[16,9,4,2,1.5,1.2,1,.75,.5,.75,1,1.2,1.5,2,4,9,16],
-  high:[100,40,15,6,3,1.5,.8,.4,.2,.4,.8,1.5,3,6,15,40,100]
- };
- const center=540,slotY=726;
- let top=41;
- let rows=16,spacing=44,rowGap=43.6,risk='medium';
- function getMultipliers(){
-  const base=riskCurves[risk],count=rows+1;
-  return Array.from({length:count},(_,i)=>{
-   const p=i*16/(count-1),lo=Math.floor(p),hi=Math.min(16,lo+1),f=p-lo;
-   return Math.round((base[lo]*(1-f)+base[hi]*f)*100)/100;
-  });
+(()=>{'use strict';
+const $=id=>document.getElementById(id);
+const canvas=$('plinko-canvas'),stage=$('board-stage'),ctx=canvas.getContext('2d');
+const state={balance:null,bet:100,rows:12,risk:'med',sound:true,auto:false,autoTimer:null,busy:false,csrf:'',history:[]};
+let W=360,H=380,dpr=1,pegs=[],slots=[],balls=[],particles=[],lastTime=0,audio=null,toastTimer=null;
+const configs={low:{base:.52,s8:8.5,s16:42,curve:2.3},med:{base:.26,s8:22,s16:260,curve:3.4},high:{base:.12,s8:55,s16:1200,curve:4.5}};
+function money(n){return Math.floor(n).toLocaleString('ja-JP')}
+function toast(s){$('status-toast').textContent=s;$('status-toast').classList.add('visible');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('status-toast').classList.remove('visible'),1600)}
+function audioCtx(){if(!state.sound)return null;try{const A=window.AudioContext||window.webkitAudioContext;if(!A)return null;if(!audio)audio=new A();if(audio.state==='suspended')audio.resume();return audio}catch(e){return null}}
+function pegSound(row){const a=audioCtx();if(!a)return;try{const o=a.createOscillator(),g=a.createGain(),t=a.currentTime,f=500+row*26;o.type='triangle';o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(f*.65,t+.045);g.gain.setValueAtTime(.05,t);g.gain.exponentialRampToValueAtTime(.001,t+.05);o.connect(g);g.connect(a.destination);o.start(t);o.stop(t+.05)}catch(e){}}
+function winSound(mult){const a=audioCtx();if(!a)return;try{[523,659,784].forEach((f,i)=>{const o=a.createOscillator(),g=a.createGain(),t=a.currentTime+i*.055;o.frequency.value=f;o.connect(g);g.connect(a.destination);g.gain.setValueAtTime(.06,t);g.gain.exponentialRampToValueAtTime(.001,t+.15);o.start(t);o.stop(t+.16)})}catch(e){}}
+function colorAt(i,total){const d=Math.abs(i-(total-1)/2)/Math.max(1,(total-1)/2);return 'hsl('+Math.round(Math.pow(d,.85)*135)+',90%,52%)'}
+function layout(){
+ const n=state.rows,side=Math.max(10,W*.032),top=Math.max(22,H*.065),slotH=Math.max(25,Math.min(35,H*.095)),gap=11,bottom=7;
+ const gridH=Math.max(100,H-top-slotH-bottom-gap),bottomCols=n+2,usable=Math.max(180,W-side*2),sx=usable/(bottomCols-1),sy=gridH/Math.max(1,n-1),pr=Math.max(2.4,Math.min(5.2,sx*.16));
+ pegs=[];
+ for(let r=0;r<n;r++){const count=r+3,start=(W-(count-1)*sx)/2,row=[];for(let c=0;c<count;c++)row.push({x:start+c*sx,y:top+r*sy,r:pr,glow:0});pegs.push(row)}
+ const last=pegs[n-1],slotY=last[0].y+pr+gap,slotGap=n>=14?2:3,mults=window.lastMultipliers||[];
+ slots=[];
+ for(let i=0;i<=n;i++){const x0=last[i].x,x1=last[i+1].x,w=Math.max(9,x1-x0-slotGap);slots.push({x:x0+slotGap/2,y:slotY,w,h:slotH,cx:(x0+x1)/2,mult:mults[i]||0,bounce:0,flash:0})}
+}
+function size(){const r=stage.getBoundingClientRect();W=Math.max(260,Math.floor(r.width-12));H=Math.max(190,Math.floor(r.height-6));dpr=Math.min(devicePixelRatio||1,2);canvas.width=Math.floor(W*dpr);canvas.height=Math.floor(H*dpr);canvas.style.width=W+'px';canvas.style.height=H+'px';ctx.setTransform(dpr,0,0,dpr,0,0);layout()}
+function setRows(v){state.rows=Math.max(8,Math.min(16,Math.round(v)));$('rows-range').value=state.rows;$('rows-value').textContent=state.rows;$('rows-dec').disabled=state.rows<=8;$('rows-inc').disabled=state.rows>=16;balls=[];layout()}
+function setRisk(v){if(!configs[v])return;state.risk=v;document.querySelectorAll('.risk-option').forEach(b=>{b.classList.remove('active-low','active-med','active-high');if(b.dataset.risk===v)b.classList.add('active-'+v)});layout()}
+function renderBalance(){$('balance-value').textContent=state.balance===null?'—':money(state.balance)}
+function historyAdd(slot,mult){state.history.unshift({slot,mult});state.history=state.history.slice(0,16);const el=$('history-bar');el.replaceChildren();state.history.forEach(x=>{const b=document.createElement('span');b.className='history-badge';b.textContent=Number(x.mult).toFixed(2).replace(/0+$/,'').replace(/\.$/,'')+'x';b.style.background=colorAt(x.slot,state.rows+1);el.appendChild(b)})}
+async function loadWallet(){const r=await fetch('/api/me',{credentials:'same-origin'}),d=await r.json();if(!d.authenticated){location.href='/login';throw Error('Discord連携が必要です')};if(d.error)throw Error('OWO残高を読み込めません');state.balance=Number(d.owo_balance);state.csrf=d.csrf_token||'';renderBalance()}
+function pathFor(steps,slotIdx){
+ const nodes=[],topPeg=pegs[0][1],sx=topPeg.x+(Math.random()-.5)*3,sy=Math.max(8,topPeg.y-24);
+ nodes.push({x:sx,y:sy,row:-1,col:-1});let col=1;
+ for(let r=0;r<state.rows;r++){const p=pegs[r][col];nodes.push({x:p.x,y:p.y-p.r-2.5,row:r,col});col+=steps[r]}
+ const slot=slots[slotIdx];nodes.push({x:slot.cx,y:slot.y+slot.h*.45,row:-1,col:-1});return nodes
+}
+function dropBall(){
+ if(state.busy)return;
+ const bet=Number($('bet-amount').value);
+ if(!Number.isSafeInteger(bet)||bet<1||bet>1000000){toast('BETは1〜1,000,000 OWO');return}
+ if(state.balance===null){toast('残高を読み込み中');return}
+ if(state.balance<bet){toast('OWO残高が足りません');if(state.auto)toggleAuto();return}
+ state.busy=true;$('drop-button').disabled=true;
+ fetch('/api/plinko/play',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':state.csrf},body:JSON.stringify({bet,rows:state.rows,risk:state.risk})})
+ .then(async r=>{const d=await r.json();if(!r.ok)throw Error(d.message||d.error||'プレイに失敗しました');return d})
+ .then(d=>{
+  state.balance=Number(d.balance);renderBalance();
+  const steps=d.steps;if(!Array.isArray(steps)||steps.length!==state.rows)throw Error('サーバー結果が不正です');
+  window.lastMultipliers=window.lastMultipliers||[];window.lastMultipliers[d.pocket]=d.multiplier;slots[d.pocket].mult=d.multiplier;
+  const nodes=pathFor(steps,d.pocket);
+  balls.push({nodes,nodeIdx:0,progress:0,stepTime:state.rows>=14?.10:.12,x:nodes[0].x,y:nodes[0].y,r:Math.max(4.2,Math.min(7.5,pegs[0][0].r*1.45)),trail:[],bet:d.bet,slotIdx:d.pocket,mult:d.multiplier,payout:d.payout,net:d.net});
+ })
+ .catch(async e=>{toast(e.message);try{await loadWallet()}catch(_){};if(String(e.message).includes('Discord'))setTimeout(()=>location.href='/login',700)})
+ .finally(()=>{state.busy=false;$('drop-button').disabled=false;if(state.auto)setTimeout(()=>{if(state.auto)dropBall()},350)});
+}
+function toggleAuto(){state.auto=!state.auto;$('auto-button').classList.toggle('running',state.auto);$('auto-button').textContent=state.auto?'STOP':'AUTO';if(state.auto)dropBall()}
+function arrive(b){const s=slots[b.slotIdx];if(s){s.bounce=1;s.flash=1;for(let i=0;i<(b.mult>=5?24: b.mult>=2?12:0);i++){const a=-Math.PI*.15-Math.random()*Math.PI*.7,v=70+Math.random()*180;particles.push({x:s.cx,y:s.y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:1,color:i%2?'#fde047':'#38bdf8'})}}
+ const p=document.createElement('span');p.className='history-badge';historyAdd(b.slotIdx,b.mult);winSound(b.mult);toast(b.mult+'x · '+(b.payout>=b.bet?'+':'')+money(b.net)+' OWO');}
+function step(dt){
+ pegs.forEach(row=>row.forEach(p=>p.glow=Math.max(0,p.glow-dt*5)));
+ slots.forEach(s=>{s.bounce=Math.max(0,s.bounce-dt*6);s.flash=Math.max(0,s.flash-dt*3.4)});
+ for(let i=balls.length-1;i>=0;i--){const b=balls[i];b.progress+=dt/b.stepTime;while(b.progress>=1&&b.nodeIdx<b.nodes.length-1){b.progress--;b.nodeIdx++;const n=b.nodes[b.nodeIdx];if(n.row>=0){pegs[n.row][n.col].glow=1;pegSound(n.row)}}
+ if(b.nodeIdx>=b.nodes.length-1){arrive(b);balls.splice(i,1);continue}
+ const a=b.nodes[b.nodeIdx],t=b.nodes[b.nodeIdx+1],q=Math.max(0,Math.min(1,b.progress));b.x=a.x+(t.x-a.x)*q;b.y=a.y+(t.y-a.y)*q-Math.sin(q*Math.PI)*Math.min(18,Math.abs(t.y-a.y)*.42);b.trail.push({x:b.x,y:b.y});if(b.trail.length>9)b.trail.shift()
  }
- function updateOptionState(){
-  $('riskOptions').querySelectorAll('[data-risk]').forEach(button=>{
-   button.classList.toggle('active',button.dataset.risk===risk);
-  });
-  $('rowsSelect').value=String(rows);
- }
- let csrfToken='',pending=0,completed=0,displayedBalance=null,language='en';
- const L={
- en:{title:'Plinko',sub:'Drop a ball and win the multiplier of the pocket it lands in.',back:'← MBOT WEB',start:'Starts below the top two rows.',ready:'Enter the amount per ball to start.',drop:'Drop 1 ball',dropping:'Dropping…',board:'Balls on board: ',settling:' · Settling: ',note:'The ball falls under gravity and bounces off each peg using circle collision physics.',loading:'Loading balance…',insufficient:'Not enough balance.',invalid:'Enter a value from 1 to 1,000,000.',falling:'Ball in motion…',stake:'Stake OWO ',payout:' · Payout OWO ',completed:'Completed ',net:' balls · Net ',saved:'Could not confirm save. Checking balance…'},
- ja:{title:'プリンコ',sub:'玉を1つずつ落として、入ったポケットの倍率を獲得しよう。',back:'← MBOT WEB',start:'上の2段を省略。3つの釘が並ぶ段からスタート。',ready:'1球に使う金額を入力してスタート',drop:'1球落とす',dropping:'落下中…',board:'盤面上の玉：',settling:' · 精算中：',note:'重力で落下し、釘との円形衝突で反発しながらポケットへ進むよ。',loading:'残高を読み込み中…',insufficient:'残高が足りないよ。',invalid:'1〜1,000,000で入力してね。',falling:'玉が落下中…',stake:'投入 OWO ',payout:' · 払い戻し OWO ',completed:'完了 ',net:'球 · 収支 ',saved:'保存を確認できないため、残高を再確認中…'}
- };
- function applyLanguage(){const t=L[language];document.documentElement.lang=language;$('backLink').textContent=t.back;$('pageTitle').textContent=t.title;$('pageSub').textContent=t.sub;$('balanceLabel').textContent='YOUR BALANCE';$('note').textContent=t.note;if(pending===0){$('drop').textContent=t.drop;if(completed===0){$('queue').textContent=t.start;$('result').innerHTML='<div class="hint">'+t.ready+'</div>'}}else $('drop').textContent=t.dropping;updateQueue();}
-
- const pegBodies=[];
- const activeBalls=new Set();
- function updateQueue(){
-  const onBoard=activeBalls.size;
-  const t=L[language];
-  $('queue').textContent=t.board+onBoard+(language==='ja'?'球':'')+t.settling+'0'+(language==='ja'?'球':'');
- }
- const board=$('board');
- const csrfTokenPromise=fetch('/api/me',{credentials:'same-origin'}).then(r=>r.json()).then(d=>{
-   if(!d.authenticated){location.href='/login';throw new Error('Discord連携してね')}
-   if(d.error) throw new Error('残高を読み込めませんでした');
-   displayedBalance=Number(d.owo_balance);language=d.language||'en';$('languageSelect').value=language;applyLanguage();
-   $('balance').textContent='OWO '+displayedBalance.toLocaleString(language==='ja'?'ja-JP':'en-US');
-   csrfToken=d.csrf_token;
-   return csrfToken;
- });
- const svgNS='http://www.w3.org/2000/svg';
- function renderBoard(){
-  spacing=Math.min(44,760/(rows+1));
-  rowGap=(slotY-41)/(rows-1);
-  top=41;
-  $('pegs').replaceChildren();$('slots').replaceChildren();pegBodies.length=0;
-  for(let row=0;row<rows;row++){
-   const visible=row+2;
-   for(let j=0;j<=visible;j++){
-    const x=center-visible*spacing/2+j*spacing,y=top+row*rowGap,r=Math.min(5.5,spacing*.125);
-    const peg=document.createElementNS(svgNS,'circle');
-    peg.setAttribute('cx',x);peg.setAttribute('cy',y);peg.setAttribute('r',r);
-    pegBodies.push({x,y,r});
-    $('pegs').appendChild(peg);
-   }
-  }
-  const count=rows+1,w=Math.min(36,spacing*.82);
-  const values=getMultipliers();
-  values.forEach((m,i)=>{
-   const g=document.createElementNS(svgNS,'g');g.setAttribute('class','slot');
-   const x=center-rows*spacing/2+i*spacing-w/2,y=slotY;
-   const rect=document.createElementNS(svgNS,'rect');rect.setAttribute('x',x);rect.setAttribute('y',y);rect.setAttribute('width',w);rect.setAttribute('height',43);rect.setAttribute('rx',5);
-   rect.setAttribute('fill',(i===0||i===count-1)?'#f00046':(Math.abs(i-(count-1)/2)<=2?'#ffbd22':'#ff6427'));g.appendChild(rect);
-   const label=document.createElementNS(svgNS,'text');label.setAttribute('x',x+w/2);label.setAttribute('y',y+27);label.setAttribute('text-anchor','middle');label.setAttribute('font-size',Math.max(9,Math.min(17,w*.43)));label.setAttribute('font-weight','900');label.setAttribute('fill','#101f2a');label.textContent=m+'x';g.appendChild(label);
-   $('slots').appendChild(g);
-  });
-  $('rowsLabel').textContent=rows+' ROWS';
-  $('pocketCount').textContent=count+' POCKETS';
- }
- renderBoard();
- updateOptionState();
- function setOptions(nextRisk,nextRows){
-  if(pending>0)return;
-  risk=nextRisk;rows=nextRows;
-  renderBoard();updateOptionState();
- }
- $('riskOptions').addEventListener('click',event=>{
-  const button=event.target.closest('[data-risk]');
-  if(button)setOptions(button.dataset.risk,rows);
- });
- $('rowsSelect').addEventListener('change',()=>setOptions(risk,Number($('rowsSelect').value)));
- function spawnBall(){
-  const ball=document.createElementNS('http://www.w3.org/2000/svg','circle');
-  ball.setAttribute('r','14');ball.setAttribute('fill','#f0443e');ball.setAttribute('stroke','#ffd6d2');ball.setAttribute('stroke-width','1.8');
-  ball.style.filter='drop-shadow(0 2px 3px #000b) drop-shadow(0 0 2px #ff5a4f)';
-  const shine=document.createElementNS('http://www.w3.org/2000/svg','circle');
-  shine.setAttribute('r','2.8');shine.setAttribute('fill','#ffd8d2');shine.setAttribute('opacity','.95');
-  board.appendChild(ball);board.appendChild(shine);
-  function move(x,y){ball.setAttribute('cx',x);ball.setAttribute('cy',y);shine.setAttribute('cx',x-2.2);shine.setAttribute('cy',y-2.4)}
-  const startX=center+(Math.random()-.5)*6;
-  const startY=12;
-  move(startX,startY);
-  return {ball,shine,move,startX,startY};
- }
- function animatePhysics(visual,frames){
-  return new Promise(resolve=>{
-   if(!Array.isArray(frames)||frames.length<2){resolve(false);return}
-   const points=frames;
-   const duration=Math.max(350,(points.length-1)*(1000/180));
-   const started=performance.now();
-   function frame(now){
-    const progress=Math.min(1,(now-started)/duration);
-    const index=progress*(points.length-1);
-    const low=Math.floor(index),high=Math.min(points.length-1,low+1),part=index-low;
-    const p=points[low],q=points[high];
-    visual.move(p[0]+(q[0]-p[0])*part,p[1]+(q[1]-p[1])*part);
-    if(progress<1){requestAnimationFrame(frame);return}
-    const last=points[points.length-1];visual.move(last[0],last[1]);resolve(true);
-   }
-   requestAnimationFrame(frame);
-  });
- }
-async function refreshBalance(){
-  if(pending>0)return;
-  try{
-   const response=await fetch('/api/me',{credentials:'same-origin'});
-   const data=await response.json();
-   if(pending===0&&data.authenticated&&Number.isFinite(Number(data.owo_balance))){
-    displayedBalance=Number(data.owo_balance);
-    $('balance').textContent='OWO '+displayedBalance.toLocaleString(language==='ja'?'ja-JP':'en-US');
-   }
-  }catch(_){}
- }
- async function launchOne(){
-  const stake=Number($("stake").value);
-  if(!Number.isSafeInteger(stake)||stake<1||stake>1000000){$("result").innerHTML='<div class="hint">'+L[language].invalid+'</div>';return}
-  if(displayedBalance===null||!Number.isFinite(displayedBalance)){$("result").innerHTML='<div class="hint">'+L[language].loading+'</div>';return}
-  if(displayedBalance<stake){$("result").innerHTML='<div class="hint">'+L[language].insufficient+'</div>';return}
-
-  pending++;
-  $("drop").disabled=false;
-  displayedBalance-=stake;
-  $("balance").textContent="OWO "+displayedBalance.toLocaleString(language==="ja"?"ja-JP":"en-US");
-  const visual=spawnBall();
-  activeBalls.add(visual);
-  updateQueue();
-  $("drop").textContent=L[language].dropping;
-  $("result").innerHTML='<div class="hint">'+L[language].falling+'</div>';
-  try{
-   const response=await csrfTokenPromise.then(csrf=>fetch("/api/plinko/play",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json","X-CSRF-Token":csrf},body:JSON.stringify({stake,rows,risk})}));
-   const prepared=await response.json();
-   if(!response.ok)throw new Error(prepared.message||"ゲームの開始に失敗したよ。");
-   await animatePhysics(visual,prepared.frames);
-   const settleResponse=await fetch("/api/plinko/settle",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json","X-CSRF-Token":csrfToken},body:JSON.stringify({settlement_id:prepared.settlement_id})});
-   const settled=await settleResponse.json();
-   if(!settleResponse.ok)throw new Error(settled.message||"払い戻しの精算に失敗したよ。");
-   // Keep the local balance optimistic while other balls are still settling.
-   const pocket=Number(settled.pocket),multiplier=Number(settled.multiplier),payout=Number(settled.payout);
-   visual.ball.remove();visual.shine.remove();activeBalls.delete(visual);completed++;updateQueue();
-   const netChange=payout-stake;
-   const slot=document.querySelectorAll("#slots .slot")[pocket];
-   if(slot){slot.querySelector("rect").setAttribute("stroke","#fff");slot.querySelector("rect").setAttribute("stroke-width","4");setTimeout(()=>{slot.querySelector("rect").removeAttribute("stroke");slot.querySelector("rect").removeAttribute("stroke-width")},700)}
-   const sign=netChange>=0?"+":"";
-   const chip=document.createElement("span");chip.textContent=multiplier+"x ("+sign+Number(netChange).toLocaleString(language==="ja"?"ja-JP":"en-US")+")";
-   $("history").prepend(chip);while($("history").children.length>12)$("history").lastElementChild.remove();
-   $("result").innerHTML='<div class="mult">'+multiplier+'x</div><div>'+L[language].stake+stake.toLocaleString(language==="ja"?"ja-JP":"en-US")+L[language].payout+payout.toLocaleString(language==="ja"?"ja-JP":"en-US")+'</div><div class="hint">'+L[language].completed+completed+L[language].net+sign+Number(netChange).toLocaleString(language==="ja"?"ja-JP":"en-US")+'</div>';
-  }catch(e){
-   visual.ball.remove();visual.shine.remove();activeBalls.delete(visual);updateQueue();
-   await refreshBalance();
-   $("result").innerHTML='<div class="hint">'+String(e.message).replace(/[<>&"]/g,c=>({"<":"&lt;",">":"&gt;","&":"&amp;",'"':"&quot;"}[c]))+'</div>';
-   if(e.message.includes("連携"))setTimeout(()=>location.href="/login",800);
-  }finally{
-   pending=Math.max(0,pending-1);
-   updateQueue();
-   $("drop").textContent=L[language].drop;
-   $("drop").disabled=false;
-   if(pending===0)await refreshBalance();
-  }
- }
- $('languageSelect').addEventListener('change',async()=>{const next=$('languageSelect').value;try{const r=await fetch('/api/preferences/language',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':csrfToken},body:JSON.stringify({language:next})});if(!r.ok)throw Error();language=next;applyLanguage();}catch(e){$('languageSelect').value=language}});
- applyLanguage();
- $('drop').addEventListener('click',()=>launchOne());
-  async function sendPresence(){try{await fetch('/api/presence',{method:'POST',credentials:'same-origin'})}catch(e){}}
-  sendPresence();setInterval(sendPresence,30000);
+ for(let i=particles.length-1;i>=0;i--){const p=particles[i];p.vy+=380*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt*1.3;if(p.life<=0)particles.splice(i,1)}
+}
+function roundRect(x,y,w,h,r){ctx.beginPath();ctx.roundRect(x,y,w,h,r)}
+function render(){
+ ctx.fillStyle='#090e1a';ctx.fillRect(0,0,W,H);const g=ctx.createRadialGradient(W/2,H*.35,10,W/2,H*.45,Math.max(W,H)*.62);g.addColorStop(0,'rgba(34,211,238,.11)');g.addColorStop(.6,'rgba(59,130,246,.04)');g.addColorStop(1,'rgba(9,14,26,0)');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+ pegs.forEach(row=>row.forEach(p=>{if(p.glow>0){ctx.beginPath();ctx.arc(p.x,p.y,p.r+p.glow*6,0,Math.PI*2);ctx.fillStyle='rgba(34,211,238,'+(p.glow*.4)+')';ctx.fill()}ctx.beginPath();ctx.arc(p.x,p.y,p.r+p.glow,0,Math.PI*2);ctx.fillStyle=p.glow>.2?'#a5f3fc':'#f1f5f9';ctx.shadowColor='#22d3ee';ctx.shadowBlur=p.glow>0?11:4;ctx.fill();ctx.shadowBlur=0}));
+ slots.forEach((s,i)=>{const y=s.y+Math.sin(s.bounce*Math.PI)*4,c=colorAt(i,slots.length);roundRect(s.x,y,s.w,s.h,5);ctx.fillStyle=c;ctx.shadowColor=c;ctx.shadowBlur=s.flash*12;ctx.fill();ctx.shadowBlur=0;ctx.fillStyle='#070b14';ctx.textAlign='center';ctx.textBaseline='middle';const label=Number(s.mult).toFixed(2).replace(/0+$/,'').replace(/\.$/,'')+'x';let fs=Math.min(12,Math.max(6,s.h*.4));ctx.font='900 '+fs+'px sans-serif';while(ctx.measureText(label).width>s.w*.86&&fs>5){fs-=.5;ctx.font='900 '+fs+'px sans-serif'}ctx.fillText(label,s.cx,y+s.h/2)});
+ balls.forEach(b=>{for(let i=1;i<b.trail.length;i++){const t=i/b.trail.length;ctx.beginPath();ctx.moveTo(b.trail[i-1].x,b.trail[i-1].y);ctx.lineTo(b.trail[i].x,b.trail[i].y);ctx.strokeStyle='rgba(34,211,238,'+(t*.5)+')';ctx.lineWidth=Math.max(1,b.r*t);ctx.lineCap='round';ctx.stroke()}ctx.beginPath();ctx.arc(b.x,b.y,b.r,0,Math.PI*2);const q=ctx.createRadialGradient(b.x-b.r*.3,b.y-b.r*.3,1,b.x,b.y,b.r);q.addColorStop(0,'#fff');q.addColorStop(.55,'#fde047');q.addColorStop(1,'#f97316');ctx.fillStyle=q;ctx.shadowColor='#facc15';ctx.shadowBlur=10;ctx.fill();ctx.shadowBlur=0});
+ particles.forEach(p=>{ctx.globalAlpha=Math.max(0,p.life);ctx.fillStyle=p.color;ctx.fillRect(p.x,p.y,4,4)});ctx.globalAlpha=1;
+}
+function loop(t){if(!lastTime)lastTime=t;const dt=Math.min(.05,Math.max(.001,(t-lastTime)/1000));lastTime=t;step(dt);render();requestAnimationFrame(loop)}
+$('drop-button').addEventListener('click',dropBall);$('auto-button').addEventListener('click',toggleAuto);
+$('sound-toggle').addEventListener('click',()=>{state.sound=!state.sound;$('sound-toggle').textContent=state.sound?'🔊':'🔇';$('sound-toggle').classList.toggle('muted',!state.sound);if(state.sound)audioCtx()});
+$('bet-dec').addEventListener('click',()=>{$('bet-amount').value=Math.max(1,(Number($('bet-amount').value)||1)-10)});
+$('bet-inc').addEventListener('click',()=>{$('bet-amount').value=Math.min(1000000,(Number($('bet-amount').value)||1)+10)});
+$('bet-half').addEventListener('click',()=>{$('bet-amount').value=Math.max(1,Math.floor((Number($('bet-amount').value)||1)/2))});
+$('bet-double').addEventListener('click',()=>{$('bet-amount').value=Math.min(1000000,(Number($('bet-amount').value)||1)*2)});
+$('bet-amount').addEventListener('change',()=>{$('bet-amount').value=Math.max(1,Math.min(1000000,Math.floor(Number($('bet-amount').value)||1)))});
+document.querySelectorAll('.risk-option').forEach(b=>b.addEventListener('click',()=>setRisk(b.dataset.risk)));
+$('rows-range').addEventListener('input',e=>setRows(Number(e.target.value)));
+$('rows-dec').addEventListener('click',()=>setRows(state.rows-1));$('rows-inc').addEventListener('click',()=>setRows(state.rows+1));
+if(typeof ResizeObserver!=='undefined')new ResizeObserver(size).observe(stage);window.addEventListener('resize',size);
+async function init(){size();setRows(12);setRisk('med');try{await loadWallet()}catch(e){toast(e.message);if(String(e.message).includes('Discord'))location.href='/login'}requestAnimationFrame(loop)}
+init();
 })();
 </script>
 </body>

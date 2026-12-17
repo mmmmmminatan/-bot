@@ -873,20 +873,18 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
       const [col, row] = key.split(',').map(Number);
       finalGrid[col][row] = null;
     }
-    // 6レーンを左から右へ150ms間隔で落下。現在の宝石を残したまま新しい宝石を上側に配置し、1回の連続アニメーションで入れ替える。
+    // 右端レーンを先に最後まで落とし、その完了後に左端から右方向へ150ms間隔で落とす。
     const laneDropDuration = 500;
-    const drops = [];
     for (let col = 0; col < 6; col++) {
       const { strip, slots } = columns[col];
-      // 上側に新しい宝石を準備し、下側の現在表示は消さない。
-      for (let row = 0; row < 5; row++) {
-        fillSlot(slots[row], finalGrid[col][row]);
-      }
+      // 新しい宝石を上側に準備し、現在の宝石は下側に残す。
+      for (let row = 0; row < 5; row++) fillSlot(slots[row], finalGrid[col][row]);
       strip.style.transition = 'none';
       strip.style.transform = 'translate3d(0,0,0)';
     }
     void columns[0].strip.offsetHeight;
-    for (let col = 0; col < 6; col++) {
+
+    async function dropLane(col) {
       const { strip, slots } = columns[col];
       const animation = strip.animate(
         [
@@ -895,20 +893,28 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
         ],
         { duration: laneDropDuration, easing: 'cubic-bezier(.4,0,1,1)', fill: 'forwards' }
       );
-      drops.push(animation.finished.catch(() => {}).then(() => {
-        // アニメーション終了と同じフレームで新しい表示位置を確定し、空白フレームを作らない。
-        animation.cancel();
-        strip.style.transition = 'none';
-        strip.style.transform = 'translate3d(0,0,0)';
-        for (let row = 0; row < 5; row++) {
-          fillSlot(slots[row + 5], finalGrid[col][row]);
-          fillSlot(slots[row], null);
-        }
-        playReelStopSound();
-      }));
-      if (col < 5) await wait(150);
+      await animation.finished.catch(() => {});
+      // 終了フレームで表示位置を確定し、空白・点滅を防ぐ。
+      animation.cancel();
+      strip.style.transition = 'none';
+      strip.style.transform = 'translate3d(0,0,0)';
+      for (let row = 0; row < 5; row++) {
+        fillSlot(slots[row + 5], finalGrid[col][row]);
+        fillSlot(slots[row], null);
+      }
+      playReelStopSound();
     }
-    await Promise.all(drops);
+
+    // 右端が完全に落ち切るまで、他のレーンは動かさない。
+    await dropLane(5);
+
+    // 右端の完了後、左端から右へ150msずつずらして落とす。
+    const remainingDrops = [];
+    for (let col = 0; col < 5; col++) {
+      remainingDrops.push(dropLane(col));
+      if (col < 4) await wait(150);
+    }
+    await Promise.all(remainingDrops);
 
     // 新しい爆弾は停止した出目のマスに固定する。以後の連鎖でも位置を変えない。
     if (newBomb) {

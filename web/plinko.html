@@ -146,7 +146,7 @@ function layout(){
  const n=state.rows,side=Math.max(10,W*.032),slotH=mobile?Math.max(25,Math.min(35,(W+12)*.095)):Math.max(25,Math.min(35,H*.095)),gap=11,bottom=mobile?20:7;
  const bottomCols=n+2,usable=Math.max(180,W-side*2),horizontalPitch=usable/(bottomCols-1);
  const pr=Math.max(2.4,Math.min(5.2,horizontalPitch*.16));
- const top=mobile?44:Math.max(8,(H-((n-1)*horizontalPitch+pr+gap+slotH+bottom))/2);
+ const top=mobile?70:Math.max(8,(H-((n-1)*horizontalPitch+pr+gap+slotH+bottom))/2);
  const availablePitch=Math.max(8,(H-top-pr-gap-slotH-bottom)/Math.max(1,n-1));
  const sx=mobile?Math.min(horizontalPitch,availablePitch):horizontalPitch,sy=sx;
  pegs=[];
@@ -155,7 +155,7 @@ function layout(){
  slots=[];
  for(let i=0;i<=n;i++){const x0=last[i].x,x1=last[i+1].x,w=Math.max(9,x1-x0-slotGap);slots.push({x:x0+slotGap/2,y:slotY,w,h:slotH,cx:(x0+x1)/2,mult:mults[i]||0,bounce:0,flash:0})}
 }
-function size(){const r=stage.getBoundingClientRect();W=Math.max(260,Math.floor(r.width-12));if(matchMedia('(max-width:600px)').matches){const n=state.rows,side=Math.max(10,W*.032),usable=Math.max(180,W-side*2),pitch=usable/(n+1),pr=Math.max(2.4,Math.min(5.2,pitch*.16)),slotH=Math.max(25,Math.min(35,(W+12)*.095)),top=44,bottom=20;stage.style.height=Math.ceil(top+(n-1)*pitch+pr+11+slotH+bottom+6)+'px'}else{stage.style.height=''}const updated=stage.getBoundingClientRect();H=Math.max(120,Math.floor(updated.height-6));dpr=Math.min(devicePixelRatio||1,2);canvas.width=Math.floor(W*dpr);canvas.height=Math.floor(H*dpr);canvas.style.width=W+'px';canvas.style.height=H+'px';ctx.setTransform(dpr,0,0,dpr,0,0);layout()}
+function size(){const r=stage.getBoundingClientRect();W=Math.max(260,Math.floor(r.width-12));if(matchMedia('(max-width:600px)').matches){const n=state.rows,side=Math.max(10,W*.032),usable=Math.max(180,W-side*2),pitch=usable/(n+1),pr=Math.max(2.4,Math.min(5.2,pitch*.16)),slotH=Math.max(25,Math.min(35,(W+12)*.095)),top=70,bottom=20;stage.style.height=Math.ceil(top+(n-1)*pitch+pr+11+slotH+bottom+6)+'px'}else{stage.style.height=''}const updated=stage.getBoundingClientRect();H=Math.max(120,Math.floor(updated.height-6));dpr=Math.min(devicePixelRatio||1,2);canvas.width=Math.floor(W*dpr);canvas.height=Math.floor(H*dpr);canvas.style.width=W+'px';canvas.style.height=H+'px';ctx.setTransform(dpr,0,0,dpr,0,0);layout()}
 function setRows(v){if(state.busy||balls.length)return;state.rows=Math.max(8,Math.min(16,Math.round(v)));$('rows-range').value=state.rows;$('rows-value').textContent=state.rows;$('rows-dec').disabled=state.rows<=8;$('rows-inc').disabled=state.rows>=16;balls=[];size()}
 function setRisk(v){if(!configs[v]||state.busy||balls.length)return;state.risk=v;document.querySelectorAll('.risk-option').forEach(b=>{b.classList.remove('active-low','active-med','active-high');if(b.dataset.risk===v)b.classList.add('active-'+v)});layout()}
 function renderBalance(){$('balance-value').textContent=state.balance===null?'—':money(state.balance)}

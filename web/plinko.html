@@ -70,6 +70,22 @@ html,body{width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(
   .mini-btn,.bet-box,.risk-segmented,.rows-stepper{height:29px}
   #drop-button,#auto-button{height:35px}
 }
+
+/* PLINKO: remove non-game header rows so the board and controls remain playable on mobile. */
+@media(max-width:600px){
+  #mbot-global-header{display:none!important}
+  .top-bar,.history-bar{display:none!important}
+  body{padding:0!important}
+  body.mbot-has-global-nav{padding-bottom:0!important}
+  .game-shell{
+    flex:1 1 0!important;
+    width:100%!important;max-width:none!important;
+    height:auto!important;min-height:0!important;
+    margin:0!important;
+  }
+  .board-stage{flex:1 1 0;min-height:0!important}
+  .control-deck{flex:0 0 auto}
+}
 </style>
 </head>
 <body>

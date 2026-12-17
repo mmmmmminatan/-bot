@@ -873,68 +873,42 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradi
       const [col, row] = key.split(',').map(Number);
       finalGrid[col][row] = null;
     }
-    // 6レーンを左から右へ150ms間隔で動かす。まず現在の宝石を落とし、その後に新しい宝石を上から落とす。
-    const laneDropDuration = 500;
-    async function runStaggeredDrop(prepareLane, finishLane) {
-      const drops = [];
-      for (let col = 0; col < 6; col++) {
-        const { strip, slots } = columns[col];
-        prepareLane(col, slots);
+    // 現在の宝石を表示したまま新しい出目を上側に準備し、1回の連続落下で切り替える。
+    const laneDropDuration = 420;
+    const drops = [];
+    for (let col = 0; col < 6; col++) {
+      const { strip, slots } = columns[col];
+      for (let row = 0; row < 5; row++) {
+        fillSlot(slots[row], finalGrid[col][row]);
+      }
+      strip.style.transition = 'none';
+      strip.style.transform = 'translate3d(0,0,0)';
+    }
+    // 全レーンの初期位置を描画に反映してからアニメーションを開始する。
+    for (const { strip } of columns) void strip.offsetHeight;
+    for (let col = 0; col < 6; col++) {
+      const { strip, slots } = columns[col];
+      const animation = strip.animate(
+        [
+          { transform: 'translate3d(0,0,0)' },
+          { transform: 'translate3d(0,50%,0)' }
+        ],
+        { duration: laneDropDuration, easing: 'cubic-bezier(.4,0,1,1)', fill: 'forwards' }
+      );
+      drops.push(animation.finished.catch(() => {}).then(() => {
+        // アニメーション終了フレームで下段へ確定し、空白・点滅を作らない。
+        animation.cancel();
         strip.style.transition = 'none';
         strip.style.transform = 'translate3d(0,0,0)';
-      }
-      void columns[0].strip.offsetHeight;
-      for (let col = 0; col < 6; col++) {
-        const { strip, slots } = columns[col];
-        const animation = strip.animate(
-          [
-            { transform: 'translate3d(0,0,0)' },
-            { transform: 'translate3d(0,50%,0)' }
-          ],
-          { duration: laneDropDuration, easing: 'cubic-bezier(.4,0,1,1)', fill: 'forwards' }
-        );
-        drops.push(animation.finished.catch(() => {}).then(() => {
-          // fill:forwards のアニメーション効果を解除してから表示位置を確定する。
-          // 解除しないと古い transform が残り、下段へ配置した宝石まで画面外に隠れる。
-          animation.cancel();
-          strip.style.transition = 'none';
-          strip.style.transform = 'translate3d(0,0,0)';
-          finishLane(col, slots);
-        }));
-        if (col < 5) await wait(150);
-      }
-      await Promise.all(drops);
-    }
-
-    // 第1段階：表示中の宝石が左から順に下へ抜ける。上側は空白。
-    await runStaggeredDrop(
-      (_col, slots) => {
-        for (let row = 0; row < 5; row++) fillSlot(slots[row], null);
-      },
-      (_col, slots) => {
-        for (let row = 0; row < 5; row++) {
-          fillSlot(slots[row], null);
-          fillSlot(slots[row + 5], null);
-        }
-      }
-    );
-
-    // 第2段階：新しい宝石を上側に置き、左から150ms間隔で表示位置へ落とす。
-    await runStaggeredDrop(
-      (col, slots) => {
-        for (let row = 0; row < 5; row++) {
-          fillSlot(slots[row], finalGrid[col][row]);
-          fillSlot(slots[row + 5], null);
-        }
-      },
-      (col, slots) => {
         for (let row = 0; row < 5; row++) {
           fillSlot(slots[row + 5], finalGrid[col][row]);
           fillSlot(slots[row], null);
         }
         playReelStopSound();
-      }
-    );
+      }));
+      if (col < 5) await wait(150);
+    }
+    await Promise.all(drops);
 
     // 新しい爆弾は停止した出目のマスに固定する。以後の連鎖でも位置を変えない。
     if (newBomb) {

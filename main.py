@@ -8797,16 +8797,12 @@ def web_api_blackjack_wager():
     try:
         with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
             with connection.cursor() as cursor:
-                cursor.execute("SELECT payload ->> %s FROM bot_json_data WHERE data_key=%s FOR UPDATE",
-                               (uid, str(BALANCES_FILE)))
-                row = cursor.fetchone()
-                balance = int(row[0]) if row and row[0] is not None else 0
+                balance = excavation_read_balance(cursor, uid, "OWO", lock=True)
                 if balance < amount:
-                    return jsonify({"error":"insufficient_score","message":"残高が足りません。","balance":balance}), 400
+                    return jsonify({"error":"insufficient_balance","message":"残高が足りません。","balance":balance}), 400
                 after = balance - amount
-                cursor.execute("UPDATE bot_json_data SET payload=jsonb_set(payload,ARRAY[%s]::text[],to_jsonb(%s::bigint),true),updated_at=NOW() WHERE data_key=%s",
-                               (uid, after, str(BALANCES_FILE)))
-        return jsonify({"ok":True,"balance":after,"deducted":amount})
+                excavation_write_balance(cursor, uid, "OWO", after)
+        return jsonify({"ok":True,"balance":after,"deducted":amount,"currency":"OWO"})
     except Exception:
         app.logger.exception("3D Blackjack chip wager failed")
         return jsonify({"error":"wager_unavailable","message":"チップを賭けられませんでした。"}), 503

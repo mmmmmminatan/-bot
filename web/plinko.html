@@ -180,65 +180,25 @@ button:disabled{opacity:.55;cursor:wait}
   move(startX,startY);
   return {ball,shine,move,startX,startY};
  }
- function startPreviewPhysics(visual){
-  let x=visual.startX,y=visual.startY,vx=(Math.random()-.5)*34,vy=0,last=performance.now(),active=true;
-  const radius=14;
-  function tick(now){
-   if(!active)return;
-   const dt=Math.min(.032,(now-last)/1000);last=now;
-   const steps=Math.max(1,Math.ceil(dt/(1/240))),step=dt/steps;
-   for(let n=0;n<steps;n++){
-    vy+=1550*step;x+=vx*step;y+=vy*step;
-    for(const peg of pegBodies){
-     const dx=x-peg.x,dy=y-peg.y,dist=Math.hypot(dx,dy),min=radius+peg.r;
-     if(dist>0&&dist<min){
-      const nx=dx/dist,ny=dy/dist,overlap=min-dist;
-      x+=nx*overlap;y+=ny*overlap;
-      const vn=vx*nx+vy*ny;
-      if(vn<0){vx-=(1.28*vn)*nx;vy-=(1.28*vn)*ny;vx*=.985}
-     }
-    }
-   }
-   visual.move(x,y);
-   visual.previewPosition={x,y};
-   visual.previewVelocity={x:vx,y:vy};
-   requestAnimationFrame(tick);
-  }
-  requestAnimationFrame(tick);
-  return {stop(){active=false;return {x,y,vx,vy}}};
- }
- function animatePhysics(visual,frames,start){
+ function animatePhysics(visual,frames){
   return new Promise(resolve=>{
    if(!Array.isArray(frames)||frames.length<2){resolve(false);return}
-   // Join the authoritative path at the nearest point to the live preview position.
-   let join=0,best=Infinity;
-   for(let i=0;i<frames.length;i++){
-    const dx=frames[i][0]-start.x,dy=frames[i][1]-start.y;
-    const score=dx*dx+dy*dy*.7;
-    if(score<best){best=score;join=i}
+   const points=frames;
+   const duration=Math.max(350,(points.length-1)*(1000/180));
+   const started=performance.now();
+   function frame(now){
+    const progress=Math.min(1,(now-started)/duration);
+    const index=progress*(points.length-1);
+    const low=Math.floor(index),high=Math.min(points.length-1,low+1),part=index-low;
+    const p=points[low],q=points[high];
+    visual.move(p[0]+(q[0]-p[0])*part,p[1]+(q[1]-p[1])*part);
+    if(progress<1){requestAnimationFrame(frame);return}
+    const last=points[points.length-1];visual.move(last[0],last[1]);resolve(true);
    }
-   const target=frames[join],fromX=start.x,fromY=start.y,bridgeStart=performance.now(),bridgeDuration=100;
-   function bridge(now){
-    const t=Math.min(1,(now-bridgeStart)/bridgeDuration),eased=t*t*(3-2*t);
-    visual.move(fromX+(target[0]-fromX)*eased,fromY+(target[1]-fromY)*eased);
-    if(t<1){requestAnimationFrame(bridge);return}
-    const points=frames.slice(join);
-    const duration=Math.max(180,(points.length-1)*(1000/240));
-    const pathStart=performance.now();
-    function frame(time){
-     const progress=Math.min(1,(time-pathStart)/duration);
-     const index=progress*(points.length-1),low=Math.floor(index),high=Math.min(points.length-1,low+1),part=index-low;
-     const a=points[low],b=points[high];
-     visual.move(a[0]+(b[0]-a[0])*part,a[1]+(b[1]-a[1])*part);
-     if(progress<1){requestAnimationFrame(frame);return}
-     const last=points[points.length-1];visual.move(last[0],last[1]);resolve(true);
-    }
-    requestAnimationFrame(frame);
-   }
-   requestAnimationFrame(bridge);
+   requestAnimationFrame(frame);
   });
  }
- async function refreshBalance(){
+async function refreshBalance(){
   if(pending>0)return;
   try{
    const response=await fetch('/api/me',{credentials:'same-origin'});
@@ -263,23 +223,16 @@ button:disabled{opacity:.55;cursor:wait}
   updateQueue();
   $("drop").textContent=L[language].dropping;
   $("result").innerHTML='<div class="hint">'+L[language].falling+'</div>';
-  let preview=null;
   try{
-   // Run live gravity and peg collisions immediately; do not wait for the API response.
-   preview=startPreviewPhysics(visual);
-   const requestPromise=csrfTokenPromise.then(csrf=>fetch("/api/plinko/play",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json","X-CSRF-Token":csrf},body:JSON.stringify({stake,rows,risk})}));
-   const response=await requestPromise;
+   const response=await csrfTokenPromise.then(csrf=>fetch("/api/plinko/play",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json","X-CSRF-Token":csrf},body:JSON.stringify({stake,rows,risk})}));
    const settled=await response.json();
-   const previewPosition=preview.stop();
    if(!response.ok)throw new Error(settled.message||"払い戻しの保存に失敗したよ。");
-   // The score is already settled; show the confirmed balance while the physical path plays.
    displayedBalance=Number(settled.balance);
+   await animatePhysics(visual,settled.frames);
+   // Show the confirmed multiplier and balance on pocket entry without an extra delay.
    $("balance").textContent="OWO "+displayedBalance.toLocaleString(language==="ja"?"ja-JP":"en-US");
-   await animatePhysics(visual,settled.frames,previewPosition);
-   // Hold the ball visibly inside its pocket before clearing the animation.
-   await new Promise(resolve=>setTimeout(resolve,320));
-   visual.ball.remove();visual.shine.remove();activeBalls.delete(visual);completed++;updateQueue();
    const pocket=Number(settled.pocket),multiplier=Number(settled.multiplier),payout=Number(settled.payout);
+   visual.ball.remove();visual.shine.remove();activeBalls.delete(visual);completed++;updateQueue();
    const netChange=payout-stake;
    const slot=document.querySelectorAll("#slots .slot")[pocket];
    if(slot){slot.querySelector("rect").setAttribute("stroke","#fff");slot.querySelector("rect").setAttribute("stroke-width","4");setTimeout(()=>{slot.querySelector("rect").removeAttribute("stroke");slot.querySelector("rect").removeAttribute("stroke-width")},700)}
@@ -288,7 +241,6 @@ button:disabled{opacity:.55;cursor:wait}
    $("history").prepend(chip);while($("history").children.length>12)$("history").lastElementChild.remove();
    $("result").innerHTML='<div class="mult">'+multiplier+'x</div><div>'+L[language].stake+stake.toLocaleString(language==="ja"?"ja-JP":"en-US")+L[language].payout+payout.toLocaleString(language==="ja"?"ja-JP":"en-US")+'</div><div class="hint">'+L[language].completed+completed+L[language].net+sign+Number(netChange).toLocaleString(language==="ja"?"ja-JP":"en-US")+'</div>';
   }catch(e){
-   if(preview)preview.stop();
    visual.ball.remove();visual.shine.remove();activeBalls.delete(visual);updateQueue();
    await refreshBalance();
    $("result").innerHTML='<div class="hint">'+String(e.message).replace(/[<>&"]/g,c=>({"<":"&lt;",">":"&gt;","&":"&amp;",'"':"&quot;"}[c]))+'</div>';

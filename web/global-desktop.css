@@ -1,29 +1,29 @@
-/* MBOT shared desktop/tablet shell. Mobile portrait remains unchanged. */
+/* Shared desktop + landscape-tablet navigation rail. Mobile portrait is unchanged. */
 .mbot-desktop-nav{display:none}
-@media (min-width:600px){
+@media (min-width:600px) and (orientation:landscape){
   html,body{min-width:0}
-  body{box-sizing:border-box;padding-right:184px!important}
+  body{box-sizing:border-box;padding-right:210px!important}
   body.mbot-desktop-has-header{padding-top:72px!important}
   #mbot-global-header{position:fixed!important;top:0!important;left:0!important;right:0!important;width:100%!important;z-index:100001!important}
   .mbot-desktop-nav{
-    position:fixed;z-index:100000;right:0;top:0;bottom:0;width:184px;
-    display:flex;flex-direction:column;gap:8px;padding:18px 10px;
-    overflow-y:auto;overflow-x:hidden;background:#151a27;border-left:1px solid #30394d;
-    color:#e7edf7;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+    position:fixed!important;z-index:2147483000!important;left:auto!important;right:0!important;top:0!important;bottom:0!important;
+    width:210px!important;display:flex!important;flex-direction:column!important;gap:6px!important;padding:14px 10px!important;
+    overflow-y:auto!important;overflow-x:hidden!important;background:#151a27!important;border-left:1px solid #30394d!important;
+    border-right:0!important;color:#e7edf7!important;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif!important;
   }
-  body.mbot-desktop-has-header .mbot-desktop-nav{top:72px}
-  .mbot-desktop-nav .mbot-dnav-heading{padding:10px 10px 4px;color:#8492a8;font-size:10px;font-weight:900;letter-spacing:1.3px}
+  body.mbot-desktop-has-header .mbot-desktop-nav{top:72px!important}
+  .mbot-desktop-nav .mbot-dnav-heading{display:block!important;padding:10px 9px 5px!important;color:#8492a8!important;font-size:10px!important;font-weight:900!important;letter-spacing:1.3px!important}
+  .mbot-desktop-nav .mbot-dnav-more-heading{margin-top:12px!important;padding-top:16px!important;border-top:1px solid #30394d!important}
   .mbot-desktop-nav a{
-    display:flex;align-items:center;gap:11px;min-height:42px;padding:8px 11px;
-    border:1px solid transparent;border-radius:10px;background:transparent;color:#d8e0ec;
-    text-decoration:none;font-size:13px;font-weight:800;white-space:nowrap;
+    display:flex!important;align-items:center!important;justify-content:flex-start!important;gap:9px!important;min-height:36px!important;
+    padding:7px 9px!important;border:1px solid transparent!important;border-radius:9px!important;background:transparent!important;
+    color:#d8e0ec!important;text-decoration:none!important;font-size:12px!important;font-weight:800!important;white-space:nowrap!important;
   }
-  .mbot-desktop-nav a:hover{background:#252e40;border-color:#35425b}
-  .mbot-desktop-nav a.active{background:#2b354a;border-color:#43536f;color:#fff}
-  .mbot-desktop-nav .mbot-dnav-icon{width:22px;flex:0 0 22px;text-align:center;font-size:17px}
+  .mbot-desktop-nav a:hover,.mbot-desktop-nav a.active{background:#2b354a!important;border-color:#43536f!important;color:#fff!important}
+  .mbot-desktop-nav .mbot-dnav-icon{width:21px!important;flex:0 0 21px!important;text-align:center!important;font-size:16px!important}
   body > .wrap,body > .shell,body > .app,body > .game-shell,body > .app-frame,
   body > main,body > .stage,body > .app-container,body > #app{
-    width:100%!important;max-width:none!important;margin-left:0!important;margin-right:0!important;
+    box-sizing:border-box!important;width:100%!important;max-width:none!important;margin-left:0!important;margin-right:0!important;
   }
   body > .game-shell{height:calc(100dvh - 72px)!important;min-height:0}
   body:not(.mbot-desktop-has-header) > .game-shell{height:100dvh!important}
@@ -32,66 +32,14 @@
   body > .wrap{padding-left:clamp(16px,2vw,30px)!important;padding-right:clamp(16px,2vw,30px)!important}
   .game-layout{grid-template-columns:minmax(0,1.25fr) minmax(300px,.85fr)!important;gap:clamp(14px,2vw,28px)!important;align-items:start}
   .layout{grid-template-columns:minmax(0,1.4fr) minmax(280px,.85fr)!important;gap:clamp(12px,1.8vw,24px)!important}
-  .game-shell .board-stage{min-width:0}
-  .game-shell .controls,.game-shell .control-panel{min-width:0}
+  .game-shell .board-stage,.game-shell .controls,.game-shell .control-panel{min-width:0}
   .stage-area{width:100%}
   .machine,.table-wrap,.table,.board-wrap{max-width:100%}
-}
-@media (min-width:600px) and (max-width:1050px){
-  body{padding-right:64px!important}
-  .mbot-desktop-nav{width:64px;padding:14px 5px;gap:7px}
-  .mbot-desktop-nav .mbot-dnav-heading{display:none}
-  .mbot-desktop-nav a{justify-content:center;padding:9px 4px;font-size:0;gap:0}
-  .mbot-desktop-nav .mbot-dnav-icon{font-size:19px}
-  .game-layout{grid-template-columns:minmax(0,1fr)!important}
-  .layout{grid-template-columns:minmax(0,1fr) minmax(250px,.75fr)!important}
-}
-@media (max-width:599px){
-  .mbot-desktop-nav{display:none!important}
-}
-
-
-/* Desktop/tablet More menu group */
-.mbot-desktop-nav .mbot-dnav-more-heading{
-  margin-top:12px;padding-top:16px;border-top:1px solid #30394d;
-}
-.mbot-desktop-nav .mbot-dnav-more-item{cursor:pointer}
-.mbot-desktop-nav .mbot-dnav-more-item:hover{background:#252e40;border-color:#35425b}
-@media (min-width:600px) and (max-width:1050px){
-  body{padding-right:210px!important}
-  .mbot-desktop-nav{width:210px;padding:14px 10px;gap:6px}
-  .mbot-desktop-nav .mbot-dnav-heading{display:block}
-  .mbot-desktop-nav a{justify-content:flex-start;padding:7px 9px;gap:9px;font-size:12px;min-height:36px}
-  .mbot-desktop-nav .mbot-dnav-icon{font-size:16px;width:21px;flex:0 0 21px}
-}
-
-/* Ensure landscape tablet/console browser gets the expanded More rail. */
-@media (min-width:600px) and (orientation:landscape) and (max-width:1050px){
-  body{padding-right:210px!important}
-  .mbot-desktop-nav{display:flex!important;width:210px!important;padding:14px 10px!important}
-  .mbot-desktop-nav .mbot-dnav-heading{display:block!important}
-  .mbot-desktop-nav a{justify-content:flex-start!important;padding:7px 9px!important;gap:9px!important;font-size:12px!important;min-height:36px!important}
-  .mbot-desktop-nav .mbot-dnav-icon{font-size:16px!important;width:21px!important;flex:0 0 21px!important}
-}
-
-/* Put the shared navigation rail on the RIGHT for desktop and landscape tablets. */
-@media (min-width:600px) and (orientation:landscape){
-  body{padding-left:0!important;padding-right:210px!important}
-  .mbot-desktop-nav{
-    left:auto!important;right:0!important;width:210px!important;
-    border-right:0!important;border-left:1px solid #30394d!important;
-    display:flex!important;padding:14px 10px!important;
-  }
-  body.mbot-desktop-has-header .mbot-desktop-nav{top:72px!important}
-  .mbot-desktop-nav .mbot-dnav-heading{display:block!important}
-  .mbot-desktop-nav a{justify-content:flex-start!important;padding:7px 9px!important;gap:9px!important;font-size:12px!important;min-height:36px!important}
-  .mbot-desktop-nav .mbot-dnav-icon{font-size:16px!important;width:21px!important;flex:0 0 21px!important}
-  body > .app,body > .wrap,body > .shell,body > .game-shell,body > .app-frame,
-  body > main,body > .stage,body > .app-container,body > #app{
-    width:100%!important;max-width:none!important;margin-left:0!important;margin-right:0!important;
-  }
 }
 @media (min-width:1051px) and (orientation:landscape){
   body{padding-right:184px!important}
   .mbot-desktop-nav{width:184px!important}
+}
+@media (max-width:599px),(orientation:portrait){
+  .mbot-desktop-nav{display:none!important}
 }

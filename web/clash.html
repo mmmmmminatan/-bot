@@ -116,6 +116,39 @@ body { background-color: #000 !important; }
   .app { background:#000; }
 }
 
+
+/* CRASH landscape alignment: center the game in the space beside the desktop rail. */
+@media (min-width: 901px) {
+  body {
+    display: block !important;
+    justify-content: initial !important;
+  }
+  .app {
+    box-sizing: border-box;
+    width: min(1400px, calc(100vw - 64px)) !important;
+    max-width: none !important;
+    margin-left: 64px !important;
+    margin-right: 0 !important;
+  }
+}
+@media (min-width: 1051px) {
+  .app {
+    width: min(1400px, calc(100vw - 184px)) !important;
+    margin-left: max(184px, calc(184px + (100vw - 184px - 1400px) / 2)) !important;
+  }
+}
+@media (min-width: 768px) and (max-width: 900px) and (orientation: landscape) {
+  body {
+    display: block !important;
+    padding-left: 64px !important;
+  }
+  .app {
+    width: calc(100vw - 64px) !important;
+    max-width: none !important;
+    margin: 0 !important;
+  }
+}
+
 </style>
 <link rel="stylesheet" href="/global-header.css?v=8"><script defer src="/global-header.js?v=9"></script>
 

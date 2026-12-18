@@ -169,12 +169,31 @@ html,body{width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(
  .stats-race-body{padding:20px 4px;text-align:center;color:var(--muted);font-size:12px}
 }
 
+
+/* M ROYAL PLAY loading screen: stays visible until wallet/auth and board are ready. */
+#plinko-loading{position:fixed;inset:0;z-index:99999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;padding:24px;background:radial-gradient(ellipse at 50% 42%,#142a46 0%,#080f1d 48%,#050811 100%);opacity:1;visibility:visible;transition:opacity .28s ease,visibility .28s ease}
+#plinko-loading.is-hidden{opacity:0;visibility:hidden;pointer-events:none}
+#plinko-loading img{display:block;width:min(72vw,340px);max-height:34vh;object-fit:contain;filter:drop-shadow(0 0 24px rgba(34,211,238,.24))}
+#plinko-loading .loading-brand{font-size:clamp(20px,5vw,30px);font-weight:1000;letter-spacing:.24em;color:#f8fafc;text-shadow:0 0 22px rgba(34,211,238,.35)}
+#plinko-loading .loading-sub{margin-top:-14px;font-size:10px;font-weight:800;letter-spacing:.32em;color:#94a3b8}
+#plinko-loading .loading-track{width:min(190px,48vw);height:3px;overflow:hidden;border-radius:99px;background:#26364c}
+#plinko-loading .loading-track:after{content:"";display:block;width:42%;height:100%;border-radius:99px;background:linear-gradient(90deg,#22d3ee,#60a5fa,#c084fc);animation:plinko-loading-run 1.05s ease-in-out infinite}
+#plinko-loading .loading-status{font-size:11px;color:#94a3b8;letter-spacing:.08em}
+@keyframes plinko-loading-run{0%{transform:translateX(-110%)}100%{transform:translateX(250%)}}
+@media(prefers-reduced-motion:reduce){#plinko-loading .loading-track:after{animation:none;width:100%}}
 </style>
 
 <link rel="stylesheet" href="/global-desktop.css?v=4">
 <script defer src="/global-desktop.js?v=3"></script>
 </head>
 <body>
+<div id="plinko-loading" role="status" aria-live="polite">
+ <img src="/mroyal-play-load-icon.png" alt="M ROYAL PLAY" fetchpriority="high" decoding="async">
+ <div class="loading-brand">M ROYAL PLAY</div>
+ <div class="loading-sub">PLINKO</div>
+ <div class="loading-track"></div>
+ <div class="loading-status" id="plinko-loading-status">ゲームを準備しています…</div>
+</div>
 <div class="game-shell">
 <header class="top-bar">
  <div class="logo-group"><div class="logo-badge">P</div><div class="logo-text">PLINKO</div></div>
@@ -359,7 +378,7 @@ document.querySelectorAll('.risk-option').forEach(b=>b.addEventListener('click',
 $('rows-range').addEventListener('input',e=>setRows(Number(e.target.value)));
 $('rows-dec').addEventListener('click',()=>setRows(state.rows-1));$('rows-inc').addEventListener('click',()=>setRows(state.rows+1));
 if(typeof ResizeObserver!=='undefined')new ResizeObserver(size).observe(stage);window.addEventListener('resize',size);
-async function init(){size();setRows(12);setRisk('med');try{await loadWallet()}catch(e){toast(e.message);if(String(e.message).includes('Discord'))location.href='/login'}requestAnimationFrame(loop)}
+async function init(){const loading=$('plinko-loading'),status=$('plinko-loading-status');size();setRows(12);setRisk('med');try{status.textContent='スコアとゲームデータを確認中…';const logo=loading.querySelector('img');if(logo&&!logo.complete)await new Promise(resolve=>{logo.onload=resolve;logo.onerror=resolve});await loadWallet();status.textContent='ゲーム準備完了';requestAnimationFrame(loop);requestAnimationFrame(()=>loading.classList.add('is-hidden'));setTimeout(()=>loading.remove(),350)}catch(e){status.textContent=e.message||'読み込みに失敗しました';toast(e.message);if(String(e.message).includes('Discord'))location.href='/login'}}
 init();
 })();
 </script>

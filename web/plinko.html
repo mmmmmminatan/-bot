@@ -331,7 +331,7 @@ function dropBall(){
  .catch(async e=>{state.pendingDrops=Math.max(0,state.pendingDrops-1);state.pendingBet=Math.max(0,state.pendingBet-bet);state.busy=state.pendingDrops>0;toast(e.message);try{await loadWallet()}catch(_){};if(String(e.message).includes('Discord'))setTimeout(()=>location.href='/login',700)})
  .finally(()=>{});
 }
-function toggleAuto(){state.auto=!state.auto;$('auto-button').classList.toggle('running',state.auto);$('auto-button').textContent=state.auto?'STOP':'AUTO';if(state.auto){dropBall();state.autoTimer=setInterval(()=>{if(state.auto)dropBall()},350)}else{clearInterval(state.autoTimer);state.autoTimer=null}}
+function toggleAuto(){state.auto=!state.auto;$('auto-button').classList.toggle('running',state.auto);$('auto-button').textContent=state.auto?'STOP':'AUTO';if(state.auto){dropBall();state.autoTimer=setInterval(()=>{if(state.auto)dropBall()},120)}else{clearInterval(state.autoTimer);state.autoTimer=null}}
 function arrive(b){
  if(b.pendingSettlement){
   const result=b.pendingSettlement;

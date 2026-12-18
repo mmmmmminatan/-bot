@@ -1,0 +1,51 @@
+/* MBOT shared desktop/tablet shell. Mobile portrait remains unchanged. */
+.mbot-desktop-nav{display:none}
+@media (min-width:768px){
+  html,body{min-width:0}
+  body{box-sizing:border-box;padding-left:184px!important}
+  body.mbot-desktop-has-header{padding-top:72px!important}
+  #mbot-global-header{position:fixed!important;top:0!important;left:0!important;right:0!important;width:100%!important;z-index:100001!important}
+  .mbot-desktop-nav{
+    position:fixed;z-index:100000;left:0;top:0;bottom:0;width:184px;
+    display:flex;flex-direction:column;gap:8px;padding:18px 10px;
+    overflow-y:auto;overflow-x:hidden;background:#151a27;border-right:1px solid #30394d;
+    color:#e7edf7;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  }
+  body.mbot-desktop-has-header .mbot-desktop-nav{top:72px}
+  .mbot-desktop-nav .mbot-dnav-heading{padding:10px 10px 4px;color:#8492a8;font-size:10px;font-weight:900;letter-spacing:1.3px}
+  .mbot-desktop-nav a{
+    display:flex;align-items:center;gap:11px;min-height:42px;padding:8px 11px;
+    border:1px solid transparent;border-radius:10px;background:transparent;color:#d8e0ec;
+    text-decoration:none;font-size:13px;font-weight:800;white-space:nowrap;
+  }
+  .mbot-desktop-nav a:hover{background:#252e40;border-color:#35425b}
+  .mbot-desktop-nav a.active{background:#2b354a;border-color:#43536f;color:#fff}
+  .mbot-desktop-nav .mbot-dnav-icon{width:22px;flex:0 0 22px;text-align:center;font-size:17px}
+  body > .wrap,body > .shell,body > .app,body > .game-shell,body > .app-frame,
+  body > main,body > .stage,body > .app-container,body > #app{
+    width:100%!important;max-width:none!important;margin-left:0!important;margin-right:0!important;
+  }
+  body > .game-shell{height:calc(100dvh - 72px)!important;min-height:0}
+  body:not(.mbot-desktop-has-header) > .game-shell{height:100dvh!important}
+  body > .app{min-height:calc(100dvh - 72px);margin:0!important}
+  body > .app-frame{min-height:calc(100dvh - 72px);box-shadow:none}
+  body > .wrap{padding-left:clamp(16px,2vw,30px)!important;padding-right:clamp(16px,2vw,30px)!important}
+  .game-layout{grid-template-columns:minmax(0,1.25fr) minmax(300px,.85fr)!important;gap:clamp(14px,2vw,28px)!important;align-items:start}
+  .layout{grid-template-columns:minmax(0,1.4fr) minmax(280px,.85fr)!important;gap:clamp(12px,1.8vw,24px)!important}
+  .game-shell .board-stage{min-width:0}
+  .game-shell .controls,.game-shell .control-panel{min-width:0}
+  .stage-area{width:100%}
+  .machine,.table-wrap,.table,.board-wrap{max-width:100%}
+}
+@media (min-width:768px) and (max-width:1050px){
+  body{padding-left:64px!important}
+  .mbot-desktop-nav{width:64px;padding:14px 5px;gap:7px}
+  .mbot-desktop-nav .mbot-dnav-heading{display:none}
+  .mbot-desktop-nav a{justify-content:center;padding:9px 4px;font-size:0;gap:0}
+  .mbot-desktop-nav .mbot-dnav-icon{font-size:19px}
+  .game-layout{grid-template-columns:minmax(0,1fr)!important}
+  .layout{grid-template-columns:minmax(0,1fr) minmax(250px,.75fr)!important}
+}
+@media (max-width:767px){
+  .mbot-desktop-nav{display:none!important}
+}

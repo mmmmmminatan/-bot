@@ -3140,7 +3140,8 @@ def chicken_road_page():
 @app.get("/chicken-classic-road")
 @app.get("/chicken-classic-road/")
 def chicken_classic_road_page():
-    return send_from_directory(os.path.join(BASE_DIR, "chicken-classic-road"), "index.html")
+    # Serve the new-chicken canvas design while keeping the existing server-authoritative OWO API.
+    return send_from_directory(os.path.join(BASE_DIR, "new-chicken"), "index.html")
 
 
 @app.get("/api/chicken/state")

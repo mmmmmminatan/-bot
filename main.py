@@ -1299,8 +1299,31 @@ async def on_message(message):
     if message.author.bot:
         return
 
-    # サーバーごとの「あう」検知設定
+    # 複数のBotプロセス／再受信で同じメッセージに二重返信しないよう、
+    # Neon上でDiscord message IDを一意に確保する。
     if message.guild is not None and pattern.search(message.content):
+        try:
+            with psycopg2.connect(DATABASE_URL, connect_timeout=5) as connection:
+                with connection.cursor() as cursor:
+                    cursor.execute("""
+                        CREATE TABLE IF NOT EXISTS au_detection_events (
+                            message_id BIGINT PRIMARY KEY,
+                            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                        )
+                    """)
+                    cursor.execute(
+                        "INSERT INTO au_detection_events (message_id) VALUES (%s) ON CONFLICT DO NOTHING RETURNING message_id",
+                        (message.id,),
+                    )
+                    is_first_detection = cursor.fetchone() is not None
+            if not is_first_detection:
+                print(f"[AU DUPLICATE IGNORED] message_id={message.id}")
+                return
+        except Exception:
+            print("[AU DEDUPE ERROR]")
+            traceback.print_exc()
+            return
+
         config = get_au_settings(message.guild.id)
         user_id = str(message.author.id)
 

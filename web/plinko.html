@@ -329,9 +329,9 @@ function dropBall(){
   balls.push(ball);
  })
  .catch(async e=>{state.pendingDrops=Math.max(0,state.pendingDrops-1);state.pendingBet=Math.max(0,state.pendingBet-bet);state.busy=state.pendingDrops>0;toast(e.message);try{await loadWallet()}catch(_){};if(String(e.message).includes('Discord'))setTimeout(()=>location.href='/login',700)})
- .finally(()=>{if(state.auto&&state.pendingDrops===0)setTimeout(()=>{if(state.auto)dropBall()},350)});
+ .finally(()=>{});
 }
-function toggleAuto(){state.auto=!state.auto;$('auto-button').classList.toggle('running',state.auto);$('auto-button').textContent=state.auto?'STOP':'AUTO';if(state.auto)dropBall()}
+function toggleAuto(){state.auto=!state.auto;$('auto-button').classList.toggle('running',state.auto);$('auto-button').textContent=state.auto?'STOP':'AUTO';if(state.auto){dropBall();state.autoTimer=setInterval(()=>{if(state.auto)dropBall()},350)}else{clearInterval(state.autoTimer);state.autoTimer=null}}
 function arrive(b){
  if(b.pendingSettlement){
   const result=b.pendingSettlement;
@@ -343,7 +343,7 @@ function arrive(b){
   state.sessionTrend.push(state.sessionNet);updateSessionStats();
   state.chartValues.push(state.balance);updateBalanceChart();
  }
- if(b.reservedBet){state.pendingBet=Math.max(0,state.pendingBet-b.reservedBet);state.pendingDrops=Math.max(0,state.pendingDrops-1);state.busy=state.pendingDrops>0;if(state.auto&&state.pendingDrops===0)setTimeout(()=>{if(state.auto)dropBall()},350)}
+ if(b.reservedBet){state.pendingBet=Math.max(0,state.pendingBet-b.reservedBet);state.pendingDrops=Math.max(0,state.pendingDrops-1);state.busy=state.pendingDrops>0}
  const s=slots[b.slotIdx];if(s){s.bounce=1;s.flash=1;for(let i=0;i<(b.mult>=5?24:b.mult>=2?12:0);i++){const a=-Math.PI*.15-Math.random()*Math.PI*.7,v=70+Math.random()*180;particles.push({x:s.cx,y:s.y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:1,color:i%2?'#fde047':'#38bdf8'})}}
  historyAdd(b.slotIdx,b.mult);winSound(b.mult);toast(b.mult+'x · '+(b.payout>=b.bet?'+':'')+money(b.net)+' OWO');
 }

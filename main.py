@@ -10883,38 +10883,37 @@ def web_plinko_play():
     user_id = str(user["id"])
 
     try:
-        with WEB_BALANCE_LOCK:
-            with psycopg2.connect(DATABASE_URL, connect_timeout=10) as connection:
-                with connection.cursor() as cursor:
-                    cursor.execute("""
-                        CREATE TABLE IF NOT EXISTS web_owo_balances (
-                            user_id TEXT PRIMARY KEY,
-                            balance BIGINT NOT NULL DEFAULT 0,
-                            updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-                        )
-                    """)
-                    cursor.execute(
-                        "INSERT INTO web_owo_balances(user_id,balance) VALUES(%s,0) ON CONFLICT(user_id) DO NOTHING",
-                        (user_id,),
+        with psycopg2.connect(DATABASE_URL, connect_timeout=10) as connection:
+            with connection.cursor() as cursor:
+                cursor.execute("""
+                    CREATE TABLE IF NOT EXISTS web_owo_balances (
+                        user_id TEXT PRIMARY KEY,
+                        balance BIGINT NOT NULL DEFAULT 0,
+                        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
                     )
-                    cursor.execute(
-                        "SELECT balance FROM web_owo_balances WHERE user_id=%s FOR UPDATE",
-                        (user_id,),
-                    )
-                    before = int((cursor.fetchone() or [0])[0] or 0)
-                    if before < bet:
-                        connection.rollback()
-                        return jsonify({"error": "insufficient_balance", "message": "OWO残高が足りません。", "balance": before}), 400
-                    after = before - bet + payout
-                    cursor.execute(
-                        "UPDATE web_owo_balances SET balance=%s,updated_at=NOW() WHERE user_id=%s",
-                        (after, user_id),
-                    )
-                connection.commit()
+                """)
+                cursor.execute(
+                    "INSERT INTO web_owo_balances(user_id,balance) VALUES(%s,0) ON CONFLICT(user_id) DO NOTHING",
+                    (user_id,),
+                )
+                cursor.execute(
+                    "SELECT balance FROM web_owo_balances WHERE user_id=%s FOR UPDATE",
+                    (user_id,),
+                )
+                before = int((cursor.fetchone() or [0])[0] or 0)
+                if before < bet:
+                    connection.rollback()
+                    return jsonify({"error": "insufficient_balance", "message": "OWO残高が足りません。", "balance": before}), 400
+                after = before - bet + payout
+                cursor.execute(
+                    "UPDATE web_owo_balances SET balance=%s,updated_at=NOW() WHERE user_id=%s",
+                    (after, user_id),
+                )
+            connection.commit()
         return jsonify({
-            "ok": True, "bet": bet, "rows": rows, "risk": risk,
-            "steps": steps, "pocket": pocket, "multiplier": multiplier,
-            "payout": payout, "net": payout - bet, "balance": after,
+        "ok": True, "bet": bet, "rows": rows, "risk": risk,
+        "steps": steps, "pocket": pocket, "multiplier": multiplier,
+        "payout": payout, "net": payout - bet, "balance": after,
         })
     except Exception:
         app.logger.exception("OWO PLINKO play failed")

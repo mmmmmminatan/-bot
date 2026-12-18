@@ -313,13 +313,14 @@ async function syncWalletRealtime(){
    if(state.balance===null||next!==state.balance){
     state.balance=Math.max(0,next);
     if(state.startBalance===null)state.startBalance=state.balance;
-    state.chartValues.push(state.balance);state.chartValues=state.chartValues.slice(-30);
-    renderBalance();updateBalanceChart();
+    if(!balls.length){state.chartValues.push(state.balance);state.chartValues=state.chartValues.slice(-30);updateBalanceChart()}
+    renderBalance();
+    if(typeof window.MBOT_SET_BALANCE==='function')window.MBOT_SET_BALANCE(state.balance);
    }
   }
  }catch(e){}finally{walletSyncBusy=false}
 }
-const plinkoBalanceEvents=new EventSource('/api/owo/events');plinkoBalanceEvents.addEventListener('balance',event=>{try{const amount=Number(JSON.parse(event.data).balance);if(!Number.isFinite(amount))return;const next=Math.max(0,amount);if(state.balance!==next){state.balance=next;if(state.startBalance===null)state.startBalance=next;state.chartValues.push(next);state.chartValues=state.chartValues.slice(-30);renderBalance();updateBalanceChart()}}catch(e){}});plinkoBalanceEvents.onerror=()=>syncWalletRealtime();setInterval(syncWalletRealtime,5000);
+const plinkoBalanceEvents=new EventSource('/api/owo/events');plinkoBalanceEvents.addEventListener('balance',event=>{try{const amount=Number(JSON.parse(event.data).balance);if(!Number.isFinite(amount))return;const next=Math.max(0,amount);if(state.balance!==next){state.balance=next;if(state.startBalance===null)state.startBalance=next;if(!balls.length){state.chartValues.push(next);state.chartValues=state.chartValues.slice(-30);updateBalanceChart()}renderBalance();if(typeof window.MBOT_SET_BALANCE==='function')window.MBOT_SET_BALANCE(next)}}catch(e){}});plinkoBalanceEvents.onerror=()=>syncWalletRealtime();setInterval(syncWalletRealtime,5000);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syncWalletRealtime()});
 window.addEventListener('focus',syncWalletRealtime);
 function pathFor(steps,slotIdx){
@@ -369,7 +370,16 @@ function settleBall(b){
  b.settling=true;
  fetch('/api/plinko/settle',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':state.csrf},body:JSON.stringify({settlement_id:b.settlementId})})
  .then(async r=>{const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.message||d.error||('HTTP '+r.status+'：払い戻しに失敗しました'));return d})
- .then(d=>{if(!d.ok)throw Error('払い戻しを確認できませんでした');})
+ .then(d=>{
+  if(!d.ok)throw Error('払い戻しを確認できませんでした');
+  if(Number.isFinite(Number(d.balance))){
+   state.balance=Math.max(0,Number(d.balance));
+   if(state.startBalance===null)state.startBalance=state.balance;
+   state.chartValues.push(state.balance);state.chartValues=state.chartValues.slice(-30);
+   renderBalance();updateBalanceChart();
+   if(typeof window.MBOT_SET_BALANCE==='function')window.MBOT_SET_BALANCE(state.balance);
+  }
+ })
  .catch(e=>{toast(e.message);})
 }
 function toggleAuto(){state.auto=!state.auto;$('auto-button').classList.toggle('running',state.auto);$('auto-button').textContent=state.auto?'STOP':'AUTO';if(state.auto){dropBall();state.autoTimer=setInterval(()=>{if(state.auto)dropBall()},120)}else{clearInterval(state.autoTimer);state.autoTimer=null}}
@@ -377,10 +387,7 @@ function arrive(b){
  b.landed=true;
  if(b.pendingSettlement&&!b.reserveFailed){
   const result=b.pendingSettlement;
-  // Credit the payout visually at the exact pocket-entry frame.
-  const credit=result.payout+(Number(result.vipCashback)||0);
-  applyLocalBalanceDelta(credit);b.visualCreditApplied=credit;
-
+  // Session statistics use the server-confirmed result; wallet balance is updated only by settlement.
   state.sessionNet+=result.net;state.sessionAmount+=result.bet;
   if(result.net>0)state.sessionWins++;else state.sessionLosses++;
   state.sessionTrend.push(state.sessionNet);updateSessionStats();

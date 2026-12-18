@@ -10842,6 +10842,32 @@ def _plinko_multipliers(rows=16, risk="medium"):
     return [round(value * scale, 2) for value in values]
 
 
+@app.route("/api/plinko/balance", methods=["GET"])
+def web_plinko_balance():
+    """Fast, dedicated live OWO balance read for the Plinko HUD."""
+    user = session.get("user")
+    if not isinstance(user, dict) or not user.get("id"):
+        return jsonify({"authenticated": False}), 401
+    if not DATABASE_URL:
+        return jsonify({"error": "database_unavailable"}), 503
+    try:
+        with pooled_connection() as connection:
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    "SELECT balance FROM web_owo_balances WHERE user_id=%s",
+                    (str(user["id"]),),
+                )
+                row = cursor.fetchone()
+                balance = int(row[0] or 0) if row else 0
+        response = jsonify({"authenticated": True, "owo_balance": balance})
+        response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+        response.headers["Pragma"] = "no-cache"
+        return response
+    except Exception:
+        app.logger.exception("Plinko live balance read failed")
+        return jsonify({"error": "balance_unavailable"}), 503
+
+
 @app.route("/api/plinko/play", methods=["POST"])
 def web_plinko_play():
     """Reserve a Plinko bet immediately; payout is credited only at pocket arrival."""

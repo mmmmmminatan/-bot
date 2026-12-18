@@ -10957,8 +10957,7 @@ def web_plinko_settle():
 
     user_id = str(user["id"])
     try:
-        with WEB_BALANCE_LOCK:
-            with psycopg2.connect(DATABASE_URL, connect_timeout=10) as connection:
+        with pooled_connection() as connection:
                 with connection.cursor() as cursor:
                     cursor.execute("""
                         SELECT stake,payout,vip_cashback,multiplier,pocket,status

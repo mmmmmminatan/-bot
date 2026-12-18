@@ -386,6 +386,74 @@ cursor: not-allowed;
 .menu-btn{width:auto;min-width:40px;padding:0 9px}
 @media(max-width:360px){.mr-sub{display:none}.mr-mark{font-size:22px}.mr-game{font-size:10px}}
 
+
+/* Landscape cabinet layout: keep portrait layout untouched. */
+@media (orientation: landscape) and (min-width: 650px) {
+  html, body { width:100%; height:100%; overflow:hidden; }
+  .app-container {
+    display:grid;
+    grid-template-columns:clamp(158px, 21vw, 245px) minmax(0, 1fr) clamp(118px, 16vw, 188px);
+    grid-template-rows:auto auto minmax(0, 1fr);
+    grid-template-areas:
+      "header header header"
+      "live live live"
+      "controls game stats";
+    gap:0;
+    width:100vw; height:100dvh; max-width:none; max-height:none;
+  }
+  .top-header { grid-area:header; min-width:0; padding:7px 12px; }
+  .live-bar { grid-area:live; min-width:0; padding:5px 10px; }
+  .control-panel {
+    grid-area:controls;
+    min-width:0; min-height:0; overflow-y:auto;
+    justify-content:center; padding:10px 9px;
+    gap:9px; border-top:0; border-right:1px solid #2f364d;
+  }
+  .game-wrapper {
+    grid-area:game;
+    width:100%; height:100%; min-width:0; min-height:0;
+    flex:none; overflow:hidden;
+  }
+  .road-side-info {
+    grid-area:stats;
+    display:flex; flex-direction:column; gap:10px;
+    min-width:0; min-height:0; overflow:auto;
+    padding:12px 9px;
+    background:#181c28; border-left:1px solid #2f364d;
+  }
+  .road-stat-card {
+    background:#212636; border:1px solid #323a52;
+    border-radius:10px; padding:10px 9px;
+  }
+  .road-stat-label { color:#91a0b6; font-size:10px; font-weight:800; letter-spacing:.7px; }
+  .road-stat-value { color:#fff; font-size:clamp(15px,2vw,22px); font-weight:900; margin-top:5px; overflow-wrap:anywhere; }
+  .road-stat-value.accent { color:#2ed573; }
+  .bet-input-box { min-width:0; padding:4px 5px; }
+  .bet-value-wrap { font-size:12px; }
+  .bet-value-wrap input { width:48px; font-size:13px; }
+  .bet-btn-small { font-size:10px; padding:5px 6px; }
+  .quick-bets { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .quick-btn { font-size:11px; padding:8px 2px; }
+  .diff-row { flex-direction:column; align-items:stretch; }
+  .diff-btn { padding:7px 3px; }
+  .action-row { height:auto; min-height:46px; }
+  .btn-play, .btn-go { min-height:46px; font-size:16px; }
+  .btn-cashout { min-height:46px; }
+}
+@media (orientation: landscape) and (min-width: 650px) and (max-height: 430px) {
+  .top-header { padding-top:4px; padding-bottom:4px; }
+  .logo .mr-mark { font-size:22px; }
+  .control-panel { gap:6px; padding-top:6px; padding-bottom:6px; }
+  .road-side-info { gap:6px; padding-top:7px; padding-bottom:7px; }
+  .road-stat-card { padding:7px; }
+}
+@media (orientation: landscape) and (min-width: 650px) and (max-width: 760px) {
+  .app-container {
+    grid-template-columns:145px minmax(0,1fr);
+    grid-template-areas:"header header" "live live" "controls game";
+  }
+  .road-side-info { display:none; }
+}
 </style>
 </head>
 <body>
@@ -417,6 +485,12 @@ cursor: not-allowed;
 <div class="amount" id="winAmountText">+$0.00</div>
 </div>
 </div>
+<aside class="road-side-info" aria-label="Game information">
+  <div class="road-stat-card"><div class="road-stat-label">CURRENT STEP</div><div class="road-stat-value" id="roadStepStat">0</div></div>
+  <div class="road-stat-card"><div class="road-stat-label">MULTIPLIER</div><div class="road-stat-value accent" id="roadMultiplierStat">1.00×</div></div>
+  <div class="road-stat-card"><div class="road-stat-label">BET</div><div class="road-stat-value" id="roadBetStat">500 OWO</div></div>
+  <div class="road-stat-card"><div class="road-stat-label">GAME STATUS</div><div class="road-stat-value" id="roadGameStatus">READY</div></div>
+</aside>
 <!-- Bottom Control Panel -->
 <div class="control-panel">
 <div class="bet-row">
@@ -1258,7 +1332,21 @@ ctx.stroke();
 ctx.restore();
 ctx.restore();
 }
+function updateRoadStats() {
+  const stepEl = document.getElementById('roadStepStat');
+  const multEl = document.getElementById('roadMultiplierStat');
+  const betEl = document.getElementById('roadBetStat');
+  const statusEl = document.getElementById('roadGameStatus');
+  if (!stepEl) return;
+  const values = DIFFICULTIES[difficulty].multipliers;
+  const mult = currentStep > 0 ? values[Math.min(currentStep, values.length)-1] : 1;
+  stepEl.textContent = String(currentStep);
+  multEl.textContent = mult.toFixed(2) + '×';
+  betEl.textContent = Number(currentBet || 0).toLocaleString('en-US') + ' OWO';
+  statusEl.textContent = gameState === 'IDLE' ? 'READY' : gameState;
+}
 function render() {
+updateRoadStats();
 ctx.clearRect(0, 0, W, H);
 ctx.save();
 ctx.translate(-cameraX, 0);

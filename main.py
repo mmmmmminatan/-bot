@@ -10883,15 +10883,9 @@ def web_plinko_play():
     user_id = str(user["id"])
 
     try:
-        with psycopg2.connect(DATABASE_URL, connect_timeout=10) as connection:
+        # Reuse the shared PostgreSQL pool; avoid a fresh TCP/TLS connection per ball.
+        with pooled_connection() as connection:
             with connection.cursor() as cursor:
-                cursor.execute("""
-                    CREATE TABLE IF NOT EXISTS web_owo_balances (
-                        user_id TEXT PRIMARY KEY,
-                        balance BIGINT NOT NULL DEFAULT 0,
-                        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-                    )
-                """)
                 cursor.execute(
                     "INSERT INTO web_owo_balances(user_id,balance) VALUES(%s,0) ON CONFLICT(user_id) DO NOTHING",
                     (user_id,),

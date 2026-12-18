@@ -318,7 +318,7 @@ async function syncWalletRealtime(){
   }
  }catch(e){}finally{walletSyncBusy=false}
 }
-setInterval(syncWalletRealtime,400);
+setInterval(syncWalletRealtime,100);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syncWalletRealtime()});
 window.addEventListener('focus',syncWalletRealtime);
 function pathFor(steps,slotIdx){

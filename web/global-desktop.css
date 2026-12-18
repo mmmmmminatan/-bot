@@ -2,13 +2,13 @@
 .mbot-desktop-nav{display:none}
 @media (min-width:600px){
   html,body{min-width:0}
-  body{box-sizing:border-box;padding-left:184px!important}
+  body{box-sizing:border-box;padding-right:184px!important}
   body.mbot-desktop-has-header{padding-top:72px!important}
   #mbot-global-header{position:fixed!important;top:0!important;left:0!important;right:0!important;width:100%!important;z-index:100001!important}
   .mbot-desktop-nav{
-    position:fixed;z-index:100000;left:0;top:0;bottom:0;width:184px;
+    position:fixed;z-index:100000;right:0;top:0;bottom:0;width:184px;
     display:flex;flex-direction:column;gap:8px;padding:18px 10px;
-    overflow-y:auto;overflow-x:hidden;background:#151a27;border-right:1px solid #30394d;
+    overflow-y:auto;overflow-x:hidden;background:#151a27;border-left:1px solid #30394d;
     color:#e7edf7;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
   }
   body.mbot-desktop-has-header .mbot-desktop-nav{top:72px}
@@ -38,7 +38,7 @@
   .machine,.table-wrap,.table,.board-wrap{max-width:100%}
 }
 @media (min-width:600px) and (max-width:1050px){
-  body{padding-left:64px!important}
+  body{padding-right:64px!important}
   .mbot-desktop-nav{width:64px;padding:14px 5px;gap:7px}
   .mbot-desktop-nav .mbot-dnav-heading{display:none}
   .mbot-desktop-nav a{justify-content:center;padding:9px 4px;font-size:0;gap:0}
@@ -58,7 +58,7 @@
 .mbot-desktop-nav .mbot-dnav-more-item{cursor:pointer}
 .mbot-desktop-nav .mbot-dnav-more-item:hover{background:#252e40;border-color:#35425b}
 @media (min-width:600px) and (max-width:1050px){
-  body{padding-left:210px!important}
+  body{padding-right:210px!important}
   .mbot-desktop-nav{width:210px;padding:14px 10px;gap:6px}
   .mbot-desktop-nav .mbot-dnav-heading{display:block}
   .mbot-desktop-nav a{justify-content:flex-start;padding:7px 9px;gap:9px;font-size:12px;min-height:36px}
@@ -67,9 +67,31 @@
 
 /* Ensure landscape tablet/console browser gets the expanded More rail. */
 @media (min-width:600px) and (orientation:landscape) and (max-width:1050px){
-  body{padding-left:210px!important}
+  body{padding-right:210px!important}
   .mbot-desktop-nav{display:flex!important;width:210px!important;padding:14px 10px!important}
   .mbot-desktop-nav .mbot-dnav-heading{display:block!important}
   .mbot-desktop-nav a{justify-content:flex-start!important;padding:7px 9px!important;gap:9px!important;font-size:12px!important;min-height:36px!important}
   .mbot-desktop-nav .mbot-dnav-icon{font-size:16px!important;width:21px!important;flex:0 0 21px!important}
+}
+
+/* Put the shared navigation rail on the RIGHT for desktop and landscape tablets. */
+@media (min-width:600px) and (orientation:landscape){
+  body{padding-left:0!important;padding-right:210px!important}
+  .mbot-desktop-nav{
+    left:auto!important;right:0!important;width:210px!important;
+    border-right:0!important;border-left:1px solid #30394d!important;
+    display:flex!important;padding:14px 10px!important;
+  }
+  body.mbot-desktop-has-header .mbot-desktop-nav{top:72px!important}
+  .mbot-desktop-nav .mbot-dnav-heading{display:block!important}
+  .mbot-desktop-nav a{justify-content:flex-start!important;padding:7px 9px!important;gap:9px!important;font-size:12px!important;min-height:36px!important}
+  .mbot-desktop-nav .mbot-dnav-icon{font-size:16px!important;width:21px!important;flex:0 0 21px!important}
+  body > .app,body > .wrap,body > .shell,body > .game-shell,body > .app-frame,
+  body > main,body > .stage,body > .app-container,body > #app{
+    width:100%!important;max-width:none!important;margin-left:0!important;margin-right:0!important;
+  }
+}
+@media (min-width:1051px) and (orientation:landscape){
+  body{padding-right:184px!important}
+  .mbot-desktop-nav{width:184px!important}
 }

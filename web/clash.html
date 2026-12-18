@@ -118,10 +118,40 @@ body { background-color: #000 !important; }
 
 
 
+/* CRASH: landscape viewport must use the full area left of the right navigation rail. */
+@media (min-width:901px) and (orientation:landscape) {
+  html, body { width:100%!important; max-width:none!important; margin:0!important; }
+  body {
+    display:block!important;
+    box-sizing:border-box!important;
+    padding-left:0!important;
+    padding-right:210px!important;
+    justify-content:initial!important;
+  }
+  .app {
+    display:grid!important;
+    box-sizing:border-box!important;
+    width:100%!important;
+    max-width:none!important;
+    min-width:0!important;
+    margin:0!important;
+    justify-self:stretch!important;
+    transform:none!important;
+  }
+  .layout {
+    width:100%!important;
+    min-width:0!important;
+    grid-template-columns:minmax(0,1.45fr) minmax(300px,.9fr)!important;
+    justify-self:stretch!important;
+  }
+}
+@media (min-width:1051px) and (orientation:landscape) {
+  body { padding-right:184px!important; }
+}
 </style>
 <link rel="stylesheet" href="/global-header.css?v=8"><script defer src="/global-header.js?v=9"></script>
 
-<link rel="stylesheet" href="/global-desktop.css?v=4">
+<link rel="stylesheet" href="/global-desktop.css?v=5">
 <script defer src="/global-desktop.js?v=3"></script>
 </head>
 <body>

@@ -299,6 +299,27 @@ function renderBalance(){$('balance-value').textContent=state.balance===null?'�
 function updateBalanceChart(){if(state.balance===null)return;if(state.startBalance===null)state.startBalance=state.balance;if(!state.chartValues.length)state.chartValues=[state.startBalance];const vals=state.chartValues.slice(-30),delta=state.balance-state.startBalance;const min=Math.min(...vals,state.startBalance),max=Math.max(...vals,state.startBalance),range=Math.max(1,max-min),pad=6;const pts=vals.map((v,i)=>{const x=vals.length===1?0:i/(vals.length-1)*320;const y=pad+(max-v)/range*(66-pad*2);return x.toFixed(1)+','+y.toFixed(1)}).join(' ');const color=delta>0?'#22c55e':delta<0?'#ef4444':'#94a3b8';$('balance-chart-line').setAttribute('points',pts);$('balance-chart-line').setAttribute('stroke',color);$('chart-delta').textContent=(delta>0?'+':delta<0?'−':'±')+money(Math.abs(delta))+' OWO';$('chart-delta').style.color=color;$('chart-start').textContent='開始 '+money(state.startBalance);$('chart-current').textContent='現在 '+money(state.balance);$('chart-current').style.color=color}
 function historyAdd(slot,mult){state.history.unshift({slot,mult});state.history=state.history.slice(0,16);const el=$('history-bar');el.replaceChildren();state.history.forEach(x=>{const b=document.createElement('span');b.className='history-badge';b.textContent=Number(x.mult).toFixed(2).replace(/0+$/,'').replace(/\.$/,'')+'x';b.style.background=colorAt(x.slot,state.rows+1);el.appendChild(b)})}
 async function loadWallet(){const r=await fetch('/api/me',{credentials:'same-origin',cache:'no-store'});const d=await r.json().catch(()=>({}));if(!d.authenticated){location.href='/login';throw Error('Discord連携が必要です')};if(!r.ok||d.error)throw Error('OWO残高を読み込めません：'+(d.error||('HTTP '+r.status)));if(!Number.isFinite(Number(d.owo_balance))||!d.csrf_token)throw Error('残高または認証情報を取得できません');state.balance=Number(d.owo_balance);state.startBalance=state.balance;state.chartValues=[state.balance];state.csrf=d.csrf_token;renderBalance();updateBalanceChart()}
+let walletSyncBusy=false;
+async function syncWalletRealtime(){
+ if(walletSyncBusy||document.visibilityState!=='visible'||state.pendingDrops>0||balls.length>0)return;
+ walletSyncBusy=true;
+ try{
+  const r=await fetch('/api/me',{credentials:'same-origin',cache:'no-store'});
+  const d=await r.json().catch(()=>({}));
+  if(r.ok&&d.authenticated&&Number.isFinite(Number(d.owo_balance))){
+   const next=Number(d.owo_balance);
+   if(state.balance===null||next!==state.balance){
+    state.balance=next;
+    if(state.startBalance===null)state.startBalance=next;
+    state.chartValues.push(next);state.chartValues=state.chartValues.slice(-30);
+    renderBalance();updateBalanceChart();
+   }
+  }
+ }catch(e){}finally{walletSyncBusy=false}
+}
+setInterval(syncWalletRealtime,750);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syncWalletRealtime()});
+window.addEventListener('focus',syncWalletRealtime);
 function pathFor(steps,slotIdx){
  const nodes=[],topPeg=pegs[0][1],sx=topPeg.x+(Math.random()-.5)*3,sy=Math.max(8,topPeg.y-24);
  nodes.push({x:sx,y:sy,row:-1,col:-1});let col=1;
@@ -318,7 +339,7 @@ function dropBall(){
  const nodes=pathFor(steps,pocket);
  state.pendingDrops++;state.pendingBet+=bet;state.busy=true;
  // Deduct the stake immediately when DROP is pressed.
- state.balance=Math.max(0,Number(state.balance)-bet);renderBalance();
+ state.balance=Math.max(0,Number(state.balance)-bet);$('balance-value').textContent=money(state.balance);renderBalance();updateBalanceChart();
  const ball={nodes,nodeIdx:0,progress:0,stepTime:.065,x:nodes[0].x,y:nodes[0].y,r:Math.max(4.2,Math.min(7.5,pegs[0][0].r*1.45)),trail:[],confirmed:true,bet,reservedBet:bet,preview:false,slotIdx:pocket,mult:multiplier,payout,net,pendingSettlement:{bet,payout,net,multiplier,pocket},settlementId:null,landed:false,settling:false};
  balls.push(ball);
  // Reserve the bet on the server immediately; the returned token is used only at landing.

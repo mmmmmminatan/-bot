@@ -3131,17 +3131,20 @@ def chicken_multiplier(difficulty, steps):
         return 1.0
     return config["multipliers"][min(int(steps), len(config["multipliers"])) - 1]
 
+@app.get("/chicken")
+@app.get("/chicken.html")
 @app.get("/chicken-road")
 @app.get("/chicken-road/")
-def chicken_road_page():
-    return send_from_directory(os.path.join(BASE_DIR, "chicken-road"), "index.html")
-
-
 @app.get("/chicken-classic-road")
 @app.get("/chicken-classic-road/")
-def chicken_classic_road_page():
-    # Serve the new-chicken canvas design while keeping the existing server-authoritative OWO API.
-    return send_from_directory(os.path.join(BASE_DIR, "new-chicken"), "index.html")
+def chicken_road_page():
+    # All Chicken Road entry points use the requested new-chicken Canvas implementation.
+    # Keep the server-authoritative OWO endpoints unchanged.
+    response = send_from_directory(os.path.join(BASE_DIR, "new-chicken"), "index.html")
+    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+    response.headers["Pragma"] = "no-cache"
+    response.headers["Expires"] = "0"
+    return response
 
 
 @app.get("/api/chicken/state")

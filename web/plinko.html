@@ -173,7 +173,9 @@ html,body{width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(
 /* M ROYAL PLAY loading screen: stays visible until wallet/auth and board are ready. */
 #plinko-loading{position:fixed;inset:0;z-index:99999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;padding:24px;background:#000;opacity:1;visibility:visible;transition:opacity .28s ease,visibility .28s ease}
 #plinko-loading.is-hidden{opacity:0;visibility:hidden;pointer-events:none}
-#plinko-loading img{display:block;width:min(72vw,340px);max-height:34vh;object-fit:contain;padding:0;border:0;border-radius:0;filter:drop-shadow(1px 0 0 #fff) drop-shadow(-1px 0 0 #fff) drop-shadow(0 1px 0 #fff) drop-shadow(0 -1px 0 #fff)}
+#plinko-loading .loading-logo{display:flex;align-items:center;justify-content:center;gap:4px;width:min(86vw,390px)}
+#plinko-loading .loading-word{font-size:clamp(27px,8vw,48px);font-weight:1000;letter-spacing:-.055em;color:#050505;-webkit-text-stroke:2px #fff;paint-order:stroke fill;text-shadow:1px 0 #fff,-1px 0 #fff,0 1px #fff,0 -1px #fff;white-space:nowrap}
+#plinko-loading .loading-logo img{display:block;width:min(34vw,150px);max-height:25vh;object-fit:contain;padding:0;border:0;border-radius:0;filter:none}
 #plinko-loading .loading-brand{font-size:clamp(20px,5vw,30px);font-weight:1000;letter-spacing:.24em;color:#f8fafc;text-shadow:0 0 22px rgba(34,211,238,.35)}
 #plinko-loading .loading-sub{margin-top:-14px;font-size:10px;font-weight:800;letter-spacing:.32em;color:#fff}
 #plinko-loading .loading-track{width:min(190px,48vw);height:3px;overflow:hidden;border-radius:99px;background:#26364c}
@@ -188,7 +190,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(
 </head>
 <body>
 <div id="plinko-loading" role="status" aria-live="polite">
- <img src="/mroyal-play-load-icon.png" alt="M ROYAL PLAY" fetchpriority="high" decoding="async">
+ <div class="loading-logo"><span class="loading-word">MROYAL</span><img src="/mroyal-play-load-icon.png" alt="PLAY cat logo" fetchpriority="high" decoding="async"></div>
  <div class="loading-sub">PLINKO</div>
  <div class="loading-track"></div>
  <div class="loading-status" id="plinko-loading-status" style="color:#fff">ゲームを準備しています…</div>
@@ -310,8 +312,12 @@ function dropBall(){
  if(state.balance-state.pendingBet<bet){toast('OWO残高が足りません');if(state.auto)toggleAuto();return}
  const dropRows=state.rows,dropRisk=state.risk;
  state.pendingDrops++;state.pendingBet+=bet;state.busy=true;
- // Ask the server to determine and settle the round first. Only then create
- // the ball, using that exact authoritative path from the launch point.
+ // Show a ball immediately; the server's confirmed path replaces this preview.
+ const previewSteps=Array.from({length:dropRows},()=>Math.random()<.5?0:1);
+ const previewPocket=previewSteps.reduce((a,b)=>a+b,0);
+ const previewNodes=pathFor(previewSteps,previewPocket);
+ const ball={nodes:previewNodes,nodeIdx:0,progress:0,stepTime:.065,x:previewNodes[0].x,y:previewNodes[0].y,r:Math.max(4.2,Math.min(7.5,pegs[0][0].r*1.45)),trail:[],confirmed:false,bet,reservedBet:bet,preview:true,slotIdx:previewPocket,mult:1,payout:0,net:0};
+ balls.push(ball);
  fetch('/api/plinko/play',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':state.csrf},body:JSON.stringify({bet,rows:dropRows,risk:dropRisk})})
  .then(async r=>{const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.message||d.error||('HTTP '+r.status+'：プレイに失敗しました'));return d})
  .then(d=>{
@@ -320,16 +326,11 @@ function dropBall(){
   const pocket=Number(d.pocket),confirmedMultipliers=makeMultipliers(dropRows,dropRisk);
   if(dropRows===state.rows&&dropRisk===state.risk){window.lastMultipliers=confirmedMultipliers;slots.forEach((slot,i)=>slot.mult=confirmedMultipliers[i]);}
   const nodes=pathFor(steps,pocket);
-  const ball={nodes,nodeIdx:0,progress:0,stepTime:.115,x:nodes[0].x,y:nodes[0].y,r:Math.max(4.2,Math.min(7.5,pegs[0][0].r*1.45)),trail:[],confirmed:true,bet,
-   pendingSettlement:{balance:Math.max(0,Number(d.balance)),net:Number(d.net)||0,bet:Number(d.bet)||bet,payout:Number(d.payout)||0,multiplier:Number(d.multiplier)||0,pocket}};
+  ball.nodes=nodes;ball.nodeIdx=0;ball.progress=0;ball.x=nodes[0].x;ball.y=nodes[0].y;ball.trail=[];ball.confirmed=true;ball.preview=false;
+  ball.pendingSettlement={balance:Math.max(0,Number(d.balance)),net:Number(d.net)||0,bet:Number(d.bet)||bet,payout:Number(d.payout)||0,multiplier:Number(d.multiplier)||0,pocket};
   ball.slotIdx=pocket;ball.mult=Number(d.multiplier)||confirmedMultipliers[pocket];ball.payout=Number(d.payout)||0;ball.net=Number(d.net)||0;
-  // Keep this round's bet reserved until THIS ball lands. Each ball owns its
-  // own reservation and settlement, so concurrent drops cannot spend it twice.
-  ball.reservedBet=bet;
-  balls.push(ball);
  })
- .catch(async e=>{state.pendingDrops=Math.max(0,state.pendingDrops-1);state.pendingBet=Math.max(0,state.pendingBet-bet);state.busy=state.pendingDrops>0;toast(e.message);try{await loadWallet()}catch(_){};if(String(e.message).includes('Discord'))setTimeout(()=>location.href='/login',700)})
- .finally(()=>{});
+ .catch(async e=>{const idx=balls.indexOf(ball);if(idx>=0)balls.splice(idx,1);state.pendingDrops=Math.max(0,state.pendingDrops-1);state.pendingBet=Math.max(0,state.pendingBet-bet);state.busy=state.pendingDrops>0;toast(e.message);try{await loadWallet()}catch(_){};if(String(e.message).includes('Discord'))setTimeout(()=>location.href='/login',700)});
 }
 function toggleAuto(){state.auto=!state.auto;$('auto-button').classList.toggle('running',state.auto);$('auto-button').textContent=state.auto?'STOP':'AUTO';if(state.auto){dropBall();state.autoTimer=setInterval(()=>{if(state.auto)dropBall()},120)}else{clearInterval(state.autoTimer);state.autoTimer=null}}
 function arrive(b){

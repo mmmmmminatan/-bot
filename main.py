@@ -10858,7 +10858,7 @@ def web_owo_balance_events():
             with setup_connection.cursor() as cursor:
                 cursor.execute("""
                     CREATE OR REPLACE FUNCTION notify_web_owo_balance_change()
-                    RETURNS trigger AS $
+                    RETURNS trigger AS $function$
                     BEGIN
                         PERFORM pg_notify(
                             'web_owo_balance_changed',
@@ -10866,10 +10866,10 @@ def web_owo_balance_events():
                         );
                         RETURN NEW;
                     END;
-                    $ LANGUAGE plpgsql;
+                    $function$ LANGUAGE plpgsql;
                 """)
                 cursor.execute("""
-                    DO $
+                    DO $do$
                     BEGIN
                         IF NOT EXISTS (
                             SELECT 1 FROM pg_trigger
@@ -10881,7 +10881,7 @@ def web_owo_balance_events():
                             FOR EACH ROW EXECUTE FUNCTION notify_web_owo_balance_change();
                         END IF;
                     END;
-                    $;
+                    $do$;
                 """)
         def stream():
             connection = None

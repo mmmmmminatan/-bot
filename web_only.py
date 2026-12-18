@@ -1,7 +1,30 @@
 """Run the Flask web app without starting the Discord bot process."""
 
 from main import (app, run_web, WEB_DIR, DATABASE_URL, psycopg2, session, request, jsonify, web_th_csrf_ok, excavation_read_balance, excavation_write_balance, schedule_web_coin_log, record_web_game_activity)
-from flask import send_from_directory
+from flask import send_from_directory, Response
+
+
+@app.get("/robots.txt")
+def web_robots_txt():
+    return Response(
+        "User-agent: *\\nAllow: /\\nSitemap: https://mbot-web-production.up.railway.app/sitemap.xml\\n",
+        mimetype="text/plain",
+    )
+
+
+@app.get("/sitemap.xml")
+def web_sitemap_xml():
+    xml = """<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://mbot-web-production.up.railway.app/</loc></url>
+  <url><loc>https://mbot-web-production.up.railway.app/clash</loc></url>
+  <url><loc>https://mbot-web-production.up.railway.app/plinko</loc></url>
+  <url><loc>https://mbot-web-production.up.railway.app/coinflip</loc></url>
+  <url><loc>https://mbot-web-production.up.railway.app/roulette</loc></url>
+  <url><loc>https://mbot-web-production.up.railway.app/chicken-road</loc></url>
+  <url><loc>https://mbot-web-production.up.railway.app/royal-jewel-blast</loc></url>
+</urlset>"""
+    return Response(xml, mimetype="application/xml")
 
 
 @app.get("/mroyal-play-load-icon.png")

@@ -311,50 +311,27 @@ function dropBall(){
  if(state.balance===null){toast('残高を読み込み中');return}
  if(state.balance-state.pendingBet<bet){toast('OWO残高が足りません');if(state.auto)toggleAuto();return}
  const dropRows=state.rows,dropRisk=state.risk;
+ const steps=Array.from({length:dropRows},()=>Math.random()<.5?0:1);
+ const pocket=steps.reduce((sum,step)=>sum+step,0);
+ const multiplier=makeMultipliers(dropRows,dropRisk)[pocket];
+ const payout=Math.floor(bet*multiplier+.5),net=payout-bet;
+ const nodes=pathFor(steps,pocket);
  state.pendingDrops++;state.pendingBet+=bet;state.busy=true;
- // Show a ball immediately; the server's confirmed path replaces this preview.
- const previewSteps=Array.from({length:dropRows},()=>Math.random()<.5?0:1);
- const previewPocket=previewSteps.reduce((a,b)=>a+b,0);
- const previewNodes=pathFor(previewSteps,previewPocket);
- const ball={nodes:previewNodes,nodeIdx:0,progress:0,stepTime:.065,x:previewNodes[0].x,y:previewNodes[0].y,r:Math.max(4.2,Math.min(7.5,pegs[0][0].r*1.45)),trail:[],confirmed:false,bet,reservedBet:bet,preview:true,slotIdx:previewPocket,mult:1,payout:0,net:0};
+ const ball={nodes,nodeIdx:0,progress:0,stepTime:.065,x:nodes[0].x,y:nodes[0].y,r:Math.max(4.2,Math.min(7.5,pegs[0][0].r*1.45)),trail:[],confirmed:true,bet,reservedBet:bet,preview:false,slotIdx:pocket,mult:multiplier,payout,net,pendingSettlement:{bet,payout,net,multiplier,pocket}};
  balls.push(ball);
- fetch('/api/plinko/play',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':state.csrf},body:JSON.stringify({bet,rows:dropRows,risk:dropRisk})})
+ // Network persistence runs in parallel; it never controls the animation.
+ fetch('/api/plinko/play',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':state.csrf},body:JSON.stringify({bet,rows:dropRows,risk:dropRisk,steps})})
  .then(async r=>{const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.message||d.error||('HTTP '+r.status+'：プレイに失敗しました'));return d})
- .then(d=>{
-  const steps=d.steps;
-  if(!Array.isArray(steps)||steps.length!==dropRows||!Number.isInteger(Number(d.pocket))||Number(d.pocket)<0||Number(d.pocket)>dropRows)throw Error('サーバー結果が不正です');
-  const pocket=Number(d.pocket),confirmedMultipliers=makeMultipliers(dropRows,dropRisk);
-  if(dropRows===state.rows&&dropRisk===state.risk){window.lastMultipliers=confirmedMultipliers;slots.forEach((slot,i)=>slot.mult=confirmedMultipliers[i]);}
-  const nodes=pathFor(steps,pocket);
-  // Keep the ball at its current visual progress when the server confirms
-  // the result. Never reset a ball to the launch point mid-flight.
-  const oldTotal=Math.max(0,ball.nodeIdx+ball.progress);
-  const oldSegments=Math.max(1,ball.nodes.length-1);
-  const progressRatio=Math.min(0.98,oldTotal/oldSegments);
-  const newTotal=progressRatio*(nodes.length-1);
-  ball.nodes=nodes;
-  ball.nodeIdx=Math.min(nodes.length-2,Math.floor(newTotal));
-  ball.progress=newTotal-ball.nodeIdx;
-  const from=nodes[ball.nodeIdx],to=nodes[ball.nodeIdx+1],q=ball.progress;
-  ball.x=from.x+(to.x-from.x)*q;
-  ball.y=from.y+(to.y-from.y)*q-Math.sin(q*Math.PI)*Math.min(18,Math.abs(to.y-from.y)*.42);
-  ball.trail=[];ball.confirmed=true;ball.preview=false;
-  ball.pendingSettlement={balance:Math.max(0,Number(d.balance)),net:Number(d.net)||0,bet:Number(d.bet)||bet,payout:Number(d.payout)||0,multiplier:Number(d.multiplier)||0,pocket};
-  // The server has already settled this round. Reflect the score immediately,
-  // without waiting for the visual ball to reach the bottom.
-  state.balance=Math.max(0,(Number(state.balance)||0)+ball.pendingSettlement.net);
-  renderBalance();
-  state.chartValues.push(state.balance);updateBalanceChart();
-  ball.slotIdx=pocket;ball.mult=Number(d.multiplier)||confirmedMultipliers[pocket];ball.payout=Number(d.payout)||0;ball.net=Number(d.net)||0;
- })
- .catch(async e=>{const idx=balls.indexOf(ball);if(idx>=0)balls.splice(idx,1);state.pendingDrops=Math.max(0,state.pendingDrops-1);state.pendingBet=Math.max(0,state.pendingBet-bet);state.busy=state.pendingDrops>0;toast(e.message);try{await loadWallet()}catch(_){};if(String(e.message).includes('Discord'))setTimeout(()=>location.href='/login',700)});
+ .then(d=>{if(!d.ok||Number(d.pocket)!==pocket||Number(d.payout)!==payout)throw Error('サーバー結果が一致しません');})
+ .catch(async e=>{toast(e.message);try{await loadWallet()}catch(_){};});
 }
 function toggleAuto(){state.auto=!state.auto;$('auto-button').classList.toggle('running',state.auto);$('auto-button').textContent=state.auto?'STOP':'AUTO';if(state.auto){dropBall();state.autoTimer=setInterval(()=>{if(state.auto)dropBall()},120)}else{clearInterval(state.autoTimer);state.autoTimer=null}}
 function arrive(b){
  if(b.pendingSettlement){
   const result=b.pendingSettlement;
-  // Apply this ball's own net result, not a possibly stale balance snapshot
-  // from another concurrent request that completed in a different order.
+  // Display and apply the score at the exact pocket-entry frame.
+  state.balance=Math.max(0,(Number(state.balance)||0)+result.net);
+  renderBalance();state.chartValues.push(state.balance);updateBalanceChart();
   state.sessionNet+=result.net;state.sessionAmount+=result.bet;
   if(result.net>0)state.sessionWins++;else state.sessionLosses++;
   state.sessionTrend.push(state.sessionNet);updateSessionStats();
@@ -367,12 +344,6 @@ function step(dt){
  pegs.forEach(row=>row.forEach(p=>p.glow=Math.max(0,p.glow-dt*5)));
  slots.forEach(s=>{s.bounce=Math.max(0,s.bounce-dt*6);s.flash=Math.max(0,s.flash-dt*3.4)});
  for(let i=balls.length-1;i>=0;i--){const b=balls[i];b.progress+=dt/b.stepTime;while(b.progress>=1&&b.nodeIdx<b.nodes.length-1){b.progress--;b.nodeIdx++;const n=b.nodes[b.nodeIdx];if(n.row>=0){pegs[n.row][n.col].glow=1;pegSound(n.row)}}
- // Hold the preview at the last peg until the authoritative result arrives.
- if(!b.confirmed&&b.nodeIdx>=b.nodes.length-2){
-  b.nodeIdx=b.nodes.length-2;b.progress=0;
-  const hold=b.nodes[b.nodeIdx];b.x=hold.x;b.y=hold.y;
-  b.trail.push({x:b.x,y:b.y});if(b.trail.length>9)b.trail.shift();continue;
- }
  if(b.nodeIdx>=b.nodes.length-1){arrive(b);balls.splice(i,1);continue}
  const a=b.nodes[b.nodeIdx],t=b.nodes[b.nodeIdx+1],q=Math.max(0,Math.min(1,b.progress));b.x=a.x+(t.x-a.x)*q;b.y=a.y+(t.y-a.y)*q-Math.sin(q*Math.PI)*Math.min(18,Math.abs(t.y-a.y)*.42);b.trail.push({x:b.x,y:b.y});if(b.trail.length>9)b.trail.shift()
  }

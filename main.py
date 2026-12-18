@@ -8,6 +8,8 @@ import re
 import traceback
 import inspect
 import itertools
+import select
+import time
 from pathlib import Path
 from threading import Thread, RLock
 from datetime import datetime, timezone, timedelta
@@ -10840,6 +10842,94 @@ def _plinko_multipliers(rows=16, risk="medium"):
             values.append(base[low] * (1 - fraction) + base[high] * fraction)
     scale = rtp_scales.get(risk, {}).get(rows, 1.0)
     return [round(value * scale, 2) for value in values]
+
+
+@app.route("/api/owo/events", methods=["GET"])
+def web_owo_balance_events():
+    """Push committed OWO balance changes to browsers through PostgreSQL LISTEN/NOTIFY."""
+    user = session.get("user")
+    if not isinstance(user, dict) or not user.get("id"):
+        return jsonify({"authenticated": False}), 401
+    if not DATABASE_URL:
+        return jsonify({"error": "database_unavailable"}), 503
+    user_id = str(user["id"])
+    try:
+        with pooled_connection() as setup_connection:
+            with setup_connection.cursor() as cursor:
+                cursor.execute("""
+                    CREATE OR REPLACE FUNCTION notify_web_owo_balance_change()
+                    RETURNS trigger AS $
+                    BEGIN
+                        PERFORM pg_notify(
+                            'web_owo_balance_changed',
+                            json_build_object('user_id', NEW.user_id, 'balance', NEW.balance)::text
+                        );
+                        RETURN NEW;
+                    END;
+                    $ LANGUAGE plpgsql;
+                """)
+                cursor.execute("""
+                    DO $
+                    BEGIN
+                        IF NOT EXISTS (
+                            SELECT 1 FROM pg_trigger
+                            WHERE tgname = 'web_owo_balance_notify_trigger'
+                              AND NOT tgisinternal
+                        ) THEN
+                            CREATE TRIGGER web_owo_balance_notify_trigger
+                            AFTER INSERT OR UPDATE OF balance ON web_owo_balances
+                            FOR EACH ROW EXECUTE FUNCTION notify_web_owo_balance_change();
+                        END IF;
+                    END;
+                    $;
+                """)
+        def stream():
+            connection = None
+            try:
+                connection = psycopg2.connect(DATABASE_URL, connect_timeout=8)
+                connection.set_isolation_level(psycopg2.extensions.ISOLATION_LEVEL_AUTOCOMMIT)
+                with connection.cursor() as cursor:
+                    cursor.execute("LISTEN web_owo_balance_changed")
+                    cursor.execute(
+                        "SELECT balance FROM web_owo_balances WHERE user_id=%s",
+                        (user_id,),
+                    )
+                    row = cursor.fetchone()
+                    initial = int(row[0] or 0) if row else 0
+                yield "event: balance\ndata: " + json.dumps({"balance": initial}) + "\n\n"
+                last_heartbeat = time.monotonic()
+                while True:
+                    ready, _, _ = select.select([connection], [], [], 1.0)
+                    if ready:
+                        connection.poll()
+                        while connection.notifies:
+                            notification = connection.notifies.pop(0)
+                            try:
+                                payload = json.loads(notification.payload)
+                                if str(payload.get("user_id")) == user_id:
+                                    yield "event: balance\ndata: " + json.dumps(
+                                        {"balance": int(payload.get("balance", 0))}
+                                    ) + "\n\n"
+                            except (ValueError, TypeError, AttributeError):
+                                continue
+                    if time.monotonic() - last_heartbeat >= 15:
+                        yield ": keepalive\n\n"
+                        last_heartbeat = time.monotonic()
+            except GeneratorExit:
+                raise
+            except Exception:
+                app.logger.exception("OWO balance event stream failed")
+            finally:
+                if connection is not None:
+                    connection.close()
+        response = Response(stream(), mimetype="text/event-stream")
+        response.headers["Cache-Control"] = "no-cache, no-transform"
+        response.headers["X-Accel-Buffering"] = "no"
+        response.headers["Connection"] = "keep-alive"
+        return response
+    except Exception:
+        app.logger.exception("Could not initialize OWO balance event stream")
+        return jsonify({"error": "balance_events_unavailable"}), 503
 
 
 @app.route("/api/plinko/balance", methods=["GET"])

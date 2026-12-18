@@ -318,7 +318,7 @@ async function syncWalletRealtime(){
   }
  }catch(e){}finally{walletSyncBusy=false}
 }
-setInterval(syncWalletRealtime,100);
+const plinkoBalanceEvents=new EventSource('/api/owo/events');plinkoBalanceEvents.addEventListener('balance',event=>{try{const amount=Number(JSON.parse(event.data).balance);if(!Number.isFinite(amount))return;const next=Math.max(0,amount+walletOptimisticDelta);if(state.balance!==next){state.balance=next;if(state.startBalance===null)state.startBalance=next;state.chartValues.push(next);state.chartValues=state.chartValues.slice(-30);renderBalance();updateBalanceChart()}}catch(e){}});plinkoBalanceEvents.onerror=()=>syncWalletRealtime();setInterval(syncWalletRealtime,5000);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syncWalletRealtime()});
 window.addEventListener('focus',syncWalletRealtime);
 function pathFor(steps,slotIdx){

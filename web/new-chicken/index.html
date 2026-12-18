@@ -142,12 +142,17 @@ font-weight: 800;
 }
 /* Game Area */
 .game-wrapper {
-flex: 1;
+flex: 1 1 0;
+min-height: 180px;
+min-width: 0;
+width: 100%;
 position: relative;
 overflow: hidden;
 background-color: #262b38;
 }
 canvas {
+position: absolute;
+inset: 0;
 display: block;
 width: 100%;
 height: 100%;
@@ -515,18 +520,20 @@ const SIDEWALK_WIDTH = 95;
 const LANE_WIDTH = 92;
 function resize() {
 const rect = wrapper.getBoundingClientRect();
-const dpr = window.devicePixelRatio || 1;
-W = rect.width;
-H = rect.height;
-canvas.width = W * dpr;
-canvas.height = H * dpr;
+const dpr = Math.min(window.devicePixelRatio || 1, 2);
+W = Math.max(1, rect.width || wrapper.clientWidth || window.innerWidth);
+H = Math.max(1, rect.height || wrapper.clientHeight || (window.innerHeight * 0.55));
+canvas.width = Math.round(W * dpr);
+canvas.height = Math.round(H * dpr);
+canvas.style.width = '100%';
+canvas.style.height = '100%';
 ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 chicken.y = H * 0.54;
-if (gameState === 'IDLE') {
-chicken.x = getLaneCenterX(0);
+if (gameState === 'IDLE') chicken.x = getLaneCenterX(0);
 }
-}
-window.addEventListener('resize', resize);
+window.addEventListener('resize', resize, {passive:true});
+if (window.visualViewport) window.visualViewport.addEventListener('resize', resize, {passive:true});
+if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => resize()).observe(wrapper);
 resize();
 function getLaneCenterX(stepIndex) {
 if (stepIndex === 0) return SIDEWALK_WIDTH * 0.52;
@@ -1317,13 +1324,28 @@ ctx.restore();
 });
 ctx.restore();
 }
+let renderErrorShown = false;
 function loop() {
-update();
-render();
+try { update(); } catch (error) {
+console.error('Chicken Road update failed:', error);
+if (!renderErrorShown) {
+liveTickerEl.innerHTML = '<span>CHICKEN ROAD</span><span class="live-win-amount">画面を初期化中</span>';
+renderErrorShown = true;
+}
+}
+try { render(); } catch (error) {
+console.error('Chicken Road render failed:', error);
+if (!renderErrorShown) {
+liveTickerEl.innerHTML = '<span>CHICKEN ROAD</span><span class="live-win-amount">描画エラー</span>';
+renderErrorShown = true;
+}
+}
 requestAnimationFrame(loop);
 }
 resetField();
 updateBalanceUI();
+resize();
+requestAnimationFrame(() => { resize(); try { render(); } catch (error) { console.error('Chicken Road initial render failed:', error); } });
 loop();
 loadServerState();
 })();

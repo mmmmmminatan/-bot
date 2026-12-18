@@ -328,6 +328,11 @@ function dropBall(){
   const nodes=pathFor(steps,pocket);
   ball.nodes=nodes;ball.nodeIdx=0;ball.progress=0;ball.x=nodes[0].x;ball.y=nodes[0].y;ball.trail=[];ball.confirmed=true;ball.preview=false;
   ball.pendingSettlement={balance:Math.max(0,Number(d.balance)),net:Number(d.net)||0,bet:Number(d.bet)||bet,payout:Number(d.payout)||0,multiplier:Number(d.multiplier)||0,pocket};
+  // The server has already settled this round. Reflect the score immediately,
+  // without waiting for the visual ball to reach the bottom.
+  state.balance=Math.max(0,(Number(state.balance)||0)+ball.pendingSettlement.net);
+  renderBalance();
+  state.chartValues.push(state.balance);updateBalanceChart();
   ball.slotIdx=pocket;ball.mult=Number(d.multiplier)||confirmedMultipliers[pocket];ball.payout=Number(d.payout)||0;ball.net=Number(d.net)||0;
  })
  .catch(async e=>{const idx=balls.indexOf(ball);if(idx>=0)balls.splice(idx,1);state.pendingDrops=Math.max(0,state.pendingDrops-1);state.pendingBet=Math.max(0,state.pendingBet-bet);state.busy=state.pendingDrops>0;toast(e.message);try{await loadWallet()}catch(_){};if(String(e.message).includes('Discord'))setTimeout(()=>location.href='/login',700)});
@@ -338,11 +343,9 @@ function arrive(b){
   const result=b.pendingSettlement;
   // Apply this ball's own net result, not a possibly stale balance snapshot
   // from another concurrent request that completed in a different order.
-  state.balance=Math.max(0,(Number(state.balance)||0)+result.net);renderBalance();
   state.sessionNet+=result.net;state.sessionAmount+=result.bet;
   if(result.net>0)state.sessionWins++;else state.sessionLosses++;
   state.sessionTrend.push(state.sessionNet);updateSessionStats();
-  state.chartValues.push(state.balance);updateBalanceChart();
  }
  if(b.reservedBet){state.pendingBet=Math.max(0,state.pendingBet-b.reservedBet);state.pendingDrops=Math.max(0,state.pendingDrops-1);state.busy=state.pendingDrops>0}
  const s=slots[b.slotIdx];if(s){s.bounce=1;s.flash=1;for(let i=0;i<(b.mult>=5?24:b.mult>=2?12:0);i++){const a=-Math.PI*.15-Math.random()*Math.PI*.7,v=70+Math.random()*180;particles.push({x:s.cx,y:s.y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:1,color:i%2?'#fde047':'#38bdf8'})}}

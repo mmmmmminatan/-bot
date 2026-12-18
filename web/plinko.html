@@ -311,7 +311,7 @@ function dropBall(){
   const nodes=[current];
   for(let r=currentRow+1;r<state.rows;r++){const p=pegs[r][col];nodes.push({x:p.x,y:p.y-p.r-2.5,row:r,col});col+=steps[r]}
   const slot=slots[d.pocket];nodes.push({x:slot.cx,y:slot.y+slot.h*.45,row:-1,col:-1});
-  ball.nodes=nodes;ball.nodeIdx=0;ball.progress=0;ball.stepTime:.055;ball.confirmed=true;
+  ball.nodes=nodes;ball.nodeIdx=0;ball.progress=0;ball.stepTime=.055;ball.confirmed=true;
   ball.slotIdx=d.pocket;ball.mult=d.multiplier;ball.payout=d.payout;ball.net=d.net;ball.bet=d.bet;
  })
  .catch(async e=>{const i=balls.indexOf(ball);if(i>=0)balls.splice(i,1);toast(e.message);try{await loadWallet()}catch(_){};if(String(e.message).includes('Discord'))setTimeout(()=>location.href='/login',700)})

@@ -520,6 +520,50 @@ cursor: not-allowed;
   .desktop-side-nav { padding:16px 12px; gap:9px; }
   .side-nav-link { min-height:42px; font-size:13px; }
 }
+
+/* iPad portrait: tablet dashboard, with the game kept wide and controls compact. */
+@media (min-width: 768px) and (orientation: portrait) {
+  html, body { width:100%; height:100%; overflow:hidden; }
+  .app-container {
+    display:grid;
+    grid-template-columns:64px 190px minmax(0,1fr);
+    grid-template-rows:58px 34px minmax(0,1fr);
+    grid-template-areas:
+      "header header header"
+      "live live live"
+      "nav controls game";
+    width:100vw; height:100dvh; max-width:none; max-height:none; overflow:hidden;
+  }
+  .top-header { grid-area:header; min-width:0; padding:7px 12px; }
+  .live-bar { grid-area:live; min-width:0; padding:5px 10px; }
+  .desktop-side-nav {
+    grid-area:nav; display:flex; flex-direction:column; gap:7px;
+    min-width:0; min-height:0; overflow-y:auto; padding:10px 5px;
+    background:#171c29; border-right:1px solid #30394d;
+  }
+  .side-nav-caption { display:none; }
+  .side-nav-link {
+    display:flex; align-items:center; justify-content:center; min-height:40px;
+    padding:8px 3px; border:1px solid #313b50; border-radius:9px;
+    background:#242c3c; color:#dce4ef; text-decoration:none; font-size:0;
+  }
+  .side-nav-link .nav-icon { width:20px; text-align:center; font-size:18px; }
+  .control-panel {
+    grid-area:controls; min-width:0; min-height:0; overflow-y:auto;
+    justify-content:center; padding:10px 8px; gap:9px;
+    border-top:0; border-right:1px solid #30394d;
+  }
+  .game-wrapper {
+    grid-area:game; width:100%; height:100%; min-width:0; min-height:0;
+    flex:none; overflow:hidden;
+  }
+  .road-side-info { display:none; }
+  .bet-input-box { min-width:0; padding:4px; }
+  .bet-value-wrap input { width:52px; }
+  .quick-bets { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .diff-row { flex-direction:column; align-items:stretch; }
+  .action-row { min-height:48px; }
+}
 </style>
 </head>
 <body>

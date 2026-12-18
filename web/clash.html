@@ -120,6 +120,14 @@ body { background-color: #000 !important; }
 
 /* CRASH: landscape viewport must use the full area left of the right navigation rail. */
 @media (min-width:901px) and (orientation:landscape) {
+  body { padding-left:210px!important; padding-right:0!important; }
+  .mbot-desktop-nav { left:0!important; right:auto!important; }
+}
+@media (min-width:1051px) and (orientation:landscape) {
+  body { padding-left:184px!important; padding-right:0!important; }
+  .mbot-desktop-nav { width:184px!important; left:0!important; right:auto!important; }
+}
+@media (min-width:901px) and (orientation:landscape) {
   html, body { width:100%!important; max-width:none!important; margin:0!important; }
   body {
     display:block!important;
@@ -152,6 +160,7 @@ body { background-color: #000 !important; }
 <link rel="stylesheet" href="/global-header.css?v=8"><script defer src="/global-header.js?v=9"></script>
 
 <link rel="stylesheet" href="/global-desktop.css?v=5">
+<script defer src="/global-desktop.js?v=1"></script>
 <script defer src="/global-desktop.js?v=3"></script>
 </head>
 <body>

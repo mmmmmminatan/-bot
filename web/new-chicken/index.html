@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>CHICKEN ROAD 2.0</title>
+<title>MR CHICKEN ROAD</title>
 <style>
 * {
 box-sizing: border-box;
@@ -363,31 +363,37 @@ border-bottom-width: 2px;
 opacity: 0.5;
 cursor: not-allowed;
 }
+
+.mr-brand{gap:8px;flex-wrap:nowrap;min-width:0}
+.mr-mark{font-size:26px;font-weight:1000;font-style:italic;letter-spacing:-2px;line-height:1;color:#fff}
+.mr-sub{font-size:7px;letter-spacing:2px;align-self:flex-end;margin:0 5px 2px -7px;color:#cbd5e1;white-space:nowrap}
+.mr-game{font-size:12px;font-weight:900;white-space:nowrap}
+.currency-tag{background:#62c6d8;color:#14313b;padding:5px 8px;border-radius:5px;font-size:11px;font-weight:1000}
+.balance-pill{color:#fff;gap:7px}
+.menu-btn{width:auto;min-width:40px;padding:0 9px}
+@media(max-width:360px){.mr-sub{display:none}.mr-mark{font-size:22px}.mr-game{font-size:10px}}
+
 </style>
 </head>
 <body>
 <div class="app-container">
 <!-- Top Header -->
 <div class="top-header">
-<div class="logo">
-<span class="chicken">CHICKEN</span>
-<span class="road">ROAD</span>
-<span class="ver">2.0</span>
-</div>
+<div class="logo mr-brand"><span class="mr-mark">MR</span><span class="mr-sub">MBOT ROYAL</span><span class="mr-game">CHICKEN ROAD</span></div>
 <div class="header-right">
-<div class="balance-pill">PRACTICE <span id="balanceDisplay">1,000.00</span> PTS</div>
-<button class="menu-btn" id="resetBalanceBtn" title="残高リセット">↻</button>
+<div class="balance-pill"><span class="currency-tag">OWO</span><span id="balanceDisplay">読み込み中</span></div>
+<button class="menu-btn" id="backBtn" type="button">←</button>
 </div>
 </div>
 <!-- Live Ticker -->
 <div class="live-bar">
 <div class="online-badge">
 <span class="online-dot"></span>
-<span>Online: <strong id="onlineCount" style="color:#fff;">14,820</strong></span>
+<span>Online: <strong id="onlineCount" style="color:#fff;">LIVE</strong></span>
 </div>
 <div class="live-win-item" id="liveTicker">
-<span>🐔 FREE PLAY</span>
-<span class="live-win-amount">PRACTICE MODE</span>
+<span>🐔 CHICKEN ROAD</span>
+<span class="live-win-amount">OWO SCORE</span>
 </div>
 </div>
 <!-- Canvas Game Area -->
@@ -404,8 +410,8 @@ cursor: not-allowed;
 <div class="bet-input-box">
 <button class="bet-btn-small" id="minBtn">MIN</button>
 <div class="bet-value-wrap">
-<span>PTS</span>
-<input type="number" id="betInput" value="5.00" min="1" max="500" step="1">
+<span>OWO</span>
+<input type="number" id="betInput" value="500" min="1" max="1000000" step="1">
 </div>
 <button class="bet-btn-small" id="maxBtn">MAX</button>
 </div>
@@ -442,7 +448,7 @@ const diffBtns = document.querySelectorAll('.diff-btn');
 const actionRow = document.getElementById('actionRow');
 const winBanner = document.getElementById('winBanner');
 const winAmountText = document.getElementById('winAmountText');
-const resetBalanceBtn = document.getElementById('resetBalanceBtn');
+const backBtn = document.getElementById('backBtn');
 const onlineCountEl = document.getElementById('onlineCount');
 const liveTickerEl = document.getElementById('liveTicker');
 // Game Config per Difficulty
@@ -465,8 +471,10 @@ multipliers: [1.60, 2.65, 4.50, 7.80, 13.80, 25.00, 46.50, 89.00, 176.00, 360.00
 }
 };
 // Game State
-let balance = 1000.00;
-let currentBet = 5.00;
+let balance = 0;
+let currentBet = 500;
+let requestBusy = false;
+let cashoutBusy = false;
 let difficulty = 'easy';
 let gameState = 'IDLE'; // IDLE, PLAYING, JUMPING, CRASHED, WON
 let currentStep = 0; // 0 = sidewalk, 1..N = road lanes
@@ -517,11 +525,11 @@ if (stepIndex === 0) return SIDEWALK_WIDTH * 0.52;
 return SIDEWALK_WIDTH + (stepIndex - 0.5) * LANE_WIDTH;
 }
 // Practice mode: no real balance or external wallet is read or changed.
-onlineCountEl.textContent = 'FREE';
-liveTickerEl.innerHTML = '<span>🐔 FREE PLAY</span><span class="live-win-amount">NO REWARDS</span>';
+onlineCountEl.textContent = 'LIVE';
+liveTickerEl.innerHTML = '<span>🐔 CHICKEN ROAD</span><span class="live-win-amount">OWO SCORE</span>';
 // Controls
 function updateBalanceUI() {
-balanceDisplay.textContent = balance.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+balanceDisplay.textContent = balance.toLocaleString('en-US', { maximumFractionDigits: 2 });
 }
 function setControlsDisabled(disabled) {
 betInput.disabled = disabled;
@@ -537,10 +545,10 @@ document.getElementById('playBtn').addEventListener('click', startGame);
 } else {
 const mults = DIFFICULTIES[difficulty].multipliers;
 const curMult = currentStep > 0 ? mults[currentStep - 1] : 1.00;
-const winVal = (currentBet * curMult).toFixed(2);
+const winVal = Math.floor(currentBet * curMult).toLocaleString('en-US') + ' OWO';
 const canCashout = currentStep > 0 && gameState === 'PLAYING';
 const canGo = gameState === 'PLAYING';
-actionRow.innerHTML = `<button class="btn-cashout" id="cashoutBtn" ${canCashout ? '' : 'disabled'}> <span>FINISH RUN</span> <span class="sub">SCORE ${winVal} PTS</span> </button> <button class="btn-go" id="goBtn" ${canGo ? '' : 'disabled'}>GO</button>`;
+actionRow.innerHTML = `<button class="btn-cashout" id="cashoutBtn" ${canCashout ? '' : 'disabled'}> <span>CASH OUT</span> <span class="sub">${winVal}</span> </button> <button class="btn-go" id="goBtn" ${canGo ? '' : 'disabled'}>STEP</button>`;
 if (canCashout) {
 document.getElementById('cashoutBtn').addEventListener('click', cashOut);
 }
@@ -549,12 +557,9 @@ document.getElementById('goBtn').addEventListener('click', stepForward);
 }
 }
 }
-minBtn.addEventListener('click', () => {
-betInput.value = '1.00';
-currentBet = 1.00;
-});
+minBtn.addEventListener('click', () => { betInput.value = '1'; currentBet = 1; });
 maxBtn.addEventListener('click', () => {
-const maxVal = Math.min(500, Math.floor(balance * 100) / 100);
+const maxVal = Math.min(1000000, Math.floor(balance));
 betInput.value = maxVal.toFixed(2);
 currentBet = maxVal;
 });
@@ -567,9 +572,9 @@ currentBet = val;
 });
 betInput.addEventListener('change', () => {
 let v = parseFloat(betInput.value);
-if (isNaN(v) || v < 0.1) v = 1.00;
-if (v > balance) v = balance;
-betInput.value = v.toFixed(2);
+if (isNaN(v) || v < 1) v = 1;
+if (v > 1000000) v = 1000000;
+betInput.value = String(Math.floor(v));
 currentBet = v;
 });
 diffBtns.forEach(btn => {
@@ -581,12 +586,7 @@ difficulty = btn.dataset.diff;
 resetField();
 });
 });
-resetBalanceBtn.addEventListener('click', () => {
-if (gameState === 'PLAYING' || gameState === 'JUMPING') return;
-balance = 1000.00;
-updateBalanceUI();
-resetField();
-});
+backBtn.addEventListener('click', () => { if (history.length > 1) history.back(); else location.href = '/'; });
 function resetField() {
 currentStep = 0;
 cameraX = 0;
@@ -631,31 +631,89 @@ speed: 3.6 + Math.random() * 2.4,
 style
 });
 }
-function startGame() {
-let v = parseFloat(betInput.value);
-if (isNaN(v) || v <= 0) v = 1.00;
-if (v > 500) v = 500;
+async function apiPost(path, payload) {
+const response = await fetch(path, {method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+const data = await response.json().catch(()=>({}));
+if (!response.ok) throw new Error(data.message || data.error || '通信に失敗しました');
+return data;
+}
+async function loadServerState() {
+try {
+const response = await fetch('/api/chicken/state?currency=OWO', {credentials:'same-origin'});
+const data = await response.json();
+if (!response.ok) throw new Error(data.message || data.error || '残高を取得できません');
+balance = Number(data.balance || 0);
+updateBalanceUI();
+if (data.active) {
+difficulty = data.active.difficulty || 'easy';
+diffBtns.forEach(b => b.classList.toggle('active', b.dataset.diff === difficulty));
+currentBet = Number(data.active.bet || 1);
+betInput.value = String(currentBet);
+resetField();
+currentStep = Number(data.active.steps || 0);
+chicken.x = getLaneCenterX(currentStep);
+targetCameraX = Math.max(0, chicken.x - W * 0.40);
+cameraX = targetCameraX;
+gameState = 'PLAYING';
+setControlsDisabled(true);
+renderActionButtons();
+}
+} catch (error) {
+balanceDisplay.textContent = 'LOGIN REQUIRED';
+setControlsDisabled(true);
+console.error('Chicken Road state:', error);
+}
+}
+async function startGame() {
+if (requestBusy) return;
+let v = Math.floor(Number(betInput.value));
+if (!Number.isFinite(v) || v < 1) v = 1;
+if (v > 1000000) v = 1000000;
 currentBet = v;
+requestBusy = true;
+try {
+const data = await apiPost('/api/chicken/start', {currency:'OWO',bet:currentBet,difficulty});
+balance = Number(data.balance || 0);
+updateBalanceUI();
 resetField();
 gameState = 'PLAYING';
 setControlsDisabled(true);
-stepForward();
+requestBusy = false;
+await stepForward();
+} catch (error) {
+requestBusy = false;
+setControlsDisabled(false);
+gameState = 'IDLE';
+renderActionButtons();
+alert(error.message);
 }
-function stepForward() {
-if (gameState !== 'PLAYING') return;
+}
+async function stepForward() {
+if (gameState !== 'PLAYING' || requestBusy) return;
 const mults = DIFFICULTIES[difficulty].multipliers;
 if (currentStep >= mults.length) return;
-const nextStep = currentStep + 1;
+requestBusy = true;
+try {
+const result = await apiPost('/api/chicken/step', {});
+balance = Number(result.balance ?? balance);
+updateBalanceUI();
+const nextStep = Number(result.steps);
 trafficCars = trafficCars.filter(c => c.lane !== nextStep || c.y > chicken.y + 70);
 chicken.startX = chicken.x;
 chicken.targetX = getLaneCenterX(nextStep);
 chicken.jumpProgress = 0;
 chicken.flapTimer = 18;
 gameState = 'JUMPING';
-renderActionButtons();
-const isFail = Math.random() < DIFFICULTIES[difficulty].failProb;
 chicken.pendingStep = nextStep;
-chicken.pendingFail = isFail;
+chicken.pendingFail = !!result.crashed;
+requestBusy = false;
+renderActionButtons();
+} catch (error) {
+requestBusy = false;
+gameState = 'PLAYING';
+renderActionButtons();
+alert(error.message);
+}
 }
 function onLanded() {
 const step = chicken.pendingStep;
@@ -723,16 +781,21 @@ setControlsDisabled(false);
 renderActionButtons();
 }, 950);
 }
-function cashOut() {
-if (currentStep <= 0) return;
-const mults = DIFFICULTIES[difficulty].multipliers;
-const mult = mults[currentStep - 1];
-const runScore = currentBet * mult;
+async function cashOut() {
+if (currentStep <= 0 || cashoutBusy) return;
+cashoutBusy = true;
+try {
+const result = await apiPost('/api/chicken/cashout', {});
+balance = Number(result.balance ?? balance);
+updateBalanceUI();
 gameState = 'WON';
-winAmountText.textContent = `SCORE ${runScore.toFixed(2)} PTS`;
+winAmountText.textContent = `+${Number(result.payout || 0).toLocaleString('en-US')} OWO`;
 winBanner.classList.add('show');
 setControlsDisabled(false);
 renderActionButtons();
+} catch (error) {
+alert(error.message);
+} finally { cashoutBusy = false; }
 }
 function update() {
 cameraX += (targetCameraX - cameraX) * 0.12;
@@ -1254,6 +1317,7 @@ requestAnimationFrame(loop);
 resetField();
 updateBalanceUI();
 loop();
+loadServerState();
 })();
 </script>
 </body>

@@ -29,7 +29,9 @@ display: block;
 .app-container {
 position: fixed;
 inset: 0;
-width: 100vw;
+left: 0;
+right: 0;
+width: 100%;
 height: 100vh;
 height: 100dvh;
 max-width: none;
@@ -387,8 +389,11 @@ cursor: not-allowed;
 @media(max-width:360px){.mr-sub{display:none}.mr-mark{font-size:22px}.mr-game{font-size:10px}}
 
 
+/* Stats are only shown in the landscape cabinet layout. */
+.road-side-info { display: none; }
+
 /* Landscape cabinet layout: keep portrait layout untouched. */
-@media (orientation: landscape) and (min-width: 650px) {
+@media (min-aspect-ratio: 4/3) and (min-width: 650px) {
   html, body { width:100%; height:100%; overflow:hidden; }
   .app-container {
     display:grid;
@@ -440,14 +445,14 @@ cursor: not-allowed;
   .btn-play, .btn-go { min-height:46px; font-size:16px; }
   .btn-cashout { min-height:46px; }
 }
-@media (orientation: landscape) and (min-width: 650px) and (max-height: 430px) {
+@media (min-aspect-ratio: 4/3) and (min-width: 650px) and (max-height: 430px) {
   .top-header { padding-top:4px; padding-bottom:4px; }
   .logo .mr-mark { font-size:22px; }
   .control-panel { gap:6px; padding-top:6px; padding-bottom:6px; }
   .road-side-info { gap:6px; padding-top:7px; padding-bottom:7px; }
   .road-stat-card { padding:7px; }
 }
-@media (orientation: landscape) and (min-width: 650px) and (max-width: 760px) {
+@media (min-aspect-ratio: 4/3) and (min-width: 650px) and (max-width: 760px) {
   .app-container {
     grid-template-columns:145px minmax(0,1fr);
     grid-template-areas:"header header" "live live" "controls game";

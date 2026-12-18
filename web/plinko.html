@@ -304,12 +304,18 @@ function dropBall(){
   const steps=d.steps;if(!Array.isArray(steps)||steps.length!==dropRows)throw Error('サーバー結果が不正です');
   state.balance=Math.max(0,Number(d.balance));renderBalance();state.sessionNet+=Number(d.net)||0;state.sessionAmount+=Number(d.bet)||bet;if(Number(d.net)>0)state.sessionWins++;else state.sessionLosses++;state.sessionTrend.push(state.sessionNet);updateSessionStats();
   const confirmedMultipliers=makeMultipliers(dropRows,dropRisk);if(dropRows===state.rows&&dropRisk===state.risk){window.lastMultipliers=confirmedMultipliers;slots.forEach((slot,i)=>slot.mult=confirmedMultipliers[i]);}
-  // Continue from the current animated position, then follow the server-confirmed peg path.
-  const currentRow=ball.nodes[ball.nodeIdx]?.row??-1;
+  // Reconcile from the ball's actual position. If it already reached the pocket
+  // while the API was pending, never rebuild a route from row -1 (the launch point).
+  const currentNode=ball.nodes[ball.nodeIdx]||{};
+  const lastPegY=pegs[dropRows-1]?.[0]?.y??0;
+  const alreadyAtBottom=ball.y>=lastPegY;
+  const currentRow=alreadyAtBottom?dropRows-1:(currentNode.row??-1);
   let col=1;for(let r=0;r<=currentRow;r++)col+=steps[r]||0;
   const current={x:ball.x,y:ball.y,row:currentRow,col};
   const nodes=[current];
-  for(let r=currentRow+1;r<dropRows;r++){const p=pegs[r][col];nodes.push({x:p.x,y:p.y-p.r-2.5,row:r,col});col+=steps[r]}
+  if(!alreadyAtBottom){
+   for(let r=currentRow+1;r<dropRows;r++){const p=pegs[r][col];nodes.push({x:p.x,y:p.y-p.r-2.5,row:r,col});col+=steps[r]}
+  }
   const slot=slots[d.pocket];nodes.push({x:slot.cx,y:slot.y+slot.h*.45,row:-1,col:-1});
   ball.nodes=nodes;ball.nodeIdx=0;ball.progress=0;ball.stepTime=.115;ball.confirmed=true;
   ball.slotIdx=d.pocket;ball.mult=d.multiplier;ball.payout=d.payout;ball.net=d.net;ball.bet=d.bet;

@@ -149,6 +149,29 @@ body { background-color: #000 !important; }
   }
 }
 
+
+/* CRASH landscape left navigation fallback */
+@media (min-width:600px) and (orientation:landscape){
+  #crash-landscape-nav{
+    display:flex!important;position:fixed!important;left:0!important;top:0!important;bottom:0!important;
+    width:210px!important;z-index:2147483000!important;flex-direction:column!important;gap:6px!important;
+    padding:14px 10px!important;overflow-y:auto!important;background:#151a27!important;
+    border-right:1px solid #30394d!important;color:#e7edf7!important;
+    font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif!important;
+  }
+  #crash-landscape-nav .cln-heading{padding:10px 9px 5px;color:#8492a8;font-size:10px;font-weight:900;letter-spacing:1.3px}
+  #crash-landscape-nav a{display:flex!important;align-items:center!important;gap:9px!important;min-height:36px!important;
+    padding:7px 9px!important;border:1px solid transparent!important;border-radius:9px!important;
+    color:#d8e0ec!important;text-decoration:none!important;font-size:12px!important;font-weight:800!important;white-space:nowrap!important}
+  #crash-landscape-nav a:hover,#crash-landscape-nav a.active{background:#2b354a!important;border-color:#43536f!important;color:#fff!important}
+  #crash-landscape-nav .cln-icon{width:21px;flex:0 0 21px;text-align:center;font-size:16px}
+  body{padding-left:210px!important}
+  .app{margin-left:0!important;width:calc(100vw - 210px)!important;max-width:none!important}
+}
+@media (max-width:599px),(orientation:portrait){
+  #crash-landscape-nav{display:none!important}
+}
+
 </style>
 <link rel="stylesheet" href="/global-header.css?v=8"><script defer src="/global-header.js?v=9"></script>
 
@@ -240,5 +263,25 @@ ctx.globalAlpha=1;ctx.restore();if(s.phase==="FLYING"&&now-lastPoll>220){lastPol
 s.currency=selectedCurrency();s.auto=$("auto").checked;s.target=target();sync();refreshState(true);requestAnimationFrame(frame);
 })();
 </script>
-<script src="/mbot-win-overlay.js" defer></script>\n</body>
+<script src="/mbot-win-overlay.js" defer></script>\n
+<script>
+(()=> {
+  // CRASH landscape navigation fallback
+  if(!window.matchMedia('(min-width:600px) and (orientation:landscape)').matches)return;
+  if(document.getElementById('crash-landscape-nav'))return;
+  const nav=document.createElement('nav');nav.id='crash-landscape-nav';nav.setAttribute('aria-label','MR navigation');
+  const makeHeading=t=>{const e=document.createElement('div');e.className='cln-heading';e.textContent=t;nav.append(e)};
+  const makeLink=(icon,label,url,action)=>{const a=document.createElement('a');a.href=url||'#';if(action)a.dataset.action=action;
+    const i=document.createElement('span');i.className='cln-icon';i.textContent=icon;
+    const s=document.createElement('span');s.textContent=label;a.append(i,s);nav.append(a)};
+  makeHeading('MBOT ROYAL');
+  [['⌂','Lobby','/'],['🎰','Games','/#gameSearch'],['🐔','Chicken Road','/chicken-road'],['🔺','Plinko','/plinko'],['🪙','Coin Flip','/coinflip'],['🎡','Roulette','/roulette'],['♠','Blackjack','/blackjack/tables'],['💣','Mines','/mine'],['📈','Crash','/clash'],['💎','Jewel Blast','/royal-jewel-blast'],['🧀','Video Slot','/videoslot.html'],['⛏️','Excavation','/excavation.html'],['🃏','Poker','/poker.html'],['🔍','High & Low','/highlow.html'],['🏴‍☠️','Treasure Hunt','/th.html']].forEach(x=>makeLink(...x));
+  makeHeading('MORE');
+  [['🎰','カジノ','/','casino'],['🎁','ボーナス','/?focus=reward','bonus'],['👑','VIPプログラム','/?focus=reward','vip'],['🌐','言語・設定','#','settings'],['🎧','サポート','#','support'],['▤','ルール','#','rules'],['↪','サインアウト','#','logout']].forEach(x=>makeLink(...x));
+  fetch('/api/me',{credentials:'same-origin',cache:'no-store'}).then(r=>r.json()).then(d=>{if(d.is_owner)makeLink('🛠️','メンテナンス管理','#','maintenance')}).catch(()=>{});
+  nav.addEventListener('click',e=>{const a=e.target.closest('[data-action]');if(!a)return;e.preventDefault();const id={settings:'mbotMoreSettings',logout:'mbotMoreLogout',maintenance:'mbotMore'}[a.dataset.action];if(id)document.getElementById(id)?.click();else if(a.dataset.action==='support'||a.dataset.action==='rules')document.getElementById('mbotMore')?.click()});
+  document.body.prepend(nav);
+})();
+</script>
+</body>
 </html>

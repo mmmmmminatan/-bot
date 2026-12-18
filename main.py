@@ -13711,6 +13711,70 @@ async def roulette_command(ctx, bet_text: str = None, target: str = None):
 
 
 # ==================================================
+# /userinfo DiscordユーザーIDから公開プロフィールを確認（Botオーナー専用）
+# ==================================================
+
+@bot.tree.command(
+    name="userinfo",
+    description="DiscordユーザーIDからユーザー情報を確認する（Botオーナー専用）",
+)
+@app_commands.describe(user_id="調べたいDiscordユーザーID（数字 בלבד）")
+async def userinfo_command(interaction: discord.Interaction, user_id: str):
+    if not await require_owner(interaction):
+        return
+
+    raw_id = str(user_id).strip()
+    if not re.fullmatch(r"\d{17,20}", raw_id):
+        await interaction.response.send_message(
+            "有効なDiscordユーザーID（17〜20桁の数字）を入力してね。",
+            ephemeral=True,
+        )
+        return
+
+    await interaction.response.defer(ephemeral=True, thinking=True)
+    try:
+        user = await bot.fetch_user(int(raw_id))
+    except discord.NotFound:
+        await interaction.followup.send("そのIDのユーザーは見つからなかったよ。IDを確認してね。", ephemeral=True)
+        return
+    except discord.Forbidden:
+        await interaction.followup.send("Discordからユーザー情報を取得する権限がありません。", ephemeral=True)
+        return
+    except discord.HTTPException:
+        await interaction.followup.send("Discordへの問い合わせに失敗したよ。少し待ってから再試行してね。", ephemeral=True)
+        return
+
+    embed = discord.Embed(
+        title="Discord ユーザー情報",
+        color=discord.Color.blurple(),
+        timestamp=user.created_at,
+    )
+    embed.add_field(name="ユーザー名", value=f"{user.name}", inline=True)
+    embed.add_field(name="表示名", value=user.global_name or "未設定", inline=True)
+    embed.add_field(name="ユーザーID", value=f"`{user.id}`", inline=False)
+    embed.add_field(name="Botアカウント", value="はい" if user.bot else "いいえ", inline=True)
+    embed.add_field(
+        name="アカウント作成日時",
+        value=discord.utils.format_dt(user.created_at, style="F"),
+        inline=False,
+    )
+
+    shared_guilds = [
+        guild.name for guild in bot.guilds
+        if guild.get_member(user.id) is not None
+    ]
+    embed.add_field(
+        name=f"Botとの共通サーバー（キャッシュ上 {len(shared_guilds)}件）",
+        value="、".join(shared_guilds[:15]) if shared_guilds else "キャッシュ上では確認できません",
+        inline=False,
+    )
+    if user.avatar:
+        embed.set_thumbnail(url=user.display_avatar.url)
+
+    await interaction.followup.send(embed=embed, ephemeral=True)
+
+
+# ==================================================
 # /servers Botの参加サーバー数（オーナー専用）
 # ==================================================
 

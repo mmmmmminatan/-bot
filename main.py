@@ -13718,7 +13718,7 @@ async def roulette_command(ctx, bet_text: str = None, target: str = None):
     name="userinfo",
     description="DiscordユーザーIDからユーザー情報を確認する（Botオーナー専用）",
 )
-@app_commands.describe(user_id="調べたいDiscordユーザーID（数字 בלבד）")
+@app_commands.describe(user_id="調べたいDiscordユーザーID（数字のみ）")
 async def userinfo_command(interaction: discord.Interaction, user_id: str):
     if not await require_owner(interaction):
         return

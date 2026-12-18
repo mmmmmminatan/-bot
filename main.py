@@ -18,6 +18,7 @@ from discord import app_commands
 from flask import Flask, jsonify, redirect, request, session, send_from_directory, send_file, Response
 from itsdangerous import URLSafeTimedSerializer, BadSignature, SignatureExpired
 import psycopg2
+from psycopg2.pool import ThreadedConnectionPool
 import secrets
 from urllib.parse import urlencode, urlparse
 from urllib.request import Request, urlopen
@@ -417,6 +418,49 @@ def parse_money_text(value):
 DATABASE_URL = os.getenv("DATABASE_URL")
 DATABASE_JSON_TABLE = "bot_json_data"
 
+# PostgreSQL接続を毎回作り直さず、Bot内で再利用する。
+_DB_POOL = None
+_DB_POOL_LOCK = RLock()
+
+def get_db_pool():
+    global _DB_POOL
+    if not DATABASE_URL:
+        raise RuntimeError("DATABASE_URL is required.")
+    if _DB_POOL is None:
+        with _DB_POOL_LOCK:
+            if _DB_POOL is None:
+                _DB_POOL = ThreadedConnectionPool(
+                    minconn=1,
+                    maxconn=12,
+                    dsn=DATABASE_URL,
+                    connect_timeout=5,
+                    keepalives=1,
+                    keepalives_idle=30,
+                    keepalives_interval=10,
+                    keepalives_count=3,
+                )
+    return _DB_POOL
+
+class _PooledConnection:
+    """既存の 'with connection:' を維持しつつ、接続をプールへ返す。"""
+    def __init__(self):
+        self.pool = get_db_pool()
+        self.connection = self.pool.getconn()
+    def __enter__(self):
+        return self.connection
+    def __exit__(self, exc_type, exc_value, tb):
+        try:
+            if exc_type is not None:
+                self.connection.rollback()
+            else:
+                self.connection.commit()
+        finally:
+            self.pool.putconn(self.connection)
+        return False
+
+def pooled_connection():
+    return _PooledConnection()
+
 
 def _ensure_json_table(cursor):
     cursor.execute(
@@ -724,24 +768,28 @@ def refresh_balances_from_neon():
 
 
 def get_balance(user_id):
-    """Webと共有するOWO残高をPrisma PostgreSQLから直接取得する。"""
+    """Webと共有するOWO残高を接続プールから取得する。"""
     user_id = str(user_id)
     if not DATABASE_URL:
         raise RuntimeError("DATABASE_URL is required; OWO balance reads are disabled.")
     try:
-        with psycopg2.connect(DATABASE_URL, connect_timeout=10) as connection:
+        with pooled_connection() as connection:
             with connection.cursor() as cursor:
                 cursor.execute(
                     """
-                    INSERT INTO web_owo_balances (user_id, balance)
-                    VALUES (%s, 0)
-                    ON CONFLICT (user_id) DO NOTHING
+                    WITH inserted AS (
+                        INSERT INTO web_owo_balances (user_id, balance)
+                        VALUES (%s, 0)
+                        ON CONFLICT (user_id) DO NOTHING
+                        RETURNING balance
+                    )
+                    SELECT balance FROM inserted
+                    UNION ALL
+                    SELECT balance FROM web_owo_balances
+                    WHERE user_id = %s AND NOT EXISTS (SELECT 1 FROM inserted)
+                    LIMIT 1
                     """,
-                    (user_id,),
-                )
-                cursor.execute(
-                    "SELECT balance FROM web_owo_balances WHERE user_id = %s",
-                    (user_id,),
+                    (user_id, user_id),
                 )
                 row = cursor.fetchone()
                 amount = int(row[0] or 0)
@@ -762,7 +810,7 @@ def set_balance(user_id, amount):
     if not DATABASE_URL:
         raise RuntimeError("DATABASE_URL is required; OWO balance writes are disabled.")
     try:
-        with psycopg2.connect(DATABASE_URL, connect_timeout=10) as connection:
+        with pooled_connection() as connection:
             with connection.cursor() as cursor:
                 cursor.execute(
                     """
@@ -3309,7 +3357,7 @@ async def cash_command(ctx, member: discord.Member = None):
     # 同じDiscordメッセージが複数のBotプロセスに届いても、返信は1回だけにする。
     # Neonの一意制約で原子的に処理し、プロセス間でも重複を防止する。
     try:
-        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+        with pooled_connection() as connection:
             with connection.cursor() as cursor:
                 cursor.execute("""
                     CREATE TABLE IF NOT EXISTS bot_command_dedupe (
@@ -3318,27 +3366,30 @@ async def cash_command(ctx, member: discord.Member = None):
                     )
                 """)
                 cursor.execute("""
-                    INSERT INTO bot_command_dedupe (message_id)
-                    VALUES (%s)
-                    ON CONFLICT (message_id) DO NOTHING
-                    RETURNING message_id
+                    WITH claimed AS (
+                        INSERT INTO bot_command_dedupe (message_id)
+                        VALUES (%s)
+                        ON CONFLICT (message_id) DO NOTHING
+                        RETURNING message_id
+                    )
+                    SELECT message_id FROM claimed
                 """, (int(ctx.message.id),))
-                claimed = cursor.fetchone()
-                if not claimed:
+                if not cursor.fetchone():
                     return
-                cursor.execute("""
-                    DELETE FROM bot_command_dedupe
-                    WHERE created_at < NOW() - INTERVAL '7 days'
-                """)
+                member = member or ctx.author
+                cursor.execute(
+                    "SELECT balance FROM web_owo_balances WHERE user_id = %s",
+                    (str(member.id),),
+                )
+                row = cursor.fetchone()
+                amount = int(row[0] or 0) if row else 0
     except Exception:
         # DB重複防止が使えない場合は既存の残高表示を止めず、エラーを記録する。
         print("[CASH DEDUPE ERROR] Neon dedupe claim failed")
         traceback.print_exc()
 
-    # Web版で変更された残高を、表示前にNeonから同期する。
-    refresh_balances_from_neon()
-    member = member or ctx.author
-    amount = get_balance(member.id)
+    # 残高は上の同一DB接続で取得済み。
+    balances[str(member.id)] = amount
 
     embed = discord.Embed(
         title="💰 残高",

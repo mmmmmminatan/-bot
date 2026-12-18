@@ -49,3 +49,18 @@
 @media (max-width:767px){
   .mbot-desktop-nav{display:none!important}
 }
+
+
+/* Desktop/tablet More menu group */
+.mbot-desktop-nav .mbot-dnav-more-heading{
+  margin-top:12px;padding-top:16px;border-top:1px solid #30394d;
+}
+.mbot-desktop-nav .mbot-dnav-more-item{cursor:pointer}
+.mbot-desktop-nav .mbot-dnav-more-item:hover{background:#252e40;border-color:#35425b}
+@media (min-width:768px) and (max-width:1050px){
+  body{padding-left:210px!important}
+  .mbot-desktop-nav{width:210px;padding:14px 10px;gap:6px}
+  .mbot-desktop-nav .mbot-dnav-heading{display:block}
+  .mbot-desktop-nav a{justify-content:flex-start;padding:7px 9px;gap:9px;font-size:12px;min-height:36px}
+  .mbot-desktop-nav .mbot-dnav-icon{font-size:16px;width:21px;flex:0 0 21px}
+}

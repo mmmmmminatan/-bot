@@ -326,7 +326,19 @@ function dropBall(){
   const pocket=Number(d.pocket),confirmedMultipliers=makeMultipliers(dropRows,dropRisk);
   if(dropRows===state.rows&&dropRisk===state.risk){window.lastMultipliers=confirmedMultipliers;slots.forEach((slot,i)=>slot.mult=confirmedMultipliers[i]);}
   const nodes=pathFor(steps,pocket);
-  ball.nodes=nodes;ball.nodeIdx=0;ball.progress=0;ball.x=nodes[0].x;ball.y=nodes[0].y;ball.trail=[];ball.confirmed=true;ball.preview=false;
+  // Keep the ball at its current visual progress when the server confirms
+  // the result. Never reset a ball to the launch point mid-flight.
+  const oldTotal=Math.max(0,ball.nodeIdx+ball.progress);
+  const oldSegments=Math.max(1,ball.nodes.length-1);
+  const progressRatio=Math.min(0.98,oldTotal/oldSegments);
+  const newTotal=progressRatio*(nodes.length-1);
+  ball.nodes=nodes;
+  ball.nodeIdx=Math.min(nodes.length-2,Math.floor(newTotal));
+  ball.progress=newTotal-ball.nodeIdx;
+  const from=nodes[ball.nodeIdx],to=nodes[ball.nodeIdx+1],q=ball.progress;
+  ball.x=from.x+(to.x-from.x)*q;
+  ball.y=from.y+(to.y-from.y)*q-Math.sin(q*Math.PI)*Math.min(18,Math.abs(to.y-from.y)*.42);
+  ball.trail=[];ball.confirmed=true;ball.preview=false;
   ball.pendingSettlement={balance:Math.max(0,Number(d.balance)),net:Number(d.net)||0,bet:Number(d.bet)||bet,payout:Number(d.payout)||0,multiplier:Number(d.multiplier)||0,pocket};
   // The server has already settled this round. Reflect the score immediately,
   // without waiting for the visual ball to reach the bottom.

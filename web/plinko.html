@@ -305,7 +305,7 @@ async function syncWalletRealtime(){
  if(walletSyncBusy||document.visibilityState!=='visible')return;
  walletSyncBusy=true;
  try{
-  const r=await fetch('/api/me',{credentials:'same-origin',cache:'no-store'});
+  const r=await fetch('/api/plinko/balance',{credentials:'same-origin',cache:'no-store'});
   const d=await r.json().catch(()=>({}));
   if(r.ok&&d.authenticated&&Number.isFinite(Number(d.owo_balance))){
    const next=Number(d.owo_balance)+walletOptimisticDelta;

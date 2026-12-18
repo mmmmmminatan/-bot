@@ -343,7 +343,7 @@ function settleBall(b){
  b.settling=true;
  fetch('/api/plinko/settle',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':state.csrf},body:JSON.stringify({settlement_id:b.settlementId})})
  .then(async r=>{const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.message||d.error||('HTTP '+r.status+'：払い戻しに失敗しました'));return d})
- .then(d=>{if(!d.ok)throw Error('払い戻しを確認できませんでした');state.balance=Number(d.balance);renderBalance()})
+ .then(d=>{if(!d.ok)throw Error('払い戻しを確認できませんでした');/* Keep instant local balance; concurrent server responses may arrive out of order. */})
  .catch(e=>{toast(e.message);})
 }
 function toggleAuto(){state.auto=!state.auto;$('auto-button').classList.toggle('running',state.auto);$('auto-button').textContent=state.auto?'STOP':'AUTO';if(state.auto){dropBall();state.autoTimer=setInterval(()=>{if(state.auto)dropBall()},120)}else{clearInterval(state.autoTimer);state.autoTimer=null}}

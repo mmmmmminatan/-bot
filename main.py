@@ -10875,8 +10875,14 @@ def web_plinko_play():
     if rows < 8 or rows > 16:
         return jsonify({"error": "invalid_rows", "message": "ROWSは8〜16にしてください。"}), 400
 
-    # The UI expects one left/right decision per row.
-    steps = [secrets.randbelow(2) for _ in range(rows)]
+    # The client animates the same 50/50 left/right path immediately.
+    # Validate every step, then calculate the authoritative payout here.
+    raw_steps = payload.get("steps")
+    if not isinstance(raw_steps, list) or len(raw_steps) != rows:
+        return jsonify({"error": "invalid_steps", "message": "球の経路が不正です。"}), 400
+    if any(type(step) is not int or step not in (0, 1) for step in raw_steps):
+        return jsonify({"error": "invalid_steps", "message": "球の経路が不正です。"}), 400
+    steps = raw_steps
     pocket = sum(steps)
     multiplier = _plinko_multipliers(rows, risk)[pocket]
     payout = int(math.floor(bet * multiplier + 0.5))

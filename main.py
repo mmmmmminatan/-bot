@@ -392,20 +392,20 @@ def number_emoji(value):
 def money(amount):
     amount = int(amount)
     if amount < 0:
-        return f"-MTC {abs(amount):,}"
-    return f"MTC {amount:,}"
+        return f"-OWO {abs(amount):,}"
+    return f"OWO {amount:,}"
 
 def money_change(amount):
     amount = int(amount)
     if amount > 0:
-        return f"+MTC {amount:,}"
+        return f"+OWO {amount:,}"
     if amount < 0:
-        return f"-MTC {abs(amount):,}"
-    return "±MTC 0"
+        return f"-OWO {abs(amount):,}"
+    return "±OWO 0"
 
 def parse_money_text(value):
     value = str(value).strip()
-    value = value.replace("MTC", "").replace("$", "").replace(",", "").replace(" ", "")
+    value = value.replace("OWO", "").replace("MTC", "").replace("$", "").replace(",", "").replace(" ", "")
     if value.startswith("＋"):
         value = "+" + value[1:]
     return int(value)
@@ -719,102 +719,63 @@ def reset_jackpot_pool(amount=10000):
     save_json(JACKPOT_FILE, jackpot_data)
 
 def refresh_balances_from_neon():
-    """Web側で更新された最新残高をNeonから読み込み、Botのメモリへ反映する。"""
-    if not DATABASE_URL:
-        return False
-    try:
-        with psycopg2.connect(DATABASE_URL, connect_timeout=10) as connection:
-            with connection.cursor() as cursor:
-                cursor.execute(
-                    "SELECT payload FROM bot_json_data WHERE data_key = %s",
-                    ("balances.json",),
-                )
-                row = cursor.fetchone()
-                if row is None or not isinstance(row[0], dict):
-                    return False
-                balances.clear()
-                balances.update(row[0])
-                return True
-    except Exception:
-        print("[DATABASE BALANCE REFRESH ERROR]")
-        traceback.print_exc()
-        return False
+    """OWO残高はWebとBotで共通のweb_owo_balancesを正本にする。"""
+    return True
 
 
 def get_balance(user_id):
-    """Read one user's balance directly from Neon, avoiding stale in-memory snapshots."""
+    """Webと共有するOWO残高をPrisma PostgreSQLから直接取得する。"""
     user_id = str(user_id)
     if not DATABASE_URL:
-        raise RuntimeError("DATABASE_URL is required; balance reads from local memory are disabled.")
-
+        raise RuntimeError("DATABASE_URL is required; OWO balance reads are disabled.")
     try:
         with psycopg2.connect(DATABASE_URL, connect_timeout=10) as connection:
             with connection.cursor() as cursor:
-                _ensure_json_table(cursor)
                 cursor.execute(
-                    "SELECT payload ->> %s FROM bot_json_data WHERE data_key = %s",
-                    (user_id, str(BALANCES_FILE)),
+                    """
+                    INSERT INTO web_owo_balances (user_id, balance)
+                    VALUES (%s, 0)
+                    ON CONFLICT (user_id) DO NOTHING
+                    """,
+                    (user_id,),
+                )
+                cursor.execute(
+                    "SELECT balance FROM web_owo_balances WHERE user_id = %s",
+                    (user_id,),
                 )
                 row = cursor.fetchone()
-                if row is None:
-                    cursor.execute(
-                        """
-                        INSERT INTO bot_json_data (data_key, payload, updated_at)
-                        VALUES (%s, jsonb_build_object(%s, %s::bigint), NOW())
-                        ON CONFLICT (data_key) DO NOTHING
-                        """,
-                        (str(BALANCES_FILE), user_id, STARTING_BALANCE),
-                    )
-                    cursor.execute(
-                        "SELECT payload ->> %s FROM bot_json_data WHERE data_key = %s",
-                        (user_id, str(BALANCES_FILE)),
-                    )
-                    row = cursor.fetchone()
-
-                if row is None or row[0] is None:
-                    set_balance(user_id, STARTING_BALANCE)
-                    return STARTING_BALANCE
-
-                amount = int(row[0])
-                balances[user_id] = amount
-                return amount
+                amount = int(row[0] or 0)
+        balances[user_id] = amount
+        return amount
     except Exception:
-        print(f"[NEON BALANCE READ ERROR] user_id={user_id}")
+        print(f"[OWO BALANCE READ ERROR] user_id={user_id}")
         traceback.print_exc()
         raise
 
 
 def set_balance(user_id, amount):
-    """Atomically update one user's JSONB balance in Neon without replacing other users."""
+    """Webと共有するOWO残高を更新する。"""
     user_id = str(user_id)
     amount = int(amount)
+    if amount < 0:
+        raise ValueError("OWO balance cannot be negative.")
     if not DATABASE_URL:
-        raise RuntimeError("DATABASE_URL is required; balance writes to local memory are disabled.")
-
+        raise RuntimeError("DATABASE_URL is required; OWO balance writes are disabled.")
     try:
         with psycopg2.connect(DATABASE_URL, connect_timeout=10) as connection:
             with connection.cursor() as cursor:
-                _ensure_json_table(cursor)
                 cursor.execute(
                     """
-                    INSERT INTO bot_json_data (data_key, payload, updated_at)
-                    VALUES (%s, jsonb_build_object(%s, %s::bigint), NOW())
-                    ON CONFLICT (data_key)
-                    DO UPDATE SET
-                        payload = jsonb_set(
-                            COALESCE(bot_json_data.payload, '{}'::jsonb),
-                            ARRAY[%s]::text[],
-                            to_jsonb(%s::bigint),
-                            true
-                        ),
-                        updated_at = NOW()
+                    INSERT INTO web_owo_balances (user_id, balance, updated_at)
+                    VALUES (%s, %s, NOW())
+                    ON CONFLICT (user_id)
+                    DO UPDATE SET balance = EXCLUDED.balance, updated_at = NOW()
                     """,
-                    (str(BALANCES_FILE), user_id, amount, user_id, amount),
+                    (user_id, amount),
                 )
         balances[user_id] = amount
-        print(f"[NEON] Balance saved: user_id={user_id}, amount={amount}")
     except Exception:
-        print(f"[NEON BALANCE SAVE ERROR] user_id={user_id}")
+        print(f"[OWO BALANCE SAVE ERROR] user_id={user_id}")
         traceback.print_exc()
         raise
 

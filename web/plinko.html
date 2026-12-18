@@ -300,24 +300,25 @@ function updateBalanceChart(){if(state.balance===null)return;if(state.startBalan
 function historyAdd(slot,mult){state.history.unshift({slot,mult});state.history=state.history.slice(0,16);const el=$('history-bar');el.replaceChildren();state.history.forEach(x=>{const b=document.createElement('span');b.className='history-badge';b.textContent=Number(x.mult).toFixed(2).replace(/0+$/,'').replace(/\.$/,'')+'x';b.style.background=colorAt(x.slot,state.rows+1);el.appendChild(b)})}
 async function loadWallet(){const r=await fetch('/api/me',{credentials:'same-origin',cache:'no-store'});const d=await r.json().catch(()=>({}));if(!d.authenticated){location.href='/login';throw Error('Discord連携が必要です')};if(!r.ok||d.error)throw Error('OWO残高を読み込めません：'+(d.error||('HTTP '+r.status)));if(!Number.isFinite(Number(d.owo_balance))||!d.csrf_token)throw Error('残高または認証情報を取得できません');state.balance=Number(d.owo_balance);state.startBalance=state.balance;state.chartValues=[state.balance];state.csrf=d.csrf_token;renderBalance();updateBalanceChart()}
 let walletSyncBusy=false;
+let walletOptimisticDelta=0;
 async function syncWalletRealtime(){
- if(walletSyncBusy||document.visibilityState!=='visible'||state.pendingDrops>0||balls.length>0)return;
+ if(walletSyncBusy||document.visibilityState!=='visible')return;
  walletSyncBusy=true;
  try{
   const r=await fetch('/api/me',{credentials:'same-origin',cache:'no-store'});
   const d=await r.json().catch(()=>({}));
   if(r.ok&&d.authenticated&&Number.isFinite(Number(d.owo_balance))){
-   const next=Number(d.owo_balance);
+   const next=Number(d.owo_balance)+walletOptimisticDelta;
    if(state.balance===null||next!==state.balance){
-    state.balance=next;
-    if(state.startBalance===null)state.startBalance=next;
-    state.chartValues.push(next);state.chartValues=state.chartValues.slice(-30);
+    state.balance=Math.max(0,next);
+    if(state.startBalance===null)state.startBalance=state.balance;
+    state.chartValues.push(state.balance);state.chartValues=state.chartValues.slice(-30);
     renderBalance();updateBalanceChart();
    }
   }
  }catch(e){}finally{walletSyncBusy=false}
 }
-setInterval(syncWalletRealtime,750);
+setInterval(syncWalletRealtime,400);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syncWalletRealtime()});
 window.addEventListener('focus',syncWalletRealtime);
 function pathFor(steps,slotIdx){
@@ -339,8 +340,8 @@ function dropBall(){
  const nodes=pathFor(steps,pocket);
  state.pendingDrops++;state.pendingBet+=bet;state.busy=true;
  // Deduct the stake immediately when DROP is pressed.
- state.balance=Math.max(0,Number(state.balance)-bet);$('balance-value').textContent=money(state.balance);renderBalance();updateBalanceChart();
- const ball={nodes,nodeIdx:0,progress:0,stepTime:.065,x:nodes[0].x,y:nodes[0].y,r:Math.max(4.2,Math.min(7.5,pegs[0][0].r*1.45)),trail:[],confirmed:true,bet,reservedBet:bet,preview:false,slotIdx:pocket,mult:multiplier,payout,net,pendingSettlement:{bet,payout,net,multiplier,pocket},settlementId:null,landed:false,settling:false};
+ walletOptimisticDelta-=bet;state.balance=Math.max(0,Number(state.balance)-bet);renderBalance();updateBalanceChart();
+ const ball={nodes,nodeIdx:0,progress:0,stepTime:.13,x:nodes[0].x,y:nodes[0].y,r:Math.max(4.2,Math.min(7.5,pegs[0][0].r*1.45)),trail:[],confirmed:true,bet,reservedBet:bet,preview:false,slotIdx:pocket,mult:multiplier,payout,net,pendingSettlement:{bet,payout,net,multiplier,pocket},settlementId:null,landed:false,settling:false};
  balls.push(ball);
  // Reserve the bet on the server immediately; the returned token is used only at landing.
  fetch('/api/plinko/play',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':state.csrf},body:JSON.stringify({bet,rows:dropRows,risk:dropRisk,steps})})
@@ -348,6 +349,7 @@ function dropBall(){
  .then(d=>{
   if(!d.ok||Number(d.pocket)!==pocket||Number(d.payout)<0||!d.settlement_id)throw Error('サーバー結果が一致しません');
   ball.settlementId=d.settlement_id;
+  walletOptimisticDelta+=bet; // Server-side stake deduction is now reflected in the live balance.
   ball.pendingSettlement.vipCashback=Number(d.vip_cashback)||0;
   ball.pendingSettlement.payout=Number(d.payout)||0;
   ball.pendingSettlement.net=ball.pendingSettlement.payout+ball.pendingSettlement.vipCashback-bet;
@@ -355,8 +357,9 @@ function dropBall(){
  })
  .catch(async e=>{
   ball.reserveFailed=true;
+  walletOptimisticDelta+=bet; // Undo the optimistic deduction when reservation fails.
   toast(e.message);
-  try{await loadWallet()}catch(_){}
+  try{await syncWalletRealtime()}catch(_){}
  });
 }
 function settleBall(b){
@@ -364,16 +367,17 @@ function settleBall(b){
  b.settling=true;
  fetch('/api/plinko/settle',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':state.csrf},body:JSON.stringify({settlement_id:b.settlementId})})
  .then(async r=>{const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.message||d.error||('HTTP '+r.status+'：払い戻しに失敗しました'));return d})
- .then(d=>{if(!d.ok)throw Error('払い戻しを確認できませんでした');/* Keep instant local balance; concurrent server responses may arrive out of order. */})
+ .then(d=>{if(!d.ok)throw Error('払い戻しを確認できませんでした');walletOptimisticDelta-=b.pendingSettlement.payout+(Number(b.pendingSettlement.vipCashback)||0);})
  .catch(e=>{toast(e.message);})
 }
 function toggleAuto(){state.auto=!state.auto;$('auto-button').classList.toggle('running',state.auto);$('auto-button').textContent=state.auto?'STOP':'AUTO';if(state.auto){dropBall();state.autoTimer=setInterval(()=>{if(state.auto)dropBall()},120)}else{clearInterval(state.autoTimer);state.autoTimer=null}}
 function arrive(b){
  b.landed=true;
- if(b.pendingSettlement){
+ if(b.pendingSettlement&&!b.reserveFailed){
   const result=b.pendingSettlement;
   // Credit the payout visually at the exact pocket-entry frame.
   const credit=result.payout+(Number(result.vipCashback)||0);
+  walletOptimisticDelta+=credit;
   state.balance=Math.max(0,(Number(state.balance)||0)+credit);
   renderBalance();state.chartValues.push(state.balance);updateBalanceChart();
   state.sessionNet+=result.net;state.sessionAmount+=result.bet;

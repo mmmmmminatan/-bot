@@ -177,3 +177,9 @@ body.mbot-has-global-nav:has(.table-wrap) .shell{height:calc(100dvh - 76px - env
   }
   #mbot-global-header .mbot-currency-mark.is-owo>span{font-size:10px!important}
 }
+
+/* Quick UI zoom controls immediately left of Online in the shared header. */
+#mbot-global-header .mbot-quick-scale{display:flex;align-items:center;gap:4px;flex:0 0 auto;padding:3px 5px;border:1px solid #393440;border-radius:12px;background:#211f26;color:#f7f5fa;font:800 12px/1 Inter,sans-serif}
+#mbot-global-header .mbot-quick-scale button{width:28px;height:28px;padding:0!important;border:0!important;border-radius:8px!important;background:#34313b!important;color:#fff!important;font-size:18px!important;line-height:1}
+#mbot-global-header .mbot-quick-scale span{min-width:38px;text-align:center;font-variant-numeric:tabular-nums}
+@media(max-width:600px){#mbot-global-header .mbot-quick-scale{gap:2px;padding:2px 3px}#mbot-global-header .mbot-quick-scale button{width:24px;height:26px;font-size:16px!important}#mbot-global-header .mbot-quick-scale span{min-width:32px;font-size:10px}}

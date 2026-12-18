@@ -2,13 +2,13 @@
 .mbot-desktop-nav{display:none}
 @media (min-width:600px) and (orientation:landscape){
   html,body{min-width:0}
-  body{box-sizing:border-box;display:block!important;padding-left:0!important;padding-right:210px!important}
+  body{box-sizing:border-box;display:block!important;padding-left:210px!important;padding-right:0!important}
   body.mbot-desktop-has-header{padding-top:72px!important}
   #mbot-global-header{position:fixed!important;top:0!important;left:0!important;right:0!important;width:100%!important;z-index:100001!important}
   .mbot-desktop-nav{
-    position:fixed!important;z-index:2147483000!important;left:auto!important;right:0!important;top:0!important;bottom:0!important;
+    position:fixed!important;z-index:2147483000!important;left:0!important;right:auto!important;top:0!important;bottom:0!important;
     width:210px!important;display:flex!important;flex-direction:column!important;gap:6px!important;padding:14px 10px!important;
-    overflow-y:auto!important;overflow-x:hidden!important;background:#151a27!important;border-left:1px solid #30394d!important;
+    overflow-y:auto!important;overflow-x:hidden!important;background:#151a27!important;border-left:0!important;border-right:1px solid #30394d!important;
     border-right:0!important;color:#e7edf7!important;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif!important;
   }
   body.mbot-desktop-has-header .mbot-desktop-nav{top:72px!important}
@@ -38,8 +38,8 @@
   .machine,.table-wrap,.table,.board-wrap{max-width:100%}
 }
 @media (min-width:1051px) and (orientation:landscape){
-  body{padding-right:184px!important}
-  .mbot-desktop-nav{width:184px!important}
+  body{padding-left:184px!important;padding-right:0!important}
+  .mbot-desktop-nav{width:184px!important;left:0!important;right:auto!important}
 }
 @media (max-width:599px),(orientation:portrait){
   .mbot-desktop-nav{display:none!important}

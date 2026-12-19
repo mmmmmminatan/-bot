@@ -1678,6 +1678,21 @@ def callback():
         return "Discord認証に失敗しました。もう一度ログインしてください。", 502
 
 
+@app.get("/api/plinko/balance")
+def api_plinko_balance():
+    user = session.get("user")
+    if not user:
+        return jsonify({"authenticated": False}), 401
+    if not DATABASE_URL:
+        return jsonify({"error": "database_unavailable"}), 503
+    try:
+        balance = read_owo_balance(user["id"])
+        return jsonify({"authenticated": True, "owo_balance": balance})
+    except Exception:
+        app.logger.exception("Could not read shared OWO balance")
+        return jsonify({"error": "balance_unavailable"}), 503
+
+
 @app.get("/api/me")
 def api_me():
     user = session.get("user")

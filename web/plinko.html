@@ -382,10 +382,10 @@ function settleBall(b){
  .then(d=>{
   if(!d.ok)throw Error('払い戻しを確認できませんでした');
   if(Number.isFinite(Number(d.balance))){
+   // Reconcile wallet only. The chart point is added once at pocket arrival.
    state.balance=Math.max(0,Number(d.balance));
    if(state.startBalance===null)state.startBalance=state.balance;
-   state.chartValues.push(state.balance);state.chartValues=state.chartValues.slice(-30);
-   renderBalance();updateBalanceChart();
+   renderBalance();
    if(typeof window.MBOT_SET_BALANCE==='function')window.MBOT_SET_BALANCE(state.balance);
   }
  })

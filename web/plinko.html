@@ -313,14 +313,15 @@ async function syncWalletRealtime(){
    if(state.balance===null||next!==state.balance){
     state.balance=Math.max(0,next);
     if(state.startBalance===null)state.startBalance=state.balance;
-    if(!balls.length){state.chartValues.push(state.balance);state.chartValues=state.chartValues.slice(-30);updateBalanceChart()}
+    // Wallet polling reconciles the displayed balance only. A Plinko round records
+    // its chart point exactly once when its ball reaches the pocket.
     renderBalance();
     if(typeof window.MBOT_SET_BALANCE==='function')window.MBOT_SET_BALANCE(state.balance);
    }
   }
  }catch(e){}finally{walletSyncBusy=false}
 }
-const plinkoBalanceEvents=new EventSource('/api/owo/events');plinkoBalanceEvents.addEventListener('balance',event=>{try{const amount=Number(JSON.parse(event.data).balance);if(!Number.isFinite(amount))return;const next=Math.max(0,amount);if(state.balance!==next){state.balance=next;if(state.startBalance===null)state.startBalance=next;if(!balls.length){state.chartValues.push(next);state.chartValues=state.chartValues.slice(-30);updateBalanceChart()}renderBalance();if(typeof window.MBOT_SET_BALANCE==='function')window.MBOT_SET_BALANCE(next)}}catch(e){}});plinkoBalanceEvents.onerror=()=>syncWalletRealtime();setInterval(syncWalletRealtime,5000);
+const plinkoBalanceEvents=new EventSource('/api/owo/events');plinkoBalanceEvents.addEventListener('balance',event=>{try{const amount=Number(JSON.parse(event.data).balance);if(!Number.isFinite(amount))return;const next=Math.max(0,amount);if(state.balance!==next){state.balance=next;if(state.startBalance===null)state.startBalance=next;/* balance event only: chart is recorded by the pocket settlement */renderBalance();if(typeof window.MBOT_SET_BALANCE==='function')window.MBOT_SET_BALANCE(next)}}catch(e){}});plinkoBalanceEvents.onerror=()=>syncWalletRealtime();setInterval(syncWalletRealtime,5000);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syncWalletRealtime()});
 window.addEventListener('focus',syncWalletRealtime);
 function pathFor(steps,slotIdx){

@@ -307,16 +307,37 @@ scene.add(new THREE.HemisphereLight(0xd9e8ff,0x252c3a,2.0));
 const key=new THREE.DirectionalLight(0xffe3b0,3.1);key.position.set(-4,9,5);key.castShadow=true;key.shadow.mapSize.set(1024,1024);scene.add(key);
 const rimLight=new THREE.PointLight(0x6eb9ff,30,18);rimLight.position.set(0,4,-5);scene.add(rimLight);
 const feltMaterial=new THREE.MeshStandardMaterial({color:0x343b4b,roughness:.82,metalness:0});
-const felt=new THREE.Mesh(new THREE.PlaneGeometry(18.4,13.2),feltMaterial);felt.rotation.x=-Math.PI/2;felt.position.y=-.04;felt.receiveShadow=true;scene.add(felt);
-// Portrait mode adds a continuous player-side felt apron. It uses the exact
-// same material as the main table so the playing surface visually carries
-// toward the player instead of ending in a black gap.
-const portraitFeltExtension=new THREE.Mesh(new THREE.PlaneGeometry(18.4,8.4),feltMaterial);
-portraitFeltExtension.rotation.x=-Math.PI/2;
-portraitFeltExtension.position.set(0,-.041,10.75);
-portraitFeltExtension.receiveShadow=true;
-portraitFeltExtension.visible=!window.matchMedia("(orientation: landscape)").matches;
-scene.add(portraitFeltExtension);
+// Live-casino blackjack footprint: narrow dealer edge, widening shoulders,
+// and one broad curved player edge. The same continuous shape is used in
+// portrait and landscape; only the camera framing changes.
+const tableShape=new THREE.Shape();
+tableShape.moveTo(-4.6,-6.55);
+tableShape.lineTo(4.6,-6.55);
+tableShape.bezierCurveTo(5.4,-3.0,8.9,-1.0,9.2,1.0);
+tableShape.bezierCurveTo(9.45,5.2,5.0,8.1,0,8.35);
+tableShape.bezierCurveTo(-5.0,8.1,-9.45,5.2,-9.2,1.0);
+tableShape.bezierCurveTo(-8.9,-1.0,-5.4,-3.0,-4.6,-6.55);
+const feltGeometry=new THREE.ShapeGeometry(tableShape,48);
+const felt=new THREE.Mesh(feltGeometry,feltMaterial);
+felt.rotation.x=Math.PI/2;
+felt.position.y=-.04;
+felt.receiveShadow=true;
+scene.add(felt);
+// Raised gold perimeter follows the same rounded live-table silhouette.
+const railShape=new THREE.Shape();
+railShape.moveTo(-4.6,-6.55);
+railShape.lineTo(4.6,-6.55);
+railShape.bezierCurveTo(5.4,-3.0,8.9,-1.0,9.2,1.0);
+railShape.bezierCurveTo(9.45,5.2,5.0,8.1,0,8.35);
+railShape.bezierCurveTo(-5.0,8.1,-9.45,5.2,-9.2,1.0);
+railShape.bezierCurveTo(-8.9,-1.0,-5.4,-3.0,-4.6,-6.55);
+const railGeometry=new THREE.ExtrudeGeometry(railShape,{depth:.16,bevelEnabled:true,bevelSegments:3,steps:1,bevelSize:.12,bevelThickness:.08,curveSegments:48});
+const tableRail=new THREE.Mesh(railGeometry,railMat);
+tableRail.rotation.x=Math.PI/2;
+tableRail.position.y=-.02;
+tableRail.castShadow=true;
+tableRail.receiveShadow=true;
+scene.add(tableRail);
 // Put the existing rule artwork directly onto the 3D felt.
 const ruleTextureLoader=new THREE.TextureLoader();
 ruleTextureLoader.load('/blackjack-assets/%E7%84%A1%E9%A1%8C120_20261211114046.png',texture=>{
@@ -364,7 +385,7 @@ const shoeLogo=new THREE.Mesh(new THREE.BoxGeometry(.42,.012,.22),shoeTrimMat);
 shoeLogo.position.set(0,.405,-.18);shoeGroup.add(shoeLogo);
 
 
-for(const [x,z,w,d] of [[-9.2,0,.18,13.2],[9.2,0,.18,13.2],[0,-6.55,18.4,.22]]){const m=new THREE.Mesh(new THREE.BoxGeometry(w,.18,d),railMat);m.position.set(x,.02,z);m.castShadow=true;m.receiveShadow=true;scene.add(m);}
+// Perimeter rail is generated from the curved table shape above.
 
 // Rule artwork removed: keep the felt clear behind the BET area.
 
@@ -1131,7 +1152,7 @@ document.querySelectorAll('.spot').forEach(spot=>{
  });
 });
 
-function resize(){const r=table.getBoundingClientRect();renderer.setSize(r.width,r.height,false);renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.7));const landscape=window.matchMedia("(orientation: landscape) and (max-height: 600px)").matches;portraitFeltExtension.visible=!landscape;camera.aspect=r.width/Math.max(1,r.height);camera.fov=landscape?30:43;camera.position.set(0,6.35,landscape?11.8:10.9);target.set(0,.2,landscape?-1.9:-1.25);camera.lookAt(target);camera.updateProjectionMatrix();}
+function resize(){const r=table.getBoundingClientRect();renderer.setSize(r.width,r.height,false);renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.7));const landscape=window.matchMedia("(orientation:landscape) and (max-height:600px)").matches;camera.aspect=r.width/Math.max(1,r.height);if(landscape){camera.fov=39;camera.position.set(0,8.2,15.8);target.set(0,.15,-1.0);}else{camera.fov=48;camera.position.set(0,9.2,18.8);target.set(0,.15,.25);}camera.lookAt(target);camera.updateProjectionMatrix();}
 new ResizeObserver(resize).observe(table);resize();
 // Keep the table clear on first load; status appears only after player actions.
 let last=performance.now();function animate(now){requestAnimationFrame(animate);const dt=Math.min((now-last)/1000,.033);last=now;animateDealer(dt,now/1000);stepCardPhysics(dt);for(let i=0;i<cardMeshes.length;i++){cardMeshes[i].rotation.set(0,0,0);}updateCardOverlay();renderer.render(scene,camera);}requestAnimationFrame(animate);

@@ -1131,7 +1131,7 @@ document.querySelectorAll('.spot').forEach(spot=>{
  });
 });
 
-function resize(){const r=table.getBoundingClientRect();renderer.setSize(r.width,r.height,false);renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.7));const landscape=window.matchMedia("(orientation: landscape) and (max-height: 600px)").matches;portraitFeltExtension.visible=!landscape;camera.aspect=r.width/Math.max(1,r.height);camera.fov=landscape?43:43;camera.position.set(0,6.35,landscape?11.8:10.9);target.set(0,.2,landscape?-1.9:-1.25);camera.lookAt(target);camera.updateProjectionMatrix();}
+function resize(){const r=table.getBoundingClientRect();renderer.setSize(r.width,r.height,false);renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.7));const landscape=window.matchMedia("(orientation: landscape) and (max-height: 600px)").matches;portraitFeltExtension.visible=!landscape;camera.aspect=r.width/Math.max(1,r.height);camera.fov=landscape?30:43;camera.position.set(0,6.35,landscape?11.8:10.9);target.set(0,.2,landscape?-1.9:-1.25);camera.lookAt(target);camera.updateProjectionMatrix();}
 new ResizeObserver(resize).observe(table);resize();
 // Keep the table clear on first load; status appears only after player actions.
 let last=performance.now();function animate(now){requestAnimationFrame(animate);const dt=Math.min((now-last)/1000,.033);last=now;animateDealer(dt,now/1000);stepCardPhysics(dt);for(let i=0;i<cardMeshes.length;i++){cardMeshes[i].rotation.set(0,0,0);}updateCardOverlay();renderer.render(scene,camera);}requestAnimationFrame(animate);

@@ -74,11 +74,13 @@ app = Flask(__name__, static_folder=BASE_DIR, static_url_path="")
 def _optimized_game_icon(raw_bytes):
     with Image.open(BytesIO(raw_bytes)) as source:
         source.load()
-        source.thumbnail((384, 384), Image.Resampling.LANCZOS)
+        # Lobby tiles render at a small on-screen size, so cap their delivered
+        # dimensions and quality to reduce mobile transfer size substantially.
+        source.thumbnail((256, 256), Image.Resampling.LANCZOS)
         has_alpha = "A" in source.getbands() or "transparency" in source.info
         image = source.convert("RGBA" if has_alpha else "RGB")
         output = BytesIO()
-        image.save(output, format="WEBP", quality=80, method=4)
+        image.save(output, format="WEBP", quality=65, method=5)
         return output.getvalue()
 
 

@@ -8427,50 +8427,74 @@ def web_api_me():
         return jsonify({"authenticated": False}), 200
     if not session.get("web_csrf_token"):
         session["web_csrf_token"] = secrets.token_urlsafe(32)
+
+    # Keep the lobby's critical request lean: one database connection and
+    # only the score/profile preferences needed for the first paint.
     response = {
         "authenticated": True,
         "user": user,
         "csrf_token": session["web_csrf_token"],
         "is_owner": web_is_owner(user),
+        # VIP role verification calls Discord's API and is intentionally
+        # deferred to game actions, where VIP status is actually required.
         "is_vip": False,
         "language": "en",
         "balance": None,
+        "owo_balance": 0,
         "error": None,
         "slot_free_games": 0,
     }
-    try:
-        response["is_vip"] = web_member_has_blackjack_vip(user["id"])
-    except Exception:
-        app.logger.exception("Could not verify shared VIP role")
-        response["is_vip"] = False
     if not DATABASE_URL:
         response["error"] = "database_unavailable"
         return jsonify(response), 200
-    # Core score balance must not be blocked by optional OWO / preference ledgers.
+
     try:
-        response["balance"] = web_read_balance(user["id"])
+        uid = str(user["id"])
+        with psycopg2.connect(DATABASE_URL, connect_timeout=5) as connection:
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    "SELECT payload ->> %s FROM bot_json_data WHERE data_key = %s",
+                    (uid, BALANCE_DATA_KEY),
+                )
+                row = cursor.fetchone()
+                try:
+                    response["balance"] = int(row[0]) if row and row[0] is not None else 0
+                except (TypeError, ValueError):
+                    response["balance"] = 0
+
+                # These are optional display values; read them on the same
+                # connection so the lobby does not pay for extra handshakes.
+                try:
+                    cursor.execute(
+                        "SELECT balance FROM web_owo_balances WHERE user_id = %s",
+                        (uid,),
+                    )
+                    owo_row = cursor.fetchone()
+                    response["owo_balance"] = int(owo_row[0]) if owo_row else 0
+                except Exception:
+                    app.logger.exception("Could not read optional OWO balance")
+                    response["owo_balance"] = 0
+
+                try:
+                    cursor.execute(
+                        "SELECT language, theme, currency FROM web_user_preferences WHERE user_id = %s",
+                        (uid,),
+                    )
+                    pref_row = cursor.fetchone()
+                    if pref_row:
+                        response["language"] = pref_row[0] if pref_row[0] in ("ja", "en") else "en"
+                        response["theme"] = pref_row[1] if pref_row[1] in ("dark", "light") else "dark"
+                        response["currency"] = pref_row[2] if pref_row[2] in ("$", "OWO") else "$"
+                    else:
+                        response.update({"language": "en", "theme": "dark", "currency": "$"})
+                except Exception:
+                    app.logger.exception("Could not read web preferences")
+                    response.update({"language": "en", "theme": "dark", "currency": "$"})
     except Exception:
         app.logger.exception("Could not read shared balance")
         response["error"] = "balance_unavailable"
         return jsonify(response), 200
-    try:
-        response["owo_balance"] = web_read_owo_balance(user["id"])
-    except Exception:
-        app.logger.exception("Could not read optional OWO balance")
-        response["owo_balance"] = 0
-    try:
-        response["slot_free_games"] = web_slot_get_free_games(user["id"])
-    except Exception:
-        app.logger.exception("Could not read slot free games")
-        response["slot_free_games"] = 0
-    try:
-        preferences = web_get_preferences(user["id"])
-        response["language"] = preferences["language"]
-        response["theme"] = preferences["theme"]
-        response["currency"] = preferences["currency"]
-    except Exception:
-        app.logger.exception("Could not read web language preference")
-        response["language"] = "en"
+
     return jsonify(response), 200
 
 

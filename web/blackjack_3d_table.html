@@ -333,10 +333,12 @@ railShape.bezierCurveTo(5.4,-3.0,8.9,-1.0,9.2,1.0);
 railShape.bezierCurveTo(9.45,5.2,5.0,8.1,0,8.35);
 railShape.bezierCurveTo(-5.0,8.1,-9.45,5.2,-9.2,1.0);
 railShape.bezierCurveTo(-8.9,-1.0,-5.4,-3.0,-4.6,-6.55);
-const railGeometry=new THREE.ExtrudeGeometry(railShape,{depth:.16,bevelEnabled:true,bevelSegments:3,steps:1,bevelSize:.12,bevelThickness:.08,curveSegments:48});
+// Draw only the perimeter rail. ExtrudeGeometry would fill the entire
+// tabletop with the rail material, which caused the large brown polygon.
+const railPoints=railShape.getPoints(96).map(p=>new THREE.Vector3(p.x,-.02,p.y));
+const railCurve=new THREE.CatmullRomCurve3(railPoints,true,"centripetal");
+const railGeometry=new THREE.TubeGeometry(railCurve,192,.13,10,true);
 const tableRail=new THREE.Mesh(railGeometry,railMat);
-tableRail.rotation.x=Math.PI/2;
-tableRail.position.y=-.02;
 tableRail.castShadow=true;
 tableRail.receiveShadow=true;
 scene.add(tableRail);

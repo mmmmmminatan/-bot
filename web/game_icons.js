@@ -1,7 +1,7 @@
 /* MBOT WEB game icon registry — refreshed nine-game artwork. */
 (() => {
   "use strict";
-  const version = "20261221-webp-optimized-icons-v11";
+  const version = "20261221-webp-optimized-icons-v12";
   const icons = Object.freeze({
     royal_jewel_blast: "/game-icon/20261213203047_96330807.jpeg?v=" + version,
     crazy_time: "/game-icon/crazy_time.png?v=" + version,

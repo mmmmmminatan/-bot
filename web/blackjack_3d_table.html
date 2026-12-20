@@ -307,11 +307,11 @@ scene.add(new THREE.HemisphereLight(0xd9e8ff,0x252c3a,2.0));
 const key=new THREE.DirectionalLight(0xffe3b0,3.1);key.position.set(-4,9,5);key.castShadow=true;key.shadow.mapSize.set(1024,1024);scene.add(key);
 const rimLight=new THREE.PointLight(0x6eb9ff,30,18);rimLight.position.set(0,4,-5);scene.add(rimLight);
 const feltMaterial=new THREE.MeshStandardMaterial({color:0x343b4b,roughness:.82,metalness:0});
-const felt=new THREE.Mesh(new THREE.PlaneGeometry(9.2,13.2),feltMaterial);felt.rotation.x=-Math.PI/2;felt.position.y=-.04;felt.receiveShadow=true;scene.add(felt);
+const felt=new THREE.Mesh(new THREE.PlaneGeometry(18.4,13.2),feltMaterial);felt.rotation.x=-Math.PI/2;felt.position.y=-.04;felt.receiveShadow=true;scene.add(felt);
 // Portrait mode adds a continuous player-side felt apron. It uses the exact
 // same material as the main table so the playing surface visually carries
 // toward the player instead of ending in a black gap.
-const portraitFeltExtension=new THREE.Mesh(new THREE.PlaneGeometry(9.2,8.4),feltMaterial);
+const portraitFeltExtension=new THREE.Mesh(new THREE.PlaneGeometry(18.4,8.4),feltMaterial);
 portraitFeltExtension.rotation.x=-Math.PI/2;
 portraitFeltExtension.position.set(0,-.041,10.75);
 portraitFeltExtension.receiveShadow=true;
@@ -324,7 +324,7 @@ ruleTextureLoader.load('/blackjack-assets/%E7%84%A1%E9%A1%8C120_20261211114046.p
  texture.anisotropy=renderer.capabilities.getMaxAnisotropy();
  const ruleMaterial=new THREE.MeshBasicMaterial({map:texture,transparent:true,alphaTest:0.015,depthWrite:false,side:THREE.DoubleSide});
  // Keep the PNG's original landscape aspect ratio and let its transparent pixels show the felt.
- const rulePlane=new THREE.Mesh(new THREE.PlaneGeometry(6.84,5.34),ruleMaterial);
+ const rulePlane=new THREE.Mesh(new THREE.PlaneGeometry(13.68,5.34),ruleMaterial);
  rulePlane.rotation.x=-Math.PI/2;
  rulePlane.position.set(0,.006,-3.7);
  rulePlane.renderOrder=1;
@@ -336,7 +336,7 @@ const railMat=new THREE.MeshStandardMaterial({color:0x9c7039,metalness:.72,rough
 // 3D card shoe: the dealer draws each card from this visible shoe on the
 // dealer side of the felt. The deck stack sits inside the open-top housing.
 const shoeGroup=new THREE.Group();
-shoeGroup.position.set(2.90,.035,-4.62);
+shoeGroup.position.set(5.80,.035,-4.62);
 shoeGroup.rotation.y=.10;
 scene.add(shoeGroup);
 const shoeBodyMat=new THREE.MeshStandardMaterial({color:0x171b20,metalness:.48,roughness:.34});
@@ -364,7 +364,7 @@ const shoeLogo=new THREE.Mesh(new THREE.BoxGeometry(.42,.012,.22),shoeTrimMat);
 shoeLogo.position.set(0,.405,-.18);shoeGroup.add(shoeLogo);
 
 
-for(const [x,z,w,d] of [[-4.6,0,.18,13.2],[4.6,0,.18,13.2],[0,-6.55,9.2,.22]]){const m=new THREE.Mesh(new THREE.BoxGeometry(w,.18,d),railMat);m.position.set(x,.02,z);m.castShadow=true;m.receiveShadow=true;scene.add(m);}
+for(const [x,z,w,d] of [[-9.2,0,.18,13.2],[9.2,0,.18,13.2],[0,-6.55,18.4,.22]]){const m=new THREE.Mesh(new THREE.BoxGeometry(w,.18,d),railMat);m.position.set(x,.02,z);m.castShadow=true;m.receiveShadow=true;scene.add(m);}
 
 // Rule artwork removed: keep the felt clear behind the BET area.
 
@@ -1131,7 +1131,7 @@ document.querySelectorAll('.spot').forEach(spot=>{
  });
 });
 
-function resize(){const r=table.getBoundingClientRect();renderer.setSize(r.width,r.height,false);renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.7));const landscape=window.matchMedia("(orientation: landscape) and (max-height: 600px)").matches;portraitFeltExtension.visible=!landscape;camera.aspect=r.width/Math.max(1,r.height);camera.fov=landscape?30:43;camera.position.set(0,6.35,landscape?11.8:10.9);target.set(0,.2,landscape?-1.9:-1.25);camera.lookAt(target);camera.updateProjectionMatrix();}
+function resize(){const r=table.getBoundingClientRect();renderer.setSize(r.width,r.height,false);renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.7));const landscape=window.matchMedia("(orientation: landscape) and (max-height: 600px)").matches;portraitFeltExtension.visible=!landscape;camera.aspect=r.width/Math.max(1,r.height);camera.fov=landscape?43:43;camera.position.set(0,6.35,landscape?11.8:10.9);target.set(0,.2,landscape?-1.9:-1.25);camera.lookAt(target);camera.updateProjectionMatrix();}
 new ResizeObserver(resize).observe(table);resize();
 // Keep the table clear on first load; status appears only after player actions.
 let last=performance.now();function animate(now){requestAnimationFrame(animate);const dt=Math.min((now-last)/1000,.033);last=now;animateDealer(dt,now/1000);stepCardPhysics(dt);for(let i=0;i<cardMeshes.length;i++){cardMeshes[i].rotation.set(0,0,0);}updateCardOverlay();renderer.render(scene,camera);}requestAnimationFrame(animate);

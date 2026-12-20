@@ -14,6 +14,8 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 from io import BytesIO
+from functools import lru_cache
+from PIL import Image
 
 import psycopg2
 from psycopg2.pool import ThreadedConnectionPool
@@ -65,6 +67,35 @@ def extract_web_bundles():
 
 extract_web_bundles()
 app = Flask(__name__, static_folder=BASE_DIR, static_url_path="")
+
+# Optimize lobby/game icon responses without changing the source artwork.
+# The cached WebP bytes avoid repeating image conversion on every request.
+@lru_cache(maxsize=128)
+def _optimized_game_icon(raw_bytes):
+    with Image.open(BytesIO(raw_bytes)) as source:
+        source.load()
+        source.thumbnail((384, 384), Image.Resampling.LANCZOS)
+        has_alpha = "A" in source.getbands() or "transparency" in source.info
+        image = source.convert("RGBA" if has_alpha else "RGB")
+        output = BytesIO()
+        image.save(output, format="WEBP", quality=80, method=4)
+        return output.getvalue()
+
+
+@app.after_request
+def optimize_game_icon_response(response):
+    if (request.path.startswith("/game-icon/")
+            and response.status_code == 200
+            and response.mimetype in ("image/png", "image/jpeg", "image/webp")):
+        try:
+            optimized = _optimized_game_icon(response.get_data())
+            response.set_data(optimized)
+            response.mimetype = "image/webp"
+            response.headers["Cache-Control"] = "public, max-age=86400"
+            response.headers["X-Content-Type-Options"] = "nosniff"
+        except Exception:
+            app.logger.exception("Game icon optimization failed; serving original image")
+    return response
 app.secret_key = os.environ.get("WEB_SESSION_SECRET", "")
 app.config.update(
     SESSION_COOKIE_HTTPONLY=True,

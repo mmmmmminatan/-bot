@@ -309,16 +309,14 @@ const rimLight=new THREE.PointLight(0x6eb9ff,30,18);rimLight.position.set(0,4,-5
 // Build the 3D table rail material.
 const railMat=new THREE.MeshStandardMaterial({color:0x9c7039,metalness:.72,roughness:.28});
 const feltMaterial=new THREE.MeshStandardMaterial({color:0x343b4b,roughness:.82,metalness:0});
-// Live-casino blackjack footprint: narrow dealer edge, widening shoulders,
-// and one broad curved player edge. The same continuous shape is used in
-// portrait and landscape; only the camera framing changes.
+// Landscape live-blackjack table: a straight dealer edge with a broad
+// semicircular player edge. The dealer sits behind the straight chord and
+// the curved rail wraps around the player side.
 const tableShape=new THREE.Shape();
-tableShape.moveTo(-4.6,-6.55);
-tableShape.lineTo(4.6,-6.55);
-tableShape.bezierCurveTo(5.4,-3.0,8.9,-1.0,9.2,1.0);
-tableShape.bezierCurveTo(9.45,5.2,5.0,8.1,0,8.35);
-tableShape.bezierCurveTo(-5.0,8.1,-9.45,5.2,-9.2,1.0);
-tableShape.bezierCurveTo(-8.9,-1.0,-5.4,-3.0,-4.6,-6.55);
+tableShape.moveTo(-7.2,-5.65);
+tableShape.lineTo(7.2,-5.65);
+tableShape.absarc(0,-5.65,7.2,0,Math.PI,false);
+
 const feltGeometry=new THREE.ShapeGeometry(tableShape,48);
 const felt=new THREE.Mesh(feltGeometry,feltMaterial);
 felt.rotation.x=Math.PI/2;
@@ -327,12 +325,9 @@ felt.receiveShadow=true;
 scene.add(felt);
 // Raised gold perimeter follows the same rounded live-table silhouette.
 const railShape=new THREE.Shape();
-railShape.moveTo(-4.6,-6.55);
-railShape.lineTo(4.6,-6.55);
-railShape.bezierCurveTo(5.4,-3.0,8.9,-1.0,9.2,1.0);
-railShape.bezierCurveTo(9.45,5.2,5.0,8.1,0,8.35);
-railShape.bezierCurveTo(-5.0,8.1,-9.45,5.2,-9.2,1.0);
-railShape.bezierCurveTo(-8.9,-1.0,-5.4,-3.0,-4.6,-6.55);
+railShape.moveTo(-7.2,-5.65);
+railShape.lineTo(7.2,-5.65);
+railShape.absarc(0,-5.65,7.2,0,Math.PI,false);
 // Draw only the perimeter rail. ExtrudeGeometry would fill the entire
 // tabletop with the rail material, which caused the large brown polygon.
 const railPoints=railShape.getPoints(96).map(p=>new THREE.Vector3(p.x,-.02,p.y));
@@ -1155,7 +1150,7 @@ document.querySelectorAll('.spot').forEach(spot=>{
  });
 });
 
-function resize(){const r=table.getBoundingClientRect();renderer.setSize(r.width,r.height,false);renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.7));const landscape=window.matchMedia("(orientation:landscape) and (max-height:600px)").matches;camera.aspect=r.width/Math.max(1,r.height);if(landscape){camera.fov=39;camera.position.set(0,8.2,15.8);target.set(0,.15,-1.0);}else{camera.fov=48;camera.position.set(0,9.2,18.8);target.set(0,.15,.25);}camera.lookAt(target);camera.updateProjectionMatrix();}
+function resize(){const r=table.getBoundingClientRect();renderer.setSize(r.width,r.height,false);renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.7));const landscape=window.matchMedia("(orientation:landscape) and (max-height:600px)").matches;camera.aspect=r.width/Math.max(1,r.height);if(landscape){camera.fov=34;camera.position.set(0,9.4,17.8);target.set(0,.12,-1.1);}else{camera.fov=48;camera.position.set(0,9.2,18.8);target.set(0,.15,.25);}camera.lookAt(target);camera.updateProjectionMatrix();}
 new ResizeObserver(resize).observe(table);resize();
 // Keep the table clear on first load; status appears only after player actions.
 let last=performance.now();function animate(now){requestAnimationFrame(animate);const dt=Math.min((now-last)/1000,.033);last=now;animateDealer(dt,now/1000);stepCardPhysics(dt);for(let i=0;i<cardMeshes.length;i++){cardMeshes[i].rotation.set(0,0,0);}updateCardOverlay();renderer.render(scene,camera);}requestAnimationFrame(animate);

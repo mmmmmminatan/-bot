@@ -20,12 +20,18 @@
   });
   window.MBOT_GAME_ICONS = icons;
   function applyGameIcons() {
-    document.querySelectorAll("img[data-game-icon]").forEach((image) => {
+    const images = Array.from(document.querySelectorAll("img[data-game-icon]"));
+    images.forEach((image, index) => {
       const source = icons[image.dataset.gameIcon];
       if (!source) return;
-      image.loading = "lazy";
+
+      // Prioritize the first visible lobby row. Deferring these images made
+      // the initial screen appear empty on slower mobile connections.
+      const aboveFold = index < 6;
+      image.loading = aboveFold ? "eager" : "lazy";
       image.decoding = "async";
-      image.fetchPriority = "low";
+      image.fetchPriority = aboveFold ? "high" : "low";
+
       if (image.dataset.iconApplied !== version) {
         image.dataset.iconApplied = version;
         image.src = source;

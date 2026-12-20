@@ -5,19 +5,7 @@
 a.card[href*="beginner-1"],a.card[href*="beginner-3"],a.card[href*="standard-2"]{background:radial-gradient(ellipse at 50% 15%,#8e211c,#3d090b 78%);border-color:#80513d}a.card[href*="beginner-2"],a.card[href*="standard-1"],a.card[href*="standard-3"]{background:radial-gradient(ellipse at 50% 15%,#176044,#06291d 78%);border-color:#9b8050}a.card[href*="high-1"],a.card[href*="high-3"]{background:radial-gradient(ellipse at 50% 15%,#292929,#050505 78%);border:2px solid #c6a44b;box-shadow:inset 0 0 0 1px #f0d88a,0 0 16px #c6a44b44}a.card[href*="high-2"]{background:radial-gradient(ellipse at 50% 15%,#f4f0e4,#bcb5a4 78%);border:2px solid #c6a44b;box-shadow:inset 0 0 0 1px #fff1bd,0 0 16px #c6a44b55;color:#171717}a.card[href*="high-2"] .meta{color:#51472f}a.card[href*="high-2"]:after{color:#17171712}.card.new3d{background:radial-gradient(ellipse at 50% 12%,#274b70,#091321 78%);border:2px solid #7dc8ff;box-shadow:inset 0 0 0 1px #d9f3ff33,0 0 18px #3aa9ff33}.card.new3d:after{content:"✦";color:#8ad5ff1c}</style>
 <link rel="stylesheet" href="/global-desktop.css?v=4">
 <script defer src="/global-desktop.js?v=3"></script>
-</head><body><div class="shell"><header><div class="brand">MBOT WEB</div><a class="back" href="/">← ホーム</a></header><section class="hero"><div class="eyebrow">BLACKJACK LOUNGE</div><h1>♠ BLACKJACK TABLES</h1><div class="sub">遊びたいテーブルを選択してください。横にスワイプして他のテーブルも見られます。</div></section>
-<section class="category"><div class="category-head"><h2>BEGINNER TABLE</h2><span>初心者向け</span></div><div class="row">
-<a class="card" href="/blackjack?table=beginner-1"><span class="tag">BEGINNER · 01</span><span class="name">STARTER</span><span class="limits">BET 5 – 100</span><span class="meta">ゆっくり練習できるテーブル</span><span class="enter">ENTER TABLE →</span></a>
-<a class="card" href="/blackjack?table=beginner-2"><span class="tag">BEGINNER · 02</span><span class="name">CASUAL</span><span class="limits">BET 5 – 250</span><span class="meta">気軽に遊べるテーブル</span><span class="enter">ENTER TABLE →</span></a>
-<a class="card" href="/blackjack?table=beginner-3"><span class="tag">BEGINNER · 03</span><span class="name">PRACTICE</span><span class="limits">BET 5 – 500</span><span class="meta">基本ルールでプレイ</span><span class="enter">ENTER TABLE →</span></a></div></section>
-<section class="category"><div class="category-head"><h2>STANDARD TABLE</h2><span>標準テーブル</span></div><div class="row">
-<a class="card" href="/blackjack?table=standard-1"><span class="tag">STANDARD · 01</span><span class="name">CLASSIC</span><span class="limits">BET 5 – 1,000</span><span class="meta">スタンダードな進行</span><span class="enter">ENTER TABLE →</span></a>
-<a class="card" href="/blackjack?table=standard-2"><span class="tag">STANDARD · 02</span><span class="name">PREMIUM</span><span class="limits">BET 5 – 5,000</span><span class="meta">ゆったりプレイ</span><span class="enter">ENTER TABLE →</span></a>
-<a class="card" href="/blackjack?table=standard-3"><span class="tag">STANDARD · 03</span><span class="name">PROGRESSIVE</span><span class="limits">BET 5 – 10,000</span><span class="meta">高めの上限に挑戦</span><span class="enter">ENTER TABLE →</span></a></div></section>
-<section class="category"><div class="category-head"><h2>HIGH TABLE</h2><span>高上限テーブル</span></div><div class="row">
-<a class="card" href="/blackjack?table=high-1"><span class="tag">HIGH · 01</span><span class="name">ELITE</span><span class="limits">BET 5 – 50,000</span><span class="meta">高上限テーブル</span><span class="enter">ENTER TABLE →</span></a>
-<a class="card" href="/blackjack?table=high-2"><span class="tag">HIGH · 02</span><span class="name">VIP</span><span class="limits">BET 5 – 250,000</span><span class="meta">さらに高い上限</span><span class="enter">ENTER TABLE →</span></a>
-<a class="card" href="/blackjack?table=high-3"><span class="tag">HIGH · 03</span><span class="name">LEGEND</span><span class="limits">BET 5 – 1,000,000</span><span class="meta">最大BET上限</span><span class="enter">ENTER TABLE →</span></a></div></section>
+</head><body><div class="shell"><header><div class="brand">MBOT WEB</div><a class="back" href="/">← ホーム</a></header><section class="hero"><div class="eyebrow">BLACKJACK LOUNGE</div><h1>♠ BLACKJACK TABLES</h1><div class="sub">3D BLACKJACKを選択してください。</div></section>
 <section class="category"><div class="category-head"><h2>3D BLACKJACK TABLE</h2><span>新規3Dテーブル</span></div><div class="row">
 <a class="card new3d" href="/blackjack/3d"><span class="tag">MBOT ROYAL · 3D</span><span class="name">3D BLACKJACK</span><span class="limits">BET 5 – 1,000</span><span class="meta">新しい3D Blackjackテーブル</span><span class="enter">ENTER 3D TABLE →</span></a></div></section>
 <div class="note">すべてゲーム内スコアを使用します。現金・เงินจริงは扱いません。</div></div>
@@ -29,33 +17,6 @@ a.card[href*="beginner-1"],a.card[href*="beginner-3"],a.card[href*="standard-2"]
 </style>
 <script>
 (()=>{
- const ids=["beginner-1","beginner-2","beginner-3","standard-1","standard-2","standard-3","high-1","high-2","high-3"];
- const cards=new Map();
- document.querySelectorAll(".card[href*='?table=']").forEach(card=>{
-  const id=new URL(card.href).searchParams.get("table");
-  if(!ids.includes(id))return;
-  const count=document.createElement("span");
-  count.className="player-count";
-  count.innerHTML='<i class="count-dot"></i><b>接続中…</b>';
-  card.querySelector(".enter").before(count);
-  cards.set(id,count);
- });
- async function refresh(){
-  try{
-   const response=await fetch("/api/blackjack/tables/status",{credentials:"same-origin",cache:"no-store"});
-   if(!response.ok)throw new Error("status");
-   const data=await response.json();
-   for(const item of data.tables||[]){
-    const el=cards.get(item.table_id);if(!el)continue;
-    const n=Number(item.players||0),max=Number(item.limit||5);
-    el.classList.toggle("busy",n>0&&n<max);
-    el.classList.toggle("full",n>=max);
-    el.querySelector("b").textContent=n>=max?"満席 "+n+"/"+max:"プレイ中 "+n+"/"+max+"人";
-   }
-  }catch(e){
-   for(const el of cards.values())el.querySelector("b").textContent="人数取得エラー";
-  }
- }
- refresh();setInterval(refresh,4000);
+ // 2D table selection and its polling were removed; the 3D table remains available.
 })();
 </script></div></body></html>

@@ -306,6 +306,8 @@ camera.position.set(0,6.35,10.9);target.set(0,.2,-1.25);camera.lookAt(target);
 scene.add(new THREE.HemisphereLight(0xd9e8ff,0x252c3a,2.0));
 const key=new THREE.DirectionalLight(0xffe3b0,3.1);key.position.set(-4,9,5);key.castShadow=true;key.shadow.mapSize.set(1024,1024);scene.add(key);
 const rimLight=new THREE.PointLight(0x6eb9ff,30,18);rimLight.position.set(0,4,-5);scene.add(rimLight);
+// Build the 3D table rail material.
+const railMat=new THREE.MeshStandardMaterial({color:0x9c7039,metalness:.72,roughness:.28});
 const feltMaterial=new THREE.MeshStandardMaterial({color:0x343b4b,roughness:.82,metalness:0});
 // Live-casino blackjack footprint: narrow dealer edge, widening shoulders,
 // and one broad curved player edge. The same continuous shape is used in
@@ -351,8 +353,7 @@ ruleTextureLoader.load('/blackjack-assets/%E7%84%A1%E9%A1%8C120_20261211114046.p
  rulePlane.renderOrder=1;
  scene.add(rulePlane);
 },undefined,error=>console.error('Blackjack rule artwork failed to load',error));
-// Build the 3D table rail material.
-const railMat=new THREE.MeshStandardMaterial({color:0x9c7039,metalness:.72,roughness:.28});
+
 
 // 3D card shoe: the dealer draws each card from this visible shoe on the
 // dealer side of the felt. The deck stack sits inside the open-top housing.

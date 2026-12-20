@@ -16,6 +16,16 @@ main{flex:1;min-height:0;display:flex;flex-direction:column;padding:10px 0 16px}
 .table-wrap{position:relative;flex:1;min-height:0;display:grid;place-items:center;overflow:hidden}
 /* Fill the available game viewport while preserving the table camera aspect ratio. */
 .table{position:relative;width:100%;height:auto;aspect-ratio:9/10;max-height:100%;border:7px solid #9c7039;border-radius:18px;background:#292f3b;box-shadow:inset 0 0 0 3px #f0cf7d,inset 0 0 0 8px #50361f,0 12px 30px #000b;isolation:isolate;overflow:hidden}
+/* Landscape: expand the play surface and frame the marked upper-middle band. */
+@media (orientation:landscape) and (max-height:600px){
+ .shell{max-width:none;padding-left:16px;padding-right:16px;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+ header{height:52px}
+ main{padding:6px 0 6px}
+ .heading{padding-bottom:5px}
+ .table-wrap{width:100%;align-items:center;justify-items:center}
+ .table{width:100%;height:100%;max-height:100%;aspect-ratio:auto;border-width:5px;border-radius:15px}
+ .dealer-mini-panel{top:10px;left:12px;transform:scale(.82);transform-origin:top left}
+}
 .table:before{content:"";position:absolute;inset:9px;border:1px solid #e9c87588;border-radius:inherit;pointer-events:none;z-index:3}
 #scene{position:absolute;inset:0;width:100%;height:100%;z-index:1;display:block;touch-action:none}
 .dealer-stage,.cards{display:none!important}
@@ -1105,7 +1115,7 @@ document.querySelectorAll('.spot').forEach(spot=>{
  });
 });
 
-function resize(){const r=table.getBoundingClientRect();renderer.setSize(r.width,r.height,false);renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.7));camera.aspect=9/10;camera.updateProjectionMatrix();}
+function resize(){const r=table.getBoundingClientRect();renderer.setSize(r.width,r.height,false);renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.7));const landscape=window.matchMedia("(orientation: landscape) and (max-height: 600px)").matches;camera.aspect=r.width/Math.max(1,r.height);camera.fov=landscape?30:43;camera.position.set(0,6.35,landscape?11.8:10.9);target.set(0,.2,landscape?-1.9:-1.25);camera.lookAt(target);camera.updateProjectionMatrix();}
 new ResizeObserver(resize).observe(table);resize();
 // Keep the table clear on first load; status appears only after player actions.
 let last=performance.now();function animate(now){requestAnimationFrame(animate);const dt=Math.min((now-last)/1000,.033);last=now;animateDealer(dt,now/1000);stepCardPhysics(dt);for(let i=0;i<cardMeshes.length;i++){cardMeshes[i].rotation.set(0,0,0);}updateCardOverlay();renderer.render(scene,camera);}requestAnimationFrame(animate);

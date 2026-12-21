@@ -9270,7 +9270,7 @@ BJ_TABLE_LIMITS = {
 }
 BJ_ROOM_MAX_PLAYERS = 5
 BJ_BET_WINDOW_SECONDS = 15
-BJ_SOLO_BET_WINDOW_SECONDS = 5
+BJ_SOLO_BET_WINDOW_SECONDS = 10
 BJ_TURN_SECONDS = 15
 
 def bj_room_default(table_id):
@@ -9692,7 +9692,14 @@ def web_api_blackjack_room_bet():
                 p["currency"]=currency
                 p["name"]=str(user.get("global_name") or user.get("username") or p.get("name") or "PLAYER")[:32]
                 p["balance"]=bal
-                # Keep the full 15-second BET window even when everyone has submitted early.
+                # A solo player pressing DEAL NOW starts immediately; otherwise the solo lobby
+                # keeps a 10-second countdown for another participant to join.
+                if len(state.get("seats", [])) == 1:
+                    state["deadline"] = datetime.now(timezone.utc).timestamp()
+                    bj_room_advance_expired(cursor, state)
+                    if state.get("phase") == "finished" and not state.get("settled"):
+                        bj_room_settle_balances(cursor, state)
+                        state["settled"] = True
                 web_bj_room_save(cursor,table_id,state)
         return jsonify(bj_room_public(state,uid))
     except Exception:

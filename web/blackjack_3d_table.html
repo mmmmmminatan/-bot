@@ -4364,7 +4364,8 @@
         if (!response.ok || !data.ok) {
           if (data.error === 'insufficient_balance') throw new Error('OwO残高が足りません。');
           if (data.error === 'login_required') throw new Error('Discordログインが必要です。');
-          throw new Error('OwO残高の処理に失敗しました。');
+          if (data.error === 'invalid_bet') throw new Error(data.message || 'BET額が無効です。');
+          throw new Error(data.message || ('OwO処理に失敗しました（' + (data.error || response.status) + '）。'));
         }
         if (Number.isFinite(Number(data.balance))) {
           if (window.MBOT_SET_BALANCE) window.MBOT_SET_BALANCE(Number(data.balance));

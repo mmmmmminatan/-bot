@@ -9619,7 +9619,8 @@ def bj_room_advance_expired(cursor, state):
                 if removed_idle else "BETがなかったためラウンドをキャンセルしました。BETをしない状態が2回続くと自動退席します。"
             )
             return
-        state["seats"] = [p for p in state["seats"] if int(p.get("bet") or 0) >= 5]
+        # Keep first-time non-bettors seated for one more round; the second
+        # consecutive missed BET removes them from the shared table.
         for p in participants:
             currency = p.get("currency", "$")
             balance = bj_room_balance(cursor, p["user_id"], currency)

@@ -4405,7 +4405,7 @@
       }
       async function startBlackjackRound() {
         if (activeBlackjackRoundId) throw new Error('前のラウンドを精算中です。');
-        const result = await blackjackPost('/api/blackjack/start', { bet: bets.main });
+        const result = await blackjackPost('/api/blackjack/start', { bet: bets.main, table_id: '3d-test' });
         activeBlackjackRoundId = result.round_id;
         clearPendingBets();
       }

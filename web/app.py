@@ -2493,6 +2493,94 @@ def logout():
     return jsonify({"ok": True})
 
 
+# BLACKJACK shared seven-table presence
+@app.get("/api/blackjack/tables")
+def api_blackjack_tables():
+    user = session.get("user")
+    if not user: return jsonify({"ok": False, "error": "login_required"}), 401
+    try:
+        with db_connection(DATABASE_URL, connect_timeout=8) as connection:
+            with connection.cursor() as cursor:
+                cursor.execute("""CREATE TABLE IF NOT EXISTS web_blackjack_table_presence (
+                    table_id SMALLINT NOT NULL, user_id TEXT NOT NULL,
+                    username TEXT NOT NULL DEFAULT 'Player', last_seen TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                    PRIMARY KEY(table_id,user_id))""")
+                cursor.execute("DELETE FROM web_blackjack_table_presence WHERE last_seen < NOW() - INTERVAL '45 seconds'")
+                cursor.execute("""SELECT table_id,COUNT(*) FROM web_blackjack_table_presence GROUP BY table_id""")
+                counts={int(r[0]):int(r[1]) for r in cursor.fetchall()}
+                cursor.execute("SELECT COUNT(DISTINCT table_id) FROM web_blackjack_table_presence WHERE user_id=%s",(str(user["id"]),))
+                mine=int(cursor.fetchone()[0] or 0)
+            connection.commit()
+        return jsonify({"ok":True,"my_table_count":mine,"tables":[{"table_id":i,"count":counts.get(i,0)} for i in range(1,8)]})
+    except Exception:
+        app.logger.exception("Blackjack table list failed")
+        return jsonify({"ok":False,"error":"table_list_failed"}),503
+
+@app.post("/api/blackjack/tables/join")
+def api_blackjack_table_join():
+    user=session.get("user")
+    if not user:return jsonify({"ok":False,"error":"login_required"}),401
+    if not session.get("csrf_token") or request.headers.get("X-CSRF-Token")!=session.get("csrf_token"):
+        return jsonify({"ok":False,"error":"csrf_failed"}),403
+    data=request.get_json(silent=True) or {}
+    try: table_id=int(data.get("table_id",0))
+    except (TypeError,ValueError): table_id=0
+    if not 1<=table_id<=7:return jsonify({"ok":False,"error":"invalid_table"}),400
+    uid=str(user["id"]); username=str(user.get("username") or user.get("global_name") or "Player")[:64]
+    try:
+        with db_connection(DATABASE_URL,connect_timeout=8) as connection:
+            with connection.cursor() as cursor:
+                cursor.execute("""CREATE TABLE IF NOT EXISTS web_blackjack_table_presence (
+                    table_id SMALLINT NOT NULL,user_id TEXT NOT NULL,username TEXT NOT NULL DEFAULT 'Player',
+                    last_seen TIMESTAMPTZ NOT NULL DEFAULT NOW(),PRIMARY KEY(table_id,user_id))""")
+                cursor.execute("DELETE FROM web_blackjack_table_presence WHERE last_seen < NOW() - INTERVAL '45 seconds'")
+                cursor.execute("SELECT pg_advisory_xact_lock(hashtext(%s))",(uid,))
+                cursor.execute("SELECT COUNT(DISTINCT table_id) FROM web_blackjack_table_presence WHERE user_id=%s",(uid,))
+                mine=int(cursor.fetchone()[0] or 0)
+                cursor.execute("SELECT COUNT(*) FROM web_blackjack_table_presence WHERE table_id=%s",(table_id,))
+                seats=int(cursor.fetchone()[0] or 0)
+                cursor.execute("SELECT 1 FROM web_blackjack_table_presence WHERE table_id=%s AND user_id=%s",(table_id,uid))
+                exists=cursor.fetchone() is not None
+                if not exists and mine>=3:
+                    connection.rollback()
+                    return jsonify({"ok":False,"error":"table_limit","message":"1人が同時に参加できるのは最大3卓です。"}),409
+                if not exists and seats>=7:
+                    connection.rollback()
+                    return jsonify({"ok":False,"error":"table_full","message":"この卓は満席です。"}),409
+                cursor.execute("""INSERT INTO web_blackjack_table_presence(table_id,user_id,username,last_seen)
+                    VALUES(%s,%s,%s,NOW()) ON CONFLICT(table_id,user_id)
+                    DO UPDATE SET username=EXCLUDED.username,last_seen=NOW()""",(table_id,uid,username))
+                cursor.execute("SELECT COUNT(*) FROM web_blackjack_table_presence WHERE table_id=%s",(table_id,))
+                seats=int(cursor.fetchone()[0] or 0)
+                cursor.execute("SELECT COUNT(DISTINCT table_id) FROM web_blackjack_table_presence WHERE user_id=%s",(uid,))
+                mine=int(cursor.fetchone()[0] or 0)
+            connection.commit()
+        return jsonify({"ok":True,"table_id":table_id,"count":seats,"my_table_count":mine})
+    except Exception:
+        app.logger.exception("Blackjack table join failed")
+        return jsonify({"ok":False,"error":"table_join_failed"}),503
+
+@app.post("/api/blackjack/tables/heartbeat")
+def api_blackjack_table_heartbeat():
+    user=session.get("user")
+    if not user:return jsonify({"ok":False,"error":"login_required"}),401
+    if not session.get("csrf_token") or request.headers.get("X-CSRF-Token")!=session.get("csrf_token"):
+        return jsonify({"ok":False,"error":"csrf_failed"}),403
+    data=request.get_json(silent=True) or {}
+    try: table_id=int(data.get("table_id",0))
+    except (TypeError,ValueError): table_id=0
+    if not 1<=table_id<=7:return jsonify({"ok":False,"error":"invalid_table"}),400
+    try:
+        with db_connection(DATABASE_URL,connect_timeout=8) as connection:
+            with connection.cursor() as cursor:
+                cursor.execute("UPDATE web_blackjack_table_presence SET last_seen=NOW() WHERE table_id=%s AND user_id=%s",(table_id,str(user["id"])))
+                found=cursor.rowcount>0
+            connection.commit()
+        return jsonify({"ok":found})
+    except Exception:
+        app.logger.exception("Blackjack table heartbeat failed")
+        return jsonify({"ok":False,"error":"heartbeat_failed"}),503
+
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=int(os.environ.get("PORT", "10000")))
 ,bet BIGINT NOT NULL DEFAULT 0,win_amount BIGINT NOT NULL DEFAULT 0,net_result BIGINT NOT NULL DEFAULT 0,created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())")
@@ -3714,93 +3802,3 @@ def api_blackjack_settle():
     except Exception:
         app.logger.exception("Blackjack settlement failed")
         return jsonify({"ok": False, "error": "blackjack_settle_failed"}), 503
-
-
-
-# BLACKJACK shared seven-table presence
-@app.get("/api/blackjack/tables")
-def api_blackjack_tables():
-    user = session.get("user")
-    if not user: return jsonify({"ok": False, "error": "login_required"}), 401
-    try:
-        with db_connection(DATABASE_URL, connect_timeout=8) as connection:
-            with connection.cursor() as cursor:
-                cursor.execute("""CREATE TABLE IF NOT EXISTS web_blackjack_table_presence (
-                    table_id SMALLINT NOT NULL, user_id TEXT NOT NULL,
-                    username TEXT NOT NULL DEFAULT 'Player', last_seen TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-                    PRIMARY KEY(table_id,user_id))""")
-                cursor.execute("DELETE FROM web_blackjack_table_presence WHERE last_seen < NOW() - INTERVAL '45 seconds'")
-                cursor.execute("""SELECT table_id,COUNT(*) FROM web_blackjack_table_presence GROUP BY table_id""")
-                counts={int(r[0]):int(r[1]) for r in cursor.fetchall()}
-                cursor.execute("SELECT COUNT(DISTINCT table_id) FROM web_blackjack_table_presence WHERE user_id=%s",(str(user["id"]),))
-                mine=int(cursor.fetchone()[0] or 0)
-            connection.commit()
-        return jsonify({"ok":True,"my_table_count":mine,"tables":[{"table_id":i,"count":counts.get(i,0)} for i in range(1,8)]})
-    except Exception:
-        app.logger.exception("Blackjack table list failed")
-        return jsonify({"ok":False,"error":"table_list_failed"}),503
-
-@app.post("/api/blackjack/tables/join")
-def api_blackjack_table_join():
-    user=session.get("user")
-    if not user:return jsonify({"ok":False,"error":"login_required"}),401
-    if not session.get("csrf_token") or request.headers.get("X-CSRF-Token")!=session.get("csrf_token"):
-        return jsonify({"ok":False,"error":"csrf_failed"}),403
-    data=request.get_json(silent=True) or {}
-    try: table_id=int(data.get("table_id",0))
-    except (TypeError,ValueError): table_id=0
-    if not 1<=table_id<=7:return jsonify({"ok":False,"error":"invalid_table"}),400
-    uid=str(user["id"]); username=str(user.get("username") or user.get("global_name") or "Player")[:64]
-    try:
-        with db_connection(DATABASE_URL,connect_timeout=8) as connection:
-            with connection.cursor() as cursor:
-                cursor.execute("""CREATE TABLE IF NOT EXISTS web_blackjack_table_presence (
-                    table_id SMALLINT NOT NULL,user_id TEXT NOT NULL,username TEXT NOT NULL DEFAULT 'Player',
-                    last_seen TIMESTAMPTZ NOT NULL DEFAULT NOW(),PRIMARY KEY(table_id,user_id))""")
-                cursor.execute("DELETE FROM web_blackjack_table_presence WHERE last_seen < NOW() - INTERVAL '45 seconds'")
-                cursor.execute("SELECT pg_advisory_xact_lock(hashtext(%s))",(uid,))
-                cursor.execute("SELECT COUNT(DISTINCT table_id) FROM web_blackjack_table_presence WHERE user_id=%s",(uid,))
-                mine=int(cursor.fetchone()[0] or 0)
-                cursor.execute("SELECT COUNT(*) FROM web_blackjack_table_presence WHERE table_id=%s",(table_id,))
-                seats=int(cursor.fetchone()[0] or 0)
-                cursor.execute("SELECT 1 FROM web_blackjack_table_presence WHERE table_id=%s AND user_id=%s",(table_id,uid))
-                exists=cursor.fetchone() is not None
-                if not exists and mine>=3:
-                    connection.rollback()
-                    return jsonify({"ok":False,"error":"table_limit","message":"1人が同時に参加できるのは最大3卓です。"}),409
-                if not exists and seats>=7:
-                    connection.rollback()
-                    return jsonify({"ok":False,"error":"table_full","message":"この卓は満席です。"}),409
-                cursor.execute("""INSERT INTO web_blackjack_table_presence(table_id,user_id,username,last_seen)
-                    VALUES(%s,%s,%s,NOW()) ON CONFLICT(table_id,user_id)
-                    DO UPDATE SET username=EXCLUDED.username,last_seen=NOW()""",(table_id,uid,username))
-                cursor.execute("SELECT COUNT(*) FROM web_blackjack_table_presence WHERE table_id=%s",(table_id,))
-                seats=int(cursor.fetchone()[0] or 0)
-                cursor.execute("SELECT COUNT(DISTINCT table_id) FROM web_blackjack_table_presence WHERE user_id=%s",(uid,))
-                mine=int(cursor.fetchone()[0] or 0)
-            connection.commit()
-        return jsonify({"ok":True,"table_id":table_id,"count":seats,"my_table_count":mine})
-    except Exception:
-        app.logger.exception("Blackjack table join failed")
-        return jsonify({"ok":False,"error":"table_join_failed"}),503
-
-@app.post("/api/blackjack/tables/heartbeat")
-def api_blackjack_table_heartbeat():
-    user=session.get("user")
-    if not user:return jsonify({"ok":False,"error":"login_required"}),401
-    if not session.get("csrf_token") or request.headers.get("X-CSRF-Token")!=session.get("csrf_token"):
-        return jsonify({"ok":False,"error":"csrf_failed"}),403
-    data=request.get_json(silent=True) or {}
-    try: table_id=int(data.get("table_id",0))
-    except (TypeError,ValueError): table_id=0
-    if not 1<=table_id<=7:return jsonify({"ok":False,"error":"invalid_table"}),400
-    try:
-        with db_connection(DATABASE_URL,connect_timeout=8) as connection:
-            with connection.cursor() as cursor:
-                cursor.execute("UPDATE web_blackjack_table_presence SET last_seen=NOW() WHERE table_id=%s AND user_id=%s",(table_id,str(user["id"])))
-                found=cursor.rowcount>0
-            connection.commit()
-        return jsonify({"ok":found})
-    except Exception:
-        app.logger.exception("Blackjack table heartbeat failed")
-        return jsonify({"ok":False,"error":"heartbeat_failed"}),503

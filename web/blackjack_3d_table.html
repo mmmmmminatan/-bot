@@ -3797,9 +3797,15 @@
         });
       }
 
-      function settleMainBetAndFinishRound() {
+      async function settleMainBetAndFinishRound() {
         const playerTotal = calculateBlackjackTotal(playerHandRanks);
         const dealerTotal = calculateBlackjackTotal(bankerHandRanks);
+        try {
+          await settleBlackjackRound(playerTotal, dealerTotal);
+        } catch (error) {
+          window.alert(error.message || 'OwOの精算に失敗しました。');
+          return;
+        }
         const playerBust = playerTotal > 21;
         const dealerBust = dealerTotal > 21;
         const playerWon = !playerBust && (dealerBust || playerTotal > dealerTotal);
@@ -3983,6 +3989,15 @@
 
         const currentSeatIdx = turnSeatOrder[turnSeatCursor] ?? activeSeatIndex;
         if (currentSeatIdx === activeSeatIndex && isDoubleDown && bets.main > 0) {
+          try {
+            await blackjackPost('/api/blackjack/double', {
+              round_id: activeBlackjackRoundId, amount: bets.main
+            });
+          } catch (error) {
+            window.alert(error.message || '追加ベットに失敗しました。');
+            startPlayerTurn();
+            return;
+          }
           bets.main *= 2;
           betStacks.main.push(selectedChipValue);
           updateBetUI();
@@ -4042,6 +4057,8 @@
       }
 
       function handleSplitAction() {
+        // Split hands are disabled until their two independent outcomes can be settled.
+        return;
         if (!isPlayerTurn || hasSplitHand || playerHandRanks.length !== 2) return;
         if (playerHandRanks[0] !== playerHandRanks[1]) return;
 
@@ -4323,11 +4340,65 @@
 
       document.getElementById('btn-draw').addEventListener('click', () => dealOneCard());
       document.getElementById('btn-refill').addEventListener('click', refillShoe);
+      let activeBlackjackRoundId = null;
+      let blackjackCsrfToken = null;
+      async function getBlackjackCsrfToken() {
+        if (blackjackCsrfToken) return blackjackCsrfToken;
+        const response = await fetch('/api/me', { credentials: 'same-origin', cache: 'no-store' });
+        const data = await response.json();
+        if (!response.ok || !data.authenticated || !data.csrf_token) {
+          throw new Error('Discordログインが必要です。');
+        }
+        blackjackCsrfToken = data.csrf_token;
+        return blackjackCsrfToken;
+      }
+      async function blackjackPost(path, payload) {
+        const token = await getBlackjackCsrfToken();
+        const response = await fetch(path, {
+          method: 'POST', credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': token },
+          body: JSON.stringify(payload)
+        });
+        const data = await response.json();
+        if (!response.ok || !data.ok) {
+          if (data.error === 'insufficient_balance') throw new Error('OwO残高が足りません。');
+          if (data.error === 'login_required') throw new Error('Discordログインが必要です。');
+          throw new Error('OwO残高の処理に失敗しました。');
+        }
+        if (Number.isFinite(Number(data.balance))) {
+          if (window.MBOT_SET_BALANCE) window.MBOT_SET_BALANCE(Number(data.balance));
+          document.dispatchEvent(new Event('mbot:balance-updated'));
+        }
+        return data;
+      }
+      async function startBlackjackRound() {
+        if (activeBlackjackRoundId) throw new Error('前のラウンドを精算中です。');
+        const result = await blackjackPost('/api/blackjack/start', { bet: bets.main });
+        activeBlackjackRoundId = result.round_id;
+      }
+      async function settleBlackjackRound(playerTotal, dealerTotal) {
+        if (!activeBlackjackRoundId) return;
+        const roundId = activeBlackjackRoundId;
+        const result = await blackjackPost('/api/blackjack/settle', {
+          round_id: roundId, player_total: playerTotal, dealer_total: dealerTotal
+        });
+        activeBlackjackRoundId = null;
+        if (result.outcome === 'push') showYouWinBanner(0);
+      }
       const dealNowBtn = document.getElementById('deal-now-btn');
       if (dealNowBtn) {
-        dealNowBtn.addEventListener('click', (e) => {
+        dealNowBtn.addEventListener('click', async (e) => {
           e.stopPropagation();
-          dealInitialPlayerBanker();
+          if (!bets.main || activeBlackjackRoundId) return;
+          dealNowBtn.disabled = true;
+          try {
+            await startBlackjackRound();
+            dealInitialPlayerBanker();
+          } catch (error) {
+            window.alert(error.message || 'OwO残高を確認できませんでした。');
+          } finally {
+            if (!document.body.classList.contains('is-round-active')) updateBetUI();
+          }
         });
       }
       updateShoeVisuals();
@@ -4667,6 +4738,8 @@
       }
 
       function placeBet(spot) {
+        // OwO settlement currently supports the main blackjack bet only.
+        if (spot !== 'main') return;
         if (
           isDealingRound ||
           isPlayerTurn ||

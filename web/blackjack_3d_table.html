@@ -3299,18 +3299,22 @@
                 }
               }
 
-              // Project straight down from each seat circle center like the reference video
-              // Anchor the overlay to the exact 3D seat-ring object.
-              // Reconstructing seat coordinates separately caused lateral drift
-              // on the outer seats when the table was viewed in perspective.
-              const anchorGroup = seatOverlayAnchorGroups.get(seatIdx);
-              if (!anchorGroup) return;
-              const worldPos = new THREE.Vector3();
-              anchorGroup.getWorldPosition(worldPos);
-              worldPos.y += 0.008;
-              const proj = worldPos.project(camera);
-              const sx = canvasRect.left - overlayRect.left + (proj.x * 0.5 + 0.5) * w;
-              const sy = canvasRect.top - overlayRect.top + (-proj.y * 0.5 + 0.5) * h;
+              // Screen-space seat layout for the portrait table. Do not project
+              // 3D coordinates here: the HTML overlay and the scaled canvas can
+              // have different CSS coordinate spaces on mobile Safari.
+              const seatScreenPositions = [
+                { x: 0.09, y: 0.385 },
+                { x: 0.16, y: 0.435 },
+                { x: 0.31, y: 0.472 },
+                { x: 0.50, y: 0.488 },
+                { x: 0.69, y: 0.472 },
+                { x: 0.84, y: 0.435 },
+                { x: 0.91, y: 0.385 }
+              ];
+              const screenPos = seatScreenPositions[seatIdx];
+              if (!screenPos) return;
+              const sx = canvasRect.left - overlayRect.left + screenPos.x * w;
+              const sy = canvasRect.top - overlayRect.top + screenPos.y * h;
 
               slot.style.left = `${sx.toFixed(1)}px`;
               slot.style.top = `${sy.toFixed(1)}px`;

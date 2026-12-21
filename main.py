@@ -8906,8 +8906,11 @@ def web_api_blackjack_start():
             with connection.cursor() as cursor:
                 cursor.execute("CREATE TABLE IF NOT EXISTS web_blackjack_games (user_id TEXT PRIMARY KEY,state JSONB NOT NULL,updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())")
                 previous = web_bj_get_state(cursor, uid)
+                # A disconnected browser can leave the legacy per-user round marked
+                # as playing forever. Void that abandoned round as a push (refund the
+                # original stake) so it cannot block the shared online table flow.
                 if previous and previous.get("phase") == "playing":
-                    return jsonify({"error":"active_game","message":"進行中のゲームを先に終わらせてね。"}), 400
+                    web_bj_settle(cursor, uid, previous, "push")
                 deck = list(previous.get("deck", [])) if previous else web_bj_new_deck()
                 discard = list(previous.get("discard", [])) if previous else []
                 if previous and not previous.get("cards_discarded"):

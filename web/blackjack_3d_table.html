@@ -2366,14 +2366,14 @@
       const extraSeatCardMeshes = new Map();
       const extraSeatSplitCardMeshes = new Map();
       const chipColorHexMap = {
-        5: 0xdc2626,
-        10: 0xea580c,
-        25: 0x9333ea,
-        50: 0x16a34a,
-        100: 0x3f3f46,
-        250: 0x2563eb,
-        500: 0xdb2777,
-        1000: 0xca8a04
+        10000: 0xdc2626,
+        50000: 0xea580c,
+        100000: 0x9333ea,
+        150000: 0x16a34a,
+        300000: 0x3f3f46,
+        500000: 0x2563eb,
+        750000: 0xdb2777,
+        1000000: 0xca8a04
       };
 
       function createCardMesh(rank, suitObj, faceUp) {
@@ -4503,7 +4503,7 @@
         { value: 1000000,  label: '1M',   base: '#ca8a04' }
       ];
 
-      let selectedChipValue = 25;
+      let selectedChipValue = 10000;
       let isChipFanOpen = false;
 
       const bets = { main: 0, pp: 0, '21p3': 0 };
@@ -4556,14 +4556,15 @@
       const portraitClearBtn = document.getElementById('portrait-clear-btn');
 
       function resolveDisplayChipValue(amount, fallbackValue) {
-        if (amount >= 1000) return 1000;
-        if (amount >= 500)  return 500;
-        if (amount >= 250)  return 250;
-        if (amount >= 100)  return 100;
-        if (amount >= 50)   return 50;
-        if (amount >= 25)   return 25;
-        if (amount >= 10)   return 10;
-        if (amount >= 5)    return 5;
+        // Keep each denomination's color until the running bet reaches the next tier.
+        if (amount >= 1000000) return 1000000;
+        if (amount >= 750000) return 750000;
+        if (amount >= 500000) return 500000;
+        if (amount >= 300000) return 300000;
+        if (amount >= 150000) return 150000;
+        if (amount >= 100000) return 100000;
+        if (amount >= 50000) return 50000;
+        if (amount >= 10000) return 10000;
         return fallbackValue;
       }
 
@@ -4830,6 +4831,7 @@
       }
 
       function formatBetAmount(val) {
+        if (val >= 1000000) return `${(val / 1000000).toFixed(val % 1000000 === 0 ? 0 : 2)}M`;
         if (val >= 1000) return `${(val / 1000).toFixed(val % 1000 === 0 ? 0 : 1)}K`;
         return String(val);
       }

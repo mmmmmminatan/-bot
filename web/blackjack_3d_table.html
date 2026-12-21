@@ -1686,7 +1686,17 @@
       height: calc(100vh / var(--mbot-ui-scale, 1)) !important;
     }
 
-  </style>
+  
+    /* Keep the YOU label centered directly beneath each gold seat marker. */
+    .screen-seat-username.is-you {
+      left: 50%;
+      top: calc(50% + 34px);
+      transform: translate(-50%, -50%);
+    }
+    .screen-seat-username.is-you.is-hidden {
+      transform: translate(-50%, -50%) scale(0.72) translateY(-4px);
+    }
+</style>
 </head>
 <body>
 

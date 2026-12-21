@@ -183,3 +183,21 @@ body.mbot-has-global-nav:has(.table-wrap) .shell{height:calc(100dvh - 76px - env
 #mbot-global-header .mbot-quick-scale button{width:28px;height:28px;padding:0!important;border:0!important;border-radius:8px!important;background:#34313b!important;color:#fff!important;font-size:18px!important;line-height:1}
 #mbot-global-header .mbot-quick-scale span{min-width:38px;text-align:center;font-variant-numeric:tabular-nums}
 @media(max-width:600px){#mbot-global-header .mbot-quick-scale{gap:2px;padding:2px 3px}#mbot-global-header .mbot-quick-scale button{width:24px;height:26px;font-size:16px!important}#mbot-global-header .mbot-quick-scale span{min-width:32px;font-size:10px}}
+
+
+/* Prevent Safari/Chromium double-tap page zoom on the UI scale buttons.
+   Keep the custom minus control usable at every supported scale. */
+#mbot-global-header .mbot-quick-scale,
+#mbot-global-header .mbot-quick-scale button{
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+#mbot-global-header .mbot-quick-scale button{
+  flex: 0 0 auto;
+}
+#mbot-global-header .mbot-quick-scale button:disabled{
+  opacity: .38;
+  cursor: default;
+}

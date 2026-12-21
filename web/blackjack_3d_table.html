@@ -460,15 +460,15 @@
 
     #screen-seat-badges {
       position: fixed;
-      left: 50%;
-      bottom: 356px;
-      transform: translateX(-50%);
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      left: 0;
+      top: 0;
+      transform: none;
       z-index: 120;
       pointer-events: none;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 28px;
+      overflow: hidden;
     }
 
     .screen-seat-badge {
@@ -535,7 +535,7 @@
     }
 
     .screen-seat-badge-slot {
-      position: fixed;
+      position: absolute;
       width: 44px;
       height: 24px;
       pointer-events: none;
@@ -3235,8 +3235,13 @@
             }
 
             tableGroup.updateMatrixWorld(true);
-            const w = window.innerWidth;
-            const h = window.innerHeight;
+            // Use the WebGL canvas and overlay rectangles in the same CSS
+            // coordinate space. iOS pinch zoom changes the visual viewport;
+            // window.innerWidth/Height alone can detach the YOU labels.
+            const canvasRect = renderer.domElement.getBoundingClientRect();
+            const overlayRect = screenSeatBadgesEl.getBoundingClientRect();
+            const w = canvasRect.width;
+            const h = canvasRect.height;
             const seatLiftY = 0.012;
 
             activeSeats.forEach((seatIdx) => {
@@ -3282,8 +3287,8 @@
               );
               tableGroup.localToWorld(worldPos);
               const proj = worldPos.project(camera);
-              const sx = (proj.x * 0.5 + 0.5) * w;
-              const sy = (-proj.y * 0.5 + 0.5) * h;
+              const sx = canvasRect.left - overlayRect.left + (proj.x * 0.5 + 0.5) * w;
+              const sy = canvasRect.top - overlayRect.top + (-proj.y * 0.5 + 0.5) * h;
 
               slot.style.left = `${sx.toFixed(1)}px`;
               slot.style.top = `${sy.toFixed(1)}px`;

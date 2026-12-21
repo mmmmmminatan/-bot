@@ -1691,13 +1691,13 @@
        The total replaces YOU when cards are revealed; they are never stacked. */
     .screen-seat-badge-slot {
       width: 64px;
-      height: 122px;
+      height: 48px;
       transform: translate(-50%, 0);
     }
     .screen-seat-badge-slot .screen-seat-username.is-you {
       position: absolute;
       left: 50%;
-      top: 100px;
+      top: 26px;
       margin: 0;
       transform: translate(-50%, -50%);
       opacity: 1;
@@ -2377,6 +2377,7 @@
       const activeSeatIndex = 3;
       let activeSeatChipGroup = null;
       const playableSeatRings = [];
+      const seatOverlayAnchorGroups = new Map();
       const extraSeatChipGroups = [];
       const seatExpandOrder = [3, 2, 4, 1, 5, 0, 6];
       const seatUsernames = ['YOU', 'YOU', 'YOU', 'YOU', 'YOU', 'YOU', 'YOU'];
@@ -2510,6 +2511,7 @@
         activeSeatChipGroup = chipGroup;
 
         baumkuchenGroup.add(seatPadGroup);
+        seatOverlayAnchorGroups.set(idx, seatPadGroup);
       }
 
       // 7席分の追加プレイ可能席リング（中央のSeat 4を基準に左右へ順番に点灯）
@@ -2549,6 +2551,7 @@
         extraSeatChipGroups.push({ seatIndex: idx, group: extraChipGroup });
 
         baumkuchenGroup.add(extraRingGroup);
+        seatOverlayAnchorGroups.set(idx, extraRingGroup);
         playableSeatRings.push({ seatIndex: idx, group: extraRingGroup });
       }
       tableGroup.add(baumkuchenGroup);
@@ -3296,14 +3299,14 @@
               }
 
               // Project straight down from each seat circle center like the reference video
-              const tf = getSeatArcTransform(seatIdx);
-              const localLift = seatIdx === activeSeatIndex ? (0.0155 + seatLiftY) : 0.022;
-              const worldPos = new THREE.Vector3(
-                tf.wx,
-                TABLE_TOP_Y + localLift,
-                tf.wz
-              );
-              tableGroup.localToWorld(worldPos);
+              // Anchor the overlay to the exact 3D seat-ring object.
+              // Reconstructing seat coordinates separately caused lateral drift
+              // on the outer seats when the table was viewed in perspective.
+              const anchorGroup = seatOverlayAnchorGroups.get(seatIdx);
+              if (!anchorGroup) return;
+              const worldPos = new THREE.Vector3();
+              anchorGroup.getWorldPosition(worldPos);
+              worldPos.y += 0.008;
               const proj = worldPos.project(camera);
               const sx = canvasRect.left - overlayRect.left + (proj.x * 0.5 + 0.5) * w;
               const sy = canvasRect.top - overlayRect.top + (-proj.y * 0.5 + 0.5) * h;

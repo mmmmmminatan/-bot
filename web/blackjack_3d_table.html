@@ -3255,6 +3255,8 @@
             }
 
             tableGroup.updateMatrixWorld(true);
+            camera.updateMatrixWorld(true);
+            camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
             // Use the WebGL canvas and overlay rectangles in the same CSS
             // coordinate space. iOS pinch zoom changes the visual viewport;
             // window.innerWidth/Height alone can detach the YOU labels.
@@ -3308,7 +3310,7 @@
               worldPos.y += 0.008;
               const proj = worldPos.project(camera);
               const sx = canvasRect.left - overlayRect.left + (proj.x * 0.5 + 0.5) * w;
-              const sy = canvasRect.top - overlayRect.top + (-proj.y * 0.5 + 0.5) * h - 24;
+              const sy = canvasRect.top - overlayRect.top + (-proj.y * 0.5 + 0.5) * h;
 
               slot.style.left = `${sx.toFixed(1)}px`;
               slot.style.top = `${sy.toFixed(1)}px`;

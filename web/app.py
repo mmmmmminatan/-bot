@@ -379,6 +379,11 @@ def read_maintenance_config(cursor):
                     )[:240]
         except (TypeError, ValueError):
             app.logger.exception("Invalid game maintenance configuration")
+
+    # Temporary global maintenance switch: keep every registered web game offline.
+    # Revert this override when maintenance is finished.
+    config["enabled"] = True
+    config["message"] = "全ゲームは一時的にメンテナンス中です。しばらくしてから再度お試しください。"
     return config
 
 

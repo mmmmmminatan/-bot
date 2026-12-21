@@ -1669,6 +1669,23 @@
       color: #e2e8f0;
       line-height: 1;
     }
+  
+    /* Compensate the page canvas for the global UI zoom so 90%/other
+       scale settings do not leave an unused strip along the right edge. */
+    html, body {
+      width: calc(100vw / var(--mbot-ui-scale, 1)) !important;
+      height: calc(100vh / var(--mbot-ui-scale, 1)) !important;
+    }
+    #canvas-container {
+      width: calc(100vw / var(--mbot-ui-scale, 1)) !important;
+      height: calc(100vh / var(--mbot-ui-scale, 1)) !important;
+    }
+    #portrait-top-strip,
+    #portrait-bottom-felt {
+      width: calc(100vw / var(--mbot-ui-scale, 1)) !important;
+      height: calc(100vh / var(--mbot-ui-scale, 1)) !important;
+    }
+
   </style>
 </head>
 <body>

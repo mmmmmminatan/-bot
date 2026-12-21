@@ -9405,7 +9405,8 @@ def bj_room_evict_idle_players(state):
                 player["joined_at"] = now
                 kept_seats.append(player)
                 continue
-            if now - float(joined_at) >= BJ_IDLE_DEAL_SECONDS:
+            last_activity = float(player.get("last_activity_at") or joined_at)
+            if now - last_activity >= BJ_IDLE_DEAL_SECONDS:
                 removed.append(player.get("name", "PLAYER"))
                 continue
         kept_seats.append(player)
@@ -9600,10 +9601,25 @@ def bj_room_advance_expired(cursor, state):
         if not state.get("deadline") or now < float(state["deadline"]):
             return
         participants = [p for p in state["seats"] if int(p.get("bet") or 0) >= 5]
+        removed_idle = []
+        for player in state["seats"]:
+            if int(player.get("bet") or 0) < 5 and not player.get("hands"):
+                missed = int(player.get("missed_bet_rounds") or 0) + 1
+                player["missed_bet_rounds"] = missed
+                if missed >= 2:
+                    removed_idle.append(player.get("name", "PLAYER"))
+        state["seats"] = [
+            p for p in state["seats"]
+            if int(p.get("bet") or 0) >= 5 or int(p.get("missed_bet_rounds") or 0) < 2
+        ]
         if not participants:
-            state["phase"], state["deadline"], state["message"] = "waiting", None, "BETがなかったためラウンドをキャンセルしました"
+            state["phase"], state["deadline"] = "waiting", None
+            state["message"] = (
+                "BET未操作が続いたプレイヤーを参加キャンセル・退席させました。ロビーに戻ります。"
+                if removed_idle else "BETがなかったためラウンドをキャンセルしました。BETをしない状態が2回続くと自動退席します。"
+            )
             return
-        state["seats"] = participants
+        state["seats"] = [p for p in state["seats"] if int(p.get("bet") or 0) >= 5]
         for p in participants:
             currency = p.get("currency", "$")
             balance = bj_room_balance(cursor, p["user_id"], currency)
@@ -9729,6 +9745,8 @@ def web_api_blackjack_room_bet():
                 bal = bj_room_balance(cursor,uid,currency)
                 if bal < total_initial_bet: return jsonify({"error":"insufficient_score","message":("OWOスコア" if currency=="OWO" else "スコア")+"が足りないよ。"}),400
                 p["bet"]=bet
+                p["missed_bet_rounds"]=0
+                p["last_activity_at"]=datetime.now(timezone.utc).timestamp()
                 p["side_bets"]={"pp":pp_bet,"three":three_bet}
                 p["side_bet_payout"]=0
                 p["side_bet_results"]={}

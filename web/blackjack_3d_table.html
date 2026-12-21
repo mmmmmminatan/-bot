@@ -1689,16 +1689,24 @@
   
     /* Anchor YOU / card total to the seat slot itself so browser zoom
        scales the offset together with the projected 3D seat marker. */
-    .screen-seat-username.is-you,
-    .screen-seat-badge-slot .screen-seat-badge {
-      left: 50%;
-      top: calc(100% + 4px);
-    }
     .screen-seat-username.is-you {
+      left: 50%;
+      top: calc(100% + 13px);
       transform: translate(-50%, -50%);
+      opacity: 1;
     }
     .screen-seat-username.is-you.is-hidden {
-      transform: translate(-50%, -50%) scale(0.72) translateY(-4px);
+      opacity: 1;
+      visibility: visible;
+      transform: translate(-50%, -50%);
+    }
+    .screen-seat-badge-slot .screen-seat-badge {
+      left: 50%;
+      top: calc(100% + 31px);
+      transform: translate(-50%, -50%);
+    }
+    .screen-seat-badge.is-revealed {
+      transform: translate(-50%, -50%) scale(1);
     }
 </style>
 </head>

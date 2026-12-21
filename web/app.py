@@ -3571,8 +3571,8 @@ def api_blackjack_start():
         bet = int(data.get("bet", 0))
     except (TypeError, ValueError):
         return jsonify({"ok": False, "error": "invalid_bet"}), 400
-    if bet < 1 or bet > 1000000:
-        return jsonify({"ok": False, "error": "invalid_bet"}), 400
+    if bet < 1 or bet > 100000000:
+        return jsonify({"ok": False, "error": "invalid_bet", "message": "BETは1〜100,000,000で指定してください。"}), 400
     user_id = str(user["id"])
     round_id = secrets.token_urlsafe(24)
     try:
@@ -3626,8 +3626,8 @@ def api_blackjack_double():
         amount = int(data.get("amount", 0))
     except (TypeError, ValueError):
         return jsonify({"ok": False, "error": "invalid_amount"}), 400
-    if not round_id or amount < 1 or amount > 1000000:
-        return jsonify({"ok": False, "error": "invalid_request"}), 400
+    if not round_id or amount < 1 or amount > 100000000:
+        return jsonify({"ok": False, "error": "invalid_request", "message": "追加BET額が無効です。"}), 400
     user_id = str(user["id"])
     try:
         with db_connection(DATABASE_URL, connect_timeout=8) as connection:

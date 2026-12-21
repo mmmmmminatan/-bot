@@ -1687,44 +1687,36 @@
     }
 
   
-    /* The projected slot is anchored at the seat-circle center.
-       Start the labels below the circle and stack them vertically. */
+    /* Place YOU and the hand total at the same point below the seat ring.
+       The total replaces YOU when cards are revealed; they are never stacked. */
     .screen-seat-badge-slot {
       width: 64px;
-      height: auto;
-      min-height: 0;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: flex-start;
-      gap: 4px;
-      padding-top: 39px;
+      height: 62px;
       transform: translate(-50%, 0);
     }
     .screen-seat-badge-slot .screen-seat-username.is-you {
-      position: static;
-      left: auto;
-      top: auto;
+      position: absolute;
+      left: 50%;
+      top: 39px;
       margin: 0;
-      transform: none;
+      transform: translate(-50%, -50%);
       opacity: 1;
       visibility: visible;
     }
     .screen-seat-badge-slot .screen-seat-username.is-you.is-hidden {
-      transform: none;
-      opacity: 1;
-      visibility: visible;
+      opacity: 0;
+      visibility: hidden;
+      transform: translate(-50%, -50%) scale(0.72);
     }
     .screen-seat-badge-slot .screen-seat-badge {
-      position: static;
-      left: auto;
-      top: auto;
-      transform: none;
+      position: absolute;
+      left: 50%;
+      top: 39px;
       margin: 0;
-      flex: 0 0 auto;
+      transform: translate(-50%, -50%) scale(0.72);
     }
     .screen-seat-badge-slot .screen-seat-badge.is-revealed {
-      transform: none;
+      transform: translate(-50%, -50%) scale(1);
     }
 </style>
 </head>

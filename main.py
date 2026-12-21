@@ -8781,7 +8781,7 @@ def web_bj_new_deck():
 
 def web_bj_public(state):
     return {
-        "ok": True, "phase": state["phase"], "bet": state["bet"],
+        "ok": True, "round_id": state.get("round_id"), "phase": state["phase"], "bet": state["bet"],
         "player": state["player"], "dealer": ([state["dealer"][0], {"hidden": True}] if state["phase"] == "playing" and len(state["dealer"]) > 1 else state["dealer"]),
         "dealer_hidden": state["phase"] == "playing",
         "player_total": web_bj_value(state["player"]),
@@ -8919,7 +8919,7 @@ def web_api_blackjack_start():
                     discard = []
                 player = [web_bj_draw(deck), web_bj_draw(deck)]
                 dealer = [web_bj_draw(deck), web_bj_draw(deck)]
-                state = {"phase":"playing","bet":bet,"table_id":table_id,"deck":deck,"discard":discard,"player":player,"dealer":dealer,
+                state = {"round_id":secrets.token_hex(12),"phase":"playing","bet":bet,"table_id":table_id,"deck":deck,"discard":discard,"player":player,"dealer":dealer,
                          "message":"HIT・STAND・DOUBLEを選んでね。","result":None}
                 cursor.execute("SELECT payload ->> %s FROM bot_json_data WHERE data_key=%s FOR UPDATE",
                                (uid, str(BALANCES_FILE)))
@@ -8941,6 +8941,46 @@ def web_api_blackjack_start():
     except Exception:
         app.logger.exception("Blackjack start failed")
         return jsonify({"error":"blackjack_unavailable","message":"BJを開始できませんでした。"}), 503
+
+@app.route("/api/blackjack/settle", methods=["POST"])
+def web_api_blackjack_settle():
+    user = session.get("user")
+    if not isinstance(user, dict) or not user.get("id"):
+        return jsonify({"error":"login_required","message":"Discordログインが必要です。"}), 401
+    csrf = session.get("web_csrf_token")
+    supplied = request.headers.get("X-CSRF-Token", "")
+    if not csrf or not supplied or not secrets.compare_digest(csrf, supplied):
+        return jsonify({"error":"csrf_failed"}), 403
+    data = request.get_json(silent=True) or {}
+    round_id = str(data.get("round_id") or "")
+    player_total = data.get("player_total")
+    dealer_total = data.get("dealer_total")
+    if not round_id or any(isinstance(v, bool) or not isinstance(v, int) or v < 0 or v > 100 for v in (player_total, dealer_total)):
+        return jsonify({"error":"invalid_settlement","message":"精算データが正しくありません。"}), 400
+    uid = str(user["id"])
+    try:
+        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+            with connection.cursor() as cursor:
+                state = web_bj_get_state(cursor, uid)
+                if not state or state.get("round_id") != round_id:
+                    return jsonify({"error":"round_not_found","message":"対象ラウンドが見つかりません。"}), 409
+                if state.get("phase") == "playing":
+                    if player_total > 21 or (dealer_total <= 21 and player_total < dealer_total):
+                        outcome = "lose"
+                    elif player_total == dealer_total:
+                        outcome = "push"
+                    else:
+                        outcome = "win"
+                    web_bj_settle(cursor, uid, state, outcome)
+                elif state.get("phase") != "finished":
+                    return jsonify({"error":"round_not_active","message":"このラウンドは精算できません。"}), 409
+        result = web_bj_public(state)
+        result["round_id"] = round_id
+        return jsonify(result)
+    except Exception:
+        app.logger.exception("Blackjack settlement failed")
+        return jsonify({"error":"blackjack_settlement_failed","message":"ゲームを精算できませんでした。"}), 503
+
 
 @app.route("/api/blackjack/state")
 def web_api_blackjack_state():

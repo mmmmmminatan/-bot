@@ -3553,3 +3553,165 @@ def api_crash_cashout():
     except Exception:
         app.logger.exception("Crash cashout failed")
         return jsonify({"error": "cashout_failed"}), 503
+
+
+# ==================================================
+# BLACKJACK — OWO score settlement
+# ==================================================
+@app.post("/api/blackjack/start")
+def api_blackjack_start():
+    user = session.get("user")
+    if not user:
+        return jsonify({"ok": False, "error": "login_required"}), 401
+    token = session.get("csrf_token")
+    if not token or request.headers.get("X-CSRF-Token") != token:
+        return jsonify({"ok": False, "error": "csrf_failed"}), 403
+    data = request.get_json(silent=True) or {}
+    try:
+        bet = int(data.get("bet", 0))
+    except (TypeError, ValueError):
+        return jsonify({"ok": False, "error": "invalid_bet"}), 400
+    if bet < 1 or bet > 1000000:
+        return jsonify({"ok": False, "error": "invalid_bet"}), 400
+    user_id = str(user["id"])
+    round_id = secrets.token_urlsafe(24)
+    try:
+        with db_connection(DATABASE_URL, connect_timeout=8) as connection:
+            with connection.cursor() as cursor:
+                cursor.execute("""
+                    CREATE TABLE IF NOT EXISTS web_blackjack_rounds (
+                        round_id TEXT PRIMARY KEY,
+                        user_id TEXT NOT NULL,
+                        bet BIGINT NOT NULL,
+                        status TEXT NOT NULL DEFAULT 'active',
+                        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                        settled_at TIMESTAMPTZ
+                    )
+                """)
+                cursor.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (user_id,))
+                cursor.execute(
+                    "INSERT INTO web_owo_balances(user_id,balance) VALUES(%s,0) ON CONFLICT(user_id) DO NOTHING",
+                    (user_id,))
+                cursor.execute("SELECT balance FROM web_owo_balances WHERE user_id=%s FOR UPDATE", (user_id,))
+                balance = int(cursor.fetchone()[0] or 0)
+                if balance < bet:
+                    connection.rollback()
+                    return jsonify({"ok": False, "error": "insufficient_balance", "balance": balance}), 400
+                cursor.execute(
+                    "UPDATE web_owo_balances SET balance=balance-%s,updated_at=NOW() WHERE user_id=%s",
+                    (bet, user_id))
+                cursor.execute(
+                    "INSERT INTO web_blackjack_rounds(round_id,user_id,bet) VALUES(%s,%s,%s)",
+                    (round_id, user_id, bet))
+                new_balance = balance - bet
+            connection.commit()
+        return jsonify({"ok": True, "round_id": round_id, "bet": bet,
+                        "balance": new_balance, "currency": "OWO"})
+    except Exception:
+        app.logger.exception("Blackjack start failed")
+        return jsonify({"ok": False, "error": "blackjack_start_failed"}), 503
+
+
+@app.post("/api/blackjack/double")
+def api_blackjack_double():
+    user = session.get("user")
+    if not user:
+        return jsonify({"ok": False, "error": "login_required"}), 401
+    token = session.get("csrf_token")
+    if not token or request.headers.get("X-CSRF-Token") != token:
+        return jsonify({"ok": False, "error": "csrf_failed"}), 403
+    data = request.get_json(silent=True) or {}
+    round_id = str(data.get("round_id") or "")
+    try:
+        amount = int(data.get("amount", 0))
+    except (TypeError, ValueError):
+        return jsonify({"ok": False, "error": "invalid_amount"}), 400
+    if not round_id or amount < 1 or amount > 1000000:
+        return jsonify({"ok": False, "error": "invalid_request"}), 400
+    user_id = str(user["id"])
+    try:
+        with db_connection(DATABASE_URL, connect_timeout=8) as connection:
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (user_id,))
+                cursor.execute(
+                    "SELECT bet FROM web_blackjack_rounds WHERE round_id=%s AND user_id=%s AND status='active' FOR UPDATE",
+                    (round_id, user_id))
+                round_row = cursor.fetchone()
+                if not round_row:
+                    connection.rollback()
+                    return jsonify({"ok": False, "error": "round_not_active"}), 409
+                cursor.execute("SELECT balance FROM web_owo_balances WHERE user_id=%s FOR UPDATE", (user_id,))
+                balance_row = cursor.fetchone()
+                balance = int(balance_row[0] or 0) if balance_row else 0
+                if balance < amount:
+                    connection.rollback()
+                    return jsonify({"ok": False, "error": "insufficient_balance", "balance": balance}), 400
+                cursor.execute("UPDATE web_owo_balances SET balance=balance-%s,updated_at=NOW() WHERE user_id=%s",
+                               (amount, user_id))
+                cursor.execute("UPDATE web_blackjack_rounds SET bet=bet+%s WHERE round_id=%s",
+                               (amount, round_id))
+                new_balance = balance - amount
+            connection.commit()
+        return jsonify({"ok": True, "balance": new_balance, "added": amount})
+    except Exception:
+        app.logger.exception("Blackjack double failed")
+        return jsonify({"ok": False, "error": "blackjack_double_failed"}), 503
+
+
+@app.post("/api/blackjack/settle")
+def api_blackjack_settle():
+    user = session.get("user")
+    if not user:
+        return jsonify({"ok": False, "error": "login_required"}), 401
+    token = session.get("csrf_token")
+    if not token or request.headers.get("X-CSRF-Token") != token:
+        return jsonify({"ok": False, "error": "csrf_failed"}), 403
+    data = request.get_json(silent=True) or {}
+    round_id = str(data.get("round_id") or "")
+    try:
+        player_total = int(data.get("player_total", -1))
+        dealer_total = int(data.get("dealer_total", -1))
+    except (TypeError, ValueError):
+        return jsonify({"ok": False, "error": "invalid_totals"}), 400
+    if not round_id or not (0 <= player_total <= 31 and 0 <= dealer_total <= 31):
+        return jsonify({"ok": False, "error": "invalid_request"}), 400
+    user_id = str(user["id"])
+    try:
+        with db_connection(DATABASE_URL, connect_timeout=8) as connection:
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (user_id,))
+                cursor.execute(
+                    "SELECT bet FROM web_blackjack_rounds WHERE round_id=%s AND user_id=%s AND status='active' FOR UPDATE",
+                    (round_id, user_id))
+                round_row = cursor.fetchone()
+                if not round_row:
+                    connection.rollback()
+                    return jsonify({"ok": False, "error": "round_already_settled"}), 409
+                bet = int(round_row[0])
+                player_bust = player_total > 21
+                dealer_bust = dealer_total > 21
+                if player_bust or (not dealer_bust and dealer_total > player_total):
+                    outcome, payout = "loss", 0
+                elif dealer_bust or player_total > dealer_total:
+                    outcome, payout = "win", bet * 2
+                else:
+                    outcome, payout = "push", bet
+                cursor.execute("SELECT balance FROM web_owo_balances WHERE user_id=%s FOR UPDATE", (user_id,))
+                row = cursor.fetchone()
+                balance = int(row[0] or 0) if row else 0
+                new_balance = balance + payout
+                cursor.execute("UPDATE web_owo_balances SET balance=%s,updated_at=NOW() WHERE user_id=%s",
+                               (new_balance, user_id))
+                cursor.execute(
+                    "UPDATE web_blackjack_rounds SET status=%s,settled_at=NOW() WHERE round_id=%s AND status='active'",
+                    (outcome, round_id))
+                record_web_game_activity(cursor, user, "BLACKJACK", "OWO", bet, payout, payout - bet)
+            connection.commit()
+        if payout > bet:
+            queue_web_win_log(user, "BLACKJACK", bet, payout, "OWO")
+        return jsonify({"ok": True, "outcome": outcome, "bet": bet, "payout": payout,
+                        "balance": new_balance, "currency": "OWO"})
+    except Exception:
+        app.logger.exception("Blackjack settlement failed")
+        return jsonify({"ok": False, "error": "blackjack_settle_failed"}), 503
+

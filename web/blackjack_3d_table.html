@@ -4422,22 +4422,32 @@
       let nextBetWindowInterval = null;
       let nextBetWindowSeconds = 10;
 
-      function stopNextBetWindow() {
+      const nextBetDeadlineStorageKey = 'mbot:blackjack:next-bet-deadline:v1';
+      function stopNextBetWindow(clearSaved = true) {
         if (nextBetWindowInterval !== null) {
           window.clearInterval(nextBetWindowInterval);
           nextBetWindowInterval = null;
         }
         nextBetWindowSeconds = 10;
+        if (clearSaved) {
+          try { localStorage.removeItem(nextBetDeadlineStorageKey); } catch (_) {}
+        }
         if (dealNowBtn) dealNowBtn.textContent = 'DEAL NOW';
       }
 
       function startNextBetWindow() {
         stopNextBetWindow();
         if (!dealNowBtn) return;
-        nextBetWindowSeconds = 10;
-        dealNowBtn.textContent = 'DEAL NOW · 10';
-        nextBetWindowInterval = window.setInterval(async () => {
-          nextBetWindowSeconds -= 1;
+        let deadline = 0;
+        try {
+          deadline = Number(localStorage.getItem(nextBetDeadlineStorageKey)) || 0;
+        } catch (_) {}
+        if (!deadline || deadline <= Date.now()) {
+          deadline = Date.now() + 10000;
+          try { localStorage.setItem(nextBetDeadlineStorageKey, String(deadline)); } catch (_) {}
+        }
+        const tick = async () => {
+          nextBetWindowSeconds = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
           if (nextBetWindowSeconds > 0) {
             dealNowBtn.textContent = 'DEAL NOW · ' + nextBetWindowSeconds;
             return;
@@ -4453,7 +4463,9 @@
           } finally {
             if (!document.body.classList.contains('is-round-active')) updateBetUI();
           }
-        }, 1000);
+        };
+        tick();
+        nextBetWindowInterval = window.setInterval(tick, 250);
       }
 
       if (dealNowBtn) {
@@ -4887,6 +4899,11 @@
         placeBet('21p3');
       });
       updateBetUI();
+      try {
+        if (Number(localStorage.getItem(nextBetDeadlineStorageKey)) > 0) {
+          startNextBetWindow();
+        }
+      } catch (_) {}
 
       function renderChipSelector() {
         chipFanItems.innerHTML = '';

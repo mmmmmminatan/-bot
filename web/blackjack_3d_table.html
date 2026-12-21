@@ -1687,26 +1687,44 @@
     }
 
   
-    /* Anchor YOU / card total to the seat slot itself so browser zoom
-       scales the offset together with the projected 3D seat marker. */
-    .screen-seat-username.is-you {
-      left: 50%;
-      top: calc(100% + 13px);
-      transform: translate(-50%, -50%);
-      opacity: 1;
+    /* The projected slot is anchored at the seat-circle center.
+       Start the labels below the circle and stack them vertically. */
+    .screen-seat-badge-slot {
+      width: 64px;
+      height: auto;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      gap: 4px;
+      padding-top: 39px;
+      transform: translate(-50%, 0);
     }
-    .screen-seat-username.is-you.is-hidden {
+    .screen-seat-badge-slot .screen-seat-username.is-you {
+      position: static;
+      left: auto;
+      top: auto;
+      margin: 0;
+      transform: none;
       opacity: 1;
       visibility: visible;
-      transform: translate(-50%, -50%);
+    }
+    .screen-seat-badge-slot .screen-seat-username.is-you.is-hidden {
+      transform: none;
+      opacity: 1;
+      visibility: visible;
     }
     .screen-seat-badge-slot .screen-seat-badge {
-      left: 50%;
-      top: calc(100% + 31px);
-      transform: translate(-50%, -50%);
+      position: static;
+      left: auto;
+      top: auto;
+      transform: none;
+      margin: 0;
+      flex: 0 0 auto;
     }
-    .screen-seat-badge.is-revealed {
-      transform: translate(-50%, -50%) scale(1);
+    .screen-seat-badge-slot .screen-seat-badge.is-revealed {
+      transform: none;
     }
 </style>
 </head>

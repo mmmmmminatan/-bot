@@ -4212,6 +4212,7 @@
           roundEndTimer = null;
           collectCardsToDiscardTower(() => {
             setRoundActive(false);
+            startNextBetWindow();
           });
         }, 480);
       }
@@ -4417,10 +4418,48 @@
         if (result.outcome === 'push') showYouWinBanner(0);
       }
       const dealNowBtn = document.getElementById('deal-now-btn');
+      let nextBetWindowInterval = null;
+      let nextBetWindowSeconds = 10;
+
+      function stopNextBetWindow() {
+        if (nextBetWindowInterval !== null) {
+          window.clearInterval(nextBetWindowInterval);
+          nextBetWindowInterval = null;
+        }
+        nextBetWindowSeconds = 10;
+        if (dealNowBtn) dealNowBtn.textContent = 'DEAL NOW';
+      }
+
+      function startNextBetWindow() {
+        stopNextBetWindow();
+        if (!dealNowBtn) return;
+        nextBetWindowSeconds = 10;
+        dealNowBtn.textContent = 'DEAL NOW · 10';
+        nextBetWindowInterval = window.setInterval(async () => {
+          nextBetWindowSeconds -= 1;
+          if (nextBetWindowSeconds > 0) {
+            dealNowBtn.textContent = 'DEAL NOW · ' + nextBetWindowSeconds;
+            return;
+          }
+          stopNextBetWindow();
+          if (!bets.main || activeBlackjackRoundId || isDealingRound || isPlayerTurn) return;
+          dealNowBtn.disabled = true;
+          try {
+            await startBlackjackRound();
+            dealInitialPlayerBanker();
+          } catch (error) {
+            window.alert(error.message || 'OwO残高を確認できませんでした。');
+          } finally {
+            if (!document.body.classList.contains('is-round-active')) updateBetUI();
+          }
+        }, 1000);
+      }
+
       if (dealNowBtn) {
         dealNowBtn.addEventListener('click', async (e) => {
           e.stopPropagation();
           if (!bets.main || activeBlackjackRoundId) return;
+          stopNextBetWindow();
           dealNowBtn.disabled = true;
           try {
             await startBlackjackRound();

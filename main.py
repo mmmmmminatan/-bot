@@ -8825,16 +8825,10 @@ def web_bj_settle(cursor, uid, state, outcome):
     elif outcome == "push":
         payout = state["bet"]
     payout, vip_cashback, is_vip = web_vip_adjust_settlement(uid, int(state.get("bet", 0)), payout)
-    cursor.execute("SELECT payload ->> %s FROM bot_json_data WHERE data_key=%s FOR UPDATE",
-                   (uid, str(BALANCES_FILE)))
-    row = cursor.fetchone()
-    current = int(row[0]) if row and row[0] is not None else 0
+    currency = state.get("currency", "OWO")
+    current = bj_room_balance(cursor, uid, currency)
     after = current + payout + vip_cashback
-    cursor.execute("""
-        UPDATE bot_json_data
-        SET payload=jsonb_set(payload,ARRAY[%s]::text[],to_jsonb(%s::bigint),true),updated_at=NOW()
-        WHERE data_key=%s
-    """, (uid, after, str(BALANCES_FILE)))
+    bj_room_set_balance(cursor, uid, after, currency)
     state["balance"] = after
     state["phase"] = "finished"
     state["result"] = {"outcome": outcome, "payout": payout, "vip_cashback": vip_cashback, "is_vip": is_vip, "net": payout + vip_cashback - state["bet"]}
@@ -8924,15 +8918,13 @@ def web_api_blackjack_start():
                 dealer = [web_bj_draw(deck), web_bj_draw(deck)]
                 state = {"round_id":secrets.token_hex(12),"phase":"playing","bet":bet,"table_id":table_id,"deck":deck,"discard":discard,"player":player,"dealer":dealer,
                          "message":"HIT・STAND・DOUBLEを選んでね。","result":None}
-                cursor.execute("SELECT payload ->> %s FROM bot_json_data WHERE data_key=%s FOR UPDATE",
-                               (uid, str(BALANCES_FILE)))
-                row = cursor.fetchone()
-                balance = int(row[0]) if row and row[0] is not None else 0
+                currency = "OWO"
+                balance = bj_room_balance(cursor, uid, currency)
                 if balance < bet:
-                    return jsonify({"error":"insufficient_score","message":"共有スコアが足りないよ。","balance":balance}), 400
+                    return jsonify({"error":"insufficient_score","message":"OWOスコアが足りないよ。","balance":balance}), 400
                 after = balance - bet
-                cursor.execute("UPDATE bot_json_data SET payload=jsonb_set(payload,ARRAY[%s]::text[],to_jsonb(%s::bigint),true),updated_at=NOW() WHERE data_key=%s",
-                               (uid, after, str(BALANCES_FILE)))
+                bj_room_set_balance(cursor, uid, after, currency)
+                state["currency"] = currency
                 state["balance"] = after
                 if web_bj_value(player) == 21 or web_bj_value(dealer) == 21:
                     outcome = "push" if web_bj_value(player) == web_bj_value(dealer) else ("blackjack" if web_bj_value(player) == 21 else "lose")

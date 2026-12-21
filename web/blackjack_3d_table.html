@@ -1687,11 +1687,12 @@
     }
 
   
-    /* Place YOU / card total together directly below the gold seat circle. */
+    /* Anchor YOU / card total to the seat slot itself so browser zoom
+       scales the offset together with the projected 3D seat marker. */
     .screen-seat-username.is-you,
     .screen-seat-badge-slot .screen-seat-badge {
       left: 50%;
-      top: calc(50% + 43px);
+      top: calc(100% + 4px);
     }
     .screen-seat-username.is-you {
       transform: translate(-50%, -50%);
@@ -3282,7 +3283,7 @@
               tableGroup.localToWorld(worldPos);
               const proj = worldPos.project(camera);
               const sx = (proj.x * 0.5 + 0.5) * w;
-              const sy = (-proj.y * 0.5 + 0.5) * h + 38;
+              const sy = (-proj.y * 0.5 + 0.5) * h;
 
               slot.style.left = `${sx.toFixed(1)}px`;
               slot.style.top = `${sy.toFixed(1)}px`;

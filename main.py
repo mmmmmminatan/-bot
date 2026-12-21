@@ -300,7 +300,7 @@ JACKPOT_FILE = Path("jackpot_data.json")
 # RenderのPersistent Diskを /data にマウントし、DATA_DIR=/data を設定すると再デプロイ後も保持される
 AU_WHITELIST_FILE = Path(os.getenv("DATA_DIR", ".")) / "au_whitelist.json"
 
-DAILY_REWARD = 1000
+DAILY_REWARD = 10000
 DAILY_STREAK_BONUS = 100
 JST = timezone(timedelta(hours=9))
 

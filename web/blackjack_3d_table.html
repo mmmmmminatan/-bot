@@ -4238,6 +4238,41 @@
         const towerLocal = tableGroup.worldToLocal(towerWorld.clone());
 
         let completed = 0;
+        let collectionFinalized = false;
+        const discardTargets = new Map();
+
+        // Never leave the table locked if one card animation callback is missed.
+        const finalizeCollection = () => {
+          if (collectionFinalized) return;
+          collectionFinalized = true;
+          window.clearTimeout(collectionWatchdog);
+
+          cardsToCollect.forEach((cardGroup) => {
+            const target = discardTargets.get(cardGroup);
+            const animationIndex = activeCardAnimations.findIndex((anim) => anim.mesh === cardGroup);
+            if (animationIndex >= 0) activeCardAnimations.splice(animationIndex, 1);
+            if (target) {
+              cardGroup.position.copy(target.position);
+              cardGroup.rotation.copy(target.rotation);
+            }
+          });
+
+          discardStackCount += cardsToCollect.length;
+          bankerCards.length = 0;
+          bankerHandRanks.length = 0;
+          playerHandRanks.length = 0;
+          playerCardsMeta.length = 0;
+          bankerCardsMeta.length = 0;
+          dealtCount = 0;
+          playerDealtCount = 0;
+          bankerDealtCount = 0;
+          updateScreenHandBadge();
+          updateDealerHud();
+          if (typeof onComplete === 'function') onComplete();
+        };
+
+        const collectionWatchdog = window.setTimeout(finalizeCollection, 8000);
+
         cardsToCollect.forEach((cardGroup, idx) => {
           const stackY = towerLocal.y + 0.018 + (discardStackCount + idx) * 0.0042;
           const targetPos = new THREE.Vector3(
@@ -4245,31 +4280,20 @@
             stackY,
             towerLocal.z + (Math.random() - 0.5) * 0.008
           );
+          const targetRot = new THREE.Euler(Math.PI, -discardGroup.rotation.y, 0);
+          discardTargets.set(cardGroup, { position: targetPos, rotation: targetRot });
 
           activeCardAnimations.push({
             mesh: cardGroup,
             startPos: cardGroup.position.clone(),
             targetPos,
             startRot: cardGroup.rotation.clone(),
-            endRot: new THREE.Euler(Math.PI, -discardGroup.rotation.y, 0),
+            endRot: targetRot,
             progress: -idx * 0.08,
             distance: cardGroup.position.distanceTo(targetPos),
             onDone: () => {
               completed += 1;
-              if (completed === cardsToCollect.length) {
-                discardStackCount += cardsToCollect.length;
-                bankerCards.length = 0;
-                bankerHandRanks.length = 0;
-                playerHandRanks.length = 0;
-                playerCardsMeta.length = 0;
-                bankerCardsMeta.length = 0;
-                dealtCount = 0;
-                playerDealtCount = 0;
-                bankerDealtCount = 0;
-                updateScreenHandBadge();
-                updateDealerHud();
-                if (typeof onComplete === 'function') onComplete();
-              }
+              if (completed === cardsToCollect.length) finalizeCollection();
             }
           });
         });

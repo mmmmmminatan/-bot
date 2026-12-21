@@ -4407,6 +4407,7 @@
         if (activeBlackjackRoundId) throw new Error('前のラウンドを精算中です。');
         const result = await blackjackPost('/api/blackjack/start', { bet: bets.main });
         activeBlackjackRoundId = result.round_id;
+        clearPendingBets();
       }
       async function settleBlackjackRound(playerTotal, dealerTotal) {
         if (!activeBlackjackRoundId) return;
@@ -4495,6 +4496,43 @@
 
       const bets = { main: 0, pp: 0, '21p3': 0 };
       const betStacks = { main: [], pp: [], '21p3': [] };
+      const pendingBetStorageKey = 'mbot:blackjack:pending-bets:v1';
+      function restorePendingBets() {
+        try {
+          const saved = JSON.parse(localStorage.getItem(pendingBetStorageKey) || 'null');
+          if (!saved || saved.version !== 1 || !saved.bets || !saved.stacks) return;
+          for (const spot of ['main', 'pp', '21p3']) {
+            const amount = Number(saved.bets[spot]);
+            const stack = Array.isArray(saved.stacks[spot]) ? saved.stacks[spot] : [];
+            if (!Number.isFinite(amount) || amount < 0 || amount > 10000000) return;
+            if (stack.some((v) => !Number.isInteger(v) || v < 1 || v > 1000000)) return;
+            bets[spot] = amount;
+            betStacks[spot] = stack.slice();
+          }
+        } catch (_) {}
+      }
+      function savePendingBets() {
+        try {
+          if (document.body.classList.contains('is-round-active') || activeBlackjackRoundId) {
+            localStorage.removeItem(pendingBetStorageKey);
+            return;
+          }
+          localStorage.setItem(pendingBetStorageKey, JSON.stringify({
+            version: 1,
+            bets: { main: bets.main, pp: bets.pp, '21p3': bets['21p3'] },
+            stacks: {
+              main: betStacks.main.slice(),
+              pp: betStacks.pp.slice(),
+              '21p3': betStacks['21p3'].slice()
+            },
+            savedAt: Date.now()
+          }));
+        } catch (_) {}
+      }
+      function clearPendingBets() {
+        try { localStorage.removeItem(pendingBetStorageKey); } catch (_) {}
+      }
+      restorePendingBets();
       const betHistory = [];
       let lastRoundBets = { main: 0, pp: 0, '21p3': 0, stacks: { main: [], pp: [], '21p3': [] } };
 
@@ -4805,6 +4843,7 @@
           drawBtn.classList.toggle('cursor-not-allowed', !hasMainBet);
         }
         renderBetChipStacks();
+        savePendingBets();
       }
 
       function placeBet(spot) {

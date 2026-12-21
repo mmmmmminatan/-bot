@@ -5301,10 +5301,18 @@
 
       // --- 10. Responsive Resize ---
       window.addEventListener('resize', () => {
+        const nextPortraitMode = window.innerWidth / Math.max(1, window.innerHeight) < 1;
         camera.aspect = window.innerWidth / Math.max(1, window.innerHeight);
         camera.updateProjectionMatrix();
         renderer.setSize(window.innerWidth, window.innerHeight);
-        applyOrientationAndLock(true);
+
+        // Browser zoom / Safari toolbar changes must not recenter or move the 3D table.
+        // Recalculate the camera pose only when the device actually changes orientation.
+        if (nextPortraitMode !== isPortraitMode) {
+          applyOrientationAndLock(true);
+        } else {
+          updatePortraitTopStrip();
+        }
         positionWingChipStacks();
       });
 

@@ -1687,10 +1687,13 @@
     }
 
   
-    /* Align YOU and the rounded card-total badge to the exact same anchor. */
-    .screen-seat-username.is-you {
+    /* Place YOU / card total together directly below the gold seat circle. */
+    .screen-seat-username.is-you,
+    .screen-seat-badge-slot .screen-seat-badge {
       left: 50%;
-      top: 50%;
+      top: calc(50% + 43px);
+    }
+    .screen-seat-username.is-you {
       transform: translate(-50%, -50%);
     }
     .screen-seat-username.is-you.is-hidden {

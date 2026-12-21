@@ -1691,15 +1691,15 @@
        The total replaces YOU when cards are revealed; they are never stacked. */
     .screen-seat-badge-slot {
       width: 64px;
-      height: 48px;
+      height: 24px;
       transform: translate(-50%, 0);
     }
     .screen-seat-badge-slot .screen-seat-username.is-you {
       position: absolute;
       left: 50%;
-      top: 26px;
+      top: 0;
       margin: 0;
-      transform: translate(-50%, -50%);
+      transform: translate(-50%, 0);
       opacity: 1;
       visibility: visible;
     }
@@ -1711,9 +1711,9 @@
     .screen-seat-badge-slot .screen-seat-badge {
       position: absolute;
       left: 50%;
-      top: 26px;
+      top: 0;
       margin: 0;
-      transform: translate(-50%, -50%) scale(0.72);
+      transform: translate(-50%, 0) scale(0.72);
     }
     .screen-seat-badge-slot .screen-seat-badge.is-revealed {
       transform: translate(-50%, -50%) scale(1);
@@ -3307,12 +3307,26 @@
               const worldPos = new THREE.Vector3();
               anchorGroup.getWorldPosition(worldPos);
               worldPos.y += 0.008;
-              const proj = worldPos.project(camera);
+              const proj = worldPos.clone().project(camera);
               const sx = canvasRect.left - overlayRect.left + (proj.x * 0.5 + 0.5) * w;
-              let sy = canvasRect.top - overlayRect.top + (-proj.y * 0.5 + 0.5) * h;
-              // Extra-seat labels need a screen-space correction in portrait:
-              // their projected group origins sit above the visible ring centers.
-              if (seatIdx !== activeSeatIndex) sy += 76;
+              const centerY = canvasRect.top - overlayRect.top + (-proj.y * 0.5 + 0.5) * h;
+
+              // Find the visible lower edge of this exact projected seat ring.
+              // This adapts to perspective, camera zoom and each seat's angle.
+              let ringBottomY = centerY;
+              for (let n = 0; n < 48; n++) {
+                const angle = (n / 48) * Math.PI * 2;
+                const ringPoint = new THREE.Vector3(
+                  Math.cos(angle) * bkOuterGroupR,
+                  0.008,
+                  Math.sin(angle) * bkOuterGroupR
+                );
+                anchorGroup.localToWorld(ringPoint);
+                const ringProj = ringPoint.project(camera);
+                const ringY = canvasRect.top - overlayRect.top + (-ringProj.y * 0.5 + 0.5) * h;
+                if (ringY > ringBottomY) ringBottomY = ringY;
+              }
+              const sy = ringBottomY + 8;
 
               slot.style.left = `${sx.toFixed(1)}px`;
               slot.style.top = `${sy.toFixed(1)}px`;

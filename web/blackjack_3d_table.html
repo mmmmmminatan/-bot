@@ -1711,7 +1711,7 @@
     .screen-seat-badge-slot .screen-seat-badge {
       position: absolute;
       left: 50%;
-      top: 70px;
+      top: 26px;
       margin: 0;
       transform: translate(-50%, -50%) scale(0.72);
     }
@@ -3309,7 +3309,10 @@
               worldPos.y += 0.008;
               const proj = worldPos.project(camera);
               const sx = canvasRect.left - overlayRect.left + (proj.x * 0.5 + 0.5) * w;
-              const sy = canvasRect.top - overlayRect.top + (-proj.y * 0.5 + 0.5) * h;
+              let sy = canvasRect.top - overlayRect.top + (-proj.y * 0.5 + 0.5) * h;
+              // Extra-seat labels need a screen-space correction in portrait:
+              // their projected group origins sit above the visible ring centers.
+              if (seatIdx !== activeSeatIndex) sy += 76;
 
               slot.style.left = `${sx.toFixed(1)}px`;
               slot.style.top = `${sy.toFixed(1)}px`;

@@ -3661,9 +3661,6 @@
       }
 
       function dealOneCardToSeat(seatIdx, faceUp = true, forcedRank = null, forcedSuit = null) {
-        if (seatIdx === activeSeatIndex) {
-          return dealOneCard('player', faceUp, forcedRank, forcedSuit);
-        }
         if (remainingCards <= 0) {
           showShoeToast();
           return false;
@@ -3715,6 +3712,7 @@
 
         seatHandArr.push(rank);
         seatHands.set(seatIdx, seatHandArr);
+        if (seatIdx === activeSeatIndex) playerHandRanks.push(rank);
         updateScreenHandBadge();
         updateActionPanelUI();
 
@@ -4658,22 +4656,38 @@
               activeSeatIndex = seatExpandOrder[seatMap.get(String(me.user_id))];
               bets.main = Number(me.bet || 0);
             }
-            players.forEach(p=>{
-              if (!seatMap.has(String(p.user_id))) return;
-              const seat = seatExpandOrder[seatMap.get(String(p.user_id))];
-              const cards = Array.isArray(p.cards) ? p.cards : [];
-              let from = drawn.players[p.user_id] || 0;
-              if (cards.length < from) from = 0;
-              for (let i=from;i<cards.length;i++) {
-                const c=cards[i]; dealOneCardToSeat(seat,true,c.rank,suitSymbols[c.suit]||'♠');
+            // Do not consume the visual card counts until the roster has arrived.
+            // All clients use the same absolute seat positions; only the YOU marker differs.
+            if (seatMap.size > 0) {
+              const visualQueue = [];
+              const maxPlayerCards = Math.max(0, ...players.map(p => Array.isArray(p.cards) ? p.cards.length : 0));
+              const dealer = Array.isArray(state.dealer_cards) ? state.dealer_cards : [];
+              for (let cardIndex = 0; cardIndex < maxPlayerCards; cardIndex++) {
+                players.forEach(p => {
+                  if (!seatMap.has(String(p.user_id))) return;
+                  const cards = Array.isArray(p.cards) ? p.cards : [];
+                  if (cardIndex < cards.length && cardIndex >= (drawn.players[p.user_id] || 0)) {
+                    visualQueue.push({kind:'player', seat:seatExpandOrder[seatMap.get(String(p.user_id))], card:cards[cardIndex]});
+                    drawn.players[p.user_id] = cardIndex + 1;
+                  }
+                });
+                if (cardIndex < dealer.length && cardIndex >= drawn.dealer) {
+                  visualQueue.push({kind:'dealer', card:dealer[cardIndex], faceUp:cardIndex === 0});
+                  drawn.dealer = cardIndex + 1;
+                }
               }
-              drawn.players[p.user_id]=cards.length;
-            });
-            const dealer = Array.isArray(state.dealer_cards) ? state.dealer_cards : [];
-            for(let i=drawn.dealer;i<dealer.length;i++){
-              const c=dealer[i]; dealOneCard('banker',true,c.rank,suitSymbols[c.suit]||'♠');
+              // Serialize the animation so cards are dealt one by one around the table.
+              if (visualQueue.length) {
+                const runNextVisualCard = () => {
+                  const item = visualQueue.shift();
+                  if (!item) return;
+                  if (item.kind === 'dealer') dealOneCard('banker', item.faceUp, item.card.rank, suitSymbols[item.card.suit] || '♠');
+                  else dealOneCardToSeat(item.seat, true, item.card.rank, suitSymbols[item.card.suit] || '♠');
+                  waitForCardAnimations(() => window.setTimeout(runNextVisualCard, 110));
+                };
+                runNextVisualCard();
+              }
             }
-            drawn.dealer=dealer.length;
             updateScreenHandBadge(); updateDealerHud(); updateBetUI();
             const myIndex=players.findIndex(p=>String(p.user_id)===String(payload.viewer_id));
             turnSeatOrder = players.map(p => seatMap.has(String(p.user_id)) ? seatExpandOrder[seatMap.get(String(p.user_id))] : -1).filter(seat => seat >= 0);

@@ -4021,12 +4021,10 @@ def api_blackjack_start():
         return jsonify({"ok": False, "error": "invalid_bet"}), 400
     if bet < 1 or bet > 100000000:
         return jsonify({"ok": False, "error": "invalid_bet", "message": "BETは1〜100,000,000で指定してください。"}), 400
-    try:
-        table_id = int(data.get("table_id", 1))
-    except (TypeError, ValueError):
-        table_id = 0
-    if not 1 <= table_id <= 7:
-        return jsonify({"ok": False, "error": "invalid_table"}), 400
+    # The 3D online Blackjack has exactly one table. Older clients may still
+    # submit a stale table number, so normalize it to table 1 instead of rejecting
+    # a player who is already standing at the only table.
+    table_id = 1
     user_id = str(user["id"])
     round_id = secrets.token_urlsafe(24)
     try:

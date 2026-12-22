@@ -678,7 +678,7 @@ def api_blackjack_table_heartbeat():
     except (TypeError,ValueError): table_id=0
     if table_id != 1:return jsonify({"ok":False,"error":"invalid_table"}),400
     try:
-        with db_connection(DATABASE_URL,connect_timeout=8) as connection:
+        with psycopg2.connect(DATABASE_URL,connect_timeout=8) as connection:
             with connection.cursor() as cursor:
                 cursor.execute("UPDATE web_blackjack_table_presence SET last_seen=NOW() WHERE table_id=%s AND user_id=%s",(table_id,str(user["id"])))
                 found=cursor.rowcount>0

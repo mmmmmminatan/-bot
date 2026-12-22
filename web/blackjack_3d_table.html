@@ -4948,11 +4948,20 @@
         if(deal) deal.addEventListener('click',async e=>{
           e.preventDefault();e.stopImmediatePropagation();
           const livePhase = window.MBOT_BJ_ONLINE_STATE?.state?.phase;
-          if (busy || !bets.main || ['playing','dealer'].includes(livePhase)) return;
-          busy=true;deal.disabled=true;
+          if (busy) return;
+          if (['playing','dealer'].includes(livePhase)) {
+            window.alert('現在のゲーム中です。次の参加受付までお待ちください。');
+            return;
+          }
+          // Use the selected chip when no chip has yet been placed on the main spot.
+          const entryBet = Number(bets.main || selectedChipValue || 10000);
+          if (!Number.isFinite(entryBet) || entryBet < 1) {
+            window.alert('ベット額を選択してください。');
+            return;
+          }
+          busy=true;deal.disabled=true;deal.textContent='JOINING...';
           try{
-            // Only enter during the open entry/waiting phase. Mid-round devices are spectators.
-            await postAction('start',Number(bets.main||0));
+            await postAction('start',entryBet);
           }catch(err){
             if (String(err.message || '').includes('entry_expired')) await refreshShared(true);
             else window.alert(err.message||'オンライン参加に失敗しました。');
@@ -4960,7 +4969,10 @@
           finally{
             busy=false;
             const phase=window.MBOT_BJ_ONLINE_STATE?.state?.phase;
-            if(deal && !['betting','playing','dealer'].includes(phase)) deal.disabled=false;
+            if(deal && !['betting','playing','dealer'].includes(phase)) {
+              deal.disabled=false;
+              deal.textContent='DEAL NOW';
+            }
           }
         },true);
         function bind(id,action){

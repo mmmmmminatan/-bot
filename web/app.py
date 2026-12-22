@@ -776,18 +776,10 @@ def mbot_win_overlay_asset():
 
 
 @app.get("/blackjack/3d")
-def blackjack_3d_page():
-    response = send_from_directory(BASE_DIR, "blackjack_3d_table.html")
-    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
-    response.headers["Pragma"] = "no-cache"
-    return response
-
-
 @app.get("/blackjack")
 @app.get("/blackjack.html")
-def blackjack_page():
-    return send_from_directory(BASE_DIR, "blackjack.html")
-
+@app.get("/blackjack/online")
+@app.get("/blackjack-online")
 @app.get("/blackjack/online-3d")
 @app.get("/blackjack/3d/online")
 def blackjack_3d_online_page():
@@ -795,18 +787,6 @@ def blackjack_3d_online_page():
     response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
     response.headers["Pragma"] = "no-cache"
     return response
-
-
-@app.get("/blackjack/online")
-@app.get("/blackjack-online")
-def blackjack_online_page():
-    response = send_from_directory(BASE_DIR, "blackjack_online.html")
-    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
-    response.headers["Pragma"] = "no-cache"
-    return response
-
-
-
 
 
 # ==================================================

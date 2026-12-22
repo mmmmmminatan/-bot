@@ -2537,8 +2537,22 @@ def api_blackjack_table_join():
             with connection.cursor() as cursor:
                 cursor.execute("""CREATE TABLE IF NOT EXISTS web_blackjack_table_presence (
                     table_id SMALLINT NOT NULL,user_id TEXT NOT NULL,username TEXT NOT NULL DEFAULT 'Player',
-                    last_seen TIMESTAMPTZ NOT NULL DEFAULT NOW(),PRIMARY KEY(table_id,user_id))""")
+                    seat_index SMALLINT, last_seen TIMESTAMPTZ NOT NULL DEFAULT NOW(),PRIMARY KEY(table_id,user_id))""")
+                cursor.execute("ALTER TABLE web_blackjack_table_presence ADD COLUMN IF NOT EXISTS seat_index SMALLINT")
                 cursor.execute("DELETE FROM web_blackjack_table_presence WHERE last_seen < NOW() - INTERVAL '45 seconds'")
+                # Backfill seats for rows created by the old presence implementation.
+                cursor.execute("""
+                    WITH ranked AS (
+                        SELECT table_id, user_id,
+                               ROW_NUMBER() OVER (PARTITION BY table_id ORDER BY user_id) - 1 AS seat
+                        FROM web_blackjack_table_presence WHERE seat_index IS NULL
+                    )
+                    UPDATE web_blackjack_table_presence p
+                    SET seat_index = ranked.seat
+                    FROM ranked
+                    WHERE p.table_id=ranked.table_id AND p.user_id=ranked.user_id
+                """)
+                cursor.execute("CREATE UNIQUE INDEX IF NOT EXISTS web_blackjack_presence_seat_uq ON web_blackjack_table_presence(table_id,seat_index) WHERE seat_index IS NOT NULL")
                 # Serialize joins per table so two users cannot both take the last seat.
                 cursor.execute("SELECT pg_advisory_xact_lock(hashtext(%s))",("blackjack-table:"+str(table_id),))
                 cursor.execute("SELECT pg_advisory_xact_lock(hashtext(%s))",(uid,))
@@ -2554,9 +2568,30 @@ def api_blackjack_table_join():
                 if not exists and seats>=7:
                     connection.rollback()
                     return jsonify({"ok":False,"error":"table_full","message":"この卓は満席です。"}),409
-                cursor.execute("""INSERT INTO web_blackjack_table_presence(table_id,user_id,username,last_seen)
-                    VALUES(%s,%s,%s,NOW()) ON CONFLICT(table_id,user_id)
-                    DO UPDATE SET username=EXCLUDED.username,last_seen=NOW()""",(table_id,uid,username))
+                if not exists:
+                    cursor.execute("""
+                        SELECT seat FROM generate_series(0,6) AS seat
+                        WHERE NOT EXISTS (
+                            SELECT 1 FROM web_blackjack_table_presence
+                            WHERE table_id=%s AND seat_index=seat
+                        )
+                        ORDER BY seat LIMIT 1
+                    """, (table_id,))
+                    seat_row = cursor.fetchone()
+                    if not seat_row:
+                        connection.rollback()
+                        return jsonify({"ok":False,"error":"table_full","message":"この卓は満席です。"}),409
+                    assigned_seat = int(seat_row[0])
+                    cursor.execute("""
+                        INSERT INTO web_blackjack_table_presence(table_id,user_id,username,seat_index,last_seen)
+                        VALUES(%s,%s,%s,%s,NOW())
+                    """, (table_id,uid,username,assigned_seat))
+                else:
+                    cursor.execute("""
+                        UPDATE web_blackjack_table_presence
+                        SET username=%s,last_seen=NOW()
+                        WHERE table_id=%s AND user_id=%s
+                    """, (username,table_id,uid))
                 cursor.execute("SELECT COUNT(*) FROM web_blackjack_table_presence WHERE table_id=%s",(table_id,))
                 seats=int(cursor.fetchone()[0] or 0)
                 cursor.execute("SELECT COUNT(DISTINCT table_id) FROM web_blackjack_table_presence WHERE user_id=%s",(uid,))
@@ -2608,13 +2643,25 @@ def api_blackjack_table_state():
                 cursor.execute("""CREATE TABLE IF NOT EXISTS web_blackjack_table_presence (
                     table_id SMALLINT NOT NULL, user_id TEXT NOT NULL,
                     username TEXT NOT NULL DEFAULT 'Player',
+                    seat_index SMALLINT,
                     last_seen TIMESTAMPTZ NOT NULL DEFAULT NOW(),
                     PRIMARY KEY(table_id,user_id))""")
                 cursor.execute("DELETE FROM web_blackjack_table_presence WHERE last_seen < NOW() - INTERVAL '45 seconds'")
-                cursor.execute("""SELECT user_id, username,
-                    ROW_NUMBER() OVER (ORDER BY user_id) - 1 AS seat_index
+                cursor.execute("ALTER TABLE web_blackjack_table_presence ADD COLUMN IF NOT EXISTS seat_index SMALLINT")
+                cursor.execute("""
+                    WITH ranked AS (
+                        SELECT table_id, user_id,
+                               ROW_NUMBER() OVER (PARTITION BY table_id ORDER BY user_id) - 1 AS seat
+                        FROM web_blackjack_table_presence WHERE seat_index IS NULL
+                    )
+                    UPDATE web_blackjack_table_presence p
+                    SET seat_index = ranked.seat
+                    FROM ranked
+                    WHERE p.table_id=ranked.table_id AND p.user_id=ranked.user_id
+                """)
+                cursor.execute("""SELECT user_id, username, seat_index
                     FROM web_blackjack_table_presence
-                    WHERE table_id=%s ORDER BY user_id""", (table_id,))
+                    WHERE table_id=%s ORDER BY seat_index""", (table_id,))
                 rows = cursor.fetchall()
             connection.commit()
         players = [

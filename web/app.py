@@ -2514,7 +2514,7 @@ def api_blackjack_tables():
                 cursor.execute("SELECT COUNT(DISTINCT table_id) FROM web_blackjack_table_presence WHERE user_id=%s",(str(user["id"]),))
                 mine=int(cursor.fetchone()[0] or 0)
             connection.commit()
-        return jsonify({"ok":True,"my_table_count":mine,"tables":[{"table_id":i,"count":counts.get(i,0)} for i in range(1,8)]})
+        return jsonify({"ok":True,"my_table_count":mine,"tables":[{"table_id":i,"count":counts.get(i,0)} for i in (1,)]})
     except Exception:
         app.logger.exception("Blackjack table list failed")
         return jsonify({"ok":False,"error":"table_list_failed"}),503
@@ -2528,7 +2528,7 @@ def api_blackjack_table_join():
     data=request.get_json(silent=True) or {}
     try: table_id=int(data.get("table_id",0))
     except (TypeError,ValueError): table_id=0
-    if not 1<=table_id<=7:return jsonify({"ok":False,"error":"invalid_table"}),400
+    if table_id != 1:return jsonify({"ok":False,"error":"invalid_table"}),400
     uid=str(user["id"]); username=str(user.get("username") or user.get("global_name") or "Player")[:64]
     try:
         with db_connection(DATABASE_URL,connect_timeout=8) as connection:
@@ -2632,7 +2632,7 @@ def api_blackjack_table_state():
         table_id = int(request.args.get("table_id", 0))
     except (TypeError, ValueError):
         table_id = 0
-    if not 1 <= table_id <= 7:
+    if table_id != 1:
         return jsonify({"ok": False, "error": "invalid_table"}), 400
     try:
         uid = str(user["id"])
@@ -3818,7 +3818,7 @@ def api_blackjack_shared_action():
         bet = int(data.get("bet", 0))
     except (TypeError, ValueError):
         return jsonify({"ok": False, "error": "invalid_request"}), 400
-    if not 1 <= table_id <= 7 or action not in ("start", "deal", "hit", "stand", "double"):
+    if table_id != 1 or action not in ("start", "deal", "hit", "stand", "double"):
         return jsonify({"ok": False, "error": "invalid_request"}), 400
 
     uid = str(user["id"])

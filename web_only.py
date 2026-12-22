@@ -710,7 +710,7 @@ def api_blackjack_table_state():
                 # Serialize roster reads with joins, but preserve each player's assigned seat.
                 # Heartbeat timing must never move a player to a different chair.
                 cursor.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", ("blackjack-single-table",))
-                cursor.execute("DELETE FROM web_blackjack_table_presence WHERE last_seen < NOW() - INTERVAL '45 seconds'")
+                cursor.execute("DELETE FROM web_blackjack_table_presence WHERE last_activity_at < NOW() - INTERVAL '3 minutes'")
                 cursor.execute("""
                     CREATE UNIQUE INDEX IF NOT EXISTS web_blackjack_presence_seat_uq
                     ON web_blackjack_table_presence(table_id,seat_index)

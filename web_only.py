@@ -981,7 +981,9 @@ def api_blackjack_shared_action():
                         players = [new_player]
                         state = {"phase": "betting", "players": players, "waiting_players": [],
                                  "dealer_cards": [], "shoe": _bj_new_shoe(), "current_index": 0,
-                                 "round_id": secrets.token_urlsafe(12)}
+                                 "round_id": secrets.token_urlsafe(12),
+                                 # Keep the shared entry window open for other accounts.
+                                 "entry_deadline_ms": int(__import__("time").time() * 1000) + 10000}
                         secrets.SystemRandom().shuffle(state["shoe"])
                     state["players"] = players
                     state["waiting_players"] = waiting if phase != "waiting" and phase != "finished" else state.get("waiting_players", [])

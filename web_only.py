@@ -645,7 +645,7 @@ def api_blackjack_table_join():
                         SET username=%s, last_seen=NOW()
                         WHERE table_id=1 AND user_id=%s
                     """, (username, uid))
-                cursor.execute("CREATE UNIQUE INDEX web_blackjack_presence_seat_uq ON web_blackjack_table_presence(table_id,seat_index) WHERE seat_index IS NOT NULL")
+                cursor.execute("CREATE UNIQUE INDEX IF NOT EXISTS web_blackjack_presence_seat_uq ON web_blackjack_table_presence(table_id,seat_index) WHERE seat_index IS NOT NULL")
                 cursor.execute("SELECT COUNT(*) FROM web_blackjack_table_presence WHERE table_id=1")
                 count = int(cursor.fetchone()[0] or 0)
                 cursor.execute("SELECT seat_index FROM web_blackjack_table_presence WHERE table_id=1 AND user_id=%s", (uid,))

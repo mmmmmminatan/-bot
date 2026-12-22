@@ -3805,7 +3805,10 @@ def api_blackjack_shared_state():
                 state = row[0] if row else {}
         if isinstance(state, str):
             state = json.loads(state)
-        return jsonify({"ok": True, "table_id": table_id, "state": state or {},
+        public_state = dict(state or {})
+        # Never expose the remaining shoe to clients; the server owns card order.
+        public_state.pop("shoe", None)
+        return jsonify({"ok": True, "table_id": table_id, "state": public_state,
                         "viewer_id": str(user["id"])})
     except Exception:
         app.logger.exception("Blackjack shared state read failed")
@@ -3922,6 +3925,21 @@ def api_blackjack_shared_action():
                         state["current_index"] += 1
                     if state["current_index"] >= len(players):
                         state["phase"] = "dealer"
+                        while _bj_card_value(state["dealer_cards"]) < 17:
+                            state["dealer_cards"].append(_bj_draw(state))
+                        dealer_total = _bj_card_value(state["dealer_cards"])
+                        for p in players:
+                            total = _bj_card_value(p["cards"])
+                            if p["status"] == "bust" or (dealer_total <= 21 and dealer_total > total):
+                                payout, p["status"] = 0, "loss"
+                            elif total > dealer_total or dealer_total > 21:
+                                payout, p["status"] = int(p["bet"]) * 2, "win"
+                            else:
+                                payout, p["status"] = int(p["bet"]), "push"
+                            p["payout"] = payout
+                            cursor.execute("UPDATE web_owo_balances SET balance=balance+%s,updated_at=NOW() WHERE user_id=%s", (payout, p["user_id"]))
+                        state["phase"] = "finished"
+                        state["current_index"] = -1
 
                 elif action in ("hit", "stand", "double"):
                     if phase != "playing" or not player or player.get("status") != "playing":

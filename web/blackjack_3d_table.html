@@ -3694,7 +3694,8 @@
         const localY = 0.036 + slotIndex * 0.008;
 
         const localVec = new THREE.Vector3(localX, localY, localZ);
-        localVec.applyAxisAngle(new THREE.Vector3(0, 1, 0), cardYaw);
+        // Rotate the inward card offset with the seat's radial direction, not the card's display yaw.
+        localVec.applyAxisAngle(new THREE.Vector3(0, 1, 0), seatTf.normalAngle);
 
         const extraTarget = new THREE.Vector3(
           seatTf.wx + localVec.x,
@@ -4612,6 +4613,28 @@
         let drawn = { players: {}, dealer: 0 };
         let collectedRoundId = null;
         let visualDealInProgress = false;
+        let pendingFinishedRoundId = null;
+        let finishCollectTimer = null;
+
+        function scheduleFinishedCollection(roundId) {
+          pendingFinishedRoundId = roundId;
+          if (finishCollectTimer !== null) return;
+          const attempt = () => {
+            finishCollectTimer = null;
+            if (pendingFinishedRoundId !== roundId) return;
+            if (visualDealInProgress) {
+              finishCollectTimer = window.setTimeout(attempt, 180);
+              return;
+            }
+            pendingFinishedRoundId = null;
+            collectedRoundId = roundId;
+            collectCardsToDiscardTower(() => {
+              postAction('open_entry').catch(error => console.warn('Blackjack entry window:', error));
+            });
+          };
+          // Keep the completed hand visible briefly for the result before collecting.
+          finishCollectTimer = window.setTimeout(attempt, 1000);
+        }
         const suitSymbols = { S: '♠', H: '♥', D: '♦', C: '♣' };
         async function postAction(action, bet = 0) {
           const result = await blackjackPost('/api/blackjack/shared/action', { action, table_id: 1, bet });
@@ -4731,12 +4754,14 @@
             if (myTurn && !wasMyTurn) startPlayerTurn();
             else if (!myTurn) stopTurnTimer();
             if (state.phase === 'betting' && me && sharedDealTimer === null) {
+              const deadline = Number(state.entry_deadline_ms || 0);
+              const delay = Math.max(0, deadline ? deadline - Date.now() + 80 : 80);
               sharedDealTimer = window.setTimeout(async () => {
                 sharedDealTimer = null;
                 try { await postAction('deal'); } catch (error) {
                   if (!String(error.message || '').includes('cannot_deal')) console.warn('Shared blackjack deal:', error);
                 }
-              }, state.entry_window_closed ? 900 : 9000);
+              }, delay);
             } else if (state.phase !== 'betting' && sharedDealTimer !== null) {
               window.clearTimeout(sharedDealTimer); sharedDealTimer = null;
             }
@@ -4751,12 +4776,7 @@
               bets.main=0; betStacks.main.length=0; updateBetUI();
               isPlayerTurn=false; document.body.classList.remove('is-player-turn'); setRoundActive(false);
               const finishedId = String(state.round_id || 'finished');
-              if (collectedRoundId !== finishedId) {
-                collectedRoundId = finishedId;
-                collectCardsToDiscardTower(() => {
-                  postAction('open_entry').catch(error => console.warn('Blackjack entry window:', error));
-                });
-              }
+              if (collectedRoundId !== finishedId) scheduleFinishedCollection(finishedId);
             } else if (state.phase === 'entry') {
               if (youWinBannerEl) {
                 youWinBannerEl.classList.remove('is-visible', 'is-hiding');

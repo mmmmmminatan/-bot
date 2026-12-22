@@ -816,7 +816,7 @@ def api_blackjack_shared_action():
         bet = int(data.get("bet", 0))
     except (TypeError, ValueError):
         return jsonify({"ok": False, "error": "invalid_request"}), 400
-    if table_id != 1 or action not in ("start", "deal", "hit", "stand", "double"):
+    if table_id != 1 or action not in ("start", "open_entry", "deal", "hit", "stand", "double"):
         return jsonify({"ok": False, "error": "invalid_request"}), 400
 
     uid = str(user["id"])

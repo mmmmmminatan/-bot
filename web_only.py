@@ -879,6 +879,18 @@ def api_blackjack_shared_action():
                     if player or queued:
                         connection.rollback()
                         return jsonify({"ok": False, "error": "already_joined"}), 409
+                    # Do not debit score unless this account already owns a unique seat.
+                    cursor.execute("""CREATE TABLE IF NOT EXISTS web_blackjack_table_presence (
+                        table_id SMALLINT NOT NULL, user_id TEXT NOT NULL,
+                        username TEXT NOT NULL DEFAULT 'Player', seat_index SMALLINT,
+                        last_seen TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                        PRIMARY KEY(table_id,user_id))""")
+                    cursor.execute("SELECT seat_index FROM web_blackjack_table_presence WHERE table_id=1 AND user_id=%s FOR UPDATE", (uid,))
+                    presence = cursor.fetchone()
+                    if not presence or presence[0] is None:
+                        connection.rollback()
+                        return jsonify({"ok": False, "error": "seat_not_registered",
+                                        "message": "座席登録が完了していません。卓への接続後にもう一度押してください。"}), 409
                     if phase in ("playing", "dealer"):
                         if len(waiting) + len(players) >= 7:
                             connection.rollback()

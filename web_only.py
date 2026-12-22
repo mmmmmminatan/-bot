@@ -614,19 +614,8 @@ def api_blackjack_table_join():
                 # This game has only one table: remove any legacy registrations on tables 2-7.
                 cursor.execute("DELETE FROM web_blackjack_table_presence WHERE user_id=%s AND table_id<>1", (uid,))
                 cursor.execute("DELETE FROM web_blackjack_table_presence WHERE last_seen < NOW() - INTERVAL '45 seconds'")
-                # Rebuild the seat map so stale/legacy seat assignments cannot block the current player.
-                cursor.execute("DROP INDEX IF EXISTS web_blackjack_presence_seat_uq")
-                cursor.execute("""
-                    WITH ranked AS (
-                        SELECT user_id, ROW_NUMBER() OVER (ORDER BY last_seen DESC, user_id) - 1 AS seat
-                        FROM web_blackjack_table_presence
-                        WHERE table_id=1
-                    )
-                    UPDATE web_blackjack_table_presence p
-                    SET seat_index=ranked.seat
-                    FROM ranked
-                    WHERE p.table_id=1 AND p.user_id=ranked.user_id
-                """)
+                # Keep existing seat assignments stable. Only new users receive the
+                # lowest currently free seat; never reorder players by heartbeat time.
                 cursor.execute("SELECT seat_index FROM web_blackjack_table_presence WHERE table_id=1 AND user_id=%s", (uid,))
                 existing = cursor.fetchone()
                 if existing is None:
@@ -712,29 +701,10 @@ def api_blackjack_table_state():
                     last_seen TIMESTAMPTZ NOT NULL DEFAULT NOW(),
                     PRIMARY KEY(table_id,user_id))""")
                 cursor.execute("ALTER TABLE web_blackjack_table_presence ADD COLUMN IF NOT EXISTS seat_index SMALLINT")
-                # Serialize seat-map repair with joins. This prevents two users from ever
-                # being assigned the same visual seat, including legacy/corrupt rows.
+                # Serialize roster reads with joins, but preserve each player's assigned seat.
+                # Heartbeat timing must never move a player to a different chair.
                 cursor.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", ("blackjack-single-table",))
                 cursor.execute("DELETE FROM web_blackjack_table_presence WHERE last_seen < NOW() - INTERVAL '45 seconds'")
-                # Move every seat to a unique temporary negative index first, then
-                # compact back to 0..N-1. This is safe even with the unique seat index.
-                cursor.execute("""
-                    WITH ranked AS (
-                        SELECT user_id,
-                               ROW_NUMBER() OVER (ORDER BY last_seen DESC, user_id) AS rn
-                        FROM web_blackjack_table_presence
-                        WHERE table_id=1
-                    )
-                    UPDATE web_blackjack_table_presence p
-                    SET seat_index = -ranked.rn
-                    FROM ranked
-                    WHERE p.table_id=1 AND p.user_id=ranked.user_id
-                """)
-                cursor.execute("""
-                    UPDATE web_blackjack_table_presence
-                    SET seat_index = -seat_index - 1
-                    WHERE table_id=1
-                """)
                 cursor.execute("""
                     CREATE UNIQUE INDEX IF NOT EXISTS web_blackjack_presence_seat_uq
                     ON web_blackjack_table_presence(table_id,seat_index)

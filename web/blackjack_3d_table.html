@@ -4611,6 +4611,7 @@
         let lastRoundId = null, lastSignature = '', busy = false, sharedDealTimer = null;
         let drawn = { players: {}, dealer: 0 };
         let collectedRoundId = null;
+        let visualDealInProgress = false;
         const suitSymbols = { S: '♠', H: '♥', D: '♦', C: '♣' };
         async function postAction(action, bet = 0) {
           const result = await blackjackPost('/api/blackjack/shared/action', { action, table_id: 1, bet });
@@ -4692,14 +4693,21 @@
               }
               // Serialize the animation so cards are dealt one by one around the table.
               if (visualQueue.length) {
+                visualDealInProgress = true;
                 const runNextVisualCard = () => {
                   const item = visualQueue.shift();
-                  if (!item) return;
+                  if (!item) {
+                    visualDealInProgress = false;
+                    refreshShared(true);
+                    return;
+                  }
                   const created = item.kind === 'dealer'
                     ? dealOneCard('banker', item.faceUp, item.card.rank, suitSymbols[item.card.suit] || '♠')
                     : dealOneCardToSeat(item.seat, true, item.card.rank, suitSymbols[item.card.suit] || '♠');
                   if (created === false) {
                     console.error('Blackjack visual card creation failed:', item);
+                    visualDealInProgress = false;
+                    refreshShared(true);
                     return;
                   }
                   waitForCardAnimations(() => window.setTimeout(runNextVisualCard, 180));
@@ -4714,7 +4722,7 @@
             const myIndex=players.findIndex(p=>String(p.user_id)===String(payload.viewer_id));
             turnSeatOrder = players.map(p => seatMap.has(String(p.user_id)) ? seatExpandOrder[seatMap.get(String(p.user_id))] : -1).filter(seat => seat >= 0);
             turnSeatCursor = Math.max(0, myIndex);
-            const myTurn=state.phase==='playing' && myIndex>=0 && Number(state.current_index)===myIndex && players[myIndex]?.status==='playing';
+            const myTurn=!visualDealInProgress && state.phase==='playing' && myIndex>=0 && Number(state.current_index)===myIndex && players[myIndex]?.status==='playing';
             const wasMyTurn=isPlayerTurn;
             isPlayerTurn=!!myTurn;
             document.body.classList.toggle('is-player-turn',!!myTurn);

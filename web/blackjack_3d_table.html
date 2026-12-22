@@ -3605,6 +3605,11 @@
       }
 
       function getRightToLeftActiveSeats() {
+        // Online mode: only seats that actually entered the round get action-panel tabs.
+        // Mere table presence must never create a phantom playable seat.
+        if (onlineOccupiedSeatIndices instanceof Set) {
+          return Array.from(onlineOccupiedSeatIndices).sort((a, b) => b - a);
+        }
         return seatExpandOrder
           .slice(0, playableSeatCount)
           .slice()
@@ -5185,7 +5190,9 @@
       function syncTableBetChips() {
         try {
           updateTableBetLabel();
-          const activeSet = new Set(seatExpandOrder.slice(0, playableSeatCount));
+          const activeSet = onlineOccupiedSeatIndices instanceof Set
+            ? new Set(onlineOccupiedSeatIndices)
+            : new Set(seatExpandOrder.slice(0, playableSeatCount));
 
           function rebuildSeatChips(targetGroup) {
             if (!targetGroup) return;

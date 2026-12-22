@@ -3710,6 +3710,12 @@ def api_blackjack_start():
         return jsonify({"ok": False, "error": "invalid_bet"}), 400
     if bet < 1 or bet > 100000000:
         return jsonify({"ok": False, "error": "invalid_bet", "message": "BETは1〜100,000,000で指定してください。"}), 400
+    try:
+        table_id = int(data.get("table_id", 1))
+    except (TypeError, ValueError):
+        table_id = 0
+    if not 1 <= table_id <= 7:
+        return jsonify({"ok": False, "error": "invalid_table"}), 400
     user_id = str(user["id"])
     round_id = secrets.token_urlsafe(24)
     try:
@@ -3719,12 +3725,14 @@ def api_blackjack_start():
                     CREATE TABLE IF NOT EXISTS web_blackjack_rounds (
                         round_id TEXT PRIMARY KEY,
                         user_id TEXT NOT NULL,
+                        table_id SMALLINT NOT NULL DEFAULT 1,
                         bet BIGINT NOT NULL,
                         status TEXT NOT NULL DEFAULT 'active',
                         created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
                         settled_at TIMESTAMPTZ
                     )
                 """)
+                cursor.execute("ALTER TABLE web_blackjack_rounds ADD COLUMN IF NOT EXISTS table_id SMALLINT NOT NULL DEFAULT 1")
                 cursor.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (user_id,))
                 cursor.execute(
                     "INSERT INTO web_owo_balances(user_id,balance) VALUES(%s,0) ON CONFLICT(user_id) DO NOTHING",
@@ -3738,11 +3746,11 @@ def api_blackjack_start():
                     "UPDATE web_owo_balances SET balance=balance-%s,updated_at=NOW() WHERE user_id=%s",
                     (bet, user_id))
                 cursor.execute(
-                    "INSERT INTO web_blackjack_rounds(round_id,user_id,bet) VALUES(%s,%s,%s)",
-                    (round_id, user_id, bet))
+                    "INSERT INTO web_blackjack_rounds(round_id,user_id,table_id,bet) VALUES(%s,%s,%s,%s)",
+                    (round_id, user_id, table_id, bet))
                 new_balance = balance - bet
             connection.commit()
-        return jsonify({"ok": True, "round_id": round_id, "bet": bet,
+        return jsonify({"ok": True, "round_id": round_id, "table_id": table_id, "bet": bet,
                         "balance": new_balance, "currency": "OWO"})
     except Exception:
         app.logger.exception("Blackjack start failed")

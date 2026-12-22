@@ -6,14 +6,8 @@ a.card[href*="beginner-1"],a.card[href*="beginner-3"],a.card[href*="standard-2"]
 <link rel="stylesheet" href="/global-desktop.css?v=4">
 <script defer src="/global-desktop.js?v=3"></script>
 </head><body><div class="shell"><header><div class="brand">MBOT WEB</div><a class="back" href="/">← ホーム</a></header><section class="hero"><div class="eyebrow">BLACKJACK LOUNGE</div><h1>♠ BLACKJACK TABLES</h1><div class="sub">3D BLACKJACKを選択してください。</div></section>
-<section class="category"><div class="category-head"><h2>7 ONLINE TABLES</h2><span>MAX 7 PLAYERS / TABLE · MAX 3 TABLES / PLAYER</span></div><div class="row" id="blackjack-table-list">
-<a class="card new3d" href="/blackjack/3d?table=1"><span class="tag">MBOT ROYAL · TABLE 01</span><span class="name">3D BLACKJACK 1</span><span class="limits">BET 5 – 1,000</span><span class="player-count"><span class="count-dot"></span><span data-table-count="1">人数を確認中…</span></span><span class="enter">ENTER TABLE →</span></a>
-<a class="card new3d" href="/blackjack/3d?table=2"><span class="tag">MBOT ROYAL · TABLE 02</span><span class="name">3D BLACKJACK 2</span><span class="limits">BET 5 – 1,000</span><span class="player-count"><span class="count-dot"></span><span data-table-count="2">人数を確認中…</span></span><span class="enter">ENTER TABLE →</span></a>
-<a class="card new3d" href="/blackjack/3d?table=3"><span class="tag">MBOT ROYAL · TABLE 03</span><span class="name">3D BLACKJACK 3</span><span class="limits">BET 5 – 1,000</span><span class="player-count"><span class="count-dot"></span><span data-table-count="3">人数を確認中…</span></span><span class="enter">ENTER TABLE →</span></a>
-<a class="card new3d" href="/blackjack/3d?table=4"><span class="tag">MBOT ROYAL · TABLE 04</span><span class="name">3D BLACKJACK 4</span><span class="limits">BET 5 – 1,000</span><span class="player-count"><span class="count-dot"></span><span data-table-count="4">人数を確認中…</span></span><span class="enter">ENTER TABLE →</span></a>
-<a class="card new3d" href="/blackjack/3d?table=5"><span class="tag">MBOT ROYAL · TABLE 05</span><span class="name">3D BLACKJACK 5</span><span class="limits">BET 5 – 1,000</span><span class="player-count"><span class="count-dot"></span><span data-table-count="5">人数を確認中…</span></span><span class="enter">ENTER TABLE →</span></a>
-<a class="card new3d" href="/blackjack/3d?table=6"><span class="tag">MBOT ROYAL · TABLE 06</span><span class="name">3D BLACKJACK 6</span><span class="limits">BET 5 – 1,000</span><span class="player-count"><span class="count-dot"></span><span data-table-count="6">人数を確認中…</span></span><span class="enter">ENTER TABLE →</span></a>
-<a class="card new3d" href="/blackjack/3d?table=7"><span class="tag">MBOT ROYAL · TABLE 07</span><span class="name">3D BLACKJACK 7</span><span class="limits">BET 5 – 1,000</span><span class="player-count"><span class="count-dot"></span><span data-table-count="7">人数を確認中…</span></span><span class="enter">ENTER TABLE →</span></a>
+<section class="category"><div class="category-head"><h2>1 ONLINE TABLE</h2><span>MAX 7 PLAYERS</span></div><div class="row" id="blackjack-table-list">
+<a class="card new3d" href="/blackjack/3d?table=1"><span class="tag">MBOT ROYAL · TABLE 01</span><span class="name">3D BLACKJACK</span><span class="limits">BET 5 – 1,000</span><span class="player-count"><span class="count-dot"></span><span data-table-count="1">人数を確認中…</span></span><span class="enter">ENTER TABLE →</span></a>
 </div></section>
 <div class="note">すべてゲーム内スコアを使用します。現金・เงินจริงは扱いません。</div></div>
 <style>
@@ -24,6 +18,6 @@ a.card[href*="beginner-1"],a.card[href*="beginner-3"],a.card[href*="standard-2"]
 </style>
 <script>
 (()=>{
- // 2D table selection and its polling were removed; the 3D table remains available.
+ // Single 3D online table only.
 })();
 </script></div><script>(async()=>{const refresh=async()=>{try{const r=await fetch('/api/blackjack/tables',{credentials:'same-origin',cache:'no-store'});const d=await r.json();if(!r.ok||!d.ok)return;d.tables.forEach(t=>{const el=document.querySelector('[data-table-count="'+t.table_id+'"]');if(el){el.textContent=t.count+'/7 人が参加中';const p=el.closest('.player-count');p.classList.toggle('busy',t.count>0);p.classList.toggle('full',t.count>=7);}});}catch(_){}};await refresh();setInterval(refresh,4000);})();</script></body></html>

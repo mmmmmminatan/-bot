@@ -3548,7 +3548,7 @@
           .sort((a, b) => b - a);
       }
 
-      function dealOneCard(targetRole = 'player', faceUp = true, forcedRank = null) {
+      function dealOneCard(targetRole = 'player', faceUp = true, forcedRank = null, forcedSuit = null) {
         if (remainingCards <= 0) {
           showShoeToast();
           return false;
@@ -3557,7 +3557,7 @@
         remainingCards -= 1;
         updateShoeVisuals();
 
-        const suitObj = suits[Math.floor(Math.random() * suits.length)];
+        const suitObj = forcedSuit ? (suits.find((item) => item.symbol === forcedSuit) || suits[0]) : suits[Math.floor(Math.random() * suits.length)];
         const rank = forcedRank || ranks[Math.floor(Math.random() * ranks.length)];
         const cardGroup = createCardMesh(rank, suitObj, faceUp);
 
@@ -3660,9 +3660,9 @@
         return true;
       }
 
-      function dealOneCardToSeat(seatIdx, faceUp = true, forcedRank = null) {
+      function dealOneCardToSeat(seatIdx, faceUp = true, forcedRank = null, forcedSuit = null) {
         if (seatIdx === activeSeatIndex) {
-          return dealOneCard('player', faceUp, forcedRank);
+          return dealOneCard('player', faceUp, forcedRank, forcedSuit);
         }
         if (remainingCards <= 0) {
           showShoeToast();
@@ -4433,7 +4433,7 @@
         return data;
       }
       // Register this browser in the selected shared table and keep its presence alive.
-      const onlineTableId = Math.max(1, Math.min(7, Number(new URLSearchParams(location.search).get('table') || 1)));
+      const onlineTableId = 1;
       let onlineTableJoined = false;
       let onlineHeartbeatTimer = null;
       let onlineRosterTimer = null;
@@ -4577,6 +4577,109 @@
           }
         });
       }
+      // Server-authoritative multiplayer controller for the single 3D blackjack table.
+      (() => {
+        const sharedStateUrl = '/api/blackjack/shared/state?table_id=1';
+        let lastRoundId = null, lastSignature = '', busy = false;
+        let drawn = { players: {}, dealer: 0 };
+        const suitSymbols = { S: '♠', H: '♥', D: '♦', C: '♣' };
+        async function postAction(action, bet = 0) {
+          const result = await blackjackPost('/api/blackjack/shared/action', { action, table_id: 1, bet });
+          await refreshShared(true);
+          return result;
+        }
+        function resetSharedBoard(roundId) {
+          clearDealQueueTimers(); clearRoundEndTimer(); stopTurnTimer();
+          isPlayerTurn = false;
+          document.body.classList.remove('is-player-turn');
+          refillShoe();
+          setRoundActive(false);
+          lastRoundId = roundId;
+          drawn = { players: {}, dealer: 0 };
+        }
+        async function refreshShared(force = false) {
+          try {
+            const response = await fetch(sharedStateUrl, { credentials: 'same-origin', cache: 'no-store' });
+            const payload = await response.json();
+            if (!response.ok || !payload.ok) throw new Error(payload.message || payload.error || '共有卓を取得できません。');
+            const state = payload.state || {};
+            const signature = JSON.stringify(state);
+            if (!force && signature === lastSignature) return;
+            lastSignature = signature;
+            if ((state.round_id || null) !== lastRoundId) resetSharedBoard(state.round_id || null);
+            const roster = (window.MBOT_BJ_ONLINE_STATE?.players || []).slice().sort((a,b)=>Number(a.seat_index)-Number(b.seat_index));
+            const seatMap = new Map(roster.map(p=>[String(p.user_id),Number(p.seat_index)]));
+            const players = Array.isArray(state.players) ? state.players : [];
+            playableSeatCount = Math.max(1, Math.min(7, roster.length || 1));
+            const me = players.find(p=>String(p.user_id)===String(payload.viewer_id));
+            if (me && seatMap.has(String(me.user_id))) {
+              activeSeatIndex = seatExpandOrder[seatMap.get(String(me.user_id))];
+              bets.main = Number(me.bet || 0);
+            }
+            players.forEach(p=>{
+              if (!seatMap.has(String(p.user_id))) return;
+              const seat = seatExpandOrder[seatMap.get(String(p.user_id))];
+              const cards = Array.isArray(p.cards) ? p.cards : [];
+              let from = drawn.players[p.user_id] || 0;
+              if (cards.length < from) from = 0;
+              for (let i=from;i<cards.length;i++) {
+                const c=cards[i]; dealOneCardToSeat(seat,true,c.rank,suitSymbols[c.suit]||'♠');
+              }
+              drawn.players[p.user_id]=cards.length;
+            });
+            const dealer = Array.isArray(state.dealer_cards) ? state.dealer_cards : [];
+            for(let i=drawn.dealer;i<dealer.length;i++){
+              const c=dealer[i]; dealOneCard('banker',true,c.rank,suitSymbols[c.suit]||'♠');
+            }
+            drawn.dealer=dealer.length;
+            updateScreenHandBadge(); updateDealerHud(); updateBetUI();
+            const myIndex=players.findIndex(p=>String(p.user_id)===String(payload.viewer_id));
+            const myTurn=state.phase==='playing' && myIndex>=0 && Number(state.current_index)===myIndex && players[myIndex]?.status==='playing';
+            const wasMyTurn=isPlayerTurn;
+            isPlayerTurn=!!myTurn;
+            document.body.classList.toggle('is-player-turn',!!myTurn);
+            setRoundActive(['betting','playing','dealer'].includes(state.phase));
+            updateActionPanelUI();
+            if (myTurn && !wasMyTurn) startPlayerTurn();
+            else if (!myTurn) stopTurnTimer();
+            if(state.phase==='finished'){
+              if(me?.status==='win') showYouWinBanner(Number(me.payout||0));
+              bets.main=0; betStacks.main.length=0; updateBetUI();
+              isPlayerTurn=false; document.body.classList.remove('is-player-turn'); setRoundActive(false);
+            }
+          } catch(error){ console.warn('Shared blackjack refresh failed:',error); }
+        }
+        const deal=document.getElementById('deal-now-btn');
+        if(deal) deal.addEventListener('click',async e=>{
+          e.preventDefault();e.stopImmediatePropagation();
+          if(busy)return;busy=true;deal.disabled=true;
+          try{
+            // Join the active betting round first. If already joined, proceed to deal.
+            try { await postAction('start',Number(bets.main||0)); }
+            catch(err){ if(!String(err.message||'').includes('already_joined')) throw err; }
+            await postAction('deal');
+          }catch(err){window.alert(err.message||'オンライン配札に失敗しました。');}
+          finally{busy=false;deal.disabled=false;}
+        },true);
+        function bind(id,action){
+          const el=document.getElementById(id);if(!el)return;
+          el.addEventListener('click',async e=>{
+            e.preventDefault();e.stopImmediatePropagation();if(busy||!isPlayerTurn)return;
+            busy=true;el.disabled=true;
+            try{await postAction(action);}
+            catch(err){window.alert(err.message||'操作に失敗しました。');}
+            finally{busy=false;el.disabled=false;}
+          },true);
+        }
+        bind('bj-btn-hit','hit');bind('bj-btn-stand','stand');bind('bj-btn-double','double');
+        const split=document.getElementById('bj-btn-split');if(split)split.disabled=true;
+        const draw=document.getElementById('btn-draw');
+        if(draw)draw.addEventListener('click',e=>{e.preventDefault();e.stopImmediatePropagation();},true);
+        refreshShared(true);
+        const timer=window.setInterval(()=>refreshShared(false),700);
+        window.addEventListener('pagehide',()=>window.clearInterval(timer));
+      })();
+
       updateShoeVisuals();
 
       // --- 8b. Radial Casino Chip Selector Dock ---

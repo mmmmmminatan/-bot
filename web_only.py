@@ -906,6 +906,10 @@ def api_blackjack_shared_action():
                         state["players"] = []
                         state["waiting_players"] = []
                         state["dealer_cards"] = []
+                        state["shoe"] = _bj_new_shoe()
+                        secrets.SystemRandom().shuffle(state["shoe"])
+                        state["round_id"] = secrets.token_urlsafe(12)
+                        state["current_index"] = -1
                         state["entry_deadline_ms"] = int(__import__("time").time() * 1000) + 10000
                         cursor.execute("UPDATE web_blackjack_shared_tables SET state=%s::jsonb,updated_at=NOW() WHERE table_id=%s",
                                        (json.dumps(state), table_id))
@@ -917,7 +921,7 @@ def api_blackjack_shared_action():
                     return jsonify({"ok": False, "error": "entry_not_ready"}), 409
 
                 if action == "start":
-                    if phase == "entry" and int(state.get("entry_deadline_ms", 0) or 0) < int(__import__("time").time() * 1000):
+                    if phase in ("entry", "betting") and int(state.get("entry_deadline_ms", 0) or 0) < int(__import__("time").time() * 1000):
                         state["phase"] = "waiting"
                         state["players"] = []
                         state["waiting_players"] = []
@@ -981,6 +985,9 @@ def api_blackjack_shared_action():
                         secrets.SystemRandom().shuffle(state["shoe"])
                     state["players"] = players
                     state["waiting_players"] = waiting if phase != "waiting" and phase != "finished" else state.get("waiting_players", [])
+                    if phase == "entry":
+                        # First accepted Deal Now opens the shared betting/entry window.
+                        state["phase"] = "betting"
                     cursor.execute("UPDATE web_blackjack_shared_tables SET state=%s::jsonb,updated_at=NOW() WHERE table_id=%s",
                                    (json.dumps(state), table_id))
                     connection.commit()

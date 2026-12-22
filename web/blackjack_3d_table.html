@@ -4732,6 +4732,12 @@
             } else if (state.phase !== 'betting' && sharedDealTimer !== null) {
               window.clearTimeout(sharedDealTimer); sharedDealTimer = null;
             }
+            if(state.phase==='dealer' || state.phase==='finished'){
+              // The shared server keeps the dealer's hole card face-down during play.
+              // Reveal it as soon as the last player stands and the dealer phase begins.
+              revealDealerHoleCard();
+              updateDealerHud();
+            }
             if(state.phase==='finished'){
               if(me?.status==='win') showYouWinBanner(Number(me.payout||0));
               bets.main=0; betStacks.main.length=0; updateBetUI();

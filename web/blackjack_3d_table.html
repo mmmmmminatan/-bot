@@ -4426,26 +4426,35 @@
         return blackjackCsrfToken;
       }
       async function blackjackPost(path, payload) {
-        const token = await getBlackjackCsrfToken();
         let response;
-        try {
-          const requestUrl = new URL(path, window.location.origin).href;
-          response = await fetch(requestUrl, {
-            method: 'POST', credentials: 'same-origin',
-            headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': token },
-            body: JSON.stringify(payload)
-          });
-        } catch (error) {
-          throw new Error('ブラックジャックAPIへの送信に失敗しました: ' + (error.message || error));
-        }
         let data;
-        try { data = await response.json(); }
-        catch (_) { throw new Error('ブラックジャックAPIの応答形式が不正です（HTTP ' + response.status + '）。'); }
+        for (let attempt = 0; attempt < 2; attempt++) {
+          const token = await getBlackjackCsrfToken();
+          try {
+            const requestUrl = new URL(path, window.location.origin).href;
+            response = await fetch(requestUrl, {
+              method: 'POST', credentials: 'same-origin',
+              headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': token },
+              body: JSON.stringify(payload)
+            });
+          } catch (error) {
+            throw new Error('ブラックジャックAPIへの送信に失敗しました: ' + (error.message || error));
+          }
+          try { data = await response.json(); }
+          catch (_) { throw new Error('ブラックジャックAPIの応答形式が不正です（HTTP ' + response.status + '）。'); }
+          // A 403 csrf_failed means the action was rejected before execution.
+          // Refresh the token and retry once instead of forcing the player to reload.
+          if (data.error === 'csrf_failed' && attempt === 0) {
+            blackjackCsrfToken = null;
+            continue;
+          }
+          break;
+        }
         if (!response.ok || !data.ok) {
           if (data.error === 'insufficient_balance') throw new Error('OwO残高が足りません。');
           if (data.error === 'login_required') throw new Error('Discordログインが必要です。');
           if (data.error === 'invalid_bet') throw new Error(data.message || 'BET額が無効です。');
-          if (data.error === 'csrf_failed') throw new Error('認証情報の有効期限が切れています。ページを再読み込みしてください。');
+          if (data.error === 'csrf_failed') throw new Error('認証情報を更新できませんでした。Discordログインをやり直してください。');
           if (data.error === 'already_joined') throw new Error('このラウンドには参加済みです。');
           if (data.error === 'table_full') throw new Error('この卓は満席です。');
           throw new Error(data.message || ('OwO処理に失敗しました（' + (data.error || response.status) + '）。'));

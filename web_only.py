@@ -572,7 +572,7 @@ def api_blackjack_tables():
                     table_id SMALLINT NOT NULL, user_id TEXT NOT NULL,
                     username TEXT NOT NULL DEFAULT 'Player', last_seen TIMESTAMPTZ NOT NULL DEFAULT NOW(),
                     PRIMARY KEY(table_id,user_id))""")
-                cursor.execute("DELETE FROM web_blackjack_table_presence WHERE last_seen < NOW() - INTERVAL '45 seconds'")
+                cursor.execute("DELETE FROM web_blackjack_table_presence WHERE last_seen < NOW() - INTERVAL '3 minutes'")
                 cursor.execute("""SELECT table_id,COUNT(*) FROM web_blackjack_table_presence GROUP BY table_id""")
                 counts={int(r[0]):int(r[1]) for r in cursor.fetchall()}
                 cursor.execute("SELECT COUNT(DISTINCT table_id) FROM web_blackjack_table_presence WHERE user_id=%s",(str(user["id"]),))
@@ -609,6 +609,7 @@ def api_blackjack_table_join():
                     last_seen TIMESTAMPTZ NOT NULL DEFAULT NOW(),
                     PRIMARY KEY(table_id, user_id))""")
                 cursor.execute("ALTER TABLE web_blackjack_table_presence ADD COLUMN IF NOT EXISTS seat_index SMALLINT")
+                cursor.execute("ALTER TABLE web_blackjack_table_presence ADD COLUMN IF NOT EXISTS entered BOOLEAN NOT NULL DEFAULT FALSE")
                 cursor.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", ("blackjack-single-table",))
                 cursor.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (uid,))
                 # This game has only one table: remove any legacy registrations on tables 2-7.
@@ -698,6 +699,7 @@ def api_blackjack_table_state():
                     table_id SMALLINT NOT NULL, user_id TEXT NOT NULL,
                     username TEXT NOT NULL DEFAULT 'Player',
                     seat_index SMALLINT,
+                    entered BOOLEAN NOT NULL DEFAULT FALSE,
                     last_seen TIMESTAMPTZ NOT NULL DEFAULT NOW(),
                     PRIMARY KEY(table_id,user_id))""")
                 cursor.execute("ALTER TABLE web_blackjack_table_presence ADD COLUMN IF NOT EXISTS seat_index SMALLINT")
@@ -710,14 +712,14 @@ def api_blackjack_table_state():
                     ON web_blackjack_table_presence(table_id,seat_index)
                     WHERE seat_index IS NOT NULL
                 """)
-                cursor.execute("""SELECT user_id, username, seat_index
+                cursor.execute("""SELECT user_id, username, seat_index, entered
                     FROM web_blackjack_table_presence
                     WHERE table_id=%s ORDER BY seat_index""", (table_id,))
                 rows = cursor.fetchall()
             connection.commit()
         players = [
             {"user_id": str(row[0]), "username": str(row[1]),
-             "seat_index": int(row[2]), "is_me": str(row[0]) == uid}
+             "seat_index": int(row[2]), "entered": bool(row[3]), "is_me": str(row[0]) == uid}
             for row in rows
         ]
         my_seat = next((p["seat_index"] for p in players if p["is_me"]), None)
@@ -970,6 +972,7 @@ def api_blackjack_shared_action():
                         connection.rollback()
                         return jsonify({"ok": False, "error": "insufficient_balance", "balance": balance}), 400
                     cursor.execute("UPDATE web_owo_balances SET balance=balance-%s,updated_at=NOW() WHERE user_id=%s", (bet, uid))
+                    cursor.execute("UPDATE web_blackjack_table_presence SET entered=TRUE,last_seen=NOW() WHERE table_id=1 AND user_id=%s", (uid,))
                     new_player = {"user_id": uid, "username": display, "bet": bet,
                                   "cards": [], "status": "waiting", "payout": 0}
                     if phase in ("playing", "dealer"):
@@ -1002,11 +1005,29 @@ def api_blackjack_shared_action():
                     if phase != "betting" or not player:
                         connection.rollback()
                         return jsonify({"ok": False, "error": "cannot_deal"}), 409
+                    # Deal in table order: each occupied player seat from right to left,
+                    # then dealer, then repeat for the second card.
+                    visual_order = (3, 2, 4, 1, 5, 0, 6)
+                    players.sort(key=lambda p: visual_order[int(
+                        (lambda row: row[0] if row else 3)(
+                            (cursor.execute(
+                                "SELECT seat_index FROM web_blackjack_table_presence WHERE table_id=1 AND user_id=%s",
+                                (p.get("user_id"),)
+                            ) or cursor.fetchone())
+                        ))] if False else 0)
+                    seat_rows = {}
+                    cursor.execute("SELECT user_id,seat_index FROM web_blackjack_table_presence WHERE table_id=1")
+                    seat_rows = {str(row[0]): int(row[1]) for row in cursor.fetchall() if row[1] is not None}
+                    players.sort(key=lambda p: visual_order[seat_rows.get(str(p.get("user_id")), 3)], reverse=True)
                     for p in players:
                         if p.get("status") == "waiting":
-                            p["cards"] = [_bj_draw(state), _bj_draw(state)]
+                            p["cards"] = []
                             p["status"] = "playing"
-                    state["dealer_cards"] = [_bj_draw(state), _bj_draw(state)]
+                    for card_index in range(2):
+                        for p in players:
+                            if p.get("status") == "playing":
+                                p["cards"].append(_bj_draw(state))
+                        state["dealer_cards"].append(_bj_draw(state))
                     state.pop("entry_window_closed", None)
                     state["phase"] = "playing"
                     state["current_index"] = 0

@@ -3683,16 +3683,17 @@
         // 他の席は中央（Seat 4）側へ角度を和らげて隣のカードと干渉しにくくする
         const cardYaw = seatTf.normalAngle * 0.42;
 
-        // Keep every card at the same inward distance from the seat.
-        // Fan cards sideways along the seat tangent only; do not add depth per card.
+        // Fan cards within the current hand only. slotIndex is reset for each round.
+        // Right-side seats use a smaller inward fan to avoid the shoe area.
+        const isRightSeat = seatIdx >= 4;
         const seatClearance = bkOuterGroupR + CARD_H * 0.56;
-        const cascadeStepX = 0.072;
-        const localX = -0.04 + slotIndex * cascadeStepX;
-        const localZ = -seatClearance;
-        const localY = 0.036 + Math.min(slotIndex, 5) * 0.002;
+        const cascadeStepX = isRightSeat ? 0.048 : 0.095;
+        const cascadeStepZ = isRightSeat ? 0.072 : 0.115;
+        const localX = (isRightSeat ? -0.02 : -0.05) + slotIndex * cascadeStepX;
+        const localZ = -(seatClearance + slotIndex * cascadeStepZ);
+        const localY = 0.036 + slotIndex * 0.008;
 
         const localVec = new THREE.Vector3(localX, localY, localZ);
-        // Rotate the local tangent/inward offsets to match this seat's orientation.
         localVec.applyAxisAngle(new THREE.Vector3(0, 1, 0), seatTf.normalAngle);
 
         const extraTarget = new THREE.Vector3(
@@ -4643,6 +4644,24 @@
           clearDealQueueTimers(); clearRoundEndTimer(); stopTurnTimer();
           isPlayerTurn = false;
           document.body.classList.remove('is-player-turn');
+          // The shared controller starts a new round without using the local
+          // finishRoundToBetting path. Clear every per-round hand index here,
+          // otherwise slotIndex continues from the previous round's last card.
+          seatHands.clear();
+          seatActionIcons.clear();
+          seatBadgeRevealState.clear();
+          seatBadgeRevealTimers.forEach((timerId) => window.clearTimeout(timerId));
+          seatBadgeRevealTimers.clear();
+          playerHandRanks.length = 0;
+          bankerHandRanks.length = 0;
+          playerCardsMeta.length = 0;
+          bankerCardsMeta.length = 0;
+          playerCardMeshes.length = 0;
+          splitCardMeshes.length = 0;
+          splitHandRanks.length = 0;
+          bankerCards.length = 0;
+          playerDealtCount = 0;
+          bankerDealtCount = 0;
           refillShoe();
           setRoundActive(false);
           lastRoundId = roundId;

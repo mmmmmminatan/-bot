@@ -3819,6 +3819,7 @@ def api_blackjack_shared_action():
         return jsonify({"ok": False, "error": "invalid_request"}), 400
     if not 1 <= table_id <= 7 or action not in ("start", "deal", "hit", "stand", "double"):
         return jsonify({"ok": False, "error": "invalid_request"}), 400
+
     uid = str(user["id"])
     display = str(user.get("display_name") or user.get("username") or "Player")[:32]
     try:
@@ -3835,23 +3836,34 @@ def api_blackjack_shared_action():
                 state = cursor.fetchone()[0] or {}
                 if isinstance(state, str):
                     state = json.loads(state)
-                players = state.get("players", [])
+                state.setdefault("players", [])
+                state.setdefault("waiting_players", [])
+                state.setdefault("dealer_cards", [])
+                players = state["players"]
+                waiting = state["waiting_players"]
                 phase = state.get("phase", "waiting")
                 player = next((p for p in players if p.get("user_id") == uid), None)
+                queued = next((p for p in waiting if p.get("user_id") == uid), None)
 
                 if action == "start":
                     if bet < 1 or bet > 100000000:
                         connection.rollback()
                         return jsonify({"ok": False, "error": "invalid_bet"}), 400
-                    if phase in ("playing", "dealer"):
-                        connection.rollback()
-                        return jsonify({"ok": False, "error": "round_in_progress"}), 409
-                    if player:
+                    if player or queued:
                         connection.rollback()
                         return jsonify({"ok": False, "error": "already_joined"}), 409
-                    if len(players) >= 7:
+                    if phase in ("playing", "dealer"):
+                        if len(waiting) + len(players) >= 7:
+                            connection.rollback()
+                            return jsonify({"ok": False, "error": "table_full"}), 409
+                    elif phase == "betting":
+                        if len(players) >= 7:
+                            connection.rollback()
+                            return jsonify({"ok": False, "error": "table_full"}), 409
+                    elif len(waiting) >= 7:
                         connection.rollback()
                         return jsonify({"ok": False, "error": "table_full"}), 409
+
                     cursor.execute("INSERT INTO web_owo_balances(user_id,balance) VALUES(%s,0) ON CONFLICT(user_id) DO NOTHING", (uid,))
                     cursor.execute("SELECT balance FROM web_owo_balances WHERE user_id=%s FOR UPDATE", (uid,))
                     balance = int(cursor.fetchone()[0] or 0)
@@ -3859,47 +3871,68 @@ def api_blackjack_shared_action():
                         connection.rollback()
                         return jsonify({"ok": False, "error": "insufficient_balance", "balance": balance}), 400
                     cursor.execute("UPDATE web_owo_balances SET balance=balance-%s,updated_at=NOW() WHERE user_id=%s", (bet, uid))
-                    player = {"user_id": uid, "username": display, "bet": bet,
-                              "cards": [], "status": "waiting", "payout": 0}
-                    players.append(player)
-                    # The first player opens the round; additional players may join only before dealing.
-                    if phase in ("waiting", "finished"):
-                        state = {"phase": "betting", "players": players, "dealer_cards": [],
-                                 "shoe": _bj_new_shoe(), "current_index": 0, "round_id": secrets.token_urlsafe(12)}
-                        secrets.SystemRandom().shuffle(state["shoe"])
+                    new_player = {"user_id": uid, "username": display, "bet": bet,
+                                  "cards": [], "status": "waiting", "payout": 0}
+                    if phase in ("playing", "dealer"):
+                        waiting.append(new_player)
+                    elif phase == "betting":
+                        players.append(new_player)
                     else:
-                        state["players"] = players
+                        # Start a fresh round. Carry forward players who joined during the previous round.
+                        players = waiting + [new_player]
+                        state = {"phase": "betting", "players": players, "waiting_players": [],
+                                 "dealer_cards": [], "shoe": _bj_new_shoe(), "current_index": 0,
+                                 "round_id": secrets.token_urlsafe(12)}
+                        secrets.SystemRandom().shuffle(state["shoe"])
+                    state["players"] = players
+                    state["waiting_players"] = waiting if phase != "waiting" and phase != "finished" else state.get("waiting_players", [])
                     cursor.execute("UPDATE web_blackjack_shared_tables SET state=%s::jsonb,updated_at=NOW() WHERE table_id=%s",
                                    (json.dumps(state), table_id))
                     connection.commit()
-                    return jsonify({"ok": True, "state": state, "balance": balance-bet})
+                    return jsonify({"ok": True, "state": state, "balance": balance-bet,
+                                    "queued": phase in ("playing", "dealer")})
 
                 if action == "deal":
-                    if phase != "betting" or not players or not any(p.get("user_id") == uid for p in players):
+                    if phase != "betting" or not player:
                         connection.rollback()
                         return jsonify({"ok": False, "error": "cannot_deal"}), 409
                     for p in players:
-                        if p["status"] == "waiting":
+                        if p.get("status") == "waiting":
                             p["cards"] = [_bj_draw(state), _bj_draw(state)]
                             p["status"] = "playing"
                     state["dealer_cards"] = [_bj_draw(state), _bj_draw(state)]
                     state["phase"] = "playing"
                     state["current_index"] = 0
-                    while state["current_index"] < len(players) and players[state["current_index"]]["status"] != "playing":
+                    # Automatically stand on a natural 21 and find the first actionable seat.
+                    while state["current_index"] < len(players):
+                        p = players[state["current_index"]]
+                        if p["status"] == "playing" and _bj_card_value(p["cards"]) == 21:
+                            p["status"] = "stood"
+                        if p["status"] == "playing":
+                            break
                         state["current_index"] += 1
+                    if state["current_index"] >= len(players):
+                        state["phase"] = "dealer"
+
                 elif action in ("hit", "stand", "double"):
                     if phase != "playing" or not player or player.get("status") != "playing":
                         connection.rollback()
                         return jsonify({"ok": False, "error": "not_active"}), 409
-                    current = next((p for p in players if p.get("status") == "playing"), None)
-                    if not current or current.get("user_id") != uid:
+                    current_index = int(state.get("current_index", 0))
+                    if current_index >= len(players) or players[current_index].get("user_id") != uid:
                         connection.rollback()
                         return jsonify({"ok": False, "error": "not_your_turn"}), 409
                     if action == "hit":
                         player["cards"].append(_bj_draw(state))
-                        if _bj_card_value(player["cards"]) >= 21:
-                            player["status"] = "bust" if _bj_card_value(player["cards"]) > 21 else "stood"
+                        total = _bj_card_value(player["cards"])
+                        if total > 21:
+                            player["status"] = "bust"
+                        elif total == 21:
+                            player["status"] = "stood"
                     elif action == "double":
+                        if len(player.get("cards", [])) != 2:
+                            connection.rollback()
+                            return jsonify({"ok": False, "error": "double_not_allowed"}), 409
                         extra = int(player["bet"])
                         cursor.execute("SELECT balance FROM web_owo_balances WHERE user_id=%s FOR UPDATE", (uid,))
                         balance_row = cursor.fetchone()
@@ -3913,8 +3946,11 @@ def api_blackjack_shared_action():
                         player["status"] = "bust" if _bj_card_value(player["cards"]) > 21 else "stood"
                     else:
                         player["status"] = "stood"
-                    next_index = next((i for i,p in enumerate(players) if p["status"] == "playing"), -1)
-                    if next_index < 0:
+
+                    next_index = current_index + 1
+                    while next_index < len(players) and players[next_index].get("status") != "playing":
+                        next_index += 1
+                    if next_index >= len(players):
                         state["phase"] = "dealer"
                         while _bj_card_value(state["dealer_cards"]) < 17:
                             state["dealer_cards"].append(_bj_draw(state))
@@ -3922,18 +3958,18 @@ def api_blackjack_shared_action():
                         for p in players:
                             total = _bj_card_value(p["cards"])
                             if p["status"] == "bust" or (dealer_total <= 21 and dealer_total > total):
-                                payout = 0
-                                p["status"] = "loss"
+                                payout, p["status"] = 0, "loss"
                             elif total > dealer_total or dealer_total > 21:
-                                payout = p["bet"] * 2
-                                p["status"] = "win"
+                                payout, p["status"] = int(p["bet"]) * 2, "win"
                             else:
-                                payout = p["bet"]
-                                p["status"] = "push"
+                                payout, p["status"] = int(p["bet"]), "push"
                             p["payout"] = payout
                             cursor.execute("UPDATE web_owo_balances SET balance=balance+%s,updated_at=NOW() WHERE user_id=%s", (payout, p["user_id"]))
                         state["phase"] = "finished"
-                    state["current_index"] = next_index
+                        state["current_index"] = -1
+                    else:
+                        state["current_index"] = next_index
+
                 else:
                     connection.rollback()
                     return jsonify({"ok": False, "error": "invalid_action"}), 400

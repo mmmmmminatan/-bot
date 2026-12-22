@@ -4777,7 +4777,14 @@
               }
               deal.textContent = 'DEAL NOW'; deal.disabled = false;
             } else if (state.phase === 'betting' && deal) {
-              deal.textContent = 'JOINED · WAIT'; deal.disabled = true;
+              const remaining = Math.max(0, Math.ceil((Number(state.entry_deadline_ms || 0) - Date.now()) / 1000));
+              if (me) {
+                deal.textContent = 'JOINED · WAIT';
+                deal.disabled = true;
+              } else {
+                deal.textContent = remaining > 0 ? 'DEAL NOW · ' + remaining : 'ENTRY CLOSED';
+                deal.disabled = remaining <= 0;
+              }
             }
           } catch(error){ console.warn('Shared blackjack refresh failed:',error); }
         }

@@ -4615,6 +4615,7 @@
         const sharedStateUrl = '/api/blackjack/shared/state?table_id=1';
         let lastRoundId = null, lastSignature = '', busy = false, sharedDealTimer = null;
         let drawn = { players: {}, dealer: 0 };
+        let collectedRoundId = null;
         const suitSymbols = { S: '♠', H: '♥', D: '♦', C: '♣' };
         async function postAction(action, bet = 0) {
           const result = await blackjackPost('/api/blackjack/shared/action', { action, table_id: 1, bet });
@@ -4691,19 +4692,41 @@
               if(me?.status==='win') showYouWinBanner(Number(me.payout||0));
               bets.main=0; betStacks.main.length=0; updateBetUI();
               isPlayerTurn=false; document.body.classList.remove('is-player-turn'); setRoundActive(false);
+              const finishedId = String(state.round_id || 'finished');
+              if (collectedRoundId !== finishedId) {
+                collectedRoundId = finishedId;
+                collectCardsToDiscardTower(() => {
+                  postAction('open_entry').catch(error => console.warn('Blackjack entry window:', error));
+                });
+              }
+            } else if (state.phase === 'entry') {
+              const remaining = Math.max(0, Math.ceil((Number(state.entry_deadline_ms || 0) - Date.now()) / 1000));
+              if (deal) deal.textContent = remaining > 0 ? 'DEAL NOW · ' + remaining : 'ENTRY CLOSED';
+              if (deal) deal.disabled = remaining <= 0;
+            } else if (state.phase === 'waiting' && deal) {
+              deal.textContent = 'DEAL NOW'; deal.disabled = false;
+            } else if (state.phase === 'betting' && deal) {
+              deal.textContent = 'JOINED · WAIT'; deal.disabled = true;
             }
           } catch(error){ console.warn('Shared blackjack refresh failed:',error); }
         }
         const deal=document.getElementById('deal-now-btn');
         if(deal) deal.addEventListener('click',async e=>{
           e.preventDefault();e.stopImmediatePropagation();
-          if(busy)return;busy=true;deal.disabled=true;
+          if(busy || !bets.main)return;busy=true;deal.disabled=true;
           try{
-            // Join the shared betting window. The server starts the deal after the shared
-            // nine-second window so other browsers can join the same round.
+            // The player is entered only by pressing DEAL NOW during the shared
+            // ten-second window after every round's cards are collected.
             await postAction('start',Number(bets.main||0));
-          }catch(err){window.alert(err.message||'オンライン配札に失敗しました。');}
-          finally{busy=false;deal.disabled=false;}
+          }catch(err){
+            if (String(err.message || '').includes('entry_expired')) await refreshShared(true);
+            else window.alert(err.message||'オンライン参加に失敗しました。');
+          }
+          finally{
+            busy=false;
+            const phase=window.MBOT_BJ_ONLINE_STATE?.state?.phase;
+            if(deal && !['betting','playing','dealer'].includes(phase)) deal.disabled=false;
+          }
         },true);
         function bind(id,action){
           const el=document.getElementById(id);if(!el)return;

@@ -4643,11 +4643,11 @@
             } else if (deal && state.phase === 'waiting') {
               deal.textContent = 'DEAL NOW'; deal.disabled = false;
             }
-            const signature = JSON.stringify(state);
+            const roster = (window.MBOT_BJ_ONLINE_STATE?.players || []).slice().sort((a,b)=>Number(a.seat_index)-Number(b.seat_index));
+            const signature = JSON.stringify(state) + '|roster:' + roster.map(p => String(p.user_id) + ':' + Number(p.seat_index)).join(',');
             if (!force && signature === lastSignature) return;
             lastSignature = signature;
             if ((state.round_id || null) !== lastRoundId) resetSharedBoard(state.round_id || null);
-            const roster = (window.MBOT_BJ_ONLINE_STATE?.players || []).slice().sort((a,b)=>Number(a.seat_index)-Number(b.seat_index));
             const seatMap = new Map(roster.map(p=>[String(p.user_id),Number(p.seat_index)]));
             const players = Array.isArray(state.players) ? state.players : [];
             playableSeatCount = Math.max(1, Math.min(7, roster.length || 1));

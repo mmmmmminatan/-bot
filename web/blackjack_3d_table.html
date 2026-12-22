@@ -4458,7 +4458,6 @@
             const visualSeat = seatExpandOrder[index];
             seatUsernames[visualSeat] = index === resolvedSeat ? 'YOU' : String(player.username || 'Player').slice(0, 18);
           });
-          updateSeatCountUI();
           updateActionPanelUI();
           updateScreenHandBadge();
         }

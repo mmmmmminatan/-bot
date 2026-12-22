@@ -777,9 +777,19 @@ def api_blackjack_shared_state():
                     state JSONB NOT NULL DEFAULT '{}'::jsonb,
                     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
                 )""")
-                cursor.execute("SELECT state FROM web_blackjack_shared_tables WHERE table_id=%s", (table_id,))
+                cursor.execute("SELECT state FROM web_blackjack_shared_tables WHERE table_id=%s FOR UPDATE", (table_id,))
                 row = cursor.fetchone()
                 state = row[0] if row else {}
+                if isinstance(state, str):
+                    state = json.loads(state)
+                if state.get("phase") == "entry" and int(state.get("entry_deadline_ms", 0) or 0) <= int(__import__("time").time() * 1000):
+                    state["phase"] = "waiting"
+                    state["players"] = []
+                    state["waiting_players"] = []
+                    state["dealer_cards"] = []
+                    state.pop("entry_deadline_ms", None)
+                    cursor.execute("UPDATE web_blackjack_shared_tables SET state=%s::jsonb,updated_at=NOW() WHERE table_id=%s",
+                                   (json.dumps(state), table_id))
         if isinstance(state, str):
             state = json.loads(state)
         public_state = dict(state or {})

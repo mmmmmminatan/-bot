@@ -3895,7 +3895,9 @@ def api_blackjack_shared_action():
                     cursor.execute("UPDATE web_blackjack_shared_tables SET state=%s::jsonb,updated_at=NOW() WHERE table_id=%s",
                                    (json.dumps(state), table_id))
                     connection.commit()
-                    return jsonify({"ok": True, "state": state, "balance": balance-bet,
+                    public_state = dict(state)
+                    public_state.pop("shoe", None)
+                    return jsonify({"ok": True, "state": public_state, "balance": balance-bet,
                                     "queued": phase in ("playing", "dealer")})
 
                 if action == "deal":

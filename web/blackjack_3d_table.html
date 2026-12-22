@@ -3671,7 +3671,7 @@
         remainingCards -= 1;
         updateShoeVisuals();
 
-        const suitObj = suits[Math.floor(Math.random() * suits.length)];
+        const suitObj = forcedSuit ? (suits.find((item) => item.symbol === forcedSuit) || suits[0]) : suits[Math.floor(Math.random() * suits.length)];
         const rank = forcedRank || ranks[Math.floor(Math.random() * ranks.length)];
         const extraCard = createCardMesh(rank, suitObj, faceUp);
 

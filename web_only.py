@@ -790,6 +790,34 @@ def api_blackjack_shared_state():
                     state["entry_window_closed"] = bool(state.get("players"))
                     cursor.execute("UPDATE web_blackjack_shared_tables SET state=%s::jsonb,updated_at=NOW() WHERE table_id=%s",
                                    (json.dumps(state), table_id))
+                # Recover a round where the last player already stood but the
+                # previous request left the shared state in "playing"/"dealer".
+                players = state.get("players") or []
+                if state.get("phase") in ("playing", "dealer") and not any(p.get("status") == "playing" for p in players):
+                    dealer_cards = state.get("dealer_cards") or []
+                    while dealer_cards and _bj_card_value(dealer_cards) < 17:
+                        dealer_cards.append(_bj_draw(state))
+                    if dealer_cards:
+                        dealer_total = _bj_card_value(dealer_cards)
+                        for p in players:
+                            # Only settle participants that have not already been settled.
+                            if p.get("status") in ("win", "loss", "push", "cancelled"):
+                                continue
+                            total = _bj_card_value(p.get("cards") or [])
+                            if p.get("status") == "bust" or (dealer_total <= 21 and dealer_total > total):
+                                payout, p["status"] = 0, "loss"
+                            elif total > dealer_total or dealer_total > 21:
+                                payout, p["status"] = int(p.get("bet", 0)) * 2, "win"
+                            else:
+                                payout, p["status"] = int(p.get("bet", 0)), "push"
+                            p["payout"] = payout
+                            cursor.execute("UPDATE web_owo_balances SET balance=balance+%s,updated_at=NOW() WHERE user_id=%s",
+                                           (payout, p["user_id"]))
+                    state["phase"] = "finished"
+                    state["current_index"] = -1
+                    state["dealer_cards"] = dealer_cards
+                    cursor.execute("UPDATE web_blackjack_shared_tables SET state=%s::jsonb,updated_at=NOW() WHERE table_id=%s",
+                                   (json.dumps(state), table_id))
         if isinstance(state, str):
             state = json.loads(state)
         public_state = dict(state or {})

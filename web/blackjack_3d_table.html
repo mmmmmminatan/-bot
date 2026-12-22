@@ -4468,7 +4468,21 @@
       let onlineTableJoined = false;
       let onlineHeartbeatTimer = null;
       let onlineRosterTimer = null;
+      let onlineJoinRetryTimer = null;
       let onlineMySeat = null;
+      function scheduleOnlineJoinRetry() {
+        if (onlineJoinRetryTimer !== null || document.visibilityState === 'hidden') return;
+        onlineJoinRetryTimer = window.setTimeout(async () => {
+          onlineJoinRetryTimer = null;
+          if (onlineTableJoined) return;
+          try {
+            await joinOnlineBlackjackTable();
+          } catch (error) {
+            console.warn('Blackjack table reconnect failed; retrying:', error);
+            scheduleOnlineJoinRetry();
+          }
+        }, 2000);
+      }
       async function refreshOnlineBlackjackRoster() {
         const response = await fetch('/api/blackjack/tables/state?table_id=' + onlineTableId, {
           credentials: 'same-origin', cache: 'no-store'
@@ -4505,23 +4519,38 @@
         await blackjackPost('/api/blackjack/tables/join', { table_id: onlineTableId });
         onlineTableJoined = true;
         await refreshOnlineBlackjackRoster();
-        onlineHeartbeatTimer = window.setInterval(async () => {
-          try {
-            await blackjackPost('/api/blackjack/tables/heartbeat', { table_id: onlineTableId });
-          } catch (error) {
-            console.warn('Blackjack online presence heartbeat failed:', error);
-          }
-        }, 12000);
-        onlineRosterTimer = window.setInterval(() => {
-          refreshOnlineBlackjackRoster().catch(error => console.warn('Blackjack roster refresh failed:', error));
-        }, 3000);
+        if (onlineHeartbeatTimer === null) {
+          onlineHeartbeatTimer = window.setInterval(async () => {
+            try {
+              const heartbeat = await blackjackPost('/api/blackjack/tables/heartbeat', { table_id: onlineTableId });
+              if (!heartbeat.ok) {
+                onlineTableJoined = false;
+                scheduleOnlineJoinRetry();
+              }
+            } catch (error) {
+              onlineTableJoined = false;
+              console.warn('Blackjack online presence heartbeat failed:', error);
+              scheduleOnlineJoinRetry();
+            }
+          }, 12000);
+        }
+        if (onlineRosterTimer === null) {
+          onlineRosterTimer = window.setInterval(() => {
+            refreshOnlineBlackjackRoster().catch(error => console.warn('Blackjack roster refresh failed:', error));
+          }, 2000);
+        }
       }
       joinOnlineBlackjackTable().catch(error => {
         console.warn('Blackjack online table join failed:', error);
+        scheduleOnlineJoinRetry();
+      });
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible' && !onlineTableJoined) scheduleOnlineJoinRetry();
       });
       window.addEventListener('pagehide', () => {
         if (onlineHeartbeatTimer !== null) window.clearInterval(onlineHeartbeatTimer);
         if (onlineRosterTimer !== null) window.clearInterval(onlineRosterTimer);
+        if (onlineJoinRetryTimer !== null) window.clearTimeout(onlineJoinRetryTimer);
       });
 
       async function startBlackjackRound() {

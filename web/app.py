@@ -2612,7 +2612,7 @@ def api_blackjack_table_state():
                 cursor.execute("""SELECT user_id, username,
                     ROW_NUMBER() OVER (ORDER BY last_seen, user_id) - 1 AS seat_index
                     FROM web_blackjack_table_presence
-                    WHERE table_id=%s ORDER BY last_seen, user_id""", (table_id,))
+                    WHERE table_id=%s ORDER BY user_id""", (table_id,))
                 rows = cursor.fetchall()
             connection.commit()
         players = [{"user_id": str(row[0]), "username": str(row[1]), "seat_index": int(row[2])}

@@ -2373,7 +2373,7 @@
       const bkSideR = 0.043;
       const bkSideOffset = bkMainR + bkSideR + 0.024;
       const bkOuterGroupR = bkSideOffset + bkSideR + 0.014;
-      const activeSeatIndex = 3;
+      let activeSeatIndex = 3;
       let activeSeatChipGroup = null;
       const playableSeatRings = [];
       const seatOverlayAnchorGroups = new Map();
@@ -3242,8 +3242,9 @@
                 slot.dataset.seatIdx = String(seatIdx);
 
                 const usernameEl = document.createElement('div');
-                usernameEl.className = 'screen-seat-username is-you';
-                usernameEl.textContent = 'YOU';
+                usernameEl.className = 'screen-seat-username';
+                usernameEl.textContent = seatUsernames[seatIdx] || 'Player';
+                usernameEl.classList.toggle('is-you', seatIdx === activeSeatIndex);
 
                 const badgeEl = document.createElement('div');
                 badgeEl.className = 'screen-seat-badge';
@@ -3282,6 +3283,8 @@
               const isBj = total === 21 && ranksForSeat.length > 0;
 
               if (usernameEl) {
+                usernameEl.textContent = seatUsernames[seatIdx] || (seatIdx === activeSeatIndex ? 'YOU' : 'Player');
+                usernameEl.classList.toggle('is-you', seatIdx === activeSeatIndex);
                 usernameEl.classList.toggle('is-hidden', isRevealed);
               }
               if (badgeEl) {
@@ -4442,6 +4445,23 @@
         const data = await response.json();
         if (!response.ok || !data.ok) throw new Error(data.message || data.error || '卓の状態を取得できません。');
         window.MBOT_BJ_ONLINE_STATE = data;
+        if (Array.isArray(data.players) && data.players.length) {
+          const mine = data.players.findIndex(player => String(player.user_id) === String(data.current_user_id || ''));
+          const resolvedSeat = Number.isInteger(Number(data.my_seat)) ? Number(data.my_seat) : mine;
+          if (resolvedSeat >= 0 && resolvedSeat < 7) {
+            onlineMySeat = resolvedSeat;
+            activeSeatIndex = seatExpandOrder[resolvedSeat];
+          }
+          playableSeatCount = Math.max(1, Math.min(7, data.players.length));
+          seatUsernames.fill('');
+          data.players.forEach((player, index) => {
+            const visualSeat = seatExpandOrder[index];
+            seatUsernames[visualSeat] = index === resolvedSeat ? 'YOU' : String(player.username || 'Player').slice(0, 18);
+          });
+          updateSeatCountUI();
+          updateActionPanelUI();
+          updateScreenHandBadge();
+        }
         document.dispatchEvent(new CustomEvent('mbot:blackjack-roster', { detail: data }));
         return data;
       }
@@ -4453,11 +4473,13 @@
         onlineHeartbeatTimer = window.setInterval(async () => {
           try {
             await blackjackPost('/api/blackjack/tables/heartbeat', { table_id: onlineTableId });
-            await refreshOnlineBlackjackRoster();
           } catch (error) {
-            console.warn('Blackjack online presence refresh failed:', error);
+            console.warn('Blackjack online presence heartbeat failed:', error);
           }
         }, 12000);
+        onlineRosterTimer = window.setInterval(() => {
+          refreshOnlineBlackjackRoster().catch(error => console.warn('Blackjack roster refresh failed:', error));
+        }, 3000);
       }
       joinOnlineBlackjackTable().catch(error => {
         console.warn('Blackjack online table join failed:', error);

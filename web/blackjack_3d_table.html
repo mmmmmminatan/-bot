@@ -2399,6 +2399,7 @@
       const seatUsernames = ['', '', '', '', '', '', ''];
       let playableSeatCount = 1;
       let onlineOccupiedSeatIndices = null;
+      let onlineRoundSeatIndices = null;
       let onlineOwnSeatIndex = 3;
       const extraSeatCardMeshes = new Map();
       const extraSeatSplitCardMeshes = new Map();
@@ -3612,8 +3613,10 @@
       function getRightToLeftActiveSeats() {
         // Online mode: only seats that actually entered the round get action-panel tabs.
         // Mere table presence must never create a phantom playable seat.
-        if (onlineOccupiedSeatIndices instanceof Set) {
-          return Array.from(onlineOccupiedSeatIndices).sort((a, b) => b - a);
+        // Online multiplayer: each browser controls only its own seat.
+        // Other occupied seats remain visible, but are not local action tabs.
+        if (onlineRoundSeatIndices instanceof Set) {
+          return onlineOwnSeatIndex >= 0 ? [onlineOwnSeatIndex] : [];
         }
         return seatExpandOrder
           .slice(0, playableSeatCount)
@@ -4800,6 +4803,7 @@
             if ((state.round_id || null) !== lastRoundId) resetSharedBoard(state.round_id || null);
             const seatMap = new Map(roster.map(p=>[String(p.user_id),Number(p.seat_index)]));
             const players = Array.isArray(state.players) ? state.players : [];
+            onlineRoundSeatIndices = new Set(players.map(p => seatMap.has(String(p.user_id)) ? seatExpandOrder[seatMap.get(String(p.user_id))] : -1).filter(idx => idx >= 0));
             playableSeatCount = Math.max(1, Math.min(7, roster.filter(p => p.entered).length || 1));
             const me = players.find(p=>String(p.user_id)===String(payload.viewer_id));
             seatUsernames.fill('');
@@ -4861,7 +4865,7 @@
                     refreshShared(true);
                     return;
                   }
-                  waitForCardAnimations(() => window.setTimeout(runNextVisualCard, 180));
+                  waitForCardAnimations(() => window.setTimeout(runNextVisualCard, 35));
                 };
                 runNextVisualCard();
               } else if (players.some(p => (p.cards || []).length) && roster.length === 0) {
@@ -5962,7 +5966,7 @@
           // 近い距離（約0.85付近）は現行の速さを維持し、遠い席ほど速く飛ぶようにスケーリング
           const baseDist = 0.85;
           const distFactor = Math.max(1.0, dist / baseDist);
-          const step = (0.0185 / Math.max(0.25, dist)) * Math.pow(distFactor, 1.15);
+          const step = (0.042 / Math.max(0.25, dist)) * Math.pow(distFactor, 1.15);
           anim.progress = Math.min(1, anim.progress + step);
           if (anim.progress < 0) continue;
           const ease = anim.progress;

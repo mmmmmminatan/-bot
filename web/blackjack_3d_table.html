@@ -4640,7 +4640,17 @@
             } else if (deal && state.phase === 'waiting') {
               deal.textContent = 'DEAL NOW'; deal.disabled = false;
             }
-            const roster = (window.MBOT_BJ_ONLINE_STATE?.players || []).slice().sort((a,b)=>Number(a.seat_index)-Number(b.seat_index));
+            let roster = (window.MBOT_BJ_ONLINE_STATE?.players || []).slice().sort((a,b)=>Number(a.seat_index)-Number(b.seat_index));
+            // The first shared-state poll can beat the async table join. Fetch the roster
+            // before consuming any cards, otherwise a dealt hand can remain invisible.
+            if (Array.isArray(state.players) && state.players.length && roster.length === 0) {
+              try {
+                const rosterData = await refreshOnlineBlackjackRoster();
+                roster = (rosterData.players || []).slice().sort((a,b)=>Number(a.seat_index)-Number(b.seat_index));
+              } catch (rosterError) {
+                console.warn('Blackjack roster not ready for card rendering:', rosterError);
+              }
+            }
             const signature = JSON.stringify(state) + '|roster:' + roster.map(p => String(p.user_id) + ':' + Number(p.seat_index)).join(',');
             if (!force && signature === lastSignature) return;
             lastSignature = signature;
@@ -4685,11 +4695,19 @@
                 const runNextVisualCard = () => {
                   const item = visualQueue.shift();
                   if (!item) return;
-                  if (item.kind === 'dealer') dealOneCard('banker', item.faceUp, item.card.rank, suitSymbols[item.card.suit] || '♠');
-                  else dealOneCardToSeat(item.seat, true, item.card.rank, suitSymbols[item.card.suit] || '♠');
-                  waitForCardAnimations(() => window.setTimeout(runNextVisualCard, 110));
+                  const created = item.kind === 'dealer'
+                    ? dealOneCard('banker', item.faceUp, item.card.rank, suitSymbols[item.card.suit] || '♠')
+                    : dealOneCardToSeat(item.seat, true, item.card.rank, suitSymbols[item.card.suit] || '♠');
+                  if (created === false) {
+                    console.error('Blackjack visual card creation failed:', item);
+                    return;
+                  }
+                  waitForCardAnimations(() => window.setTimeout(runNextVisualCard, 180));
                 };
                 runNextVisualCard();
+              } else if (players.some(p => (p.cards || []).length) && roster.length === 0) {
+                // Keep the card cursors untouched so the next poll can render them.
+                drawn = { players: {}, dealer: 0 };
               }
             }
             updateScreenHandBadge(); updateDealerHud(); updateBetUI();

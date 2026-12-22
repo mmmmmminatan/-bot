@@ -775,6 +775,8 @@ def mbot_win_overlay_asset():
     return response
 
 
+@app.get("/blackjack_tables.html")
+@app.get("/blackjack_3d_table.html")
 @app.get("/blackjack/3d")
 @app.get("/blackjack")
 @app.get("/blackjack.html")

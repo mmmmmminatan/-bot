@@ -682,6 +682,12 @@ def api_blackjack_table_heartbeat():
                 # A heartbeat keeps the connection visible, but does not reset the
                 # three-minute idle timer. During an active shared hand, however,
                 # keep every participant's seat alive even while waiting for a turn.
+                cursor.execute("""CREATE TABLE IF NOT EXISTS web_blackjack_shared_tables (
+                    table_id SMALLINT PRIMARY KEY,
+                    state JSONB NOT NULL DEFAULT '{}'::jsonb,
+                    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                )""")
+                cursor.execute("INSERT INTO web_blackjack_shared_tables(table_id,state) VALUES(%s,'{}'::jsonb) ON CONFLICT(table_id) DO NOTHING", (table_id,))
                 cursor.execute("SELECT state FROM web_blackjack_shared_tables WHERE table_id=%s", (table_id,))
                 state_row = cursor.fetchone()
                 shared = state_row[0] if state_row else {}

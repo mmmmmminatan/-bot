@@ -588,7 +588,7 @@ def api_blackjack_table_join():
     user = session.get("user")
     if not user:
         return jsonify({"ok": False, "error": "login_required"}), 401
-    if not session.get("csrf_token") or request.headers.get("X-CSRF-Token") != session.get("csrf_token"):
+    if not session.get("web_csrf_token") or request.headers.get("X-CSRF-Token") != session.get("web_csrf_token"):
         return jsonify({"ok": False, "error": "csrf_failed"}), 403
     data = request.get_json(silent=True) or {}
     try:
@@ -671,7 +671,7 @@ def api_blackjack_table_join():
 def api_blackjack_table_heartbeat():
     user=session.get("user")
     if not user:return jsonify({"ok":False,"error":"login_required"}),401
-    if not session.get("csrf_token") or request.headers.get("X-CSRF-Token")!=session.get("csrf_token"):
+    if not session.get("web_csrf_token") or request.headers.get("X-CSRF-Token")!=session.get("web_csrf_token"):
         return jsonify({"ok":False,"error":"csrf_failed"}),403
     data=request.get_json(silent=True) or {}
     try: table_id=int(data.get("table_id",0))
@@ -826,7 +826,7 @@ def api_blackjack_shared_action():
     user = session.get("user")
     if not user:
         return jsonify({"ok": False, "error": "login_required"}), 401
-    token = session.get("csrf_token")
+    token = session.get("web_csrf_token")
     if not token or request.headers.get("X-CSRF-Token") != token:
         return jsonify({"ok": False, "error": "csrf_failed"}), 403
     data = request.get_json(silent=True) or {}

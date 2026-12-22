@@ -3244,7 +3244,7 @@
                 const usernameEl = document.createElement('div');
                 usernameEl.className = 'screen-seat-username';
                 usernameEl.textContent = seatUsernames[seatIdx] || 'Player';
-                usernameEl.classList.toggle('is-you', seatIdx === activeSeatIndex);
+                usernameEl.classList.toggle('is-you', seatUsernames[seatIdx] === 'YOU');
 
                 const badgeEl = document.createElement('div');
                 badgeEl.className = 'screen-seat-badge';
@@ -3283,8 +3283,8 @@
               const isBj = total === 21 && ranksForSeat.length > 0;
 
               if (usernameEl) {
-                usernameEl.textContent = seatUsernames[seatIdx] || (seatIdx === activeSeatIndex ? 'YOU' : 'Player');
-                usernameEl.classList.toggle('is-you', seatIdx === activeSeatIndex);
+                usernameEl.textContent = seatUsernames[seatIdx] || 'Player';
+                usernameEl.classList.toggle('is-you', seatUsernames[seatIdx] === 'YOU');
                 usernameEl.classList.toggle('is-hidden', isRevealed);
               }
               if (badgeEl) {
@@ -4491,10 +4491,7 @@
             const seat = Number(player.seat_index);
             if (!Number.isInteger(seat) || seat < 0 || seat >= 7) return;
             const visualSeat = seatExpandOrder[seat];
-            const isMe = player.is_me === true || seat === onlineMySeat;
-            seatUsernames[visualSeat] = isMe
-              ? 'YOU'
-              : String(player.username || 'Player').slice(0, 18);
+            seatUsernames[visualSeat] = '';
           });
           playableSeatCount = Math.max(1, Math.min(7, orderedPlayers.length || 1));
           updateActionPanelUI();
@@ -4652,6 +4649,13 @@
             const players = Array.isArray(state.players) ? state.players : [];
             playableSeatCount = Math.max(1, Math.min(7, roster.length || 1));
             const me = players.find(p=>String(p.user_id)===String(payload.viewer_id));
+            seatUsernames.fill('');
+            players.forEach(p => {
+              if (!seatMap.has(String(p.user_id))) return;
+              const visualSeat = seatExpandOrder[seatMap.get(String(p.user_id))];
+              seatUsernames[visualSeat] = String(p.user_id) === String(payload.viewer_id)
+                ? 'YOU' : String(p.username || 'Player').slice(0, 18);
+            });
             if (me && seatMap.has(String(me.user_id))) {
               activeSeatIndex = seatExpandOrder[seatMap.get(String(me.user_id))];
               bets.main = Number(me.bet || 0);
@@ -4722,6 +4726,10 @@
                 });
               }
             } else if (state.phase === 'entry') {
+              if (youWinBannerEl) {
+                youWinBannerEl.classList.remove('is-visible', 'is-hiding');
+                youWinBannerEl.setAttribute('aria-hidden', 'true');
+              }
               const entryRoundId = String(state.round_id || 'finished');
               if (collectedRoundId !== entryRoundId) {
                 collectedRoundId = entryRoundId;
@@ -4731,6 +4739,10 @@
               if (deal) deal.textContent = remaining > 0 ? 'DEAL NOW · ' + remaining : 'ENTRY CLOSED';
               if (deal) deal.disabled = remaining <= 0;
             } else if (state.phase === 'waiting' && deal) {
+              if (youWinBannerEl) {
+                youWinBannerEl.classList.remove('is-visible', 'is-hiding');
+                youWinBannerEl.setAttribute('aria-hidden', 'true');
+              }
               deal.textContent = 'DEAL NOW'; deal.disabled = false;
             } else if (state.phase === 'betting' && deal) {
               deal.textContent = 'JOINED · WAIT'; deal.disabled = true;

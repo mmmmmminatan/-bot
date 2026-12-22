@@ -834,7 +834,35 @@ def api_blackjack_shared_action():
                 player = next((p for p in players if p.get("user_id") == uid), None)
                 queued = next((p for p in waiting if p.get("user_id") == uid), None)
 
+                if action == "open_entry":
+                    if phase == "finished":
+                        state["phase"] = "entry"
+                        state["players"] = []
+                        state["waiting_players"] = []
+                        state["dealer_cards"] = []
+                        state["entry_deadline_ms"] = int(__import__("time").time() * 1000) + 10000
+                        cursor.execute("UPDATE web_blackjack_shared_tables SET state=%s::jsonb,updated_at=NOW() WHERE table_id=%s",
+                                       (json.dumps(state), table_id))
+                        connection.commit()
+                        public_state = dict(state)
+                        public_state.pop("shoe", None)
+                        return jsonify({"ok": True, "state": public_state})
+                    connection.rollback()
+                    return jsonify({"ok": False, "error": "entry_not_ready"}), 409
+
                 if action == "start":
+                    if phase == "entry" and int(state.get("entry_deadline_ms", 0) or 0) < int(__import__("time").time() * 1000):
+                        state["phase"] = "waiting"
+                        state["players"] = []
+                        state["waiting_players"] = []
+                        state["dealer_cards"] = []
+                        cursor.execute("UPDATE web_blackjack_shared_tables SET state=%s::jsonb,updated_at=NOW() WHERE table_id=%s",
+                                       (json.dumps(state), table_id))
+                        connection.commit()
+                        return jsonify({"ok": False, "error": "entry_expired", "state": state}), 409
+                    if phase not in ("waiting", "entry", "betting", "playing", "dealer"):
+                        connection.rollback()
+                        return jsonify({"ok": False, "error": "entry_closed"}), 409
                     if bet < 1 or bet > 100000000:
                         connection.rollback()
                         return jsonify({"ok": False, "error": "invalid_bet"}), 400
@@ -867,8 +895,8 @@ def api_blackjack_shared_action():
                     elif phase == "betting":
                         players.append(new_player)
                     else:
-                        # Start a fresh round. Carry forward players who joined during the previous round.
-                        players = waiting + [new_player]
+                        # First click during the entry window creates the next round.
+                        players = [new_player]
                         state = {"phase": "betting", "players": players, "waiting_players": [],
                                  "dealer_cards": [], "shoe": _bj_new_shoe(), "current_index": 0,
                                  "round_id": secrets.token_urlsafe(12)}

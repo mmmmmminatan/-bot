@@ -4637,6 +4637,14 @@
             const payload = await response.json();
             if (!response.ok || !payload.ok) throw new Error(payload.message || payload.error || '共有卓を取得できません。');
             const state = payload.state || {};
+            // Update the shared entry countdown even when the table state itself is unchanged.
+            if (deal && state.phase === 'entry') {
+              const remaining = Math.max(0, Math.ceil((Number(state.entry_deadline_ms || 0) - Date.now()) / 1000));
+              deal.textContent = remaining > 0 ? 'DEAL NOW · ' + remaining : 'ENTRY CLOSED';
+              deal.disabled = remaining <= 0;
+            } else if (deal && state.phase === 'waiting') {
+              deal.textContent = 'DEAL NOW'; deal.disabled = false;
+            }
             const signature = JSON.stringify(state);
             if (!force && signature === lastSignature) return;
             lastSignature = signature;

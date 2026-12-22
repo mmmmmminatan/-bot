@@ -1060,9 +1060,15 @@ def api_blackjack_shared_action():
                     else:
                         player["status"] = "stood"
 
-                    next_index = current_index + 1
-                    while next_index < len(players) and players[next_index].get("status") != "playing":
-                        next_index += 1
+                    # A hit does not end the player's turn unless it busts or reaches 21.
+                    # Advance only after stand, double, bust, or 21.
+                    if action == "hit" and player.get("status") == "playing":
+                        state["current_index"] = current_index
+                        next_index = current_index
+                    else:
+                        next_index = current_index + 1
+                        while next_index < len(players) and players[next_index].get("status") != "playing":
+                            next_index += 1
                     if next_index >= len(players):
                         state["phase"] = "dealer"
                         while _bj_card_value(state["dealer_cards"]) < 17:

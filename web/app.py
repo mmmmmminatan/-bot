@@ -2617,9 +2617,12 @@ def api_blackjack_table_state():
                     WHERE table_id=%s ORDER BY user_id""", (table_id,))
                 rows = cursor.fetchall()
             connection.commit()
-        players = [{"user_id": str(row[0]), "username": str(row[1]), "seat_index": int(row[2])}
-                   for row in rows]
-        my_seat = next((p["seat_index"] for p in players if p["user_id"] == uid), None)
+        players = [
+            {"user_id": str(row[0]), "username": str(row[1]),
+             "seat_index": int(row[2]), "is_me": str(row[0]) == uid}
+            for row in rows
+        ]
+        my_seat = next((p["seat_index"] for p in players if p["is_me"]), None)
         return jsonify({"ok": True, "table_id": table_id, "players": players,
                          "my_seat": my_seat, "count": len(players)})
     except Exception:

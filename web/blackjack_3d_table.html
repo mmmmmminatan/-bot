@@ -4404,26 +4404,50 @@
       let blackjackCsrfToken = null;
       async function getBlackjackCsrfToken() {
         if (blackjackCsrfToken) return blackjackCsrfToken;
-        const response = await fetch('/api/me', { credentials: 'same-origin', cache: 'no-store' });
-        const data = await response.json();
-        if (!response.ok || !data.authenticated || !data.csrf_token) {
-          throw new Error('Discordログインが必要です。');
+        let response;
+        try {
+          response = await fetch(new URL('/api/me', window.location.origin).href, {
+            credentials: 'same-origin', cache: 'no-store'
+          });
+        } catch (error) {
+          throw new Error('ログイン情報の通信に失敗しました: ' + (error.message || error));
         }
-        blackjackCsrfToken = data.csrf_token;
+        let data;
+        try { data = await response.json(); }
+        catch (_) { throw new Error('ログイン情報APIの応答形式が不正です（HTTP ' + response.status + '）。'); }
+        if (!response.ok || !data.authenticated || !data.csrf_token) {
+          throw new Error('Discordログインが必要です。ページを再読み込みしてログイン状態を確認してください。');
+        }
+        const token = String(data.csrf_token);
+        if (!/^[A-Za-z0-9_-]+$/.test(token)) {
+          throw new Error('CSRFトークンの形式が不正です。ページを再読み込みしてください。');
+        }
+        blackjackCsrfToken = token;
         return blackjackCsrfToken;
       }
       async function blackjackPost(path, payload) {
         const token = await getBlackjackCsrfToken();
-        const response = await fetch(path, {
-          method: 'POST', credentials: 'same-origin',
-          headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': token },
-          body: JSON.stringify(payload)
-        });
-        const data = await response.json();
+        let response;
+        try {
+          const requestUrl = new URL(path, window.location.origin).href;
+          response = await fetch(requestUrl, {
+            method: 'POST', credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': token },
+            body: JSON.stringify(payload)
+          });
+        } catch (error) {
+          throw new Error('ブラックジャックAPIへの送信に失敗しました: ' + (error.message || error));
+        }
+        let data;
+        try { data = await response.json(); }
+        catch (_) { throw new Error('ブラックジャックAPIの応答形式が不正です（HTTP ' + response.status + '）。'); }
         if (!response.ok || !data.ok) {
           if (data.error === 'insufficient_balance') throw new Error('OwO残高が足りません。');
           if (data.error === 'login_required') throw new Error('Discordログインが必要です。');
           if (data.error === 'invalid_bet') throw new Error(data.message || 'BET額が無効です。');
+          if (data.error === 'csrf_failed') throw new Error('認証情報の有効期限が切れています。ページを再読み込みしてください。');
+          if (data.error === 'already_joined') throw new Error('このラウンドには参加済みです。');
+          if (data.error === 'table_full') throw new Error('この卓は満席です。');
           throw new Error(data.message || ('OwO処理に失敗しました（' + (data.error || response.status) + '）。'));
         }
         if (Number.isFinite(Number(data.balance))) {

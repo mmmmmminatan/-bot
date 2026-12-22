@@ -614,7 +614,7 @@ def api_blackjack_table_join():
                 cursor.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (uid,))
                 # This game has only one table: remove any legacy registrations on tables 2-7.
                 cursor.execute("DELETE FROM web_blackjack_table_presence WHERE user_id=%s AND table_id<>1", (uid,))
-                cursor.execute("DELETE FROM web_blackjack_table_presence WHERE last_seen < NOW() - INTERVAL '45 seconds'")
+                cursor.execute("DELETE FROM web_blackjack_table_presence WHERE last_seen < NOW() - INTERVAL '3 minutes'")
                 # Keep existing seat assignments stable. Only new users receive the
                 # lowest currently free seat; never reorder players by heartbeat time.
                 cursor.execute("SELECT seat_index FROM web_blackjack_table_presence WHERE table_id=1 AND user_id=%s", (uid,))
@@ -1008,13 +1008,6 @@ def api_blackjack_shared_action():
                     # Deal in table order: each occupied player seat from right to left,
                     # then dealer, then repeat for the second card.
                     visual_order = (3, 2, 4, 1, 5, 0, 6)
-                    players.sort(key=lambda p: visual_order[int(
-                        (lambda row: row[0] if row else 3)(
-                            (cursor.execute(
-                                "SELECT seat_index FROM web_blackjack_table_presence WHERE table_id=1 AND user_id=%s",
-                                (p.get("user_id"),)
-                            ) or cursor.fetchone())
-                        ))] if False else 0)
                     seat_rows = {}
                     cursor.execute("SELECT user_id,seat_index FROM web_blackjack_table_presence WHERE table_id=1")
                     seat_rows = {str(row[0]): int(row[1]) for row in cursor.fetchall() if row[1] is not None}

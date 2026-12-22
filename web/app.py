@@ -2614,7 +2614,7 @@ def api_blackjack_table_heartbeat():
     data=request.get_json(silent=True) or {}
     try: table_id=int(data.get("table_id",0))
     except (TypeError,ValueError): table_id=0
-    if not 1<=table_id<=7:return jsonify({"ok":False,"error":"invalid_table"}),400
+    if table_id != 1:return jsonify({"ok":False,"error":"invalid_table"}),400
     try:
         with db_connection(DATABASE_URL,connect_timeout=8) as connection:
             with connection.cursor() as cursor:
@@ -3784,7 +3784,7 @@ def api_blackjack_shared_state():
         table_id = int(request.args.get("table_id", 0))
     except (TypeError, ValueError):
         table_id = 0
-    if not 1 <= table_id <= 7:
+    if table_id != 1:
         return jsonify({"ok": False, "error": "invalid_table"}), 400
     try:
         with db_connection(DATABASE_URL, connect_timeout=8) as connection:
@@ -3998,7 +3998,9 @@ def api_blackjack_shared_action():
                 cursor.execute("UPDATE web_blackjack_shared_tables SET state=%s::jsonb,updated_at=NOW() WHERE table_id=%s",
                                (json.dumps(state), table_id))
             connection.commit()
-        return jsonify({"ok": True, "state": state})
+        public_state = dict(state)
+        public_state.pop("shoe", None)
+        return jsonify({"ok": True, "state": public_state})
     except Exception:
         app.logger.exception("Blackjack shared action failed")
         return jsonify({"ok": False, "error": "shared_action_failed"}), 503

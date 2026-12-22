@@ -3561,7 +3561,12 @@
           ...(Array.isArray(state?.players) ? state.players : []),
           ...(Array.isArray(state?.waiting_players) ? state.waiting_players : [])
         ];
-        const participantIds = new Set(activePlayers.map(p => String(p.user_id)));
+        // Keep a seat occupied between rounds once the account has entered.
+        // Presence/heartbeat expiry after three minutes clears this flag server-side.
+        const participantIds = new Set([
+          ...activePlayers.map(p => String(p.user_id)),
+          ...(roster || []).filter(p => p.entered).map(p => String(p.user_id))
+        ]);
         const rosterById = new Map((roster || []).map(p => [String(p.user_id), Number(p.seat_index)]));
         const meIsParticipant = participantIds.has(String(viewerId));
         const myRosterSeat = rosterById.get(String(viewerId));
@@ -4575,7 +4580,7 @@
             const visualSeat = seatExpandOrder[seat];
             seatUsernames[visualSeat] = '';
           });
-          playableSeatCount = Math.max(1, Math.min(7, orderedPlayers.length || 1));
+          playableSeatCount = Math.max(1, Math.min(7, orderedPlayers.filter(p => p.entered).length || 1));
           updateActionPanelUI();
           updateScreenHandBadge();
         }
@@ -4795,7 +4800,7 @@
             if ((state.round_id || null) !== lastRoundId) resetSharedBoard(state.round_id || null);
             const seatMap = new Map(roster.map(p=>[String(p.user_id),Number(p.seat_index)]));
             const players = Array.isArray(state.players) ? state.players : [];
-            playableSeatCount = Math.max(1, Math.min(7, roster.length || 1));
+            playableSeatCount = Math.max(1, Math.min(7, roster.filter(p => p.entered).length || 1));
             const me = players.find(p=>String(p.user_id)===String(payload.viewer_id));
             seatUsernames.fill('');
             // Render every connected account in its own fixed seat, including spectators.
@@ -4816,10 +4821,15 @@
             // All clients use the same absolute seat positions; only the YOU marker differs.
             if (seatMap.size > 0) {
               const visualQueue = [];
-              const maxPlayerCards = Math.max(0, ...players.map(p => Array.isArray(p.cards) ? p.cards.length : 0));
+              const visualPlayers = players.slice().sort((a, b) => {
+                const seatA = seatMap.has(String(a.user_id)) ? seatExpandOrder[seatMap.get(String(a.user_id))] : -1;
+                const seatB = seatMap.has(String(b.user_id)) ? seatExpandOrder[seatMap.get(String(b.user_id))] : -1;
+                return seatB - seatA; // rightmost occupied seat first
+              });
+              const maxPlayerCards = Math.max(0, ...visualPlayers.map(p => Array.isArray(p.cards) ? p.cards.length : 0));
               const dealer = Array.isArray(state.dealer_cards) ? state.dealer_cards : [];
               for (let cardIndex = 0; cardIndex < maxPlayerCards; cardIndex++) {
-                players.forEach(p => {
+                visualPlayers.forEach(p => {
                   if (!seatMap.has(String(p.user_id))) return;
                   const cards = Array.isArray(p.cards) ? p.cards : [];
                   if (cardIndex < cards.length && cardIndex >= (drawn.players[p.user_id] || 0)) {

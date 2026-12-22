@@ -2379,7 +2379,7 @@
       const seatOverlayAnchorGroups = new Map();
       const extraSeatChipGroups = [];
       const seatExpandOrder = [3, 2, 4, 1, 5, 0, 6];
-      const seatUsernames = ['YOU', 'YOU', 'YOU', 'YOU', 'YOU', 'YOU', 'YOU'];
+      const seatUsernames = ['', '', '', '', '', '', ''];
       let playableSeatCount = 1;
       const extraSeatCardMeshes = new Map();
       const extraSeatSplitCardMeshes = new Map();
@@ -4445,22 +4445,27 @@
         const data = await response.json();
         if (!response.ok || !data.ok) throw new Error(data.message || data.error || '卓の状態を取得できません。');
         window.MBOT_BJ_ONLINE_STATE = data;
-        if (Array.isArray(data.players) && data.players.length) {
-          // The API returns stable seat_index values; always render in that order.
+        if (Array.isArray(data.players)) {
+          // Each browser marks only the roster entry identified by the server as its own account.
           const orderedPlayers = data.players.slice().sort((a, b) => Number(a.seat_index) - Number(b.seat_index));
-          const resolvedSeat = Number.isInteger(Number(data.my_seat)) ? Number(data.my_seat) : -1;
-          if (resolvedSeat >= 0 && resolvedSeat < 7) {
-            onlineMySeat = resolvedSeat;
-            activeSeatIndex = seatExpandOrder[resolvedSeat];
-          }
-          playableSeatCount = Math.max(1, Math.min(7, orderedPlayers.length));
+          const rawMySeat = data.my_seat;
+          const resolvedSeat = rawMySeat !== null && rawMySeat !== undefined && rawMySeat !== ''
+            ? Number(rawMySeat) : -1;
+          onlineMySeat = Number.isInteger(resolvedSeat) && resolvedSeat >= 0 && resolvedSeat < 7
+            ? resolvedSeat : null;
+          if (onlineMySeat !== null) activeSeatIndex = seatExpandOrder[onlineMySeat];
+
           seatUsernames.fill('');
           orderedPlayers.forEach((player) => {
             const seat = Number(player.seat_index);
             if (!Number.isInteger(seat) || seat < 0 || seat >= 7) return;
             const visualSeat = seatExpandOrder[seat];
-            seatUsernames[visualSeat] = seat === resolvedSeat ? 'YOU' : String(player.username || 'Player').slice(0, 18);
+            const isMe = player.is_me === true || seat === onlineMySeat;
+            seatUsernames[visualSeat] = isMe
+              ? 'YOU'
+              : String(player.username || 'Player').slice(0, 18);
           });
+          playableSeatCount = Math.max(1, Math.min(7, orderedPlayers.length || 1));
           updateActionPanelUI();
           updateScreenHandBadge();
         }

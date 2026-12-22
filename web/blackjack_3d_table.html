@@ -4580,7 +4580,7 @@
       // Server-authoritative multiplayer controller for the single 3D blackjack table.
       (() => {
         const sharedStateUrl = '/api/blackjack/shared/state?table_id=1';
-        let lastRoundId = null, lastSignature = '', busy = false;
+        let lastRoundId = null, lastSignature = '', busy = false, sharedDealTimer = null;
         let drawn = { players: {}, dealer: 0 };
         const suitSymbols = { S: '♠', H: '♥', D: '♦', C: '♣' };
         async function postAction(action, bet = 0) {
@@ -4642,6 +4642,16 @@
             updateActionPanelUI();
             if (myTurn && !wasMyTurn) startPlayerTurn();
             else if (!myTurn) stopTurnTimer();
+            if (state.phase === 'betting' && me && sharedDealTimer === null) {
+              sharedDealTimer = window.setTimeout(async () => {
+                sharedDealTimer = null;
+                try { await postAction('deal'); } catch (error) {
+                  if (!String(error.message || '').includes('cannot_deal')) console.warn('Shared blackjack deal:', error);
+                }
+              }, 9000);
+            } else if (state.phase !== 'betting' && sharedDealTimer !== null) {
+              window.clearTimeout(sharedDealTimer); sharedDealTimer = null;
+            }
             if(state.phase==='finished'){
               if(me?.status==='win') showYouWinBanner(Number(me.payout||0));
               bets.main=0; betStacks.main.length=0; updateBetUI();
@@ -4654,10 +4664,9 @@
           e.preventDefault();e.stopImmediatePropagation();
           if(busy)return;busy=true;deal.disabled=true;
           try{
-            // Join the active betting round first. If already joined, proceed to deal.
-            try { await postAction('start',Number(bets.main||0)); }
-            catch(err){ if(!String(err.message||'').includes('already_joined')) throw err; }
-            await postAction('deal');
+            // Join the shared betting window. The server starts the deal after the shared
+            // nine-second window so other browsers can join the same round.
+            await postAction('start',Number(bets.main||0));
           }catch(err){window.alert(err.message||'オンライン配札に失敗しました。');}
           finally{busy=false;deal.disabled=false;}
         },true);

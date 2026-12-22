@@ -2003,7 +2003,7 @@
         return shape;
       }
 
-      function createFeltTexture(activeSeatsSet) {
+      function createFeltTexture(activeSeatsSet, ownSeatIndex = 3) {
         const W = 2160;
         const H = 1200;
         const canvas = document.createElement('canvas');
@@ -2099,7 +2099,7 @@
           ctx.fillStyle = 'rgba(255, 255, 255, 0.045)';
           ctx.fill();
           ctx.lineWidth = 3.0;
-          ctx.strokeStyle = goldColor;
+          ctx.strokeStyle = idx === ownSeatIndex ? goldColor : 'rgba(190, 194, 202, 0.62)';
           ctx.stroke();
           ctx.restore();
         }
@@ -2398,6 +2398,8 @@
       const seatExpandOrder = [3, 2, 4, 1, 5, 0, 6];
       const seatUsernames = ['', '', '', '', '', '', ''];
       let playableSeatCount = 1;
+      let onlineOccupiedSeatIndices = null;
+      let onlineOwnSeatIndex = 3;
       const extraSeatCardMeshes = new Map();
       const extraSeatSplitCardMeshes = new Map();
       const chipColorHexMap = {
@@ -3565,14 +3567,22 @@
         const myRosterSeat = rosterById.get(String(viewerId));
         const ownSeat = meIsParticipant && Number.isInteger(myRosterSeat) && myRosterSeat >= 0 && myRosterSeat < bkSeatCount
           ? myRosterSeat : null;
+        onlineOccupiedSeatIndices = new Set(
+          (roster || [])
+            .filter(p => participantIds.has(String(p.user_id)))
+            .map(p => seatExpandOrder[Number(p.seat_index)])
+            .filter(idx => Number.isInteger(idx) && idx >= 0 && idx < bkSeatCount)
+        );
+        onlineOwnSeatIndex = ownSeat !== null ? seatExpandOrder[ownSeat] : -1;
 
-        if (ownSeat !== null && activeSeatPadGroup) {
-          const pos = getSeatArcTransform(ownSeat);
+        const visualOwnSeat = ownSeat !== null ? seatExpandOrder[ownSeat] : null;
+        if (visualOwnSeat !== null && activeSeatPadGroup) {
+          const pos = getSeatArcTransform(visualOwnSeat);
           activeSeatPadGroup.position.set(pos.wx, TABLE_TOP_Y + 0.0155 + 0.012, pos.wz);
           activeSeatPadGroup.rotation.y = pos.normalAngle;
           activeSeatPadGroup.visible = true;
-          activeSeatIndex = ownSeat;
-          seatOverlayAnchorGroups.set(ownSeat, activeSeatPadGroup);
+          activeSeatIndex = visualOwnSeat;
+          seatOverlayAnchorGroups.set(visualOwnSeat, activeSeatPadGroup);
         } else if (activeSeatPadGroup) {
           activeSeatPadGroup.visible = false;
         }
@@ -3580,11 +3590,11 @@
         playableSeatRings.forEach(entry => {
           const userAtSeat = (roster || []).find(p => Number(p.seat_index) === entry.seatIndex);
           const isParticipant = !!userAtSeat && participantIds.has(String(userAtSeat.user_id));
-          entry.group.visible = isParticipant && entry.seatIndex !== ownSeat;
+          entry.group.visible = isParticipant && entry.seatIndex !== visualOwnSeat;
           if (isParticipant) seatOverlayAnchorGroups.set(entry.seatIndex, entry.group);
         });
-        if (ownSeat !== null) seatOverlayAnchorGroups.set(ownSeat, activeSeatPadGroup);
-        syncTableBetChips();
+        if (visualOwnSeat !== null) seatOverlayAnchorGroups.set(visualOwnSeat, activeSeatPadGroup);
+        syncPlayableSeatRings();
       }
 
       function getActiveExtraSeatIndices() {
@@ -5691,13 +5701,13 @@
       }
 
       function syncPlayableSeatRings() {
-        const activeSet = new Set(seatExpandOrder.slice(0, playableSeatCount));
+        const activeSet = onlineOccupiedSeatIndices || new Set(seatExpandOrder.slice(0, playableSeatCount));
         playableSeatRings.forEach((entry) => {
           entry.group.visible = activeSet.has(entry.seatIndex);
         });
 
         const prevTex = feltMat.map;
-        feltMat.map = createFeltTexture(activeSet);
+        feltMat.map = createFeltTexture(activeSet, onlineOwnSeatIndex);
         feltMat.needsUpdate = true;
         if (prevTex && prevTex.dispose) {
           prevTex.dispose();

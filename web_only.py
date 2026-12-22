@@ -570,8 +570,15 @@ def api_blackjack_tables():
             with connection.cursor() as cursor:
                 cursor.execute("""CREATE TABLE IF NOT EXISTS web_blackjack_table_presence (
                     table_id SMALLINT NOT NULL, user_id TEXT NOT NULL,
-                    username TEXT NOT NULL DEFAULT 'Player', last_seen TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                    username TEXT NOT NULL DEFAULT 'Player',
+                    seat_index SMALLINT,
+                    entered BOOLEAN NOT NULL DEFAULT FALSE,
+                    last_activity_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                    last_seen TIMESTAMPTZ NOT NULL DEFAULT NOW(),
                     PRIMARY KEY(table_id,user_id))""")
+                cursor.execute("ALTER TABLE web_blackjack_table_presence ADD COLUMN IF NOT EXISTS seat_index SMALLINT")
+                cursor.execute("ALTER TABLE web_blackjack_table_presence ADD COLUMN IF NOT EXISTS entered BOOLEAN NOT NULL DEFAULT FALSE")
+                cursor.execute("ALTER TABLE web_blackjack_table_presence ADD COLUMN IF NOT EXISTS last_activity_at TIMESTAMPTZ NOT NULL DEFAULT NOW()")
                 cursor.execute("DELETE FROM web_blackjack_table_presence WHERE last_activity_at < NOW() - INTERVAL '3 minutes'")
                 cursor.execute("""SELECT table_id,COUNT(*) FROM web_blackjack_table_presence GROUP BY table_id""")
                 counts={int(r[0]):int(r[1]) for r in cursor.fetchall()}
@@ -669,9 +676,32 @@ def api_blackjack_table_heartbeat():
     except (TypeError,ValueError): table_id=0
     if table_id != 1:return jsonify({"ok":False,"error":"invalid_table"}),400
     try:
+        uid = str(user["id"])
         with psycopg2.connect(DATABASE_URL,connect_timeout=8) as connection:
             with connection.cursor() as cursor:
-                cursor.execute("UPDATE web_blackjack_table_presence SET last_seen=NOW() WHERE table_id=%s AND user_id=%s",(table_id,str(user["id"])))
+                # A heartbeat keeps the connection visible, but does not reset the
+                # three-minute idle timer. During an active shared hand, however,
+                # keep every participant's seat alive even while waiting for a turn.
+                cursor.execute("SELECT state FROM web_blackjack_shared_tables WHERE table_id=%s", (table_id,))
+                state_row = cursor.fetchone()
+                shared = state_row[0] if state_row else {}
+                if isinstance(shared, str):
+                    shared = json.loads(shared)
+                phase = str((shared or {}).get("phase") or "waiting")
+                active_ids = {
+                    str(p.get("user_id"))
+                    for key in ("players", "waiting_players")
+                    for p in ((shared or {}).get(key) or [])
+                    if isinstance(p, dict)
+                }
+                if phase in ("entry", "betting", "playing", "dealer") and uid in active_ids:
+                    cursor.execute("""UPDATE web_blackjack_table_presence
+                        SET last_seen=NOW(),last_activity_at=NOW()
+                        WHERE table_id=%s AND user_id=%s""", (table_id,uid))
+                else:
+                    cursor.execute("""UPDATE web_blackjack_table_presence
+                        SET last_seen=NOW()
+                        WHERE table_id=%s AND user_id=%s""", (table_id,uid))
                 found=cursor.rowcount>0
             connection.commit()
         return jsonify({"ok":found})

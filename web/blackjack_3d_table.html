@@ -3683,18 +3683,16 @@
         // 他の席は中央（Seat 4）側へ角度を和らげて隣のカードと干渉しにくくする
         const cardYaw = seatTf.normalAngle * 0.42;
 
-        // 2枚目の図のようなカスケード配置（席の円から内側へ離す）
-        // 右側（seatIdx >= 4）はシュー側へ伸びないよう、中央（-X）寄り＋控えめな奥行きに抑える
-        const isRightSeat = seatIdx >= 4;
+        // Keep every card at the same inward distance from the seat.
+        // Fan cards sideways along the seat tangent only; do not add depth per card.
         const seatClearance = bkOuterGroupR + CARD_H * 0.56;
-        const cascadeStepX = isRightSeat ? 0.048 : 0.095;
-        const cascadeStepZ = isRightSeat ? 0.072 : 0.115;
-        const localX = (isRightSeat ? -0.02 : -0.05) + slotIndex * cascadeStepX;
-        const localZ = -(seatClearance + slotIndex * cascadeStepZ);
-        const localY = 0.036 + slotIndex * 0.008;
+        const cascadeStepX = 0.072;
+        const localX = -0.04 + slotIndex * cascadeStepX;
+        const localZ = -seatClearance;
+        const localY = 0.036 + Math.min(slotIndex, 5) * 0.002;
 
         const localVec = new THREE.Vector3(localX, localY, localZ);
-        // Rotate the inward card offset with the seat's radial direction, not the card's display yaw.
+        // Rotate the local tangent/inward offsets to match this seat's orientation.
         localVec.applyAxisAngle(new THREE.Vector3(0, 1, 0), seatTf.normalAngle);
 
         const extraTarget = new THREE.Vector3(

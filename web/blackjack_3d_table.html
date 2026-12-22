@@ -4865,7 +4865,7 @@
         if(deal) deal.addEventListener('click',async e=>{
           e.preventDefault();e.stopImmediatePropagation();
           const livePhase = window.MBOT_BJ_ONLINE_STATE?.state?.phase;
-          if (busy || !bets.main || ['playing','dealer','betting'].includes(livePhase)) return;
+          if (busy || !bets.main || ['playing','dealer'].includes(livePhase)) return;
           busy=true;deal.disabled=true;
           try{
             // Only enter during the open entry/waiting phase. Mid-round devices are spectators.

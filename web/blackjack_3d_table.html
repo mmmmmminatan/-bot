@@ -2362,6 +2362,22 @@
         depthWrite: false,
         toneMapped: false
       });
+      const occupiedSeatRingMat = new THREE.MeshBasicMaterial({
+        color: 0x77777d,
+        transparent: true,
+        opacity: 0.58,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+        toneMapped: false
+      });
+      const occupiedSeatSubRingMat = new THREE.MeshBasicMaterial({
+        color: 0x99999f,
+        transparent: true,
+        opacity: 0.32,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+        toneMapped: false
+      });
 
       const bkArcRx = 1.48;
       const bkArcRz = 1.32;
@@ -2529,13 +2545,13 @@
 
         const outerSeatRingGeo = new THREE.RingGeometry(bkOuterGroupR - 0.0032, bkOuterGroupR, 48);
         outerSeatRingGeo.rotateX(-Math.PI / 2);
-        const outerSeatRing = new THREE.Mesh(outerSeatRingGeo, baumRingMat);
+        const outerSeatRing = new THREE.Mesh(outerSeatRingGeo, occupiedSeatRingMat);
         extraRingGroup.add(outerSeatRing);
 
-        const mainSpotPad = createBaumkuchenPad(bkMainR * 0.86, baumRingMat, baumSubRingMat, 0);
+        const mainSpotPad = createBaumkuchenPad(bkMainR * 0.86, occupiedSeatRingMat, occupiedSeatSubRingMat, 0);
         extraRingGroup.add(mainSpotPad);
 
-        const leftSidePad = createBaumkuchenPad(bkSideR * 0.92, baumRingMat, baumSubRingMat, 0);
+        const leftSidePad = createBaumkuchenPad(bkSideR * 0.92, occupiedSeatRingMat, occupiedSeatSubRingMat, 0);
         leftSidePad.position.set(-bkSideOffset, 0, 0);
         extraRingGroup.add(leftSidePad);
 

@@ -2375,6 +2375,7 @@
       const bkOuterGroupR = bkSideOffset + bkSideR + 0.014;
       let activeSeatIndex = 3;
       let activeSeatChipGroup = null;
+      let activeSeatPadGroup = null;
       const playableSeatRings = [];
       const seatOverlayAnchorGroups = new Map();
       const extraSeatChipGroups = [];
@@ -2476,6 +2477,7 @@
         const seatPadGroup = new THREE.Group();
         seatPadGroup.position.set(wx, TABLE_TOP_Y + 0.0155 + seatLiftY, wz);
         seatPadGroup.rotation.y = normalAngle;
+        activeSeatPadGroup = seatPadGroup;
 
         // 自分の席を囲む外周リング自体を浮き上がらせ、金色の側面壁を付ける
         const outerRingGeo = new THREE.RingGeometry(bkOuterGroupR - 0.004, bkOuterGroupR, 56);
@@ -2515,7 +2517,6 @@
 
       // 7席分の追加プレイ可能席リング（中央のSeat 4を基準に左右へ順番に点灯）
       for (let idx = 0; idx < bkSeatCount; idx++) {
-        if (idx === activeSeatIndex) continue;
         const t = bkSeatCount === 1 ? 0.5 : idx / (bkSeatCount - 1);
         const theta = bkStartAngle + t * (bkEndAngle - bkStartAngle);
         const wx = Math.sin(theta) * bkArcRx;
@@ -2542,7 +2543,7 @@
         rightSidePad.position.set(bkSideOffset, 0, 0);
         extraRingGroup.add(rightSidePad);
 
-        extraRingGroup.visible = false;
+        extraRingGroup.visible = idx !== 3;
 
         const extraChipGroup = new THREE.Group();
         extraChipGroup.position.set(0, 0.005, 0);
@@ -3532,6 +3533,42 @@
         const wz = bkCenterZ + Math.cos(theta) * bkArcRz;
         const normalAngle = Math.atan2(wx / (bkArcRx * bkArcRx), (wz - bkCenterZ) / (bkArcRz * bkArcRz));
         return { wx, wz, normalAngle };
+      }
+
+      // Online participant markers: each joined player gets one pad. The local
+      // viewer's own pad uses the raised gold rim; other participants use the
+      // standard seat pad. Merely watching the table never creates a gold pad.
+      function syncOnlineParticipantSeatVisuals(roster, state, viewerId) {
+        const activePlayers = [
+          ...(Array.isArray(state?.players) ? state.players : []),
+          ...(Array.isArray(state?.waiting_players) ? state.waiting_players : [])
+        ];
+        const participantIds = new Set(activePlayers.map(p => String(p.user_id)));
+        const rosterById = new Map((roster || []).map(p => [String(p.user_id), Number(p.seat_index)]));
+        const meIsParticipant = participantIds.has(String(viewerId));
+        const myRosterSeat = rosterById.get(String(viewerId));
+        const ownSeat = meIsParticipant && Number.isInteger(myRosterSeat) && myRosterSeat >= 0 && myRosterSeat < bkSeatCount
+          ? myRosterSeat : null;
+
+        if (ownSeat !== null && activeSeatPadGroup) {
+          const pos = getSeatArcTransform(ownSeat);
+          activeSeatPadGroup.position.set(pos.wx, TABLE_TOP_Y + 0.0155 + 0.012, pos.wz);
+          activeSeatPadGroup.rotation.y = pos.normalAngle;
+          activeSeatPadGroup.visible = true;
+          activeSeatIndex = ownSeat;
+          seatOverlayAnchorGroups.set(ownSeat, activeSeatPadGroup);
+        } else if (activeSeatPadGroup) {
+          activeSeatPadGroup.visible = false;
+        }
+
+        playableSeatRings.forEach(entry => {
+          const userAtSeat = (roster || []).find(p => Number(p.seat_index) === entry.seatIndex);
+          const isParticipant = !!userAtSeat && participantIds.has(String(userAtSeat.user_id));
+          entry.group.visible = isParticipant && entry.seatIndex !== ownSeat;
+          if (isParticipant) seatOverlayAnchorGroups.set(entry.seatIndex, entry.group);
+        });
+        if (ownSeat !== null) seatOverlayAnchorGroups.set(ownSeat, activeSeatPadGroup);
+        syncTableBetChips();
       }
 
       function getActiveExtraSeatIndices() {
@@ -4743,6 +4780,7 @@
               activeSeatIndex = seatExpandOrder[seatMap.get(String(me.user_id))];
               bets.main = Number(me.bet || 0);
             }
+            syncOnlineParticipantSeatVisuals(roster, state, payload.viewer_id);
             // Do not consume the visual card counts until the roster has arrived.
             // All clients use the same absolute seat positions; only the YOU marker differs.
             if (seatMap.size > 0) {

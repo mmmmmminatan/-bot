@@ -2586,6 +2586,45 @@ def api_blackjack_table_heartbeat():
         app.logger.exception("Blackjack table heartbeat failed")
         return jsonify({"ok":False,"error":"heartbeat_failed"}),503
 
+
+# BLACKJACK online table roster (shared across browsers)
+@app.get("/api/blackjack/tables/state")
+def api_blackjack_table_state():
+    user = session.get("user")
+    if not user:
+        return jsonify({"ok": False, "error": "login_required"}), 401
+    try:
+        table_id = int(request.args.get("table_id", 0))
+    except (TypeError, ValueError):
+        table_id = 0
+    if not 1 <= table_id <= 7:
+        return jsonify({"ok": False, "error": "invalid_table"}), 400
+    try:
+        uid = str(user["id"])
+        with db_connection(DATABASE_URL, connect_timeout=8) as connection:
+            with connection.cursor() as cursor:
+                cursor.execute("""CREATE TABLE IF NOT EXISTS web_blackjack_table_presence (
+                    table_id SMALLINT NOT NULL, user_id TEXT NOT NULL,
+                    username TEXT NOT NULL DEFAULT 'Player',
+                    last_seen TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                    PRIMARY KEY(table_id,user_id))""")
+                cursor.execute("DELETE FROM web_blackjack_table_presence WHERE last_seen < NOW() - INTERVAL '45 seconds'")
+                cursor.execute("""SELECT user_id, username,
+                    ROW_NUMBER() OVER (ORDER BY last_seen, user_id) - 1 AS seat_index
+                    FROM web_blackjack_table_presence
+                    WHERE table_id=%s ORDER BY last_seen, user_id""", (table_id,))
+                rows = cursor.fetchall()
+            connection.commit()
+        players = [{"user_id": str(row[0]), "username": str(row[1]), "seat_index": int(row[2])}
+                   for row in rows]
+        my_seat = next((p["seat_index"] for p in players if p["user_id"] == uid), None)
+        return jsonify({"ok": True, "table_id": table_id, "players": players,
+                         "my_seat": my_seat, "count": len(players)})
+    except Exception:
+        app.logger.exception("Blackjack table state failed")
+        return jsonify({"ok": False, "error": "table_state_failed"}), 503
+
+
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=int(os.environ.get("PORT", "10000")))
 ,bet BIGINT NOT NULL DEFAULT 0,win_amount BIGINT NOT NULL DEFAULT 0,net_result BIGINT NOT NULL DEFAULT 0,created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())")

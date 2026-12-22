@@ -4692,7 +4692,7 @@
                 try { await postAction('deal'); } catch (error) {
                   if (!String(error.message || '').includes('cannot_deal')) console.warn('Shared blackjack deal:', error);
                 }
-              }, 9000);
+              }, state.entry_window_closed ? 900 : 9000);
             } else if (state.phase !== 'betting' && sharedDealTimer !== null) {
               window.clearTimeout(sharedDealTimer); sharedDealTimer = null;
             }

@@ -783,11 +783,11 @@ def api_blackjack_shared_state():
                 if isinstance(state, str):
                     state = json.loads(state)
                 if state.get("phase") == "entry" and int(state.get("entry_deadline_ms", 0) or 0) <= int(__import__("time").time() * 1000):
-                    state["phase"] = "waiting"
-                    state["players"] = []
+                    state["phase"] = "betting" if state.get("players") else "waiting"
                     state["waiting_players"] = []
                     state["dealer_cards"] = []
                     state.pop("entry_deadline_ms", None)
+                    state["entry_window_closed"] = bool(state.get("players"))
                     cursor.execute("UPDATE web_blackjack_shared_tables SET state=%s::jsonb,updated_at=NOW() WHERE table_id=%s",
                                    (json.dumps(state), table_id))
         if isinstance(state, str):
@@ -883,7 +883,7 @@ def api_blackjack_shared_action():
                         if len(waiting) + len(players) >= 7:
                             connection.rollback()
                             return jsonify({"ok": False, "error": "table_full"}), 409
-                    elif phase == "betting":
+                    elif phase in ("betting", "entry"):
                         if len(players) >= 7:
                             connection.rollback()
                             return jsonify({"ok": False, "error": "table_full"}), 409
@@ -902,7 +902,7 @@ def api_blackjack_shared_action():
                                   "cards": [], "status": "waiting", "payout": 0}
                     if phase in ("playing", "dealer"):
                         waiting.append(new_player)
-                    elif phase == "betting":
+                    elif phase in ("betting", "entry"):
                         players.append(new_player)
                     else:
                         # First click during the entry window creates the next round.
@@ -930,6 +930,7 @@ def api_blackjack_shared_action():
                             p["cards"] = [_bj_draw(state), _bj_draw(state)]
                             p["status"] = "playing"
                     state["dealer_cards"] = [_bj_draw(state), _bj_draw(state)]
+                    state.pop("entry_window_closed", None)
                     state["phase"] = "playing"
                     state["current_index"] = 0
                     # Automatically stand on a natural 21 and find the first actionable seat.

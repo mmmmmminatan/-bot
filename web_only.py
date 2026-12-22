@@ -818,6 +818,32 @@ def api_blackjack_shared_state():
                     state["dealer_cards"] = dealer_cards
                     cursor.execute("UPDATE web_blackjack_shared_tables SET state=%s::jsonb,updated_at=NOW() WHERE table_id=%s",
                                    (json.dumps(state), table_id))
+                # Emergency close for a round stranded by an earlier client/action.
+                # This path is idempotent and never credits a second payout.
+                players = state.get("players") or []
+                phase_now = state.get("phase")
+                if players and phase_now not in ("waiting", "entry", "finished"):
+                    has_actionable_player = any(p.get("status") == "playing" for p in players)
+                    if not has_actionable_player:
+                        dealer_cards = state.get("dealer_cards") or []
+                        if dealer_cards:
+                            while _bj_card_value(dealer_cards) < 17:
+                                dealer_cards.append(_bj_draw(state))
+                            state["dealer_cards"] = dealer_cards
+                        dealer_total = _bj_card_value(dealer_cards) if dealer_cards else 0
+                        for p in players:
+                            if p.get("status") in ("waiting", "playing", "stood", "bust", "stand"):
+                                total = _bj_card_value(p.get("cards") or [])
+                                if p.get("status") == "bust" or (dealer_cards and dealer_total <= 21 and dealer_total > total):
+                                    p["status"] = "loss"
+                                elif dealer_cards and (total > dealer_total or dealer_total > 21):
+                                    p["status"] = "win"
+                                else:
+                                    p["status"] = "push"
+                        state["phase"] = "finished"
+                        state["current_index"] = -1
+                        cursor.execute("UPDATE web_blackjack_shared_tables SET state=%s::jsonb,updated_at=NOW() WHERE table_id=%s",
+                                       (json.dumps(state), table_id))
         if isinstance(state, str):
             state = json.loads(state)
         public_state = dict(state or {})

@@ -822,7 +822,9 @@ def api_blackjack_shared_state():
                 # This path is idempotent and never credits a second payout.
                 players = state.get("players") or []
                 phase_now = state.get("phase")
-                if players and phase_now not in ("waiting", "entry", "finished"):
+                # Never auto-finish the betting phase: newly entered players are
+                # intentionally "waiting" with no cards until the shared deal action.
+                if players and phase_now in ("playing", "dealer"):
                     has_actionable_player = any(p.get("status") == "playing" for p in players)
                     if not has_actionable_player:
                         dealer_cards = state.get("dealer_cards") or []

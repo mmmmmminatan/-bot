@@ -4433,7 +4433,7 @@
         return data;
       }
       // Register this browser in the selected shared table and keep its presence alive.
-      const onlineTableId = Math.max(1, Math.min(7, Number(new URLSearchParams(location.search).get('table') || 1)));
+      const onlineTableId = 1; // Blackjack is a single shared online table.
       let onlineTableJoined = false;
       let onlineHeartbeatTimer = null;
       let onlineRosterTimer = null;

@@ -572,7 +572,7 @@ def api_blackjack_tables():
                     table_id SMALLINT NOT NULL, user_id TEXT NOT NULL,
                     username TEXT NOT NULL DEFAULT 'Player', last_seen TIMESTAMPTZ NOT NULL DEFAULT NOW(),
                     PRIMARY KEY(table_id,user_id))""")
-                cursor.execute("DELETE FROM web_blackjack_table_presence WHERE last_seen < NOW() - INTERVAL '3 minutes'")
+                cursor.execute("DELETE FROM web_blackjack_table_presence WHERE last_activity_at < NOW() - INTERVAL '3 minutes'")
                 cursor.execute("""SELECT table_id,COUNT(*) FROM web_blackjack_table_presence GROUP BY table_id""")
                 counts={int(r[0]):int(r[1]) for r in cursor.fetchall()}
                 cursor.execute("SELECT COUNT(DISTINCT table_id) FROM web_blackjack_table_presence WHERE user_id=%s",(str(user["id"]),))
@@ -610,11 +610,12 @@ def api_blackjack_table_join():
                     PRIMARY KEY(table_id, user_id))""")
                 cursor.execute("ALTER TABLE web_blackjack_table_presence ADD COLUMN IF NOT EXISTS seat_index SMALLINT")
                 cursor.execute("ALTER TABLE web_blackjack_table_presence ADD COLUMN IF NOT EXISTS entered BOOLEAN NOT NULL DEFAULT FALSE")
+                cursor.execute("ALTER TABLE web_blackjack_table_presence ADD COLUMN IF NOT EXISTS last_activity_at TIMESTAMPTZ NOT NULL DEFAULT NOW()")
                 cursor.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", ("blackjack-single-table",))
                 cursor.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (uid,))
                 # This game has only one table: remove any legacy registrations on tables 2-7.
                 cursor.execute("DELETE FROM web_blackjack_table_presence WHERE user_id=%s AND table_id<>1", (uid,))
-                cursor.execute("DELETE FROM web_blackjack_table_presence WHERE last_seen < NOW() - INTERVAL '3 minutes'")
+                cursor.execute("DELETE FROM web_blackjack_table_presence WHERE last_activity_at < NOW() - INTERVAL '3 minutes'")
                 # Keep existing seat assignments stable. Only new users receive the
                 # lowest currently free seat; never reorder players by heartbeat time.
                 cursor.execute("SELECT seat_index FROM web_blackjack_table_presence WHERE table_id=1 AND user_id=%s", (uid,))
@@ -643,7 +644,7 @@ def api_blackjack_table_join():
                 else:
                     cursor.execute("""
                         UPDATE web_blackjack_table_presence
-                        SET username=%s, last_seen=NOW()
+                        SET username=%s, last_seen=NOW(), last_activity_at=NOW()
                         WHERE table_id=1 AND user_id=%s
                     """, (username, uid))
                 cursor.execute("CREATE UNIQUE INDEX IF NOT EXISTS web_blackjack_presence_seat_uq ON web_blackjack_table_presence(table_id,seat_index) WHERE seat_index IS NOT NULL")
@@ -700,9 +701,12 @@ def api_blackjack_table_state():
                     username TEXT NOT NULL DEFAULT 'Player',
                     seat_index SMALLINT,
                     entered BOOLEAN NOT NULL DEFAULT FALSE,
+                    last_activity_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
                     last_seen TIMESTAMPTZ NOT NULL DEFAULT NOW(),
                     PRIMARY KEY(table_id,user_id))""")
                 cursor.execute("ALTER TABLE web_blackjack_table_presence ADD COLUMN IF NOT EXISTS seat_index SMALLINT")
+                cursor.execute("ALTER TABLE web_blackjack_table_presence ADD COLUMN IF NOT EXISTS entered BOOLEAN NOT NULL DEFAULT FALSE")
+                cursor.execute("ALTER TABLE web_blackjack_table_presence ADD COLUMN IF NOT EXISTS last_activity_at TIMESTAMPTZ NOT NULL DEFAULT NOW()")
                 # Serialize roster reads with joins, but preserve each player's assigned seat.
                 # Heartbeat timing must never move a player to a different chair.
                 cursor.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", ("blackjack-single-table",))
@@ -972,7 +976,7 @@ def api_blackjack_shared_action():
                         connection.rollback()
                         return jsonify({"ok": False, "error": "insufficient_balance", "balance": balance}), 400
                     cursor.execute("UPDATE web_owo_balances SET balance=balance-%s,updated_at=NOW() WHERE user_id=%s", (bet, uid))
-                    cursor.execute("UPDATE web_blackjack_table_presence SET entered=TRUE,last_seen=NOW() WHERE table_id=1 AND user_id=%s", (uid,))
+                    cursor.execute("UPDATE web_blackjack_table_presence SET entered=TRUE,last_seen=NOW(),last_activity_at=NOW() WHERE table_id=1 AND user_id=%s", (uid,))
                     new_player = {"user_id": uid, "username": display, "bet": bet,
                                   "cards": [], "status": "waiting", "payout": 0}
                     if phase in ("playing", "dealer"):
@@ -1051,6 +1055,7 @@ def api_blackjack_shared_action():
                         state["current_index"] = -1
 
                 elif action in ("hit", "stand", "double"):
+                    cursor.execute("UPDATE web_blackjack_table_presence SET last_activity_at=NOW(),last_seen=NOW() WHERE table_id=1 AND user_id=%s", (uid,))
                     if phase != "playing" or not player or player.get("status") != "playing":
                         connection.rollback()
                         return jsonify({"ok": False, "error": "not_active"}), 409

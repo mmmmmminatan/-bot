@@ -4708,6 +4708,11 @@
                 });
               }
             } else if (state.phase === 'entry') {
+              const entryRoundId = String(state.round_id || 'finished');
+              if (collectedRoundId !== entryRoundId) {
+                collectedRoundId = entryRoundId;
+                collectCardsToDiscardTower(() => {});
+              }
               const remaining = Math.max(0, Math.ceil((Number(state.entry_deadline_ms || 0) - Date.now()) / 1000));
               if (deal) deal.textContent = remaining > 0 ? 'DEAL NOW · ' + remaining : 'ENTRY CLOSED';
               if (deal) deal.disabled = remaining <= 0;

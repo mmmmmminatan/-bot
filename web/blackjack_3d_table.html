@@ -4634,6 +4634,8 @@
             drawn.dealer=dealer.length;
             updateScreenHandBadge(); updateDealerHud(); updateBetUI();
             const myIndex=players.findIndex(p=>String(p.user_id)===String(payload.viewer_id));
+            turnSeatOrder = players.map(p => seatMap.has(String(p.user_id)) ? seatExpandOrder[seatMap.get(String(p.user_id))] : -1).filter(seat => seat >= 0);
+            turnSeatCursor = Math.max(0, myIndex);
             const myTurn=state.phase==='playing' && myIndex>=0 && Number(state.current_index)===myIndex && players[myIndex]?.status==='playing';
             const wasMyTurn=isPlayerTurn;
             isPlayerTurn=!!myTurn;

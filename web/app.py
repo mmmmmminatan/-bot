@@ -2539,6 +2539,8 @@ def api_blackjack_table_join():
                     table_id SMALLINT NOT NULL,user_id TEXT NOT NULL,username TEXT NOT NULL DEFAULT 'Player',
                     last_seen TIMESTAMPTZ NOT NULL DEFAULT NOW(),PRIMARY KEY(table_id,user_id))""")
                 cursor.execute("DELETE FROM web_blackjack_table_presence WHERE last_seen < NOW() - INTERVAL '45 seconds'")
+                # Serialize joins per table so two users cannot both take the last seat.
+                cursor.execute("SELECT pg_advisory_xact_lock(hashtext(%s))",("blackjack-table:"+str(table_id),))
                 cursor.execute("SELECT pg_advisory_xact_lock(hashtext(%s))",(uid,))
                 cursor.execute("SELECT COUNT(DISTINCT table_id) FROM web_blackjack_table_presence WHERE user_id=%s",(uid,))
                 mine=int(cursor.fetchone()[0] or 0)
@@ -2610,7 +2612,7 @@ def api_blackjack_table_state():
                     PRIMARY KEY(table_id,user_id))""")
                 cursor.execute("DELETE FROM web_blackjack_table_presence WHERE last_seen < NOW() - INTERVAL '45 seconds'")
                 cursor.execute("""SELECT user_id, username,
-                    ROW_NUMBER() OVER (ORDER BY last_seen, user_id) - 1 AS seat_index
+                    ROW_NUMBER() OVER (ORDER BY user_id) - 1 AS seat_index
                     FROM web_blackjack_table_presence
                     WHERE table_id=%s ORDER BY user_id""", (table_id,))
                 rows = cursor.fetchall()

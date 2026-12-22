@@ -711,18 +711,34 @@ def api_blackjack_table_state():
                     seat_index SMALLINT,
                     last_seen TIMESTAMPTZ NOT NULL DEFAULT NOW(),
                     PRIMARY KEY(table_id,user_id))""")
-                cursor.execute("DELETE FROM web_blackjack_table_presence WHERE last_seen < NOW() - INTERVAL '45 seconds'")
                 cursor.execute("ALTER TABLE web_blackjack_table_presence ADD COLUMN IF NOT EXISTS seat_index SMALLINT")
+                # Serialize seat-map repair with joins. This prevents two users from ever
+                # being assigned the same visual seat, including legacy/corrupt rows.
+                cursor.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", ("blackjack-single-table",))
+                cursor.execute("DELETE FROM web_blackjack_table_presence WHERE last_seen < NOW() - INTERVAL '45 seconds'")
+                # Move every seat to a unique temporary negative index first, then
+                # compact back to 0..N-1. This is safe even with the unique seat index.
                 cursor.execute("""
                     WITH ranked AS (
-                        SELECT table_id, user_id,
-                               ROW_NUMBER() OVER (PARTITION BY table_id ORDER BY user_id) - 1 AS seat
-                        FROM web_blackjack_table_presence WHERE seat_index IS NULL
+                        SELECT user_id,
+                               ROW_NUMBER() OVER (ORDER BY last_seen DESC, user_id) AS rn
+                        FROM web_blackjack_table_presence
+                        WHERE table_id=1
                     )
                     UPDATE web_blackjack_table_presence p
-                    SET seat_index = ranked.seat
+                    SET seat_index = -ranked.rn
                     FROM ranked
-                    WHERE p.table_id=ranked.table_id AND p.user_id=ranked.user_id
+                    WHERE p.table_id=1 AND p.user_id=ranked.user_id
+                """)
+                cursor.execute("""
+                    UPDATE web_blackjack_table_presence
+                    SET seat_index = -seat_index - 1
+                    WHERE table_id=1
+                """)
+                cursor.execute("""
+                    CREATE UNIQUE INDEX IF NOT EXISTS web_blackjack_presence_seat_uq
+                    ON web_blackjack_table_presence(table_id,seat_index)
+                    WHERE seat_index IS NOT NULL
                 """)
                 cursor.execute("""SELECT user_id, username, seat_index
                     FROM web_blackjack_table_presence
@@ -735,7 +751,7 @@ def api_blackjack_table_state():
             for row in rows
         ]
         my_seat = next((p["seat_index"] for p in players if p["is_me"]), None)
-        return jsonify({"ok": True, "table_id": table_id, "players": players,
+        return jsonify({"ok": True, "table_id": 1, "players": players,
                          "my_seat": my_seat, "count": len(players)})
     except Exception:
         app.logger.exception("Blackjack table state failed")

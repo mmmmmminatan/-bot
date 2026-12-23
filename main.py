@@ -3593,6 +3593,7 @@ async def code_setup_command(
         return
     min_deposit = int(min_owo_deposit) if "deposit" in selected else None
     max_count = int(max_uses) if "limit" in selected else None
+    await interaction.response.defer(ephemeral=True)
     try:
         with connect() as connection:
             with connection.cursor() as cursor:
@@ -3608,7 +3609,7 @@ async def code_setup_command(
                     INSERT INTO web_reward_codes(code,currency,reward,conditions,max_uses,created_by)
                     VALUES (?,?,?,?,?,?)
                 """, (code_value,currency.value,int(reward),json.dumps({"min_owo_deposit":min_deposit}),max_count,str(interaction.user.id)))
-        await interaction.response.send_message(
+        await interaction.followup.send(
             f"✅ コード **{code_value}** を作成したよ。\n報酬：**{int(reward):,} {currency.value}**\n"
             f"条件：**{', '.join(sorted(selected)) if selected else 'なし'}**"
             + (f"\n累計OWO入金：{min_deposit:,}以上" if min_deposit else "")
@@ -3617,14 +3618,11 @@ async def code_setup_command(
             ephemeral=True,
         )
     except sqlite3.IntegrityError:
-        await interaction.response.send_message("そのコードは既に使われているよ。", ephemeral=True)
+        await interaction.followup.send("そのコードは既に使われているよ。", ephemeral=True)
     except Exception:
         traceback.print_exc()
         msg = "コード作成に失敗したよ。"
-        if interaction.response.is_done():
-            await interaction.followup.send(msg, ephemeral=True)
-        else:
-            await interaction.response.send_message(msg, ephemeral=True)
+        await interaction.followup.send(msg, ephemeral=True)
 
 
 @bot.tree.command(
@@ -4213,11 +4211,13 @@ async def decidecash_command(interaction: discord.Interaction, target: discord.U
         await interaction.response.send_message("残高にマイナスの値は設定できないよ。", ephemeral=True)
         return
 
+    await interaction.response.defer(ephemeral=True)
+
     try:
         before, after = web_update_owo_score(target.id, set_to=amount)
     except Exception:
         traceback.print_exc()
-        await interaction.response.send_message("OWO残高の設定に失敗したよ。", ephemeral=True)
+        await interaction.followup.send("OWO残高の設定に失敗したよ。", ephemeral=True)
         return
 
     embed = discord.Embed(
@@ -4231,7 +4231,7 @@ async def decidecash_command(interaction: discord.Interaction, target: discord.U
         color=discord.Color.gold(),
     )
 
-    await interaction.response.send_message(embed=embed, ephemeral=True)
+    await interaction.followup.send(embed=embed, ephemeral=True)
 
     # 履歴用データに記録
     record_coin({

@@ -80,8 +80,15 @@ class TursoCursor:
                 self.cursor.execute("ALTER TABLE %s ADD COLUMN %s %s" % (table, column, definition))
             return self
         self.connection._mark_dirty(sql)
+        params = _normalize(params or ())
+        if sql == "SELECT 1":
+            params = ()
+        if "= ANY(?)" in sql and params:
+            values = params[-1] if isinstance(params[-1], (list, tuple)) else [params[-1]]
+            sql = sql.replace("= ANY(?)", "IN (" + ",".join("?" for _ in values) + ")")
+            params = tuple(params[:-1]) + tuple(values)
         try:
-            self.cursor.execute(sql, _normalize(params or ()))
+            self.cursor.execute(sql, params)
         except ValueError as exc:
             _raise_integrity_error(exc)
         return self

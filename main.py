@@ -8083,7 +8083,15 @@ def web_api_owner_visitors():
         with connect(DATABASE_URL, connect_timeout=8) as connection:
             with connection.cursor() as cursor:
                 cursor.execute('''CREATE TABLE IF NOT EXISTS web_visit_sessions (session_id TEXT PRIMARY KEY, user_id TEXT NOT NULL, username TEXT, display_name TEXT NOT NULL, avatar TEXT, first_seen TIMESTAMPTZ NOT NULL DEFAULT NOW(), last_seen TIMESTAMPTZ NOT NULL DEFAULT NOW())''')
-                cursor.execute('''SELECT user_id, (ARRAY_AGG(display_name ORDER BY last_seen DESC))[1], (ARRAY_AGG(username ORDER BY last_seen DESC))[1], (ARRAY_AGG(avatar ORDER BY last_seen DESC))[1], COUNT(*), MIN(first_seen), MAX(last_seen) FROM web_visit_sessions GROUP BY user_id ORDER BY MAX(last_seen) DESC LIMIT 500''')
+                cursor.execute('''SELECT s.user_id,
+                           (SELECT display_name FROM web_visit_sessions v WHERE v.user_id=s.user_id ORDER BY v.last_seen DESC LIMIT 1),
+                           (SELECT username FROM web_visit_sessions v WHERE v.user_id=s.user_id ORDER BY v.last_seen DESC LIMIT 1),
+                           (SELECT avatar FROM web_visit_sessions v WHERE v.user_id=s.user_id ORDER BY v.last_seen DESC LIMIT 1),
+                           COUNT(*), MIN(s.first_seen), MAX(s.last_seen)
+                    FROM web_visit_sessions s
+                    GROUP BY s.user_id
+                    ORDER BY MAX(s.last_seen) DESC
+                    LIMIT 500''')
                 rows = cursor.fetchall()
         visitors = [{'user_id': r[0], 'display_name': r[1], 'username': r[2], 'avatar': r[3], 'visits': r[4], 'first_seen': r[5].isoformat(), 'last_seen': r[6].isoformat()} for r in rows]
         return jsonify({'ok': True, 'visitors': visitors})

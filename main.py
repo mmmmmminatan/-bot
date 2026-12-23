@@ -8056,11 +8056,9 @@ def web_redeem_code_api():
 
 @app.route("/")
 def home():
-    response = send_from_directory(str(WEB_DIR), "index.html", max_age=0, conditional=False)
-    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
-    response.headers["Pragma"] = "no-cache"
-    response.headers["Expires"] = "0"
-    return response
+    # Public lobby HTML is identical for guests and signed-in users; account
+    # details load separately. Cache briefly to speed up repeat visits.
+    return send_from_directory(str(WEB_DIR), "index.html", max_age=60, conditional=True)
 
 
 @app.route("/health")

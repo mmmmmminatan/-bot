@@ -685,7 +685,6 @@ def upload_owner_game_icons():
         return jsonify({"ok":False,"error":"csrf_failed"}),403
     files=request.files.getlist("files")
     if not files: return jsonify({"ok":False,"error":"no_files"}),400
-    if len(files)>30: return jsonify({"ok":False,"error":"too_many_files","limit":30}),400
     prepared=[]; total=0
     allowed={"PNG":"image/png","JPEG":"image/jpeg","WEBP":"image/webp"}
     for uploaded in files:

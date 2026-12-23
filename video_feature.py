@@ -14,7 +14,7 @@ import yt_dlp
 
 DATA_DIR = Path(os.getenv("DATA_DIR", "."))
 CONFIG_FILE = DATA_DIR / "video_role_config.json"
-DATABASE_URL = os.getenv("DATABASE_URL")
+DATABASE_URL = os.getenv("TURSO_DATABASE_URL")
 video_role_config = {}
 
 # 一般向けの公開動画を扱う対応サイト
@@ -38,8 +38,8 @@ def load_config():
 
     if DATABASE_URL:
         try:
-            import psycopg2
-            with psycopg2.connect(DATABASE_URL, connect_timeout=10) as conn:
+            from database import connect
+            with connect() as conn:
                 with conn.cursor() as cur:
                     cur.execute("""
                         CREATE TABLE IF NOT EXISTS bot_json_data (
@@ -80,8 +80,8 @@ def save_config():
 
     if DATABASE_URL:
         try:
-            import psycopg2
-            with psycopg2.connect(DATABASE_URL, connect_timeout=10) as conn:
+            from database import connect
+            with connect() as conn:
                 with conn.cursor() as cur:
                     cur.execute("""
                         CREATE TABLE IF NOT EXISTS bot_json_data (

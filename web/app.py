@@ -1,4 +1,5 @@
 import json
+import sqlite3
 import math
 import mimetypes
 import os
@@ -1541,45 +1542,34 @@ def api_plinko_play():
 
 @app.get('/api/win-feed/stream')
 def api_win_feed_stream():
+    """Refresh the feed periodically; Turso/libSQL does not support LISTEN/NOTIFY."""
     if not DATABASE_URL:
-        return Response('event: refresh\
-data: {}\
-\
-', mimetype='text/event-stream')
+        return Response('event: refresh\\ndata: {}\\n\\n', mimetype='text/event-stream')
+
     @stream_with_context
     def events():
-        conn=None
-        try:
-            conn=db_connection(DATABASE_URL,connect_timeout=8)
-            conn.set_isolation_level(psycopg2.extensions.ISOLATION_LEVEL_AUTOCOMMIT)
-            cur=conn.cursor()
-            cur.execute('LISTEN mbot_win_feed')
-            yield 'event: refresh\
-data: {}\
-\
-'
-            while True:
-                ready=select.select([conn],[],[],15)
-                if ready[0]:
-                    conn.poll()
-                    while conn.notifies:
-                        conn.notifies.pop(0)
-                    yield 'event: refresh\
-data: {}\
-\
-'
+        last_activity_id = None
+        while True:
+            try:
+                with db_connection() as conn:
+                    with conn.cursor() as cur:
+                        cur.execute("SELECT COALESCE(MAX(activity_id), 0) FROM web_game_activity")
+                        row = cur.fetchone()
+                        current_id = int(row[0] or 0) if row else 0
+                if current_id != last_activity_id:
+                    yield 'event: refresh\\ndata: {}\\n\\n'
+                    last_activity_id = current_id
                 else:
-                    yield ': keep-alive\
-\
-'
-        except GeneratorExit:
-            raise
-        except Exception:
-            app.logger.exception('Win feed stream disconnected')
-        finally:
-            if conn is not None:
-                conn.close()
-    return Response(events(),mimetype='text/event-stream',headers={'Cache-Control':'no-cache','X-Accel-Buffering':'no','Connection':'keep-alive'})
+                    yield ': keep-alive\\n\\n'
+            except GeneratorExit:
+                raise
+            except Exception:
+                app.logger.exception('Win feed polling stream failed')
+                yield 'event: refresh\\ndata: {}\\n\\n'
+            time.sleep(3)
+
+    return Response(events(), mimetype='text/event-stream',
+                    headers={'Cache-Control':'no-cache','X-Accel-Buffering':'no','Connection':'keep-alive'})
 
 @app.get('/api/win-feed')
 def api_win_feed():
@@ -2213,7 +2203,7 @@ def api_mine_start():
                 score -= bet
             connection.commit()
         return jsonify({"ok": True, "balance": score, "game": game})
-    except psycopg2.errors.UniqueViolation:
+    except sqlite3.IntegrityError:
         app.logger.info("Mine start blocked by active round")
         return jsonify({"error": "active_round", "message": "進行中のMINEゲームがあります。続きからプレイしてね。"}), 409
     except Exception:

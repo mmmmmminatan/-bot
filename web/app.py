@@ -17,8 +17,7 @@ from io import BytesIO
 from functools import lru_cache
 from PIL import Image
 
-import psycopg2
-from psycopg2.pool import ThreadedConnectionPool
+from database import connect
 from flask import Flask, Response, jsonify, redirect, request, session, send_from_directory, send_file, stream_with_context
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -109,31 +108,13 @@ app.config.update(
 DISCORD_CLIENT_ID = os.environ.get("DISCORD_CLIENT_ID", "")
 DISCORD_CLIENT_SECRET = os.environ.get("DISCORD_CLIENT_SECRET", "")
 DISCORD_REDIRECT_URI = os.environ.get("DISCORD_REDIRECT_URI", "")
-DATABASE_URL = os.environ.get("DATABASE_URL", "")
+DATABASE_URL = os.environ.get("TURSO_DATABASE_URL", "")
 
-# Reuse PostgreSQL connections across requests. psycopg2 connection context
-# managers commit/rollback transactions but do not close the underlying socket.
-_DB_POOL = None
-_DB_POOL_LOCK = threading.Lock()
-
+# Use the same Turso connection layer as the Discord bot.
 @contextmanager
 def db_connection(*args, **kwargs):
-    global _DB_POOL
-    if not DATABASE_URL:
-        raise RuntimeError("DATABASE_URL is not configured")
-    with _DB_POOL_LOCK:
-        if _DB_POOL is None:
-            _DB_POOL = ThreadedConnectionPool(
-                1, 32, DATABASE_URL, connect_timeout=5,
-                keepalives=1, keepalives_idle=30,
-                keepalives_interval=10, keepalives_count=3,
-            )
-    connection = _DB_POOL.getconn()
-    try:
-        with connection:
-            yield connection
-    finally:
-        _DB_POOL.putconn(connection)
+    with connect() as connection:
+        yield connection
 
 # Discord network logging must never hold a game response open.
 _WEB_LOG_EXECUTOR = ThreadPoolExecutor(max_workers=4, thread_name_prefix="web-win-log")

@@ -436,8 +436,10 @@ def _ensure_json_table(cursor):
 
 def load_json(path, default):
     """Load application state exclusively from the Turso JSON store."""
-    if not TURSO_DATABASE_URL:
-        raise RuntimeError("TURSO_DATABASE_URL is required; local JSON storage is disabled.")
+    if not TURSO_DATABASE_URL or not TURSO_AUTH_TOKEN:
+        raise RuntimeError(
+            "TURSO_DATABASE_URL and TURSO_AUTH_TOKEN are required; local JSON storage is disabled."
+        )
 
     data_key = str(path)
     try:
@@ -472,8 +474,10 @@ def load_json(path, default):
 
 def save_json(path, data):
     """Persist application state exclusively to the Turso JSON store."""
-    if not TURSO_DATABASE_URL:
-        raise RuntimeError("TURSO_DATABASE_URL is required; local JSON storage is disabled.")
+    if not TURSO_DATABASE_URL or not TURSO_AUTH_TOKEN:
+        raise RuntimeError(
+            "TURSO_DATABASE_URL and TURSO_AUTH_TOKEN are required; local JSON storage is disabled."
+        )
 
     try:
         with connect() as connection:

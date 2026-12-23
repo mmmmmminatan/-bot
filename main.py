@@ -6412,7 +6412,9 @@ def cache_public_web_assets(response):
     # to avoid repeating transfers on subsequent lobby visits.
     if request.method == "GET" and response.status_code == 200:
         path = request.path
-        if (path.startswith(("/static/", "/game-icon/", "/assets/", "/es-assets/"))
+        if path.startswith("/game-icon/"):
+            response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        elif (path.startswith(("/static/", "/assets/", "/es-assets/"))
                 or path in ("/global-header.js", "/global-header.css", "/game_icons.js", "/favicon.ico")):
             response.headers["Cache-Control"] = "public, max-age=86400"
     return response

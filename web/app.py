@@ -378,8 +378,6 @@ def write_maintenance_config(cursor, config):
     """, (MAINTENANCE_SETTING_KEY, json.dumps(config, ensure_ascii=False)))
 
 
-@app.before_request
-
 _MAINTENANCE_CACHE = {"expires": 0.0, "config": None}
 _MAINTENANCE_CACHE_LOCK = threading.Lock()
 MAINTENANCE_CACHE_SECONDS = 2.0
@@ -405,6 +403,7 @@ def invalidate_maintenance_cache(config=None):
         _MAINTENANCE_CACHE["config"] = config
         _MAINTENANCE_CACHE["expires"] = time.monotonic() + MAINTENANCE_CACHE_SECONDS if config is not None else 0.0
 
+@app.before_request
 def enforce_game_maintenance():
     path = request.path.lower()
     game = GAME_PAGE_PATHS.get(path)

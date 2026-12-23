@@ -18,8 +18,8 @@ DATABASE_URL = os.getenv("DATABASE_URL")
 configs = {}
 tasks = {}
 locks = {}
-get_balance_fn = None
-set_balance_fn = None
+get_score_fn = None
+set_score_fn = None
 money_fn = None
 restored = False
 
@@ -296,19 +296,19 @@ class BetModal(discord.ui.Modal):
             if not 0 <= self.entry_index < len(event["entries"]):
                 await interaction.response.send_message("出走者が見つからないよ。", ephemeral=True)
                 return
-            balance = int(get_balance_fn(uid))
-            if amount > balance:
+            score = int(get_score_fn(uid))
+            if amount > score:
                 await interaction.response.send_message(
-                    f"コインが足りないよ。残高：{money_fn(balance)}", ephemeral=True
+                    f"コインが足りないよ。残高：{money_fn(score)}", ephemeral=True
                 )
                 return
-            set_balance_fn(uid, balance - amount)
+            set_score_fn(uid, score - amount)
             event["bets"][uid] = {"entry_index": self.entry_index, "amount": amount}
             save_data()
 
         chosen = entry_label(event, event["entries"][self.entry_index])
         await interaction.response.send_message(
-            f"{chosen} に {money_fn(amount)} 投票したよ！残高：{money_fn(balance - amount)}",
+            f"{chosen} に {money_fn(amount)} 投票したよ！残高：{money_fn(score - amount)}",
             ephemeral=True,
         )
 
@@ -419,7 +419,7 @@ async def run_race(bot, guild_id):
         if int(bet["entry_index"]) == winner_index:
             amount = int(bet["amount"])
             payout = int(amount * odds[winner_index])
-            set_balance_fn(uid, int(get_balance_fn(uid)) + payout)
+            set_score_fn(uid, int(get_score_fn(uid)) + payout)
             event["winners"].append({"user_id": uid, "amount": amount, "payout": payout})
     event["finished_at"] = datetime.now(timezone.utc).isoformat()
     save_data()
@@ -467,7 +467,7 @@ async def guild_scheduler(bot, guild_id):
             if event.get("status") != "finished":
                 for uid, bet in event.get("bets", {}).items():
                     try:
-                        set_balance_fn(uid, int(get_balance_fn(uid)) + int(bet["amount"]))
+                        set_score_fn(uid, int(get_score_fn(uid)) + int(bet["amount"]))
                     except Exception:
                         print(f"[RACE ERROR REFUND] user={uid}")
                         traceback.print_exc()
@@ -502,7 +502,7 @@ async def restore(bot):
             if event.get("status") != "finished":
                 for uid, bet in event.get("bets", {}).items():
                     try:
-                        set_balance_fn(uid, int(get_balance_fn(uid)) + int(bet["amount"]))
+                        set_score_fn(uid, int(get_score_fn(uid)) + int(bet["amount"]))
                     except Exception:
                         print(f"[RACE REFUND ERROR] user={uid}")
                         traceback.print_exc()
@@ -513,10 +513,10 @@ async def restore(bot):
             await start_scheduler(bot, gid)
 
 
-def setup_race(bot, get_balance, set_balance, money):
-    global get_balance_fn, set_balance_fn, money_fn
-    get_balance_fn = get_balance
-    set_balance_fn = set_balance
+def setup_race(bot, get_score, set_score, money):
+    global get_score_fn, set_score_fn, money_fn
+    get_score_fn = get_score
+    set_score_fn = set_score
     money_fn = money
 
     group = app_commands.Group(name="racechannel", description="競馬・ボートレースの開催チャンネル設定")

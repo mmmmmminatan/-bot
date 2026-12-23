@@ -1,6 +1,6 @@
 """Run the Flask web app without starting the Discord bot process."""
 
-from main import (app, run_web, WEB_DIR, DATABASE_URL, psycopg2, session, request, jsonify, web_th_csrf_ok, excavation_read_balance, excavation_write_balance, schedule_web_coin_log, record_web_game_activity)
+from main import (app, run_web, WEB_DIR, DATABASE_URL, psycopg2, session, request, jsonify, web_th_csrf_ok, excavation_read_score, excavation_write_score, schedule_web_coin_log, record_web_game_activity)
 from flask import send_from_directory, Response
 
 
@@ -157,7 +157,7 @@ def classic_road_state():
                     ORDER BY round_id DESC LIMIT 1
                 """, (uid,))
                 row = cur.fetchone()
-                balance = excavation_read_balance(cur, uid, "OWO")
+                score = excavation_read_score(cur, uid, "OWO")
             con.commit()
         active = None
         if row:
@@ -165,7 +165,7 @@ def classic_road_state():
                 "round_id": int(row[0]), "bet": int(row[1]),
                 "difficulty": row[2], "steps": int(row[3]), "coins": int(row[4])
             }
-        return jsonify({"ok": True, "currency": "OWO", "balance": balance, "active": active})
+        return jsonify({"ok": True, "currency": "OWO", "balance": score, "active": active})
     except Exception:
         app.logger.exception("Classic Road state failed")
         return jsonify({"error": "state_unavailable"}), 503
@@ -195,19 +195,19 @@ def classic_road_start():
                 if cur.fetchone():
                     con.rollback()
                     return jsonify({"error": "active_round", "message": "進行中のゲームがあるよ。"}), 409
-                balance = excavation_read_balance(cur, uid, "OWO", lock=True)
-                if balance < bet:
+                score = excavation_read_score(cur, uid, "OWO", lock=True)
+                if score < bet:
                     con.rollback()
                     return jsonify({"error": "insufficient_balance", "message": "OWO残高が足りないよ。"}), 400
-                excavation_write_balance(cur, uid, "OWO", balance - bet)
+                excavation_write_score(cur, uid, "OWO", score - bet)
                 cur.execute("""
                     INSERT INTO web_classic_road_rounds(user_id, currency, bet, difficulty)
                     VALUES(%s, 'OWO', %s, %s) RETURNING round_id
                 """, (uid, bet, difficulty))
                 round_id = int(cur.fetchone()[0])
             con.commit()
-        schedule_web_coin_log({**user, "currency": "OWO"}, "CHICKEN CLASSIC ROAD", "BET", -bet, balance, balance-bet, f"BET: {bet:,} / Difficulty: {difficulty}", 0)
-        return jsonify({"ok": True, "round_id": round_id, "balance": balance-bet, "currency": "OWO"})
+        schedule_web_coin_log({**user, "currency": "OWO"}, "CHICKEN CLASSIC ROAD", "BET", -bet, score, score-bet, f"BET: {bet:,} / Difficulty: {difficulty}", 0)
+        return jsonify({"ok": True, "round_id": round_id, "balance": score-bet, "currency": "OWO"})
     except Exception:
         app.logger.exception("Classic Road start failed")
         return jsonify({"error": "start_failed", "message": "ゲームを開始できなかったよ。"}), 503
@@ -249,9 +249,9 @@ def classic_road_step():
                     UPDATE web_classic_road_rounds
                     SET steps=%s, coins=%s WHERE round_id=%s
                 """, (steps, coins, rid))
-                balance = excavation_read_balance(cur, uid, "OWO")
+                score = excavation_read_score(cur, uid, "OWO")
             con.commit()
-        return jsonify({"ok": True, "steps": steps, "coins": coins, "multiplier": multiplier, "balance": balance})
+        return jsonify({"ok": True, "steps": steps, "coins": coins, "multiplier": multiplier, "balance": score})
     except Exception:
         app.logger.exception("Classic Road step failed")
         return jsonify({"error": "step_failed"}), 503
@@ -285,13 +285,13 @@ def classic_road_cashout():
                     return jsonify({"error": "no_safe_step"}), 409
                 multiplier = classic_road_multiplier(difficulty, steps, coins)
                 payout = int(round(int(bet) * multiplier))
-                balance = excavation_read_balance(cur, uid, "OWO", lock=True)
-                excavation_write_balance(cur, uid, "OWO", balance + payout)
+                score = excavation_read_score(cur, uid, "OWO", lock=True)
+                excavation_write_score(cur, uid, "OWO", score + payout)
                 cur.execute("UPDATE web_classic_road_rounds SET status='cashed_out', finished_at=NOW() WHERE round_id=%s", (rid,))
                 record_web_game_activity(cur, user, "CHICKEN CLASSIC ROAD", "OWO", bet, payout, payout-int(bet))
             con.commit()
-        schedule_web_coin_log({**user, "currency": "OWO"}, "CHICKEN CLASSIC ROAD", "CASH OUT", payout, balance, balance+payout, f"BET: {int(bet):,} / STEP: {int(steps)} / MULTIPLIER: {multiplier:.2f}x", payout)
-        return jsonify({"ok": True, "balance": balance+payout, "payout": payout, "multiplier": multiplier, "currency": "OWO"})
+        schedule_web_coin_log({**user, "currency": "OWO"}, "CHICKEN CLASSIC ROAD", "CASH OUT", payout, score, score+payout, f"BET: {int(bet):,} / STEP: {int(steps)} / MULTIPLIER: {multiplier:.2f}x", payout)
+        return jsonify({"ok": True, "balance": score+payout, "payout": payout, "multiplier": multiplier, "currency": "OWO"})
     except Exception:
         app.logger.exception("Classic Road cashout failed")
         return jsonify({"error": "cashout_failed"}), 503
@@ -320,11 +320,11 @@ def classic_road_forfeit():
                     return jsonify({"error": "no_active_round"}), 409
                 rid, bet = int(row[0]), int(row[1])
                 cur.execute("UPDATE web_classic_road_rounds SET status='lost', finished_at=NOW() WHERE round_id=%s", (rid,))
-                balance = excavation_read_balance(cur, uid, "OWO")
+                score = excavation_read_score(cur, uid, "OWO")
                 record_web_game_activity(cur, user, "CHICKEN CLASSIC ROAD", "OWO", bet, 0, -bet)
             con.commit()
-        schedule_web_coin_log({**user, "currency": "OWO"}, "CHICKEN CLASSIC ROAD", "BET LOST", -bet, balance, balance, f"BET: {bet:,} / CRASH", 0)
-        return jsonify({"ok": True, "balance": balance, "lost": bet})
+        schedule_web_coin_log({**user, "currency": "OWO"}, "CHICKEN CLASSIC ROAD", "BET LOST", -bet, score, score, f"BET: {bet:,} / CRASH", 0)
+        return jsonify({"ok": True, "balance": score, "lost": bet})
     except Exception:
         app.logger.exception("Classic Road forfeit failed")
         return jsonify({"error": "forfeit_failed"}), 503
@@ -380,14 +380,14 @@ def new_chicken_state():
                     ORDER BY round_id DESC LIMIT 1
                 """, (uid,))
                 row = cur.fetchone()
-                balance = excavation_read_balance(cur, uid, "OWO")
+                score = excavation_read_score(cur, uid, "OWO")
             con.commit()
         active = None
         if row:
             active = {"round_id": int(row[0]), "bet": int(row[1]),
                       "difficulty": row[2], "steps": int(row[3]),
                       "multiplier": new_chicken_multiplier(row[2], int(row[3]))}
-        return jsonify({"ok": True, "currency": "OWO", "balance": balance, "active": active})
+        return jsonify({"ok": True, "currency": "OWO", "balance": score, "active": active})
     except Exception:
         app.logger.exception("New Chicken state failed")
         return jsonify({"error": "state_unavailable"}), 503
@@ -415,19 +415,19 @@ def new_chicken_start():
                 if cur.fetchone():
                     con.rollback()
                     return jsonify({"error": "active_round", "message": "進行中のゲームを先に終了してね。"}), 409
-                balance = excavation_read_balance(cur, uid, "OWO", lock=True)
-                if balance < bet:
+                score = excavation_read_score(cur, uid, "OWO", lock=True)
+                if score < bet:
                     con.rollback()
                     return jsonify({"error": "insufficient_balance", "message": "OWO残高が足りないよ。"}), 400
-                excavation_write_balance(cur, uid, "OWO", balance - bet)
+                excavation_write_score(cur, uid, "OWO", score - bet)
                 cur.execute("""
                     INSERT INTO web_new_chicken_rounds(user_id, bet, difficulty)
                     VALUES(%s, %s, %s) RETURNING round_id
                 """, (uid, bet, difficulty))
                 round_id = int(cur.fetchone()[0])
             con.commit()
-        schedule_web_coin_log({**user, "currency": "OWO"}, "CHICKEN ROAD", "BET", -bet, balance, balance-bet, f"BET: {bet:,} / Difficulty: {difficulty}", 0)
-        return jsonify({"ok": True, "round_id": round_id, "balance": balance-bet, "currency": "OWO"})
+        schedule_web_coin_log({**user, "currency": "OWO"}, "CHICKEN ROAD", "BET", -bet, score, score-bet, f"BET: {bet:,} / Difficulty: {difficulty}", 0)
+        return jsonify({"ok": True, "round_id": round_id, "balance": score-bet, "currency": "OWO"})
     except Exception:
         app.logger.exception("New Chicken start failed")
         return jsonify({"error": "start_failed", "message": "ゲームを開始できなかったよ。"}), 503
@@ -462,7 +462,7 @@ def new_chicken_step():
                 steps += 1
                 crashed = random.random() < config["fail"]
                 multiplier = new_chicken_multiplier(difficulty, steps)
-                balance = excavation_read_balance(cur, uid, "OWO")
+                score = excavation_read_score(cur, uid, "OWO")
                 if crashed:
                     cur.execute("UPDATE web_new_chicken_rounds SET steps=%s,status='lost',finished_at=NOW() WHERE round_id=%s", (steps, rid))
                     record_web_game_activity(cur, user, "CHICKEN ROAD", "OWO", bet, 0, -bet)
@@ -470,8 +470,8 @@ def new_chicken_step():
                     cur.execute("UPDATE web_new_chicken_rounds SET steps=%s WHERE round_id=%s", (steps, rid))
             con.commit()
         if crashed:
-            schedule_web_coin_log({**user, "currency": "OWO"}, "CHICKEN ROAD", "BET LOST", -bet, balance, balance, f"BET: {bet:,} / STEP: {steps} / CRASH", 0)
-        return jsonify({"ok": True, "balance": balance, "steps": steps, "multiplier": multiplier, "crashed": crashed, "currency": "OWO"})
+            schedule_web_coin_log({**user, "currency": "OWO"}, "CHICKEN ROAD", "BET LOST", -bet, score, score, f"BET: {bet:,} / STEP: {steps} / CRASH", 0)
+        return jsonify({"ok": True, "balance": score, "steps": steps, "multiplier": multiplier, "crashed": crashed, "currency": "OWO"})
     except Exception:
         app.logger.exception("New Chicken step failed")
         return jsonify({"error": "step_failed"}), 503
@@ -503,13 +503,13 @@ def new_chicken_cashout():
                     return jsonify({"error": "cashout_too_early"}), 409
                 multiplier = new_chicken_multiplier(difficulty, steps)
                 payout = int(bet * multiplier)
-                balance = excavation_read_balance(cur, uid, "OWO", lock=True)
-                excavation_write_balance(cur, uid, "OWO", balance + payout)
+                score = excavation_read_score(cur, uid, "OWO", lock=True)
+                excavation_write_score(cur, uid, "OWO", score + payout)
                 cur.execute("UPDATE web_new_chicken_rounds SET status='cashed_out',finished_at=NOW() WHERE round_id=%s", (rid,))
                 record_web_game_activity(cur, user, "CHICKEN ROAD", "OWO", bet, payout, payout-bet)
             con.commit()
-        schedule_web_coin_log({**user, "currency": "OWO"}, "CHICKEN ROAD", "CASH OUT", payout, balance, balance+payout, f"BET: {bet:,} / STEP: {steps} / MULTIPLIER: {multiplier:.2f}x", payout)
-        return jsonify({"ok": True, "balance": balance+payout, "payout": payout, "multiplier": multiplier, "currency": "OWO"})
+        schedule_web_coin_log({**user, "currency": "OWO"}, "CHICKEN ROAD", "CASH OUT", payout, score, score+payout, f"BET: {bet:,} / STEP: {steps} / MULTIPLIER: {multiplier:.2f}x", payout)
+        return jsonify({"ok": True, "balance": score+payout, "payout": payout, "multiplier": multiplier, "currency": "OWO"})
     except Exception:
         app.logger.exception("New Chicken cashout failed")
         return jsonify({"error": "cashout_failed"}), 503
@@ -1007,10 +1007,10 @@ def api_blackjack_shared_action():
 
                     cursor.execute("INSERT INTO web_owo_balances(user_id,balance) VALUES(%s,0) ON CONFLICT(user_id) DO NOTHING", (uid,))
                     cursor.execute("SELECT balance FROM web_owo_balances WHERE user_id=%s FOR UPDATE", (uid,))
-                    balance = int(cursor.fetchone()[0] or 0)
-                    if balance < bet:
+                    score = int(cursor.fetchone()[0] or 0)
+                    if score < bet:
                         connection.rollback()
-                        return jsonify({"ok": False, "error": "insufficient_balance", "balance": balance}), 400
+                        return jsonify({"ok": False, "error": "insufficient_balance", "balance": score}), 400
                     cursor.execute("UPDATE web_owo_balances SET balance=balance-%s,updated_at=NOW() WHERE user_id=%s", (bet, uid))
                     cursor.execute("UPDATE web_blackjack_table_presence SET entered=TRUE,last_seen=NOW(),last_activity_at=NOW() WHERE table_id=1 AND user_id=%s", (uid,))
                     new_player = {"user_id": uid, "username": display, "bet": bet,
@@ -1038,7 +1038,7 @@ def api_blackjack_shared_action():
                     connection.commit()
                     public_state = dict(state)
                     public_state.pop("shoe", None)
-                    return jsonify({"ok": True, "state": public_state, "balance": balance-bet,
+                    return jsonify({"ok": True, "state": public_state, "balance": score-bet,
                                     "queued": phase in ("playing", "dealer")})
 
                 if action == "deal":
@@ -1112,11 +1112,11 @@ def api_blackjack_shared_action():
                             return jsonify({"ok": False, "error": "double_not_allowed"}), 409
                         extra = int(player["bet"])
                         cursor.execute("SELECT balance FROM web_owo_balances WHERE user_id=%s FOR UPDATE", (uid,))
-                        balance_row = cursor.fetchone()
-                        balance = int(balance_row[0] or 0) if balance_row else 0
-                        if balance < extra:
+                        score_row = cursor.fetchone()
+                        score = int(score_row[0] or 0) if score_row else 0
+                        if score < extra:
                             connection.rollback()
-                            return jsonify({"ok": False, "error": "insufficient_balance", "balance": balance}), 400
+                            return jsonify({"ok": False, "error": "insufficient_balance", "balance": score}), 400
                         cursor.execute("UPDATE web_owo_balances SET balance=balance-%s,updated_at=NOW() WHERE user_id=%s", (extra, uid))
                         player["bet"] += extra
                         player["cards"].append(_bj_draw(state))

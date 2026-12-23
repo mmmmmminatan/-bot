@@ -190,7 +190,7 @@ async def send_currency_receive_log(bot, data, user_id, amount):
         print(f"[GIVEAWAY RECEIVE LOG] guild not found: {data['guild_id']}")
         return
 
-    balance = get_balance(int(user_id))
+    score = get_score(int(user_id))
     labels = {"normal_coin": "通常通貨配布", "early_coin": "早押し通貨配布"}
     embed = discord.Embed(
         title="💰 通貨配布・受取ログ",
@@ -198,7 +198,7 @@ async def send_currency_receive_log(bot, data, user_id, amount):
             f"受取ユーザー：<@{user_id}> (`{user_id}`)\n"
             f"配布方式：**{labels.get(data['kind'], '通貨配布')}**\n"
             f"受取額：**${int(amount):,}**\n"
-            f"受取後残高：**${int(balance):,}**\n"
+            f"受取後残高：**${int(score):,}**\n"
             f"配布ID：`{data['id']}`"
         ),
         color=discord.Color.green(),
@@ -284,11 +284,11 @@ async def finish_normal(bot, gid):
                 base, remainder = divmod(amount, count)
                 for index, uid in enumerate(data["winners"]):
                     payout = base + (1 if index < remainder else 0)
-                    set_balance(uid, get_balance(uid) + payout)
+                    set_score(uid, get_score(uid) + payout)
                     payouts[str(uid)] = payout
             else:
                 for uid in data["winners"]:
-                    set_balance(uid, get_balance(uid) + amount)
+                    set_score(uid, get_score(uid) + amount)
                     payouts[str(uid)] = amount
             data["payouts"] = payouts
         data["status"] = "finished"
@@ -352,7 +352,7 @@ class GiveawayJoinView(discord.ui.View):
                 data["winners"] = list(data["participants"])
                 if data["kind"] == "early_coin":
                     payout = int(data["amount"])
-                    set_balance(uid, get_balance(uid) + payout)
+                    set_score(uid, get_score(uid) + payout)
                     data.setdefault("payouts", {})[uid] = payout
                 if len(data["participants"]) >= int(data["winner_count"]):
                     data["status"] = "finished"
@@ -541,10 +541,10 @@ async def restore(bot):
             traceback.print_exc()
 
 
-def setup_giveaway(bot, get_balance, set_balance, giveaway_logger, owner_user_id):
-    globals()["get_balance"] = get_balance
+def setup_giveaway(bot, get_score, set_score, giveaway_logger, owner_user_id):
+    globals()["get_balance"] = get_score
     owner_user_id = int(owner_user_id)
-    globals()["set_balance"] = set_balance
+    globals()["set_balance"] = set_score
     globals()["giveaway_logger"] = giveaway_logger
     group = app_commands.Group(name="giveaway", description="景品配布")
 

@@ -150,7 +150,7 @@ def queue_th_final_win_log(user, profit, currency="OWO"):
     except Exception:
         app.logger.exception("Could not queue Treasure Hunt win log")
 
-BALANCE_DATA_KEY = os.environ.get("BALANCE_DATA_KEY", "balances.json")
+SCORE_DATA_KEY = os.environ.get("BALANCE_DATA_KEY", "balances.json")
 OWNER_DISCORD_ID = os.environ.get("OWNER_DISCORD_ID", "")
 PRESENCE_ACTIVE_SECONDS = 300
 
@@ -562,7 +562,7 @@ def inject_global_game_header(response):
     return response
 
 
-def read_owo_balance(discord_user_id):
+def read_owo_score(discord_user_id):
     with db_connection(DATABASE_URL, connect_timeout=8) as connection:
         with connection.cursor() as cursor:
             cursor.execute(
@@ -573,13 +573,13 @@ def read_owo_balance(discord_user_id):
     return int(row[0]) if row else 0
 
 
-def read_balance(discord_user_id):
-    # Read the same JSONB object the Discord bot uses. The web app never writes balances.
+def read_score(discord_user_id):
+    # Read the same JSONB object the Discord bot uses. The web app never writes scores.
     with db_connection(DATABASE_URL, connect_timeout=8) as connection:
         with connection.cursor() as cursor:
             cursor.execute(
                 "SELECT payload ->> %s FROM bot_json_data WHERE data_key = %s",
-                (str(discord_user_id), BALANCE_DATA_KEY),
+                (str(discord_user_id), SCORE_DATA_KEY),
             )
             row = cursor.fetchone()
     if row is None or row[0] is None:
@@ -792,7 +792,7 @@ def blackjack_3d_online_page():
 
 
 # ==================================================
-# TREASURE HUNT — Web version (same virtual-score balance as Mbot)
+# TREASURE HUNT — Web version (same virtual-score score as Mbot)
 # ==================================================
 
 TH_LANES = 9
@@ -883,7 +883,7 @@ def th_public_state(state, finished=False):
         "board": board, "finished": finished,
     }
 
-def th_read_balance_for_update(cursor, user_id):
+def th_read_score_for_update(cursor, user_id):
     cursor.execute(
         "INSERT INTO web_owo_balances(user_id,balance) VALUES(%s,0) ON CONFLICT(user_id) DO NOTHING",
         (str(user_id),),
@@ -894,10 +894,10 @@ def th_read_balance_for_update(cursor, user_id):
     )
     return int(cursor.fetchone()[0] or 0)
 
-def th_write_balance(cursor, user_id, balance):
+def th_write_score(cursor, user_id, score):
     cursor.execute(
         "UPDATE web_owo_balances SET balance=%s,updated_at=NOW() WHERE user_id=%s",
-        (int(balance), str(user_id)),
+        (int(score), str(user_id)),
     )
 
 def th_require_user():
@@ -927,13 +927,13 @@ def api_th_state():
                 """, (user_id,))
                 row = cursor.fetchone()
                 currency = "OWO"
-                balance = excavation_read_balance(cursor, user_id, currency)
+                score = excavation_read_score(cursor, user_id, currency)
         active = None
         if row:
             raw = row[2]
             state = raw if isinstance(raw, dict) else json.loads(raw)
             active = {"round_id": int(row[0]), "bet": int(row[1]), **th_public_state(state)}
-        return jsonify({"balance": balance, "currency": currency, "active": active})
+        return jsonify({"balance": score, "currency": currency, "active": active})
     except Exception:
         app.logger.exception("TH state failed")
         return jsonify({"error": "state_unavailable"}), 503
@@ -962,13 +962,13 @@ def api_th_start():
                 if cursor.fetchone():
                     connection.rollback()
                     return jsonify({"error": "active_round", "message": "進行中のTHを先に終了してね。"}), 409
-                balance = excavation_read_balance(cursor, user_id, currency, lock=True)
-                # Recheck after taking the shared-balance row lock to prevent parallel starts.
+                score = excavation_read_score(cursor, user_id, currency, lock=True)
+                # Recheck after taking the shared-score row lock to prevent parallel starts.
                 cursor.execute("SELECT round_id FROM web_th_rounds WHERE user_id=%s AND finished=FALSE FOR UPDATE", (user_id,))
                 if cursor.fetchone():
                     connection.rollback()
                     return jsonify({"error": "active_round", "message": "進行中のTHを先に終了してね。"}), 409
-                if balance < bet:
+                if score < bet:
                     connection.rollback()
                     return jsonify({"error": "insufficient_balance", "message": "残高が足りないよ。"}), 400
                 state = th_make_state(lane - 1)
@@ -979,7 +979,7 @@ def api_th_start():
                 round_id = int(cursor.fetchone()[0])
             connection.commit()
         return jsonify({"ok": True, "round_id": round_id, "bet": bet, "currency": currency,
-                        "balance": balance, **th_public_state(state)})
+                        "balance": score, **th_public_state(state)})
     except Exception:
         app.logger.exception("TH start failed")
         return jsonify({"error": "start_failed"}), 503
@@ -1008,11 +1008,11 @@ def api_th_action():
                     return jsonify({"error": "no_active_round"}), 404
                 round_id, bet, raw, currency = int(row[0]), int(row[1]), row[2], "OWO"
                 state = raw if isinstance(raw, dict) else json.loads(raw)
-                balance = excavation_read_balance(cursor, user_id, currency, lock=True)
+                score = excavation_read_score(cursor, user_id, currency, lock=True)
                 if action == "fin":
                     cursor.execute("UPDATE web_th_rounds SET finished=TRUE, finished_at=NOW() WHERE round_id=%s", (round_id,))
                     connection.commit()
-                    return jsonify({"ok": True, "balance": balance, "bet": bet,
+                    return jsonify({"ok": True, "balance": score, "bet": bet,
                                     **th_public_state(state, finished=True)})
                 lane = int(state["lane"])
                 start = int(state["depth"])
@@ -1022,16 +1022,16 @@ def api_th_action():
                 end = TH_TOTAL_DEPTH if action == "all" else min(TH_TOTAL_DEPTH, start + 1)
                 total_cost = sum(bet * (2 if [lane, d - TH_GREEN_DEPTH] in state["rocks"] and d >= TH_GREEN_DEPTH else 1)
                                  for d in range(start, end))
-                if balance < total_cost:
+                if score < total_cost:
                     connection.rollback()
                     return jsonify({"error": "insufficient_balance", "message": "残高が足りないよ。",
-                                    "required": total_cost, "balance": balance}), 400
+                                    "required": total_cost, "balance": score}), 400
                 results = []
                 for depth in range(start, end):
                     brown = depth - TH_GREEN_DEPTH
                     rock = depth >= TH_GREEN_DEPTH and [lane, brown] in state["rocks"]
                     cost = bet * (2 if rock else 1)
-                    balance -= cost
+                    score -= cost
                     state["profit"] -= cost
                     state["digs"] += 1
                     result = None
@@ -1039,7 +1039,7 @@ def api_th_action():
                         if state["money_cell"] == [lane, depth]:
                             multiplier = TH_DEFAULTS["green_min"] + secrets.randbelow(TH_DEFAULTS["green_max"] - TH_DEFAULTS["green_min"] + 1)
                             payout = bet * multiplier
-                            balance += payout
+                            score += payout
                             state["profit"] += payout
                             result = {"icon":"💰", "name":"Green Money", "multiplier":multiplier, "payout":payout}
                             state["revealed"][lane][depth] = "💰"
@@ -1053,14 +1053,14 @@ def api_th_action():
                         kind = "small" if roll < 75 else ("medium" if roll < 99 else "big")
                         multiplier = TH_DEFAULTS["diamond_payouts"][kind]
                         payout = bet * multiplier
-                        balance += payout
+                        score += payout
                         state["profit"] += payout
                         result = {"icon":"💎", "name":kind.upper()+" DIAMOND", "multiplier":multiplier, "payout":payout}
                         state["revealed"][lane][depth] = "💎"
                     elif state["chest"] == [lane, brown]:
                         multiplier = TH_DEFAULTS["chest_payout"]
                         payout = bet * multiplier
-                        balance += payout
+                        score += payout
                         state["profit"] += payout
                         result = {"icon":"🪎", "name":"TREASURE CHEST", "multiplier":multiplier, "payout":payout}
                         state["revealed"][lane][depth] = "🪎"
@@ -1070,7 +1070,7 @@ def api_th_action():
                     if result:
                         state["found"].append(result)
                         results.append(result)
-                excavation_write_balance(cursor, user_id, currency, balance)
+                excavation_write_score(cursor, user_id, currency, score)
                 finished = state["depth"] >= TH_TOTAL_DEPTH
                 cursor.execute("""
                     UPDATE web_th_rounds SET state=%s::jsonb, finished=%s,
@@ -1086,7 +1086,7 @@ def api_th_action():
             connection.commit()
         if finished:
             queue_th_final_win_log(session.get("user") or {}, int(state.get("profit", 0)), currency)
-        return jsonify({"ok": True, "round_id": round_id, "bet": bet, "currency": currency, "balance": balance,
+        return jsonify({"ok": True, "round_id": round_id, "bet": bet, "currency": currency, "balance": score,
                         "results": results, **th_public_state(state, finished=finished)})
     except Exception:
         app.logger.exception("TH action failed")
@@ -1156,7 +1156,7 @@ def excavation_state_is_current(state):
             and all(b.get("type") == "rock" and b.get("w") == 1 and b.get("h") == 1
                     for b in blocks))
 
-def excavation_read_balance(cursor, user_id, currency, lock=False):
+def excavation_read_score(cursor, user_id, currency, lock=False):
     if str(currency or "").upper() != "OWO":
         raise ValueError("OWO_ONLY")
     if currency == "OWO":
@@ -1169,25 +1169,25 @@ def excavation_read_balance(cursor, user_id, currency, lock=False):
         return int(row[0] or 0)
     cursor.execute(
         "INSERT INTO bot_json_data(data_key,payload) VALUES(%s,'{}'::jsonb) ON CONFLICT(data_key) DO NOTHING",
-        (BALANCE_DATA_KEY,))
+        (SCORE_DATA_KEY,))
     cursor.execute(
         "SELECT COALESCE((payload ->> %s)::bigint,0) FROM bot_json_data WHERE data_key=%s" +
-        (" FOR UPDATE" if lock else ""), (user_id, BALANCE_DATA_KEY))
+        (" FOR UPDATE" if lock else ""), (user_id, SCORE_DATA_KEY))
     return int(cursor.fetchone()[0] or 0)
 
-def excavation_write_balance(cursor, user_id, currency, balance):
+def excavation_write_score(cursor, user_id, currency, score):
     if str(currency or "").upper() != "OWO":
         raise ValueError("OWO_ONLY")
     if currency == "OWO":
         cursor.execute("UPDATE web_owo_balances SET balance=%s WHERE user_id=%s",
-                       (int(balance), user_id))
+                       (int(score), user_id))
     else:
         cursor.execute("""
             UPDATE bot_json_data
             SET payload=jsonb_set(COALESCE(payload,'{}'::jsonb),
                 ARRAY[%s],to_jsonb(%s::bigint),TRUE)
             WHERE data_key=%s
-        """, (user_id, int(balance), BALANCE_DATA_KEY))
+        """, (user_id, int(score), SCORE_DATA_KEY))
 
 @app.post("/api/crazy-time/spin")
 def api_crazy_time_spin():
@@ -1219,13 +1219,13 @@ def api_crazy_time_spin():
         with db_connection(DATABASE_URL, connect_timeout=8) as connection:
             with connection.cursor() as cursor:
                 cursor.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (user_id,))
-                balance = excavation_read_balance(cursor, user_id, "OWO", lock=True)
-                if balance < bet:
+                score = excavation_read_score(cursor, user_id, "OWO", lock=True)
+                if score < bet:
                     connection.rollback()
                     return jsonify({"ok": False, "error": "insufficient_balance",
-                                    "balance": balance}), 400
-                new_balance = balance - bet + payout
-                excavation_write_balance(cursor, user_id, "OWO", new_balance)
+                                    "balance": score}), 400
+                new_score = score - bet + payout
+                excavation_write_score(cursor, user_id, "OWO", new_score)
                 record_web_game_activity(cursor, user, "CRAZY TIME", "OWO",
                                           bet, payout, payout - bet)
             connection.commit()
@@ -1233,7 +1233,7 @@ def api_crazy_time_spin():
             queue_web_win_log(user, "CRAZY TIME", bet, payout, "OWO")
         return jsonify({"ok": True, "kind": kind, "outcome": outcome,
                         "hit": hit, "bet": bet, "multiplier": multiplier,
-                        "payout": payout, "balance": new_balance, "currency": "OWO"})
+                        "payout": payout, "balance": new_score, "currency": "OWO"})
     except Exception:
         app.logger.exception("Crazy Time spin failed")
         return jsonify({"ok": False, "error": "spin_failed"}), 503
@@ -1257,7 +1257,7 @@ def api_excavation_state():
         with db_connection(DATABASE_URL, connect_timeout=8) as connection:
             with connection.cursor() as cursor:
                 excavation_ensure(cursor)
-                balance = excavation_read_balance(cursor, user_id, currency)
+                score = excavation_read_score(cursor, user_id, currency)
                 cursor.execute("SELECT state FROM web_excavation_state WHERE user_id=%s AND currency=%s",
                                (user_id, currency))
                 row = cursor.fetchone()
@@ -1275,7 +1275,7 @@ def api_excavation_state():
                     SET state=EXCLUDED.state, updated_at=NOW()
                 """, (user_id, currency, json.dumps(state, ensure_ascii=False)))
             connection.commit()
-        return jsonify({"balance":balance, "currency":currency, "state":state})
+        return jsonify({"balance":score, "currency":currency, "state":state})
     except Exception:
         app.logger.exception("Excavation state failed")
         return jsonify({"error":"state_unavailable"}), 503
@@ -1298,7 +1298,7 @@ def api_excavation_spin():
         with db_connection(DATABASE_URL, connect_timeout=8) as connection:
             with connection.cursor() as cursor:
                 excavation_ensure(cursor)
-                balance = excavation_read_balance(cursor, user_id, currency, lock=True)
+                score = excavation_read_score(cursor, user_id, currency, lock=True)
                 cursor.execute("""
                     SELECT state FROM web_excavation_state
                     WHERE user_id=%s AND currency=%s FOR UPDATE
@@ -1311,11 +1311,11 @@ def api_excavation_spin():
                 if not excavation_state_is_current(state):
                     state = excavation_new_state()
                 state = excavation_ensure_chests(state)
-                if balance < bet:
+                if score < bet:
                     connection.rollback()
                     return jsonify({"error":"insufficient_balance","message":"選択中の通貨の残高が足りません。"}), 400
 
-                balance -= bet
+                score -= bet
                 import random
                 reels = [[random.choice(EXCAVATION_SYMBOLS) for _ in range(7)] for _ in range(3)]
                 # Every visible pickaxe is an individual mining trigger.
@@ -1387,10 +1387,10 @@ def api_excavation_spin():
                     ON CONFLICT(user_id,currency) DO UPDATE
                     SET state=EXCLUDED.state, updated_at=NOW()
                 """, (user_id, currency, json.dumps(state, ensure_ascii=False)))
-                excavation_write_balance(cursor, user_id, currency, balance)
+                excavation_write_score(cursor, user_id, currency, score)
                 record_web_game_activity(cursor, user, 'EXCAVATION', currency, bet, 0, -bet)
             connection.commit()
-        return jsonify({"ok":True,"currency":currency,"balance":balance,
+        return jsonify({"ok":True,"currency":currency,"balance":score,
                         "reels":[[s["icon"] for s in row] for row in reels],
                         "matches":matches,"attacks":attacks,"state":state})
     except Exception:
@@ -1418,9 +1418,9 @@ def api_excavation_reset():
                     ON CONFLICT(user_id,currency) DO UPDATE
                     SET state=EXCLUDED.state, updated_at=NOW()
                 """, (user_id,currency,json.dumps(state,ensure_ascii=False)))
-                balance = excavation_read_balance(cursor,user_id,currency)
+                score = excavation_read_score(cursor,user_id,currency)
             connection.commit()
-        return jsonify({"ok":True,"balance":balance,"currency":currency,"state":state})
+        return jsonify({"ok":True,"balance":score,"currency":currency,"state":state})
     except Exception:
         app.logger.exception("Excavation reset failed")
         return jsonify({"error":"reset_failed"}), 503
@@ -1520,10 +1520,10 @@ def api_plinko_play():
                     return jsonify({"error": "insufficient_balance",
                                     "message": "OWO残高が足りません。"}), 400
 
-                new_balance = current - bet + payout
+                new_score = current - bet + payout
                 cursor.execute(
                     "UPDATE web_owo_balances SET balance=%s WHERE user_id=%s",
-                    (new_balance, user_id),
+                    (new_score, user_id),
                 )
                 cursor.execute("""
                     CREATE TABLE IF NOT EXISTS web_plinko_rounds (
@@ -1550,7 +1550,7 @@ def api_plinko_play():
         return jsonify({
             "ok": True, "bet": bet, "rows": rows, "risk": risk,
             "steps": steps, "pocket": pocket, "multiplier": multiplier,
-            "payout": payout, "net": payout - bet, "balance": new_balance,
+            "payout": payout, "net": payout - bet, "balance": new_score,
         })
     except Exception:
         app.logger.exception("Plinko play failed")
@@ -1717,15 +1717,15 @@ def callback():
 
 
 @app.get("/api/plinko/balance")
-def api_plinko_balance():
+def api_plinko_score():
     user = session.get("user")
     if not user:
         return jsonify({"authenticated": False}), 401
     if not DATABASE_URL:
         return jsonify({"error": "database_unavailable"}), 503
     try:
-        balance = read_owo_balance(user["id"])
-        return jsonify({"authenticated": True, "owo_balance": balance})
+        score = read_owo_score(user["id"])
+        return jsonify({"authenticated": True, "owo_balance": score})
     except Exception:
         app.logger.exception("Could not read shared OWO balance")
         return jsonify({"error": "balance_unavailable"}), 503
@@ -1739,8 +1739,8 @@ def api_me():
     if not DATABASE_URL:
         return jsonify({"authenticated": True, "user": user, "error": "database_unavailable"}), 503
     try:
-        # Keep profile/session bootstrap independent from PostgreSQL balance reads.
-        # The shared balance is fetched asynchronously from /api/plinko/balance.
+        # Keep profile/session bootstrap independent from PostgreSQL score reads.
+        # The shared score is fetched asynchronously from /api/plinko/score.
         csrf_token = session.setdefault("csrf_token", secrets.token_urlsafe(32))
         return jsonify({"authenticated": True, "user": user,
                         "is_owner": is_owner(), "csrf_token": csrf_token})
@@ -1830,7 +1830,7 @@ def api_rewards_state():
         with db_connection(DATABASE_URL,connect_timeout=8) as connection:
             with connection.cursor() as cursor:
                 rewards_ensure_tables(cursor)
-                balance=excavation_read_balance(cursor,user_id,"OWO")
+                score=excavation_read_score(cursor,user_id,"OWO")
                 cursor.execute("SELECT reward_date FROM web_daily_reward_claims WHERE user_id=%s",(user_id,))
                 claimed={row[0].isoformat() for row in cursor.fetchall()}
                 cursor.execute("""
@@ -1844,7 +1844,7 @@ def api_rewards_state():
             days.append({"day":day,"date":reward_date.isoformat(),"label":reward["label"],
                          "chest":bool(reward.get("chest")),"claimed":reward_date.isoformat() in claimed})
         chests=[{"type":kind,"count":count} for kind,count in chest_counts.items() if count]
-        return jsonify({"today":today.isoformat(),"balance":balance,"days":days,"chests":chests,
+        return jsonify({"today":today.isoformat(),"balance":score,"days":days,"chests":chests,
                         "today_available":REWARD_START<=today<=REWARD_END,
                         "today_claimed":today.isoformat() in claimed})
     except Exception:
@@ -1873,15 +1873,15 @@ def api_rewards_claim():
                 if cursor.fetchone():
                     connection.rollback()
                     return jsonify({"ok":False,"error":"already_claimed","message":"今日は受取済みです。"}),409
-                balance=excavation_read_balance(cursor,user_id,"OWO",lock=True)
+                score=excavation_read_score(cursor,user_id,"OWO",lock=True)
                 if score:
-                    balance+=score
-                    excavation_write_balance(cursor,user_id,"OWO",balance)
+                    score+=score
+                    excavation_write_score(cursor,user_id,"OWO",score)
                 if chest:
                     cursor.execute("INSERT INTO web_reward_chests(user_id,chest_type,claimed_date) VALUES(%s,%s,%s)",(user_id,chest,today))
                 cursor.execute("INSERT INTO web_daily_reward_claims(user_id,reward_date,score_amount,chest_type) VALUES(%s,%s,%s,%s)",(user_id,today,score,chest))
             connection.commit()
-        return jsonify({"ok":True,"score":score,"chest":chest,"balance":balance,
+        return jsonify({"ok":True,"score":score,"chest":chest,"balance":score,
                         "message":(f"{score:,} OWOを受け取りました。" if score else "宝箱を獲得しました。")+
                                   (f" {chest} chestも追加！" if chest else "")})
     except Exception:
@@ -1915,11 +1915,11 @@ def api_rewards_open_chest():
                     return jsonify({"ok":False,"error":"no_chest","message":"その宝箱を持っていません。"}),404
                 low,high=CHEST_PAYOUTS[chest_type]
                 payout=low+secrets.randbelow(high-low+1)
-                balance=excavation_read_balance(cursor,user_id,"OWO",lock=True)+payout
-                excavation_write_balance(cursor,user_id,"OWO",balance)
+                score=excavation_read_score(cursor,user_id,"OWO",lock=True)+payout
+                excavation_write_score(cursor,user_id,"OWO",score)
                 cursor.execute("UPDATE web_reward_chests SET opened_at=NOW(),payout=%s WHERE chest_id=%s",(payout,int(row[0])))
             connection.commit()
-        return jsonify({"ok":True,"payout":payout,"balance":balance})
+        return jsonify({"ok":True,"payout":payout,"balance":score})
     except Exception:
         app.logger.exception("Daily reward chest opening failed")
         return jsonify({"ok":False,"error":"open_failed","message":"宝箱を開けられませんでした。"}),503
@@ -1939,22 +1939,22 @@ def api_royal_jewel_blast_spin():
         with db_connection(DATABASE_URL, connect_timeout=8) as connection:
             with connection.cursor() as cursor:
                 cursor.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (user_id,))
-                balance = excavation_read_balance(cursor, user_id, "OWO", lock=True)
-                if balance < bet:
+                score = excavation_read_score(cursor, user_id, "OWO", lock=True)
+                if score < bet:
                     connection.rollback()
                     return jsonify({"ok": False, "error": "insufficient_balance",
-                                    "balance": balance}), 400
-                new_balance = balance - bet
-                excavation_write_balance(cursor, user_id, "OWO", new_balance)
-                verified_balance = excavation_read_balance(cursor, user_id, "OWO", lock=True)
-                if verified_balance != new_balance:
+                                    "balance": score}), 400
+                new_score = score - bet
+                excavation_write_score(cursor, user_id, "OWO", new_score)
+                verified_score = excavation_read_score(cursor, user_id, "OWO", lock=True)
+                if verified_score != new_score:
                     connection.rollback()
                     app.logger.error("Royal Jewel Blast debit mismatch user=%s expected=%s actual=%s",
-                                     user_id, new_balance, verified_balance)
+                                     user_id, new_score, verified_score)
                     return jsonify({"ok": False, "error": "debit_failed"}), 503
             connection.commit()
         return jsonify({"ok": True, "bet": bet, "currency": "OWO",
-                        "balance": verified_balance})
+                        "balance": verified_score})
     except Exception:
         app.logger.exception("Royal Jewel Blast spin debit failed")
         return jsonify({"ok": False, "error": "spin_debit_failed"}), 503
@@ -2184,7 +2184,7 @@ def api_mine_state():
         with db_connection(DATABASE_URL, connect_timeout=8) as connection:
             with connection.cursor() as cursor:
                 mine_ensure_table(cursor)
-                balance = excavation_read_balance(cursor, str(user["id"]), currency)
+                score = excavation_read_score(cursor, str(user["id"]), currency)
                 cursor.execute("""
                     SELECT round_id,board_size,bomb_count,bet,bomb_positions,revealed_positions,status,payout
                     FROM web_mine_rounds WHERE user_id=%s AND currency=%s AND status='active'
@@ -2192,7 +2192,7 @@ def api_mine_state():
                 """, (str(user["id"]), currency))
                 game = mine_round_payload(cursor.fetchone())
             connection.commit()
-        return jsonify({"balance": balance, "currency": currency, "game": game})
+        return jsonify({"balance": score, "currency": currency, "game": game})
     except Exception:
         app.logger.exception("Mine state failed")
         return jsonify({"error": "state_unavailable"}), 503
@@ -2218,20 +2218,20 @@ def api_mine_start():
         with db_connection(DATABASE_URL, connect_timeout=8) as connection:
             with connection.cursor() as cursor:
                 mine_ensure_table(cursor)
-                balance = excavation_read_balance(cursor, user_id, currency, lock=True)
-                if balance < bet:
+                score = excavation_read_score(cursor, user_id, currency, lock=True)
+                if score < bet:
                     connection.rollback()
                     return jsonify({"error": "insufficient_balance", "message": "残高が足りません。"}), 400
-                excavation_write_balance(cursor, user_id, currency, balance - bet)
+                excavation_write_score(cursor, user_id, currency, score - bet)
                 cursor.execute("""
                     INSERT INTO web_mine_rounds(user_id,currency,board_size,bomb_count,bet,bomb_positions)
                     VALUES(%s,%s,%s,%s,%s,%s::jsonb)
                     RETURNING round_id,board_size,bomb_count,bet,bomb_positions,revealed_positions,status,payout
                 """, (user_id, currency, size, bombs, bet, json.dumps(bomb_positions)))
                 game = mine_round_payload(cursor.fetchone())
-                balance -= bet
+                score -= bet
             connection.commit()
-        return jsonify({"ok": True, "balance": balance, "game": game})
+        return jsonify({"ok": True, "balance": score, "game": game})
     except psycopg2.errors.UniqueViolation:
         app.logger.info("Mine start blocked by active round")
         return jsonify({"error": "active_round", "message": "進行中のMINEゲームがあります。続きからプレイしてね。"}), 409
@@ -2274,7 +2274,7 @@ def api_mine_reveal():
                 # Resolve currency from the stored round, never from client input.
                 cursor.execute("SELECT currency FROM web_mine_rounds WHERE round_id=%s", (round_id,))
                 currency = cursor.fetchone()[0]
-                balance = excavation_read_balance(cursor, str(user["id"]), currency, lock=True)
+                score = excavation_read_score(cursor, str(user["id"]), currency, lock=True)
                 if index in bombs:
                     cursor.execute("UPDATE web_mine_rounds SET status='lost',finished_at=NOW() WHERE round_id=%s", (round_id,))
                     record_web_game_activity(cursor, user, "MINE", currency, game["bet"], 0, -game["bet"])
@@ -2298,8 +2298,8 @@ def api_mine_reveal():
                         for step in range(len(revealed)):
                             probability *= (total-game["bomb_count"]-step)/(total-step)
                         payout = int(game["bet"] * 0.97 / probability)
-                        excavation_write_balance(cursor, str(user["id"]), currency, balance + payout)
-                        balance += payout
+                        excavation_write_score(cursor, str(user["id"]), currency, score + payout)
+                        score += payout
                         cursor.execute("UPDATE web_mine_rounds SET payout=%s WHERE round_id=%s", (payout, round_id))
                         record_web_game_activity(cursor, user, "MINE", currency, game["bet"], payout, payout-game["bet"])
                         game["payout"] = payout
@@ -2318,7 +2318,7 @@ def api_mine_reveal():
                     game["estimated"] = 0
                     game["bombs"] = bombs
             connection.commit()
-        return jsonify({"ok": True, "balance": balance, "game": game, "bomb": bomb})
+        return jsonify({"ok": True, "balance": score, "game": game, "bomb": bomb})
     except Exception:
         app.logger.exception("Mine reveal failed")
         return jsonify({"error": "reveal_failed", "message": "マスを開けられませんでした。"}), 503
@@ -2348,13 +2348,13 @@ def api_mine_cashout():
                     return jsonify({"error": "cannot_cashout", "message": "安全なマスを1つ以上開いてね。"}), 409
                 game = mine_round_payload(row[:8])
                 currency = row[8]
-                balance = excavation_read_balance(cursor, str(user["id"]), currency, lock=True)
+                score = excavation_read_score(cursor, str(user["id"]), currency, lock=True)
                 total = game["size"] ** 2
                 probability = 1.0
                 for step in range(len(game["revealed"])):
                     probability *= (total-game["bomb_count"]-step)/(total-step)
                 payout = int(game["bet"] * 0.97 / probability)
-                excavation_write_balance(cursor, str(user["id"]), currency, balance + payout)
+                excavation_write_score(cursor, str(user["id"]), currency, score + payout)
                 cursor.execute("UPDATE web_mine_rounds SET status='cashed_out',payout=%s,finished_at=NOW() WHERE round_id=%s",
                                (payout, round_id))
                 record_web_game_activity(cursor, user, "MINE", currency, game["bet"], payout, payout-game["bet"])
@@ -2362,7 +2362,7 @@ def api_mine_cashout():
                 game["payout"] = payout
                 game["bombs"] = [int(x) for x in (json.loads(row[4]) if isinstance(row[4], str) else row[4])]
             connection.commit()
-        return jsonify({"ok": True, "balance": balance+payout, "payout": payout, "game": game})
+        return jsonify({"ok": True, "balance": score+payout, "payout": payout, "game": game})
     except Exception:
         app.logger.exception("Mine cashout failed")
         return jsonify({"error": "cashout_failed", "message": "CASH OUTに失敗しました。"}), 503
@@ -2382,7 +2382,7 @@ def api_coinflip_state():
     if currency not in ("$", "OWO"):
         return jsonify({"error": "invalid_currency"}), 400
     try:
-        balance = read_owo_balance(user["id"]) if currency == "OWO" else read_balance(user["id"])
+        score = read_owo_score(user["id"]) if currency == "OWO" else read_score(user["id"])
         with db_connection(DATABASE_URL, connect_timeout=8) as connection:
             with connection.cursor() as cursor:
                 cursor.execute("""
@@ -2394,7 +2394,7 @@ def api_coinflip_state():
                 cursor.execute("SELECT fixed_bet, locked_until > NOW() FROM web_coinflip_stakes WHERE user_id=%s AND currency=%s",
                                (str(user["id"]), currency))
                 row = cursor.fetchone()
-        return jsonify({"balance": balance, "fixed_bet": int(row[0]) if row and row[1] else None,
+        return jsonify({"balance": score, "fixed_bet": int(row[0]) if row and row[1] else None,
                         "locked": bool(row and row[1]), "payout_multiplier": 1.95, "max_bet": 1000000})
     except Exception:
         app.logger.exception("Coinflip state failed")
@@ -2448,9 +2448,9 @@ def api_coinflip_play():
 
                 if currency == "$":
                     cursor.execute("INSERT INTO bot_json_data (data_key,payload) VALUES (%s,'{}'::jsonb) ON CONFLICT (data_key) DO NOTHING",
-                                   (BALANCE_DATA_KEY,))
+                                   (SCORE_DATA_KEY,))
                     cursor.execute("SELECT COALESCE((payload ->> %s)::bigint,0) FROM bot_json_data WHERE data_key=%s FOR UPDATE",
-                                   (user_id, BALANCE_DATA_KEY))
+                                   (user_id, SCORE_DATA_KEY))
                     current = int(cursor.fetchone()[0] or 0)
                 else:
                     cursor.execute("INSERT INTO web_owo_balances (user_id,balance) VALUES (%s,0) ON CONFLICT (user_id) DO NOTHING",
@@ -2468,14 +2468,14 @@ def api_coinflip_play():
                         ON CONFLICT (user_id,currency) DO UPDATE
                         SET fixed_bet=EXCLUDED.fixed_bet, locked_until=EXCLUDED.locked_until
                     """, (user_id, currency, bet))
-                new_balance = current - bet + payout
+                new_score = current - bet + payout
                 if currency == "$":
                     cursor.execute("""
                         UPDATE bot_json_data SET payload=jsonb_set(COALESCE(payload,'{}'::jsonb),
                             ARRAY[%s],to_jsonb(%s::bigint),TRUE) WHERE data_key=%s
-                    """, (user_id, new_balance, BALANCE_DATA_KEY))
+                    """, (user_id, new_score, SCORE_DATA_KEY))
                 else:
-                    cursor.execute("UPDATE web_owo_balances SET balance=%s WHERE user_id=%s", (new_balance, user_id))
+                    cursor.execute("UPDATE web_owo_balances SET balance=%s WHERE user_id=%s", (new_score, user_id))
                 cursor.execute("""
                     INSERT INTO web_coinflip_rounds (user_id,currency,bet,choice,outcome,payout)
                     VALUES (%s,%s,%s,%s,%s,%s)
@@ -2483,7 +2483,7 @@ def api_coinflip_play():
                 record_web_game_activity(cursor, user, 'COIN FLIP', currency, bet, payout, payout-bet)
             connection.commit()
         return jsonify({"ok": True, "outcome": outcome, "won": won, "bet": bet,
-                        "payout": payout, "net": payout-bet, "balance": new_balance, "multiplier": 1.95})
+                        "payout": payout, "net": payout-bet, "balance": new_score, "multiplier": 1.95})
     except Exception:
         app.logger.exception("Coinflip play failed")
         return jsonify({"error": "play_failed", "message": "プレイ処理に失敗したよ。残高を確認してね。"}), 503

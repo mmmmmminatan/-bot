@@ -18,7 +18,7 @@ def db():
     from os import environ
     return psycopg2.connect(environ["DATABASE_URL"], connect_timeout=10)
 
-def get_web_owo_balance(user_id):
+def get_web_owo_score(user_id):
     with db() as conn:
         with conn.cursor() as cur:
             cur.execute("SELECT balance FROM web_owo_balances WHERE user_id=%s", (str(user_id),))
@@ -116,7 +116,7 @@ class AmountModal(discord.ui.Modal):
     async def on_submit(self, interaction: discord.Interaction):
         raw = str(self.amount.value).replace(",", "").strip().lower()
         if self.kind == "withdraw" and raw == "all":
-            amount = get_web_owo_balance(interaction.user.id)
+            amount = get_web_owo_score(interaction.user.id)
             if amount <= 0:
                 await interaction.response.send_message("出金できるOWOスコアがありません。", ephemeral=True)
                 return
@@ -241,14 +241,14 @@ class OwoGiveModal(discord.ui.Modal):
                             updated_at = NOW()
                         RETURNING balance
                     """, (str(target_id), amount))
-                    new_balance = int(cur.fetchone()[0])
+                    new_score = int(cur.fetchone()[0])
         except Exception:
             await interaction.response.send_message("DB更新に失敗したため、残高は変更されていません。", ephemeral=True)
             raise
 
         await interaction.response.send_message(
             f"✅ <@{target_id}> に **{amount:,} OWO** を加算しました。\n"
-            f"現在のWeb OWO残高：**{new_balance:,} OWO**",
+            f"現在のWeb OWO残高：**{new_score:,} OWO**",
             ephemeral=True,
             allowed_mentions=discord.AllowedMentions.none(),
         )
@@ -257,7 +257,7 @@ class OwoGiveModal(discord.ui.Modal):
             embed = discord.Embed(title="OWO管理者加算", color=discord.Color.green())
             embed.add_field(name="対象ユーザー", value=f"<@{target_id}> (\`{target_id}\`)", inline=False)
             embed.add_field(name="加算量", value=f"{amount:,} OWO", inline=True)
-            embed.add_field(name="加算後残高", value=f"{new_balance:,} OWO", inline=True)
+            embed.add_field(name="加算後残高", value=f"{new_score:,} OWO", inline=True)
             embed.add_field(name="実行者", value=interaction.user.mention, inline=False)
             try:
                 await log_channel.send(embed=embed, allowed_mentions=discord.AllowedMentions.none())
@@ -453,18 +453,18 @@ class OwoDeposit(commands.Cog):
                           updated_at=NOW()
                     """, (user_id, amount))
                     cur.execute("SELECT balance FROM web_owo_balances WHERE user_id=%s", (user_id,))
-                    remaining_balance = int(cur.fetchone()[0])
+                    remaining_score = int(cur.fetchone()[0])
                 else:
                     cur.execute("""
                         UPDATE web_owo_balances SET balance=balance-%s, updated_at=NOW()
                         WHERE user_id=%s AND balance >= %s
                         RETURNING balance
                     """, (amount, user_id, amount))
-                    balance_row = cur.fetchone()
-                    if balance_row is None:
+                    score_row = cur.fetchone()
+                    if score_row is None:
                         cur.execute("DELETE FROM web_owo_transactions WHERE external_message_id=%s", (str(message.id),))
                         return
-                    remaining_balance = int(balance_row[0])
+                    remaining_score = int(score_row[0])
                 cur.execute("UPDATE web_owo_requests SET status='completed' WHERE id=%s", (req_id,))
         if kind == "deposit":
             await message.channel.send(
@@ -489,7 +489,7 @@ class OwoDeposit(commands.Cog):
                     color=discord.Color.gold(),
                 )
                 embed.add_field(name="出金したOWO数", value=f"**{amount:,} OWO**", inline=True)
-                embed.add_field(name="WebのOWO残高", value=f"**{remaining_balance:,} OWO**", inline=True)
+                embed.add_field(name="WebのOWO残高", value=f"**{remaining_score:,} OWO**", inline=True)
                 try:
                     await log_channel.send(embed=embed)
                     log_sent = True

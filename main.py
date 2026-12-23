@@ -284,11 +284,11 @@ TOKEN = os.getenv("DISCORD_TOKEN")
 OWNER_USER_ID = 1325449934236942392
 OWNER_ROLE_NAME = "owner"
 
-STARTING_BALANCE = 1000
+STARTING_SCORE = 1000
 MAX_LOGS = 10000
 LOG_CHANNEL_ID = 1561184711571939438
 
-BALANCES_FILE = Path("balances.json")
+SCORES_FILE = Path("balances.json")
 POSITIONS_FILE = Path("slot_positions.json")
 SLOT_LOGS_FILE = Path("slot_logs.json")
 LOG_CONFIG_FILE = Path("log_config.json")
@@ -539,7 +539,7 @@ def save_json(path, data):
         raise
 
 # ==================================================
-balances = load_json(BALANCES_FILE, {})
+scores = load_json(SCORES_FILE, {})
 slot_positions = load_json(POSITIONS_FILE, {})
 slot_logs = load_json(SLOT_LOGS_FILE, [])
 log_configs = load_json(LOG_CONFIG_FILE, {})
@@ -764,12 +764,12 @@ def reset_jackpot_pool(amount=10000):
     jackpot_data["pool"] = int(amount)
     save_json(JACKPOT_FILE, jackpot_data)
 
-def refresh_balances_from_neon():
+def refresh_scores_from_neon():
     """OWO残高はWebとBotで共通のweb_owo_balancesを正本にする。"""
     return True
 
 
-def get_balance(user_id):
+def get_score(user_id):
     """Webと共有するOWO残高を接続プールから取得する。"""
     user_id = str(user_id)
     if not DATABASE_URL:
@@ -795,7 +795,7 @@ def get_balance(user_id):
                 )
                 row = cursor.fetchone()
                 amount = int(row[0] or 0)
-        balances[user_id] = amount
+        scores[user_id] = amount
         return amount
     except Exception:
         print(f"[OWO BALANCE READ ERROR] user_id={user_id}")
@@ -803,7 +803,7 @@ def get_balance(user_id):
         raise
 
 
-def set_balance(user_id, amount):
+def set_score(user_id, amount):
     """Webと共有するOWO残高を更新する。"""
     user_id = str(user_id)
     amount = int(amount)
@@ -823,7 +823,7 @@ def set_balance(user_id, amount):
                     """,
                     (user_id, amount),
                 )
-        balances[user_id] = amount
+        scores[user_id] = amount
     except Exception:
         print(f"[OWO BALANCE SAVE ERROR] user_id={user_id}")
         traceback.print_exc()
@@ -854,9 +854,9 @@ async def payment_command(ctx: commands.Context, member: discord.Member, amount:
         await ctx.send("金額は0以外を指定してください。")
         return
     try:
-        before, after = web_update_owo_balance(member.id, change=change)
+        before, after = web_update_owo_score(member.id, change=change)
     except ValueError:
-        before = web_read_owo_balance(member.id)
+        before = web_read_owo_score(member.id)
         await ctx.send(f"❌ OWO残高不足で減額できません。現在の残高：**{before:,} OWO**")
         return
     except Exception:
@@ -998,7 +998,7 @@ def save_server_settings(guild_id=None):
 def resolve_bet(user_id, bet_text):
     bet_text = str(bet_text).strip()
     if bet_text.casefold() == "all":
-        return get_balance(user_id)
+        return get_score(user_id)
 
     try:
         return int(bet_text)
@@ -1565,11 +1565,11 @@ def transfer_to_house(player_id, profit, guild_id=None, game="game"):
     if player_id == OWNER_USER_ID or profit == 0:
         return None
 
-    owner_before = get_balance(OWNER_USER_ID)
+    owner_before = get_score(OWNER_USER_ID)
     owner_change = -profit
     owner_after = owner_before + owner_change
 
-    set_balance(OWNER_USER_ID, owner_after)
+    set_score(OWNER_USER_ID, owner_after)
 
     record_coin({
         "type": "house_transfer",
@@ -2242,9 +2242,9 @@ async def process_guess_message(message):
         save_json(GUESS_FILE, guess_data)
 
         reward = max(0, int(game.get("reward", 0)))
-        before = get_balance(message.author.id)
+        before = get_score(message.author.id)
         after = before + reward
-        set_balance(message.author.id, after)
+        set_score(message.author.id, after)
 
         record_coin({
             "type": "guess_reward",
@@ -2451,15 +2451,15 @@ async def daily_command(ctx):
             if mbot_is_vip_member(ctx.author):
                 reward = (reward * 3 + 1) // 2
 
-            current_balance = get_balance(ctx.author.id)
-            new_balance = current_balance + reward
-            set_balance(ctx.author.id, new_balance)
+            current_score = get_score(ctx.author.id)
+            new_score = current_score + reward
+            set_score(ctx.author.id, new_score)
 
             daily_data[user_id] = {
                 "last_date": today_text,
                 "streak": streak,
                 "last_reward": reward,
-                "last_balance": new_balance,
+                "last_balance": new_score,
             }
             save_json(DAILY_FILE, daily_data)
 
@@ -2471,7 +2471,7 @@ async def daily_command(ctx):
                 "username": str(ctx.author),
                 "amount": reward,
                 "streak": streak,
-                "balance": new_balance,
+                "balance": new_score,
                 "date": today_text,
             })
 
@@ -2494,7 +2494,7 @@ async def daily_command(ctx):
                     f"やった人：{ctx.author.mention} (`{ctx.author.id}`)\n"
                     f"増やした金額：**{money_change(reward)}**\n"
                     f"何日目か：**{streak}日目**\n"
-                    f"現在の残高：**{money(new_balance)}**"
+                    f"現在の残高：**{money(new_score)}**"
                 ),
                 color=discord.Color.green(),
             )
@@ -2542,22 +2542,22 @@ class ColorBetView(discord.ui.View):
         self.finished = True
         winning_color = random.choice(["🌝", "🌚"])
         won = chosen_color == winning_color
-        current_balance = get_balance(interaction.user.id)
+        current_score = get_score(interaction.user.id)
 
         if won:
             payout = self.bet * 2
-            new_balance = current_balance + payout
+            new_score = current_score + payout
             profit = self.bet
             result_text = f"🎉 **当たり！**\n正解：{winning_color}\n配当：{money_change(payout)}"
             color = discord.Color.green()
         else:
             payout = 0
-            new_balance = current_balance
+            new_score = current_score
             profit = -self.bet
             result_text = f"💸 **ハズレ！**\n正解：{winning_color}\n損失：{money_change(-self.bet)}"
             color = discord.Color.red()
 
-        set_balance(interaction.user.id, new_balance)
+        set_score(interaction.user.id, new_score)
 
         house_result = transfer_to_house(
             interaction.user.id,
@@ -2582,7 +2582,7 @@ class ColorBetView(discord.ui.View):
                 f"プレイヤー：{interaction.user.mention}\n"
                 f"選んだ色：{chosen_color}\n\n{result_text}\n\n"
                 f"賭け金：{money(self.bet)}\n収支：{money_change(profit)}\n"
-                f"残高：{money(new_balance)}{house_text}"
+                f"残高：{money(new_score)}{house_text}"
             ),
             color=color,
         )
@@ -2605,7 +2605,7 @@ class ColorBetView(discord.ui.View):
             "payout": payout,
             "amount": profit,
             "profit": profit,
-            "balance": new_balance,
+            "balance": new_score,
         })
 
         if interaction.guild is not None:
@@ -2614,7 +2614,7 @@ class ColorBetView(discord.ui.View):
                 f"選択：{chosen_color}\n正解：{winning_color}\n"
                 f"結果：{'当たり' if won else 'ハズレ'}\n"
                 f"賭け金：**{money(self.bet)}**\n配当：**{money(payout)}**\n"
-                f"収支：**{money_change(profit)}**\n残高：**{money(new_balance)}**"
+                f"収支：**{money_change(profit)}**\n残高：**{money(new_score)}**"
             )
 
             if house_result is not None:                description += (
@@ -2643,9 +2643,9 @@ class ColorBetView(discord.ui.View):
             return
 
         self.finished = True
-        current_balance = get_balance(self.ctx.author.id)
-        refunded_balance = current_balance + self.bet
-        set_balance(self.ctx.author.id, refunded_balance)
+        current_score = get_score(self.ctx.author.id)
+        refunded_score = current_score + self.bet
+        set_score(self.ctx.author.id, refunded_score)
 
         for item in self.children:
             item.disabled = True
@@ -2656,7 +2656,7 @@ class ColorBetView(discord.ui.View):
                 f"プレイヤー：{self.ctx.author.mention}\n\n"
                 "時間切れ！今回はゲームをキャンセルしたよ。\n"
                 f"賭け金 **{money(self.bet)}** を返したよ。\n"
-                f"残高：**{money(refunded_balance)}**"
+                f"残高：**{money(refunded_score)}**"
             ),
             color=discord.Color.gold(),
         )
@@ -2675,7 +2675,7 @@ class ColorBetView(discord.ui.View):
             "username": str(self.ctx.author),
             "bet": self.bet,
             "amount": self.bet,
-            "balance": refunded_balance,
+            "balance": refunded_score,
         })
 
         if self.ctx.guild is not None:
@@ -2687,7 +2687,7 @@ class ColorBetView(discord.ui.View):
                         f"ユーザー：{self.ctx.author.mention} (`{self.ctx.author.id}`)\n"
                         "理由：選択時間切れ\n"
                         f"返金額：**{money(self.bet)}**\n"
-                        f"残高：**{money(refunded_balance)}**"
+                        f"残高：**{money(refunded_score)}**"
                     ),
                     color=discord.Color.gold(),
                 ),
@@ -2724,12 +2724,12 @@ async def color_command(ctx, bet_text: str):
         await ctx.reply(f"カラーの最高賭け金は **{money(max_bet)}** までだよ。", mention_author=False)
         return
 
-    current_balance = get_balance(ctx.author.id)
-    if bet > current_balance:
-        await ctx.reply(f"残高が足りないよ！\n残高：{money(current_balance)}", mention_author=False)
+    current_score = get_score(ctx.author.id)
+    if bet > current_score:
+        await ctx.reply(f"残高が足りないよ！\n残高：{money(current_score)}", mention_author=False)
         return
 
-    set_balance(ctx.author.id, current_balance - bet)
+    set_score(ctx.author.id, current_score - bet)
 
     embed = discord.Embed(
         title="🌝🌚 2択ゲーム",
@@ -2749,8 +2749,8 @@ async def color_command(ctx, bet_text: str):
         message = await ctx.reply(embed=embed, view=view, mention_author=False)
         view.message = message
     except Exception:
-        current_balance = get_balance(ctx.author.id)
-        set_balance(ctx.author.id, current_balance + bet)
+        current_score = get_score(ctx.author.id)
+        set_score(ctx.author.id, current_score + bet)
         raise
 
 # ==================================================
@@ -3112,7 +3112,7 @@ class MineGameView(discord.ui.LayoutView):
                 f"🧩 **盤面**：{self.size}×{self.size} / 💣 **爆弾**：{self.bomb_count}個\n"
                 f"💎 **安全マス**：{opened_count}/{self.safe_total}\n"
                 f"🎲 **出目内訳**：{safe_symbols}\n"
-                f"🏦 **終了後残高**：{money(get_balance(self.player_id))}"
+                f"🏦 **終了後残高**：{money(get_score(self.player_id))}"
             )
 
         components = [ui.TextDisplay(display_text)]
@@ -3245,21 +3245,21 @@ class MineGameView(discord.ui.LayoutView):
         self.finished = True
         active_mine_users.discard(self.player_id)
 
-        current_balance = get_balance(self.player_id)
+        current_score = get_score(self.player_id)
         if result == "win":
             payout = int(self.bet * self.multiplier)
-            new_balance = current_balance + payout
+            new_score = current_score + payout
             profit = payout - self.bet
         elif result == "timeout":
             payout = self.bet
-            new_balance = current_balance + self.bet
+            new_score = current_score + self.bet
             profit = 0
         else:
             payout = 0
-            new_balance = current_balance
+            new_score = current_score
             profit = -self.bet
 
-        set_balance(self.player_id, new_balance)
+        set_score(self.player_id, new_score)
         house_result = transfer_to_house(
             self.player_id,
             profit,
@@ -3302,7 +3302,7 @@ class MineGameView(discord.ui.LayoutView):
         )
         log_embed.add_field(name="払い戻し", value=money(payout), inline=True)
         log_embed.add_field(name="利益 / 損失", value=money_change(profit), inline=True)
-        log_embed.add_field(name="終了後の残高", value=money(new_balance), inline=False)
+        log_embed.add_field(name="終了後の残高", value=money(new_score), inline=False)
         if house_result is not None:
             log_embed.add_field(name="胴元の残高変動", value=money_change(house_result["change"]), inline=True)
         await send_mine_log(self.guild, log_embed)
@@ -3334,10 +3334,10 @@ async def mine_command(ctx, bet_text: str, size: int, bomb_count: int):
         await ctx.reply(f"爆弾の数は1〜{total_cells - 1}個で指定してね。", mention_author=False)
         return
 
-    current_balance = get_balance(ctx.author.id)
+    current_score = get_score(ctx.author.id)
     # MINESの最大賭け金は250,000。all指定でも上限を超えない。
     if str(bet_text).strip().casefold() == "all":
-        bet = min(current_balance, 250000)
+        bet = min(current_score, 250000)
     else:
         bet = resolve_bet(ctx.author.id, bet_text)
 
@@ -3348,11 +3348,11 @@ async def mine_command(ctx, bet_text: str, size: int, bomb_count: int):
         await ctx.reply("MINESの最大賭け金は **250,000** だよ。", mention_author=False)
         return
 
-    if bet > current_balance:
-        await ctx.reply(f"残高が足りないよ！\n残高：**{money(current_balance)}**", mention_author=False)
+    if bet > current_score:
+        await ctx.reply(f"残高が足りないよ！\n残高：**{money(current_score)}**", mention_author=False)
         return
 
-    set_balance(ctx.author.id, current_balance - bet)
+    set_score(ctx.author.id, current_score - bet)
     active_mine_users.add(ctx.author.id)
     view = MineGameView(ctx, bet, size, bomb_count)
     try:
@@ -3361,7 +3361,7 @@ async def mine_command(ctx, bet_text: str, size: int, bomb_count: int):
     except Exception:
         view.finished = True
         active_mine_users.discard(ctx.author.id)
-        set_balance(ctx.author.id, get_balance(ctx.author.id) + bet)
+        set_score(ctx.author.id, get_score(ctx.author.id) + bet)
         if view.message:
             for item in view.children:
                 if isinstance(item, discord.ui.Button):
@@ -3414,7 +3414,7 @@ async def cash_command(ctx, member: discord.Member = None):
         traceback.print_exc()
 
     # 残高は上の同一DB接続で取得済み。
-    balances[str(member.id)] = amount
+    scores[str(member.id)] = amount
 
     embed = discord.Embed(
         title="💰 残高",
@@ -3427,7 +3427,7 @@ async def cash_command(ctx, member: discord.Member = None):
 # /all_cash 全メンバーの残高一覧
 # ==================================================
 
-BALANCE_LIST_PER_PAGE = 15
+SCORE_LIST_PER_PAGE = 15
 
 class AllCashView(discord.ui.View):
     def __init__(self, pages, author_id):
@@ -3709,7 +3709,7 @@ async def all_cash_command(interaction: discord.Interaction):
 
     try:
         member_ids = [str(member.id) for member in members]
-        owo_balances = {}
+        owo_scores = {}
         if member_ids:
             with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
                 with connection.cursor() as cursor:
@@ -3717,7 +3717,7 @@ async def all_cash_command(interaction: discord.Interaction):
                         "SELECT user_id, balance FROM web_owo_balances WHERE user_id = ANY(%s)",
                         (member_ids,),
                     )
-                    owo_balances = {str(row[0]): int(row[1] or 0) for row in cursor.fetchall()}
+                    owo_scores = {str(row[0]): int(row[1] or 0) for row in cursor.fetchall()}
     except Exception:
         print("[ALL CASH] OWO残高の取得に失敗。")
         traceback.print_exc()
@@ -3729,7 +3729,7 @@ async def all_cash_command(interaction: discord.Interaction):
 
     members.sort(
         key=lambda member: (
-            -owo_balances.get(str(member.id), 0),
+            -owo_scores.get(str(member.id), 0),
             member.display_name.casefold(),
         )
     )
@@ -3740,12 +3740,12 @@ async def all_cash_command(interaction: discord.Interaction):
 
     lines = []
     for number, member in enumerate(members, start=1):
-        amount = owo_balances.get(str(member.id), 0)
+        amount = owo_scores.get(str(member.id), 0)
         lines.append(f"`{number:>3}.` {member.mention} — **OWO {amount:,}**")
 
     pages = [
-        "\n".join(lines[index:index + BALANCE_LIST_PER_PAGE])
-        for index in range(0, len(lines), BALANCE_LIST_PER_PAGE)
+        "\n".join(lines[index:index + SCORE_LIST_PER_PAGE])
+        for index in range(0, len(lines), SCORE_LIST_PER_PAGE)
     ]
 
     view = AllCashView(pages, interaction.user.id)
@@ -3817,9 +3817,9 @@ async def execute_slot(ctx, base_bet, line_choice, interaction=None):
             await ctx.reply(msg, mention_author=False)
         return
 
-    current_balance = get_balance(ctx.author.id)
-    if total_bet > current_balance:
-        msg = f"残高が足りないよ！\n必要額（総額）：**{money(total_bet)}**\n残高：**{money(current_balance)}**"
+    current_score = get_score(ctx.author.id)
+    if total_bet > current_score:
+        msg = f"残高が足りないよ！\n必要額（総額）：**{money(total_bet)}**\n残高：**{money(current_score)}**"
         if interaction:
             await interaction.response.send_message(msg, ephemeral=True)
         else:
@@ -3863,11 +3863,11 @@ async def execute_slot(ctx, base_bet, line_choice, interaction=None):
         total_payout += jackpot_won_amount
         reset_jackpot_pool(10000)
 
-    new_balance = current_balance - total_bet
+    new_score = current_score - total_bet
     if total_payout > 0:
-        new_balance += total_payout
+        new_score += total_payout
 
-    set_balance(ctx.author.id, new_balance)
+    set_score(ctx.author.id, new_score)
     profit = total_payout - total_bet
 
     house_result = transfer_to_house(
@@ -3918,7 +3918,7 @@ async def execute_slot(ctx, base_bet, line_choice, interaction=None):
     bet_money_str = str(total_bet)[-3:].zfill(3)
     won_money_str = str(max(0, total_payout))[-5:].zfill(5)
     
-    bal_str = str(abs(int(new_balance)))
+    bal_str = str(abs(int(new_score)))
     if len(bal_str) > 11:
         bal_money_str = bal_str[-11:]
     else:
@@ -4048,7 +4048,7 @@ async def execute_slot(ctx, base_bet, line_choice, interaction=None):
         "bet": total_bet,
         "payout": total_payout,
         "profit": profit,
-        "balance": new_balance,
+        "balance": new_score,
         "grid": grid,
         "line_choice": line_choice,
         "emoji_mode": settings.get("emoji_mode", "unicode"),
@@ -4064,7 +4064,7 @@ async def execute_slot(ctx, base_bet, line_choice, interaction=None):
         f"ユーザー：{ctx.author.mention} (`{ctx.author.id}`)\n"
         f"選択ライン：{line_choice} （{active_lines_count}ライン）\n"
         f"賭け金（総額）：**{money(total_bet)}**\n配当：**{money(total_payout)}**\n"
-        f"収支：**{profit_text}**\n残高：**{money(new_balance)}**\n"
+        f"収支：**{profit_text}**\n残高：**{money(new_score)}**\n"
     )
 
     if hit_jackpot:
@@ -4165,10 +4165,10 @@ async def scratch_command(ctx, bet_text: str = None):
 
     lock = get_scratch_lock(ctx.author.id)
     async with lock:
-        balance_before = get_balance(ctx.author.id)
-        if bet > balance_before:
+        score_before = get_score(ctx.author.id)
+        if bet > score_before:
             await ctx.reply(
-                f"残高が足りないよ！\n必要額：**{money(bet)}**\n残高：**{money(balance_before)}**",
+                f"残高が足りないよ！\n必要額：**{money(bet)}**\n残高：**{money(score_before)}**",
                 mention_author=False,
             )
             return
@@ -4177,9 +4177,9 @@ async def scratch_command(ctx, bet_text: str = None):
         multiplier, result_label = get_scratch_multiplier(result)
         returned = bet * multiplier
         profit = returned - bet
-        balance_after = balance_before - bet + returned
+        score_after = score_before - bet + returned
 
-        set_balance(ctx.author.id, balance_after)
+        set_score(ctx.author.id, score_after)
         transfer_to_house(
             player_id=ctx.author.id,
             profit=profit,
@@ -4198,8 +4198,8 @@ async def scratch_command(ctx, bet_text: str = None):
             "multiplier": multiplier,
             "returned": returned,
             "profit": profit,
-            "before": balance_before,
-            "after": balance_after,
+            "before": score_before,
+            "after": score_after,
         })
 
     embed = discord.Embed(
@@ -4214,7 +4214,7 @@ async def scratch_command(ctx, bet_text: str = None):
             f"賭け金：**{money(bet)}**\n"
             f"返却：**{money(returned)}**\n"
             f"利益：**{money_change(profit)}**\n"
-            f"残高：**{money(balance_after)}**"
+            f"残高：**{money(score_after)}**"
         ),
         color=discord.Color.gold() if multiplier >= 30 else (
             discord.Color.green() if multiplier > 0 else discord.Color.red()
@@ -4231,7 +4231,7 @@ async def scratch_command(ctx, bet_text: str = None):
             f"賭け金：**{money(bet)}**\n"
             f"返却：**{money(returned)}**\n"
             f"利益：**{money_change(profit)}**\n"
-            f"残高：**{money(balance_after)}**"
+            f"残高：**{money(score_after)}**"
         ),
         color=discord.Color.gold(),
     )
@@ -4269,7 +4269,7 @@ async def decidecash_command(interaction: discord.Interaction, target: discord.U
         return
 
     try:
-        before, after = web_update_owo_balance(target.id, set_to=amount)
+        before, after = web_update_owo_score(target.id, set_to=amount)
     except Exception:
         traceback.print_exc()
         await interaction.response.send_message("OWO残高の設定に失敗したよ。", ephemeral=True)
@@ -4349,7 +4349,7 @@ class GiveConfirmView(discord.ui.View):
             await interaction.response.send_message("この送金はすでに処理済みだよ。", ephemeral=True)
             return
 
-        sender_before = get_balance(self.sender_id)
+        sender_before = get_score(self.sender_id)
         if sender_before < self.amount:
             self.completed = True
             for item in self.children:
@@ -4362,12 +4362,12 @@ class GiveConfirmView(discord.ui.View):
             return
 
         # この時点で初めて残高を移動する
-        recipient_before = get_balance(self.recipient.id)
+        recipient_before = get_score(self.recipient.id)
         sender_after = sender_before - self.amount
         recipient_after = recipient_before + self.amount
         self.completed = True
-        set_balance(self.sender_id, sender_after)
-        set_balance(self.recipient.id, recipient_after)
+        set_score(self.sender_id, sender_after)
+        set_score(self.recipient.id, recipient_after)
 
         for item in self.children:
             item.disabled = True
@@ -4472,10 +4472,10 @@ async def give_command(ctx: commands.Context, member: discord.Member, amount_tex
         await ctx.reply("送金額は1以上を指定してね。", mention_author=False)
         return
 
-    current_balance = get_balance(ctx.author.id)
-    if current_balance < amount:
+    current_score = get_score(ctx.author.id)
+    if current_score < amount:
         await ctx.reply(
-            f"残高が足りないよ。\n現在の残高：**{money(current_balance)}**\n送金額：**{money(amount)}**",
+            f"残高が足りないよ。\n現在の残高：**{money(current_score)}**\n送金額：**{money(amount)}**",
             mention_author=False,
         )
         return
@@ -4487,7 +4487,7 @@ async def give_command(ctx: commands.Context, member: discord.Member, amount_tex
             f"送信者：{ctx.author.mention}\n"
             f"受取人：{member.mention}\n"
             f"送金額：**{money(amount)}**\n"
-            f"現在の残高：**{money(current_balance)}**\n\n"
+            f"現在の残高：**{money(current_score)}**\n\n"
             "この内容で送金する？\n"
             "「送る」を押すまで残高は変わらないよ。"
         ),
@@ -4590,9 +4590,9 @@ async def payment_command(interaction: discord.Interaction, member: discord.Memb
         return
 
     try:
-        before, after = web_update_owo_balance(member.id, change=amount)
+        before, after = web_update_owo_score(member.id, change=amount)
     except ValueError:
-        before = web_read_owo_balance(member.id)
+        before = web_read_owo_score(member.id)
         await interaction.response.send_message(
             f"OWO残高が足りないよ。現在：**{before:,} OWO**", ephemeral=True
         )
@@ -6085,9 +6085,9 @@ class FreeScoreModal(discord.ui.Modal, title="無料スコアを追加"):
             return
 
         try:
-            before = get_balance(interaction.user.id)
+            before = get_score(interaction.user.id)
             after = before + amount
-            set_balance(interaction.user.id, after)
+            set_score(interaction.user.id, after)
             record_coin({
                 "type": "free_score_claim",
                 "timestamp": datetime.now(timezone.utc).timestamp(),
@@ -6231,7 +6231,7 @@ async def setting_info_command(interaction: discord.Interaction):
 # Flask（Mbot Web / Discord OAuth / score表示）
 # ==================================================
 
-WEB_BALANCE_LOCK = RLock()
+WEB_SCORE_LOCK = RLock()
 
 # 直近5分以内にアクセスがあったブラウザーセッションをオンラインとして数える。
 WEB_PRESENCE_LOCK = RLock()
@@ -6285,7 +6285,7 @@ app.config.update(
 DISCORD_CLIENT_ID = os.environ.get("DISCORD_CLIENT_ID", "")
 DISCORD_CLIENT_SECRET = os.environ.get("DISCORD_CLIENT_SECRET", "")
 DISCORD_REDIRECT_URI = os.environ.get("DISCORD_REDIRECT_URI", "")
-BALANCE_DATA_KEY = os.environ.get("BALANCE_DATA_KEY", "balances.json")
+SCORE_DATA_KEY = os.environ.get("BALANCE_DATA_KEY", "balances.json")
 
 WEB_DIR = Path(__file__).resolve().parent / "web"
 
@@ -6938,7 +6938,7 @@ def web_slot_get_free_games(discord_user_id):
     return int(row[0]) if row else 0
 
 
-def web_read_owo_balance(discord_user_id):
+def web_read_owo_score(discord_user_id):
     """Read the independent Mbot Web OWO score ledger."""
     with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
         with connection.cursor() as cursor:
@@ -6950,7 +6950,7 @@ def web_read_owo_balance(discord_user_id):
     return int(row[0]) if row else 0
 
 
-def web_update_owo_balance(discord_user_id, *, change=None, set_to=None):
+def web_update_owo_score(discord_user_id, *, change=None, set_to=None):
     """Atomically change or set the shared Web OWO score balance."""
     if not DATABASE_URL:
         raise RuntimeError("DATABASE_URL is required")
@@ -6985,13 +6985,13 @@ def web_update_owo_balance(discord_user_id, *, change=None, set_to=None):
     return before, after
 
 
-def web_read_balance(discord_user_id):
-    # Botが使用しているbalances.jsonを読み取り専用で参照する。
+def web_read_score(discord_user_id):
+    # Botが使用しているscores.jsonを読み取り専用で参照する。
     with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
         with connection.cursor() as cursor:
             cursor.execute(
                 "SELECT payload ->> %s FROM bot_json_data WHERE data_key = %s",
-                (str(discord_user_id), BALANCE_DATA_KEY),
+                (str(discord_user_id), SCORE_DATA_KEY),
             )
             row = cursor.fetchone()
     if row is None or row[0] is None:
@@ -7202,7 +7202,7 @@ def web_th_create_state(bet,lane,settings):
             if possible: rocks.append([i,random.choice(possible)])
     return {"round_id":secrets.token_hex(12),"bet":int(bet),"lane":int(lane)-1,"money_cell":[random.randrange(TH_LANES),random.randrange(TH_GREEN_DEPTH)],"diamonds":diamonds,"chest":chest,"rocks":rocks,"depths":[0]*TH_LANES,"revealed":[[None]*9 for _ in range(TH_LANES)],"total_digs":0,"profit":0,"found":[],"finished":False}
 
-def web_th_public(state,balance):
+def web_th_public(state,score):
     board=[]
     for depth in range(9):
         row=[]
@@ -7219,7 +7219,7 @@ def web_th_public(state,balance):
             elif cell is None: cell="🟩" if depth<TH_GREEN_DEPTH else "🟫"
             row.append(cell)
         board.append(row)
-    return {"round_id":state.get("round_id"),"bet":int(state["bet"]),"lane":int(state["lane"]),"depths":state["depths"],"total_digs":int(state["total_digs"]),"profit":int(state["profit"]),"finished":bool(state["finished"]),"board":board,"found":state.get("found",[]),"balance":int(balance),"currency":state.get("currency","$")}
+    return {"round_id":state.get("round_id"),"bet":int(state["bet"]),"lane":int(state["lane"]),"depths":state["depths"],"total_digs":int(state["total_digs"]),"profit":int(state["profit"]),"finished":bool(state["finished"]),"board":board,"found":state.get("found",[]),"balance":int(score),"currency":state.get("currency","$")}
 
 def web_th_ensure_table(cursor):
     cursor.execute("CREATE TABLE IF NOT EXISTS web_treasure_hunt_games (user_id TEXT PRIMARY KEY,state JSONB NOT NULL,updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())")
@@ -7239,8 +7239,8 @@ def web_th_state_api():
                 active=state if isinstance(state,dict) and state.get("round_id") and not state.get("finished") else None
                 currency=str(active.get("currency") or requested_currency).upper() if active else requested_currency
                 if currency not in ("$","OWO"): currency=requested_currency
-                balance=web_hl_balance(cur,str(user["id"]),currency)
-        return jsonify({"active":web_th_public(active,balance) if active else None,"balance":balance,"currency":currency})
+                score=web_hl_score(cur,str(user["id"]),currency)
+        return jsonify({"active":web_th_public(active,score) if active else None,"balance":score,"currency":currency})
     except Exception:
         app.logger.exception("Web TH state error")
         return jsonify({"error":"treasure_hunt_unavailable","message":"ゲーム情報を読み込めませんでした。"}),503
@@ -7265,10 +7265,10 @@ def web_th_start_api():
                 cur.execute("SELECT state FROM web_treasure_hunt_games WHERE user_id=%s FOR UPDATE",(uid,))
                 old=cur.fetchone()[0]
                 if old and old.get("round_id") and not old.get("finished"): return jsonify({"error":"active_round","message":"進行中のゲームがあります。"}),409
-                balance=web_hl_balance(cur,uid,currency); state=web_th_create_state(bet,lane,settings)
+                score=web_hl_score(cur,uid,currency); state=web_th_create_state(bet,lane,settings)
                 state["currency"]=currency
                 cur.execute("UPDATE web_treasure_hunt_games SET state=%s::jsonb,updated_at=NOW() WHERE user_id=%s",(json.dumps(state,ensure_ascii=False),uid))
-        return jsonify(web_th_public(state,balance))
+        return jsonify(web_th_public(state,score))
     except Exception:
         app.logger.exception("Web TH start error")
         return jsonify({"error":"treasure_hunt_start_failed","message":"ゲームを開始できませんでした。"}),503
@@ -7291,7 +7291,7 @@ def web_th_action_api():
                 if not row or not row[0] or not row[0].get("round_id") or row[0].get("finished"): return jsonify({"error":"no_active_round","message":"進行中のゲームがありません。"}),404
                 state=row[0]; currency=str(state.get("currency","$")).upper()
                 if currency not in ("$","OWO"): currency="$"
-                before=web_hl_balance(cur,uid,currency); lane=int(state["lane"]); start=int(state["depths"][lane])
+                before=web_hl_score(cur,uid,currency); lane=int(state["lane"]); start=int(state["depths"][lane])
                 if action=="fin": state["finished"]=True; after=before
                 else:
                     if start>=9: return jsonify({"error":"lane_finished"}),409
@@ -7338,7 +7338,7 @@ def web_th_action_api():
                         state["vip_bonus"] = vip_bonus
                         state["vip_cashback"] = vip_cashback
                         state["vip_cashback_applied"] = True
-                    web_hl_set_balance(cur,uid,after,currency)
+                    web_hl_set_score(cur,uid,after,currency)
                 cur.execute("UPDATE web_treasure_hunt_games SET state=%s::jsonb,updated_at=NOW() WHERE user_id=%s",(json.dumps(state,ensure_ascii=False),uid))
         change=int(after-before)
         if action!="fin": schedule_web_coin_log(user,"TREASURE HUNT",action.upper(),change,before,after,"Lane "+str(lane+1)+" / Digs "+str(state["total_digs"]),payout=max(0,change))
@@ -7443,22 +7443,22 @@ def web_excavation_ensure_tables(cursor, uid, currency):
             INSERT INTO bot_json_data (data_key, payload, updated_at)
             VALUES (%s, jsonb_build_object(%s, 0), NOW())
             ON CONFLICT (data_key) DO NOTHING
-        """, (BALANCE_DATA_KEY, uid))
+        """, (SCORE_DATA_KEY, uid))
 
 
-def web_excavation_get_balance(cursor, uid, currency):
+def web_excavation_get_score(cursor, uid, currency):
     if currency == "OWO":
         cursor.execute("SELECT balance FROM web_owo_balances WHERE user_id=%s FOR UPDATE", (uid,))
     else:
         cursor.execute(
             "SELECT payload ->> %s FROM bot_json_data WHERE data_key=%s FOR UPDATE",
-            (uid, BALANCE_DATA_KEY)
+            (uid, SCORE_DATA_KEY)
         )
     row = cursor.fetchone()
     return int(row[0]) if row and row[0] is not None else 0
 
 
-def web_excavation_set_balance(cursor, uid, value, currency):
+def web_excavation_set_score(cursor, uid, value, currency):
     if currency == "OWO":
         cursor.execute(
             "UPDATE web_owo_balances SET balance=%s, updated_at=NOW() WHERE user_id=%s",
@@ -7470,7 +7470,7 @@ def web_excavation_set_balance(cursor, uid, value, currency):
             SET payload=jsonb_set(COALESCE(payload, '{}'::jsonb), ARRAY[%s]::text[], to_jsonb(%s::bigint), true),
                 updated_at=NOW()
             WHERE data_key=%s
-        """, (uid, int(value), BALANCE_DATA_KEY))
+        """, (uid, int(value), SCORE_DATA_KEY))
 
 
 def web_excavation_find_matches(reels):
@@ -7528,8 +7528,8 @@ def web_excavation_state_api():
                         "UPDATE web_excavation_games SET state=%s::jsonb, updated_at=NOW() WHERE user_id=%s AND currency=%s",
                         (json.dumps(state, ensure_ascii=False), uid, currency)
                     )
-                balance = web_excavation_get_balance(cursor, uid, currency)
-        return jsonify({"ok": True, "state": state, "balance": balance})
+                score = web_excavation_get_score(cursor, uid, currency)
+        return jsonify({"ok": True, "state": state, "balance": score})
     except Exception:
         app.logger.exception("Excavation state API failed")
         return jsonify({"error": "excavation_unavailable", "message": "発掘データを読み込めませんでした。"}), 503
@@ -7567,7 +7567,7 @@ def web_excavation_spin_api():
                 )
                 stored_state = cursor.fetchone()[0]
                 state = web_excavation_normalize_state(stored_state, currency)
-                before = web_excavation_get_balance(cursor, uid, currency)
+                before = web_excavation_get_score(cursor, uid, currency)
                 if before < 250:
                     return jsonify({"error": "insufficient_balance", "message": "残高が足りません。必要スコア：250"}), 400
                 after = before - 250
@@ -7611,7 +7611,7 @@ def web_excavation_spin_api():
                         "remaining_in_sector": remaining_in_sector,
                         "remaining_total": remaining_total
                     })
-                web_excavation_set_balance(cursor, uid, after, currency)
+                web_excavation_set_score(cursor, uid, after, currency)
                 cursor.execute(
                     "UPDATE web_excavation_games SET state=%s::jsonb, updated_at=NOW() WHERE user_id=%s AND currency=%s",
                     (json.dumps(state, ensure_ascii=False), uid, currency)
@@ -7654,8 +7654,8 @@ def web_excavation_reset_api():
                     ON CONFLICT (user_id, currency) DO UPDATE
                     SET state=EXCLUDED.state, updated_at=NOW()
                 """, (uid, currency, json.dumps(state, ensure_ascii=False)))
-                balance = web_excavation_get_balance(cursor, uid, currency)
-        return jsonify({"ok": True, "state": state, "balance": balance})
+                score = web_excavation_get_score(cursor, uid, currency)
+        return jsonify({"ok": True, "state": state, "balance": score})
     except Exception:
         app.logger.exception("Excavation reset API failed")
         return jsonify({"error": "excavation_reset_failed", "message": "発掘フィールドをリセットできませんでした。"}), 503
@@ -7690,27 +7690,27 @@ def web_hl_deck():
                 cards[i],cards[j]=cards[j],cards[i]
     return cards
 
-def web_hl_balance(cursor, uid, currency="$"):
+def web_hl_score(cursor, uid, currency="$"):
     if currency == "OWO":
         cursor.execute("INSERT INTO web_owo_balances (user_id, balance) VALUES (%s, 0) ON CONFLICT (user_id) DO NOTHING", (str(uid),))
         cursor.execute("SELECT balance FROM web_owo_balances WHERE user_id=%s FOR UPDATE", (str(uid),))
         row=cursor.fetchone()
     else:
         cursor.execute("SELECT payload ->> %s FROM bot_json_data WHERE data_key=%s FOR UPDATE",
-                       (str(uid), str(BALANCES_FILE)))
+                       (str(uid), str(SCORES_FILE)))
         row=cursor.fetchone()
     return int(row[0]) if row and row[0] is not None else 0
 
-def web_hl_set_balance(cursor, uid, value, currency="$"):
+def web_hl_set_score(cursor, uid, value, currency="$"):
     if currency == "OWO":
         cursor.execute("UPDATE web_owo_balances SET balance=%s, updated_at=NOW() WHERE user_id=%s",
                        (int(value), str(uid)))
     else:
         cursor.execute("UPDATE bot_json_data SET payload=jsonb_set(payload,ARRAY[%s]::text[],to_jsonb(%s::bigint),true),updated_at=NOW() WHERE data_key=%s",
-                       (str(uid),int(value),str(BALANCES_FILE)))
+                       (str(uid),int(value),str(SCORES_FILE)))
 
-def web_hl_public(state, balance):
-    return {"ok":True,"state":state,"balance":int(balance)}
+def web_hl_public(state, score):
+    return {"ok":True,"state":state,"balance":int(score)}
 
 @app.route("/api/highlow/state")
 def web_api_highlow_state():
@@ -7735,8 +7735,8 @@ def web_api_highlow_state():
                     currency=requested_currency
                 if currency not in ("$","OWO"):
                     currency=requested_currency
-                balance=web_hl_balance(cursor,str(user["id"]),currency)
-        return jsonify(web_hl_public(game_state,balance))
+                score=web_hl_score(cursor,str(user["id"]),currency)
+        return jsonify(web_hl_public(game_state,score))
     except Exception:
         app.logger.exception("HIGHLOW state failed")
         return jsonify({"error":"highlow_unavailable"}),503
@@ -7769,10 +7769,10 @@ def web_api_highlow_start():
                 old=cursor.fetchone()[0]
                 if old and not old.get("finished"):
                     return jsonify({"error":"game_active","message":"進行中のゲームがあるよ。"}),409
-                before=web_hl_balance(cursor,uid,currency)
+                before=web_hl_score(cursor,uid,currency)
                 if before<bet:
                     return jsonify({"error":"insufficient_score","message":"スコアが足りないよ。"}),400
-                web_hl_set_balance(cursor,uid,before-bet,currency)
+                web_hl_set_score(cursor,uid,before-bet,currency)
                 deck=web_hl_deck()
                 current=deck.pop(); nxt=deck.pop(); right=deck.pop()
                 state={"bet":bet,"mode":mode,"currency":currency,"prize":bet,"streak":0,"current":current,"next":nxt,"right":right,
@@ -7809,12 +7809,12 @@ def web_api_highlow_action():
                 if not state or state.get("finished"):
                     return jsonify({"error":"game_finished"}),409
                 currency=state.get("currency","$")
-                before=web_hl_balance(cursor,uid,currency)
+                before=web_hl_score(cursor,uid,currency)
                 bet=int(state["bet"]); event=action.upper()
                 state["last_won"]=0
                 if action=="fin":
                     payout=int(state.get("prize",bet))
-                    web_hl_set_balance(cursor,uid,before+payout,currency)
+                    web_hl_set_score(cursor,uid,before+payout,currency)
                     state.update({"finished":True,"payout":payout,"last_won":payout,"last_result":"FIN：スコアを確定したよ。"})
                 else:
                     current=state["current"]; nxt=state["next"]; right=state.get("right")
@@ -7891,7 +7891,7 @@ def web_api_highlow_action():
                         deck=state.get("deck",[])
                         if not deck:
                             payout=int(state.get("prize",bet))
-                            web_hl_set_balance(cursor,uid,before+payout,currency)
+                            web_hl_set_score(cursor,uid,before+payout,currency)
                             state.update({"finished":True,"payout":payout,"last_won":payout,"last_result":"山札終了！スコアを確定したよ。"})
                         else:
                             state["right"]=deck.pop()
@@ -7903,7 +7903,7 @@ def web_api_highlow_action():
                     state["vip_cashback"] = vip_cashback
                     state["is_vip"] = is_vip
                     after = before + final_payout + vip_cashback
-                    web_hl_set_balance(cursor,uid,after,currency)
+                    web_hl_set_score(cursor,uid,after,currency)
                 cursor.execute("UPDATE web_highlow_games SET state=%s::jsonb,updated_at=NOW() WHERE user_id=%s",
                                (json.dumps(state,ensure_ascii=False),uid))
         # 開始時にBETを差し引いているため、終了時はBETを引いた純利益で勝利判定する。
@@ -7971,7 +7971,7 @@ def web_redeem_code_api():
                         ON CONFLICT(user_id) DO UPDATE SET balance=web_owo_balances.balance+EXCLUDED.balance,updated_at=NOW()
                         RETURNING balance
                     """, (uid,int(reward)))
-                    new_balance = int(cursor.fetchone()[0])
+                    new_score = int(cursor.fetchone()[0])
                 else:
                     _ensure_json_table(cursor)
                     cursor.execute("""
@@ -7982,11 +7982,11 @@ def web_redeem_code_api():
                           to_jsonb(COALESCE((bot_json_data.payload->>%s)::bigint,0)+%s::bigint),true),
                         updated_at=NOW()
                         RETURNING payload->>%s
-                    """, (BALANCE_DATA_KEY,uid,int(reward),uid,uid,int(reward),uid))
-                    new_balance = int(cursor.fetchone()[0] or 0)
+                    """, (SCORE_DATA_KEY,uid,int(reward),uid,uid,int(reward),uid))
+                    new_score = int(cursor.fetchone()[0] or 0)
                 cursor.execute("INSERT INTO web_reward_code_uses(code,user_id,currency,reward) VALUES (%s,%s,%s,%s)", (code_value,uid,currency,int(reward)))
                 cursor.execute("UPDATE web_reward_codes SET used_count=used_count+1 WHERE code=%s", (code_value,))
-        return jsonify({"ok": True,"message": f"{int(reward):,} {currency} を受け取ったよ！","currency":currency,"reward":int(reward),"balance":new_balance})
+        return jsonify({"ok": True,"message": f"{int(reward):,} {currency} を受け取ったよ！","currency":currency,"reward":int(reward),"balance":new_score})
     except Exception:
         app.logger.exception("Reward code redemption failed")
         return jsonify({"ok": False,"message":"引き換えに失敗したよ。少し待ってから試してね。"}), 503
@@ -8209,14 +8209,14 @@ def web_videoslot_start():
     awarded = rare_count if (not is_free_spin and rare_count >= 3) else 0
     token_id = secrets.token_urlsafe(32)
     try:
-        with WEB_BALANCE_LOCK:
+        with WEB_SCORE_LOCK:
             with psycopg2.connect(DATABASE_URL, connect_timeout=10) as connection:
                 with connection.cursor() as cursor:
                     _ensure_json_table(cursor)
                     web_slot_ensure_tables(cursor)
                     cursor.execute(
                         "INSERT INTO bot_json_data (data_key, payload, updated_at) VALUES (%s, '{}'::jsonb, NOW()) ON CONFLICT (data_key) DO NOTHING",
-                        (BALANCE_DATA_KEY,)
+                        (SCORE_DATA_KEY,)
                     )
                     cursor.execute(
                         "INSERT INTO web_videoslot_state (user_id) VALUES (%s) ON CONFLICT (user_id) DO NOTHING",
@@ -8224,7 +8224,7 @@ def web_videoslot_start():
                     )
                     cursor.execute(
                         "SELECT COALESCE((payload ->> %s)::bigint, %s) FROM bot_json_data WHERE data_key = %s FOR UPDATE",
-                        (user_id, STARTING_BALANCE, BALANCE_DATA_KEY)
+                        (user_id, STARTING_SCORE, SCORE_DATA_KEY)
                     )
                     before = int(cursor.fetchone()[0])
                     cursor.execute("SELECT free_games, cheese_cells FROM web_videoslot_state WHERE user_id = %s FOR UPDATE", (user_id,))
@@ -8254,7 +8254,7 @@ def web_videoslot_start():
                         after_debit = before - stake
                         cursor.execute(
                             "UPDATE bot_json_data SET payload = jsonb_set(payload, ARRAY[%s]::text[], to_jsonb(%s::bigint), true), updated_at = NOW() WHERE data_key = %s",
-                            (user_id, after_debit, BALANCE_DATA_KEY)
+                            (user_id, after_debit, SCORE_DATA_KEY)
                         )
                     free_games += awarded
                     cursor.execute(
@@ -8302,7 +8302,7 @@ def web_videoslot_jpc():
             payout += 250 * multipliers[row[0]]
             winning_rows.append({"row": row_index + 1, "symbol": row[0], "multiplier": multipliers[row[0]]})
     try:
-        with WEB_BALANCE_LOCK:
+        with WEB_SCORE_LOCK:
             with psycopg2.connect(DATABASE_URL, connect_timeout=10) as connection:
                 with connection.cursor() as cursor:
                     _ensure_json_table(cursor)
@@ -8326,15 +8326,15 @@ def web_videoslot_jpc():
                     )
                     cursor.execute(
                         "SELECT COALESCE((payload ->> %s)::bigint, 0) FROM bot_json_data WHERE data_key=%s FOR UPDATE",
-                        (user_id, BALANCE_DATA_KEY)
+                        (user_id, SCORE_DATA_KEY)
                     )
-                    balance_row = cursor.fetchone()
-                    before = int(balance_row[0] or 0) if balance_row else 0
+                    score_row = cursor.fetchone()
+                    before = int(score_row[0] or 0) if score_row else 0
                     after = before + payout
                     if payout:
                         cursor.execute(
                             "UPDATE bot_json_data SET payload=jsonb_set(payload, ARRAY[%s]::text[], to_jsonb(%s::bigint), true), updated_at=NOW() WHERE data_key=%s",
-                            (user_id, after, BALANCE_DATA_KEY)
+                            (user_id, after, SCORE_DATA_KEY)
                         )
         if payout:
             record_coin({"type": "web_videoslot_jpc", "user_id": user_id, "stake": 0,
@@ -8365,7 +8365,7 @@ def web_videoslot_settle():
         return jsonify({"error": "invalid_token"}), 400
     user_id = str(user["id"])
     try:
-        with WEB_BALANCE_LOCK:
+        with WEB_SCORE_LOCK:
             with psycopg2.connect(DATABASE_URL, connect_timeout=10) as connection:
                 with connection.cursor() as cursor:
                     _ensure_json_table(cursor)
@@ -8382,7 +8382,7 @@ def web_videoslot_settle():
                         return jsonify({"error": "already_settled"}), 409
                     cursor.execute(
                         "SELECT COALESCE((payload ->> %s)::bigint, 0) FROM bot_json_data WHERE data_key=%s FOR UPDATE",
-                        (user_id, BALANCE_DATA_KEY)
+                        (user_id, SCORE_DATA_KEY)
                     )
                     row = cursor.fetchone()
                     before = int(row[0] or 0) if row else 0
@@ -8390,7 +8390,7 @@ def web_videoslot_settle():
                     after = before + int(payout) + vip_cashback
                     cursor.execute(
                         "UPDATE bot_json_data SET payload=jsonb_set(payload, ARRAY[%s]::text[], to_jsonb(%s::bigint), true), updated_at=NOW() WHERE data_key=%s",
-                        (user_id, after, BALANCE_DATA_KEY)
+                        (user_id, after, SCORE_DATA_KEY)
                     )
                     cursor.execute(
                         "UPDATE web_videoslot_pending SET status='settled', settled_at=NOW() WHERE token_id=%s",
@@ -8399,16 +8399,16 @@ def web_videoslot_settle():
                     cursor.execute("SELECT free_games FROM web_videoslot_state WHERE user_id=%s", (user_id,))
                     state_row = cursor.fetchone()
                     free_games = int(state_row[0]) if state_row else 0
-        balance_before_spin = before + int(stake)
-        net_change = after - balance_before_spin
+        score_before_spin = before + int(stake)
+        net_change = after - score_before_spin
         record_coin({
             "type": "web_videoslot", "user_id": user_id, "stake": int(stake),
-            "payout": int(payout), "vip_cashback": vip_cashback, "is_vip": is_vip, "before": balance_before_spin,
+            "payout": int(payout), "vip_cashback": vip_cashback, "is_vip": is_vip, "before": score_before_spin,
             "net_change": net_change, "rare_count": int(rare_count), "source": "web"
         })
         schedule_web_coin_log(
             user, "ビデオスロット", "WIN" if net_change > 0 else "LOSS",
-            net_change, balance_before_spin, after,
+            net_change, score_before_spin, after,
             f"BET: {int(stake):,} score / WIN: {int(payout):,} score / VIP還元: {vip_cashback:,} score / 純利益: {net_change:+,} score / トリオ: {int(rare_count)}個",
             payout=int(payout)
         )
@@ -8454,7 +8454,7 @@ def web_api_me():
             with connection.cursor() as cursor:
                 cursor.execute(
                     "SELECT payload ->> %s FROM bot_json_data WHERE data_key = %s",
-                    (uid, BALANCE_DATA_KEY),
+                    (uid, SCORE_DATA_KEY),
                 )
                 row = cursor.fetchone()
                 try:
@@ -8582,26 +8582,26 @@ def web_api_poker_start():
     if not isinstance(buyin,int) or buyin not in (10,50,100,500): return jsonify({'error':'invalid_buyin','message':'チップ額を選んでね'}),400
     uid=str(user['id'])
     try:
-        balance=get_balance(uid)
-        if balance < buyin: return jsonify({'error':'insufficient_score','message':'スコアが足りないよ','balance':balance}),400
+        score=get_score(uid)
+        if score < buyin: return jsonify({'error':'insufficient_score','message':'スコアが足りないよ','balance':score}),400
         deck=web_poker_cards(); players=[{'name':user.get('display_name') or 'YOU','cards':[deck.pop(),deck.pop()],'stack':buyin,'round_bet':0,'folded':False,'reveal':True}]
         for n in range(1,6): players.append({'name':'NPC '+str(n),'cards':[deck.pop(),deck.pop()],'stack':buyin,'round_bet':0,'folded':False,'reveal':False})
-        state={'phase':'playing','stage':'preflop','deck':deck,'community':[],'players':players,'pot':0,'current_bet':0,'message':'ゲーム開始！アクションを選んでね','result':None,'balance':balance-buyin,'buyin':buyin}
+        state={'phase':'playing','stage':'preflop','deck':deck,'community':[],'players':players,'pot':0,'current_bet':0,'message':'ゲーム開始！アクションを選んでね','result':None,'balance':score-buyin,'buyin':buyin}
         with psycopg2.connect(DATABASE_URL,connect_timeout=8) as connection:
             with connection.cursor() as cursor:
                 cursor.execute('CREATE TABLE IF NOT EXISTS web_poker_games (user_id TEXT PRIMARY KEY, state JSONB NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())')
-                cursor.execute('SELECT payload ->> %s FROM bot_json_data WHERE data_key = %s FOR UPDATE',(uid,str(BALANCES_FILE)))
+                cursor.execute('SELECT payload ->> %s FROM bot_json_data WHERE data_key = %s FOR UPDATE',(uid,str(SCORES_FILE)))
                 row=cursor.fetchone(); current=int(row[0]) if row and row[0] is not None else 0
                 if current<buyin: return jsonify({'error':'insufficient_score','message':'スコアが足りないよ','balance':current}),400
-                cursor.execute('UPDATE bot_json_data SET payload=jsonb_set(payload,ARRAY[%s]::text[],to_jsonb(%s::bigint),true),updated_at=NOW() WHERE data_key=%s',(uid,current-buyin,str(BALANCES_FILE)))
+                cursor.execute('UPDATE bot_json_data SET payload=jsonb_set(payload,ARRAY[%s]::text[],to_jsonb(%s::bigint),true),updated_at=NOW() WHERE data_key=%s',(uid,current-buyin,str(SCORES_FILE)))
                 web_poker_save(cursor,uid,state)
         record_coin({
             "type": "web_poker_start", "user_id": uid, "stake": buyin,
-            "before": balance, "after": balance - buyin, "net_change": -buyin,
+            "before": score, "after": score - buyin, "net_change": -buyin,
             "source": "web",
         })
         schedule_web_coin_log(
-            user, "ポーカー", "ゲーム開始・参加費", -buyin, balance, balance - buyin,
+            user, "ポーカー", "ゲーム開始・参加費", -buyin, score, score - buyin,
             f"参加費: {buyin:,} score"
         )
         return jsonify(web_poker_public(state))
@@ -8648,24 +8648,24 @@ def web_api_poker_action():
                 if state['phase']=='finished':
                     payout=next((p['stack'] for p in state['players'] if p['name']==player['name']),0)
                     payout, vip_cashback, is_vip = web_vip_adjust_settlement(uid, int(state.get('buyin', 0)), payout)
-                    balance_before_payout = int(state.get('balance', 0))
+                    score_before_payout = int(state.get('balance', 0))
                     payout_total = payout + vip_cashback
-                    cursor.execute('UPDATE bot_json_data SET payload=jsonb_set(payload,ARRAY[%s]::text[],to_jsonb((COALESCE((payload->>%s)::bigint,0)+%s)::bigint),true),updated_at=NOW() WHERE data_key=%s',(uid,uid,payout_total,str(BALANCES_FILE)))
+                    cursor.execute('UPDATE bot_json_data SET payload=jsonb_set(payload,ARRAY[%s]::text[],to_jsonb((COALESCE((payload->>%s)::bigint,0)+%s)::bigint),true),updated_at=NOW() WHERE data_key=%s',(uid,uid,payout_total,str(SCORES_FILE)))
                     state['balance']+=payout_total
                 web_poker_save(cursor,uid,state)
         if state['phase']=='finished':
-            balance_after_payout = int(state.get('balance', 0))
-            net_change = balance_after_payout - balance_before_payout - int(state.get("buyin", 0))
+            score_after_payout = int(state.get('balance', 0))
+            net_change = score_after_payout - score_before_payout - int(state.get("buyin", 0))
             record_coin({
                 "type": "web_poker_settle", "user_id": uid, "payout": int(payout), "vip_cashback": int(vip_cashback), "is_vip": is_vip,
-                "before": balance_before_payout, "after": balance_after_payout,
+                "before": score_before_payout, "after": score_after_payout,
                 "net_change": net_change, "source": "web",
                 "result": state.get('result'),
             })
             result = state.get('result') or {}
             schedule_web_coin_log(
                 user, "ポーカー", "ゲーム精算・払い戻し", net_change,
-                balance_before_payout, balance_after_payout,
+                score_before_payout, score_after_payout,
                 f"払い戻し: {int(payout):,} score / VIP還元: {int(vip_cashback):,} score / 勝者: {result.get('winner', '不明')} / 役: {result.get('hand', '不明')} / 最終増減: {net_change:+,} score",
                 payout=int(payout)
             )
@@ -8826,9 +8826,9 @@ def web_bj_settle(cursor, uid, state, outcome):
         payout = state["bet"]
     payout, vip_cashback, is_vip = web_vip_adjust_settlement(uid, int(state.get("bet", 0)), payout)
     currency = state.get("currency", "OWO")
-    current = bj_room_balance(cursor, uid, currency)
+    current = bj_room_score(cursor, uid, currency)
     after = current + payout + vip_cashback
-    bj_room_set_balance(cursor, uid, after, currency)
+    bj_room_set_score(cursor, uid, after, currency)
     state["balance"] = after
     state["phase"] = "finished"
     state["result"] = {"outcome": outcome, "payout": payout, "vip_cashback": vip_cashback, "is_vip": is_vip, "net": payout + vip_cashback - state["bet"]}
@@ -8852,11 +8852,11 @@ def web_api_blackjack_wager():
     try:
         with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
             with connection.cursor() as cursor:
-                balance = excavation_read_balance(cursor, uid, "OWO", lock=True)
-                if balance < amount:
-                    return jsonify({"error":"insufficient_balance","message":"残高が足りません。","balance":balance}), 400
-                after = balance - amount
-                excavation_write_balance(cursor, uid, "OWO", after)
+                score = excavation_read_score(cursor, uid, "OWO", lock=True)
+                if score < amount:
+                    return jsonify({"error":"insufficient_balance","message":"残高が足りません。","balance":score}), 400
+                after = score - amount
+                excavation_write_score(cursor, uid, "OWO", after)
         return jsonify({"ok":True,"balance":after,"deducted":amount,"currency":"OWO"})
     except Exception:
         app.logger.exception("3D Blackjack chip wager failed")
@@ -8919,11 +8919,11 @@ def web_api_blackjack_start():
                 state = {"round_id":secrets.token_hex(12),"phase":"playing","bet":bet,"table_id":table_id,"deck":deck,"discard":discard,"player":player,"dealer":dealer,
                          "message":"HIT・STAND・DOUBLEを選んでね。","result":None}
                 currency = "OWO"
-                balance = bj_room_balance(cursor, uid, currency)
-                if balance < bet:
-                    return jsonify({"error":"insufficient_score","message":"OWOスコアが足りないよ。","balance":balance}), 400
-                after = balance - bet
-                bj_room_set_balance(cursor, uid, after, currency)
+                score = bj_room_score(cursor, uid, currency)
+                if score < bet:
+                    return jsonify({"error":"insufficient_score","message":"OWOスコアが足りないよ。","balance":score}), 400
+                after = score - bet
+                bj_room_set_score(cursor, uid, after, currency)
                 state["currency"] = currency
                 state["balance"] = after
                 if web_bj_value(player) == 21 or web_bj_value(dealer) == 21:
@@ -9023,13 +9023,13 @@ def web_api_blackjack_action():
                     if len(hands) != 1 or len(hand) != 2 or hand[0]["rank"] != hand[1]["rank"]:
                         return jsonify({"error":"split_unavailable","message":"同じ数字の2枚が最初の手札にあるときだけスプリットできるよ。"}), 400
                     extra = bets[active]
-                    cursor.execute("SELECT payload ->> %s FROM bot_json_data WHERE data_key=%s FOR UPDATE", (uid, str(BALANCES_FILE)))
+                    cursor.execute("SELECT payload ->> %s FROM bot_json_data WHERE data_key=%s FOR UPDATE", (uid, str(SCORES_FILE)))
                     row = cursor.fetchone()
-                    balance = int(row[0]) if row and row[0] is not None else 0
-                    if balance < extra:
-                        return jsonify({"error":"insufficient_score","message":"スプリット分の残高が足りないよ。","balance":balance}), 400
-                    after = balance - extra
-                    cursor.execute("UPDATE bot_json_data SET payload=jsonb_set(payload,ARRAY[%s]::text[],to_jsonb(%s::bigint),true),updated_at=NOW() WHERE data_key=%s", (uid, after, str(BALANCES_FILE)))
+                    score = int(row[0]) if row and row[0] is not None else 0
+                    if score < extra:
+                        return jsonify({"error":"insufficient_score","message":"スプリット分の残高が足りないよ。","balance":score}), 400
+                    after = score - extra
+                    cursor.execute("UPDATE bot_json_data SET payload=jsonb_set(payload,ARRAY[%s]::text[],to_jsonb(%s::bigint),true),updated_at=NOW() WHERE data_key=%s", (uid, after, str(SCORES_FILE)))
                     state["balance"] = after
                     first, second = hand
                     hands = [[first, web_bj_draw(state["deck"])], [second, web_bj_draw(state["deck"])]]
@@ -9047,13 +9047,13 @@ def web_api_blackjack_action():
                         if len(hand) != 2:
                             return jsonify({"error":"double_unavailable","message":"DOUBLEは各手札の最初の2枚のときだけ使えるよ。"}), 400
                         extra = bets[active]
-                        cursor.execute("SELECT payload ->> %s FROM bot_json_data WHERE data_key=%s FOR UPDATE", (uid, str(BALANCES_FILE)))
+                        cursor.execute("SELECT payload ->> %s FROM bot_json_data WHERE data_key=%s FOR UPDATE", (uid, str(SCORES_FILE)))
                         row = cursor.fetchone()
-                        balance = int(row[0]) if row and row[0] is not None else 0
-                        if balance < extra:
-                            return jsonify({"error":"insufficient_score","message":"DOUBLE分の残高が足りないよ。","balance":balance}), 400
-                        after = balance - extra
-                        cursor.execute("UPDATE bot_json_data SET payload=jsonb_set(payload,ARRAY[%s]::text[],to_jsonb(%s::bigint),true),updated_at=NOW() WHERE data_key=%s", (uid, after, str(BALANCES_FILE)))
+                        score = int(row[0]) if row and row[0] is not None else 0
+                        if score < extra:
+                            return jsonify({"error":"insufficient_score","message":"DOUBLE分の残高が足りないよ。","balance":score}), 400
+                        after = score - extra
+                        cursor.execute("UPDATE bot_json_data SET payload=jsonb_set(payload,ARRAY[%s]::text[],to_jsonb(%s::bigint),true),updated_at=NOW() WHERE data_key=%s", (uid, after, str(SCORES_FILE)))
                         state["balance"] = after
                         bets[active] += extra
                         hand.append(web_bj_draw(state["deck"]))
@@ -9089,11 +9089,11 @@ def web_api_blackjack_action():
                             outcomes.append({"outcome":outcome,"payout":hand_payout,"bet":hand_bet})
                             payout += hand_payout
                         payout, vip_cashback, is_vip = web_vip_adjust_settlement(uid, sum(bets), payout)
-                        cursor.execute("SELECT payload ->> %s FROM bot_json_data WHERE data_key=%s FOR UPDATE", (uid, str(BALANCES_FILE)))
+                        cursor.execute("SELECT payload ->> %s FROM bot_json_data WHERE data_key=%s FOR UPDATE", (uid, str(SCORES_FILE)))
                         row = cursor.fetchone()
-                        balance = int(row[0]) if row and row[0] is not None else 0
-                        after = balance + payout + vip_cashback
-                        cursor.execute("UPDATE bot_json_data SET payload=jsonb_set(payload,ARRAY[%s]::text[],to_jsonb(%s::bigint),true),updated_at=NOW() WHERE data_key=%s", (uid, after, str(BALANCES_FILE)))
+                        score = int(row[0]) if row and row[0] is not None else 0
+                        after = score + payout + vip_cashback
+                        cursor.execute("UPDATE bot_json_data SET payload=jsonb_set(payload,ARRAY[%s]::text[],to_jsonb(%s::bigint),true),updated_at=NOW() WHERE data_key=%s", (uid, after, str(SCORES_FILE)))
                         state["balance"] = after
                         state["phase"] = "finished"
                         state["result"] = {"outcome":"win" if any(x["outcome"]=="win" for x in outcomes) else ("push" if all(x["outcome"]=="push" for x in outcomes) else "lose"),"payout":payout,"vip_cashback":vip_cashback,"is_vip":is_vip,"net":payout+vip_cashback-sum(bets),"hands":outcomes}
@@ -9313,23 +9313,23 @@ def bj_room_default(table_id):
             "round_id": 0, "deck": [], "dealer": [], "turn_index": 0,
             "deadline": None, "message": "PLAYで席を確保してね", "results": []}
 
-def bj_room_balance(cursor, uid, currency="$"):
+def bj_room_score(cursor, uid, currency="$"):
     if currency == "OWO":
         cursor.execute("INSERT INTO web_owo_balances (user_id, balance) VALUES (%s, 0) ON CONFLICT (user_id) DO NOTHING", (str(uid),))
         cursor.execute("SELECT balance FROM web_owo_balances WHERE user_id=%s FOR UPDATE", (str(uid),))
     else:
         cursor.execute("SELECT payload ->> %s FROM bot_json_data WHERE data_key=%s FOR UPDATE",
-                       (str(uid), str(BALANCES_FILE)))
+                       (str(uid), str(SCORES_FILE)))
     row = cursor.fetchone()
     return int(row[0]) if row and row[0] is not None else 0
 
-def bj_room_set_balance(cursor, uid, value, currency="$"):
+def bj_room_set_score(cursor, uid, value, currency="$"):
     if currency == "OWO":
         cursor.execute("UPDATE web_owo_balances SET balance=%s, updated_at=NOW() WHERE user_id=%s",
                        (int(value), str(uid)))
     else:
         cursor.execute("UPDATE bot_json_data SET payload=jsonb_set(payload,ARRAY[%s]::text[],to_jsonb(%s::bigint),true),updated_at=NOW() WHERE data_key=%s",
-                       (str(uid), int(value), str(BALANCES_FILE)))
+                       (str(uid), int(value), str(SCORES_FILE)))
 
 def bj_room_public(state, uid):
     seats = state.get("seats", [])
@@ -9490,7 +9490,7 @@ def bj_room_apply_action(state, p, action, automatic=False):
     elif action == "DOUBLE":
         if len(hand) != 2: raise ValueError("DOUBLEは最初の2枚だけ使えるよ。")
         if not automatic:
-            bal = bj_room_balance_for_player(p)
+            bal = bj_room_score_for_player(p)
             if bal < bet: raise ValueError("DOUBLE分のスコアが足りないよ。")
             p["balance"] = bal - bet
         p["hand_bets"][hi] += bet
@@ -9500,7 +9500,7 @@ def bj_room_apply_action(state, p, action, automatic=False):
         if len(hand) != 2 or hand[0]["rank"] != hand[1]["rank"] or len(p["hands"]) != 1:
             raise ValueError("同じ数字の2枚のときだけSPLITできるよ。")
         if not automatic:
-            bal = bj_room_balance_for_player(p)
+            bal = bj_room_score_for_player(p)
             if bal < bet: raise ValueError("SPLIT分のスコアが足りないよ。")
             p["balance"] = bal - bet
         first, second = hand
@@ -9511,7 +9511,7 @@ def bj_room_apply_action(state, p, action, automatic=False):
     else:
         raise ValueError("操作が無効です。")
 
-def bj_room_balance_for_player(p):
+def bj_room_score_for_player(p):
     return int(p.get("_balance_for_action", 0))
 
 def bj_room_auto_action(state, p):
@@ -9615,15 +9615,15 @@ def bj_room_advance_expired(cursor, state):
         # consecutive missed BET removes them from the shared table.
         for p in participants:
             currency = p.get("currency", "$")
-            balance = bj_room_balance(cursor, p["user_id"], currency)
+            score = bj_room_score(cursor, p["user_id"], currency)
             bet = int(p["bet"])
             side_bets = p.get("side_bets", {})
             total_bet = bet + int(side_bets.get("pp", 0)) + int(side_bets.get("three", 0))
-            if balance < total_bet:
+            if score < total_bet:
                 p["bet"], p["status"] = 0, "insufficient_score"
                 continue
-            bj_room_set_balance(cursor, p["user_id"], balance - total_bet, currency)
-            p["balance"] = balance - total_bet
+            bj_room_set_score(cursor, p["user_id"], score - total_bet, currency)
+            p["balance"] = score - total_bet
         participants = [p for p in participants if int(p.get("bet") or 0) >= 5]
         state["seats"] = participants
         if not participants:
@@ -9652,17 +9652,17 @@ def bj_room_advance_expired(cursor, state):
         deadline = state.get("deadline")
         if deadline and now >= float(deadline):
             bj_room_process_action_round(cursor, state, timed_out=True)
-def bj_room_settle_balances(cursor, state):
+def bj_room_settle_scores(cursor, state):
     for p in state.get("seats", []):
         uid = str(p["user_id"])
         currency = p.get("currency", "$")
-        balance = bj_room_balance(cursor, uid, currency)
+        score = bj_room_score(cursor, uid, currency)
         payout = int(p.get("payout", 0))
         total_bet = sum(int(x) for x in p.get("hand_bets", []) or [p.get("bet", 0)]) + sum(int(x) for x in (p.get("side_bets") or {}).values())
         payout, vip_cashback, is_vip = web_vip_adjust_settlement(uid, total_bet, payout)
-        after = balance + payout + vip_cashback
+        after = score + payout + vip_cashback
         p["payout"], p["vip_cashback"], p["is_vip"] = payout, vip_cashback, is_vip
-        bj_room_set_balance(cursor, uid, after, currency)
+        bj_room_set_score(cursor, uid, after, currency)
         p["balance"] = after
 
         # Round-end win log: record only positive net results, once per settled round.
@@ -9677,7 +9677,7 @@ def bj_room_settle_balances(cursor, state):
                 "BLACKJACK",
                 "WIN",
                 net_win,
-                balance,
+                score,
                 after,
                 details=f"BET: {total_bet:,} / PAYOUT: {payout:,}",
                 payout=payout,
@@ -9735,7 +9735,7 @@ def web_api_blackjack_room_bet():
                 if int(p.get("bet") or 0) >= 5:
                     return jsonify({"error":"bet_locked","message":"BET送信済みのため、このラウンド中はBETを変更できません。"}),409
                 total_initial_bet = bet + pp_bet + three_bet
-                bal = bj_room_balance(cursor,uid,currency)
+                bal = bj_room_score(cursor,uid,currency)
                 if bal < total_initial_bet: return jsonify({"error":"insufficient_score","message":("OWOスコア" if currency=="OWO" else "スコア")+"が足りないよ。"}),400
                 p["bet"]=bet
                 p["missed_bet_rounds"]=0
@@ -9752,7 +9752,7 @@ def web_api_blackjack_room_bet():
                     state["deadline"] = datetime.now(timezone.utc).timestamp()
                     bj_room_advance_expired(cursor, state)
                     if state.get("phase") == "finished" and not state.get("settled"):
-                        bj_room_settle_balances(cursor, state)
+                        bj_room_settle_scores(cursor, state)
                         state["settled"] = True
                 web_bj_room_save(cursor,table_id,state)
         return jsonify(bj_room_public(state,uid))
@@ -9779,7 +9779,7 @@ def web_api_blackjack_room_action():
                 if state.get("phase")=="playing" and state.get("deadline") and now >= float(state["deadline"]):
                     bj_room_advance_expired(cursor,state)
                     if state.get("phase")=="finished" and not state.get("settled"):
-                        bj_room_settle_balances(cursor,state)
+                        bj_room_settle_scores(cursor,state)
                         state["settled"]=True
                     web_bj_room_save(cursor,table_id,state)
                     return jsonify({"error":"turn_expired","message":"15秒の全員共通の選択時間が終了しました。"}),409
@@ -9797,10 +9797,10 @@ def web_api_blackjack_room_action():
                     return jsonify({"error":"action_unavailable","message":"同じ数字の2枚のときだけSPLITできるよ。"}),400
                 if action in ("DOUBLE","SPLIT"):
                     currency=p.get("currency", "$")
-                    bal=bj_room_balance(cursor,uid,currency)
+                    bal=bj_room_score(cursor,uid,currency)
                     extra=int(p["hand_bets"][p["active_hand"]])
                     if bal<extra: return jsonify({"error":"insufficient_score","message":"追加スコアが足りないよ。"}),400
-                    bj_room_set_balance(cursor,uid,bal-extra,currency)
+                    bj_room_set_score(cursor,uid,bal-extra,currency)
                     p["_balance_for_action"]=bal-extra
                     p["balance"]=bal-extra
                 p["pending_action"]=action
@@ -9808,7 +9808,7 @@ def web_api_blackjack_room_action():
                 if active_players and all(x.get("pending_action") for x in active_players):
                     bj_room_process_action_round(cursor,state)
                 if state.get("phase")=="finished" and not state.get("settled"):
-                    bj_room_settle_balances(cursor,state)
+                    bj_room_settle_scores(cursor,state)
                     state["settled"]=True
                 web_bj_room_save(cursor,table_id,state)
         return jsonify(bj_room_public(state,uid))
@@ -9832,7 +9832,7 @@ def web_api_blackjack_room_state():
                     state["deadline"]=None
                 # When a deadline auto-play completes a round, settle every player's score.
                 if state.get("phase")=="finished" and not state.get("settled"):
-                    bj_room_settle_balances(cursor,state)
+                    bj_room_settle_scores(cursor,state)
                     state["settled"]=True
                 web_bj_room_save(cursor,table_id,state)
         return jsonify(bj_room_public(state,uid))
@@ -9854,7 +9854,7 @@ def web_api_blackjack_tables_status():
                     bj_room_evict_idle_players(state)
                     bj_room_advance_expired(cursor,state)
                     if state.get("phase")=="finished" and not state.get("settled"):
-                        bj_room_settle_balances(cursor,state)
+                        bj_room_settle_scores(cursor,state)
                         state["settled"]=True
                     if state.get("phase")=="finished":
                         state["deadline"]=None
@@ -10015,7 +10015,7 @@ def web_game_icons_script():
     return send_from_directory(str(WEB_DIR), "game_icons.js", mimetype="application/javascript")
 
 
-def excavation_read_balance(cursor, user_id, currency, lock=False):
+def excavation_read_score(cursor, user_id, currency, lock=False):
     if currency == "OWO":
         cursor.execute(
             "INSERT INTO web_owo_balances(user_id,balance) VALUES(%s,0) ON CONFLICT(user_id) DO NOTHING",
@@ -10026,23 +10026,23 @@ def excavation_read_balance(cursor, user_id, currency, lock=False):
         return int(row[0] or 0)
     cursor.execute(
         "INSERT INTO bot_json_data(data_key,payload) VALUES(%s,'{}'::jsonb) ON CONFLICT(data_key) DO NOTHING",
-        (BALANCE_DATA_KEY,))
+        (SCORE_DATA_KEY,))
     cursor.execute(
         "SELECT COALESCE((payload ->> %s)::bigint,0) FROM bot_json_data WHERE data_key=%s" +
-        (" FOR UPDATE" if lock else ""), (user_id, BALANCE_DATA_KEY))
+        (" FOR UPDATE" if lock else ""), (user_id, SCORE_DATA_KEY))
     return int(cursor.fetchone()[0] or 0)
 
-def excavation_write_balance(cursor, user_id, currency, balance):
+def excavation_write_score(cursor, user_id, currency, score):
     if currency == "OWO":
         cursor.execute("UPDATE web_owo_balances SET balance=%s WHERE user_id=%s",
-                       (int(balance), user_id))
+                       (int(score), user_id))
     else:
         cursor.execute("""
             UPDATE bot_json_data
             SET payload=jsonb_set(COALESCE(payload,'{}'::jsonb),
                 ARRAY[%s],to_jsonb(%s::bigint),TRUE)
             WHERE data_key=%s
-        """, (user_id, int(balance), BALANCE_DATA_KEY))
+        """, (user_id, int(score), SCORE_DATA_KEY))
 
 
 
@@ -10119,7 +10119,7 @@ def api_rewards_state():
         with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
             with connection.cursor() as cursor:
                 rewards_ensure_tables(cursor)
-                balance = excavation_read_balance(cursor, user_id, "OWO")
+                score = excavation_read_score(cursor, user_id, "OWO")
                 cursor.execute("SELECT reward_date FROM web_daily_reward_claims WHERE user_id=%s", (user_id,))
                 claimed = {row[0].isoformat() for row in cursor.fetchall()}
                 cursor.execute("""
@@ -10138,7 +10138,7 @@ def api_rewards_state():
             })
         chests = [{"type": kind, "count": count} for kind, count in chest_counts.items() if count]
         return jsonify({
-            "today": today.isoformat(), "balance": balance, "days": days, "chests": chests,
+            "today": today.isoformat(), "balance": score, "days": days, "chests": chests,
             "today_available": REWARD_START <= today <= REWARD_END,
             "today_claimed": today.isoformat() in claimed
         })
@@ -10171,10 +10171,10 @@ def api_rewards_claim():
                 if cursor.fetchone():
                     connection.rollback()
                     return jsonify({"ok": False, "error": "already_claimed", "message": "今日は受取済みです。"}), 409
-                balance = excavation_read_balance(cursor, user_id, "OWO", lock=True)
+                score = excavation_read_score(cursor, user_id, "OWO", lock=True)
                 if score:
-                    balance += score
-                    excavation_write_balance(cursor, user_id, "OWO", balance)
+                    score += score
+                    excavation_write_score(cursor, user_id, "OWO", score)
                 if chest:
                     cursor.execute(
                         "INSERT INTO web_reward_chests(user_id,chest_type,claimed_date) VALUES(%s,%s,%s)",
@@ -10188,7 +10188,7 @@ def api_rewards_claim():
         message = f"{score:,} OWOを受け取りました。" if score else "宝箱を獲得しました。"
         if chest:
             message += f" {chest} chestも追加！"
-        return jsonify({"ok": True, "score": score, "chest": chest, "balance": balance, "message": message})
+        return jsonify({"ok": True, "score": score, "chest": chest, "balance": score, "message": message})
     except Exception:
         app.logger.exception("Daily rewards claim failed")
         return jsonify({"ok": False, "error": "claim_failed", "message": "受取処理に失敗しました。"}), 503
@@ -10220,14 +10220,14 @@ def api_rewards_open_chest():
                     return jsonify({"ok": False, "error": "no_chest", "message": "その宝箱を持っていません。"}), 404
                 low, high = CHEST_PAYOUTS[chest_type]
                 payout = low + secrets.randbelow(high - low + 1)
-                balance = excavation_read_balance(cursor, user_id, "OWO", lock=True) + payout
-                excavation_write_balance(cursor, user_id, "OWO", balance)
+                score = excavation_read_score(cursor, user_id, "OWO", lock=True) + payout
+                excavation_write_score(cursor, user_id, "OWO", score)
                 cursor.execute(
                     "UPDATE web_reward_chests SET opened_at=NOW(),payout=%s WHERE chest_id=%s",
                     (payout, int(row[0]))
                 )
             connection.commit()
-        return jsonify({"ok": True, "payout": payout, "balance": balance})
+        return jsonify({"ok": True, "payout": payout, "balance": score})
     except Exception:
         app.logger.exception("Daily reward chest opening failed")
         return jsonify({"ok": False, "error": "open_failed", "message": "宝箱を開けられませんでした。"}), 503
@@ -10251,21 +10251,21 @@ def api_royal_jewel_blast_spin():
         with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
             with connection.cursor() as cursor:
                 cursor.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (user_id,))
-                balance = excavation_read_balance(cursor, user_id, "OWO", lock=True)
-                if balance < bet:
+                score = excavation_read_score(cursor, user_id, "OWO", lock=True)
+                if score < bet:
                     connection.rollback()
                     return jsonify({"ok": False, "error": "insufficient_balance",
-                                    "balance": balance}), 400
-                new_balance = balance - bet
-                excavation_write_balance(cursor, user_id, "OWO", new_balance)
-                verified_balance = excavation_read_balance(cursor, user_id, "OWO", lock=True)
-                if verified_balance != new_balance:
+                                    "balance": score}), 400
+                new_score = score - bet
+                excavation_write_score(cursor, user_id, "OWO", new_score)
+                verified_score = excavation_read_score(cursor, user_id, "OWO", lock=True)
+                if verified_score != new_score:
                     connection.rollback()
                     app.logger.error("Royal Jewel Blast debit mismatch user=%s", user_id)
                     return jsonify({"ok": False, "error": "debit_failed"}), 503
             connection.commit()
         return jsonify({"ok": True, "bet": bet, "currency": "OWO",
-                        "balance": verified_balance})
+                        "balance": verified_score})
     except Exception:
         app.logger.exception("Royal Jewel Blast spin debit failed")
         return jsonify({"ok": False, "error": "spin_debit_failed"}), 503
@@ -10289,16 +10289,16 @@ def api_royal_jewel_blast_settle():
         with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
             with connection.cursor() as cursor:
                 cursor.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (user_id,))
-                balance = excavation_read_balance(cursor, user_id, "OWO", lock=True)
-                new_balance = balance + payout
+                score = excavation_read_score(cursor, user_id, "OWO", lock=True)
+                new_score = score + payout
                 if payout:
-                    excavation_write_balance(cursor, user_id, "OWO", new_balance)
-                    verified = excavation_read_balance(cursor, user_id, "OWO", lock=True)
-                    if verified != new_balance:
+                    excavation_write_score(cursor, user_id, "OWO", new_score)
+                    verified = excavation_read_score(cursor, user_id, "OWO", lock=True)
+                    if verified != new_score:
                         connection.rollback()
                         return jsonify({"ok": False, "error": "settlement_failed"}), 503
             connection.commit()
-        return jsonify({"ok": True, "payout": payout, "balance": new_balance, "currency": "OWO"})
+        return jsonify({"ok": True, "payout": payout, "balance": new_score, "currency": "OWO"})
     except Exception:
         app.logger.exception("Royal Jewel Blast payout settlement failed")
         return jsonify({"ok": False, "error": "settlement_failed"}), 503
@@ -10399,7 +10399,7 @@ def api_crash_state():
             with connection.cursor() as cursor:
                 crash_ensure_table(cursor)
                 cursor.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (str(user["id"]),))
-                balance = excavation_read_balance(cursor, str(user["id"]), currency)
+                score = excavation_read_score(cursor, str(user["id"]), currency)
                 cursor.execute("""
                     SELECT round_id, bet, currency, crash_after_seconds,
                            EXTRACT(EPOCH FROM (NOW()-started_at)), cashed_out, payout
@@ -10424,7 +10424,7 @@ def api_crash_state():
                             "cashed_out": bool(cashed), "payout": int(payout or 0)
                         }
             connection.commit()
-        return jsonify({"ok": True, "balance": balance, "currency": currency, "active": active})
+        return jsonify({"ok": True, "balance": score, "currency": currency, "active": active})
     except Exception:
         app.logger.exception("Crash state failed")
         return jsonify({"error": "state_unavailable"}), 503
@@ -10453,12 +10453,12 @@ def api_crash_start():
                 if cursor.fetchone():
                     connection.rollback()
                     return jsonify({"error": "active_round", "message": "進行中のラウンドがあるよ。"}), 409
-                balance = excavation_read_balance(cursor, str(user["id"]), currency, lock=True)
-                if balance < bet:
+                score = excavation_read_score(cursor, str(user["id"]), currency, lock=True)
+                if score < bet:
                     connection.rollback()
-                    return jsonify({"error": "insufficient_balance", "balance": balance,
+                    return jsonify({"error": "insufficient_balance", "balance": score,
                                     "message": "選択中のスコア残高が足りないよ。"}), 400
-                excavation_write_balance(cursor, str(user["id"]), currency, balance - bet)
+                excavation_write_score(cursor, str(user["id"]), currency, score - bet)
                 crash_mult = 1.00 if secrets.randbelow(1000) < 30 else min(
                     120.0, max(1.01, .97 / max(.0001, 1 - secrets.randbelow(999900) / 1000000)))
                 crash_mult = math.floor(crash_mult * 100) / 100
@@ -10470,7 +10470,7 @@ def api_crash_start():
                 """, (str(user["id"]), currency, bet, crash_mult, crash_after))
                 round_id = int(cursor.fetchone()[0])
             connection.commit()
-        return jsonify({"ok": True, "round_id": round_id, "balance": balance - bet,
+        return jsonify({"ok": True, "round_id": round_id, "balance": score - bet,
                         "bet": bet, "currency": currency})
     except Exception:
         app.logger.exception("Crash start failed")
@@ -10502,19 +10502,19 @@ def api_crash_cashout():
                     cursor.execute("UPDATE web_crash_rounds SET finished=TRUE WHERE round_id=%s", (rid,))
                     record_web_game_activity(cursor, user, "CRASH", currency, bet, 0, -bet)
                     connection.commit()
-                    balance = excavation_read_balance(cursor, str(user["id"]), currency)
-                    return jsonify({"error": "crashed", "balance": balance}), 409
+                    score = excavation_read_score(cursor, str(user["id"]), currency)
+                    return jsonify({"error": "crashed", "balance": score}), 409
                 multiplier = round(crash_multiplier_at(float(elapsed or 0)), 2)
                 payout = int(int(bet) * multiplier)
-                balance = excavation_read_balance(cursor, str(user["id"]), currency, lock=True)
-                excavation_write_balance(cursor, str(user["id"]), currency, balance + payout)
+                score = excavation_read_score(cursor, str(user["id"]), currency, lock=True)
+                excavation_write_score(cursor, str(user["id"]), currency, score + payout)
                 cursor.execute("""
                     UPDATE web_crash_rounds SET finished=TRUE, cashed_out=TRUE, payout=%s
                     WHERE round_id=%s
                 """, (payout, rid))
                 record_web_game_activity(cursor, user, "CRASH", currency, bet, payout, payout - int(bet))
             connection.commit()
-        return jsonify({"ok": True, "balance": balance + payout, "payout": payout,
+        return jsonify({"ok": True, "balance": score + payout, "payout": payout,
                         "multiplier": multiplier, "currency": currency})
     except Exception:
         app.logger.exception("Crash cashout failed")
@@ -10597,7 +10597,7 @@ def api_mine_state():
         with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
             with connection.cursor() as cursor:
                 mine_ensure_table(cursor)
-                balance = excavation_read_balance(cursor, str(user["id"]), currency)
+                score = excavation_read_score(cursor, str(user["id"]), currency)
                 cursor.execute("""
                     SELECT round_id,board_size,bomb_count,bet,bomb_positions,revealed_positions,status,payout
                     FROM web_mine_rounds WHERE user_id=%s AND currency=%s AND status='active'
@@ -10605,7 +10605,7 @@ def api_mine_state():
                 """, (str(user["id"]), currency))
                 game = mine_round_payload(cursor.fetchone())
             connection.commit()
-        return jsonify({"balance": balance, "currency": currency, "game": game})
+        return jsonify({"balance": score, "currency": currency, "game": game})
     except Exception:
         app.logger.exception("Mine state failed")
         return jsonify({"error": "state_unavailable"}), 503
@@ -10631,20 +10631,20 @@ def api_mine_start():
         with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
             with connection.cursor() as cursor:
                 mine_ensure_table(cursor)
-                balance = excavation_read_balance(cursor, user_id, currency, lock=True)
-                if balance < bet:
+                score = excavation_read_score(cursor, user_id, currency, lock=True)
+                if score < bet:
                     connection.rollback()
                     return jsonify({"error": "insufficient_balance", "message": "残高が足りません。"}), 400
-                excavation_write_balance(cursor, user_id, currency, balance - bet)
+                excavation_write_score(cursor, user_id, currency, score - bet)
                 cursor.execute("""
                     INSERT INTO web_mine_rounds(user_id,currency,board_size,bomb_count,bet,bomb_positions)
                     VALUES(%s,%s,%s,%s,%s,%s::jsonb)
                     RETURNING round_id,board_size,bomb_count,bet,bomb_positions,revealed_positions,status,payout
                 """, (user_id, currency, size, bombs, bet, json.dumps(bomb_positions)))
                 game = mine_round_payload(cursor.fetchone())
-                balance -= bet
+                score -= bet
             connection.commit()
-        return jsonify({"ok": True, "balance": balance, "game": game})
+        return jsonify({"ok": True, "balance": score, "game": game})
     except psycopg2.errors.UniqueViolation:
         app.logger.info("Mine start blocked by active round")
         return jsonify({"error": "active_round", "message": "進行中のMINEゲームがあります。続きからプレイしてね。"}), 409
@@ -10687,7 +10687,7 @@ def api_mine_reveal():
                 # Resolve currency from the stored round, never from client input.
                 cursor.execute("SELECT currency FROM web_mine_rounds WHERE round_id=%s", (round_id,))
                 currency = cursor.fetchone()[0]
-                balance = excavation_read_balance(cursor, str(user["id"]), currency, lock=True)
+                score = excavation_read_score(cursor, str(user["id"]), currency, lock=True)
                 if index in bombs:
                     cursor.execute("UPDATE web_mine_rounds SET status='lost',finished_at=NOW() WHERE round_id=%s", (round_id,))
                     record_web_game_activity(cursor, user, "MINE", currency, game["bet"], 0, -game["bet"])
@@ -10711,8 +10711,8 @@ def api_mine_reveal():
                         for step in range(len(revealed)):
                             probability *= (total-game["bomb_count"]-step)/(total-step)
                         payout = int(game["bet"] * 0.97 / probability)
-                        excavation_write_balance(cursor, str(user["id"]), currency, balance + payout)
-                        balance += payout
+                        excavation_write_score(cursor, str(user["id"]), currency, score + payout)
+                        score += payout
                         cursor.execute("UPDATE web_mine_rounds SET payout=%s WHERE round_id=%s", (payout, round_id))
                         record_web_game_activity(cursor, user, "MINE", currency, game["bet"], payout, payout-game["bet"])
                         game["payout"] = payout
@@ -10735,11 +10735,11 @@ def api_mine_reveal():
             mine_net = int(game.get("payout", 0)) - int(game.get("bet", 0))
             schedule_web_coin_log(
                 {"id": user.get("id"), "display_name": user.get("display_name") or user.get("username") or "Player", "currency": currency},
-                "MINE", "WIN", mine_net, int(balance) - int(game.get("payout", 0)), int(balance),
+                "MINE", "WIN", mine_net, int(score) - int(game.get("payout", 0)), int(score),
                 f"BET: {int(game.get('bet', 0)):,} / 盤面: {game.get('size')}×{game.get('size')} / 爆弾: {game.get('bomb_count')} / 安全マス全開放",
                 int(game.get("payout", 0)),
             )
-        return jsonify({"ok": True, "balance": balance, "game": game, "bomb": bomb})
+        return jsonify({"ok": True, "balance": score, "game": game, "bomb": bomb})
     except Exception:
         app.logger.exception("Mine reveal failed")
         return jsonify({"error": "reveal_failed", "message": "マスを開けられませんでした。"}), 503
@@ -10769,13 +10769,13 @@ def api_mine_cashout():
                     return jsonify({"error": "cannot_cashout", "message": "安全なマスを1つ以上開いてね。"}), 409
                 game = mine_round_payload(row[:8])
                 currency = row[8]
-                balance = excavation_read_balance(cursor, str(user["id"]), currency, lock=True)
+                score = excavation_read_score(cursor, str(user["id"]), currency, lock=True)
                 total = game["size"] ** 2
                 probability = 1.0
                 for step in range(len(game["revealed"])):
                     probability *= (total-game["bomb_count"]-step)/(total-step)
                 payout = int(game["bet"] * 0.97 / probability)
-                excavation_write_balance(cursor, str(user["id"]), currency, balance + payout)
+                excavation_write_score(cursor, str(user["id"]), currency, score + payout)
                 cursor.execute("UPDATE web_mine_rounds SET status='cashed_out',payout=%s,finished_at=NOW() WHERE round_id=%s",
                                (payout, round_id))
                 record_web_game_activity(cursor, user, "MINE", currency, game["bet"], payout, payout-game["bet"])
@@ -10786,11 +10786,11 @@ def api_mine_cashout():
         mine_net = int(payout) - int(game.get("bet", 0))
         schedule_web_coin_log(
             {"id": user.get("id"), "display_name": user.get("display_name") or user.get("username") or "Player", "currency": currency},
-            "MINE", "WIN", mine_net, int(balance), int(balance) + int(payout),
+            "MINE", "WIN", mine_net, int(score), int(score) + int(payout),
             f"BET: {int(game.get('bet', 0)):,} / 盤面: {game.get('size')}×{game.get('size')} / 爆弾: {game.get('bomb_count')} / 安全マス: {len(game.get('revealed', []))} / CASH OUT",
             int(payout),
         )
-        return jsonify({"ok": True, "balance": balance+payout, "payout": payout, "game": game})
+        return jsonify({"ok": True, "balance": score+payout, "payout": payout, "game": game})
     except Exception:
         app.logger.exception("Mine cashout failed")
         return jsonify({"error": "cashout_failed", "message": "CASH OUTに失敗しました。"}), 503
@@ -10930,7 +10930,7 @@ def _plinko_multipliers(rows=16, risk="medium"):
 
 
 @app.route("/api/owo/events", methods=["GET"])
-def web_owo_balance_events():
+def web_owo_score_events():
     """Push committed OWO balance changes to browsers through PostgreSQL LISTEN/NOTIFY."""
     user = session.get("user")
     if not isinstance(user, dict) or not user.get("id"):
@@ -11018,7 +11018,7 @@ def web_owo_balance_events():
 
 
 @app.route("/api/plinko/balance", methods=["GET"])
-def web_plinko_balance():
+def web_plinko_score():
     """Fast, dedicated live OWO balance read for the Plinko HUD."""
     user = session.get("user")
     if not isinstance(user, dict) or not user.get("id"):
@@ -11033,8 +11033,8 @@ def web_plinko_balance():
                     (str(user["id"]),),
                 )
                 row = cursor.fetchone()
-                balance = int(row[0] or 0) if row else 0
-        response = jsonify({"authenticated": True, "owo_balance": balance})
+                score = int(row[0] or 0) if row else 0
+        response = jsonify({"authenticated": True, "owo_balance": score})
         response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
         response.headers["Pragma"] = "no-cache"
         return response
@@ -11173,8 +11173,8 @@ def web_plinko_settle():
                     stake, payout, vip_cashback = int(row[0]), int(row[1]), int(row[2])
                     multiplier, pocket, status = float(row[3]), int(row[4]), str(row[5])
                     cursor.execute("SELECT balance FROM web_owo_balances WHERE user_id=%s FOR UPDATE", (user_id,))
-                    balance_row = cursor.fetchone()
-                    before = int(balance_row[0] or 0) if balance_row else 0
+                    score_row = cursor.fetchone()
+                    before = int(score_row[0] or 0) if score_row else 0
                     if status == "settled":
                         connection.commit()
                         return jsonify({"ok": True, "already_settled": True, "balance": before,
@@ -11346,12 +11346,12 @@ def web_roulette_spin():
     try:
         with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
             with connection.cursor() as cursor:
-                before = web_hl_balance(cursor, str(user["id"]), currency)
+                before = web_hl_score(cursor, str(user["id"]), currency)
                 if before < total_stake:
                     return jsonify({"error":"insufficient_score","balance":before,"required":total_stake,
                                     "message":"残高が足りないよ。必要額は"+currency+format(total_stake,",")+"。"}), 400
                 after = before - total_stake + payout + vip_cashback
-                web_hl_set_balance(cursor, str(user["id"]), after, currency)
+                web_hl_set_score(cursor, str(user["id"]), after, currency)
     except Exception:
         app.logger.exception("Roulette balance settlement failed")
         return jsonify({"error":"database_error","message":"残高の更新に失敗したよ。"}), 503
@@ -11407,9 +11407,9 @@ def web_coinflip_state():
         return jsonify({"error": "invalid_currency"}), 400
     try:
         if currency == "$":
-            balance = web_read_balance(user["id"])
+            score = web_read_score(user["id"])
         else:
-            balance = web_read_owo_balance(user["id"])
+            score = web_read_owo_score(user["id"])
         with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
             with connection.cursor() as cursor:
                 cursor.execute("""
@@ -11422,7 +11422,7 @@ def web_coinflip_state():
                 cursor.execute("SELECT last_bet,last_won FROM web_coinflip_limits WHERE user_id=%s AND currency=%s",
                                (str(user["id"]), currency))
                 row = cursor.fetchone()
-        return jsonify({"balance": balance, "previous_bet": int(row[0]) if row else None,
+        return jsonify({"balance": score, "previous_bet": int(row[0]) if row else None,
                         "previous_won": bool(row[1]) if row else None, "payout_multiplier": 1.95,
                         "max_bet": 1000000})
     except Exception:
@@ -11475,9 +11475,9 @@ def web_coinflip_play():
                 limit_row = cursor.fetchone()
                 if currency == "$":
                     cursor.execute("INSERT INTO bot_json_data (data_key,payload) VALUES (%s,'{}'::jsonb) ON CONFLICT (data_key) DO NOTHING",
-                                   (BALANCE_DATA_KEY,))
+                                   (SCORE_DATA_KEY,))
                     cursor.execute("SELECT COALESCE((payload ->> %s)::bigint,0) FROM bot_json_data WHERE data_key=%s FOR UPDATE",
-                                   (user_id, BALANCE_DATA_KEY))
+                                   (user_id, SCORE_DATA_KEY))
                     current = int(cursor.fetchone()[0] or 0)
                 else:
                     cursor.execute("INSERT INTO web_owo_balances (user_id,balance) VALUES (%s,0) ON CONFLICT (user_id) DO NOTHING",
@@ -11489,14 +11489,14 @@ def web_coinflip_play():
                     connection.rollback()
                     return jsonify({"error": "insufficient_balance", "message": "残高が足りないよ。"}), 400
 
-                new_balance = current - bet + payout + vip_cashback
+                new_score = current - bet + payout + vip_cashback
                 if currency == "$":
                     cursor.execute("""
                         UPDATE bot_json_data SET payload=jsonb_set(COALESCE(payload,'{}'::jsonb),
                             ARRAY[%s],to_jsonb(%s::bigint),TRUE) WHERE data_key=%s
-                    """, (user_id, new_balance, BALANCE_DATA_KEY))
+                    """, (user_id, new_score, SCORE_DATA_KEY))
                 else:
-                    cursor.execute("UPDATE web_owo_balances SET balance=%s WHERE user_id=%s", (new_balance, user_id))
+                    cursor.execute("UPDATE web_owo_balances SET balance=%s WHERE user_id=%s", (new_score, user_id))
 
                 cursor.execute("""
                     INSERT INTO web_coinflip_limits (user_id,currency,last_bet,last_won,updated_at)
@@ -11515,9 +11515,9 @@ def web_coinflip_play():
         detail = (f"BET：{bet:,} {currency}\n予想：{'表' if choice == 'heads' else '裏'}\n"
                   f"結果：{'表' if outcome == 'heads' else '裏'}\n配当：{payout:,} {currency}")
         schedule_web_coin_log(log_user, "COIN FLIP", "WIN" if won else "LOSS",
-                              net, current, new_balance, detail, payout=payout)
+                              net, current, new_score, detail, payout=payout)
         return jsonify({"ok": True, "outcome": outcome, "won": won, "bet": bet,
-                        "payout": payout, "vip_cashback": vip_cashback, "is_vip": is_vip, "net": net, "balance": new_balance, "multiplier": 1.95})
+                        "payout": payout, "vip_cashback": vip_cashback, "is_vip": is_vip, "net": net, "balance": new_score, "multiplier": 1.95})
     except Exception:
         app.logger.exception("Coinflip play failed")
         return jsonify({"error": "play_failed", "message": "プレイ処理に失敗したよ。残高を確認してね。"}), 503
@@ -11641,12 +11641,12 @@ def api_chicken_state():
                 row = cursor.fetchone()
                 if row:
                     currency = row[3]
-                balance = excavation_read_balance(cursor, str(user["id"]), currency)
+                score = excavation_read_score(cursor, str(user["id"]), currency)
             connection.commit()
         active = {"round_id":int(row[0]),"bet":int(row[1]),"steps":int(row[2]),
                   "currency":row[3],"difficulty":row[4],
                   "multiplier":chicken_multiplier_for_round(row[4],row[2])} if row else None
-        return jsonify({"balance":balance,"currency":currency,"active":active})
+        return jsonify({"balance":score,"currency":currency,"active":active})
     except Exception:
         app.logger.exception("Chicken state failed")
         return jsonify({"error":"state_unavailable"}),503
@@ -11677,16 +11677,16 @@ def api_chicken_start():
                 if cursor.fetchone():
                     connection.rollback()
                     return jsonify({"error":"active_round","message":"進行中のゲームがあるよ。"}),409
-                balance = excavation_read_balance(cursor,uid,currency,lock=True)
-                if balance < bet:
+                score = excavation_read_score(cursor,uid,currency,lock=True)
+                if score < bet:
                     connection.rollback()
                     return jsonify({"error":"insufficient_balance","message":"選択した通貨の残高が足りないよ。"}),400
-                excavation_write_balance(cursor,uid,currency,balance-bet)
+                excavation_write_score(cursor,uid,currency,score-bet)
                 cursor.execute("INSERT INTO web_chicken_rounds(user_id,currency,bet,difficulty) VALUES(%s,%s,%s,%s) RETURNING round_id",(uid,currency,bet,difficulty))
                 rid = int(cursor.fetchone()[0])
             connection.commit()
-        schedule_web_coin_log({**user, "currency": currency},"CHICKEN ROAD","BET",-bet,balance,balance-bet,f"Currency: {currency} / BET: {bet:,}",0)
-        return jsonify({"ok":True,"round_id":rid,"balance":balance-bet,"currency":currency})
+        schedule_web_coin_log({**user, "currency": currency},"CHICKEN ROAD","BET",-bet,score,score-bet,f"Currency: {currency} / BET: {bet:,}",0)
+        return jsonify({"ok":True,"round_id":rid,"balance":score-bet,"currency":currency})
     except psycopg2.errors.UniqueViolation:
         return jsonify({"error":"active_round","message":"進行中のゲームがあるよ。"}),409
     except Exception:
@@ -11713,12 +11713,12 @@ def api_chicken_step():
                 config = CHICKEN_ROAD_DIFFICULTIES.get(difficulty)
                 crashed = (random.random() < config["fail_prob"]) if config else (random.random() < min(.10+(steps-1)*.055,.72))
                 cursor.execute("UPDATE web_chicken_rounds SET steps=%s,status=%s,finished_at=CASE WHEN %s THEN NOW() ELSE NULL END WHERE round_id=%s",(steps,"lost" if crashed else "active",crashed,rid))
-                balance = excavation_read_balance(cursor,uid,currency)
+                score = excavation_read_score(cursor,uid,currency)
                 if crashed:
                     record_web_game_activity(cursor,user,"CHICKEN ROAD",currency,bet,0,-bet)
                 multiplier = chicken_multiplier_for_round(difficulty,steps)
             connection.commit()
-        return jsonify({"ok":True,"balance":balance,"steps":steps,"multiplier":multiplier,"crashed":crashed,"currency":currency})
+        return jsonify({"ok":True,"balance":score,"steps":steps,"multiplier":multiplier,"crashed":crashed,"currency":currency})
     except Exception:
         app.logger.exception("Chicken step failed")
         return jsonify({"error":"step_failed","message":"進行に失敗したよ。"}),503
@@ -11745,13 +11745,13 @@ def api_chicken_cashout():
                     return jsonify({"error":"no_safe_step","message":"まだ進んでいないよ。"}),409
                 multiplier = chicken_multiplier_for_round(difficulty,steps)
                 payout = int(round(bet*multiplier))
-                balance = excavation_read_balance(cursor,uid,currency,lock=True)
-                excavation_write_balance(cursor,uid,currency,balance+payout)
+                score = excavation_read_score(cursor,uid,currency,lock=True)
+                excavation_write_score(cursor,uid,currency,score+payout)
                 cursor.execute("UPDATE web_chicken_rounds SET status='cashed_out',finished_at=NOW() WHERE round_id=%s",(rid,))
                 record_web_game_activity(cursor,user,"CHICKEN ROAD",currency,bet,payout,payout-bet)
             connection.commit()
-        schedule_web_coin_log({**user, "currency": currency},"CHICKEN ROAD","CASH OUT",payout,balance,balance+payout,f"Currency: {currency} / BET: {bet:,} / STEP: {steps} / MULTIPLIER: {multiplier:.2f}x",payout)
-        return jsonify({"ok":True,"balance":balance+payout,"payout":payout,"multiplier":multiplier,"currency":currency})
+        schedule_web_coin_log({**user, "currency": currency},"CHICKEN ROAD","CASH OUT",payout,score,score+payout,f"Currency: {currency} / BET: {bet:,} / STEP: {steps} / MULTIPLIER: {multiplier:.2f}x",payout)
+        return jsonify({"ok":True,"balance":score+payout,"payout":payout,"multiplier":multiplier,"currency":currency})
     except Exception:
         app.logger.exception("Chicken cashout failed")
         return jsonify({"error":"cashout_failed","message":"精算に失敗したよ。"}),503
@@ -11798,14 +11798,14 @@ def api_classic_road_state():
         with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
             with connection.cursor() as cursor:
                 classic_road_ensure_table(cursor)
-                balance = excavation_read_balance(cursor, uid, "OWO")
+                score = excavation_read_score(cursor, uid, "OWO")
                 cursor.execute("SELECT round_id,bet,steps,coins,difficulty FROM web_classic_road_rounds WHERE user_id=%s AND status='active' ORDER BY round_id DESC LIMIT 1", (uid,))
                 row = cursor.fetchone()
             connection.commit()
         active = None
         if row:
             active = {"round_id": int(row[0]), "bet": int(row[1]), "steps": int(row[2]), "coins": int(row[3]), "difficulty": row[4], "multiplier": classic_road_multiplier(row[2], row[3], row[4])}
-        return jsonify({"ok": True, "balance": balance, "currency": "OWO", "active": active})
+        return jsonify({"ok": True, "balance": score, "currency": "OWO", "active": active})
     except Exception:
         app.logger.exception("Classic Road state failed")
         return jsonify({"ok": False, "error": "state_unavailable", "message": "OWO残高を取得できませんでした。"}), 503
@@ -11835,16 +11835,16 @@ def api_classic_road_start():
                 if cursor.fetchone():
                     connection.rollback()
                     return jsonify({"ok": False, "error": "active_round", "message": "進行中のゲームがあるよ。"}), 409
-                balance = excavation_read_balance(cursor, uid, "OWO", lock=True)
-                if balance < bet:
+                score = excavation_read_score(cursor, uid, "OWO", lock=True)
+                if score < bet:
                     connection.rollback()
                     return jsonify({"ok": False, "error": "insufficient_balance", "message": "OWO残高が足りません。"}), 400
-                excavation_write_balance(cursor, uid, "OWO", balance - bet)
+                excavation_write_score(cursor, uid, "OWO", score - bet)
                 cursor.execute("INSERT INTO web_classic_road_rounds(user_id,bet,difficulty) VALUES(%s,%s,%s) RETURNING round_id", (uid, bet, difficulty))
                 round_id = int(cursor.fetchone()[0])
             connection.commit()
-        schedule_web_coin_log({**user, "currency": "OWO"}, "CHICKEN CLASSIC ROAD", "BET", -bet, balance, balance-bet, f"Currency: OWO / BET: {bet:,}", 0)
-        return jsonify({"ok": True, "round_id": round_id, "balance": balance-bet, "currency": "OWO"})
+        schedule_web_coin_log({**user, "currency": "OWO"}, "CHICKEN CLASSIC ROAD", "BET", -bet, score, score-bet, f"Currency: OWO / BET: {bet:,}", 0)
+        return jsonify({"ok": True, "round_id": round_id, "balance": score-bet, "currency": "OWO"})
     except Exception:
         app.logger.exception("Classic Road start failed")
         return jsonify({"ok": False, "error": "start_failed", "message": "BETを開始できませんでした。"}), 503
@@ -11875,9 +11875,9 @@ def api_classic_road_step():
                 coins = max(old_coins, coins)
                 multiplier = classic_road_multiplier(steps, coins, difficulty)
                 cursor.execute("UPDATE web_classic_road_rounds SET steps=%s,coins=%s WHERE round_id=%s", (steps, coins, rid))
-                balance = excavation_read_balance(cursor, uid, "OWO")
+                score = excavation_read_score(cursor, uid, "OWO")
             connection.commit()
-        return jsonify({"ok": True, "steps": steps, "coins": coins, "multiplier": multiplier, "balance": balance})
+        return jsonify({"ok": True, "steps": steps, "coins": coins, "multiplier": multiplier, "balance": score})
     except Exception:
         app.logger.exception("Classic Road step failed")
         return jsonify({"ok": False, "error": "step_failed", "message": "進行を保存できませんでした。"}), 503
@@ -11908,13 +11908,13 @@ def api_classic_road_cashout():
                     return jsonify({"ok": False, "error": "no_safe_step", "message": "1歩以上進んでから回収してね。"}), 409
                 multiplier = classic_road_multiplier(steps, coins, difficulty)
                 payout = int(round(bet * multiplier))
-                balance = excavation_read_balance(cursor, uid, "OWO", lock=True)
-                excavation_write_balance(cursor, uid, "OWO", balance + payout)
+                score = excavation_read_score(cursor, uid, "OWO", lock=True)
+                excavation_write_score(cursor, uid, "OWO", score + payout)
                 cursor.execute("UPDATE web_classic_road_rounds SET coins=%s,status='cashed_out',finished_at=NOW() WHERE round_id=%s", (coins, rid))
                 record_web_game_activity(cursor, user, "CHICKEN CLASSIC ROAD", "OWO", bet, payout, payout-bet)
             connection.commit()
-        schedule_web_coin_log({**user, "currency": "OWO"}, "CHICKEN CLASSIC ROAD", "CASH OUT", payout, balance, balance+payout, f"Currency: OWO / BET: {bet:,} / STEP: {steps} / COINS: {coins} / MULTIPLIER: {multiplier:.2f}x", payout)
-        return jsonify({"ok": True, "balance": balance+payout, "payout": payout, "multiplier": multiplier, "currency": "OWO"})
+        schedule_web_coin_log({**user, "currency": "OWO"}, "CHICKEN CLASSIC ROAD", "CASH OUT", payout, score, score+payout, f"Currency: OWO / BET: {bet:,} / STEP: {steps} / COINS: {coins} / MULTIPLIER: {multiplier:.2f}x", payout)
+        return jsonify({"ok": True, "balance": score+payout, "payout": payout, "multiplier": multiplier, "currency": "OWO"})
     except Exception:
         app.logger.exception("Classic Road cashout failed")
         return jsonify({"ok": False, "error": "cashout_failed", "message": "精算に失敗しました。"}), 503
@@ -11937,11 +11937,11 @@ def api_classic_road_forfeit():
                     connection.rollback()
                     return jsonify({"ok": False, "error": "no_round", "message": "精算するゲームがありません。"}), 409
                 rid, bet, steps = int(row[0]), int(row[1]), int(row[2])
-                balance = excavation_read_balance(cursor, uid, "OWO")
+                score = excavation_read_score(cursor, uid, "OWO")
                 cursor.execute("UPDATE web_classic_road_rounds SET status='lost',finished_at=NOW() WHERE round_id=%s", (rid,))
             connection.commit()
-        schedule_web_coin_log({**user, "currency": "OWO"}, "CHICKEN CLASSIC ROAD", "LOSE", 0, balance, balance, f"Currency: OWO / BET: {bet:,} / STEP: {steps}", 0)
-        return jsonify({"ok": True, "balance": balance, "currency": "OWO"})
+        schedule_web_coin_log({**user, "currency": "OWO"}, "CHICKEN CLASSIC ROAD", "LOSE", 0, score, score, f"Currency: OWO / BET: {bet:,} / STEP: {steps}", 0)
+        return jsonify({"ok": True, "balance": score, "currency": "OWO"})
     except Exception:
         app.logger.exception("Classic Road forfeit failed")
         return jsonify({"ok": False, "error": "forfeit_failed", "message": "BETの精算に失敗しました。"}), 503
@@ -12622,11 +12622,11 @@ class BlackjackView(discord.ui.View):
         profit = returned - self.bet
 
         # 残高更新
-        current_balance = get_balance(self.user_id)
+        current_score = get_score(self.user_id)
 
-        set_balance(
+        set_score(
             self.user_id,
-            current_balance + returned
+            current_score + returned
         )
 
         # 残高更新成功後に決済済みにする
@@ -12708,7 +12708,7 @@ class BlackjackView(discord.ui.View):
             )
 
             # 決済後の残高
-            balance = get_balance(self.user_id)
+            score = get_score(self.user_id)
 
             embed = discord.Embed(
                 title="🃏 ブラックジャック終了ログ",
@@ -12741,7 +12741,7 @@ class BlackjackView(discord.ui.View):
 
             embed.add_field(
                 name="残高",
-                value=bj_money(balance),
+                value=bj_money(score),
                 inline=True
             )
 
@@ -13062,16 +13062,16 @@ class BlackjackView(discord.ui.View):
                 # 追加で必要な金額
                 additional_bet = self.original_bet
 
-                current_balance = get_balance(self.user_id)
+                current_score = get_score(self.user_id)
 
                 # 残高確認
-                if current_balance < additional_bet:
+                if current_score < additional_bet:
 
                     await self.send_error(
                         interaction,
                         f"Insufficient balance.\n"
                         f"Additional amount required: {bj_money(additional_bet)}\n"
-                        f"Current balance: {bj_money(current_balance)}"
+                        f"Current balance: {bj_money(current_score)}"
                     )
                     return
 
@@ -13093,9 +13093,9 @@ class BlackjackView(discord.ui.View):
                 # 追加賭け金徴収
                 # ==================================
 
-                set_balance(
+                set_score(
                     self.user_id,
-                    current_balance - additional_bet
+                    current_score - additional_bet
                 )
 
                 # 合計賭け金を2倍にする
@@ -13347,14 +13347,14 @@ async def blackjack(ctx, bet: int = None):
     # 残高確認
     # --------------------------------------
 
-    balance = get_balance(user_id)
+    score = get_score(user_id)
 
-    if balance < bet:
+    if score < bet:
 
         await ctx.send(
             f"Insufficient balance.\n"
             f"必要額：{bj_money(bet)}\n"
-            f"現在の残高：{bj_money(balance)}"
+            f"現在の残高：{bj_money(score)}"
         )
         return
 
@@ -13366,9 +13366,9 @@ async def blackjack(ctx, bet: int = None):
 
     try:
 
-        set_balance(
+        set_score(
             user_id,
-            balance - bet
+            score - bet
         )
 
         # ----------------------------------
@@ -13489,11 +13489,11 @@ async def blackjack(ctx, bet: int = None):
 
             try:
 
-                current_balance = get_balance(user_id)
+                current_score = get_score(user_id)
 
-                set_balance(
+                set_score(
                     user_id,
-                    current_balance + bet
+                    current_score + bet
                 )
 
             except Exception as refund_error:
@@ -13756,12 +13756,12 @@ class RouletteConfirmView(discord.ui.View):
 
 # 2. ルーレットのメイン処理（ボタン押下後）
 async def execute_roulette_game(ctx, message, bet, target_clean, target_raw):
-    current_balance = get_balance(ctx.author.id)
-    if bet > current_balance:
-        await message.edit(content=f"残高が足りないよ！\n残高：**{money(current_balance)}**", view=None)
+    current_score = get_score(ctx.author.id)
+    if bet > current_score:
+        await message.edit(content=f"残高が足りないよ！\n残高：**{money(current_score)}**", view=None)
         return
 
-    set_balance(ctx.author.id, current_balance - bet)
+    set_score(ctx.author.id, current_score - bet)
 
     landed_number = random.randint(0, 36)
     if landed_number == 0:
@@ -13837,8 +13837,8 @@ async def execute_roulette_game(ctx, message, bet, target_clean, target_raw):
 
     payout = bet * multiplier if won else 0
     profit = payout - bet
-    new_balance = (current_balance - bet) + payout
-    set_balance(ctx.author.id, new_balance)
+    new_score = (current_score - bet) + payout
+    set_score(ctx.author.id, new_score)
 
     transfer_to_house(
         player_id=ctx.author.id,
@@ -13879,7 +13879,7 @@ async def execute_roulette_game(ctx, message, bet, target_clean, target_raw):
             f"🎯 出目：**{color_emoji} {landed_number}**\n\n"
             f"{result_text}\n"
             f"収支：**{money_change(profit)}**\n"
-            f"残高：**{money(new_balance)}**"
+            f"残高：**{money(new_score)}**"
         ),
         color=color,
     )
@@ -13901,7 +13901,7 @@ async def execute_roulette_game(ctx, message, bet, target_clean, target_raw):
         "won": won,
         "payout": payout,
         "profit": profit,
-        "balance": new_balance,
+        "balance": new_score,
     })
 
     if ctx.guild is not None:
@@ -13913,7 +13913,7 @@ async def execute_roulette_game(ctx, message, bet, target_clean, target_raw):
                     f"賭け金：**{money(bet)}** | 賭け先：`{target_raw}`\n"
                     f"結果：{color_emoji} **{landed_number}** ({'当たり' if won else 'ハズレ'})\n"
                     f"配当：**{money(payout)}** | 収支：**{money_change(profit)}**\n"
-                    f"残高：**{money(new_balance)}**"
+                    f"残高：**{money(new_score)}**"
                 ),
                 color=color,
             ),
@@ -13962,9 +13962,9 @@ async def roulette_command(ctx, bet_text: str = None, target: str = None):
         await ctx.reply(f"ルーレットの最高賭け金は **{max_str}** までだよ。", mention_author=False)
         return
 
-    current_balance = get_balance(ctx.author.id)
-    if bet > current_balance:
-        await ctx.reply(f"残高が足りないよ！\n残高：**{money(current_balance)}**", mention_author=False)
+    current_score = get_score(ctx.author.id)
+    if bet > current_score:
+        await ctx.reply(f"残高が足りないよ！\n残高：**{money(current_score)}**", mention_author=False)
         return
 
     target_clean = target.strip().lower()
@@ -14115,17 +14115,17 @@ async def servers_command(interaction: discord.Interaction):
 # ==================================================
 # 所持金管理システム（必要に応じて既存のDBや別ファイルのものに変更してください）
 # ==================================================
-USER_BALANCES = {}  # ユーザーID: 所持金 の辞書
+USER_SCORES = {}  # ユーザーID: 所持金 の辞書
 
 
-def get_user_balance(user_id: int) -> int:
+def get_user_score(user_id: int) -> int:
   # 初期所持金は 1000 コインとする
-  return USER_BALANCES.get(user_id, 1000)
+  return USER_SCORES.get(user_id, 1000)
 
 
-def update_user_balance(user_id: int, amount: int):
-  current = get_user_balance(user_id)
-  USER_BALANCES[user_id] = current + amount
+def update_user_score(user_id: int, amount: int):
+  current = get_user_score(user_id)
+  USER_SCORES[user_id] = current + amount
 
 
 import asyncio
@@ -14137,13 +14137,13 @@ from discord.ext import commands
 # ==================================================
 # 共通の所持金管理（本来の残高と完全共有）
 # ==================================================
-# balances / get_balance / set_balance は上部の共通残高システムを使用する。
+# scores / get_score / set_score は上部の共通残高システムを使用する。
 # ここでJSONを再読み込みすると、メモリ上の最新残高を古い内容で上書きする
 # 原因になるため、再読み込みや関数の再定義はしない。
 
-def update_user_balance(user_id: int, amount: int):
-  current = get_balance(user_id)
-  set_balance(user_id, current + int(amount))
+def update_user_score(user_id: int, amount: int):
+  current = get_score(user_id)
+  set_score(user_id, current + int(amount))
 
 
 import asyncio
@@ -14434,21 +14434,21 @@ class HighLowView(discord.ui.LayoutView):
     self.end_status = "Cash out" if won else "Lose"
     self.final_profit = final_payout - self.bet if won else 0
     if final_payout > 0:
-      update_user_balance(self.owner_id, final_payout)
+      update_user_score(self.owner_id, final_payout)
 
-    final_balance = get_balance(self.owner_id)
+    final_score = get_score(self.owner_id)
     if self.guild is not None:
       record_coin({
           "type": "highlow_settlement",
           "guild_id": self.guild.id,
           "user_id": str(self.owner_id),
-          "balance": final_balance,
+          "balance": final_score,
       })
     profit = final_payout - self.bet
     if won:
-      message += f"\n\n💰 **+{final_payout:,} コイン** を獲得しました！（所持金: {final_balance:,} コイン）"
+      message += f"\n\n💰 **+{final_payout:,} コイン** を獲得しました！（所持金: {final_score:,} コイン）"
     else:
-      message += f"\n\n💸 賭け金 **{self.bet:,} コイン** を失いました…（所持金: {final_balance:,} コイン）"
+      message += f"\n\n💸 賭け金 **{self.bet:,} コイン** を失いました…（所持金: {final_score:,} コイン）"
 
     if profit > 0 and self.guild is not None:
       winner = bot.get_user(self.owner_id)
@@ -14469,7 +14469,7 @@ class HighLowView(discord.ui.LayoutView):
                   f"賭け金：**{money(self.bet)}**\n"
                   f"配当：**{money(final_payout)}**\n"
                   f"収支：**{money_change(profit)}**\n"
-                  f"残高：**{money(final_balance)}**\n"
+                  f"残高：**{money(final_score)}**\n"
                   f"Combo：**{self.streak}**"
               ),
               color=discord.Color.green() if won else discord.Color.red(),
@@ -14572,13 +14572,13 @@ class HighLowView(discord.ui.LayoutView):
   async def on_timeout(self):
     if not self.finished:
       self.finished = True
-      final_balance = get_balance(self.owner_id)
+      final_score = get_score(self.owner_id)
       if self.guild is not None:
         record_coin({
             "type": "highlow_timeout",
             "guild_id": self.guild.id,
             "user_id": str(self.owner_id),
-            "balance": final_balance,
+            "balance": final_score,
         })
         await send_coin_log(
             self.guild,
@@ -14589,7 +14589,7 @@ class HighLowView(discord.ui.LayoutView):
                     f"賭け金：**{money(self.bet)}**\n"
                     f"配当：**{money(0)}**\n"
                     f"収支：**{money_change(-self.bet)}**\n"
-                    f"残高：**{money(final_balance)}**\n"
+                    f"残高：**{money(final_score)}**\n"
                     f"Combo：**{self.streak}**"
                 ),
                 color=discord.Color.red(),
@@ -14734,7 +14734,7 @@ class TreasureHuntView(discord.ui.View):
                 f"Bet : {money(self.bet)}\n"
                 f"Digs : {self.total_digs}\n"
                 f"Won : {money_change(self.profit)}\n"
-                f"Balance : {money(get_balance(self.owner_id))}\n"
+                f"Balance : {money(get_score(self.owner_id))}\n"
                 f"LANE : {lane_text}\n"
                 f"Result : {result_text}"
             ),
@@ -14790,10 +14790,10 @@ class TreasureHuntView(discord.ui.View):
                 is_rock = depth >= TH_GREEN_DEPTH and (lane, brown_depth) in self.rocks
                 total_cost += self.bet * (2 if is_rock else 1)
 
-            balance = get_balance(self.owner_id)
-            if balance < total_cost:
+            score = get_score(self.owner_id)
+            if score < total_cost:
                 await interaction.response.send_message(
-                    f"残高が足りないよ。必要額：**{money(total_cost)}** / 残高：**{money(balance)}**",
+                    f"残高が足りないよ。必要額：**{money(total_cost)}** / 残高：**{money(score)}**",
                     ephemeral=True,
                 )
                 return
@@ -14807,7 +14807,7 @@ class TreasureHuntView(discord.ui.View):
                 is_rock = depth >= TH_GREEN_DEPTH and (lane, brown_depth) in self.rocks
                 dig_cost = self.bet * 2 if is_rock else self.bet
 
-                set_balance(self.owner_id, get_balance(self.owner_id) - dig_cost)
+                set_score(self.owner_id, get_score(self.owner_id) - dig_cost)
                 self.profit -= dig_cost
                 self.total_digs += 1
 
@@ -14816,7 +14816,7 @@ class TreasureHuntView(discord.ui.View):
                     if self.money_cell == (lane, depth):
                         multiplier = random.randint(self.game_settings.get("th_green_min_multiplier", 9), self.game_settings.get("th_green_max_multiplier", 15))
                         payout = self.bet * multiplier
-                        set_balance(self.owner_id, get_balance(self.owner_id) + payout)
+                        set_score(self.owner_id, get_score(self.owner_id) + payout)
                         self.profit += payout
                         result = f"💰 Green Money **{multiplier}x** / **+{money(payout)}**"
                         self.found.append(result)
@@ -14837,7 +14837,7 @@ class TreasureHuntView(discord.ui.View):
                             {"Small Dia": "small", "Medium Dia": "medium", "BIG Dia": "big"}[diamond_type], 5
                         )
                         payout = self.bet * multiplier
-                        set_balance(self.owner_id, get_balance(self.owner_id) + payout)
+                        set_score(self.owner_id, get_score(self.owner_id) + payout)
                         self.profit += payout
                         result = f"💎 **{diamond_type}** / **{multiplier}x** / **+{money(payout)}**"
                         self.found.append(result)
@@ -14845,7 +14845,7 @@ class TreasureHuntView(discord.ui.View):
                     elif self.chest == (lane, brown_depth):
                         chest_multiplier = self.game_settings.get("th_chest_payout", 150)
                         payout = self.bet * chest_multiplier
-                        set_balance(self.owner_id, get_balance(self.owner_id) + payout)
+                        set_score(self.owner_id, get_score(self.owner_id) + payout)
                         self.profit += payout
                         result = f"🪎 **TREASURE CHEST** / **{chest_multiplier}x** / **+{money(payout)}**"
                         self.found.append(result)
@@ -14857,7 +14857,7 @@ class TreasureHuntView(discord.ui.View):
                 if result:
                     results.append(result)
 
-                current_balance = get_balance(self.owner_id)
+                current_score = get_score(self.owner_id)
                 record_coin({
                     "type": "treasure_hunt_dig",
                     "timestamp": datetime.now(timezone.utc).timestamp(),
@@ -14868,7 +14868,7 @@ class TreasureHuntView(discord.ui.View):
                     "dig_cost": dig_cost,
                     "lane": lane + 1,
                     "depth": depth + 1,
-                    "balance": current_balance,
+                    "balance": current_score,
                     "profit": self.profit,
                 })
 
@@ -14921,7 +14921,7 @@ class TreasureHuntView(discord.ui.View):
                         f"BET / DIG：**{money(self.bet)}**\n"
                         f"Digs：**{self.total_digs}**\n"
                         f"Won：**{money_change(self.profit)}**\n"
-                        f"残高：**{money(get_balance(self.owner_id))}**\n"
+                        f"残高：**{money(get_score(self.owner_id))}**\n"
                         f"終了理由：{reason}"
                     ),
                     color=discord.Color.green() if self.profit >= 0 else discord.Color.red(),
@@ -15073,12 +15073,12 @@ async def owo_highlow_advice(ctx: commands.Context):
 @bot.command(name="hl", aliases=["highlow"])
 async def highlow_command(ctx: commands.Context, bet: str = "100"):
     """ハイ＆ローを開始（例: .hl 500, .hl all）"""
-    balance = get_balance(ctx.author.id)
+    score = get_score(ctx.author.id)
 
     # 「all」が指定された場合の判定
     if bet.lower() == "all":
-        if balance <= 250000:
-            bet_amount = balance
+        if score <= 250000:
+            bet_amount = score
         else:
             bet_amount = 250000
     else:
@@ -15106,23 +15106,23 @@ async def highlow_command(ctx: commands.Context, bet: str = "100"):
         await ctx.send(f"ハイ＆ローの最高賭け金は **{money(max_bet)}** までだよ。")
         return
 
-    if balance < bet_amount:
+    if score < bet_amount:
         await ctx.send(
-            f"所持金が足りません！ 現在の所持金: **{balance:,} コイン**",
+            f"所持金が足りません！ 現在の所持金: **{score:,} コイン**",
             ephemeral=True,
         )
         return
 
     # 本来の残高から賭け金を差し引く
-    update_user_balance(ctx.author.id, -bet_amount)
-    balance_after_bet = get_balance(ctx.author.id)
+    update_user_score(ctx.author.id, -bet_amount)
+    score_after_bet = get_score(ctx.author.id)
 
     if ctx.guild is not None:
         record_coin({
             "type": "highlow_bet",
             "guild_id": ctx.guild.id,
             "user_id": str(ctx.author.id),
-            "balance": balance_after_bet,
+            "balance": score_after_bet,
         })
         await send_coin_log(
             ctx.guild,
@@ -15131,7 +15131,7 @@ async def highlow_command(ctx: commands.Context, bet: str = "100"):
                 description=(
                     f"ユーザー：{ctx.author.mention} (`{ctx.author.id}`)\n"
                     f"賭け金：**{money(bet_amount)}**\n"
-                    f"ベット後残高：**{money(balance_after_bet)}**"
+                    f"ベット後残高：**{money(score_after_bet)}**"
                 ),
                 color=discord.Color.orange(),
             ),
@@ -15155,7 +15155,7 @@ async def highlow_command(ctx: commands.Context, bet: str = "100"):
             await ctx.send(view=view)
     except Exception:
         # 開始画面の送信に失敗した場合は、先に徴収したベットを返金する。
-        update_user_balance(ctx.author.id, bet_amount)
+        update_user_score(ctx.author.id, bet_amount)
         raise
 
 # ==================================================
@@ -15164,8 +15164,8 @@ async def highlow_command(ctx: commands.Context, bet: str = "100"):
 from giveaway_feature import setup_giveaway
 from race_feature import setup_race
 
-setup_giveaway(bot, get_balance, set_balance, send_coin_log, OWNER_USER_ID)
-setup_race(bot, get_balance, set_balance, money)
+setup_giveaway(bot, get_score, set_score, send_coin_log, OWNER_USER_ID)
+setup_race(bot, get_score, set_score, money)
 
 
 # ==================================================

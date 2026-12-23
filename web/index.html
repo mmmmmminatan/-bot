@@ -242,6 +242,12 @@
     @media(max-width:560px){.reward-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.reward-day{min-height:108px;padding:9px}.reward-day .day-reward{font-size:11px}.reward-chests{grid-template-columns:1fr}}
 
 
+    /* Show every game card in each category without requiring horizontal swipes. */
+    .horizontal-games{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;overflow:visible;overflow-x:visible;overflow-y:visible;scroll-snap-type:none;padding:2px 0 12px}
+    .horizontal-games .game{width:auto;min-width:0;max-width:none;flex:initial;scroll-snap-align:unset}
+    .horizontal-games .game-icon,.game-category[aria-labelledby="newGamesTitle"] .game-icon{height:clamp(145px,42vw,210px)}
+    @media(min-width:700px){.horizontal-games{grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}.horizontal-games .game-icon,.game-category[aria-labelledby="newGamesTitle"] .game-icon{height:220px}}
+    @media(min-width:1100px){.horizontal-games{grid-template-columns:repeat(4,minmax(0,1fr))}}
   </style>
 <link rel="stylesheet" href="/global-header.css?v=8"><script defer src="/global-header.js?v=10"></script>
 </head>

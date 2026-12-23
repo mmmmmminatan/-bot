@@ -19,8 +19,8 @@ from discord.ext import commands
 from discord import app_commands
 from flask import Flask, jsonify, redirect, request, session, send_from_directory, send_file, Response
 from itsdangerous import URLSafeTimedSerializer, BadSignature, SignatureExpired
-import psycopg2
-from psycopg2.pool import ThreadedConnectionPool
+import sqlite3
+from database import connect
 import secrets
 from urllib.parse import urlencode, urlparse
 from urllib.request import Request, urlopen
@@ -418,54 +418,15 @@ def parse_money_text(value):
     return int(value)
 
 # ==================================================
-# JSON / Neon PostgreSQL 共通保存
+# JSON / Turso 共通保存
 # ==================================================
 
-DATABASE_URL = os.getenv("DATABASE_URL")
+DATABASE_URL = os.getenv("TURSO_DATABASE_URL")
 DATABASE_JSON_TABLE = "bot_json_data"
 
-# PostgreSQL接続を毎回作り直さず、Bot内で再利用する。
-_DB_POOL = None
-_DB_POOL_LOCK = RLock()
-
-def get_db_pool():
-    global _DB_POOL
-    if not DATABASE_URL:
-        raise RuntimeError("DATABASE_URL is required.")
-    if _DB_POOL is None:
-        with _DB_POOL_LOCK:
-            if _DB_POOL is None:
-                _DB_POOL = ThreadedConnectionPool(
-                    minconn=1,
-                    maxconn=12,
-                    dsn=DATABASE_URL,
-                    connect_timeout=5,
-                    keepalives=1,
-                    keepalives_idle=30,
-                    keepalives_interval=10,
-                    keepalives_count=3,
-                )
-    return _DB_POOL
-
-class _PooledConnection:
-    """既存の 'with connection:' を維持しつつ、接続をプールへ返す。"""
-    def __init__(self):
-        self.pool = get_db_pool()
-        self.connection = self.pool.getconn()
-    def __enter__(self):
-        return self.connection
-    def __exit__(self, exc_type, exc_value, tb):
-        try:
-            if exc_type is not None:
-                self.connection.rollback()
-            else:
-                self.connection.commit()
-        finally:
-            self.pool.putconn(self.connection)
-        return False
-
+# Shared Turso connection factory.
 def pooled_connection():
-    return _PooledConnection()
+    return connect()
 
 
 def _ensure_json_table(cursor):
@@ -481,13 +442,13 @@ def _ensure_json_table(cursor):
 
 
 def load_json(path, default):
-    """Load application state exclusively from Neon PostgreSQL JSONB."""
+    """Load application state exclusively from Turso."""
     if not DATABASE_URL:
         raise RuntimeError("DATABASE_URL is required; local JSON storage is disabled.")
 
     data_key = str(path)
     try:
-        with psycopg2.connect(DATABASE_URL, connect_timeout=10) as connection:
+        with connect(DATABASE_URL, connect_timeout=10) as connection:
             with connection.cursor() as cursor:
                 _ensure_json_table(cursor)
                 cursor.execute(
@@ -496,7 +457,7 @@ def load_json(path, default):
                 )
                 row = cursor.fetchone()
                 if row is not None:
-                    print(f"[NEON] Loaded: {data_key}")
+                    print(f"[TURSO] Loaded: {data_key}")
                     return row[0]
 
                 # Initialize a missing Neon record from the code's default value.
@@ -511,13 +472,13 @@ def load_json(path, default):
                 print(f"[NEON] Initialized: {data_key}")
                 return default
     except Exception:
-        print(f"[NEON LOAD ERROR] {data_key}")
+        print(f"[TURSO LOAD ERROR] {data_key}")
         traceback.print_exc()
         raise
 
 
 def save_json(path, data):
-    """Persist application state exclusively to Neon PostgreSQL JSONB."""
+    """Persist application state exclusively to Turso JSONB."""
     if not DATABASE_URL:
         raise RuntimeError("DATABASE_URL is required; local JSON storage is disabled.")
 
@@ -538,7 +499,7 @@ def save_json(path, data):
                 )
         print(f"[NEON] Saved: {path}")
     except Exception:
-        print(f"[NEON SAVE ERROR] {path}")
+        print(f"[TURSO SAVE ERROR] {path}")
         traceback.print_exc()
         raise
 
@@ -3687,7 +3648,7 @@ async def code_setup_command(
             + "\nWeb版Moreから引き換えできるよ。",
             ephemeral=True,
         )
-    except psycopg2.errors.UniqueViolation:
+    except sqlite3.IntegrityError:
         await interaction.response.send_message("そのコードは既に使われているよ。", ephemeral=True)
     except Exception:
         traceback.print_exc()
@@ -6490,7 +6451,7 @@ async def upload_videoslot_assets(
                                 content_type=EXCLUDED.content_type,
                                 asset_data=EXCLUDED.asset_data,
                                 updated_at=NOW()
-                        """, (key, content_type, psycopg2.Binary(data)))
+                        """, (key, content_type, data))
         await asyncio.to_thread(save_assets)
         await interaction.followup.send("✅ 画像7枚をNeonに保存したよ。Web側で読み込める状態になりました。", ephemeral=True)
     except Exception as error:
@@ -10988,7 +10949,7 @@ def web_owo_score_events():
             connection = None
             try:
                 connection = psycopg2.connect(DATABASE_URL, connect_timeout=8)
-                connection.set_isolation_level(psycopg2.extensions.ISOLATION_LEVEL_AUTOCOMMIT)
+                # Turso uses HTTP sync; PostgreSQL LISTEN/NOTIFY is unavailable.
                 with connection.cursor() as cursor:
                     cursor.execute("LISTEN web_owo_balance_changed")
                     cursor.execute(

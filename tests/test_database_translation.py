@@ -109,6 +109,22 @@ class SQLTranslationTests(unittest.TestCase):
         conn.execute("DROP TABLE web_videoslot_state")
         self.assertIsNone(conn.execute(sql).fetchone())
 
+
+    def test_any_array_expands_parameters_and_executes(self):
+        class FakeConnection:
+            def _mark_dirty(self, sql):
+                pass
+
+        conn = sqlite3.connect(":memory:")
+        conn.execute("CREATE TABLE balances (user_id TEXT)")
+        conn.executemany("INSERT INTO balances VALUES (?)", [("u1",), ("u2",), ("u3",)])
+        cursor = database.TursoCursor(FakeConnection(), conn.cursor())
+        cursor.execute(
+            "SELECT user_id FROM balances WHERE user_id = ANY(?) ORDER BY user_id",
+            (["u1", "u3"],),
+        )
+        self.assertEqual([row[0] for row in cursor.fetchall()], ["u1", "u3"])
+
     def test_any_array_placeholder(self):
         sql = database._translate_sql("SELECT user_id FROM balances WHERE user_id = ANY(%s)")
         self.assertIn("= ANY(?)", sql)

@@ -4467,6 +4467,8 @@ async def add_owo_command(
         await interaction.response.send_message("Tursoデータベースに接続できないよ。", ephemeral=True)
         return
 
+    await interaction.response.defer(ephemeral=True)
+
     try:
         with connect() as connection:
             with connection.cursor() as cursor:
@@ -4490,7 +4492,7 @@ async def add_owo_command(
     except Exception:
         print("[ADD OWO COMMAND ERROR]")
         traceback.print_exc()
-        await interaction.response.send_message("OWOスコアの追加に失敗したよ。", ephemeral=True)
+        await interaction.followup.send("OWOスコアの追加に失敗したよ。", ephemeral=True)
         return
 
     embed = discord.Embed(
@@ -4503,7 +4505,7 @@ async def add_owo_command(
         ),
         color=discord.Color.from_rgb(160, 92, 220),
     )
-    await interaction.response.send_message(embed=embed, ephemeral=True)
+    await interaction.followup.send(embed=embed, ephemeral=True)
 
 
 # ==================================================
@@ -4534,17 +4536,19 @@ async def payment_command(interaction: discord.Interaction, member: discord.Memb
         await interaction.response.send_message("金額は0以外にしてね。", ephemeral=True)
         return
 
+    await interaction.response.defer(ephemeral=True)
+
     try:
         before, after = web_update_owo_score(member.id, change=amount)
     except ValueError:
         before = web_read_owo_score(member.id)
-        await interaction.response.send_message(
+        await interaction.followup.send(
             f"OWO残高が足りないよ。現在：**{before:,} OWO**", ephemeral=True
         )
         return
     except Exception:
         traceback.print_exc()
-        await interaction.response.send_message("OWO残高の更新に失敗したよ。", ephemeral=True)
+        await interaction.followup.send("OWO残高の更新に失敗したよ。", ephemeral=True)
         return
 
     embed = discord.Embed(
@@ -4557,7 +4561,7 @@ async def payment_command(interaction: discord.Interaction, member: discord.Memb
         color=discord.Color.blurple(),
     )
     
-    await interaction.response.send_message(embed=embed, ephemeral=True)
+    await interaction.followup.send(embed=embed, ephemeral=True)
 
     record_coin({
         "type": "payment_owo",

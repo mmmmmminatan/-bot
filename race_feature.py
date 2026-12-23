@@ -9,12 +9,12 @@ from pathlib import Path
 from datetime import datetime, timezone
 
 import discord
-import psycopg2
+from database import connect
 from discord import app_commands
 
 DATA_DIR = Path(os.getenv("DATA_DIR", "."))
 DATA_FILE = DATA_DIR / "race_feature.json"
-DATABASE_URL = os.getenv("DATABASE_URL")
+DATABASE_URL = os.getenv("TURSO_DATABASE_URL")
 configs = {}
 tasks = {}
 locks = {}
@@ -60,7 +60,7 @@ def load_data():
 
     if DATABASE_URL:
         try:
-            with psycopg2.connect(DATABASE_URL, connect_timeout=10) as connection:
+            with connect() as connection:
                 with connection.cursor() as cursor:
                     cursor.execute(
                         """
@@ -109,7 +109,7 @@ def save_data():
 
     if DATABASE_URL:
         try:
-            with psycopg2.connect(DATABASE_URL, connect_timeout=10) as connection:
+            with connect() as connection:
                 with connection.cursor() as cursor:
                     cursor.execute(
                         """

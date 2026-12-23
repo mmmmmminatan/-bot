@@ -1,4 +1,5 @@
 import json
+import sqlite3
 import math
 import mimetypes
 import os
@@ -17,8 +18,7 @@ from io import BytesIO
 from functools import lru_cache
 from PIL import Image
 
-import psycopg2
-from psycopg2.pool import ThreadedConnectionPool
+from database import connect
 from flask import Flask, Response, jsonify, redirect, request, session, send_from_directory, send_file, stream_with_context
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -109,31 +109,13 @@ app.config.update(
 DISCORD_CLIENT_ID = os.environ.get("DISCORD_CLIENT_ID", "")
 DISCORD_CLIENT_SECRET = os.environ.get("DISCORD_CLIENT_SECRET", "")
 DISCORD_REDIRECT_URI = os.environ.get("DISCORD_REDIRECT_URI", "")
-DATABASE_URL = os.environ.get("DATABASE_URL", "")
+DATABASE_URL = os.environ.get("TURSO_DATABASE_URL", "")
 
-# Reuse PostgreSQL connections across requests. psycopg2 connection context
-# managers commit/rollback transactions but do not close the underlying socket.
-_DB_POOL = None
-_DB_POOL_LOCK = threading.Lock()
-
+# Use the same Turso connection layer as the Discord bot.
 @contextmanager
 def db_connection(*args, **kwargs):
-    global _DB_POOL
-    if not DATABASE_URL:
-        raise RuntimeError("DATABASE_URL is not configured")
-    with _DB_POOL_LOCK:
-        if _DB_POOL is None:
-            _DB_POOL = ThreadedConnectionPool(
-                1, 32, DATABASE_URL, connect_timeout=5,
-                keepalives=1, keepalives_idle=30,
-                keepalives_interval=10, keepalives_count=3,
-            )
-    connection = _DB_POOL.getconn()
-    try:
-        with connection:
-            yield connection
-    finally:
-        _DB_POOL.putconn(connection)
+    with connect() as connection:
+        yield connection
 
 # Discord network logging must never hold a game response open.
 _WEB_LOG_EXECUTOR = ThreadPoolExecutor(max_workers=4, thread_name_prefix="web-win-log")
@@ -396,8 +378,6 @@ def write_maintenance_config(cursor, config):
     """, (MAINTENANCE_SETTING_KEY, json.dumps(config, ensure_ascii=False)))
 
 
-@app.before_request
-
 _MAINTENANCE_CACHE = {"expires": 0.0, "config": None}
 _MAINTENANCE_CACHE_LOCK = threading.Lock()
 MAINTENANCE_CACHE_SECONDS = 2.0
@@ -423,6 +403,7 @@ def invalidate_maintenance_cache(config=None):
         _MAINTENANCE_CACHE["config"] = config
         _MAINTENANCE_CACHE["expires"] = time.monotonic() + MAINTENANCE_CACHE_SECONDS if config is not None else 0.0
 
+@app.before_request
 def enforce_game_maintenance():
     path = request.path.lower()
     game = GAME_PAGE_PATHS.get(path)
@@ -1560,45 +1541,34 @@ def api_plinko_play():
 
 @app.get('/api/win-feed/stream')
 def api_win_feed_stream():
+    """Refresh the feed periodically; Turso/libSQL does not support LISTEN/NOTIFY."""
     if not DATABASE_URL:
-        return Response('event: refresh\
-data: {}\
-\
-', mimetype='text/event-stream')
+        return Response('event: refresh\\ndata: {}\\n\\n', mimetype='text/event-stream')
+
     @stream_with_context
     def events():
-        conn=None
-        try:
-            conn=db_connection(DATABASE_URL,connect_timeout=8)
-            conn.set_isolation_level(psycopg2.extensions.ISOLATION_LEVEL_AUTOCOMMIT)
-            cur=conn.cursor()
-            cur.execute('LISTEN mbot_win_feed')
-            yield 'event: refresh\
-data: {}\
-\
-'
-            while True:
-                ready=select.select([conn],[],[],15)
-                if ready[0]:
-                    conn.poll()
-                    while conn.notifies:
-                        conn.notifies.pop(0)
-                    yield 'event: refresh\
-data: {}\
-\
-'
+        last_activity_id = None
+        while True:
+            try:
+                with db_connection() as conn:
+                    with conn.cursor() as cur:
+                        cur.execute("SELECT COALESCE(MAX(activity_id), 0) FROM web_game_activity")
+                        row = cur.fetchone()
+                        current_id = int(row[0] or 0) if row else 0
+                if current_id != last_activity_id:
+                    yield 'event: refresh\\ndata: {}\\n\\n'
+                    last_activity_id = current_id
                 else:
-                    yield ': keep-alive\
-\
-'
-        except GeneratorExit:
-            raise
-        except Exception:
-            app.logger.exception('Win feed stream disconnected')
-        finally:
-            if conn is not None:
-                conn.close()
-    return Response(events(),mimetype='text/event-stream',headers={'Cache-Control':'no-cache','X-Accel-Buffering':'no','Connection':'keep-alive'})
+                    yield ': keep-alive\\n\\n'
+            except GeneratorExit:
+                raise
+            except Exception:
+                app.logger.exception('Win feed polling stream failed')
+                yield 'event: refresh\\ndata: {}\\n\\n'
+            time.sleep(3)
+
+    return Response(events(), mimetype='text/event-stream',
+                    headers={'Cache-Control':'no-cache','X-Accel-Buffering':'no','Connection':'keep-alive'})
 
 @app.get('/api/win-feed')
 def api_win_feed():
@@ -2095,13 +2065,14 @@ def api_owner_visitors():
                     )
                 """)
                 cursor.execute("""
-                    SELECT user_id, (ARRAY_AGG(display_name ORDER BY last_seen DESC))[1],
-                           (ARRAY_AGG(username ORDER BY last_seen DESC))[1],
-                           (ARRAY_AGG(avatar ORDER BY last_seen DESC))[1],
-                           COUNT(*) AS visits, MIN(first_seen), MAX(last_seen)
-                    FROM web_visit_sessions
-                    GROUP BY user_id
-                    ORDER BY MAX(last_seen) DESC
+                    SELECT s.user_id,
+                           (SELECT display_name FROM web_visit_sessions v WHERE v.user_id=s.user_id ORDER BY v.last_seen DESC LIMIT 1),
+                           (SELECT username FROM web_visit_sessions v WHERE v.user_id=s.user_id ORDER BY v.last_seen DESC LIMIT 1),
+                           (SELECT avatar FROM web_visit_sessions v WHERE v.user_id=s.user_id ORDER BY v.last_seen DESC LIMIT 1),
+                           COUNT(*), MIN(s.first_seen), MAX(s.last_seen)
+                    FROM web_visit_sessions s
+                    GROUP BY s.user_id
+                    ORDER BY MAX(s.last_seen) DESC
                     LIMIT 500
                 """)
                 rows = cursor.fetchall()
@@ -2232,7 +2203,7 @@ def api_mine_start():
                 score -= bet
             connection.commit()
         return jsonify({"ok": True, "balance": score, "game": game})
-    except psycopg2.errors.UniqueViolation:
+    except sqlite3.IntegrityError:
         app.logger.info("Mine start blocked by active round")
         return jsonify({"error": "active_round", "message": "進行中のMINEゲームがあります。続きからプレイしてね。"}), 409
     except Exception:
@@ -2680,22 +2651,6 @@ def api_blackjack_table_state():
         return jsonify({"ok": False, "error": "table_state_failed"}), 503
 
 
-if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=int(os.environ.get("PORT", "10000")))
-,bet BIGINT NOT NULL DEFAULT 0,win_amount BIGINT NOT NULL DEFAULT 0,net_result BIGINT NOT NULL DEFAULT 0,created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())")
-                # Upgrade older versions of the activity table in place. CREATE TABLE IF NOT EXISTS
-                # does not add columns when the table already exists.
-                cursor.execute("ALTER TABLE web_game_activity ADD COLUMN IF NOT EXISTS activity_id BIGSERIAL")
-                cursor.execute("ALTER TABLE web_game_activity ADD COLUMN IF NOT EXISTS user_id TEXT NOT NULL DEFAULT ''")
-                cursor.execute("ALTER TABLE web_game_activity ADD COLUMN IF NOT EXISTS display_name TEXT NOT NULL DEFAULT 'Player'")
-                cursor.execute("ALTER TABLE web_game_activity ADD COLUMN IF NOT EXISTS game_name TEXT NOT NULL DEFAULT 'GAME'")
-                cursor.execute("ALTER TABLE web_game_activity ADD COLUMN IF NOT EXISTS currency TEXT NOT NULL DEFAULT '
-                rows=cursor.fetchall()
-        return jsonify({'entries':[{'display_name':x[0],'game':x[1],'currency':x[2],'bet':int(x[3]),'win_amount':int(x[4]),'created_at':x[5].isoformat(),'net_result':int(x[6])} for x in rows]})
-    except Exception:
-        app.logger.exception('Could not load win feed')
-        return jsonify({'error':'win_feed_unavailable'}),503
-
 @app.get("/health")
 def health():
     return jsonify({"ok": True})
@@ -2889,13 +2844,14 @@ def api_owner_visitors():
                     )
                 """)
                 cursor.execute("""
-                    SELECT user_id, (ARRAY_AGG(display_name ORDER BY last_seen DESC))[1],
-                           (ARRAY_AGG(username ORDER BY last_seen DESC))[1],
-                           (ARRAY_AGG(avatar ORDER BY last_seen DESC))[1],
-                           COUNT(*) AS visits, MIN(first_seen), MAX(last_seen)
-                    FROM web_visit_sessions
-                    GROUP BY user_id
-                    ORDER BY MAX(last_seen) DESC
+                    SELECT s.user_id,
+                           (SELECT display_name FROM web_visit_sessions v WHERE v.user_id=s.user_id ORDER BY v.last_seen DESC LIMIT 1),
+                           (SELECT username FROM web_visit_sessions v WHERE v.user_id=s.user_id ORDER BY v.last_seen DESC LIMIT 1),
+                           (SELECT avatar FROM web_visit_sessions v WHERE v.user_id=s.user_id ORDER BY v.last_seen DESC LIMIT 1),
+                           COUNT(*), MIN(s.first_seen), MAX(s.last_seen)
+                    FROM web_visit_sessions s
+                    GROUP BY s.user_id
+                    ORDER BY MAX(s.last_seen) DESC
                     LIMIT 500
                 """)
                 rows = cursor.fetchall()
@@ -3041,20 +2997,6 @@ def logout():
     return jsonify({"ok": True})
 
 
-if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=int(os.environ.get("PORT", "10000")))
-")
-                cursor.execute("ALTER TABLE web_game_activity ADD COLUMN IF NOT EXISTS bet BIGINT NOT NULL DEFAULT 0")
-                cursor.execute("ALTER TABLE web_game_activity ADD COLUMN IF NOT EXISTS win_amount BIGINT NOT NULL DEFAULT 0")
-                cursor.execute("ALTER TABLE web_game_activity ADD COLUMN IF NOT EXISTS net_result BIGINT NOT NULL DEFAULT 0")
-                cursor.execute("ALTER TABLE web_game_activity ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()")
-                cursor.execute("SELECT display_name,game_name,currency,bet,win_amount,created_at,net_result FROM web_game_activity WHERE currency='OWO' AND net_result > 0 ORDER BY created_at DESC,activity_id DESC LIMIT %s",(limit,))
-                rows=cursor.fetchall()
-        return jsonify({'entries':[{'display_name':x[0],'game':x[1],'currency':x[2],'bet':int(x[3]),'win_amount':int(x[4]),'created_at':x[5].isoformat(),'net_result':int(x[6])} for x in rows]})
-    except Exception:
-        app.logger.exception('Could not load win feed')
-        return jsonify({'error':'win_feed_unavailable'}),503
-
 @app.get("/health")
 def health():
     return jsonify({"ok": True})
@@ -3248,13 +3190,14 @@ def api_owner_visitors():
                     )
                 """)
                 cursor.execute("""
-                    SELECT user_id, (ARRAY_AGG(display_name ORDER BY last_seen DESC))[1],
-                           (ARRAY_AGG(username ORDER BY last_seen DESC))[1],
-                           (ARRAY_AGG(avatar ORDER BY last_seen DESC))[1],
-                           COUNT(*) AS visits, MIN(first_seen), MAX(last_seen)
-                    FROM web_visit_sessions
-                    GROUP BY user_id
-                    ORDER BY MAX(last_seen) DESC
+                    SELECT s.user_id,
+                           (SELECT display_name FROM web_visit_sessions v WHERE v.user_id=s.user_id ORDER BY v.last_seen DESC LIMIT 1),
+                           (SELECT username FROM web_visit_sessions v WHERE v.user_id=s.user_id ORDER BY v.last_seen DESC LIMIT 1),
+                           (SELECT avatar FROM web_visit_sessions v WHERE v.user_id=s.user_id ORDER BY v.last_seen DESC LIMIT 1),
+                           COUNT(*), MIN(s.first_seen), MAX(s.last_seen)
+                    FROM web_visit_sessions s
+                    GROUP BY s.user_id
+                    ORDER BY MAX(s.last_seen) DESC
                     LIMIT 500
                 """)
                 rows = cursor.fetchall()

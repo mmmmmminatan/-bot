@@ -1,0 +1,24 @@
+name: Turso migration checks
+
+on:
+  push:
+    branches:
+      - migration/turso-unification
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  syntax-and-sql-translation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compile Python files
+        run: python -m py_compile database.py main.py web/app.py web_only.py giveaway_feature.py race_feature.py video_feature.py owo_deposit.py minatann_features.py
+      - name: Install Turso client
+        run: python -m pip install "libsql-experimental>=0.0.55"
+      - name: Run Turso SQL translation tests
+        run: python -m unittest discover -s tests -v

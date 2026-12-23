@@ -1,0 +1,295 @@
+"""Shared Turso/libSQL connection layer for both the Discord bot and Flask web app.
+
+All application database access must go through connect(). PostgreSQL SQL emitted by
+legacy call sites is normalized here only where SQLite/libSQL has an equivalent.
+"""
+import json
+import os
+import re
+import sqlite3
+import threading
+from datetime import date, datetime
+
+import libsql_experimental as libsql
+
+TURSO_DATABASE_URL = os.environ.get("TURSO_DATABASE_URL", "").strip()
+TURSO_AUTH_TOKEN = os.environ.get("TURSO_AUTH_TOKEN", "").strip()
+LOCAL_DATABASE_PATH = os.environ.get("TURSO_LOCAL_DATABASE_PATH", "/tmp/mbot.db")
+_CONNECTION_LOCK = threading.RLock()
+_JSON_COLUMNS = {"data", "payload", "state", "conditions", "metadata", "config"}
+
+
+def _translate_sql(statement):
+    sql = str(statement).strip()
+    # Preserve transaction-scoped advisory locking with a row write.
+    advisory = re.match(
+        r"SELECT\s+pg_advisory_xact_lock\s*(?:\(\s*hashtext\(\s*(%s)\s*\)\s*\)|\(\s*(%s)\s*\))",
+        sql,
+        re.I,
+    )
+    if advisory:
+        placeholder = "?"
+        return (
+            "INSERT INTO mbot_advisory_locks(lock_key, version) "
+            "VALUES (" + placeholder + ", 1) "
+            "ON CONFLICT(lock_key) DO UPDATE SET "
+            "version = mbot_advisory_locks.version + 1"
+        )
+    # PostgreSQL catalog lookup used by optional game-state checks.
+    regclass = re.fullmatch(r"SELECT\s+to_regclass\(\s*'(?:(?:public)\.)?([A-Za-z_][A-Za-z0-9_]*)'\s*\)", sql, re.I)
+    if regclass:
+        table_name = regclass.group(1).replace("'", "''")
+        return "SELECT name FROM sqlite_master WHERE type='table' AND name='%s'" % table_name
+    if re.match(r"^(NOTIFY|LISTEN|UNLISTEN)\b", sql, re.I):
+        return "SELECT 1"
+    # PostgreSQL notification trigger/function setup is not supported by libSQL.
+    if re.match(r"^(DO\s+\$|CREATE\s+OR\s+REPLACE\s+FUNCTION\b)", sql, re.I):
+        return "SELECT 1"
+    sql = re.sub(
+        r"EXTRACT\s*\(\s*EPOCH\s+FROM\s*\(\s*NOW\(\)\s*-\s*([A-Za-z_][A-Za-z0-9_]*\s*\.\s*)?([A-Za-z_][A-Za-z0-9_]*)\s*\)\s*\)",
+        r"((julianday(CURRENT_TIMESTAMP) - julianday(\1\2)) * 86400.0)",
+        sql,
+        flags=re.I,
+    )
+    sql = re.sub(r"NOW\(\)\s*\+\s*INTERVAL\s+'(\d+)\s+hours?'", lambda m: "datetime('now','+%s hours')" % m.group(1), sql, flags=re.I)
+    sql = re.sub(r"NOW\(\)\s*-\s*INTERVAL\s+'(\d+)\s+seconds?'", lambda m: "datetime('now','-%s seconds')" % m.group(1), sql, flags=re.I)
+    sql = re.sub(r"NOW\(\)\s*\+\s*INTERVAL\s+'(\d+)\s+days?'", lambda m: "datetime('now','+%s days')" % m.group(1), sql, flags=re.I)
+    sql = re.sub(r"NOW\(\)\s*-\s*\(\s*(%s)\s*\*\s*INTERVAL\s+'1 second'\s*\)", "datetime('now', '-' || %s || ' seconds')", sql, flags=re.I)
+    sql = re.sub(r"jsonb_set\(\s*COALESCE\(payload,\s*'\{\}'(?:::\s*jsonb)?\)\s*,\s*ARRAY\[(%s)\](?:::\s*text\[\])?\s*,\s*to_jsonb\((%s)(?:::\s*bigint)?\)\s*,\s*true\s*\)", r"json_set(COALESCE(payload,'{}'), '$.' || \1, \2)", sql, flags=re.I)
+    sql = re.sub(r"jsonb_set\(payload,\s*ARRAY\[(%s)\](?:::\s*text\[\])?,\s*to_jsonb\((%s)(?:::\s*bigint)?\),\s*true\s*\)", r"json_set(payload, '$.' || \1, \2)", sql, flags=re.I)
+    # Nested JSONB score increments used by legacy game settlement code.
+    sql = re.sub(
+        r"jsonb_set\(\s*payload\s*,\s*ARRAY\[(%s)\](?:::\s*text\[\])?\s*,\s*to_jsonb\(\s*\(\s*COALESCE\(\s*\(\s*payload\s*->>\s*(%s)\s*\)\s*::\s*bigint\s*,\s*0\s*\)\s*\+\s*(%s)\s*\)\s*::\s*bigint\s*\)\s*,\s*true\s*\)",
+        r"json_set(payload, '$.' || \1, COALESCE(CAST(json_extract(payload, '$.' || \2) AS INTEGER), 0) + \3)",
+        sql,
+        flags=re.I,
+    )
+    sql = re.sub(r"payload\s*->>\s*(%s)", r"json_extract(payload, '$.' || \1)", sql, flags=re.I)
+    sql = re.sub(r"NOW\(\)\s*-\s*INTERVAL\s+'(\d+)\s+minutes?'", lambda m: "datetime('now','-%s minutes')" % m.group(1), sql, flags=re.I)
+    # PostgreSQL generate_series used by the shared blackjack seating flow.
+    # Replace the fixed 0..6 seat range with a SQLite VALUES CTE.
+    sql = re.sub(
+        r"SELECT\s+seat\s+FROM\s+generate_series\(\s*0\s*,\s*6\s*\)\s+AS\s+seat\s+WHERE\s+NOT\s+EXISTS",
+        "WITH seats(seat) AS (VALUES (0),(1),(2),(3),(4),(5),(6)) SELECT seat FROM seats WHERE NOT EXISTS",
+        sql,
+        flags=re.I,
+    )
+    sql = re.sub(r"NOW\(\)", "CURRENT_TIMESTAMP", sql, flags=re.I)
+    # SQLite has no ILIKE keyword; LIKE is case-insensitive for ASCII by default.
+    sql = re.sub(r"\s+ILIKE\s+", " LIKE ", sql, flags=re.I)
+    sql = re.sub(r"::\s*(?:jsonb|json|text|integer|bigint|boolean)", "", sql, flags=re.I)
+    sql = re.sub(r"\bBIGSERIAL\s+PRIMARY\s+KEY\b", "INTEGER PRIMARY KEY AUTOINCREMENT", sql, flags=re.I)
+    sql = re.sub(r"\bSERIAL\s+PRIMARY\s+KEY\b", "INTEGER PRIMARY KEY AUTOINCREMENT", sql, flags=re.I)
+    sql = re.sub(r"\bTIMESTAMPTZ\b", "TEXT", sql, flags=re.I)
+    sql = re.sub(r"\bJSONB\b", "TEXT", sql, flags=re.I)
+    sql = re.sub(r"\bBYTEA\b", "BLOB", sql, flags=re.I)
+    sql = re.sub(r"\bSMALLINT\b", "INTEGER", sql, flags=re.I)
+    sql = re.sub(r"\bBOOLEAN\b", "INTEGER", sql, flags=re.I)
+    sql = re.sub(r"\bTRUE\b", "1", sql, flags=re.I)
+    sql = re.sub(r"\bFALSE\b", "0", sql, flags=re.I)
+    sql = re.sub(r"\s+FOR\s+(?:NO\s+KEY\s+)?UPDATE\b", "", sql, flags=re.I)
+    sql = re.sub(r"\s+SKIP\s+LOCKED\b", "", sql, flags=re.I)
+    sql = re.sub(r"\s+FOR\s+SHARE\b", "", sql, flags=re.I)
+    sql = sql.replace("%s", "?")
+    # SQLite supports ADD COLUMN but not PostgreSQL's IF NOT EXISTS modifier.
+    alter = re.match(r"\s*ALTER\s+TABLE\s+([A-Za-z_][A-Za-z0-9_]*)\s+ADD\s+COLUMN\s+IF\s+NOT\s+EXISTS\s+([A-Za-z_][A-Za-z0-9_]*)\s+(.+?)\s*;?\s*$", sql, re.I | re.S)
+    return ("__ENSURE_COLUMN__:%s:%s:%s" % alter.groups()) if alter else sql
+
+
+def _normalize(value):
+    if isinstance(value, (date, datetime)):
+        return value.isoformat()
+    if isinstance(value, memoryview):
+        return value.tobytes()
+    if isinstance(value, bytearray):
+        return bytes(value)
+    if isinstance(value, tuple):
+        return tuple(_normalize(v) for v in value)
+    if isinstance(value, list):
+        return [_normalize(v) for v in value]
+    if isinstance(value, dict):
+        return {k: _normalize(v) for k, v in value.items()}
+    return value
+
+
+class TursoCursor:
+    def __init__(self, connection, cursor):
+        self.connection = connection
+        self.cursor = cursor
+
+    def execute(self, statement, params=None):
+        sql = _translate_sql(statement)
+        if sql.startswith("__ENSURE_COLUMN__:"):
+            _, table, column, definition = sql.split(":", 3)
+            if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", table + column):
+                raise ValueError("Invalid identifier in ALTER TABLE")
+            self.cursor.execute("PRAGMA table_info(%s)" % table)
+            exists = any(row[1] == column for row in self.cursor.fetchall())
+            if not exists:
+                # SQLite cannot add a PRIMARY KEY/AUTOINCREMENT column or a
+                # non-constant CURRENT_TIMESTAMP default to an existing table.
+                needs_rowid = bool(re.search(r"INTEGER\s+PRIMARY\s+KEY\s+AUTOINCREMENT", definition, re.I))
+                needs_timestamp = bool(re.search(r"DEFAULT\s+CURRENT_TIMESTAMP", definition, re.I))
+                add_definition = definition
+                if needs_rowid:
+                    add_definition = "INTEGER"
+                elif needs_timestamp:
+                    add_definition = re.sub(r"\s+NOT\s+NULL\s+DEFAULT\s+CURRENT_TIMESTAMP", "", definition, flags=re.I)
+                self.cursor.execute("ALTER TABLE %s ADD COLUMN %s %s" % (table, column, add_definition))
+                if needs_rowid:
+                    self.cursor.execute("UPDATE %s SET %s = rowid WHERE %s IS NULL" % (table, column, column))
+                    trigger = "%s_%s_fill" % (table, column)
+                    self.cursor.execute(
+                        "CREATE TRIGGER IF NOT EXISTS %s AFTER INSERT ON %s "
+                        "WHEN NEW.%s IS NULL BEGIN UPDATE %s SET %s=NEW.rowid WHERE rowid=NEW.rowid; END"
+                        % (trigger, table, column, table, column)
+                    )
+                elif needs_timestamp:
+                    self.cursor.execute("UPDATE %s SET %s=CURRENT_TIMESTAMP WHERE %s IS NULL" % (table, column, column))
+                    trigger = "%s_%s_default" % (table, column)
+                    self.cursor.execute(
+                        "CREATE TRIGGER IF NOT EXISTS %s AFTER INSERT ON %s "
+                        "WHEN NEW.%s IS NULL BEGIN UPDATE %s SET %s=CURRENT_TIMESTAMP WHERE rowid=NEW.rowid; END"
+                        % (trigger, table, column, table, column)
+                    )
+            return self
+        self.connection._mark_dirty(sql)
+        params = _normalize(params or ())
+        if sql == "SELECT 1":
+            params = ()
+        if "= ANY(?)" in sql and params:
+            values = params[-1] if isinstance(params[-1], (list, tuple)) else [params[-1]]
+            sql = sql.replace("= ANY(?)", "IN (" + ",".join("?" for _ in values) + ")")
+            params = tuple(params[:-1]) + tuple(values)
+        try:
+            self.cursor.execute(sql, params)
+        except ValueError as exc:
+            _raise_integrity_error(exc)
+        return self
+
+    def executemany(self, statement, seq):
+        sql = _translate_sql(statement)
+        self.connection._mark_dirty(sql)
+        try:
+            self.cursor.executemany(sql, [_normalize(row) for row in seq])
+        except ValueError as exc:
+            _raise_integrity_error(exc)
+        return self
+
+    def fetchone(self):
+        row = self.cursor.fetchone()
+        return self._decode(row) if row is not None else None
+
+    def fetchall(self):
+        return [self._decode(row) for row in self.cursor.fetchall()]
+
+    def fetchmany(self, size=None):
+        rows = self.cursor.fetchmany() if size is None else self.cursor.fetchmany(size)
+        return [self._decode(row) for row in rows]
+
+    def _decode(self, row):
+        description = self.cursor.description or ()
+        values = []
+        for col, value in zip(description, row):
+            if col[0].lower() in _JSON_COLUMNS and isinstance(value, str):
+                try:
+                    value = json.loads(value)
+                except (ValueError, TypeError):
+                    pass
+            values.append(value)
+        return tuple(values)
+
+    def __iter__(self):
+        return iter(self.fetchall())
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc, tb):
+        self.cursor.close()
+        return False
+
+    def __getattr__(self, name):
+        return getattr(self.cursor, name)
+
+
+class TursoConnection:
+    def __init__(self):
+        if not TURSO_DATABASE_URL or not TURSO_AUTH_TOKEN:
+            raise RuntimeError("TURSO_DATABASE_URL and TURSO_AUTH_TOKEN are required.")
+        self.raw = libsql.connect(LOCAL_DATABASE_PATH, sync_url=TURSO_DATABASE_URL, auth_token=TURSO_AUTH_TOKEN)
+        self.raw.execute(
+            "CREATE TABLE IF NOT EXISTS mbot_advisory_locks (lock_key TEXT PRIMARY KEY, version INTEGER NOT NULL DEFAULT 0)"
+        )
+        self.raw.commit()
+        self.raw.sync()
+        self.locked = False
+        self.dirty = False
+
+    def __enter__(self):
+        _CONNECTION_LOCK.acquire()
+        self.locked = True
+        try:
+            self.raw.sync()
+            self.raw.execute("BEGIN IMMEDIATE")
+        except Exception:
+            self.raw.close()
+            _CONNECTION_LOCK.release()
+            self.locked = False
+            raise
+        return self
+
+    def __exit__(self, exc_type, exc, tb):
+        try:
+            if exc_type is None:
+                self.commit()
+            else:
+                self.rollback()
+        finally:
+            self.raw.close()
+            if self.locked:
+                _CONNECTION_LOCK.release()
+                self.locked = False
+        return False
+
+    def _mark_dirty(self, sql):
+        if re.match(r"\s*(INSERT|UPDATE|DELETE|REPLACE|CREATE|ALTER|DROP)\b", sql, re.I):
+            self.dirty = True
+
+    def cursor(self, *args, **kwargs):
+        return TursoCursor(self, self.raw.cursor(*args, **kwargs))
+
+    def execute(self, statement, params=None):
+        cursor = self.cursor()
+        return cursor.execute(statement, params)
+
+    def commit(self):
+        self.raw.commit()
+        if self.dirty:
+            self.raw.sync()
+        self.dirty = False
+
+    def rollback(self):
+        self.raw.rollback()
+        self.dirty = False
+
+    def close(self):
+        self.raw.close()
+
+    def __getattr__(self, name):
+        return getattr(self.raw, name)
+
+
+def connect(*args, **kwargs):
+    """Return a Turso connection; obsolete connection kwargs are ignored."""
+    return TursoConnection()
+
+
+def _raise_integrity_error(exc):
+    if re.search(r"(UNIQUE|PRIMARY KEY|NOT NULL|CHECK|FOREIGN KEY) constraint failed", str(exc), re.I):
+        raise sqlite3.IntegrityError(str(exc)) from exc
+    raise exc
+
+
+def to_isoformat(value):
+    return value.isoformat() if hasattr(value, "isoformat") else str(value)

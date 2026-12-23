@@ -1260,9 +1260,15 @@ async def on_ready():
         )
         for guild_id in duplicate_guild_ids:
             guild_ref = discord.Object(id=guild_id)
-            bot.tree.clear_commands(guild=guild_ref)
-            cleared = await bot.tree.sync(guild=guild_ref)
-            print(f"[SLASH CLEANUP] guild {guild_id}: {len(cleared)} guild-only commands remain")
+            try:
+                bot.tree.clear_commands(guild=guild_ref)
+                cleared = await bot.tree.sync(guild=guild_ref)
+                print(f"[SLASH CLEANUP] guild {guild_id}: {len(cleared)} guild-only commands remain")
+            except discord.Forbidden:
+                print(f"[SLASH CLEANUP SKIPPED] guild {guild_id}: Missing Access")
+            except discord.HTTPException:
+                print(f"[SLASH CLEANUP ERROR] guild {guild_id}")
+                traceback.print_exc()
         synced = await bot.tree.sync()
         print(f"グローバルスラッシュコマンド同期: {len(synced)}個")
     except Exception:
@@ -1394,8 +1400,13 @@ async def on_message(message):
             print("[COMMAND DEDUPE ERROR] Processing command normally.")
             traceback.print_exc()
 
-    # 既存機能
-    await process_guess_message(message)
+    # 数字・言葉当てゲームの処理失敗で通常コマンドまで停止しないよう分離する。
+    try:
+        await process_guess_message(message)
+    except Exception:
+        print("[GUESS MESSAGE HANDLER ERROR]")
+        traceback.print_exc()
+
     await bot.process_commands(message)
 
 @bot.event

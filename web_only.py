@@ -1,6 +1,108 @@
 """Run the Flask web app without starting the Discord bot process."""
 
 import re
+from main import (
+    app, run_web, WEB_DIR, session, request, jsonify, web_th_csrf_ok,
+    excavation_read_score, excavation_write_score, schedule_web_coin_log,
+    record_web_game_activity,
+)
+from database import connect
+
+
+class _TursoCompatCursor:
+    """Translate the remaining legacy PostgreSQL SQL into libSQL-compatible SQL."""
+    def __init__(self, cursor):
+        self._cursor = cursor
+
+    def execute(self, statement, params=None):
+        statement = str(statement)
+        if re.match(r"\s*SELECT\s+pg_advisory_xact_lock\s*\(", statement, re.I):
+            statement = "SELECT 1"
+        else:
+            statement = re.sub(
+                r"NOW\(\)\s*-\s*INTERVAL\s+'(\d+)\s+minutes?'",
+                lambda m: "datetime('now','-%s minutes')" % m.group(1),
+                statement,
+                flags=re.I,
+            )
+            statement = re.sub(r"NOW\(\)", "CURRENT_TIMESTAMP", statement, flags=re.I)
+            statement = re.sub(r"::\s*jsonb", "", statement, flags=re.I)
+            statement = re.sub(r"\bBIGSERIAL\s+PRIMARY\s+KEY\b", "INTEGER PRIMARY KEY AUTOINCREMENT", statement, flags=re.I)
+            statement = re.sub(r"\bTIMESTAMPTZ\b", "TEXT", statement, flags=re.I)
+            statement = re.sub(r"\bJSONB\b", "TEXT", statement, flags=re.I)
+            statement = re.sub(r"\bSMALLINT\b", "INTEGER", statement, flags=re.I)
+            statement = re.sub(r"\bBOOLEAN\b", "INTEGER", statement, flags=re.I)
+            statement = re.sub(r"\s+FOR\s+(?:NO\s+KEY\s+)?UPDATE\b", "", statement, flags=re.I)
+            statement = re.sub(r"\s+FOR\s+SHARE\b", "", statement, flags=re.I)
+            statement = statement.replace("%s", "?")
+
+        alter = re.match(
+            r"\s*ALTER\s+TABLE\s+([A-Za-z_][A-Za-z0-9_]*)\s+ADD\s+COLUMN\s+IF\s+NOT\s+EXISTS\s+([A-Za-z_][A-Za-z0-9_]*)\s+(.+?)\s*;?\s*$",
+            statement,
+            re.I | re.S,
+        )
+        if alter:
+            table, column, definition = alter.groups()
+            self._cursor.execute("PRAGMA table_info(%s)" % table)
+            if any(row[1] == column for row in self._cursor.fetchall()):
+                return self
+            statement = "ALTER TABLE %s ADD COLUMN %s %s" % (table, column, definition)
+
+        self._cursor.execute(statement, params or ())
+        return self
+
+    def executemany(self, statement, seq):
+        self._cursor.executemany(str(statement).replace("%s", "?"), seq)
+        return self
+
+    def fetchone(self):
+        return self._cursor.fetchone()
+
+    def fetchall(self):
+        return self._cursor.fetchall()
+
+    def fetchmany(self, size=None):
+        return self._cursor.fetchmany(size) if size is not None else self._cursor.fetchmany()
+
+    def __iter__(self):
+        return iter(self._cursor)
+
+    def __getattr__(self, name):
+        return getattr(self._cursor, name)
+
+
+class _TursoCompatConnection:
+    def __init__(self):
+        self._connection = connect()
+
+    def __enter__(self):
+        self._connection.__enter__()
+        return self
+
+    def __exit__(self, exc_type, exc_value, traceback):
+        return self._connection.__exit__(exc_type, exc_value, traceback)
+
+    def cursor(self, *args, **kwargs):
+        return _TursoCompatCursor(self._connection.cursor(*args, **kwargs))
+
+    def commit(self):
+        return self._connection.commit()
+
+    def rollback(self):
+        return self._connection.rollback()
+
+    def close(self):
+        return self._connection.close()
+
+    def __getattr__(self, name):
+        return getattr(self._connection, name)
+
+
+def turso_compat_connect(*args, **kwargs):
+    return _TursoCompatConnection()
+
+
+from flask import send_from_directory, Response
 from flask import send_from_directory, Response
 
 

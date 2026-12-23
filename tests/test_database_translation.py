@@ -85,6 +85,20 @@ class SQLTranslationTests(unittest.TestCase):
         elapsed = conn.execute(sql.replace("started_at", "'2000-01-01 00:00:00'")).fetchone()[0]
         self.assertGreater(elapsed, 0)
 
+    def test_blackjack_seat_series_is_sqlite_compatible(self):
+        sql = database._translate_sql("""
+            SELECT seat FROM generate_series(0,6) AS seat
+            WHERE NOT EXISTS (
+                SELECT 1 FROM web_blackjack_table_presence
+                WHERE table_id=1 AND seat_index=seat
+            ) ORDER BY seat LIMIT 1
+        """)
+        self.assertNotIn("generate_series", sql)
+        conn = sqlite3.connect(":memory:")
+        conn.execute("CREATE TABLE web_blackjack_table_presence (table_id INTEGER, seat_index INTEGER)")
+        conn.execute("INSERT INTO web_blackjack_table_presence VALUES (1,0),(1,1),(1,2)")
+        self.assertEqual(conn.execute(sql).fetchone()[0], 3)
+
     def test_any_array_placeholder(self):
         sql = database._translate_sql("SELECT user_id FROM balances WHERE user_id = ANY(%s)")
         self.assertIn("= ANY(?)", sql)

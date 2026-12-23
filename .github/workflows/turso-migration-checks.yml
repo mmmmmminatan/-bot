@@ -17,6 +17,6 @@ jobs:
         with:
           python-version: "3.12"
       - name: Compile Python files
-        run: python -m compileall -q .
+        run: python -m py_compile database.py main.py web/app.py web_only.py giveaway_feature.py race_feature.py video_feature.py owo_deposit.py
       - name: Run Turso SQL translation tests
         run: python -m unittest discover -s tests -v

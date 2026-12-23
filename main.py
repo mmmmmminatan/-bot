@@ -15145,16 +15145,6 @@ register_minatann_features(bot)
 
 
 
-# ==================================================
-# 起動
-# ==================================================
-
-if __name__ == "__main__":
-    if not TOKEN:
-        raise RuntimeError("環境変数 DISCORD_TOKEN が設定されていません。")
-
-    Thread(target=run_web, daemon=True).start()
-    bot.run(TOKEN)")
                     cursor.execute(
                         "SELECT language, theme, currency FROM web_user_preferences WHERE user_id = ?",
                         (uid,),

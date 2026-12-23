@@ -654,6 +654,7 @@ def list_uploaded_game_icons():
                     "filename": filename,
                     "name": stem,
                     "url": "/game-icon/uploaded/" + filename,
+                    "updated": int(os.path.getmtime(os.path.join(icon_root, filename))),
                 })
     return jsonify({"icons": icons, "count": len(icons)})
 

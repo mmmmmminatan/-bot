@@ -30,6 +30,13 @@ def _translate_sql(statement):
     # PostgreSQL notification trigger/function setup is not supported by libSQL.
     if re.match(r"^(DO\s+\$|CREATE\s+OR\s+REPLACE\s+FUNCTION\b)", sql, re.I):
         return "SELECT 1"
+    sql = re.sub(r"NOW\(\)\s*\+\s*INTERVAL\s+'(\d+)\s+hours?'", lambda m: "datetime('now','+%s hours')" % m.group(1), sql, flags=re.I)
+    sql = re.sub(r"NOW\(\)\s*-\s*INTERVAL\s+'(\d+)\s+seconds?'", lambda m: "datetime('now','-%s seconds')" % m.group(1), sql, flags=re.I)
+    sql = re.sub(r"NOW\(\)\s*\+\s*INTERVAL\s+'(\d+)\s+days?'", lambda m: "datetime('now','+%s days')" % m.group(1), sql, flags=re.I)
+    sql = re.sub(r"NOW\(\)\s*-\s*\(\s*(%s)\s*\*\s*INTERVAL\s+'1 second'\s*\)", "datetime('now', '-' || %s || ' seconds')", sql, flags=re.I)
+    sql = re.sub(r"jsonb_set\(\s*COALESCE\(payload,\s*'\{\}'(?:::\s*jsonb)?\)\s*,\s*ARRAY\[(%s)\](?:::\s*text\[\])?\s*,\s*to_jsonb\((%s)(?:::\s*bigint)?\)\s*,\s*true\s*\)", r"json_set(COALESCE(payload,'{}'), '$.' || \1, \2)", sql, flags=re.I)
+    sql = re.sub(r"jsonb_set\(payload,\s*ARRAY\[(%s)\](?:::\s*text\[\])?,\s*to_jsonb\((%s)(?:::\s*bigint)?\),\s*true\s*\)", r"json_set(payload, '$.' || \1, \2)", sql, flags=re.I)
+    sql = re.sub(r"payload\s*->>\s*(%s)", r"json_extract(payload, '$.' || \1)", sql, flags=re.I)
     sql = re.sub(r"NOW\(\)\s*-\s*INTERVAL\s+'(\d+)\s+minutes?'", lambda m: "datetime('now','-%s minutes')" % m.group(1), sql, flags=re.I)
     sql = re.sub(r"NOW\(\)", "CURRENT_TIMESTAMP", sql, flags=re.I)
     sql = re.sub(r"::\s*(?:jsonb|json|text|integer|bigint|boolean)", "", sql, flags=re.I)

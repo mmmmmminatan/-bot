@@ -1288,9 +1288,10 @@ async def on_ready():
     try:
         import_result = await asyncio.to_thread(import_legacy_minatann_snapshot)
         if import_result:
-            logger.info("[MINATANN IMPORT] %s", import_result)
+            print(f"[MINATANN IMPORT] {import_result}")
     except Exception:
-        logger.exception("[MINATANN IMPORT] Legacy data import failed")
+        print("[MINATANN IMPORT] Legacy data import failed")
+        traceback.print_exc()
 
     if not bot.get_cog("OwoDeposit"):
         try:

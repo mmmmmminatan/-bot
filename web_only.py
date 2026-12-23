@@ -34,7 +34,7 @@ def web_sitemap_xml():
   <url><loc>https://mbot-web-production.up.railway.app/plinko</loc></url>
   <url><loc>https://mbot-web-production.up.railway.app/coinflip</loc></url>
   <url><loc>https://mbot-web-production.up.railway.app/roulette</loc></url>
-  <url><loc>https://mbot-web-production.up.railway.app/chicken-road</loc></url>
+  <url><loc>https://mbot-web-production.up.railway.app/chicken-road</loc></url>\n  <url><loc>https://mbot-web-production.up.railway.app/chicken-classic-road</loc></url>
   <url><loc>https://mbot-web-production.up.railway.app/royal-jewel-blast</loc></url>
 </urlset>"""
     return Response(xml, mimetype="application/xml")
@@ -91,15 +91,20 @@ def web_royal_jewel_blast_page():
     return response
 
 
-@app.get("/chicken")
-@app.get("/chicken.html")
 @app.get("/chicken-road")
 @app.get("/chicken-road/")
+def web_new_chicken_page():
+    response = send_from_directory(str(WEB_DIR / "new-chicken"), "index.html", max_age=0)
+    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+    response.headers["Pragma"] = "no-cache"
+    response.headers["Expires"] = "0"
+    return response
+
+
 @app.get("/chicken-classic-road")
 @app.get("/chicken-classic-road/")
-def web_chicken_page():
-    # All Chicken Road entry points serve the requested new-chicken Canvas game.
-    response = send_from_directory(str(WEB_DIR / "new-chicken"), "index.html", max_age=0)
+def web_chicken_classic_road_page():
+    response = send_from_directory(str(WEB_DIR / "chicken-classic-road"), "index.html", max_age=0)
     response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
     response.headers["Pragma"] = "no-cache"
     response.headers["Expires"] = "0"

@@ -2651,22 +2651,6 @@ def api_blackjack_table_state():
         return jsonify({"ok": False, "error": "table_state_failed"}), 503
 
 
-if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=int(os.environ.get("PORT", "10000")))
-,bet BIGINT NOT NULL DEFAULT 0,win_amount BIGINT NOT NULL DEFAULT 0,net_result BIGINT NOT NULL DEFAULT 0,created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())")
-                # Upgrade older versions of the activity table in place. CREATE TABLE IF NOT EXISTS
-                # does not add columns when the table already exists.
-                cursor.execute("ALTER TABLE web_game_activity ADD COLUMN IF NOT EXISTS activity_id BIGSERIAL")
-                cursor.execute("ALTER TABLE web_game_activity ADD COLUMN IF NOT EXISTS user_id TEXT NOT NULL DEFAULT ''")
-                cursor.execute("ALTER TABLE web_game_activity ADD COLUMN IF NOT EXISTS display_name TEXT NOT NULL DEFAULT 'Player'")
-                cursor.execute("ALTER TABLE web_game_activity ADD COLUMN IF NOT EXISTS game_name TEXT NOT NULL DEFAULT 'GAME'")
-                cursor.execute("ALTER TABLE web_game_activity ADD COLUMN IF NOT EXISTS currency TEXT NOT NULL DEFAULT '
-                rows=cursor.fetchall()
-        return jsonify({'entries':[{'display_name':x[0],'game':x[1],'currency':x[2],'bet':int(x[3]),'win_amount':int(x[4]),'created_at':x[5].isoformat(),'net_result':int(x[6])} for x in rows]})
-    except Exception:
-        app.logger.exception('Could not load win feed')
-        return jsonify({'error':'win_feed_unavailable'}),503
-
 @app.get("/health")
 def health():
     return jsonify({"ok": True})
@@ -3011,20 +2995,6 @@ def logout():
     session.clear()
     return jsonify({"ok": True})
 
-
-if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=int(os.environ.get("PORT", "10000")))
-")
-                cursor.execute("ALTER TABLE web_game_activity ADD COLUMN IF NOT EXISTS bet BIGINT NOT NULL DEFAULT 0")
-                cursor.execute("ALTER TABLE web_game_activity ADD COLUMN IF NOT EXISTS win_amount BIGINT NOT NULL DEFAULT 0")
-                cursor.execute("ALTER TABLE web_game_activity ADD COLUMN IF NOT EXISTS net_result BIGINT NOT NULL DEFAULT 0")
-                cursor.execute("ALTER TABLE web_game_activity ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()")
-                cursor.execute("SELECT display_name,game_name,currency,bet,win_amount,created_at,net_result FROM web_game_activity WHERE currency='OWO' AND net_result > 0 ORDER BY created_at DESC,activity_id DESC LIMIT %s",(limit,))
-                rows=cursor.fetchall()
-        return jsonify({'entries':[{'display_name':x[0],'game':x[1],'currency':x[2],'bet':int(x[3]),'win_amount':int(x[4]),'created_at':x[5].isoformat(),'net_result':int(x[6])} for x in rows]})
-    except Exception:
-        app.logger.exception('Could not load win feed')
-        return jsonify({'error':'win_feed_unavailable'}),503
 
 @app.get("/health")
 def health():

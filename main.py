@@ -503,6 +503,98 @@ def save_json(path, data):
         traceback.print_exc()
         raise
 
+
+def import_legacy_minatann_snapshot():
+    """Import MINATANN's Neon snapshot once; never overwrite existing Turso rows."""
+    raw = os.getenv("MINATANN_LEGACY_DATA_JSON", "").strip()
+    if not raw:
+        return {"skipped": True}
+
+    legacy = json.loads(raw)
+    if not isinstance(legacy, dict):
+        raise ValueError("MINATANN legacy snapshot must be a JSON object")
+
+    imported = {"bot_json_data": 0, "minatann_json_store": 0, "minatann_tiktok_notify_settings": 0}
+    with connect(DATABASE_URL, connect_timeout=20) as connection:
+        with connection.cursor() as cursor:
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS minatann_migration_state (
+                    migration_id TEXT PRIMARY KEY,
+                    completed_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                )
+            """)
+            marker = "neon-jolly-lake-25378964-to-turso-v1"
+            cursor.execute("SELECT migration_id FROM minatann_migration_state WHERE migration_id=%s", (marker,))
+            if cursor.fetchone():
+                return {"already_imported": True, **imported}
+
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS bot_json_data (
+                    data_key TEXT PRIMARY KEY,
+                    payload JSONB NOT NULL,
+                    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                )
+            """)
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS minatann_json_store (
+                    setting_key TEXT PRIMARY KEY,
+                    data JSONB NOT NULL,
+                    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                )
+            """)
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS minatann_tiktok_notify_settings (
+                    setting_key TEXT PRIMARY KEY,
+                    data JSONB NOT NULL,
+                    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                )
+            """)
+
+            for item in legacy.get("bot_json_data", []):
+                payload = item.get("payload", {})
+                if isinstance(payload, str):
+                    try:
+                        payload = json.loads(payload)
+                    except (TypeError, ValueError):
+                        pass
+                cursor.execute(
+                    "INSERT INTO bot_json_data (data_key, payload, updated_at) VALUES (%s, %s::jsonb, %s) ON CONFLICT (data_key) DO NOTHING",
+                    (str(item["data_key"]), json.dumps(payload, ensure_ascii=False), item["updated_at"]),
+                )
+                imported["bot_json_data"] += 1
+
+            for item in legacy.get("minatann_json_store", []):
+                payload = item.get("data", {})
+                if isinstance(payload, str):
+                    try:
+                        payload = json.loads(payload)
+                    except (TypeError, ValueError):
+                        pass
+                cursor.execute(
+                    "INSERT INTO minatann_json_store (setting_key, data, updated_at) VALUES (%s, %s::jsonb, %s) ON CONFLICT (setting_key) DO NOTHING",
+                    (str(item["setting_key"]), json.dumps(payload, ensure_ascii=False), item["updated_at"]),
+                )
+                imported["minatann_json_store"] += 1
+
+            for item in legacy.get("minatann_tiktok_notify_settings", []):
+                payload = item.get("data", {})
+                if isinstance(payload, str):
+                    try:
+                        payload = json.loads(payload)
+                    except (TypeError, ValueError):
+                        pass
+                cursor.execute(
+                    "INSERT INTO minatann_tiktok_notify_settings (setting_key, data, updated_at) VALUES (%s, %s::jsonb, %s) ON CONFLICT (setting_key) DO NOTHING",
+                    (str(item["setting_key"]), json.dumps(payload, ensure_ascii=False), item["updated_at"]),
+                )
+                imported["minatann_tiktok_notify_settings"] += 1
+
+            cursor.execute(
+                "INSERT INTO minatann_migration_state (migration_id) VALUES (%s) ON CONFLICT (migration_id) DO NOTHING",
+                (marker,),
+            )
+    return imported
+
 # ==================================================
 scores = load_json(SCORES_FILE, {})
 slot_positions = load_json(POSITIONS_FILE, {})
@@ -1193,6 +1285,13 @@ bot = commands.Bot(
 
 @bot.event
 async def on_ready():
+    try:
+        import_result = await asyncio.to_thread(import_legacy_minatann_snapshot)
+        if import_result:
+            logger.info("[MINATANN IMPORT] %s", import_result)
+    except Exception:
+        logger.exception("[MINATANN IMPORT] Legacy data import failed")
+
     if not bot.get_cog("OwoDeposit"):
         try:
             await bot.load_extension("owo_deposit")

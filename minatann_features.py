@@ -39,13 +39,13 @@ class _TursoAsyncConnection:
         self.connection = connection
 
     async def execute(self, query, *args):
-        query = re.sub(r"\\$[0-9]+", "?", query)
+        query = re.sub(r"\$[0-9]+", "?", query)
         with self.connection.cursor() as cursor:
             cursor.execute(query, args)
         return "OK"
 
     async def fetchrow(self, query, *args):
-        query = re.sub(r"\\$[0-9]+", "?", query)
+        query = re.sub(r"\$[0-9]+", "?", query)
         with self.connection.cursor() as cursor:
             cursor.execute(query, args)
             row = cursor.fetchone()

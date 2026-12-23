@@ -6415,6 +6415,18 @@ def web_inject_shared_header(response):
     return response
 
 
+@app.after_request
+def cache_public_web_assets(response):
+    # Public assets are identical for all visitors. Cache them at the browser
+    # to avoid repeating transfers on subsequent lobby visits.
+    if request.method == "GET" and response.status_code == 200:
+        path = request.path
+        if (path.startswith(("/static/", "/game-icon/", "/assets/", "/es-assets/"))
+                or path in ("/global-header.js", "/global-header.css", "/game_icons.js", "/favicon.ico")):
+            response.headers["Cache-Control"] = "public, max-age=86400"
+    return response
+
+
 @app.route("/global-header.js")
 def web_global_header_js():
     return send_from_directory(str(WEB_DIR), "global-header.js", mimetype="application/javascript")

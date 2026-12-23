@@ -14,7 +14,6 @@ def turso_compat_connect(*args, **kwargs):
 
 
 from flask import send_from_directory, Response
-from flask import send_from_directory, Response
 
 
 @app.get("/robots.txt")

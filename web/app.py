@@ -67,6 +67,29 @@ def extract_web_bundles():
             archive.extractall(project_root)
 
 extract_web_bundles()
+
+# Convert every uploaded lobby icon at startup. There is deliberately no
+# four-file or twelve-file cap; new uploads are picked up on the next deploy.
+def sync_uploaded_game_icons():
+    source_dir = os.path.join(BASE_DIR, "game-icon-uploads")
+    output_dir = os.path.join(BASE_DIR, "game-icons", "uploaded")
+    os.makedirs(output_dir, exist_ok=True)
+    supported = {".png", ".jpg", ".jpeg", ".bmp", ".tif", ".tiff"}
+    for filename in sorted(os.listdir(source_dir)) if os.path.isdir(source_dir) else []:
+        source_path = os.path.join(source_dir, filename)
+        if not os.path.isfile(source_path) or os.path.splitext(filename)[1].lower() not in supported:
+            continue
+        output_path = os.path.join(output_dir, os.path.splitext(filename)[0] + ".webp")
+        try:
+            with Image.open(source_path) as opened:
+                image = ImageOps.exif_transpose(opened)
+                if image.mode not in ("RGB", "RGBA"):
+                    image = image.convert("RGBA" if "transparency" in image.info else "RGB")
+                image.save(output_path, "WEBP", quality=88, method=6)
+        except Exception:
+            app.logger.exception("Could not convert uploaded game icon: %s", filename)
+
+
 app = Flask(__name__, static_folder=BASE_DIR, static_url_path="")
 
 # Optimize lobby/game icon responses without changing the source artwork.
@@ -615,6 +638,23 @@ def _game_icon_archive_index(archive_path):
 def _read_game_icon_archive_member(archive_path, member_name):
     with zipfile.ZipFile(archive_path) as archive:
         return archive.read(member_name)
+
+
+@app.get("/api/game-icons")
+def list_uploaded_game_icons():
+    """Return every converted user-uploaded icon; never truncate the list."""
+    icon_root = os.path.join(BASE_DIR, "game-icons", "uploaded")
+    icons = []
+    if os.path.isdir(icon_root):
+        for filename in sorted(os.listdir(icon_root)):
+            if filename.lower().endswith(".webp") and os.path.isfile(os.path.join(icon_root, filename)):
+                stem = os.path.splitext(filename)[0]
+                icons.append({
+                    "filename": filename,
+                    "name": stem,
+                    "url": "/game-icon/uploaded/" + filename,
+                })
+    return jsonify({"icons": icons, "count": len(icons)})
 
 
 @app.get("/game-icon/<path:filename>")

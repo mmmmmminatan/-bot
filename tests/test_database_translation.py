@@ -42,6 +42,14 @@ class SQLTranslationTests(unittest.TestCase):
         self.assertNotIn("SKIP LOCKED", sql)
         self.assertNotIn("FOR UPDATE", sql)
 
+    def test_epoch_extract(self):
+        sql = database._translate_sql(
+            "SELECT EXTRACT(EPOCH FROM (NOW()-started_at)) FROM web_crash_rounds"
+        )
+        self.assertIn("julianday(CURRENT_TIMESTAMP)", sql)
+        self.assertIn("julianday(started_at)", sql)
+        self.assertNotIn("EXTRACT", sql)
+
     def test_any_array_placeholder(self):
         sql = database._translate_sql("SELECT user_id FROM balances WHERE user_id = ANY(%s)")
         self.assertIn("= ANY(?)", sql)

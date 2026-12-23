@@ -4,7 +4,6 @@ flask
 gunicorn
 pillow
 aiohttp
-asyncpg
 yt-dlp
 
 libsql-experimental>=0.0.55

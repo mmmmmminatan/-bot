@@ -17,7 +17,7 @@ from urllib.request import Request, urlopen
 from io import BytesIO
 from functools import lru_cache
 import re
-from PIL import Image
+from PIL import Image, ImageOps
 
 from database import connect
 from flask import Flask, Response, jsonify, redirect, request, session, send_from_directory, send_file, stream_with_context
@@ -91,6 +91,7 @@ def sync_uploaded_game_icons():
 
 
 app = Flask(__name__, static_folder=BASE_DIR, static_url_path="")
+sync_uploaded_game_icons()
 
 # Optimize lobby/game icon responses without changing the source artwork.
 # The cached WebP bytes avoid repeating image conversion on every request.

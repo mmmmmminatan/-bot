@@ -743,21 +743,10 @@ def get_score(user_id):
         with pooled_connection() as connection:
             with connection.cursor() as cursor:
                 cursor.execute(
-                    """
-                    WITH inserted AS (
-                        INSERT INTO web_owo_balances (user_id, balance)
-                        VALUES (%s, 0)
-                        ON CONFLICT (user_id) DO NOTHING
-                        RETURNING balance
-                    )
-                    SELECT balance FROM inserted
-                    UNION ALL
-                    SELECT balance FROM web_owo_balances
-                    WHERE user_id = %s AND NOT EXISTS (SELECT 1 FROM inserted)
-                    LIMIT 1
-                    """,
-                    (user_id, user_id),
+                    "INSERT INTO web_owo_balances (user_id, balance) VALUES (%s, 0) ON CONFLICT (user_id) DO NOTHING",
+                    (user_id,),
                 )
+                cursor.execute("SELECT balance FROM web_owo_balances WHERE user_id = %s", (user_id,))
                 row = cursor.fetchone()
                 amount = int(row[0] or 0)
         scores[user_id] = amount
@@ -3366,16 +3355,12 @@ async def cash_command(ctx, member: discord.Member = None):
                         created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
                     )
                 """)
-                cursor.execute("""
-                    WITH claimed AS (
-                        INSERT INTO bot_command_dedupe (message_id)
-                        VALUES (%s)
-                        ON CONFLICT (message_id) DO NOTHING
-                        RETURNING message_id
-                    )
-                    SELECT message_id FROM claimed
-                """, (int(ctx.message.id),))
-                if not cursor.fetchone():
+                cursor.execute(
+                    "INSERT INTO bot_command_dedupe (message_id) VALUES (%s) ON CONFLICT (message_id) DO NOTHING",
+                    (int(ctx.message.id),),
+                )
+                cursor.execute("SELECT changes()")
+                if int(cursor.fetchone()[0] or 0) == 0:
                     return
                 member = member or ctx.author
                 cursor.execute(

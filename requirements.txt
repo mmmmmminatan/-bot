@@ -3,7 +3,6 @@ python-dotenv
 flask
 gunicorn
 pillow
-psycopg2-binary
+libsql-experimental>=0.0.55,<0.1
 aiohttp
-asyncpg
 yt-dlp

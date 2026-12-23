@@ -11,10 +11,10 @@ from urllib.parse import urlparse
 import discord
 from discord import app_commands
 import yt_dlp
+from database import connect, TURSO_DATABASE_URL
 
 DATA_DIR = Path(os.getenv("DATA_DIR", "."))
 CONFIG_FILE = DATA_DIR / "video_role_config.json"
-DATABASE_URL = os.getenv("DATABASE_URL")
 video_role_config = {}
 
 # 一般向けの公開動画を扱う対応サイト
@@ -36,20 +36,19 @@ def load_config():
         print("[VIDEO CONFIG LOAD ERROR]")
         traceback.print_exc()
 
-    if DATABASE_URL:
+    if TURSO_DATABASE_URL:
         try:
-            import psycopg2
-            with psycopg2.connect(DATABASE_URL, connect_timeout=10) as conn:
+            with connect() as conn:
                 with conn.cursor() as cur:
                     cur.execute("""
                         CREATE TABLE IF NOT EXISTS bot_json_data (
                             data_key TEXT PRIMARY KEY,
-                            payload JSONB NOT NULL,
-                            updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                            payload TEXT NOT NULL,
+                            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
                         )
                     """)
                     cur.execute(
-                        "SELECT payload FROM bot_json_data WHERE data_key = %s",
+                        "SELECT payload FROM bot_json_data WHERE data_key = ?",
                         (str(CONFIG_FILE),),
                     )
                     row = cur.fetchone()
@@ -58,7 +57,7 @@ def load_config():
                         return
                     cur.execute("""
                         INSERT INTO bot_json_data (data_key, payload)
-                        VALUES (%s, %s::jsonb)
+                        VALUES (?, ?)
                         ON CONFLICT (data_key) DO NOTHING
                     """, (str(CONFIG_FILE), json.dumps(value, ensure_ascii=False)))
         except Exception:
@@ -78,23 +77,22 @@ def save_config():
         print("[VIDEO CONFIG JSON SAVE ERROR]")
         traceback.print_exc()
 
-    if DATABASE_URL:
+    if TURSO_DATABASE_URL:
         try:
-            import psycopg2
-            with psycopg2.connect(DATABASE_URL, connect_timeout=10) as conn:
+            with connect() as conn:
                 with conn.cursor() as cur:
                     cur.execute("""
                         CREATE TABLE IF NOT EXISTS bot_json_data (
                             data_key TEXT PRIMARY KEY,
-                            payload JSONB NOT NULL,
-                            updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                            payload TEXT NOT NULL,
+                            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
                         )
                     """)
                     cur.execute("""
                         INSERT INTO bot_json_data (data_key, payload, updated_at)
-                        VALUES (%s, %s::jsonb, NOW())
+                        VALUES (?, ?, CURRENT_TIMESTAMP)
                         ON CONFLICT (data_key)
-                        DO UPDATE SET payload = EXCLUDED.payload, updated_at = NOW()
+                        DO UPDATE SET payload = EXCLUDED.payload, updated_at = CURRENT_TIMESTAMP
                     """, (str(CONFIG_FILE), json.dumps(video_role_config, ensure_ascii=False)))
         except Exception:
             print("[VIDEO CONFIG DATABASE SAVE ERROR]")

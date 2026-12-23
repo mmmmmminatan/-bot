@@ -18,7 +18,7 @@ import discord
 from discord import app_commands
 from discord.ext import commands, tasks
 import aiohttp
-import asyncpg
+from database import connect, TURSO_DATABASE_URL
 from flask import Flask
 
 logging.basicConfig(
@@ -51,7 +51,7 @@ def register_minatann_features(bot):
     
     
     def load_config():
-        # 設定の正本はNeon。起動前は空で初期化し、Neon復元後に置き換える。
+        # 設定の正本はTurso。起動前は空で初期化し、Turso復元後に置き換える。
         return {}
     
     
@@ -169,7 +169,7 @@ def register_minatann_features(bot):
     
     
     # ==================================================
-    # Ticket Panel（Neon保存）
+    # Ticket Panel（Turso保存）
     # ==================================================
     TICKET_PANEL_FILE = Path("ticket_panels.json")
     ticket_panel_settings = {}
@@ -355,7 +355,7 @@ def register_minatann_features(bot):
                     ticket_panel_settings.pop(key, None)
                 else:
                     ticket_panel_settings[key] = old
-                await interaction.response.send_message("❌ チケット設定をNeonに保存できなかったよ。", ephemeral=True)
+                await interaction.response.send_message("❌ チケット設定をTursoに保存できなかったよ。", ephemeral=True)
                 return
             view = TicketPanelView()
             view.children[0].label = self.button_text
@@ -427,7 +427,7 @@ def register_minatann_features(bot):
     
     
     # ==================================================
-    # Role Panel（最大15ロール・Neon保存）
+    # Role Panel（最大15ロール・Turso保存）
     # ==================================================
     ROLE_PANEL_FILE = Path("role_panels.json")
     role_panel_settings = {}
@@ -586,7 +586,7 @@ def register_minatann_features(bot):
             except discord.HTTPException:
                 pass
             role_panel_settings.pop(str(guild.id), None)
-            await interaction.followup.send("❌ Role Panelの設定をNeonに登録できなかったよ。", ephemeral=True)
+            await interaction.followup.send("❌ Role Panelの設定をTursoに登録できなかったよ。", ephemeral=True)
             return
     
         await interaction.followup.send(
@@ -1017,7 +1017,7 @@ def register_minatann_features(bot):
             "voice_join_leave": bool(voice_join_leave),
         }
         if not save_json(SERVER_LOGS_FILE, server_logs_settings):
-            await interaction.response.send_message("❌ Neonへの保存登録に失敗したよ。", ephemeral=True)
+            await interaction.response.send_message("❌ Tursoへの保存登録に失敗したよ。", ephemeral=True)
             return
         await interaction.response.send_message(
             "✅ **Server Logsを設定したよ！**\n"
@@ -1093,7 +1093,7 @@ def register_minatann_features(bot):
             }
             config[key]["enabled"] = True
             if not save_guild_config(guild_id):
-                await interaction.response.send_message("❌ Neonへの保存登録に失敗したよ。", ephemeral=True)
+                await interaction.response.send_message("❌ Tursoへの保存登録に失敗したよ。", ephemeral=True)
                 return
             await interaction.response.send_message(
                 f"✅ Welcome Logの送信先を {channel.mention} に設定したよ！",
@@ -1109,7 +1109,7 @@ def register_minatann_features(bot):
     
         config[key]["enabled"] = action.value == "start"
         if not save_guild_config(guild_id):
-            await interaction.response.send_message("❌ Neonへの保存登録に失敗したよ。", ephemeral=True)
+            await interaction.response.send_message("❌ Tursoへの保存登録に失敗したよ。", ephemeral=True)
             return
     
         if action.value == "stop":
@@ -1125,7 +1125,7 @@ def register_minatann_features(bot):
     # ==================================================
     
     def load_guess_data():
-        # 設定の正本はNeon。起動前は空で初期化し、Neon復元後に置き換える。
+        # 設定の正本はTurso。起動前は空で初期化し、Turso復元後に置き換える。
         return {}
     
     
@@ -1197,7 +1197,7 @@ def register_minatann_features(bot):
         }
         if not save_guess_data():
             guess_data.pop(key, None)
-            await interaction.response.send_message("❌ Neonへの保存登録に失敗したよ。", ephemeral=True)
+            await interaction.response.send_message("❌ Tursoへの保存登録に失敗したよ。", ephemeral=True)
             return
     
         mode_label = "数字当て" if mode.value == "number" else "言葉当て"
@@ -1275,7 +1275,7 @@ def register_minatann_features(bot):
     
     
     # ==================================================
-    # サーバー別レベルシステム（Neon保存）
+    # サーバー別レベルシステム（Turso保存）
     # ==================================================
     LEVEL_SETTINGS_FILE = "level_settings.json"
     LEVEL_DATA_FILE = "level_data.json"
@@ -1283,7 +1283,7 @@ def register_minatann_features(bot):
     level_data = {}
     level_locks = {}
     
-    # 一時ニックネーム（Neon保存）
+    # 一時ニックネーム（Turso保存）
     TEMP_NICKNAMES_FILE = "temporary_nicknames.json"
     temporary_nicknames = {}
     
@@ -1396,7 +1396,7 @@ def register_minatann_features(bot):
             record["level"] = new_level
     
             if not save_json(LEVEL_DATA_FILE, level_data):
-                logger.error("レベルデータをNeon保存キューへ登録できませんでした")
+                logger.error("レベルデータをTurso保存キューへ登録できませんでした")
                 return
     
             if new_level > old_level:
@@ -1529,7 +1529,7 @@ def register_minatann_features(bot):
             "milestones": milestones,
         }
         if not save_json(LEVEL_SETTINGS_FILE, level_settings):
-            await interaction.response.send_message("❌ レベル設定をNeonに保存できなかったよ。", ephemeral=True)
+            await interaction.response.send_message("❌ レベル設定をTursoに保存できなかったよ。", ephemeral=True)
             return
     
         lines = [f"**レベル上限：** Lv.{max_level}"]
@@ -1674,7 +1674,7 @@ def register_minatann_features(bot):
                 await member.edit(nick=original_nick, reason="Temporary nickname could not be saved")
             except discord.HTTPException:
                 logger.exception("一時ニックネーム保存失敗後の復元にも失敗")
-            await ctx.reply("Neonへの保存に失敗したため、変更を取り消したよ。", mention_author=False)
+            await ctx.reply("Tursoへの保存に失敗したため、変更を取り消したよ。", mention_author=False)
             return
     
         await ctx.reply(
@@ -1790,7 +1790,7 @@ def register_minatann_features(bot):
     
     
     # ==================================================
-    # マルウェア・迷惑投稿の自動検知（設定はNeonへ保存）
+    # マルウェア・迷惑投稿の自動検知（設定はTursoへ保存）
     # ==================================================
     def normalize_antimalware_text(value: str) -> str:
         value = str(value or "").casefold()
@@ -2111,7 +2111,7 @@ def register_minatann_features(bot):
     
     
     # ==================================================
-    # Neon保存（JSONファイルへの書き込みは行わない）
+    # Turso保存（JSONファイルへの書き込みは行わない）
     # ==================================================
     def load_json(path, default):
         """旧JSONファイルは使用しない。互換初期化用に既定値を返す。"""
@@ -2147,20 +2147,22 @@ def register_minatann_features(bot):
     
     
     async def _write_json_store_value(key: str, payload: str):
-        if _tiktok_db_pool is None:
-            raise RuntimeError("Neon接続プールが初期化されていません")
+        if not TURSO_DATABASE_URL:
+            raise RuntimeError("TURSO_DATABASE_URL is not configured")
         async with _json_store_lock:
-            async with _tiktok_db_pool.acquire() as connection:
-                await connection.execute(
-                    """
-                    INSERT INTO minatann_json_store (setting_key, data, updated_at)
-                    VALUES ($1, $2::jsonb, NOW())
-                    ON CONFLICT (setting_key)
-                    DO UPDATE SET data = EXCLUDED.data, updated_at = NOW()
-                    """,
-                    key,
-                    payload,
-                )
+            def write():
+                with connect() as connection:
+                    connection.execute(
+                        """
+                        INSERT INTO minatann_json_store (setting_key, data, updated_at)
+                        VALUES (?, ?, CURRENT_TIMESTAMP)
+                        ON CONFLICT (setting_key)
+                        DO UPDATE SET data = EXCLUDED.data, updated_at = CURRENT_TIMESTAMP
+                        """,
+                        (key, payload),
+                    )
+
+            await asyncio.to_thread(write)
     
     
     async def _flush_json_store_key(key: str):
@@ -2169,18 +2171,18 @@ def register_minatann_features(bot):
             try:
                 await _write_json_store_value(key, payload)
             except Exception:
-                logger.exception("Neon設定保存失敗: %s", key)
+                logger.exception("Turso設定保存失敗: %s", key)
                 # 次回の保存で再試行できるようにする
                 _json_store_pending.setdefault(key, payload)
                 return
     
     
     def save_json(path, value):
-        """互換用の同期関数。データはメモリからNeonへ非同期保存する。"""
+        """互換用の同期関数。データはメモリからTursoへ非同期保存する。"""
         filename = Path(path).name
         key = JSON_STORE_FILE_KEYS.get(filename)
         if key is None:
-            logger.error("Neon保存先が未登録: %s", filename)
+            logger.error("Turso保存先が未登録: %s", filename)
             return False
         try:
             if filename == "au_whitelist.json":
@@ -2191,7 +2193,7 @@ def register_minatann_features(bot):
                 asyncio.get_running_loop().create_task(_flush_json_store_key(key))
             return True
         except Exception:
-            logger.exception("Neon保存タスクの登録に失敗: %s", filename)
+            logger.exception("Turso保存タスクの登録に失敗: %s", filename)
             return False
     
     
@@ -3987,7 +3989,7 @@ def register_minatann_features(bot):
     
     
     # ==================================================
-    # 実績記入フォーム（Neon保存）
+    # 実績記入フォーム（Turso保存）
     # ==================================================
     achievement_settings = {}
     poll_data = {}
@@ -4140,7 +4142,7 @@ def register_minatann_features(bot):
                 achievement_settings.pop(guild_key, None)
             else:
                 achievement_settings[guild_key] = previous
-            await interaction.response.send_message("Neonへの設定保存に失敗したよ。", ephemeral=True)
+            await interaction.response.send_message("Tursoへの設定保存に失敗したよ。", ephemeral=True)
             return
     
         embed = discord.Embed(
@@ -4289,7 +4291,7 @@ def register_minatann_features(bot):
             "questions": [{"q": q, "a": a} for q, a in zip(q_list, a_list)],
         }
         if not save_json("verify_settings.json", verify_settings):
-            await interaction.response.send_message("Neonへの設定保存に失敗したよ。", ephemeral=True)
+            await interaction.response.send_message("Tursoへの設定保存に失敗したよ。", ephemeral=True)
             return
     
         embed = discord.Embed(
@@ -4317,23 +4319,22 @@ def register_minatann_features(bot):
     # ==================================================
     TIKTOK_POLL_SECONDS = 120
     
-    # TikTok通知設定の正本はMINATANN専用Neon PostgreSQL
-    TIKTOK_DATABASE_URL = os.getenv("DATABASE_URL")
+    # TikTok通知設定の正本はMINATANN専用Turso Turso
+    TURSO_DATABASE_URL = os.getenv("TURSO_DATABASE_URL")
     TIKTOK_DB_KEY = "main"
-    _tiktok_db_pool = None
     _tiktok_db_lock = asyncio.Lock()
     tiktok_notify_data = {}
     
     
     
     async def restore_all_json_settings():
-        """すべてのアプリ設定をNeonから復元する。"""
+        """すべてのアプリ設定をTursoから復元する。"""
         nonlocal config, guess_data, au_settings, au_timeout_records
         nonlocal au_debt_records, au_whitelist, anti_mention_settings
         nonlocal exchange_requests, count_channel_data, antimalware_settings, server_logs_settings, role_panel_settings, ticket_panel_settings, level_settings, level_data, temporary_nicknames, verify_settings, achievement_settings, poll_data, spam_settings, _json_store_ready
     
-        if _tiktok_db_pool is None:
-            logger.error("各種設定をNeonから復元できない: DB接続プールなし")
+        if not TURSO_DATABASE_URL:
+            logger.error("各種設定をTursoから復元できない: TURSO_DATABASE_URLが未設定")
             return False
     
         settings = {
@@ -4360,50 +4361,52 @@ def register_minatann_features(bot):
         }
     
         try:
-            async with _tiktok_db_pool.acquire() as connection:
-                await connection.execute("""
-                    CREATE TABLE IF NOT EXISTS minatann_json_store (
-                        setting_key TEXT PRIMARY KEY,
-                        data JSONB NOT NULL,
-                        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-                    )
-                """)
-    
+            def restore():
                 restored = {}
                 migrated = []
-                for key, current_value in settings.items():
-                    row = await connection.fetchrow(
-                        "SELECT data FROM minatann_json_store WHERE setting_key = $1",
-                        key,
-                    )
-                    if row is None:
-                        # モジュール起動時に旧JSONから読み込んだ値を初回だけNeonへ移行する
-                        legacy_value = current_value
-                        if key == "welcome_config" and not isinstance(legacy_value, dict):
-                            legacy_value = {}
-                        if key in ("guess_data", "au_settings", "au_timeout_records",
-                                   "au_debt_records", "anti_mention_settings",
-                                   "exchange_requests", "count_channels", "level_settings", "level_data", "temporary_nicknames", "verify_settings", "achievement_settings", "polls", "spam_settings") and not isinstance(legacy_value, dict):
-                            legacy_value = {}
-                        if key == "au_whitelist" and not isinstance(legacy_value, list):
-                            legacy_value = list(current_value)
-                        payload = json.dumps(legacy_value, ensure_ascii=False)
-                        await connection.execute(
-                            """
-                            INSERT INTO minatann_json_store (setting_key, data, updated_at)
-                            VALUES ($1, $2::jsonb, NOW())
-                            ON CONFLICT (setting_key) DO NOTHING
-                            """,
-                            key,
-                            payload,
+                with connect() as connection:
+                    cursor = connection.cursor()
+                    cursor.execute("""
+                        CREATE TABLE IF NOT EXISTS minatann_json_store (
+                            setting_key TEXT PRIMARY KEY,
+                            data TEXT NOT NULL,
+                            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
                         )
-                        value = legacy_value
-                        migrated.append(key)
-                    else:
-                        value = row["data"]
-                        if isinstance(value, str):
-                            value = json.loads(value)
-                    restored[key] = value
+                    """)
+                    for key, current_value in settings.items():
+                        row = cursor.execute(
+                            "SELECT data FROM minatann_json_store WHERE setting_key = ?",
+                            (key,),
+                        ).fetchone()
+                        if row is None:
+                            legacy_value = current_value
+                            if key == "welcome_config" and not isinstance(legacy_value, dict):
+                                legacy_value = {}
+                            if key in ("guess_data", "au_settings", "au_timeout_records",
+                                       "au_debt_records", "anti_mention_settings",
+                                       "exchange_requests", "count_channels", "level_settings", "level_data", "temporary_nicknames", "verify_settings", "achievement_settings", "polls", "spam_settings") and not isinstance(legacy_value, dict):
+                                legacy_value = {}
+                            if key == "au_whitelist" and not isinstance(legacy_value, list):
+                                legacy_value = list(current_value)
+                            payload = json.dumps(legacy_value, ensure_ascii=False)
+                            cursor.execute(
+                                """
+                                INSERT INTO minatann_json_store (setting_key, data, updated_at)
+                                VALUES (?, ?, CURRENT_TIMESTAMP)
+                                ON CONFLICT (setting_key) DO NOTHING
+                                """,
+                                (key, payload),
+                            )
+                            value = legacy_value
+                            migrated.append(key)
+                        else:
+                            value = row[0]
+                            if isinstance(value, str):
+                                value = json.loads(value)
+                        restored[key] = value
+                return restored, migrated
+
+            restored, migrated = await asyncio.to_thread(restore)
     
             config = restored["welcome_config"]
             guess_data = restored["guess_data"]
@@ -4427,7 +4430,7 @@ def register_minatann_features(bot):
             spam_settings = restored["spam_settings"]
     
             _json_store_ready = True
-            # Neon復元後に発生していた保存要求があればNeonへ反映
+            # Turso復元後に発生していた保存要求があればTursoへ反映
             for pending_key in list(_json_store_pending):
                 asyncio.get_running_loop().create_task(_flush_json_store_key(pending_key))
     
@@ -4447,103 +4450,96 @@ def register_minatann_features(bot):
                     logger.exception("旧JSONファイル削除失敗: %s", filename)
     
             logger.info(
-                "各種設定をNeonから復元完了: %s種類（初回移行: %s種類）",
+                "各種設定をTursoから復元完了: %s種類（初回移行: %s種類）",
                 len(restored),
                 len(migrated),
             )
             return True
         except Exception:
             _json_store_ready = False
-            logger.exception("各種設定のNeon復元に失敗")
+            logger.exception("各種設定のTurso復元に失敗")
             return False
     
     
     async def restore_tiktok_notify_data():
-        """NeonからTikTok通知設定を読み込む。初回のみ旧JSONを移行する。"""
-        nonlocal tiktok_notify_data, _tiktok_db_pool
+        """TursoからTikTok通知設定を読み込む。初回のみ旧JSONを移行する。"""
+        nonlocal tiktok_notify_data
     
-        if not TIKTOK_DATABASE_URL:
-            logger.error("TikTok設定をNeonから読み込めない: DATABASE_URLが未設定")
+        if not TURSO_DATABASE_URL:
+            logger.error("TikTok設定をTursoから読み込めない: TURSO_DATABASE_URLが未設定")
             return False
     
         try:
-            if _tiktok_db_pool is None:
-                _tiktok_db_pool = await asyncpg.create_pool(
-                    dsn=TIKTOK_DATABASE_URL,
-                    min_size=1,
-                    max_size=3,
-                    command_timeout=30,
-                )
-    
             async with _tiktok_db_lock:
-                async with _tiktok_db_pool.acquire() as connection:
-                    await connection.execute("""
-                        CREATE TABLE IF NOT EXISTS minatann_tiktok_notify_settings (
-                            setting_key TEXT PRIMARY KEY,
-                            data JSONB NOT NULL,
-                            updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-                        )
-                    """)
-    
-                    row = await connection.fetchrow(
-                        "SELECT data FROM minatann_tiktok_notify_settings WHERE setting_key = $1",
-                        TIKTOK_DB_KEY,
-                    )
-    
-                    if row is None:
-                        # Neonにまだ設定行がない場合は空で初期化する。
-                        tiktok_notify_data = {}
-                        await connection.execute(
-                            """
-                            INSERT INTO minatann_tiktok_notify_settings
-                                (setting_key, data, updated_at)
-                            VALUES ($1, $2::jsonb, NOW())
-                            ON CONFLICT (setting_key) DO NOTHING
-                            """,
-                            TIKTOK_DB_KEY,
-                            json.dumps(tiktok_notify_data, ensure_ascii=False),
-                        )
-                        logger.info("TikTok通知設定をNeonに新規初期化")
-                    else:
-                        stored = row["data"]
-                        if isinstance(stored, str):
-                            stored = json.loads(stored)
-                        tiktok_notify_data = stored if isinstance(stored, dict) else {}
+                def restore():
+                    with connect() as connection:
+                        cursor = connection.cursor()
+                        cursor.execute("""
+                            CREATE TABLE IF NOT EXISTS minatann_tiktok_notify_settings (
+                                setting_key TEXT PRIMARY KEY,
+                                data TEXT NOT NULL,
+                                updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+                            )
+                        """)
+                        row = cursor.execute(
+                            "SELECT data FROM minatann_tiktok_notify_settings WHERE setting_key = ?",
+                            (TIKTOK_DB_KEY,),
+                        ).fetchone()
+                        if row is None:
+                            stored = {}
+                            cursor.execute(
+                                """
+                                INSERT INTO minatann_tiktok_notify_settings
+                                    (setting_key, data, updated_at)
+                                VALUES (?, ?, CURRENT_TIMESTAMP)
+                                ON CONFLICT (setting_key) DO NOTHING
+                                """,
+                                (TIKTOK_DB_KEY, json.dumps(stored, ensure_ascii=False)),
+                            )
+                        else:
+                            stored = row[0]
+                            if isinstance(stored, str):
+                                stored = json.loads(stored)
+                    return stored if isinstance(stored, dict) else {}
+
+                tiktok_notify_data = await asyncio.to_thread(restore)
     
             logger.info(
-                "TikTok通知設定をNeonから復元完了: %sサーバー",
+                "TikTok通知設定をTursoから復元完了: %sサーバー",
                 len(tiktok_notify_data),
             )
             return True
         except Exception:
-            logger.exception("TikTok設定のNeon復元に失敗")
+            logger.exception("TikTok設定のTurso復元に失敗")
             return False
     
     
     async def save_tiktok_notify_data():
-        """TikTok通知設定をNeonへ保存する。ローカルJSON/GitHubは使用しない。"""
-        if _tiktok_db_pool is None:
-            logger.error("TikTok設定をNeonへ保存できない: DB接続が未初期化")
+        """TikTok通知設定をTursoへ保存する。ローカルJSON/GitHubは使用しない。"""
+        if not TURSO_DATABASE_URL:
+            logger.error("TikTok設定をTursoへ保存できない: TURSO_DATABASE_URLが未設定")
             return False
     
         try:
             payload = json.dumps(tiktok_notify_data, ensure_ascii=False)
             async with _tiktok_db_lock:
-                async with _tiktok_db_pool.acquire() as connection:
-                    await connection.execute(
-                        """
-                        INSERT INTO minatann_tiktok_notify_settings
-                            (setting_key, data, updated_at)
-                        VALUES ($1, $2::jsonb, NOW())
-                        ON CONFLICT (setting_key)
-                        DO UPDATE SET data = EXCLUDED.data, updated_at = NOW()
-                        """,
-                        TIKTOK_DB_KEY,
-                        payload,
-                    )
+                def save():
+                    with connect() as connection:
+                        connection.execute(
+                            """
+                            INSERT INTO minatann_tiktok_notify_settings
+                                (setting_key, data, updated_at)
+                            VALUES (?, ?, CURRENT_TIMESTAMP)
+                            ON CONFLICT (setting_key)
+                            DO UPDATE SET data = EXCLUDED.data, updated_at = CURRENT_TIMESTAMP
+                            """,
+                            (TIKTOK_DB_KEY, payload),
+                        )
+
+                await asyncio.to_thread(save)
             return True
         except Exception:
-            logger.exception("TikTok設定のNeon保存に失敗")
+            logger.exception("TikTok設定のTurso保存に失敗")
             return False
     
     
@@ -4957,7 +4953,7 @@ def register_minatann_features(bot):
             if not await save_tiktok_notify_data():
                 users[normalized] = old_settings
                 await interaction.response.send_message(
-                    "❌ 削除内容をNeonに保存できなかったため、登録を元に戻したよ。",
+                    "❌ 削除内容をTursoに保存できなかったため、登録を元に戻したよ。",
                     ephemeral=True,
                 )
                 return
@@ -5004,7 +5000,7 @@ def register_minatann_features(bot):
                 users.pop(normalized, None)
             else:
                 users[normalized] = old_settings
-            await interaction.response.send_message("❌ TikTok通知設定をNeonに保存できなかったよ。", ephemeral=True)
+            await interaction.response.send_message("❌ TikTok通知設定をTursoに保存できなかったよ。", ephemeral=True)
             return
     
         await interaction.response.send_message(
@@ -5023,7 +5019,7 @@ def register_minatann_features(bot):
     
     @bot.listen("on_ready")
     async def start_tiktok_notification_loop():
-        # 全設定をNeonから復元してから各機能を有効化する
+        # 全設定をTursoから復元してから各機能を有効化する
         tiktok_restored = await restore_tiktok_notify_data()
         settings_restored = await restore_all_json_settings() if tiktok_restored else False
     
@@ -5036,7 +5032,7 @@ def register_minatann_features(bot):
                 await restore_role_panel_views()
                 bot._role_panel_views_registered = True
             await restore_active_poll_views()
-            # TikTok旧JSONも、Neon復元成功後にだけ削除する
+            # TikTok旧JSONも、Turso復元成功後にだけ削除する
             for legacy_path in ("tiktok_notify.json", "data/tiktok_notify.json"):
                 try:
                     Path(legacy_path).unlink(missing_ok=True)
@@ -5045,7 +5041,7 @@ def register_minatann_features(bot):
             if not tiktok_notification_loop.is_running():
                 tiktok_notification_loop.start()
         else:
-            logger.error("Neonへの全設定移行・復元が完了していないためTikTok通知ループを開始しません")
+            logger.error("Tursoへの全設定移行・復元が完了していないためTikTok通知ループを開始しません")
     
     
     
@@ -5254,7 +5250,7 @@ def register_minatann_features(bot):
     
     
     # ==================================================
-    # 投票（最大15項目・Neon保存・永続ボタン）
+    # 投票（最大15項目・Turso保存・永続ボタン）
     # ==================================================
     POLL_FILE = Path("polls.json")
     _poll_locks = {}
@@ -5981,7 +5977,7 @@ def register_minatann_features(bot):
     
     
     # ==================================================
-    # SPAM / Opt-in Announcement System（Neon保存）
+    # SPAM / Opt-in Announcement System（Turso保存）
     # ==================================================
     SPAM_FILE = "spam_settings.json"
     spam_settings = load_json(SPAM_FILE, {})
@@ -6055,7 +6051,7 @@ def register_minatann_features(bot):
                 return
             get_spam_settings(self.guild_id)["message"] = self.message.value.strip()
             if not save_spam_settings():
-                await interaction.response.send_message("Neonへの保存に失敗したよ。", ephemeral=True)
+                await interaction.response.send_message("Tursoへの保存に失敗したよ。", ephemeral=True)
                 return
             await interaction.response.send_message("通知メッセージを保存したよ。", ephemeral=True)
     
@@ -6095,7 +6091,7 @@ def register_minatann_features(bot):
             data["interval_seconds"] = seconds
             data["next_send_at"] = datetime.now(timezone.utc).timestamp() + seconds
             if not save_spam_settings():
-                await interaction.response.send_message("Neonへの保存に失敗したよ。", ephemeral=True)
+                await interaction.response.send_message("Tursoへの保存に失敗したよ。", ephemeral=True)
                 return
             await interaction.response.send_message(
                 f"自動送信間隔を **{seconds}秒** に設定したよ。",
@@ -6143,7 +6139,7 @@ def register_minatann_features(bot):
                 return
             get_spam_settings(self.guild.id)["channel_id"] = channel.id
             if not save_spam_settings():
-                await interaction.response.send_message("Neonへの保存に失敗したよ。", ephemeral=True)
+                await interaction.response.send_message("Tursoへの保存に失敗したよ。", ephemeral=True)
                 return
             await self.refresh(interaction)
     
@@ -6152,7 +6148,7 @@ def register_minatann_features(bot):
                 role.id for role in self.role_select.values if not role.is_default()
             ]
             if not save_spam_settings():
-                await interaction.response.send_message("Neonへの保存に失敗したよ。", ephemeral=True)
+                await interaction.response.send_message("Tursoへの保存に失敗したよ。", ephemeral=True)
                 return
             await self.refresh(interaction)
     
@@ -6161,7 +6157,7 @@ def register_minatann_features(bot):
             data = get_spam_settings(self.guild.id)
             data["enabled"] = not data.get("enabled", False)
             if not save_spam_settings():
-                await interaction.response.send_message("Neonへの保存に失敗したよ。", ephemeral=True)
+                await interaction.response.send_message("Tursoへの保存に失敗したよ。", ephemeral=True)
                 return
             await self.refresh(interaction)
     
@@ -6170,7 +6166,7 @@ def register_minatann_features(bot):
             data = get_spam_settings(self.guild.id)
             data["role_logic"] = "and" if data.get("role_logic", "or") == "or" else "or"
             if not save_spam_settings():
-                await interaction.response.send_message("Neonへの保存に失敗したよ。", ephemeral=True)
+                await interaction.response.send_message("Tursoへの保存に失敗したよ。", ephemeral=True)
                 return
             await self.refresh(interaction)
     
@@ -6185,7 +6181,7 @@ def register_minatann_features(bot):
                 "role_logic": "or", "message": "お知らせがあります！", "subscribers": [],
             }
             if not save_spam_settings():
-                await interaction.response.send_message("Neonへの保存に失敗したよ。", ephemeral=True)
+                await interaction.response.send_message("Tursoへの保存に失敗したよ。", ephemeral=True)
                 return
             await self.refresh(interaction)
     
@@ -6399,7 +6395,7 @@ def register_minatann_features(bot):
             data = get_spam_settings(self.guild.id)
             data["channel_id"] = channel.id
             if not save_spam_settings():
-                await interaction.response.send_message("Neonへの保存に失敗したよ。", ephemeral=True)
+                await interaction.response.send_message("Tursoへの保存に失敗したよ。", ephemeral=True)
                 return
     
             logger.info("SPAM channel selected: guild=%s channel=%s", self.guild.id, channel.id)
@@ -6412,7 +6408,7 @@ def register_minatann_features(bot):
                 role.id for role in self.role_select.values if not role.is_default()
             ]
             if not save_spam_settings():
-                await interaction.response.send_message("Neonへの保存に失敗したよ。", ephemeral=True)
+                await interaction.response.send_message("Tursoへの保存に失敗したよ。", ephemeral=True)
                 return
             await self.refresh(interaction)
     
@@ -6478,7 +6474,7 @@ def register_minatann_features(bot):
                 else:
                     data["enabled"] = False
                 if not save_spam_settings():
-                    await interaction.response.send_message("Neonへの保存に失敗したよ。", ephemeral=True)
+                    await interaction.response.send_message("Tursoへの保存に失敗したよ。", ephemeral=True)
                     return
                 await self.refresh(interaction)
                 return
@@ -6486,7 +6482,7 @@ def register_minatann_features(bot):
             if action == "toggle_logic":
                 data["role_logic"] = "and" if data.get("role_logic", "or") == "or" else "or"
                 if not save_spam_settings():
-                    await interaction.response.send_message("Neonへの保存に失敗したよ。", ephemeral=True)
+                    await interaction.response.send_message("Tursoへの保存に失敗したよ。", ephemeral=True)
                     return
                 await self.refresh(interaction)
                 return
@@ -6506,7 +6502,7 @@ def register_minatann_features(bot):
                     "interval_seconds": 3600, "next_send_at": 0,
                 }
                 if not save_spam_settings():
-                    await interaction.response.send_message("Neonへの保存に失敗したよ。", ephemeral=True)
+                    await interaction.response.send_message("Tursoへの保存に失敗したよ。", ephemeral=True)
                     return
                 await self.refresh(interaction)
                 return
@@ -6634,7 +6630,7 @@ def register_minatann_features(bot):
     
     
     # ==================================================
-    # アンチ連投（Components V2 / Neon保存）
+    # アンチ連投（Components V2 / Turso保存）
     # ==================================================
     ANTI_SPAM_DEFAULTS = {
         "enabled": False,
@@ -6793,7 +6789,7 @@ def register_minatann_features(bot):
                 return
             get_anti_spam_settings(self.guild_id)["timeout_minutes"] = value
             if not save_anti_spam_settings():
-                await interaction.response.send_message("Neonへの保存に失敗したよ。", ephemeral=True)
+                await interaction.response.send_message("Tursoへの保存に失敗したよ。", ephemeral=True)
                 return
             await interaction.response.edit_message(view=AntiSpamPanelView(interaction.guild))
     
@@ -6873,7 +6869,7 @@ def register_minatann_features(bot):
                     return
             get_anti_spam_settings(self.guild_id).update(values)
             if not save_anti_spam_settings():
-                await interaction.response.send_message("Neonへの保存に失敗したよ。", ephemeral=True)
+                await interaction.response.send_message("Tursoへの保存に失敗したよ。", ephemeral=True)
                 return
             await interaction.response.edit_message(view=AntiSpamPanelView(interaction.guild))
     
@@ -6963,7 +6959,7 @@ def register_minatann_features(bot):
                 data["timeout_enabled"] = not data["timeout_enabled"]
     
             if not save_anti_spam_settings():
-                await interaction.response.send_message("Neonへの保存に失敗したよ。", ephemeral=True)
+                await interaction.response.send_message("Tursoへの保存に失敗したよ。", ephemeral=True)
                 return
             await interaction.response.edit_message(view=AntiSpamPanelView(guild))
     

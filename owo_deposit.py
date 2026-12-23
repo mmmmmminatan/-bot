@@ -1,6 +1,6 @@
 import re
 import asyncio
-import psycopg2
+from database import connect
 import discord
 from discord import app_commands
 from discord.ext import commands
@@ -15,13 +15,12 @@ AMOUNT_RE = re.compile(r"(\d[\d,]*)\s*cowoncy", re.IGNORECASE)
 OWO_SENT_RE = re.compile(r"\bsent\s+([\d,]+)\s+cowoncy\s+to\b", re.IGNORECASE)
 
 def db():
-    from os import environ
-    return psycopg2.connect(environ["DATABASE_URL"], connect_timeout=10)
+    return connect()
 
 def get_web_owo_score(user_id):
     with db() as conn:
         with conn.cursor() as cur:
-            cur.execute("SELECT balance FROM web_owo_balances WHERE user_id=%s", (str(user_id),))
+            cur.execute("SELECT balance FROM web_owo_balances WHERE user_id=?", (str(user_id),))
             row = cur.fetchone()
             return int(row[0]) if row else 0
 
@@ -32,19 +31,19 @@ def ensure_tables():
                 CREATE TABLE IF NOT EXISTS web_owo_balances (
                     user_id TEXT PRIMARY KEY,
                     balance BIGINT NOT NULL DEFAULT 0,
-                    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
                 )
             """)
             cur.execute("""
                 CREATE TABLE IF NOT EXISTS web_owo_requests (
-                    id BIGSERIAL PRIMARY KEY,
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
                     guild_id TEXT NOT NULL,
                     channel_id TEXT UNIQUE NOT NULL,
                     user_id TEXT NOT NULL,
                     kind TEXT NOT NULL CHECK (kind IN ('deposit','withdraw')),
                     amount BIGINT NOT NULL CHECK (amount > 0),
                     status TEXT NOT NULL DEFAULT 'pending',
-                    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
                 )
             """)
             cur.execute("""
@@ -53,7 +52,7 @@ def ensure_tables():
                     user_id TEXT NOT NULL,
                     kind TEXT NOT NULL,
                     amount BIGINT NOT NULL,
-                    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
                 )
             """)
 
@@ -82,7 +81,7 @@ class BankerDeleteView(discord.ui.View):
                 cur.execute("""
                     SELECT user_id, kind, status
                     FROM web_owo_requests
-                    WHERE channel_id=%s
+                    WHERE channel_id=?
                     ORDER BY id DESC LIMIT 1
                 """, (str(interaction.channel.id),))
                 request_row = cur.fetchone()
@@ -152,7 +151,7 @@ class AmountModal(discord.ui.Modal):
             with conn.cursor() as cur:
                 cur.execute("""
                     INSERT INTO web_owo_requests (guild_id, channel_id, user_id, kind, amount)
-                    VALUES (%s,%s,%s,%s,%s)
+                    VALUES (?,?,?,?,?)
                 """, (str(guild.id), str(channel.id), str(interaction.user.id), self.kind, amount))
         if self.kind == "deposit":
             instructions = (
@@ -226,7 +225,7 @@ class OwoGiveModal(discord.ui.Modal):
                 with conn.cursor() as cur:
                     cur.execute("""
                         INSERT INTO web_owo_admin_grants (interaction_id, actor_id, user_id, amount)
-                        VALUES (%s,%s,%s,%s)
+                        VALUES (?,?,?,?)
                         ON CONFLICT (interaction_id) DO NOTHING
                         RETURNING interaction_id
                     """, (str(interaction.id), str(interaction.user.id), str(target_id), amount))
@@ -235,10 +234,10 @@ class OwoGiveModal(discord.ui.Modal):
                         return
                     cur.execute("""
                         INSERT INTO web_owo_balances (user_id, balance)
-                        VALUES (%s,%s)
+                        VALUES (?,?)
                         ON CONFLICT (user_id) DO UPDATE SET
                             balance = web_owo_balances.balance + EXCLUDED.balance,
-                            updated_at = NOW()
+                            updated_at = CURRENT_TIMESTAMP
                         RETURNING balance
                     """, (str(target_id), amount))
                     new_score = int(cur.fetchone()[0])
@@ -409,9 +408,8 @@ class OwoDeposit(commands.Cog):
                 cur.execute("""
                     SELECT id, user_id, kind, amount, status
                     FROM web_owo_requests
-                    WHERE channel_id=%s AND status='pending'
+                    WHERE channel_id=? AND status='pending'
                     ORDER BY id DESC LIMIT 1
-                    FOR UPDATE
                 """, (str(message.channel.id),))
                 req = cur.fetchone()
                 if not req:
@@ -439,7 +437,7 @@ class OwoDeposit(commands.Cog):
                     return
                 cur.execute("""
                     INSERT INTO web_owo_transactions (external_message_id,user_id,kind,amount)
-                    VALUES (%s,%s,%s,%s) ON CONFLICT DO NOTHING
+                    VALUES (?,?,?,?) ON CONFLICT DO NOTHING
                     RETURNING external_message_id
                 """, (str(message.id), user_id, kind, amount))
                 if cur.fetchone() is None:
@@ -447,25 +445,25 @@ class OwoDeposit(commands.Cog):
                 if kind == "deposit":
                     cur.execute("""
                         INSERT INTO web_owo_balances (user_id,balance)
-                        VALUES (%s,%s)
+                        VALUES (?,?)
                         ON CONFLICT (user_id) DO UPDATE SET
                           balance=web_owo_balances.balance + EXCLUDED.balance,
-                          updated_at=NOW()
+                          updated_at=CURRENT_TIMESTAMP
                     """, (user_id, amount))
-                    cur.execute("SELECT balance FROM web_owo_balances WHERE user_id=%s", (user_id,))
+                    cur.execute("SELECT balance FROM web_owo_balances WHERE user_id=?", (user_id,))
                     remaining_score = int(cur.fetchone()[0])
                 else:
                     cur.execute("""
-                        UPDATE web_owo_balances SET balance=balance-%s, updated_at=NOW()
-                        WHERE user_id=%s AND balance >= %s
+                        UPDATE web_owo_balances SET balance=balance-?, updated_at=CURRENT_TIMESTAMP
+                        WHERE user_id=? AND balance >= ?
                         RETURNING balance
                     """, (amount, user_id, amount))
                     score_row = cur.fetchone()
                     if score_row is None:
-                        cur.execute("DELETE FROM web_owo_transactions WHERE external_message_id=%s", (str(message.id),))
+                        cur.execute("DELETE FROM web_owo_transactions WHERE external_message_id=?", (str(message.id),))
                         return
                     remaining_score = int(score_row[0])
-                cur.execute("UPDATE web_owo_requests SET status='completed' WHERE id=%s", (req_id,))
+                cur.execute("UPDATE web_owo_requests SET status='completed' WHERE id=?", (req_id,))
         if kind == "deposit":
             await message.channel.send(
                 f"✅ OWO送金を確認。Web OWOスコア **{amount:,}** を加算しました。\n"

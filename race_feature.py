@@ -9,12 +9,11 @@ from pathlib import Path
 from datetime import datetime, timezone
 
 import discord
-import psycopg2
 from discord import app_commands
+from database import connect, TURSO_DATABASE_URL
 
 DATA_DIR = Path(os.getenv("DATA_DIR", "."))
 DATA_FILE = DATA_DIR / "race_feature.json"
-DATABASE_URL = os.getenv("DATABASE_URL")
 configs = {}
 tasks = {}
 locks = {}
@@ -58,21 +57,21 @@ def load_data():
         print("[RACE JSON LOAD ERROR]")
         traceback.print_exc()
 
-    if DATABASE_URL:
+    if TURSO_DATABASE_URL:
         try:
-            with psycopg2.connect(DATABASE_URL, connect_timeout=10) as connection:
+            with connect() as connection:
                 with connection.cursor() as cursor:
                     cursor.execute(
                         """
                         CREATE TABLE IF NOT EXISTS bot_json_data (
                             data_key TEXT PRIMARY KEY,
-                            payload JSONB NOT NULL,
-                            updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                            payload TEXT NOT NULL,
+                            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
                         )
                         """
                     )
                     cursor.execute(
-                        "SELECT payload FROM bot_json_data WHERE data_key = %s",
+                        "SELECT payload FROM bot_json_data WHERE data_key = ?",
                         (str(DATA_FILE),),
                     )
                     row = cursor.fetchone()
@@ -83,7 +82,7 @@ def load_data():
                     cursor.execute(
                         """
                         INSERT INTO bot_json_data (data_key, payload)
-                        VALUES (%s, %s::jsonb)
+                        VALUES (?, ?)
                         ON CONFLICT (data_key) DO NOTHING
                         """,
                         (str(DATA_FILE), json.dumps(value, ensure_ascii=False)),
@@ -107,25 +106,25 @@ def save_data():
         print("[RACE JSON BACKUP ERROR]")
         traceback.print_exc()
 
-    if DATABASE_URL:
+    if TURSO_DATABASE_URL:
         try:
-            with psycopg2.connect(DATABASE_URL, connect_timeout=10) as connection:
+            with connect() as connection:
                 with connection.cursor() as cursor:
                     cursor.execute(
                         """
                         CREATE TABLE IF NOT EXISTS bot_json_data (
                             data_key TEXT PRIMARY KEY,
-                            payload JSONB NOT NULL,
-                            updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                            payload TEXT NOT NULL,
+                            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
                         )
                         """
                     )
                     cursor.execute(
                         """
                         INSERT INTO bot_json_data (data_key, payload, updated_at)
-                        VALUES (%s, %s::jsonb, NOW())
+                        VALUES (?, ?, CURRENT_TIMESTAMP)
                         ON CONFLICT (data_key)
-                        DO UPDATE SET payload = EXCLUDED.payload, updated_at = NOW()
+                        DO UPDATE SET payload = EXCLUDED.payload, updated_at = CURRENT_TIMESTAMP
                         """,
                         (str(DATA_FILE), json.dumps(configs, ensure_ascii=False)),
                     )

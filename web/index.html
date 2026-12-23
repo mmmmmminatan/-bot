@@ -534,8 +534,19 @@
       });
       async function loadAccount() {
         try {
-          const response = await fetch('/api/me', {credentials:'same-origin', cache:'no-store'});
-          const data = await response.json();
+          // OAuth callback redirects back to this page; retry briefly in case
+          // the browser has not attached the newly-issued session cookie yet.
+          let response, data;
+          for (let attempt = 0; attempt < 3; attempt++) {
+            response = await fetch('/api/me', {
+              credentials: 'same-origin',
+              cache: 'no-store',
+              headers: {'Accept': 'application/json'}
+            });
+            data = await response.json();
+            if (data.authenticated || attempt === 2) break;
+            await new Promise(resolve => setTimeout(resolve, 350));
+          }
           if (!data.authenticated) {
             document.querySelector('.hero-cta').href = '/login';
             document.getElementById('languageSelect').disabled = true;
@@ -816,7 +827,11 @@
       updateOnlineCount();
       setInterval(updateOnlineCount,30000);
       applyLanguage();
+      // Re-check on OAuth return and when Safari restores the page from its cache.
       loadAccount();
+      window.addEventListener('pageshow', event => {
+        if (event.persisted || new URLSearchParams(location.search).has('login')) loadAccount();
+      });
     })();
   </script>
 

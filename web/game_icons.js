@@ -7,14 +7,13 @@
     bj2: "blackjack",
     bj2枚: "blackjack",
     blackjack2枚: "blackjack",
-    crazytime: "crazy_time",
-    th: "treasure_hunter",
-    treasurehunt: "treasure_hunter",
-    coinflip: "coin_flip",
-    chickenclassicroad: "chicken_classic_road",
-    chickenroad: "chicken_road",
-    video_slot: "cheegyu_slot",
-    videoslot: "cheegyu_slot"
+    crazytime: "crazytime",
+    th: "treasurehunter",
+    treasurehunt: "treasurehunter",
+    coinflip: "coinflip",
+    chickenclassicroad: "chickenclassicroad",
+    chickenroad: "chickenroad",
+    videoslot: "cheegyuslot"
   };
 
   function normalize(value) {

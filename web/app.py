@@ -3072,15 +3072,16 @@ def api_me():
     if not DATABASE_URL:
         return jsonify({"authenticated": True, "user": user, "error": "database_unavailable"}), 503
     try:
-        balance = read_balance(user["id"])
-        owo_balance = read_owo_balance(user["id"])
+        # Use the same online OWO score table as the web games.
+        # Keep both response keys for existing clients, but return one canonical score.
+        score = read_owo_score(user["id"])
         csrf_token = session.setdefault("csrf_token", secrets.token_urlsafe(32))
-        return jsonify({"authenticated": True, "user": user, "balance": balance,
-                        "owo_balance": owo_balance, "is_owner": is_owner(),
+        return jsonify({"authenticated": True, "user": user, "balance": score,
+                        "owo_balance": score, "score": score, "is_owner": is_owner(),
                         "csrf_token": csrf_token})
     except Exception:
-        app.logger.exception("Could not read shared balance")
-        return jsonify({"authenticated": True, "user": user, "error": "balance_unavailable"}), 503
+        app.logger.exception("Could not read shared online score")
+        return jsonify({"authenticated": True, "user": user, "error": "score_unavailable"}), 503
 
 
 

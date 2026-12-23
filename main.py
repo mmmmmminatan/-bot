@@ -7403,7 +7403,7 @@ def web_excavation_ensure_tables(cursor, uid, currency):
         _ensure_json_table(cursor)
         cursor.execute("""
             INSERT INTO bot_json_data (data_key, payload, updated_at)
-            VALUES (%s, jsonb_build_object(%s, 0), NOW())
+            VALUES (%s, json_object(%s, 0), NOW())
             ON CONFLICT (data_key) DO NOTHING
         """, (SCORE_DATA_KEY, uid))
 
@@ -7413,7 +7413,7 @@ def web_excavation_get_score(cursor, uid, currency):
         cursor.execute("SELECT balance FROM web_owo_balances WHERE user_id=%s FOR UPDATE", (uid,))
     else:
         cursor.execute(
-            "SELECT payload ->> %s FROM bot_json_data WHERE data_key=%s FOR UPDATE",
+            "SELECT json_extract(payload, '$.' || %s) FROM bot_json_data WHERE data_key=%s",
             (uid, SCORE_DATA_KEY)
         )
     row = cursor.fetchone()
@@ -7429,7 +7429,7 @@ def web_excavation_set_score(cursor, uid, value, currency):
     else:
         cursor.execute("""
             UPDATE bot_json_data
-            SET payload=jsonb_set(COALESCE(payload, '{}'::jsonb), ARRAY[%s]::text[], to_jsonb(%s::bigint), true),
+            SET payload=json_set(COALESCE(payload, '{}'), '$.' || %s, %s),
                 updated_at=NOW()
             WHERE data_key=%s
         """, (uid, int(value), SCORE_DATA_KEY))
@@ -7658,7 +7658,7 @@ def web_hl_score(cursor, uid, currency="$"):
         cursor.execute("SELECT balance FROM web_owo_balances WHERE user_id=%s FOR UPDATE", (str(uid),))
         row=cursor.fetchone()
     else:
-        cursor.execute("SELECT payload ->> %s FROM bot_json_data WHERE data_key=%s FOR UPDATE",
+        cursor.execute("SELECT json_extract(payload, '$.' || %s) FROM bot_json_data WHERE data_key=%s",
                        (str(uid), str(SCORES_FILE)))
         row=cursor.fetchone()
     return int(row[0]) if row and row[0] is not None else 0
@@ -7668,7 +7668,7 @@ def web_hl_set_score(cursor, uid, value, currency="$"):
         cursor.execute("UPDATE web_owo_balances SET balance=%s, updated_at=NOW() WHERE user_id=%s",
                        (int(value), str(uid)))
     else:
-        cursor.execute("UPDATE bot_json_data SET payload=jsonb_set(payload,ARRAY[%s]::text[],to_jsonb(%s::bigint),true),updated_at=NOW() WHERE data_key=%s",
+        cursor.execute("UPDATE bot_json_data SET payload=json_set(payload, '$.' || %s, %s),updated_at=NOW() WHERE data_key=%s",
                        (str(uid),int(value),str(SCORES_FILE)))
 
 def web_hl_public(state, score):
@@ -7936,15 +7936,15 @@ def web_redeem_code_api():
                     new_score = int(cursor.fetchone()[0])
                 else:
                     _ensure_json_table(cursor)
-                    cursor.execute("""
-                        INSERT INTO bot_json_data(data_key,payload,updated_at)
-                        VALUES (%s,jsonb_build_object(%s,%s::bigint),NOW())
-                        ON CONFLICT(data_key) DO UPDATE SET
-                        payload=jsonb_set(COALESCE(bot_json_data.payload,'{}'::jsonb),ARRAY[%s]::text[],
-                          to_jsonb(COALESCE((bot_json_data.payload->>%s)::bigint,0)+%s::bigint),true),
-                        updated_at=NOW()
-                        RETURNING payload->>%s
-                    """, (SCORE_DATA_KEY,uid,int(reward),uid,uid,int(reward),uid))
+                    cursor.execute(
+                        "INSERT INTO bot_json_data(data_key,payload,updated_at) VALUES(%s,'{}',NOW()) ON CONFLICT(data_key) DO NOTHING",
+                        (SCORE_DATA_KEY,)
+                    )
+                    cursor.execute(
+                        "UPDATE bot_json_data SET payload=json_set(COALESCE(payload,'{}'), '$.' || %s, COALESCE(json_extract(payload, '$.' || %s),0) + %s), updated_at=NOW() WHERE data_key=%s",
+                        (uid, uid, int(reward), SCORE_DATA_KEY)
+                    )
+                    cursor.execute("SELECT json_extract(payload, '$.' || %s) FROM bot_json_data WHERE data_key=%s", (uid, SCORE_DATA_KEY))
                     new_score = int(cursor.fetchone()[0] or 0)
                 cursor.execute("INSERT INTO web_reward_code_uses(code,user_id,currency,reward) VALUES (%s,%s,%s,%s)", (code_value,uid,currency,int(reward)))
                 cursor.execute("UPDATE web_reward_codes SET used_count=used_count+1 WHERE code=%s", (code_value,))
@@ -8985,13 +8985,13 @@ def web_api_blackjack_action():
                     if len(hands) != 1 or len(hand) != 2 or hand[0]["rank"] != hand[1]["rank"]:
                         return jsonify({"error":"split_unavailable","message":"同じ数字の2枚が最初の手札にあるときだけスプリットできるよ。"}), 400
                     extra = bets[active]
-                    cursor.execute("SELECT payload ->> %s FROM bot_json_data WHERE data_key=%s FOR UPDATE", (uid, str(SCORES_FILE)))
+                    cursor.execute("SELECT json_extract(payload, '$.' || %s) FROM bot_json_data WHERE data_key=%s", (uid, str(SCORES_FILE)))
                     row = cursor.fetchone()
                     score = int(row[0]) if row and row[0] is not None else 0
                     if score < extra:
                         return jsonify({"error":"insufficient_score","message":"スプリット分の残高が足りないよ。","balance":score}), 400
                     after = score - extra
-                    cursor.execute("UPDATE bot_json_data SET payload=jsonb_set(payload,ARRAY[%s]::text[],to_jsonb(%s::bigint),true),updated_at=NOW() WHERE data_key=%s", (uid, after, str(SCORES_FILE)))
+                    cursor.execute("UPDATE bot_json_data SET payload=json_set(payload, '$.' || %s, %s),updated_at=NOW() WHERE data_key=%s", (uid, after, str(SCORES_FILE)))
                     state["balance"] = after
                     first, second = hand
                     hands = [[first, web_bj_draw(state["deck"])], [second, web_bj_draw(state["deck"])]]
@@ -9009,13 +9009,13 @@ def web_api_blackjack_action():
                         if len(hand) != 2:
                             return jsonify({"error":"double_unavailable","message":"DOUBLEは各手札の最初の2枚のときだけ使えるよ。"}), 400
                         extra = bets[active]
-                        cursor.execute("SELECT payload ->> %s FROM bot_json_data WHERE data_key=%s FOR UPDATE", (uid, str(SCORES_FILE)))
+                        cursor.execute("SELECT json_extract(payload, '$.' || %s) FROM bot_json_data WHERE data_key=%s", (uid, str(SCORES_FILE)))
                         row = cursor.fetchone()
                         score = int(row[0]) if row and row[0] is not None else 0
                         if score < extra:
                             return jsonify({"error":"insufficient_score","message":"DOUBLE分の残高が足りないよ。","balance":score}), 400
                         after = score - extra
-                        cursor.execute("UPDATE bot_json_data SET payload=jsonb_set(payload,ARRAY[%s]::text[],to_jsonb(%s::bigint),true),updated_at=NOW() WHERE data_key=%s", (uid, after, str(SCORES_FILE)))
+                        cursor.execute("UPDATE bot_json_data SET payload=json_set(payload, '$.' || %s, %s),updated_at=NOW() WHERE data_key=%s", (uid, after, str(SCORES_FILE)))
                         state["balance"] = after
                         bets[active] += extra
                         hand.append(web_bj_draw(state["deck"]))
@@ -9051,11 +9051,11 @@ def web_api_blackjack_action():
                             outcomes.append({"outcome":outcome,"payout":hand_payout,"bet":hand_bet})
                             payout += hand_payout
                         payout, vip_cashback, is_vip = web_vip_adjust_settlement(uid, sum(bets), payout)
-                        cursor.execute("SELECT payload ->> %s FROM bot_json_data WHERE data_key=%s FOR UPDATE", (uid, str(SCORES_FILE)))
+                        cursor.execute("SELECT json_extract(payload, '$.' || %s) FROM bot_json_data WHERE data_key=%s", (uid, str(SCORES_FILE)))
                         row = cursor.fetchone()
                         score = int(row[0]) if row and row[0] is not None else 0
                         after = score + payout + vip_cashback
-                        cursor.execute("UPDATE bot_json_data SET payload=jsonb_set(payload,ARRAY[%s]::text[],to_jsonb(%s::bigint),true),updated_at=NOW() WHERE data_key=%s", (uid, after, str(SCORES_FILE)))
+                        cursor.execute("UPDATE bot_json_data SET payload=json_set(payload, '$.' || %s, %s),updated_at=NOW() WHERE data_key=%s", (uid, after, str(SCORES_FILE)))
                         state["balance"] = after
                         state["phase"] = "finished"
                         state["result"] = {"outcome":"win" if any(x["outcome"]=="win" for x in outcomes) else ("push" if all(x["outcome"]=="push" for x in outcomes) else "lose"),"payout":payout,"vip_cashback":vip_cashback,"is_vip":is_vip,"net":payout+vip_cashback-sum(bets),"hands":outcomes}
@@ -9280,7 +9280,7 @@ def bj_room_score(cursor, uid, currency="$"):
         cursor.execute("INSERT INTO web_owo_balances (user_id, balance) VALUES (%s, 0) ON CONFLICT (user_id) DO NOTHING", (str(uid),))
         cursor.execute("SELECT balance FROM web_owo_balances WHERE user_id=%s FOR UPDATE", (str(uid),))
     else:
-        cursor.execute("SELECT payload ->> %s FROM bot_json_data WHERE data_key=%s FOR UPDATE",
+        cursor.execute("SELECT json_extract(payload, '$.' || %s) FROM bot_json_data WHERE data_key=%s",
                        (str(uid), str(SCORES_FILE)))
     row = cursor.fetchone()
     return int(row[0]) if row and row[0] is not None else 0
@@ -9290,7 +9290,7 @@ def bj_room_set_score(cursor, uid, value, currency="$"):
         cursor.execute("UPDATE web_owo_balances SET balance=%s, updated_at=NOW() WHERE user_id=%s",
                        (int(value), str(uid)))
     else:
-        cursor.execute("UPDATE bot_json_data SET payload=jsonb_set(payload,ARRAY[%s]::text[],to_jsonb(%s::bigint),true),updated_at=NOW() WHERE data_key=%s",
+        cursor.execute("UPDATE bot_json_data SET payload=json_set(payload, '$.' || %s, %s),updated_at=NOW() WHERE data_key=%s",
                        (str(uid), int(value), str(SCORES_FILE)))
 
 def bj_room_public(state, uid):
@@ -9990,7 +9990,7 @@ def excavation_read_score(cursor, user_id, currency, lock=False):
         "INSERT INTO bot_json_data(data_key,payload) VALUES(%s,'{}'::jsonb) ON CONFLICT(data_key) DO NOTHING",
         (SCORE_DATA_KEY,))
     cursor.execute(
-        "SELECT COALESCE((payload ->> %s)::bigint,0) FROM bot_json_data WHERE data_key=%s" +
+        "SELECT COALESCE(json_extract(payload, '$.' || %s),0) FROM bot_json_data WHERE data_key=%s" +
         (" FOR UPDATE" if lock else ""), (user_id, SCORE_DATA_KEY))
     return int(cursor.fetchone()[0] or 0)
 

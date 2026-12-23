@@ -268,7 +268,7 @@ class TursoConnection:
 
 
 def connect(*args, **kwargs):
-    """Return a Turso connection; legacy psycopg2 connection kwargs are ignored."""
+    """Return a Turso connection; obsolete connection kwargs are ignored."""
     return TursoConnection()
 
 

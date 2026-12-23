@@ -56,6 +56,8 @@ def _translate_sql(statement):
     sql = re.sub(r"payload\s*->>\s*(%s)", r"json_extract(payload, '$.' || \1)", sql, flags=re.I)
     sql = re.sub(r"NOW\(\)\s*-\s*INTERVAL\s+'(\d+)\s+minutes?'", lambda m: "datetime('now','-%s minutes')" % m.group(1), sql, flags=re.I)
     sql = re.sub(r"NOW\(\)", "CURRENT_TIMESTAMP", sql, flags=re.I)
+    # SQLite has no ILIKE keyword; LIKE is case-insensitive for ASCII by default.
+    sql = re.sub(r"\s+ILIKE\s+", " LIKE ", sql, flags=re.I)
     sql = re.sub(r"::\s*(?:jsonb|json|text|integer|bigint|boolean)", "", sql, flags=re.I)
     sql = re.sub(r"\bBIGSERIAL\s+PRIMARY\s+KEY\b", "INTEGER PRIMARY KEY AUTOINCREMENT", sql, flags=re.I)
     sql = re.sub(r"\bSERIAL\s+PRIMARY\s+KEY\b", "INTEGER PRIMARY KEY AUTOINCREMENT", sql, flags=re.I)
@@ -64,6 +66,8 @@ def _translate_sql(statement):
     sql = re.sub(r"\bBYTEA\b", "BLOB", sql, flags=re.I)
     sql = re.sub(r"\bSMALLINT\b", "INTEGER", sql, flags=re.I)
     sql = re.sub(r"\bBOOLEAN\b", "INTEGER", sql, flags=re.I)
+    sql = re.sub(r"\bTRUE\b", "1", sql, flags=re.I)
+    sql = re.sub(r"\bFALSE\b", "0", sql, flags=re.I)
     sql = re.sub(r"\s+FOR\s+(?:NO\s+KEY\s+)?UPDATE\b", "", sql, flags=re.I)
     sql = re.sub(r"\s+SKIP\s+LOCKED\b", "", sql, flags=re.I)
     sql = re.sub(r"\s+FOR\s+SHARE\b", "", sql, flags=re.I)

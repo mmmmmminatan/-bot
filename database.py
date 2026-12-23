@@ -23,7 +23,7 @@ def _translate_sql(statement):
     sql = str(statement).strip()
     # Preserve transaction-scoped advisory locking with a row write.
     advisory = re.match(
-        r"SELECT\\s+pg_advisory_xact_lock\\s*(?:\\(\\s*hashtext\\(\\s*(%s)\\s*\\)\\s*\\)|\\(\\s*(%s)\\s*\\))",
+        r"SELECT\s+pg_advisory_xact_lock\s*(?:\(\s*hashtext\(\s*(%s)\s*\)\s*\)|\(\s*(%s)\s*\))",
         sql,
         re.I,
     )

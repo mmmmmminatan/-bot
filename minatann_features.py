@@ -1972,13 +1972,16 @@ def register_minatann_features(bot):
         text: str | None = None,
         channel: discord.TextChannel | None = None,
     ):
+        # Discordの3秒応答期限を避けるため、処理開始時に応答枠を確保
+        if not interaction.response.is_done():
+
         guild = interaction.guild
         if guild is None:
-            await interaction.response.send_message("サーバー内で使ってね。", ephemeral=True)
+            await interaction.followup.send("サーバー内で使ってね。", ephemeral=True)
             return
         user = interaction.user
         if not (user.id == guild.owner_id or user.guild_permissions.administrator):
-            await interaction.response.send_message("サーバーオーナーまたは管理者だけが設定できるよ。", ephemeral=True)
+            await interaction.followup.send("サーバーオーナーまたは管理者だけが設定できるよ。", ephemeral=True)
             return
     
         cfg = get_antimalware_config(guild.id)
@@ -1987,19 +1990,19 @@ def register_minatann_features(bot):
         if operation == "enable":
             cfg["enabled"] = True
             save_json(ANTIMALWARE_FILE, antimalware_settings)
-            await interaction.response.send_message("自動検知を有効にしたよ。", ephemeral=True)
+            await interaction.followup.send("自動検知を有効にしたよ。", ephemeral=True)
             return
     
         if operation == "disable":
             cfg["enabled"] = False
             save_json(ANTIMALWARE_FILE, antimalware_settings)
-            await interaction.response.send_message("自動検知を停止したよ。", ephemeral=True)
+            await interaction.followup.send("自動検知を停止したよ。", ephemeral=True)
             return
     
         if operation == "status":
             log_id = cfg.get("log_channel_id")
             log_channel = guild.get_channel(int(log_id)) if log_id else None
-            await interaction.response.send_message(
+            await interaction.followup.send(
                 f"**MINATANN 自動検知設定**\n"
                 f"状態：{'ON' if cfg.get('enabled') else 'OFF'}\n"
                 f"タイムアウト：{cfg.get('timeout_minutes', 10)}分\n"
@@ -2013,25 +2016,25 @@ def register_minatann_features(bot):
     
         if operation == "timeout":
             if minutes is None:
-                await interaction.response.send_message("minutes に時間を入力してね。", ephemeral=True)
+                await interaction.followup.send("minutes に時間を入力してね。", ephemeral=True)
                 return
             cfg["timeout_minutes"] = int(minutes)
             save_json(ANTIMALWARE_FILE, antimalware_settings)
-            await interaction.response.send_message(f"タイムアウト時間を **{minutes}分** に設定したよ。", ephemeral=True)
+            await interaction.followup.send(f"タイムアウト時間を **{minutes}分** に設定したよ。", ephemeral=True)
             return
     
         if operation == "add_image":
             selected_images = [item for item in (image1, image2, image3, image4) if item is not None]
             if not selected_images:
-                await interaction.response.send_message("image1〜image4 に登録する画像を添付してね。", ephemeral=True)
+                await interaction.followup.send("image1〜image4 に登録する画像を添付してね。", ephemeral=True)
                 return
             for attachment in selected_images:
                 if not (attachment.content_type or "").lower().startswith("image/") or attachment.size > 8 * 1024 * 1024:
-                    await interaction.response.send_message("すべて画像ファイル（各8MB以下）にしてね。", ephemeral=True)
+                    await interaction.followup.send("すべて画像ファイル（各8MB以下）にしてね。", ephemeral=True)
                     return
             images = cfg.setdefault("images", [])
             if len(images) + len(selected_images) > 4:
-                await interaction.response.send_message(f"あと{4 - len(images)}枚登録できるよ。選択した画像が上限を超えているよ。", ephemeral=True)
+                await interaction.followup.send(f"あと{4 - len(images)}枚登録できるよ。選択した画像が上限を超えているよ。", ephemeral=True)
                 return
             await interaction.response.defer(ephemeral=True, thinking=True)
             try:
@@ -2057,15 +2060,15 @@ def register_minatann_features(bot):
     
         if operation == "remove_image":
             if number is None:
-                await interaction.response.send_message("number に削除する画像番号を入力してね。", ephemeral=True)
+                await interaction.followup.send("number に削除する画像番号を入力してね。", ephemeral=True)
                 return
             images = cfg.setdefault("images", [])
             if number > len(images):
-                await interaction.response.send_message("その番号の画像は登録されていないよ。", ephemeral=True)
+                await interaction.followup.send("その番号の画像は登録されていないよ。", ephemeral=True)
                 return
             removed = images.pop(number - 1)
             save_json(ANTIMALWARE_FILE, antimalware_settings)
-            await interaction.response.send_message(
+            await interaction.followup.send(
                 f"{discord.utils.escape_markdown(removed.get('filename', '画像'))} を削除したよ。",
                 ephemeral=True,
             )
@@ -2073,37 +2076,37 @@ def register_minatann_features(bot):
     
         if operation in ("add_word", "remove_word"):
             if not text or not normalize_antimalware_text(text):
-                await interaction.response.send_message("text に文章を入力してね。", ephemeral=True)
+                await interaction.followup.send("text に文章を入力してね。", ephemeral=True)
                 return
             words = cfg.setdefault("words", [])
             normalized = normalize_antimalware_text(text)
             if operation == "add_word":
                 if any(normalize_antimalware_text(item) == normalized for item in words):
-                    await interaction.response.send_message("その文章はすでに登録されているよ。", ephemeral=True)
+                    await interaction.followup.send("その文章はすでに登録されているよ。", ephemeral=True)
                     return
                 if len(words) >= 20:
-                    await interaction.response.send_message("登録できる文章は最大20件だよ。", ephemeral=True)
+                    await interaction.followup.send("登録できる文章は最大20件だよ。", ephemeral=True)
                     return
                 words.append(text[:200])
                 save_json(ANTIMALWARE_FILE, antimalware_settings)
-                await interaction.response.send_message("検知する文章を追加したよ。", ephemeral=True)
+                await interaction.followup.send("検知する文章を追加したよ。", ephemeral=True)
             else:
                 before = len(words)
                 cfg["words"] = [item for item in words if normalize_antimalware_text(item) != normalized]
                 if len(cfg["words"]) == before:
-                    await interaction.response.send_message("その文章は登録されていないよ。", ephemeral=True)
+                    await interaction.followup.send("その文章は登録されていないよ。", ephemeral=True)
                     return
                 save_json(ANTIMALWARE_FILE, antimalware_settings)
-                await interaction.response.send_message("検知文章を削除したよ。", ephemeral=True)
+                await interaction.followup.send("検知文章を削除したよ。", ephemeral=True)
             return
     
         if operation == "log_channel":
             if channel is None:
-                await interaction.response.send_message("channel にログ先を指定してね。", ephemeral=True)
+                await interaction.followup.send("channel にログ先を指定してね。", ephemeral=True)
                 return
             cfg["log_channel_id"] = channel.id
             save_json(ANTIMALWARE_FILE, antimalware_settings)
-            await interaction.response.send_message(f"検知ログを {channel.mention} に送るよ。", ephemeral=True)
+            await interaction.followup.send(f"検知ログを {channel.mention} に送るよ。", ephemeral=True)
             return
     
     

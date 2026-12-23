@@ -1,6 +1,6 @@
 """Run the Flask web app without starting the Discord bot process."""
 
-from main import (app, run_web, WEB_DIR, DATABASE_URL, psycopg2, session, request, jsonify, web_th_csrf_ok, excavation_read_score, excavation_write_score, schedule_web_coin_log, record_web_game_activity)
+import re
 from flask import send_from_directory, Response
 
 
@@ -147,7 +147,7 @@ def classic_road_state():
         return jsonify({"error": "login_required"}), 401
     uid = str(user["id"])
     try:
-        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as con:
+        with turso_compat_connect() as con:
             with con.cursor() as cur:
                 classic_road_ensure_table(cur)
                 cur.execute("""
@@ -677,7 +677,7 @@ def api_blackjack_table_heartbeat():
     if table_id != 1:return jsonify({"ok":False,"error":"invalid_table"}),400
     try:
         uid = str(user["id"])
-        with psycopg2.connect(DATABASE_URL,connect_timeout=8) as connection:
+        with turso_compat_connect() as connection:
             with connection.cursor() as cursor:
                 # A heartbeat keeps the connection visible, but does not reset the
                 # three-minute idle timer. During an active shared hand, however,

@@ -2021,6 +2021,7 @@ def register_minatann_features(bot):
     ):
         # Discordの3秒応答期限を避けるため、処理開始時に応答枠を確保
         if not interaction.response.is_done():
+            await interaction.response.defer(ephemeral=True, thinking=True)
 
         guild = interaction.guild
         if guild is None:

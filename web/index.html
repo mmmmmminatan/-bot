@@ -294,6 +294,15 @@
         <div style="display:flex;align-items:center;gap:12px;margin-top:18px"><button class="button primary" id="saveMaintenance" type="button">設定を保存</button><span id="maintenanceStatus" class="muted" role="status"></span></div>
       </div>
     </dialog>
+    <dialog id="iconUploadDialog" class="settings-dialog" style="width:min(620px,calc(100% - 28px));max-height:85vh;overflow:auto">
+      <div class="dialog-head"><div><div class="eyebrow">OWNER ONLY</div><h2>ゲームアイコン一括追加</h2></div><button class="button" id="closeIconUpload" type="button">閉じる</button></div>
+      <div style="padding:18px 0;display:grid;gap:14px">
+        <p class="muted">画像をまとめて選択して追加できます。1回30枚まで、PNG・JPG・WEBP対応。</p>
+        <input id="gameIconFiles" type="file" accept="image/png,image/jpeg,image/webp" multiple>
+        <div id="gameIconUploadStatus" class="muted" role="status">まだ画像は選択されていません。</div>
+        <button class="button primary" id="submitGameIconUpload" type="button">選択した画像をまとめて保存</button>
+      </div>
+    </dialog>
     <main>
       <section class="hero">
         <div class="eyebrow">mbet · GAME LOBBY</div>
@@ -306,7 +315,7 @@
           <img class="avatar" id="avatar" alt="" src="">
           <div><div class="username" id="accountName"></div><div class="muted" id="discordTag"></div></div>
         </div>
-        <div style="margin-top:16px"><button class="button" id="ownerControl" type="button" hidden>メンテナンス管理</button></div>
+        <div style="margin-top:16px;display:flex;gap:10px;flex-wrap:wrap"><button class="button" id="ownerControl" type="button" hidden>メンテナンス管理</button><button class="button" id="ownerIconUpload" type="button" hidden>ゲームアイコン一括追加</button></div>
       </section>
       <div class="search-wrap"><input id="gameSearch" type="search" placeholder="ゲームを検索..." aria-label="ゲームを検索"></div>
       <nav class="category-tabs" aria-label="ゲームカテゴリ">
@@ -593,7 +602,7 @@
           localStorage.setItem('mbot-theme',selectedTheme);localStorage.setItem('mbot-default-currency','OWO');
           document.getElementById('languageSelect').value=language;document.getElementById('themeSetting').value=selectedTheme;document.getElementById('languageSetting').value=language;document.getElementById('currencySetting').value='OWO';
           document.getElementById('settingsButton').hidden=false;document.getElementById('accountCard').classList.add('visible');applyTheme(selectedTheme);applyLanguage();
-          if(data.is_owner){document.getElementById('ownerControl').hidden=false;onlineCountButton.classList.add('owner-clickable');onlineCountButton.title='オンラインユーザーを表示';}
+          if(data.is_owner){document.getElementById('ownerControl').hidden=false;document.getElementById('ownerIconUpload').hidden=false;onlineCountButton.classList.add('owner-clickable');onlineCountButton.title='オンラインユーザーを表示';}
           document.getElementById('balanceValue').textContent = data.error ? translations[language].unavailable : Number(data.balance).toLocaleString('en-US');
           document.getElementById('owoBalanceValue').textContent = data.error ? translations[language].unavailable : Number(data.owo_balance || 0).toLocaleString('en-US');
           if (data.user.avatar) document.getElementById('avatar').src = data.user.avatar;
@@ -638,6 +647,30 @@
         maintenanceDialog.showModal();await loadMaintenanceSettings();
       };
       document.getElementById('ownerControl').addEventListener('click',openMaintenanceManager);
+      const iconUploadDialog=document.getElementById('iconUploadDialog');
+      document.getElementById('ownerIconUpload').addEventListener('click',()=>iconUploadDialog.showModal());
+      document.getElementById('closeIconUpload').addEventListener('click',()=>iconUploadDialog.close());
+      document.getElementById('gameIconFiles').addEventListener('change',()=>{
+        const count=document.getElementById('gameIconFiles').files.length;
+        document.getElementById('gameIconUploadStatus').textContent=count?count+'枚選択中':'まだ画像は選択されていません。';
+      });
+      document.getElementById('submitGameIconUpload').addEventListener('click',async()=>{
+        const input=document.getElementById('gameIconFiles'),status=document.getElementById('gameIconUploadStatus');
+        const files=[...input.files];if(!files.length){status.textContent='画像を選択してください。';return;}
+        if(files.length>30){status.textContent='一度に追加できるのは30枚までです。';return;}
+        const button=document.getElementById('submitGameIconUpload');button.disabled=true;status.textContent=files.length+'枚を保存中…';
+        try{
+          const meResponse=await fetch('/api/me',{credentials:'same-origin',cache:'no-store'}),me=await meResponse.json();
+          if(!meResponse.ok||!me.authenticated||!me.is_owner||!me.csrf_token)throw Error('オーナーとしてログインし直してください。');
+          const form=new FormData();files.forEach(file=>form.append('files',file,file.name));
+          const response=await fetch('/api/owner/game-icons',{method:'POST',credentials:'same-origin',headers:{'X-CSRF-Token':me.csrf_token},body:form});
+          const result=await response.json().catch(()=>({}));
+          if(!response.ok)throw Error(result.error==='file_too_large'?'1枚8MB以内にしてください。':result.error==='batch_too_large'?'合計64MB以内にしてください。':result.error==='unsupported_image'?'PNG・JPG・WEBPのみ対応です。':'保存に失敗しました（HTTP '+response.status+'）。');
+          status.textContent=result.uploaded+'枚を保存しました。ロビーを更新します…';input.value='';await loadUploadedGameIcons();setTimeout(()=>iconUploadDialog.close(),700);
+        }catch(error){status.textContent=error.message||'アップロードに失敗しました。';}
+        finally{button.disabled=false;}
+      });
+
       document.getElementById('moreOwnerMaintenance').addEventListener('click',openMaintenanceManager);
       document.getElementById('closeMaintenance').addEventListener('click',()=>maintenanceDialog.close());
       document.getElementById('saveMaintenance').addEventListener('click',async()=>{

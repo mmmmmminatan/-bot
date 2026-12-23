@@ -4130,7 +4130,7 @@ def warm_game_icon_cache():
             registry = registry_file.read()
         icon_paths = sorted({
             value.split("?", 1)[0]
-            for value in re.findall(r'["\\'](/game-icon/[^"\\']+)["\\']', registry)
+            for value in re.findall(r'"/game-icon/([^"]+)"', registry)
         })
         if not icon_paths:
             return

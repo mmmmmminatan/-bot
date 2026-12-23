@@ -289,7 +289,7 @@ def classic_road_start():
         return jsonify({"error": "invalid_difficulty"}), 400
     uid = str(user["id"])
     try:
-        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as con:
+        with turso_compat_connect() as con:
             with con.cursor() as cur:
                 classic_road_ensure_table(cur)
                 cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (uid + ":classic-road",))
@@ -328,7 +328,7 @@ def classic_road_step():
         return jsonify({"error": "invalid_coins"}), 400
     uid = str(user["id"])
     try:
-        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as con:
+        with turso_compat_connect() as con:
             with con.cursor() as cur:
                 classic_road_ensure_table(cur)
                 cur.execute("""
@@ -368,7 +368,7 @@ def classic_road_cashout():
         return jsonify({"error": "csrf_failed"}), 403
     uid = str(user["id"])
     try:
-        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as con:
+        with turso_compat_connect() as con:
             with con.cursor() as cur:
                 classic_road_ensure_table(cur)
                 cur.execute("""
@@ -408,7 +408,7 @@ def classic_road_forfeit():
         return jsonify({"error": "csrf_failed"}), 403
     uid = str(user["id"])
     try:
-        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as con:
+        with turso_compat_connect() as con:
             with con.cursor() as cur:
                 classic_road_ensure_table(cur)
                 cur.execute("""
@@ -472,7 +472,7 @@ def new_chicken_state():
         return jsonify({"error": "login_required"}), 401
     uid = str(user["id"])
     try:
-        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as con:
+        with turso_compat_connect() as con:
             with con.cursor() as cur:
                 new_chicken_ensure_table(cur)
                 cur.execute("""
@@ -509,7 +509,7 @@ def new_chicken_start():
         return jsonify({"error": "invalid_difficulty"}), 400
     uid = str(user["id"])
     try:
-        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as con:
+        with turso_compat_connect() as con:
             with con.cursor() as cur:
                 new_chicken_ensure_table(cur)
                 cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (uid + ":new-chicken",))
@@ -543,7 +543,7 @@ def new_chicken_step():
         return jsonify({"error": "login_required"}), 401
     uid = str(user["id"])
     try:
-        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as con:
+        with turso_compat_connect() as con:
             with con.cursor() as cur:
                 new_chicken_ensure_table(cur)
                 cur.execute("""
@@ -586,7 +586,7 @@ def new_chicken_cashout():
         return jsonify({"error": "login_required"}), 401
     uid = str(user["id"])
     try:
-        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as con:
+        with turso_compat_connect() as con:
             with con.cursor() as cur:
                 new_chicken_ensure_table(cur)
                 cur.execute("""
@@ -668,7 +668,7 @@ def api_blackjack_tables():
     user = session.get("user")
     if not user: return jsonify({"ok": False, "error": "login_required"}), 401
     try:
-        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+        with turso_compat_connect() as connection:
             with connection.cursor() as cursor:
                 cursor.execute("""CREATE TABLE IF NOT EXISTS web_blackjack_table_presence (
                     table_id SMALLINT NOT NULL, user_id TEXT NOT NULL,
@@ -710,7 +710,7 @@ def api_blackjack_table_join():
     uid = str(user["id"])
     username = str(user.get("display_name") or user.get("username") or "Player")[:64]
     try:
-        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+        with turso_compat_connect() as connection:
             with connection.cursor() as cursor:
                 cursor.execute("""CREATE TABLE IF NOT EXISTS web_blackjack_table_presence (
                     table_id SMALLINT NOT NULL, user_id TEXT NOT NULL,
@@ -832,7 +832,7 @@ def api_blackjack_table_state():
         return jsonify({"ok": False, "error": "invalid_table"}), 400
     try:
         uid = str(user["id"])
-        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+        with turso_compat_connect() as connection:
             with connection.cursor() as cursor:
                 cursor.execute("""CREATE TABLE IF NOT EXISTS web_blackjack_table_presence (
                     table_id SMALLINT NOT NULL, user_id TEXT NOT NULL,
@@ -914,7 +914,7 @@ def api_blackjack_shared_state():
     if table_id != 1:
         return jsonify({"ok": False, "error": "invalid_table"}), 400
     try:
-        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+        with turso_compat_connect() as connection:
             with connection.cursor() as cursor:
                 cursor.execute("""CREATE TABLE IF NOT EXISTS web_blackjack_shared_tables (
                     table_id SMALLINT PRIMARY KEY,
@@ -1022,7 +1022,7 @@ def api_blackjack_shared_action():
     uid = str(user["id"])
     display = str(user.get("display_name") or user.get("username") or "Player")[:32]
     try:
-        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+        with turso_compat_connect() as connection:
             with connection.cursor() as cursor:
                 cursor.execute("""CREATE TABLE IF NOT EXISTS web_blackjack_shared_tables (
                     table_id SMALLINT PRIMARY KEY,

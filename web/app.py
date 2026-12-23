@@ -2065,13 +2065,14 @@ def api_owner_visitors():
                     )
                 """)
                 cursor.execute("""
-                    SELECT user_id, (ARRAY_AGG(display_name ORDER BY last_seen DESC))[1],
-                           (ARRAY_AGG(username ORDER BY last_seen DESC))[1],
-                           (ARRAY_AGG(avatar ORDER BY last_seen DESC))[1],
-                           COUNT(*) AS visits, MIN(first_seen), MAX(last_seen)
-                    FROM web_visit_sessions
-                    GROUP BY user_id
-                    ORDER BY MAX(last_seen) DESC
+                    SELECT s.user_id,
+                           (SELECT display_name FROM web_visit_sessions v WHERE v.user_id=s.user_id ORDER BY v.last_seen DESC LIMIT 1),
+                           (SELECT username FROM web_visit_sessions v WHERE v.user_id=s.user_id ORDER BY v.last_seen DESC LIMIT 1),
+                           (SELECT avatar FROM web_visit_sessions v WHERE v.user_id=s.user_id ORDER BY v.last_seen DESC LIMIT 1),
+                           COUNT(*), MIN(s.first_seen), MAX(s.last_seen)
+                    FROM web_visit_sessions s
+                    GROUP BY s.user_id
+                    ORDER BY MAX(s.last_seen) DESC
                     LIMIT 500
                 """)
                 rows = cursor.fetchall()
@@ -2843,13 +2844,14 @@ def api_owner_visitors():
                     )
                 """)
                 cursor.execute("""
-                    SELECT user_id, (ARRAY_AGG(display_name ORDER BY last_seen DESC))[1],
-                           (ARRAY_AGG(username ORDER BY last_seen DESC))[1],
-                           (ARRAY_AGG(avatar ORDER BY last_seen DESC))[1],
-                           COUNT(*) AS visits, MIN(first_seen), MAX(last_seen)
-                    FROM web_visit_sessions
-                    GROUP BY user_id
-                    ORDER BY MAX(last_seen) DESC
+                    SELECT s.user_id,
+                           (SELECT display_name FROM web_visit_sessions v WHERE v.user_id=s.user_id ORDER BY v.last_seen DESC LIMIT 1),
+                           (SELECT username FROM web_visit_sessions v WHERE v.user_id=s.user_id ORDER BY v.last_seen DESC LIMIT 1),
+                           (SELECT avatar FROM web_visit_sessions v WHERE v.user_id=s.user_id ORDER BY v.last_seen DESC LIMIT 1),
+                           COUNT(*), MIN(s.first_seen), MAX(s.last_seen)
+                    FROM web_visit_sessions s
+                    GROUP BY s.user_id
+                    ORDER BY MAX(s.last_seen) DESC
                     LIMIT 500
                 """)
                 rows = cursor.fetchall()
@@ -3188,13 +3190,14 @@ def api_owner_visitors():
                     )
                 """)
                 cursor.execute("""
-                    SELECT user_id, (ARRAY_AGG(display_name ORDER BY last_seen DESC))[1],
-                           (ARRAY_AGG(username ORDER BY last_seen DESC))[1],
-                           (ARRAY_AGG(avatar ORDER BY last_seen DESC))[1],
-                           COUNT(*) AS visits, MIN(first_seen), MAX(last_seen)
-                    FROM web_visit_sessions
-                    GROUP BY user_id
-                    ORDER BY MAX(last_seen) DESC
+                    SELECT s.user_id,
+                           (SELECT display_name FROM web_visit_sessions v WHERE v.user_id=s.user_id ORDER BY v.last_seen DESC LIMIT 1),
+                           (SELECT username FROM web_visit_sessions v WHERE v.user_id=s.user_id ORDER BY v.last_seen DESC LIMIT 1),
+                           (SELECT avatar FROM web_visit_sessions v WHERE v.user_id=s.user_id ORDER BY v.last_seen DESC LIMIT 1),
+                           COUNT(*), MIN(s.first_seen), MAX(s.last_seen)
+                    FROM web_visit_sessions s
+                    GROUP BY s.user_id
+                    ORDER BY MAX(s.last_seen) DESC
                     LIMIT 500
                 """)
                 rows = cursor.fetchall()

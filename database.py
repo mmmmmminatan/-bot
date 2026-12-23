@@ -16,6 +16,8 @@ TURSO_DATABASE_URL = os.environ.get("TURSO_DATABASE_URL", "").strip()
 TURSO_AUTH_TOKEN = os.environ.get("TURSO_AUTH_TOKEN", "").strip()
 LOCAL_DATABASE_PATH = os.environ.get("TURSO_LOCAL_DATABASE_PATH", "/tmp/mbot.db")
 _CONNECTION_LOCK = threading.RLock()
+_INITIALIZATION_LOCK = threading.RLock()
+_INITIALIZED = False
 _JSON_COLUMNS = {"data", "payload", "state", "conditions", "metadata", "config"}
 
 
@@ -215,28 +217,29 @@ class TursoCursor:
 
 class TursoConnection:
     def __init__(self):
+        global _INITIALIZED
         if not TURSO_DATABASE_URL or not TURSO_AUTH_TOKEN:
             raise RuntimeError("TURSO_DATABASE_URL and TURSO_AUTH_TOKEN are required.")
         self.raw = libsql.connect(LOCAL_DATABASE_PATH, sync_url=TURSO_DATABASE_URL, auth_token=TURSO_AUTH_TOKEN)
-        self.raw.execute(
-            "CREATE TABLE IF NOT EXISTS mbot_advisory_locks (lock_key TEXT PRIMARY KEY, version INTEGER NOT NULL DEFAULT 0)"
-        )
-        self.raw.commit()
-        self.raw.sync()
         self.locked = False
         self.dirty = False
 
+        # A remote sync is a network round-trip. Do it once per worker, not
+        # twice for every HTTP request. Subsequent writes sync on commit.
+        if not _INITIALIZED:
+            with _INITIALIZATION_LOCK:
+                if not _INITIALIZED:
+                    self.raw.execute(
+                        "CREATE TABLE IF NOT EXISTS mbot_advisory_locks (lock_key TEXT PRIMARY KEY, version INTEGER NOT NULL DEFAULT 0)"
+                    )
+                    self.raw.commit()
+                    self.raw.sync()
+                    _INITIALIZED = True
+
     def __enter__(self):
-        _CONNECTION_LOCK.acquire()
-        self.locked = True
-        try:
-            self.raw.sync()
-            self.raw.execute("BEGIN IMMEDIATE")
-        except Exception:
-            self.raw.close()
-            _CONNECTION_LOCK.release()
-            self.locked = False
-            raise
+        # Let SQLite coordinate concurrent readers/writers. The former global
+        # lock plus BEGIN IMMEDIATE serialized every request, including reads.
+        self.raw.execute("BEGIN")
         return self
 
     def __exit__(self, exc_type, exc, tb):
@@ -247,9 +250,6 @@ class TursoConnection:
                 self.rollback()
         finally:
             self.raw.close()
-            if self.locked:
-                _CONNECTION_LOCK.release()
-                self.locked = False
         return False
 
     def _mark_dirty(self, sql):

@@ -7074,7 +7074,7 @@ def web_preferences_api():
                     )
                 """)
                 ensure_column(cursor, "web_user_preferences", "theme TEXT NOT NULL DEFAULT 'dark'")
-                ensure_column(cursor, "web_user_preferences", "currency TEXT NOT NULL DEFAULT '$'")
+                ensure_column(cursor, "web_user_preferences", "currency TEXT")
                 cursor.execute("""
                     INSERT INTO web_user_preferences (user_id, language, theme, currency, updated_at)
                     VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP)
@@ -8447,7 +8447,7 @@ def web_api_me():
                         )
                     """)
                     ensure_column(cursor, "web_user_preferences", "theme TEXT NOT NULL DEFAULT 'dark'")
-                    ensure_column(cursor, "web_user_preferences", "currency TEXT NOT NULL DEFAULT '
+                    ensure_column(cursor, "web_user_preferences", "currency TEXT")
                     pref_row = cursor.fetchone()
                     if pref_row:
                         response["language"] = pref_row[0] if pref_row[0] in ("ja", "en") else "en"
@@ -21914,7 +21914,7 @@ def web_preferences_api():
                     )
                 """)
                 ensure_column(cursor, "web_user_preferences", "theme TEXT NOT NULL DEFAULT 'dark'")
-                ensure_column(cursor, "web_user_preferences", "currency TEXT NOT NULL DEFAULT '$'")
+                ensure_column(cursor, "web_user_preferences", "currency TEXT")
                 cursor.execute("""
                     INSERT INTO web_user_preferences (user_id, language, theme, currency, updated_at)
                     VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP)
@@ -23287,7 +23287,7 @@ def web_api_me():
                         )
                     """)
                     ensure_column(cursor, "web_user_preferences", "theme TEXT NOT NULL DEFAULT 'dark'")
-                    ensure_column(cursor, "web_user_preferences", "currency TEXT NOT NULL DEFAULT '
+                    ensure_column(cursor, "web_user_preferences", "currency TEXT")
                     pref_row = cursor.fetchone()
                     if pref_row:
                         response["language"] = pref_row[0] if pref_row[0] in ("ja", "en") else "en"

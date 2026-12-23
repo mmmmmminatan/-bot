@@ -6357,7 +6357,9 @@ def extract_web_archives():
     import shutil
 
     WEB_DIR.mkdir(parents=True, exist_ok=True)
-    for archive_name in ("all-game-icons.zip", "games.zip", "sounds.zip"):
+    # Game icons and legacy images are served lazily from their ZIP archives.
+    # Do not unpack tens of megabytes of images on every application startup.
+    for archive_name in ("games.zip", "sounds.zip"):
         archive_path = WEB_DIR / archive_name
         if not archive_path.is_file():
             continue
@@ -6368,17 +6370,6 @@ def extract_web_archives():
                 if target != base and base not in target.parents:
                     raise RuntimeError(f"Unsafe path in {archive_name}: {member.filename}")
             archive.extractall(WEB_DIR)
-
-    # Legacy repository-wide image bundle stores paths relative to repo root.
-    root_image_archive = WEB_DIR.parent / "images.zip"
-    if root_image_archive.is_file():
-        with ZipFile(root_image_archive) as archive:
-            base = WEB_DIR.parent.resolve()
-            for member in archive.infolist():
-                target = (WEB_DIR.parent / member.filename).resolve()
-                if target != base and base not in target.parents:
-                    raise RuntimeError(f"Unsafe path in images.zip: {member.filename}")
-            archive.extractall(WEB_DIR.parent)
 
 extract_web_archives()
 WEB_OWNER_DISCORD_ID = str(OWNER_USER_ID)
@@ -10067,15 +10058,37 @@ def web_videoslot_asset():
     return send_from_directory(str(WEB_DIR), request.path.lstrip("/"))
 
 
+from functools import lru_cache
+from zipfile import ZipFile
+from io import BytesIO
+
+
+@lru_cache(maxsize=4)
+def _web_image_archive_index(archive_path):
+    """Index archive member names once; never rescan ZIP contents per request."""
+    index = {}
+    with ZipFile(archive_path) as archive:
+        for member in archive.namelist():
+            if not member.endswith("/"):
+                index.setdefault(Path(member).name, member)
+    return index
+
+
+@lru_cache(maxsize=128)
+def _read_web_image_archive_member(archive_path, member):
+    with ZipFile(archive_path) as archive:
+        return archive.read(member)
+
+
 @app.route("/game-icon/<path:filename>")
 def web_game_icon_asset(filename):
-    # Lobby artwork stored directly in web/ rather than assets/game-icons/.
+    # Resolve the friendly lobby key to its original uploaded filename.
     root_assets = {
         "mine.png": "E3F384D6-BAAA-409C-8BEC-2B9B79F2E90A.png",
         "highlow.png": "8B872E80-9F92-407F-9863-DE3EF3205BF4.png",
         "poker.png": "5B00538E-AA3A-4952-A12D-352220DFC090.png",
         "cheegyu_slot.png": "032DD452-ABE7-4126-95D4-58E34C7E8EEA.png",
-        "roulette.png": "C91F0459-AE1C-4C40-A0B7-13385CA81B87.png",
+        "roulette.png": "C91F0459-9661-4C40-A0B7-13385CA81B87.png",
         "plinko.png": "56F4B7A0-D49E-4AAB-97AC-0D1251BBF4B3.png",
         "blackjack.png": "7BF25C7C-418D-4F54-AEFC-9B3F4BA58890.png",
         "treasure_hunter.png": "D763A5A6-4E04-484E-94BE-353F4B92CEC6.png",
@@ -10085,9 +10098,38 @@ def web_game_icon_asset(filename):
         "chicken_classic_road.png": "CCBD4B37-1B30-4507-B8BB-A179B801A8C4.png",
         "crash.png": "36B129DE-89C4-40B7-A23E-49A913450940.png",
     }
-    if filename in root_assets:
-        return send_from_directory(str(WEB_DIR), root_assets[filename])
-    return send_from_directory(str(WEB_DIR / "assets" / "game-icons"), filename)
+    requested = root_assets.get(Path(filename).name, Path(filename).name)
+    candidates = (
+        WEB_DIR / filename,
+        WEB_DIR / "assets" / "game-icons" / filename,
+        WEB_DIR / "game-icons" / filename,
+        WEB_DIR / requested,
+    )
+    for candidate in candidates:
+        try:
+            if candidate.is_file():
+                response = send_file(candidate, conditional=True, max_age=31536000)
+                response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+                return response
+        except (OSError, ValueError):
+            continue
+
+    # Legacy images remain in the bundles; read only the requested file.
+    archives = (WEB_DIR / "all-game-icons.zip", WEB_DIR.parent / "images.zip")
+    for archive_path in archives:
+        if not archive_path.is_file():
+            continue
+        try:
+            member = _web_image_archive_index(str(archive_path)).get(requested)
+            if member:
+                data = _read_web_image_archive_member(str(archive_path), member)
+                response = send_file(BytesIO(data), mimetype=None, download_name=requested,
+                                     conditional=True, max_age=31536000)
+                response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+                return response
+        except (OSError, KeyError, ValueError):
+            continue
+    return ("Image not found", 404)
 
 
 @app.route("/game_icons.js")

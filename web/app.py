@@ -600,6 +600,23 @@ def common_game_asset(filename):
     )
 
 
+@lru_cache(maxsize=8)
+def _game_icon_archive_index(archive_path):
+    """Build a basename lookup once instead of scanning ZIP metadata per request."""
+    index = {}
+    with zipfile.ZipFile(archive_path) as archive:
+        for member_name in archive.namelist():
+            if not member_name.endswith("/"):
+                index.setdefault(os.path.basename(member_name), member_name)
+    return index
+
+
+@lru_cache(maxsize=96)
+def _read_game_icon_archive_member(archive_path, member_name):
+    with zipfile.ZipFile(archive_path) as archive:
+        return archive.read(member_name)
+
+
 @app.get("/game-icon/<path:filename>")
 def game_icon_file(filename):
     # Serve game-specific uploaded artwork from nested folders (e.g. game-icons/crazy-time).
@@ -642,11 +659,9 @@ def game_icon_file(filename):
     if os.path.isfile(icon_path):
         return send_from_directory(icon_dir, os.path.basename(filename))
 
-    # Icons are also stored inside the repository-wide images.zip. Search
-    # both bundles by basename because the packaging workflow preserves paths
-    # and removes loose image files from the checkout.
+    # Archive indexes and image bytes are cached per worker. The previous
+    # implementation reopened and rescanned a 46 MB ZIP for every icon request.
     requested = os.path.basename(filename)
-    # Friendly lobby icon key maps to the original uploaded image filename inside the ZIP.
     requested_names = {requested}
     if requested == "chicken_classic_road.png":
         requested_names.add("CCBD4B37-1B30-4507-B8BB-A179B801A8C4.png")
@@ -660,14 +675,14 @@ def game_icon_file(filename):
     for archive_path in archive_paths:
         if not os.path.isfile(archive_path):
             continue
-        with zipfile.ZipFile(archive_path) as archive:
-            matches = [name for name in archive.namelist()
-                       if not name.endswith("/") and os.path.basename(name) in requested_names]
-            if matches:
-                data = archive.read(matches[0])
+        index = _game_icon_archive_index(archive_path)
+        for candidate in requested_names:
+            member_name = index.get(candidate)
+            if member_name:
+                data = _read_game_icon_archive_member(archive_path, member_name)
                 mime = mimetypes.guess_type(requested)[0] or "application/octet-stream"
                 return send_file(BytesIO(data), mimetype=mime, download_name=requested,
-                                 max_age=3600)
+                                 conditional=True, max_age=31536000)
     return ("Game icon not found", 404)
 
 

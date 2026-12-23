@@ -64,7 +64,7 @@ def _translate_sql(statement):
     # PostgreSQL generate_series used by the shared blackjack seating flow.
     # Replace the fixed 0..6 seat range with a SQLite VALUES CTE.
     sql = re.sub(
-        r"SELECT\\s+seat\\s+FROM\\s+generate_series\\(\\s*0\\s*,\\s*6\\s*\\)\\s+AS\\s+seat\\s+WHERE\\s+NOT\\s+EXISTS",
+        r"SELECT\s+seat\s+FROM\s+generate_series\(\s*0\s*,\s*6\s*\)\s+AS\s+seat\s+WHERE\s+NOT\s+EXISTS",
         "WITH seats(seat) AS (VALUES (0),(1),(2),(3),(4),(5),(6)) SELECT seat FROM seats WHERE NOT EXISTS",
         sql,
         flags=re.I,

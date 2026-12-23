@@ -46,6 +46,13 @@ def _translate_sql(statement):
     sql = re.sub(r"NOW\(\)\s*-\s*\(\s*(%s)\s*\*\s*INTERVAL\s+'1 second'\s*\)", "datetime('now', '-' || %s || ' seconds')", sql, flags=re.I)
     sql = re.sub(r"jsonb_set\(\s*COALESCE\(payload,\s*'\{\}'(?:::\s*jsonb)?\)\s*,\s*ARRAY\[(%s)\](?:::\s*text\[\])?\s*,\s*to_jsonb\((%s)(?:::\s*bigint)?\)\s*,\s*true\s*\)", r"json_set(COALESCE(payload,'{}'), '$.' || \1, \2)", sql, flags=re.I)
     sql = re.sub(r"jsonb_set\(payload,\s*ARRAY\[(%s)\](?:::\s*text\[\])?,\s*to_jsonb\((%s)(?:::\s*bigint)?\),\s*true\s*\)", r"json_set(payload, '$.' || \1, \2)", sql, flags=re.I)
+    # Nested JSONB score increments used by legacy game settlement code.
+    sql = re.sub(
+        r"jsonb_set\(\s*payload\s*,\s*ARRAY\[(%s)\](?:::\s*text\[\])?\s*,\s*to_jsonb\(\s*\(\s*COALESCE\(\s*\(\s*payload\s*->>\s*(%s)\s*\)\s*::\s*bigint\s*,\s*0\s*\)\s*\+\s*(%s)\s*\)\s*::\s*bigint\s*\)\s*,\s*true\s*\)",
+        r"json_set(payload, '$.' || \1, COALESCE(CAST(json_extract(payload, '$.' || \2) AS INTEGER), 0) + \3)",
+        sql,
+        flags=re.I,
+    )
     sql = re.sub(r"payload\s*->>\s*(%s)", r"json_extract(payload, '$.' || \1)", sql, flags=re.I)
     sql = re.sub(r"NOW\(\)\s*-\s*INTERVAL\s+'(\d+)\s+minutes?'", lambda m: "datetime('now','-%s minutes')" % m.group(1), sql, flags=re.I)
     sql = re.sub(r"NOW\(\)", "CURRENT_TIMESTAMP", sql, flags=re.I)
@@ -58,6 +65,7 @@ def _translate_sql(statement):
     sql = re.sub(r"\bSMALLINT\b", "INTEGER", sql, flags=re.I)
     sql = re.sub(r"\bBOOLEAN\b", "INTEGER", sql, flags=re.I)
     sql = re.sub(r"\s+FOR\s+(?:NO\s+KEY\s+)?UPDATE\b", "", sql, flags=re.I)
+    sql = re.sub(r"\s+SKIP\s+LOCKED\b", "", sql, flags=re.I)
     sql = re.sub(r"\s+FOR\s+SHARE\b", "", sql, flags=re.I)
     sql = sql.replace("%s", "?")
     # SQLite supports ADD COLUMN but not PostgreSQL's IF NOT EXISTS modifier.

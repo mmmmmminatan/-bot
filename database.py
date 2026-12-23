@@ -40,6 +40,12 @@ def _translate_sql(statement):
     # PostgreSQL notification trigger/function setup is not supported by libSQL.
     if re.match(r"^(DO\s+\$|CREATE\s+OR\s+REPLACE\s+FUNCTION\b)", sql, re.I):
         return "SELECT 1"
+    sql = re.sub(
+        r"EXTRACT\s*\(\s*EPOCH\s+FROM\s*\(\s*NOW\(\)\s*-\s*([A-Za-z_][A-Za-z0-9_]*\s*\.\s*)?([A-Za-z_][A-Za-z0-9_]*)\s*\)\s*\)",
+        r"((julianday(CURRENT_TIMESTAMP) - julianday(\1\2)) * 86400.0)",
+        sql,
+        flags=re.I,
+    )
     sql = re.sub(r"NOW\(\)\s*\+\s*INTERVAL\s+'(\d+)\s+hours?'", lambda m: "datetime('now','+%s hours')" % m.group(1), sql, flags=re.I)
     sql = re.sub(r"NOW\(\)\s*-\s*INTERVAL\s+'(\d+)\s+seconds?'", lambda m: "datetime('now','-%s seconds')" % m.group(1), sql, flags=re.I)
     sql = re.sub(r"NOW\(\)\s*\+\s*INTERVAL\s+'(\d+)\s+days?'", lambda m: "datetime('now','+%s days')" % m.group(1), sql, flags=re.I)

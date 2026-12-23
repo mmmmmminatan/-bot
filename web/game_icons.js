@@ -27,7 +27,7 @@
 
       // Prioritize the first visible lobby row. Deferring these images made
       // the initial screen appear empty on slower mobile connections.
-      const aboveFold = index < 6;
+      const aboveFold = index < 2;
       image.loading = aboveFold ? "eager" : "lazy";
       image.decoding = "async";
       image.fetchPriority = aboveFold ? "high" : "low";

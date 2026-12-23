@@ -206,10 +206,14 @@ async def on_ready():
             try:
                 guild_synced = await bot.tree.sync(guild=discord.Object(id=bj_guild_id))
                 print(f"[BJ EMOJI] guild {bj_guild_id}: {len(guild_synced)} commands synced")
-            except Exception:
-                print(f"[BJ EMOJI] guild sync failed: {bj_guild_id}")
-                traceback.print_exc()
-        await restore_au_timeout_tasks()
+            except discord.Forbidden:
+                logger.warning("[BJ EMOJI] guild sync skipped: missing access for guild %s", bj_guild_id)
+            except discord.HTTPException:
+                logger.exception("[BJ EMOJI] guild sync failed: %s", bj_guild_id)
+        try:
+            await restore_au_timeout_tasks()
+        except Exception:
+            logger.exception("タイムアウトタスクの復元に失敗しました")
 
     except Exception:
         print("[SLASH SYNC ERROR]")
@@ -3699,14 +3703,15 @@ async def code_setup_command(
     description="OWO残高ランキングを表示する（オーナー本人専用）",
 )
 async def all_cash_command(interaction: discord.Interaction):
+    if not interaction.response.is_done():
+        await interaction.response.defer(ephemeral=True, thinking=True)
+
     if not await require_owner(interaction):
         return
 
     if interaction.guild is None:
-        await interaction.response.send_message("このコマンドはサーバー内で使ってね。", ephemeral=True)
+        await interaction.followup.send("このコマンドはサーバー内で使ってね。", ephemeral=True)
         return
-
-    await interaction.response.defer(ephemeral=True)
 
     try:
         members = [
@@ -14087,12 +14092,12 @@ async def userinfo_command(interaction: discord.Interaction, user_id: str):
     description="Botが現在参加しているサーバー一覧を表示する",
 )
 async def servers_command(interaction: discord.Interaction):
+    # 権限確認より先にDiscordの応答枠を確保する
+    if not interaction.response.is_done():
+        await interaction.response.defer(ephemeral=True, thinking=True)
+
     if not await require_owner(interaction):
         return
-
-    # 先に応答を確保し、サーバー情報取得中のタイムアウトや二重応答を防ぐ
-    if not interaction.response.is_done():
-        await interaction.response.defer(ephemeral=True)
 
     guilds = sorted(bot.guilds, key=lambda guild: guild.name.casefold())
     embed = discord.Embed(

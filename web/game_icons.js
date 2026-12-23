@@ -79,7 +79,7 @@
 
       icons.forEach((icon, index) => {
         if (!icon || typeof icon.url !== "string" ||
-            !icon.url.startsWith("/game-icon/uploaded/")) return;
+            !(icon.url.startsWith("/game-icon/uploaded/") || icon.url.startsWith("/api/game-icons/"))) return;
 
         const key = gameKey(icon);
         const matchingImages = [...document.querySelectorAll("img[data-game-icon]")]

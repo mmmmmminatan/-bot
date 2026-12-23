@@ -293,7 +293,7 @@
         <div class="eyebrow">MBOT ROYAL · GAME LOBBY</div>
         <h1><span id="welcomePrefix">Welcome, </span><span id="username">Guest</span><span id="welcomeSuffix">!</span></h1>
         <div class="sub" id="welcomeText">Discordアカウントでログインして、ゲームロビーに参加しよう。</div>
-        <a class="hero-cta" href="/highlow">PLAY NOW　›</a>
+        <a class="hero-cta" href="/login">PLAY NOW　›</a>
       </section>
       <section class="account" id="accountCard" aria-live="polite">
         <div class="account-top">
@@ -537,6 +537,7 @@
           const response = await fetch('/api/me', {credentials:'same-origin', cache:'no-store'});
           const data = await response.json();
           if (!data.authenticated) {
+            document.querySelector('.hero-cta').href = '/login';
             document.getElementById('languageSelect').disabled = true;
             document.querySelectorAll('.game').forEach(link => {
               link.addEventListener('click', event => {
@@ -546,6 +547,7 @@
             });
             return;
           }
+          document.querySelector('.hero-cta').href = '/highlow';
           document.getElementById('plinkoStatus').textContent = translations[language].linked;
           const displayName = data.user.display_name || data.user.global_name || data.user.username || 'Discord User';
           document.getElementById('username').textContent = displayName;

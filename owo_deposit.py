@@ -1,6 +1,6 @@
 import re
 import asyncio
-import psycopg2
+from database import connect
 import discord
 from discord import app_commands
 from discord.ext import commands
@@ -15,8 +15,7 @@ AMOUNT_RE = re.compile(r"(\d[\d,]*)\s*cowoncy", re.IGNORECASE)
 OWO_SENT_RE = re.compile(r"\bsent\s+([\d,]+)\s+cowoncy\s+to\b", re.IGNORECASE)
 
 def db():
-    from os import environ
-    return psycopg2.connect(environ["DATABASE_URL"], connect_timeout=10)
+    return connect()
 
 def get_web_owo_score(user_id):
     with db() as conn:

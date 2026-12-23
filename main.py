@@ -7025,7 +7025,7 @@ def web_get_preferences(discord_user_id):
                 )
             """)
             ensure_column(cursor, "web_user_preferences", "theme TEXT NOT NULL DEFAULT 'dark'")
-            ensure_column(cursor, "web_user_preferences", "currency TEXT NOT NULL DEFAULT '
+            ensure_column(cursor, "web_user_preferences", "currency TEXT")
             cursor.execute(
                 "SELECT language, theme, currency FROM web_user_preferences WHERE user_id = ?",
                 (str(discord_user_id),),

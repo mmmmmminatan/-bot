@@ -111,8 +111,34 @@ class TursoCursor:
             if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", table + column):
                 raise ValueError("Invalid identifier in ALTER TABLE")
             self.cursor.execute("PRAGMA table_info(%s)" % table)
-            if not any(row[1] == column for row in self.cursor.fetchall()):
-                self.cursor.execute("ALTER TABLE %s ADD COLUMN %s %s" % (table, column, definition))
+            exists = any(row[1] == column for row in self.cursor.fetchall())
+            if not exists:
+                # SQLite cannot add a PRIMARY KEY/AUTOINCREMENT column or a
+                # non-constant CURRENT_TIMESTAMP default to an existing table.
+                needs_rowid = bool(re.search(r"INTEGER\\s+PRIMARY\\s+KEY\\s+AUTOINCREMENT", definition, re.I))
+                needs_timestamp = bool(re.search(r"DEFAULT\\s+CURRENT_TIMESTAMP", definition, re.I))
+                add_definition = definition
+                if needs_rowid:
+                    add_definition = "INTEGER"
+                elif needs_timestamp:
+                    add_definition = re.sub(r"\\s+NOT\\s+NULL\\s+DEFAULT\\s+CURRENT_TIMESTAMP", "", definition, flags=re.I)
+                self.cursor.execute("ALTER TABLE %s ADD COLUMN %s %s" % (table, column, add_definition))
+                if needs_rowid:
+                    self.cursor.execute("UPDATE %s SET %s = rowid WHERE %s IS NULL" % (table, column, column))
+                    trigger = "%s_%s_fill" % (table, column)
+                    self.cursor.execute(
+                        "CREATE TRIGGER IF NOT EXISTS %s AFTER INSERT ON %s "
+                        "WHEN NEW.%s IS NULL BEGIN UPDATE %s SET %s=NEW.rowid WHERE rowid=NEW.rowid; END"
+                        % (trigger, table, column, table, column)
+                    )
+                elif needs_timestamp:
+                    self.cursor.execute("UPDATE %s SET %s=CURRENT_TIMESTAMP WHERE %s IS NULL" % (table, column, column))
+                    trigger = "%s_%s_default" % (table, column)
+                    self.cursor.execute(
+                        "CREATE TRIGGER IF NOT EXISTS %s AFTER INSERT ON %s "
+                        "WHEN NEW.%s IS NULL BEGIN UPDATE %s SET %s=CURRENT_TIMESTAMP WHERE rowid=NEW.rowid; END"
+                        % (trigger, table, column, table, column)
+                    )
             return self
         self.connection._mark_dirty(sql)
         params = _normalize(params or ())

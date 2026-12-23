@@ -35,6 +35,11 @@ def _translate_sql(statement):
             "ON CONFLICT(lock_key) DO UPDATE SET "
             "version = mbot_advisory_locks.version + 1"
         )
+    # PostgreSQL catalog lookup used by optional game-state checks.
+    regclass = re.fullmatch(r"SELECT\s+to_regclass\(\s*'(?:(?:public)\.)?([A-Za-z_][A-Za-z0-9_]*)'\s*\)", sql, re.I)
+    if regclass:
+        table_name = regclass.group(1).replace("'", "''")
+        return "SELECT name FROM sqlite_master WHERE type='table' AND name='%s'" % table_name
     if re.match(r"^(NOTIFY|LISTEN|UNLISTEN)\b", sql, re.I):
         return "SELECT 1"
     # PostgreSQL notification trigger/function setup is not supported by libSQL.

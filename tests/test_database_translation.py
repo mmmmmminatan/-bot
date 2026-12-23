@@ -99,6 +99,16 @@ class SQLTranslationTests(unittest.TestCase):
         conn.execute("INSERT INTO web_blackjack_table_presence VALUES (1,0),(1,1),(1,2)")
         self.assertEqual(conn.execute(sql).fetchone()[0], 3)
 
+
+    def test_to_regclass_lookup_uses_sqlite_catalog(self):
+        sql = database._translate_sql("SELECT to_regclass('public.web_videoslot_state')")
+        self.assertIn("sqlite_master", sql)
+        conn = sqlite3.connect(":memory:")
+        conn.execute("CREATE TABLE web_videoslot_state (user_id TEXT)")
+        self.assertEqual(conn.execute(sql).fetchone()[0], "web_videoslot_state")
+        conn.execute("DROP TABLE web_videoslot_state")
+        self.assertIsNone(conn.execute(sql).fetchone())
+
     def test_any_array_placeholder(self):
         sql = database._translate_sql("SELECT user_id FROM balances WHERE user_id = ANY(%s)")
         self.assertIn("= ANY(?)", sql)

@@ -8,7 +8,7 @@ import re
 import traceback
 import inspect
 import itertools
-import select
+import sqlite3
 import time
 from pathlib import Path
 from threading import Thread, RLock
@@ -19,8 +19,7 @@ from discord.ext import commands
 from discord import app_commands
 from flask import Flask, jsonify, redirect, request, session, send_from_directory, send_file, Response
 from itsdangerous import URLSafeTimedSerializer, BadSignature, SignatureExpired
-import psycopg2
-from psycopg2.pool import ThreadedConnectionPool
+from database import connect, TURSO_DATABASE_URL, TURSO_AUTH_TOKEN, ensure_column, to_isoformat
 import secrets
 from urllib.parse import urlencode, urlparse
 from urllib.request import Request, urlopen
@@ -414,54 +413,13 @@ def parse_money_text(value):
     return int(value)
 
 # ==================================================
-# JSON / Neon PostgreSQL 共通保存
+# JSON / Turso Turso 共通保存
 # ==================================================
 
-DATABASE_URL = os.getenv("DATABASE_URL")
 DATABASE_JSON_TABLE = "bot_json_data"
 
-# PostgreSQL接続を毎回作り直さず、Bot内で再利用する。
-_DB_POOL = None
-_DB_POOL_LOCK = RLock()
-
-def get_db_pool():
-    global _DB_POOL
-    if not DATABASE_URL:
-        raise RuntimeError("DATABASE_URL is required.")
-    if _DB_POOL is None:
-        with _DB_POOL_LOCK:
-            if _DB_POOL is None:
-                _DB_POOL = ThreadedConnectionPool(
-                    minconn=1,
-                    maxconn=12,
-                    dsn=DATABASE_URL,
-                    connect_timeout=5,
-                    keepalives=1,
-                    keepalives_idle=30,
-                    keepalives_interval=10,
-                    keepalives_count=3,
-                )
-    return _DB_POOL
-
-class _PooledConnection:
-    """既存の 'with connection:' を維持しつつ、接続をプールへ返す。"""
-    def __init__(self):
-        self.pool = get_db_pool()
-        self.connection = self.pool.getconn()
-    def __enter__(self):
-        return self.connection
-    def __exit__(self, exc_type, exc_value, tb):
-        try:
-            if exc_type is not None:
-                self.connection.rollback()
-            else:
-                self.connection.commit()
-        finally:
-            self.pool.putconn(self.connection)
-        return False
-
 def pooled_connection():
-    return _PooledConnection()
+    return connect()
 
 
 def _ensure_json_table(cursor):
@@ -469,72 +427,72 @@ def _ensure_json_table(cursor):
         """
         CREATE TABLE IF NOT EXISTS bot_json_data (
             data_key TEXT PRIMARY KEY,
-            payload JSONB NOT NULL,
-            updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+            payload TEXT NOT NULL,
+            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
         )
         """
     )
 
 
 def load_json(path, default):
-    """Load application state exclusively from Neon PostgreSQL JSONB."""
-    if not DATABASE_URL:
-        raise RuntimeError("DATABASE_URL is required; local JSON storage is disabled.")
+    """Load application state exclusively from the Turso JSON store."""
+    if not TURSO_DATABASE_URL:
+        raise RuntimeError("TURSO_DATABASE_URL is required; local JSON storage is disabled.")
 
     data_key = str(path)
     try:
-        with psycopg2.connect(DATABASE_URL, connect_timeout=10) as connection:
+        with connect() as connection:
             with connection.cursor() as cursor:
                 _ensure_json_table(cursor)
                 cursor.execute(
-                    "SELECT payload FROM bot_json_data WHERE data_key = %s",
+                    "SELECT payload FROM bot_json_data WHERE data_key = ?",
                     (data_key,),
                 )
                 row = cursor.fetchone()
                 if row is not None:
-                    print(f"[NEON] Loaded: {data_key}")
-                    return row[0]
+                    print(f"[TURSO] Loaded: {data_key}")
+                    return json.loads(row[0]) if isinstance(row[0], str) else row[0]
 
-                # Initialize a missing Neon record from the code's default value.
+                # Initialize a missing Turso record from the code's default value.
                 cursor.execute(
                     """
                     INSERT INTO bot_json_data (data_key, payload)
-                    VALUES (%s, %s::jsonb)
+                    VALUES (?, ?)
                     ON CONFLICT (data_key) DO NOTHING
                     """,
                     (data_key, json.dumps(default, ensure_ascii=False)),
                 )
-                print(f"[NEON] Initialized: {data_key}")
+                print(f"[TURSO] Initialized: {data_key}")
                 return default
     except Exception:
-        print(f"[NEON LOAD ERROR] {data_key}")
+        print(f"[TURSO LOAD ERROR] {data_key}")
         traceback.print_exc()
         raise
 
 
 def save_json(path, data):
-    """Persist application state exclusively to Neon PostgreSQL JSONB."""
-    if not DATABASE_URL:
-        raise RuntimeError("DATABASE_URL is required; local JSON storage is disabled.")
+    """Persist application state exclusively to the Turso JSON store."""
+    if not TURSO_DATABASE_URL:
+        raise RuntimeError("TURSO_DATABASE_URL is required; local JSON storage is disabled.")
 
     try:
-        with psycopg2.connect(DATABASE_URL, connect_timeout=10) as connection:
+        with connect() as connection:
             with connection.cursor() as cursor:
                 _ensure_json_table(cursor)
                 cursor.execute(
                     """
                     INSERT INTO bot_json_data (data_key, payload, updated_at)
-                    VALUES (%s, %s::jsonb, NOW())
+                    VALUES (?, ?, CURRENT_TIMESTAMP)
                     ON CONFLICT (data_key)
                     DO UPDATE SET
                         payload = EXCLUDED.payload,
-                        updated_at = NOW()
+                        updated_at = CURRENT_TIMESTAMP
                     """,
                     (str(path), json.dumps(data, ensure_ascii=False)),
                 )
-        print(f"[NEON] Saved: {path}")
+        print(f"[TURSO] Saved: {path}")
     except Exception:
-        print(f"[NEON SAVE ERROR] {path}")
+        print(f"[TURSO SAVE ERROR] {path}")
         traceback.print_exc()
         raise
 
@@ -772,27 +730,17 @@ def refresh_scores_from_neon():
 def get_score(user_id):
     """Webと共有するOWO残高を接続プールから取得する。"""
     user_id = str(user_id)
-    if not DATABASE_URL:
-        raise RuntimeError("DATABASE_URL is required; OWO balance reads are disabled.")
+    if not TURSO_DATABASE_URL:
+        raise RuntimeError("TURSO_DATABASE_URL is required; OWO balance reads are disabled.")
     try:
         with pooled_connection() as connection:
             with connection.cursor() as cursor:
                 cursor.execute(
-                    """
-                    WITH inserted AS (
-                        INSERT INTO web_owo_balances (user_id, balance)
-                        VALUES (%s, 0)
-                        ON CONFLICT (user_id) DO NOTHING
-                        RETURNING balance
-                    )
-                    SELECT balance FROM inserted
-                    UNION ALL
-                    SELECT balance FROM web_owo_balances
-                    WHERE user_id = %s AND NOT EXISTS (SELECT 1 FROM inserted)
-                    LIMIT 1
-                    """,
-                    (user_id, user_id),
+                    "INSERT INTO web_owo_balances (user_id, balance) VALUES (?, 0) "
+                    "ON CONFLICT (user_id) DO NOTHING",
+                    (user_id,),
                 )
+                cursor.execute("SELECT balance FROM web_owo_balances WHERE user_id = ?", (user_id,))
                 row = cursor.fetchone()
                 amount = int(row[0] or 0)
         scores[user_id] = amount
@@ -809,17 +757,17 @@ def set_score(user_id, amount):
     amount = int(amount)
     if amount < 0:
         raise ValueError("OWO balance cannot be negative.")
-    if not DATABASE_URL:
-        raise RuntimeError("DATABASE_URL is required; OWO balance writes are disabled.")
+    if not TURSO_DATABASE_URL:
+        raise RuntimeError("TURSO_DATABASE_URL is required; OWO balance writes are disabled.")
     try:
         with pooled_connection() as connection:
             with connection.cursor() as cursor:
                 cursor.execute(
                     """
                     INSERT INTO web_owo_balances (user_id, balance, updated_at)
-                    VALUES (%s, %s, NOW())
+                    VALUES (?, ?, CURRENT_TIMESTAMP)
                     ON CONFLICT (user_id)
-                    DO UPDATE SET balance = EXCLUDED.balance, updated_at = NOW()
+                    DO UPDATE SET balance = EXCLUDED.balance, updated_at = CURRENT_TIMESTAMP
                     """,
                     (user_id, amount),
                 )
@@ -861,7 +809,7 @@ async def payment_command(ctx: commands.Context, member: discord.Member, amount:
         return
     except Exception:
         traceback.print_exc()
-        await ctx.send("❌ NeonのOWO残高を更新できませんでした。")
+        await ctx.send("❌ TursoのOWO残高を更新できませんでした。")
         return
     record_coin({
         "type": "owner_payment_owo",
@@ -1287,7 +1235,7 @@ async def on_ready():
             print("[GUESS RESTORE ERROR]")
             traceback.print_exc()
 
-    # 残高の自動復旧は行わない。残高の正本は常にNeon。
+    # 残高の自動復旧は行わない。残高の正本は常にTurso。
                 
 @bot.event
 async def on_message(message):
@@ -1302,19 +1250,19 @@ async def on_message(message):
         return
 
     # 複数のBotプロセス／再受信で同じメッセージに二重返信しないよう、
-    # Neon上でDiscord message IDを一意に確保する。
+    # Turso上でDiscord message IDを一意に確保する。
     if message.guild is not None and pattern.search(message.content):
         try:
-            with psycopg2.connect(DATABASE_URL, connect_timeout=5) as connection:
+            with connect() as connection:
                 with connection.cursor() as cursor:
                     cursor.execute("""
                         CREATE TABLE IF NOT EXISTS au_detection_events (
                             message_id BIGINT PRIMARY KEY,
-                            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
                         )
                     """)
                     cursor.execute(
-                        "INSERT INTO au_detection_events (message_id) VALUES (%s) ON CONFLICT DO NOTHING RETURNING message_id",
+                        "INSERT INTO au_detection_events (message_id) VALUES (?) ON CONFLICT DO NOTHING RETURNING message_id",
                         (message.id,),
                     )
                     is_first_detection = cursor.fetchone() is not None
@@ -1375,16 +1323,16 @@ async def on_message(message):
     command_ctx = await bot.get_context(message)
     if command_ctx.command is not None:
         try:
-            with psycopg2.connect(DATABASE_URL, connect_timeout=5) as connection:
+            with connect() as connection:
                 with connection.cursor() as cursor:
                     cursor.execute("""
                         CREATE TABLE IF NOT EXISTS mbot_processed_discord_commands (
                             message_id TEXT PRIMARY KEY,
-                            processed_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                            processed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
                         )
                     """)
                     cursor.execute(
-                        "INSERT INTO mbot_processed_discord_commands(message_id) VALUES (%s) ON CONFLICT DO NOTHING RETURNING message_id",
+                        "INSERT INTO mbot_processed_discord_commands(message_id) VALUES (?) ON CONFLICT DO NOTHING RETURNING message_id",
                         (str(message.id),),
                     )
                     if cursor.fetchone() is None:
@@ -1642,12 +1590,12 @@ BIG_WIN_LOG_CHANNEL_ID = 1579623047365791804
 BIG_WIN_PAYOUT_THRESHOLD = 100000
 
 def get_win_log_channel_id():
-    """Discord版とWeb版で共有する勝利ログ送信先をNeonから取得する。"""
+    """Discord版とWeb版で共有する勝利ログ送信先をTursoから取得する。"""
     try:
-        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+        with connect() as connection:
             with connection.cursor() as cursor:
-                cursor.execute("CREATE TABLE IF NOT EXISTS mbot_app_settings (setting_key TEXT PRIMARY KEY, setting_value TEXT NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())")
-                cursor.execute("SELECT setting_value FROM mbot_app_settings WHERE setting_key=%s", (WIN_LOG_SETTING_KEY,))
+                cursor.execute("CREATE TABLE IF NOT EXISTS mbot_app_settings (setting_key TEXT PRIMARY KEY, setting_value TEXT NOT NULL, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)")
+                cursor.execute("SELECT setting_value FROM mbot_app_settings WHERE setting_key=?", (WIN_LOG_SETTING_KEY,))
                 row = cursor.fetchone()
                 return int(row[0]) if row and row[0] else LOG_CHANNEL_ID
     except Exception:
@@ -1656,14 +1604,14 @@ def get_win_log_channel_id():
         return LOG_CHANNEL_ID
 
 async def set_win_log_channel_id(channel_id):
-    with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+    with connect() as connection:
         with connection.cursor() as cursor:
-            cursor.execute("CREATE TABLE IF NOT EXISTS mbot_app_settings (setting_key TEXT PRIMARY KEY, setting_value TEXT NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())")
-            cursor.execute("INSERT INTO mbot_app_settings(setting_key, setting_value) VALUES (%s, %s) ON CONFLICT(setting_key) DO UPDATE SET setting_value=EXCLUDED.setting_value, updated_at=NOW()", (WIN_LOG_SETTING_KEY, str(int(channel_id))))
+            cursor.execute("CREATE TABLE IF NOT EXISTS mbot_app_settings (setting_key TEXT PRIMARY KEY, setting_value TEXT NOT NULL, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)")
+            cursor.execute("INSERT INTO mbot_app_settings(setting_key, setting_value) VALUES (?, ?) ON CONFLICT(setting_key) DO UPDATE SET setting_value=EXCLUDED.setting_value, updated_at=CURRENT_TIMESTAMP", (WIN_LOG_SETTING_KEY, str(int(channel_id))))
 
 def record_shared_win_feed(user, game, currency, bet, win_amount, net_result):
     """Discord/Web共通のゲーム結果をWIN FEEDへ保存する。"""
-    if not DATABASE_URL:
+    if not TURSO_DATABASE_URL:
         return
     user = user if isinstance(user, dict) else {}
     user_id = str(user.get("id") or "")
@@ -1675,11 +1623,11 @@ def record_shared_win_feed(user, game, currency, bet, win_amount, net_result):
     )[:80]
     currency = "OWO" if str(currency or "").upper() == "OWO" else "MTC"
     try:
-        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+        with connect() as connection:
             with connection.cursor() as cursor:
                 cursor.execute("""
                     CREATE TABLE IF NOT EXISTS web_game_activity (
-                        activity_id BIGSERIAL PRIMARY KEY,
+                        activity_id INTEGER PRIMARY KEY AUTOINCREMENT,
                         user_id TEXT NOT NULL,
                         display_name TEXT NOT NULL,
                         game_name TEXT NOT NULL,
@@ -1687,28 +1635,27 @@ def record_shared_win_feed(user, game, currency, bet, win_amount, net_result):
                         bet BIGINT NOT NULL DEFAULT 0,
                         win_amount BIGINT NOT NULL DEFAULT 0,
                         net_result BIGINT NOT NULL DEFAULT 0,
-                        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
                     )
                 """)
-                cursor.execute("ALTER TABLE web_game_activity ADD COLUMN IF NOT EXISTS activity_id BIGSERIAL")
-                cursor.execute("ALTER TABLE web_game_activity ADD COLUMN IF NOT EXISTS user_id TEXT NOT NULL DEFAULT ''")
-                cursor.execute("ALTER TABLE web_game_activity ADD COLUMN IF NOT EXISTS display_name TEXT NOT NULL DEFAULT 'Player'")
-                cursor.execute("ALTER TABLE web_game_activity ADD COLUMN IF NOT EXISTS game_name TEXT NOT NULL DEFAULT 'GAME'")
-                cursor.execute("ALTER TABLE web_game_activity ADD COLUMN IF NOT EXISTS currency TEXT NOT NULL DEFAULT 'MTC'")
-                cursor.execute("ALTER TABLE web_game_activity ADD COLUMN IF NOT EXISTS bet BIGINT NOT NULL DEFAULT 0")
-                cursor.execute("ALTER TABLE web_game_activity ADD COLUMN IF NOT EXISTS win_amount BIGINT NOT NULL DEFAULT 0")
-                cursor.execute("ALTER TABLE web_game_activity ADD COLUMN IF NOT EXISTS net_result BIGINT NOT NULL DEFAULT 0")
-                cursor.execute("ALTER TABLE web_game_activity ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()")
+                ensure_column(cursor, "web_game_activity", "activity_id INTEGER")
+                ensure_column(cursor, "web_game_activity", "user_id TEXT NOT NULL DEFAULT ''")
+                ensure_column(cursor, "web_game_activity", "display_name TEXT NOT NULL DEFAULT 'Player'")
+                ensure_column(cursor, "web_game_activity", "game_name TEXT NOT NULL DEFAULT 'GAME'")
+                ensure_column(cursor, "web_game_activity", "currency TEXT NOT NULL DEFAULT 'MTC'")
+                ensure_column(cursor, "web_game_activity", "bet BIGINT NOT NULL DEFAULT 0")
+                ensure_column(cursor, "web_game_activity", "win_amount BIGINT NOT NULL DEFAULT 0")
+                ensure_column(cursor, "web_game_activity", "net_result BIGINT NOT NULL DEFAULT 0")
+                ensure_column(cursor, "web_game_activity", "created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP")
                 cursor.execute("""
                     INSERT INTO web_game_activity
                         (user_id, display_name, game_name, currency, bet, win_amount, net_result)
-                    VALUES (%s, %s, %s, %s, %s, %s, %s)
+                    VALUES (?, ?, ?, ?, ?, ?, ?)
                 """, (
                     user_id, display_name, str(game or "GAME")[:80], currency,
                     max(0, int(bet or 0)), max(0, int(win_amount or 0)),
                     int(net_result or 0)
                 ))
-                cursor.execute("NOTIFY mbot_win_feed, 'new'")
     except Exception:
         print("[WIN FEED SAVE ERROR]")
         traceback.print_exc()
@@ -1793,25 +1740,25 @@ def send_web_coin_log_sync(user, game, event, change, before, after, details="",
         "LOSS", "LOSE", "敗北", "不当選", "JPC不当選",
     }
     is_win = str(event).strip() not in non_win_events and change > 0
-    if is_win and DATABASE_URL:
+    if is_win and TURSO_DATABASE_URL:
         try:
-            with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+            with connect() as connection:
                 with connection.cursor() as cursor:
                     cursor.execute("""
                         CREATE TABLE IF NOT EXISTS web_user_win_history (
-                            id BIGSERIAL PRIMARY KEY,
+                            id INTEGER PRIMARY KEY AUTOINCREMENT,
                             user_id TEXT NOT NULL,
                             game TEXT NOT NULL,
                             currency TEXT NOT NULL DEFAULT '$',
                             net_win BIGINT NOT NULL,
                             balance_after BIGINT NOT NULL,
-                            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
                         )
                     """)
                     cursor.execute("""
                         INSERT INTO web_user_win_history
                             (user_id, game, currency, net_win, balance_after)
-                        VALUES (%s, %s, %s, %s, %s)
+                        VALUES (?, ?, ?, ?, ?)
                     """, (user_id, str(game)[:80], currency, change, after))
         except Exception:
             print("[WEB WIN HISTORY SAVE ERROR]")
@@ -3380,37 +3327,34 @@ async def mine_command(ctx, bet_text: str, size: int, bomb_count: int):
 @bot.command(name="cash", aliases=["balance", "bal", "残高"])
 async def cash_command(ctx, member: discord.Member = None):
     # 同じDiscordメッセージが複数のBotプロセスに届いても、返信は1回だけにする。
-    # Neonの一意制約で原子的に処理し、プロセス間でも重複を防止する。
+    # Tursoの一意制約で原子的に処理し、プロセス間でも重複を防止する。
     try:
         with pooled_connection() as connection:
             with connection.cursor() as cursor:
                 cursor.execute("""
                     CREATE TABLE IF NOT EXISTS bot_command_dedupe (
                         message_id BIGINT PRIMARY KEY,
-                        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
                     )
                 """)
                 cursor.execute("""
-                    WITH claimed AS (
-                        INSERT INTO bot_command_dedupe (message_id)
-                        VALUES (%s)
-                        ON CONFLICT (message_id) DO NOTHING
-                        RETURNING message_id
-                    )
-                    SELECT message_id FROM claimed
+                    INSERT INTO bot_command_dedupe (message_id)
+                    VALUES (?)
+                    ON CONFLICT (message_id) DO NOTHING
+                    RETURNING message_id
                 """, (int(ctx.message.id),))
                 if not cursor.fetchone():
                     return
                 member = member or ctx.author
                 cursor.execute(
-                    "SELECT balance FROM web_owo_balances WHERE user_id = %s",
+                    "SELECT balance FROM web_owo_balances WHERE user_id = ?",
                     (str(member.id),),
                 )
                 row = cursor.fetchone()
                 amount = int(row[0] or 0) if row else 0
     except Exception:
         # DB重複防止が使えない場合は既存の残高表示を止めず、エラーを記録する。
-        print("[CASH DEDUPE ERROR] Neon dedupe claim failed")
+        print("[CASH DEDUPE ERROR] Turso dedupe claim failed")
         traceback.print_exc()
 
     # 残高は上の同一DB接続で取得済み。
@@ -3541,20 +3485,20 @@ async def code_use_show_command(interaction: discord.Interaction):
         return
     await interaction.response.defer(ephemeral=True, thinking=True)
     try:
-        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+        with connect() as connection:
             with connection.cursor() as cursor:
                 cursor.execute("""
                     CREATE TABLE IF NOT EXISTS web_reward_codes (
                         code TEXT PRIMARY KEY, currency TEXT NOT NULL CHECK (currency IN ('OWO','MTC')),
-                        reward BIGINT NOT NULL CHECK (reward > 0), conditions JSONB NOT NULL DEFAULT '{}'::jsonb,
+                        reward BIGINT NOT NULL CHECK (reward > 0), conditions TEXT NOT NULL DEFAULT '{}',
                         max_uses BIGINT, used_count BIGINT NOT NULL DEFAULT 0, active BOOLEAN NOT NULL DEFAULT TRUE,
-                        created_by TEXT NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                        created_by TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
                     )
                 """)
                 cursor.execute("""
                     CREATE TABLE IF NOT EXISTS web_reward_code_uses (
                         code TEXT NOT NULL REFERENCES web_reward_codes(code), user_id TEXT NOT NULL,
-                        currency TEXT NOT NULL, reward BIGINT NOT NULL, used_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                        currency TEXT NOT NULL, reward BIGINT NOT NULL, used_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
                         PRIMARY KEY (code,user_id)
                     )
                 """)
@@ -3569,7 +3513,7 @@ async def code_use_show_command(interaction: discord.Interaction):
         await interaction.followup.send(embed=view.make_embed(), view=view, ephemeral=True)
     except Exception:
         traceback.print_exc()
-        await interaction.followup.send("コード利用履歴の取得に失敗したよ。Neonの接続を確認してね。", ephemeral=True)
+        await interaction.followup.send("コード利用履歴の取得に失敗したよ。Tursoの接続を確認してね。", ephemeral=True)
 
 
 bot.tree.add_command(code_group)
@@ -3601,7 +3545,7 @@ async def vip_plus_setting_command(
     try:
         save_json(VIP_PLUS_SETTINGS_KEY, settings)
     except Exception:
-        await interaction.response.send_message("❌ VIP+設定をNeonに保存できなかったよ。", ephemeral=True)
+        await interaction.response.send_message("❌ VIP+設定をTursoに保存できなかったよ。", ephemeral=True)
         return
     await interaction.response.send_message(
         "✅ **VIP+設定を保存したよ！**\\n"
@@ -3650,19 +3594,19 @@ async def code_setup_command(
     min_deposit = int(min_owo_deposit) if "deposit" in selected else None
     max_count = int(max_uses) if "limit" in selected else None
     try:
-        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+        with connect() as connection:
             with connection.cursor() as cursor:
                 cursor.execute("""
                     CREATE TABLE IF NOT EXISTS web_reward_codes (
                         code TEXT PRIMARY KEY, currency TEXT NOT NULL CHECK (currency IN ('OWO','MTC')),
-                        reward BIGINT NOT NULL CHECK (reward > 0), conditions JSONB NOT NULL DEFAULT '{}'::jsonb,
+                        reward BIGINT NOT NULL CHECK (reward > 0), conditions TEXT NOT NULL DEFAULT '{}',
                         max_uses BIGINT, used_count BIGINT NOT NULL DEFAULT 0, active BOOLEAN NOT NULL DEFAULT TRUE,
-                        created_by TEXT NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                        created_by TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
                     )
                 """)
                 cursor.execute("""
                     INSERT INTO web_reward_codes(code,currency,reward,conditions,max_uses,created_by)
-                    VALUES (%s,%s,%s,%s::jsonb,%s,%s)
+                    VALUES (?,?,?,?,?,?)
                 """, (code_value,currency.value,int(reward),json.dumps({"min_owo_deposit":min_deposit}),max_count,str(interaction.user.id)))
         await interaction.response.send_message(
             f"✅ コード **{code_value}** を作成したよ。\n報酬：**{int(reward):,} {currency.value}**\n"
@@ -3672,7 +3616,7 @@ async def code_setup_command(
             + "\nWeb版Moreから引き換えできるよ。",
             ephemeral=True,
         )
-    except psycopg2.errors.UniqueViolation:
+    except sqlite3.IntegrityError:
         await interaction.response.send_message("そのコードは既に使われているよ。", ephemeral=True)
     except Exception:
         traceback.print_exc()
@@ -3711,11 +3655,12 @@ async def all_cash_command(interaction: discord.Interaction):
         member_ids = [str(member.id) for member in members]
         owo_scores = {}
         if member_ids:
-            with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+            with connect() as connection:
                 with connection.cursor() as cursor:
+                    placeholders = ",".join("?" for _ in member_ids)
                     cursor.execute(
-                        "SELECT user_id, balance FROM web_owo_balances WHERE user_id = ANY(%s)",
-                        (member_ids,),
+                        f"SELECT user_id, balance FROM web_owo_balances WHERE user_id IN ({placeholders})",
+                        tuple(str(member_id) for member_id in member_ids),
                     )
                     owo_scores = {str(row[0]): int(row[1] or 0) for row in cursor.fetchall()}
     except Exception:
@@ -4518,26 +4463,26 @@ async def add_owo_command(
     if member.bot:
         await interaction.response.send_message("Botアカウントには追加できないよ。", ephemeral=True)
         return
-    if not DATABASE_URL:
-        await interaction.response.send_message("Neonデータベースに接続できないよ。", ephemeral=True)
+    if not TURSO_DATABASE_URL:
+        await interaction.response.send_message("Tursoデータベースに接続できないよ。", ephemeral=True)
         return
 
     try:
-        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+        with connect() as connection:
             with connection.cursor() as cursor:
                 cursor.execute("""
                     CREATE TABLE IF NOT EXISTS web_owo_balances (
                         user_id TEXT PRIMARY KEY,
                         balance BIGINT NOT NULL DEFAULT 0,
-                        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                        updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
                     )
                 """)
                 cursor.execute("""
                     INSERT INTO web_owo_balances (user_id, balance, updated_at)
-                    VALUES (%s, %s, NOW())
+                    VALUES (?, ?, CURRENT_TIMESTAMP)
                     ON CONFLICT (user_id) DO UPDATE
                     SET balance = web_owo_balances.balance + EXCLUDED.balance,
-                        updated_at = NOW()
+                        updated_at = CURRENT_TIMESTAMP
                     RETURNING balance
                 """, (str(member.id), int(amount)))
                 after = int(cursor.fetchone()[0])
@@ -4782,7 +4727,7 @@ async def casino_win_log(interaction: discord.Interaction, channel: discord.Text
     try:
         await set_win_log_channel_id(channel.id)
     except Exception:
-        await interaction.response.send_message("Neonへの保存に失敗したよ。ログを確認してね。", ephemeral=True)
+        await interaction.response.send_message("Tursoへの保存に失敗したよ。ログを確認してね。", ephemeral=True)
         traceback.print_exc()
         return
     success_message = f"✅ 勝利ログの送信先を {channel.mention} に設定したよ。\nWeb版・Discord版の両方で、純利益がプラスになった勝利だけを送信するよ。"
@@ -6180,7 +6125,7 @@ async def free_score_panel_command(interaction: discord.Interaction):
 
 @bot.tree.command(
     name="coinrecovery",
-    description="廃止済み。残高はNeonを正本として管理します。",
+    description="廃止済み。残高はTursoを正本として管理します。",
 )
 async def coinrecovery_command(interaction: discord.Interaction):
     if not await require_owner(interaction):
@@ -6188,7 +6133,7 @@ async def coinrecovery_command(interaction: discord.Interaction):
     await interaction.response.send_message(
         "このコマンドによる残高復旧は廃止しました。\n"
         "Discordログはゲーム履歴の確認専用で、残高の復元・変更には使用しません。\n"
-        "現在の残高はNeonに保存された値だけを使用します。",
+        "現在の残高はTursoに保存された値だけを使用します。",
         ephemeral=True,
     )
 
@@ -6250,16 +6195,16 @@ def web_update_presence():
         expired = [key for key, record in WEB_PRESENCE_SESSIONS.items() if (record.get('seen_at', 0) if isinstance(record, dict) else record) < cutoff]
         for key in expired: WEB_PRESENCE_SESSIONS.pop(key, None)
         WEB_PRESENCE_SESSIONS[presence_id] = {'seen_at': now, 'display_name': str(user.get('display_name') or user.get('username') or 'Discord User'), 'username': str(user.get('username') or ''), 'avatar': user.get('avatar'), 'authenticated': True}
-    if DATABASE_URL:
+    if TURSO_DATABASE_URL:
         try:
             visit_session_id = session.get('web_visit_session_id')
             if not visit_session_id:
                 visit_session_id = secrets.token_urlsafe(24)
                 session['web_visit_session_id'] = visit_session_id
-            with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+            with connect() as connection:
                 with connection.cursor() as cursor:
-                    cursor.execute('''CREATE TABLE IF NOT EXISTS web_visit_sessions (session_id TEXT PRIMARY KEY, user_id TEXT NOT NULL, username TEXT, display_name TEXT NOT NULL, avatar TEXT, first_seen TIMESTAMPTZ NOT NULL DEFAULT NOW(), last_seen TIMESTAMPTZ NOT NULL DEFAULT NOW())''')
-                    cursor.execute('''INSERT INTO web_visit_sessions (session_id,user_id,username,display_name,avatar) VALUES (%s,%s,%s,%s,%s) ON CONFLICT (session_id) DO UPDATE SET username=EXCLUDED.username, display_name=EXCLUDED.display_name, avatar=EXCLUDED.avatar, last_seen=NOW()''', (visit_session_id, str(user['id']), user.get('username'), user.get('display_name') or user.get('username') or 'Discord User', user.get('avatar')))
+                    cursor.execute('''CREATE TABLE IF NOT EXISTS web_visit_sessions (session_id TEXT PRIMARY KEY, user_id TEXT NOT NULL, username TEXT, display_name TEXT NOT NULL, avatar TEXT, first_seen TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, last_seen TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)''')
+                    cursor.execute('''INSERT INTO web_visit_sessions (session_id,user_id,username,display_name,avatar) VALUES (?,?,?,?,?) ON CONFLICT (session_id) DO UPDATE SET username=EXCLUDED.username, display_name=EXCLUDED.display_name, avatar=EXCLUDED.avatar, last_seen=CURRENT_TIMESTAMP''', (visit_session_id, str(user['id']), user.get('username'), user.get('display_name') or user.get('username') or 'Discord User', user.get('avatar')))
                 connection.commit()
         except Exception:
             app.logger.exception('Could not record Discord visitor history')
@@ -6391,7 +6336,7 @@ VIDEOSLOT_ASSET_KEYS = (
     "scene_background.mp4",
 )
 
-# Neon内の既存キー（.webp）を維持しつつ、PNG実データに合わせてWeb公開URLは.pngに統一する。
+# Turso内の既存キー（.webp）を維持しつつ、PNG実データに合わせてWeb公開URLは.pngに統一する。
 VIDEOSLOT_ASSET_ALIASES = {
     "scene_bg.png": "scene_bg.webp",
     "scene_character.png": "scene_character.webp",
@@ -6402,7 +6347,7 @@ VIDEOSLOT_ASSET_ALIASES = {
     "scene_bowl_8.png": "scene_bowl_8.webp",
 }
 
-@app_commands.command(name="videoslot_assets", description="動画スロット演出用の画像7枚をNeonへ保存（Botオーナー専用）")
+@app_commands.command(name="videoslot_assets", description="動画スロット演出用の画像7枚をTursoへ保存（Botオーナー専用）")
 @app_commands.describe(
     background="1枚目：背景画像",
     character="2枚目：左側の人物画像",
@@ -6422,13 +6367,13 @@ async def upload_videoslot_assets(
     bowl_stage7: discord.Attachment,
     bowl_stage8: discord.Attachment,
 ):
-    """Bot owner only: save seven video-slot scene images to Neon."""
+    """Bot owner only: save seven video-slot scene images to Turso."""
     if not await bot.is_owner(interaction.user):
         await interaction.response.send_message("このコマンドはBotオーナー専用です。", ephemeral=True)
         return
     attachments = [background, character, bowl_stage4, bowl_stage5, bowl_stage6, bowl_stage7, bowl_stage8]
-    if not DATABASE_URL:
-        await interaction.response.send_message("DATABASE_URLが設定されていないためNeonへ保存できません。", ephemeral=True)
+    if not TURSO_DATABASE_URL:
+        await interaction.response.send_message("TURSO_DATABASE_URLが設定されていないためTursoへ保存できません。", ephemeral=True)
         return
     if any(not (a.content_type or "").startswith("image/") for a in attachments):
         await interaction.response.send_message("7項目すべて画像ファイルを指定してください。", ephemeral=True)
@@ -6456,35 +6401,35 @@ async def upload_videoslot_assets(
             payloads.append((key, content_type, data))
 
         def save_assets():
-            with psycopg2.connect(DATABASE_URL, connect_timeout=15) as connection:
+            with connect() as connection:
                 with connection.cursor() as cursor:
                     cursor.execute("""
                         CREATE TABLE IF NOT EXISTS web_videoslot_assets (
                             asset_key TEXT PRIMARY KEY,
                             content_type TEXT NOT NULL,
                             asset_data BYTEA NOT NULL,
-                            updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
                         )
                     """)
                     for key, content_type, data in payloads:
                         cursor.execute("""
                             INSERT INTO web_videoslot_assets (asset_key, content_type, asset_data, updated_at)
-                            VALUES (%s, %s, %s, NOW())
+                            VALUES (?, ?, ?, CURRENT_TIMESTAMP)
                             ON CONFLICT (asset_key) DO UPDATE SET
                                 content_type=EXCLUDED.content_type,
                                 asset_data=EXCLUDED.asset_data,
-                                updated_at=NOW()
-                        """, (key, content_type, psycopg2.Binary(data)))
+                                updated_at=CURRENT_TIMESTAMP
+                        """, (key, content_type, data))
         await asyncio.to_thread(save_assets)
-        await interaction.followup.send("✅ 画像7枚をNeonに保存したよ。Web側で読み込める状態になりました。", ephemeral=True)
+        await interaction.followup.send("✅ 画像7枚をTursoに保存したよ。Web側で読み込める状態になりました。", ephemeral=True)
     except Exception as error:
         print(f"[VIDEOSLOT ASSET UPLOAD ERROR] {error}")
-        await interaction.followup.send("❌ Neonへの保存に失敗しました。Renderログを確認してください。", ephemeral=True)
+        await interaction.followup.send("❌ Tursoへの保存に失敗しました。Renderログを確認してください。", ephemeral=True)
 
 
 bot.tree.add_command(upload_videoslot_assets)
 
-@app_commands.command(name="videoslot_video", description="VIDEO SLOTの背景動画をNeonへ保存（Botオーナー専用）")
+@app_commands.command(name="videoslot_video", description="VIDEO SLOTの背景動画をTursoへ保存（Botオーナー専用）")
 @app_commands.describe(
     video="背景に流すMP4動画（直接添付する場合）",
     video_url="Discordに投稿したMP4動画のリンク（添付できない場合）",
@@ -6497,8 +6442,8 @@ async def upload_videoslot_video(
     if not await bot.is_owner(interaction.user):
         await interaction.response.send_message("このコマンドはBotオーナー専用です。", ephemeral=True)
         return
-    if not DATABASE_URL:
-        await interaction.response.send_message("DATABASE_URLが設定されていないためNeonへ保存できません。", ephemeral=True)
+    if not TURSO_DATABASE_URL:
+        await interaction.response.send_message("TURSO_DATABASE_URLが設定されていないためTursoへ保存できません。", ephemeral=True)
         return
     if (video is None) == (not video_url):
         await interaction.response.send_message("MP4を添付するか、video_urlにDiscord動画リンクを指定してください。どちらか一方です。", ephemeral=True)
@@ -6551,29 +6496,29 @@ async def upload_videoslot_video(
         if len(data) < 12 or data[4:8] != b"ftyp":
             raise ValueError("file is not a valid MP4")
         def save_video():
-            with psycopg2.connect(DATABASE_URL, connect_timeout=20) as connection:
+            with connect() as connection:
                 with connection.cursor() as cursor:
                     cursor.execute("""
                         CREATE TABLE IF NOT EXISTS web_videoslot_assets (
                             asset_key TEXT PRIMARY KEY,
                             content_type TEXT NOT NULL,
                             asset_data BYTEA NOT NULL,
-                            updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
                         )
                     """)
                     cursor.execute("""
                         INSERT INTO web_videoslot_assets (asset_key, content_type, asset_data, updated_at)
-                        VALUES (%s, 'video/mp4', %s, NOW())
+                        VALUES (?, 'video/mp4', ?, CURRENT_TIMESTAMP)
                         ON CONFLICT (asset_key) DO UPDATE SET
                             content_type=EXCLUDED.content_type,
                             asset_data=EXCLUDED.asset_data,
-                            updated_at=NOW()
-                    """, ("scene_background.mp4", psycopg2.Binary(data)))
+                            updated_at=CURRENT_TIMESTAMP
+                    """, ("scene_background.mp4", data))
         await asyncio.to_thread(save_video)
-        await interaction.followup.send("✅ 背景動画をNeonに保存しました。/videoslotでループ再生します。", ephemeral=True)
+        await interaction.followup.send("✅ 背景動画をTursoに保存しました。/videoslotでループ再生します。", ephemeral=True)
     except Exception as error:
         print(f"[VIDEOSLOT VIDEO UPLOAD ERROR] {error}")
-        message = "動画のNeon保存に失敗しました。"
+        message = "動画のTurso保存に失敗しました。"
         if "20MB" in str(error):
             message = "動画は20MB以下にしてください。"
         elif "valid MP4" in str(error):
@@ -6588,18 +6533,18 @@ def web_is_owner(user):
 
 
 def web_get_setting(setting_key, default_message):
-    if not DATABASE_URL:
-        raise RuntimeError("DATABASE_URL is not configured")
-    with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+    if not TURSO_DATABASE_URL:
+        raise RuntimeError("TURSO_DATABASE_URL is not configured")
+    with connect() as connection:
         with connection.cursor() as cursor:
             cursor.execute("""
                 CREATE TABLE IF NOT EXISTS web_site_settings (
                     setting_key TEXT PRIMARY KEY,
-                    setting_value JSONB NOT NULL,
-                    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                    setting_value TEXT NOT NULL,
+                    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
                 )
             """)
-            cursor.execute("SELECT setting_value FROM web_site_settings WHERE setting_key = %s", (setting_key,))
+            cursor.execute("SELECT setting_value FROM web_site_settings WHERE setting_key = ?", (setting_key,))
             row = cursor.fetchone()
     if not row:
         return {"enabled": False, "message": default_message}
@@ -6613,23 +6558,23 @@ def web_get_setting(setting_key, default_message):
 
 
 def web_set_setting(setting_key, enabled, message):
-    if not DATABASE_URL:
-        raise RuntimeError("DATABASE_URL is not configured")
+    if not TURSO_DATABASE_URL:
+        raise RuntimeError("TURSO_DATABASE_URL is not configured")
     payload = json.dumps({"enabled": bool(enabled), "message": str(message)})
-    with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+    with connect() as connection:
         with connection.cursor() as cursor:
             cursor.execute("""
                 CREATE TABLE IF NOT EXISTS web_site_settings (
                     setting_key TEXT PRIMARY KEY,
-                    setting_value JSONB NOT NULL,
-                    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                    setting_value TEXT NOT NULL,
+                    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
                 )
             """)
             cursor.execute("""
                 INSERT INTO web_site_settings (setting_key, setting_value, updated_at)
-                VALUES (%s, %s::jsonb, NOW())
+                VALUES (?, ?, CURRENT_TIMESTAMP)
                 ON CONFLICT (setting_key) DO UPDATE
-                SET setting_value = EXCLUDED.setting_value, updated_at = NOW()
+                SET setting_value = EXCLUDED.setting_value, updated_at = CURRENT_TIMESTAMP
             """, (setting_key, payload))
 
 
@@ -6810,7 +6755,7 @@ def web_owner_maintenance_api():
 
 
 def web_oauth_configured():
-    return all((app.secret_key, DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET, DISCORD_REDIRECT_URI, DATABASE_URL))
+    return all((app.secret_key, DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET, DISCORD_REDIRECT_URI, TURSO_DATABASE_URL, TURSO_AUTH_TOKEN))
 
 
 def web_discord_request(url, data=None, access_token=None):
@@ -6928,22 +6873,24 @@ def web_vip_adjust_settlement(user_id, stake, payout):
 
 
 def web_slot_get_free_games(discord_user_id):
-    with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+    with connect() as connection:
         with connection.cursor() as cursor:
-            cursor.execute("SELECT to_regclass('public.web_videoslot_state')")
-            if cursor.fetchone()[0] is None:
+            cursor.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='web_videoslot_state'"
+            )
+            if cursor.fetchone() is None:
                 return 0
-            cursor.execute("SELECT free_games FROM web_videoslot_state WHERE user_id=%s", (str(discord_user_id),))
+            cursor.execute("SELECT free_games FROM web_videoslot_state WHERE user_id=?", (str(discord_user_id),))
             row = cursor.fetchone()
     return int(row[0]) if row else 0
 
 
 def web_read_owo_score(discord_user_id):
     """Read the independent Mbot Web OWO score ledger."""
-    with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+    with connect() as connection:
         with connection.cursor() as cursor:
             cursor.execute(
-                "SELECT balance FROM web_owo_balances WHERE user_id = %s",
+                "SELECT balance FROM web_owo_balances WHERE user_id = ?",
                 (str(discord_user_id),),
             )
             row = cursor.fetchone()
@@ -6952,26 +6899,26 @@ def web_read_owo_score(discord_user_id):
 
 def web_update_owo_score(discord_user_id, *, change=None, set_to=None):
     """Atomically change or set the shared Web OWO score balance."""
-    if not DATABASE_URL:
-        raise RuntimeError("DATABASE_URL is required")
+    if not TURSO_DATABASE_URL:
+        raise RuntimeError("TURSO_DATABASE_URL is required")
     if (change is None) == (set_to is None):
         raise ValueError("Specify exactly one of change or set_to")
     uid = str(discord_user_id)
-    with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+    with connect() as connection:
         with connection.cursor() as cursor:
             cursor.execute("""
                 CREATE TABLE IF NOT EXISTS web_owo_balances (
                     user_id TEXT PRIMARY KEY,
                     balance BIGINT NOT NULL DEFAULT 0,
-                    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
                 )
             """)
             cursor.execute(
-                "INSERT INTO web_owo_balances(user_id,balance) VALUES(%s,0) ON CONFLICT(user_id) DO NOTHING",
+                "INSERT INTO web_owo_balances(user_id,balance) VALUES(?,0) ON CONFLICT(user_id) DO NOTHING",
                 (uid,),
             )
             cursor.execute(
-                "SELECT balance FROM web_owo_balances WHERE user_id=%s FOR UPDATE",
+                "SELECT balance FROM web_owo_balances WHERE user_id=?",
                 (uid,),
             )
             before = int(cursor.fetchone()[0] or 0)
@@ -6979,7 +6926,7 @@ def web_update_owo_score(discord_user_id, *, change=None, set_to=None):
             if after < 0:
                 raise ValueError("insufficient_balance")
             cursor.execute(
-                "UPDATE web_owo_balances SET balance=%s,updated_at=NOW() WHERE user_id=%s",
+                "UPDATE web_owo_balances SET balance=?,updated_at=CURRENT_TIMESTAMP WHERE user_id=?",
                 (after, uid),
             )
     return before, after
@@ -6987,10 +6934,10 @@ def web_update_owo_score(discord_user_id, *, change=None, set_to=None):
 
 def web_read_score(discord_user_id):
     # Botが使用しているscores.jsonを読み取り専用で参照する。
-    with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+    with connect() as connection:
         with connection.cursor() as cursor:
             cursor.execute(
-                "SELECT payload ->> %s FROM bot_json_data WHERE data_key = %s",
+                "SELECT json_extract(payload, '$.' || json_quote(?)) FROM bot_json_data WHERE data_key = ?",
                 (str(discord_user_id), SCORE_DATA_KEY),
             )
             row = cursor.fetchone()
@@ -7002,18 +6949,18 @@ def web_read_score(discord_user_id):
         return 0
 
 def web_get_language(discord_user_id):
-    """Read per-Discord-account language preference from Neon. English is the default."""
-    with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+    """Read per-Discord-account language preference from Turso. English is the default."""
+    with connect() as connection:
         with connection.cursor() as cursor:
             cursor.execute("""
                 CREATE TABLE IF NOT EXISTS web_user_preferences (
                     user_id TEXT PRIMARY KEY,
                     language TEXT NOT NULL DEFAULT 'en',
-                    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
                 )
             """)
             cursor.execute(
-                "SELECT language FROM web_user_preferences WHERE user_id = %s",
+                "SELECT language FROM web_user_preferences WHERE user_id = ?",
                 (str(discord_user_id),),
             )
             row = cursor.fetchone()
@@ -7025,7 +6972,7 @@ def web_language_preference():
     user = session.get("user")
     if not isinstance(user, dict) or not user.get("id"):
         return jsonify({"error": "login_required"}), 401
-    if not DATABASE_URL:
+    if not TURSO_DATABASE_URL:
         return jsonify({"error": "database_unavailable"}), 503
 
     if request.method == "GET":
@@ -7044,20 +6991,20 @@ def web_language_preference():
     if language not in ("ja", "en"):
         return jsonify({"error": "invalid_language", "message": "Choose Japanese or English."}), 400
     try:
-        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+        with connect() as connection:
             with connection.cursor() as cursor:
                 cursor.execute("""
                     CREATE TABLE IF NOT EXISTS web_user_preferences (
                         user_id TEXT PRIMARY KEY,
                         language TEXT NOT NULL DEFAULT 'en',
-                        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                        updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
                     )
                 """)
                 cursor.execute("""
                     INSERT INTO web_user_preferences (user_id, language, updated_at)
-                    VALUES (%s, %s, NOW())
+                    VALUES (?, ?, CURRENT_TIMESTAMP)
                     ON CONFLICT (user_id) DO UPDATE
-                    SET language = EXCLUDED.language, updated_at = NOW()
+                    SET language = EXCLUDED.language, updated_at = CURRENT_TIMESTAMP
                 """, (str(user["id"]), language))
         return jsonify({"ok": True, "language": language})
     except Exception:
@@ -7068,19 +7015,19 @@ def web_language_preference():
 
 
 def web_get_preferences(discord_user_id):
-    with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+    with connect() as connection:
         with connection.cursor() as cursor:
             cursor.execute("""
                 CREATE TABLE IF NOT EXISTS web_user_preferences (
                     user_id TEXT PRIMARY KEY,
                     language TEXT NOT NULL DEFAULT 'en',
-                    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
                 )
             """)
-            cursor.execute("ALTER TABLE web_user_preferences ADD COLUMN IF NOT EXISTS theme TEXT NOT NULL DEFAULT 'dark'")
-            cursor.execute("ALTER TABLE web_user_preferences ADD COLUMN IF NOT EXISTS currency TEXT NOT NULL DEFAULT '$'")
+            ensure_column(cursor, "web_user_preferences", "theme TEXT NOT NULL DEFAULT 'dark'")
+            ensure_column(cursor, "web_user_preferences", "currency TEXT NOT NULL DEFAULT '$'")
             cursor.execute(
-                "SELECT language, theme, currency FROM web_user_preferences WHERE user_id = %s",
+                "SELECT language, theme, currency FROM web_user_preferences WHERE user_id = ?",
                 (str(discord_user_id),),
             )
             row = cursor.fetchone()
@@ -7098,7 +7045,7 @@ def web_preferences_api():
     user = session.get("user")
     if not isinstance(user, dict) or not user.get("id"):
         return jsonify({"error": "login_required"}), 401
-    if not DATABASE_URL:
+    if not TURSO_DATABASE_URL:
         return jsonify({"error": "database_unavailable"}), 503
     if request.method == "GET":
         try:
@@ -7117,25 +7064,25 @@ def web_preferences_api():
     if language not in ("ja", "en") or theme not in ("dark", "light") or currency not in ("$", "OWO"):
         return jsonify({"error": "invalid_preferences"}), 400
     try:
-        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+        with connect() as connection:
             with connection.cursor() as cursor:
                 cursor.execute("""
                     CREATE TABLE IF NOT EXISTS web_user_preferences (
                         user_id TEXT PRIMARY KEY,
                         language TEXT NOT NULL DEFAULT 'en',
-                        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                        updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
                     )
                 """)
-                cursor.execute("ALTER TABLE web_user_preferences ADD COLUMN IF NOT EXISTS theme TEXT NOT NULL DEFAULT 'dark'")
-                cursor.execute("ALTER TABLE web_user_preferences ADD COLUMN IF NOT EXISTS currency TEXT NOT NULL DEFAULT '$'")
+                ensure_column(cursor, "web_user_preferences", "theme TEXT NOT NULL DEFAULT 'dark'")
+                ensure_column(cursor, "web_user_preferences", "currency TEXT NOT NULL DEFAULT '$'")
                 cursor.execute("""
                     INSERT INTO web_user_preferences (user_id, language, theme, currency, updated_at)
-                    VALUES (%s, %s, %s, %s, NOW())
+                    VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP)
                     ON CONFLICT (user_id) DO UPDATE SET
                         language = EXCLUDED.language,
                         theme = EXCLUDED.theme,
                         currency = EXCLUDED.currency,
-                        updated_at = NOW()
+                        updated_at = CURRENT_TIMESTAMP
                 """, (str(user["id"]), language, theme, currency))
         return jsonify({"ok": True, "language": language, "theme": theme, "currency": currency})
     except Exception:
@@ -7148,33 +7095,33 @@ def web_win_history_api():
     user = session.get("user")
     if not isinstance(user, dict) or not user.get("id"):
         return jsonify({"error": "login_required"}), 401
-    if not DATABASE_URL:
+    if not TURSO_DATABASE_URL:
         return jsonify({"error": "database_unavailable"}), 503
     try:
-        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+        with connect() as connection:
             with connection.cursor() as cursor:
                 cursor.execute("""
                     CREATE TABLE IF NOT EXISTS web_user_win_history (
-                        id BIGSERIAL PRIMARY KEY,
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
                         user_id TEXT NOT NULL,
                         game TEXT NOT NULL,
                         currency TEXT NOT NULL DEFAULT '$',
                         net_win BIGINT NOT NULL,
                         balance_after BIGINT NOT NULL,
-                        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
                     )
                 """)
                 cursor.execute("""
                     SELECT game, currency, net_win, balance_after, created_at
                     FROM web_user_win_history
-                    WHERE user_id = %s
+                    WHERE user_id = ?
                     ORDER BY created_at DESC, id DESC
                     LIMIT 50
                 """, (str(user["id"]),))
                 rows = cursor.fetchall()
         return jsonify({"ok": True, "wins": [
             {"game": row[0], "currency": row[1], "net_win": int(row[2]),
-             "balance_after": int(row[3]), "created_at": row[4].isoformat()}
+             "balance_after": int(row[3]), "created_at": to_isoformat(row[4])}
             for row in rows
         ]})
     except Exception:
@@ -7222,17 +7169,17 @@ def web_th_public(state,score):
     return {"round_id":state.get("round_id"),"bet":int(state["bet"]),"lane":int(state["lane"]),"depths":state["depths"],"total_digs":int(state["total_digs"]),"profit":int(state["profit"]),"finished":bool(state["finished"]),"board":board,"found":state.get("found",[]),"balance":int(score),"currency":state.get("currency","$")}
 
 def web_th_ensure_table(cursor):
-    cursor.execute("CREATE TABLE IF NOT EXISTS web_treasure_hunt_games (user_id TEXT PRIMARY KEY,state JSONB NOT NULL,updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())")
+    cursor.execute("CREATE TABLE IF NOT EXISTS web_treasure_hunt_games (user_id TEXT PRIMARY KEY,state TEXT NOT NULL,updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)")
 
 @app.route("/api/th/state")
 def web_th_state_api():
     user=session.get("user")
     if not isinstance(user,dict) or not user.get("id"): return jsonify({"error":"login_required","message":"Discordログインが必要です。"}),401
     try:
-        with psycopg2.connect(DATABASE_URL,connect_timeout=8) as con:
+        with connect() as con:
             with con.cursor() as cur:
                 web_th_ensure_table(cur)
-                cur.execute("SELECT state FROM web_treasure_hunt_games WHERE user_id=%s",(str(user["id"]),))
+                cur.execute("SELECT state FROM web_treasure_hunt_games WHERE user_id=?",(str(user["id"]),))
                 row=cur.fetchone(); state=row[0] if row else None
                 requested_currency=str(request.args.get("currency","$")).upper()
                 if requested_currency not in ("$","OWO"): requested_currency="$"
@@ -7258,16 +7205,16 @@ def web_th_start_api():
     uid=str(user["id"])
     try:
         settings=get_server_settings(None)
-        with psycopg2.connect(DATABASE_URL,connect_timeout=8) as con:
+        with connect() as con:
             with con.cursor() as cur:
                 web_th_ensure_table(cur)
-                cur.execute("INSERT INTO web_treasure_hunt_games(user_id,state) VALUES(%s,'{}'::jsonb) ON CONFLICT(user_id) DO NOTHING",(uid,))
-                cur.execute("SELECT state FROM web_treasure_hunt_games WHERE user_id=%s FOR UPDATE",(uid,))
+                cur.execute("INSERT INTO web_treasure_hunt_games(user_id,state) VALUES(?,'{}') ON CONFLICT(user_id) DO NOTHING",(uid,))
+                cur.execute("SELECT state FROM web_treasure_hunt_games WHERE user_id=?",(uid,))
                 old=cur.fetchone()[0]
                 if old and old.get("round_id") and not old.get("finished"): return jsonify({"error":"active_round","message":"進行中のゲームがあります。"}),409
                 score=web_hl_score(cur,uid,currency); state=web_th_create_state(bet,lane,settings)
                 state["currency"]=currency
-                cur.execute("UPDATE web_treasure_hunt_games SET state=%s::jsonb,updated_at=NOW() WHERE user_id=%s",(json.dumps(state,ensure_ascii=False),uid))
+                cur.execute("UPDATE web_treasure_hunt_games SET state=?,updated_at=CURRENT_TIMESTAMP WHERE user_id=?",(json.dumps(state,ensure_ascii=False),uid))
         return jsonify(web_th_public(state,score))
     except Exception:
         app.logger.exception("Web TH start error")
@@ -7283,10 +7230,10 @@ def web_th_action_api():
     uid=str(user["id"])
     try:
         settings=get_server_settings(None)
-        with psycopg2.connect(DATABASE_URL,connect_timeout=8) as con:
+        with connect() as con:
             with con.cursor() as cur:
                 web_th_ensure_table(cur)
-                cur.execute("SELECT state FROM web_treasure_hunt_games WHERE user_id=%s FOR UPDATE",(uid,))
+                cur.execute("SELECT state FROM web_treasure_hunt_games WHERE user_id=?",(uid,))
                 row=cur.fetchone()
                 if not row or not row[0] or not row[0].get("round_id") or row[0].get("finished"): return jsonify({"error":"no_active_round","message":"進行中のゲームがありません。"}),404
                 state=row[0]; currency=str(state.get("currency","$")).upper()
@@ -7339,7 +7286,7 @@ def web_th_action_api():
                         state["vip_cashback"] = vip_cashback
                         state["vip_cashback_applied"] = True
                     web_hl_set_score(cur,uid,after,currency)
-                cur.execute("UPDATE web_treasure_hunt_games SET state=%s::jsonb,updated_at=NOW() WHERE user_id=%s",(json.dumps(state,ensure_ascii=False),uid))
+                cur.execute("UPDATE web_treasure_hunt_games SET state=?,updated_at=CURRENT_TIMESTAMP WHERE user_id=?",(json.dumps(state,ensure_ascii=False),uid))
         change=int(after-before)
         if action!="fin": schedule_web_coin_log(user,"TREASURE HUNT",action.upper(),change,before,after,"Lane "+str(lane+1)+" / Digs "+str(state["total_digs"]),payout=max(0,change))
         out=web_th_public(state,after); out["results"]=state.get("found",[])[-5:]
@@ -7420,8 +7367,8 @@ def web_excavation_ensure_tables(cursor, uid, currency):
         CREATE TABLE IF NOT EXISTS web_excavation_games (
             user_id TEXT NOT NULL,
             currency TEXT NOT NULL,
-            state JSONB NOT NULL,
-            updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            state TEXT NOT NULL,
+            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
             PRIMARY KEY (user_id, currency)
         )
     """)
@@ -7430,28 +7377,28 @@ def web_excavation_ensure_tables(cursor, uid, currency):
             CREATE TABLE IF NOT EXISTS web_owo_balances (
                 user_id TEXT PRIMARY KEY,
                 balance BIGINT NOT NULL DEFAULT 0,
-                updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
             )
         """)
         cursor.execute(
-            "INSERT INTO web_owo_balances (user_id, balance) VALUES (%s, 0) ON CONFLICT (user_id) DO NOTHING",
+            "INSERT INTO web_owo_balances (user_id, balance) VALUES (?, 0) ON CONFLICT (user_id) DO NOTHING",
             (uid,)
         )
     else:
         _ensure_json_table(cursor)
         cursor.execute("""
             INSERT INTO bot_json_data (data_key, payload, updated_at)
-            VALUES (%s, jsonb_build_object(%s, 0), NOW())
+            VALUES (?, json_object(?, 0), CURRENT_TIMESTAMP)
             ON CONFLICT (data_key) DO NOTHING
         """, (SCORE_DATA_KEY, uid))
 
 
 def web_excavation_get_score(cursor, uid, currency):
     if currency == "OWO":
-        cursor.execute("SELECT balance FROM web_owo_balances WHERE user_id=%s FOR UPDATE", (uid,))
+        cursor.execute("SELECT balance FROM web_owo_balances WHERE user_id=?", (uid,))
     else:
         cursor.execute(
-            "SELECT payload ->> %s FROM bot_json_data WHERE data_key=%s FOR UPDATE",
+            "SELECT json_extract(payload, '$.' || json_quote(?)) FROM bot_json_data WHERE data_key=?",
             (uid, SCORE_DATA_KEY)
         )
     row = cursor.fetchone()
@@ -7461,15 +7408,15 @@ def web_excavation_get_score(cursor, uid, currency):
 def web_excavation_set_score(cursor, uid, value, currency):
     if currency == "OWO":
         cursor.execute(
-            "UPDATE web_owo_balances SET balance=%s, updated_at=NOW() WHERE user_id=%s",
+            "UPDATE web_owo_balances SET balance=?, updated_at=CURRENT_TIMESTAMP WHERE user_id=?",
             (int(value), uid)
         )
     else:
         cursor.execute("""
             UPDATE bot_json_data
-            SET payload=jsonb_set(COALESCE(payload, '{}'::jsonb), ARRAY[%s]::text[], to_jsonb(%s::bigint), true),
-                updated_at=NOW()
-            WHERE data_key=%s
+            SET payload=json_set(COALESCE(payload, '{}'), '$.' || json_quote(?), ?),
+                updated_at=CURRENT_TIMESTAMP
+            WHERE data_key=?
         """, (uid, int(value), SCORE_DATA_KEY))
 
 
@@ -7510,22 +7457,22 @@ def web_excavation_state_api():
         currency = "$"
     uid = str(user["id"])
     try:
-        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+        with connect() as connection:
             with connection.cursor() as cursor:
                 web_excavation_ensure_tables(cursor, uid, currency)
                 cursor.execute(
-                    "INSERT INTO web_excavation_games (user_id, currency, state) VALUES (%s, %s, %s::jsonb) ON CONFLICT (user_id, currency) DO NOTHING",
+                    "INSERT INTO web_excavation_games (user_id, currency, state) VALUES (?, ?, ?) ON CONFLICT (user_id, currency) DO NOTHING",
                     (uid, currency, json.dumps(web_excavation_new_state(currency), ensure_ascii=False))
                 )
                 cursor.execute(
-                    "SELECT state FROM web_excavation_games WHERE user_id=%s AND currency=%s",
+                    "SELECT state FROM web_excavation_games WHERE user_id=? AND currency=?",
                     (uid, currency)
                 )
                 stored_state = cursor.fetchone()[0]
                 state = web_excavation_normalize_state(stored_state, currency)
                 if state != stored_state:
                     cursor.execute(
-                        "UPDATE web_excavation_games SET state=%s::jsonb, updated_at=NOW() WHERE user_id=%s AND currency=%s",
+                        "UPDATE web_excavation_games SET state=?, updated_at=CURRENT_TIMESTAMP WHERE user_id=? AND currency=?",
                         (json.dumps(state, ensure_ascii=False), uid, currency)
                     )
                 score = web_excavation_get_score(cursor, uid, currency)
@@ -7554,15 +7501,15 @@ def web_excavation_spin_api():
     reels = [[random.choice(symbols) for _ in range(7)] for _ in range(3)]
     matches, attack_specs = web_excavation_find_matches(reels)
     try:
-        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+        with connect() as connection:
             with connection.cursor() as cursor:
                 web_excavation_ensure_tables(cursor, uid, currency)
                 cursor.execute(
-                    "INSERT INTO web_excavation_games (user_id, currency, state) VALUES (%s, %s, %s::jsonb) ON CONFLICT (user_id, currency) DO NOTHING",
+                    "INSERT INTO web_excavation_games (user_id, currency, state) VALUES (?, ?, ?) ON CONFLICT (user_id, currency) DO NOTHING",
                     (uid, currency, json.dumps(web_excavation_new_state(currency), ensure_ascii=False))
                 )
                 cursor.execute(
-                    "SELECT state FROM web_excavation_games WHERE user_id=%s AND currency=%s FOR UPDATE",
+                    "SELECT state FROM web_excavation_games WHERE user_id=? AND currency=?",
                     (uid, currency)
                 )
                 stored_state = cursor.fetchone()[0]
@@ -7613,7 +7560,7 @@ def web_excavation_spin_api():
                     })
                 web_excavation_set_score(cursor, uid, after, currency)
                 cursor.execute(
-                    "UPDATE web_excavation_games SET state=%s::jsonb, updated_at=NOW() WHERE user_id=%s AND currency=%s",
+                    "UPDATE web_excavation_games SET state=?, updated_at=CURRENT_TIMESTAMP WHERE user_id=? AND currency=?",
                     (json.dumps(state, ensure_ascii=False), uid, currency)
                 )
         change = after - before
@@ -7644,15 +7591,15 @@ def web_excavation_reset_api():
         return jsonify({"error": "invalid_currency"}), 400
     uid = str(user["id"])
     try:
-        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+        with connect() as connection:
             with connection.cursor() as cursor:
                 web_excavation_ensure_tables(cursor, uid, currency)
                 state = web_excavation_new_state(currency)
                 cursor.execute("""
                     INSERT INTO web_excavation_games (user_id, currency, state, updated_at)
-                    VALUES (%s, %s, %s::jsonb, NOW())
+                    VALUES (?, ?, ?, CURRENT_TIMESTAMP)
                     ON CONFLICT (user_id, currency) DO UPDATE
-                    SET state=EXCLUDED.state, updated_at=NOW()
+                    SET state=EXCLUDED.state, updated_at=CURRENT_TIMESTAMP
                 """, (uid, currency, json.dumps(state, ensure_ascii=False)))
                 score = web_excavation_get_score(cursor, uid, currency)
         return jsonify({"ok": True, "state": state, "balance": score})
@@ -7692,21 +7639,21 @@ def web_hl_deck():
 
 def web_hl_score(cursor, uid, currency="$"):
     if currency == "OWO":
-        cursor.execute("INSERT INTO web_owo_balances (user_id, balance) VALUES (%s, 0) ON CONFLICT (user_id) DO NOTHING", (str(uid),))
-        cursor.execute("SELECT balance FROM web_owo_balances WHERE user_id=%s FOR UPDATE", (str(uid),))
+        cursor.execute("INSERT INTO web_owo_balances (user_id, balance) VALUES (?, 0) ON CONFLICT (user_id) DO NOTHING", (str(uid),))
+        cursor.execute("SELECT balance FROM web_owo_balances WHERE user_id=?", (str(uid),))
         row=cursor.fetchone()
     else:
-        cursor.execute("SELECT payload ->> %s FROM bot_json_data WHERE data_key=%s FOR UPDATE",
+        cursor.execute("SELECT json_extract(payload, '$.' || json_quote(?)) FROM bot_json_data WHERE data_key=?",
                        (str(uid), str(SCORES_FILE)))
         row=cursor.fetchone()
     return int(row[0]) if row and row[0] is not None else 0
 
 def web_hl_set_score(cursor, uid, value, currency="$"):
     if currency == "OWO":
-        cursor.execute("UPDATE web_owo_balances SET balance=%s, updated_at=NOW() WHERE user_id=%s",
+        cursor.execute("UPDATE web_owo_balances SET balance=?, updated_at=CURRENT_TIMESTAMP WHERE user_id=?",
                        (int(value), str(uid)))
     else:
-        cursor.execute("UPDATE bot_json_data SET payload=jsonb_set(payload,ARRAY[%s]::text[],to_jsonb(%s::bigint),true),updated_at=NOW() WHERE data_key=%s",
+        cursor.execute("UPDATE bot_json_data SET payload=json_set(payload,'$.' || json_quote(?),?),updated_at=CURRENT_TIMESTAMP WHERE data_key=?",
                        (str(uid),int(value),str(SCORES_FILE)))
 
 def web_hl_public(state, score):
@@ -7718,10 +7665,10 @@ def web_api_highlow_state():
     if not isinstance(user,dict) or not user.get("id"):
         return jsonify({"error":"login_required"}),401
     try:
-        with psycopg2.connect(DATABASE_URL,connect_timeout=8) as connection:
+        with connect() as connection:
             with connection.cursor() as cursor:
-                cursor.execute("CREATE TABLE IF NOT EXISTS web_highlow_games (user_id TEXT PRIMARY KEY,state JSONB NOT NULL,updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())")
-                cursor.execute("SELECT state FROM web_highlow_games WHERE user_id=%s",(str(user["id"]),))
+                cursor.execute("CREATE TABLE IF NOT EXISTS web_highlow_games (user_id TEXT PRIMARY KEY,state TEXT NOT NULL,updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)")
+                cursor.execute("SELECT state FROM web_highlow_games WHERE user_id=?",(str(user["id"]),))
                 row=cursor.fetchone()
                 game_state=row[0] if row else None
                 requested_currency=str(request.args.get("currency","$")).upper()
@@ -7761,11 +7708,11 @@ def web_api_highlow_start():
         return jsonify({"error":"invalid_bet","message":"BETは5〜1,000,000 scoreで指定してね。"}),400
     uid=str(user["id"])
     try:
-        with psycopg2.connect(DATABASE_URL,connect_timeout=8) as connection:
+        with connect() as connection:
             with connection.cursor() as cursor:
-                cursor.execute("CREATE TABLE IF NOT EXISTS web_highlow_games (user_id TEXT PRIMARY KEY,state JSONB NOT NULL,updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())")
-                cursor.execute("INSERT INTO web_highlow_games(user_id,state) VALUES(%s,'{}'::jsonb) ON CONFLICT(user_id) DO NOTHING",(uid,))
-                cursor.execute("SELECT state FROM web_highlow_games WHERE user_id=%s FOR UPDATE",(uid,))
+                cursor.execute("CREATE TABLE IF NOT EXISTS web_highlow_games (user_id TEXT PRIMARY KEY,state TEXT NOT NULL,updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)")
+                cursor.execute("INSERT INTO web_highlow_games(user_id,state) VALUES(?,'{}') ON CONFLICT(user_id) DO NOTHING",(uid,))
+                cursor.execute("SELECT state FROM web_highlow_games WHERE user_id=?",(uid,))
                 old=cursor.fetchone()[0]
                 if old and not old.get("finished"):
                     return jsonify({"error":"game_active","message":"進行中のゲームがあるよ。"}),409
@@ -7778,7 +7725,7 @@ def web_api_highlow_start():
                 state={"bet":bet,"mode":mode,"currency":currency,"prize":bet,"streak":0,"current":current,"next":nxt,"right":right,
                        "deck":deck,"history":[],"finished":False,"payout":0,
                        "last_result":"スタート！ "+("HIGH / LOW を選んでね。" if mode=="no_same" else "HIGH / LOW / SAME を選んでね。")}
-                cursor.execute("UPDATE web_highlow_games SET state=%s::jsonb,updated_at=NOW() WHERE user_id=%s",
+                cursor.execute("UPDATE web_highlow_games SET state=?,updated_at=CURRENT_TIMESTAMP WHERE user_id=?",
                                (json.dumps(state,ensure_ascii=False),uid))
                 after=before-bet
         schedule_web_coin_log({**user, "currency": currency},"ハイ＆ロー","START",-bet,before,after,"BET "+format(bet,",")+" score")
@@ -7800,9 +7747,9 @@ def web_api_highlow_action():
         return jsonify({"error":"invalid_action"}),400
     uid=str(user["id"])
     try:
-        with psycopg2.connect(DATABASE_URL,connect_timeout=8) as connection:
+        with connect() as connection:
             with connection.cursor() as cursor:
-                cursor.execute("SELECT state FROM web_highlow_games WHERE user_id=%s FOR UPDATE",(uid,))
+                cursor.execute("SELECT state FROM web_highlow_games WHERE user_id=?",(uid,))
                 row=cursor.fetchone()
                 if not row:return jsonify({"error":"no_game"}),404
                 state=row[0]
@@ -7904,7 +7851,7 @@ def web_api_highlow_action():
                     state["is_vip"] = is_vip
                     after = before + final_payout + vip_cashback
                     web_hl_set_score(cursor,uid,after,currency)
-                cursor.execute("UPDATE web_highlow_games SET state=%s::jsonb,updated_at=NOW() WHERE user_id=%s",
+                cursor.execute("UPDATE web_highlow_games SET state=?,updated_at=CURRENT_TIMESTAMP WHERE user_id=?",
                                (json.dumps(state,ensure_ascii=False),uid))
         # 開始時にBETを差し引いているため、終了時はBETを引いた純利益で勝利判定する。
         change=(after-before-bet) if state.get("finished") else 0
@@ -7931,29 +7878,29 @@ def web_redeem_code_api():
         return jsonify({"ok": False, "message": "コードを確認してね。"}), 400
     uid = str(user["id"])
     try:
-        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+        with connect() as connection:
             with connection.cursor() as cursor:
                 cursor.execute("""
                     CREATE TABLE IF NOT EXISTS web_reward_codes (
                         code TEXT PRIMARY KEY, currency TEXT NOT NULL CHECK (currency IN ('OWO','MTC')),
-                        reward BIGINT NOT NULL CHECK (reward > 0), conditions JSONB NOT NULL DEFAULT '{}'::jsonb,
+                        reward BIGINT NOT NULL CHECK (reward > 0), conditions TEXT NOT NULL DEFAULT '{}',
                         max_uses BIGINT, used_count BIGINT NOT NULL DEFAULT 0, active BOOLEAN NOT NULL DEFAULT TRUE,
-                        created_by TEXT NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                        created_by TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
                     )
                 """)
                 cursor.execute("""
                     CREATE TABLE IF NOT EXISTS web_reward_code_uses (
                         code TEXT NOT NULL REFERENCES web_reward_codes(code), user_id TEXT NOT NULL,
-                        currency TEXT NOT NULL, reward BIGINT NOT NULL, used_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                        currency TEXT NOT NULL, reward BIGINT NOT NULL, used_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
                         PRIMARY KEY (code,user_id)
                     )
                 """)
-                cursor.execute("SELECT currency,reward,conditions,max_uses,used_count,active FROM web_reward_codes WHERE code=%s FOR UPDATE", (code_value,))
+                cursor.execute("SELECT currency,reward,conditions,max_uses,used_count,active FROM web_reward_codes WHERE code=?", (code_value,))
                 row = cursor.fetchone()
                 if not row or not row[5]:
                     return jsonify({"ok": False, "message": "コードが見つからないか、無効だよ。"}), 404
                 currency, reward, conditions, max_uses, used_count, active = row
-                cursor.execute("SELECT 1 FROM web_reward_code_uses WHERE code=%s AND user_id=%s", (code_value,uid))
+                cursor.execute("SELECT 1 FROM web_reward_code_uses WHERE code=? AND user_id=?", (code_value,uid))
                 if cursor.fetchone():
                     return jsonify({"ok": False, "message": "このコードは既に使用済みだよ。"}), 409
                 if max_uses is not None and int(used_count) >= int(max_uses):
@@ -7961,14 +7908,14 @@ def web_redeem_code_api():
                 condition_data = conditions if isinstance(conditions, dict) else {}
                 min_deposit = int(condition_data.get("min_owo_deposit") or 0)
                 if min_deposit:
-                    cursor.execute("SELECT COALESCE(SUM(amount),0) FROM web_owo_transactions WHERE user_id=%s AND kind='deposit'", (uid,))
+                    cursor.execute("SELECT COALESCE(SUM(amount),0) FROM web_owo_transactions WHERE user_id=? AND kind='deposit'", (uid,))
                     deposited = int(cursor.fetchone()[0] or 0)
                     if deposited < min_deposit:
                         return jsonify({"ok": False, "message": f"累計OWO入金 {min_deposit:,} 以上が必要だよ。"}), 403
                 if currency == "OWO":
                     cursor.execute("""
-                        INSERT INTO web_owo_balances(user_id,balance,updated_at) VALUES (%s,%s,NOW())
-                        ON CONFLICT(user_id) DO UPDATE SET balance=web_owo_balances.balance+EXCLUDED.balance,updated_at=NOW()
+                        INSERT INTO web_owo_balances(user_id,balance,updated_at) VALUES (?,?,CURRENT_TIMESTAMP)
+                        ON CONFLICT(user_id) DO UPDATE SET balance=web_owo_balances.balance+EXCLUDED.balance,updated_at=CURRENT_TIMESTAMP
                         RETURNING balance
                     """, (uid,int(reward)))
                     new_score = int(cursor.fetchone()[0])
@@ -7976,16 +7923,16 @@ def web_redeem_code_api():
                     _ensure_json_table(cursor)
                     cursor.execute("""
                         INSERT INTO bot_json_data(data_key,payload,updated_at)
-                        VALUES (%s,jsonb_build_object(%s,%s::bigint),NOW())
+                        VALUES (?,json_object(?,?),CURRENT_TIMESTAMP)
                         ON CONFLICT(data_key) DO UPDATE SET
-                        payload=jsonb_set(COALESCE(bot_json_data.payload,'{}'::jsonb),ARRAY[%s]::text[],
-                          to_jsonb(COALESCE((bot_json_data.payload->>%s)::bigint,0)+%s::bigint),true),
-                        updated_at=NOW()
-                        RETURNING payload->>%s
+                        payload=json_set(COALESCE(bot_json_data.payload,'{}'),'$.' || json_quote(?),
+                          COALESCE((json_extract(bot_json_data.payload, '$.' || json_quote(?))),0)+?),
+                        updated_at=CURRENT_TIMESTAMP
+                        RETURNING payload
                     """, (SCORE_DATA_KEY,uid,int(reward),uid,uid,int(reward),uid))
-                    new_score = int(cursor.fetchone()[0] or 0)
-                cursor.execute("INSERT INTO web_reward_code_uses(code,user_id,currency,reward) VALUES (%s,%s,%s,%s)", (code_value,uid,currency,int(reward)))
-                cursor.execute("UPDATE web_reward_codes SET used_count=used_count+1 WHERE code=%s", (code_value,))
+                    new_score = int(cursor.fetchone()[0].get(uid, 0) or 0)
+                cursor.execute("INSERT INTO web_reward_code_uses(code,user_id,currency,reward) VALUES (?,?,?,?)", (code_value,uid,currency,int(reward)))
+                cursor.execute("UPDATE web_reward_codes SET used_count=used_count+1 WHERE code=?", (code_value,))
         return jsonify({"ok": True,"message": f"{int(reward):,} {currency} を受け取ったよ！","currency":currency,"reward":int(reward),"balance":new_score})
     except Exception:
         app.logger.exception("Reward code redemption failed")
@@ -8116,14 +8063,27 @@ def web_api_presence_users():
 @app.route('/api/owner/visitors', methods=['GET'])
 def web_api_owner_visitors():
     if not web_is_owner(session.get('user')): return jsonify({'error': 'forbidden'}), 403
-    if not DATABASE_URL: return jsonify({'error': 'database_unavailable'}), 503
+    if not TURSO_DATABASE_URL: return jsonify({'error': 'database_unavailable'}), 503
     try:
-        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+        with connect() as connection:
             with connection.cursor() as cursor:
-                cursor.execute('''CREATE TABLE IF NOT EXISTS web_visit_sessions (session_id TEXT PRIMARY KEY, user_id TEXT NOT NULL, username TEXT, display_name TEXT NOT NULL, avatar TEXT, first_seen TIMESTAMPTZ NOT NULL DEFAULT NOW(), last_seen TIMESTAMPTZ NOT NULL DEFAULT NOW())''')
-                cursor.execute('''SELECT user_id, (ARRAY_AGG(display_name ORDER BY last_seen DESC))[1], (ARRAY_AGG(username ORDER BY last_seen DESC))[1], (ARRAY_AGG(avatar ORDER BY last_seen DESC))[1], COUNT(*), MIN(first_seen), MAX(last_seen) FROM web_visit_sessions GROUP BY user_id ORDER BY MAX(last_seen) DESC LIMIT 500''')
+                cursor.execute('''CREATE TABLE IF NOT EXISTS web_visit_sessions (session_id TEXT PRIMARY KEY, user_id TEXT NOT NULL, username TEXT, display_name TEXT NOT NULL, avatar TEXT, first_seen TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, last_seen TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)''')
+                cursor.execute("""
+                    SELECT session.user_id,
+                           (SELECT latest.display_name FROM web_visit_sessions AS latest
+                            WHERE latest.user_id=session.user_id ORDER BY latest.last_seen DESC LIMIT 1),
+                           (SELECT latest.username FROM web_visit_sessions AS latest
+                            WHERE latest.user_id=session.user_id ORDER BY latest.last_seen DESC LIMIT 1),
+                           (SELECT latest.avatar FROM web_visit_sessions AS latest
+                            WHERE latest.user_id=session.user_id ORDER BY latest.last_seen DESC LIMIT 1),
+                           COUNT(*), MIN(session.first_seen), MAX(session.last_seen)
+                    FROM web_visit_sessions AS session
+                    GROUP BY session.user_id
+                    ORDER BY MAX(session.last_seen) DESC
+                    LIMIT 500
+                """)
                 rows = cursor.fetchall()
-        visitors = [{'user_id': r[0], 'display_name': r[1], 'username': r[2], 'avatar': r[3], 'visits': r[4], 'first_seen': r[5].isoformat(), 'last_seen': r[6].isoformat()} for r in rows]
+        visitors = [{'user_id': r[0], 'display_name': r[1], 'username': r[2], 'avatar': r[3], 'visits': r[4], 'first_seen': to_isoformat(r[5]), 'last_seen': to_isoformat(r[6])} for r in rows]
         return jsonify({'ok': True, 'visitors': visitors})
     except Exception:
         app.logger.exception('Could not load owner visitor history')
@@ -8134,23 +8094,23 @@ def web_slot_ensure_tables(cursor):
         CREATE TABLE IF NOT EXISTS web_videoslot_state (
             user_id TEXT PRIMARY KEY,
             free_games INTEGER NOT NULL DEFAULT 0,
-            cheese_cells JSONB NOT NULL DEFAULT '[]'::jsonb,
-            updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+            cheese_cells TEXT NOT NULL DEFAULT '[]',
+            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
         )
     """)
-    cursor.execute("ALTER TABLE web_videoslot_state ADD COLUMN IF NOT EXISTS cheese_cells JSONB NOT NULL DEFAULT '[]'::jsonb")
+    ensure_column(cursor, "web_videoslot_state", "cheese_cells TEXT NOT NULL DEFAULT '[]'")
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS web_videoslot_pending (
             token_id TEXT PRIMARY KEY,
             user_id TEXT NOT NULL,
             stake BIGINT NOT NULL,
             payout BIGINT NOT NULL,
-            board JSONB NOT NULL,
+            board TEXT NOT NULL,
             rare_count INTEGER NOT NULL,
             free_games_awarded INTEGER NOT NULL DEFAULT 0,
             status TEXT NOT NULL DEFAULT 'pending',
-            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-            settled_at TIMESTAMPTZ
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            settled_at TEXT
         )
     """)
 
@@ -8210,24 +8170,24 @@ def web_videoslot_start():
     token_id = secrets.token_urlsafe(32)
     try:
         with WEB_SCORE_LOCK:
-            with psycopg2.connect(DATABASE_URL, connect_timeout=10) as connection:
+            with connect() as connection:
                 with connection.cursor() as cursor:
                     _ensure_json_table(cursor)
                     web_slot_ensure_tables(cursor)
                     cursor.execute(
-                        "INSERT INTO bot_json_data (data_key, payload, updated_at) VALUES (%s, '{}'::jsonb, NOW()) ON CONFLICT (data_key) DO NOTHING",
+                        "INSERT INTO bot_json_data (data_key, payload, updated_at) VALUES (?, '{}', CURRENT_TIMESTAMP) ON CONFLICT (data_key) DO NOTHING",
                         (SCORE_DATA_KEY,)
                     )
                     cursor.execute(
-                        "INSERT INTO web_videoslot_state (user_id) VALUES (%s) ON CONFLICT (user_id) DO NOTHING",
+                        "INSERT INTO web_videoslot_state (user_id) VALUES (?) ON CONFLICT (user_id) DO NOTHING",
                         (user_id,)
                     )
                     cursor.execute(
-                        "SELECT COALESCE((payload ->> %s)::bigint, %s) FROM bot_json_data WHERE data_key = %s FOR UPDATE",
+                        "SELECT COALESCE((json_extract(payload, '$.' || json_quote(?))), ?) FROM bot_json_data WHERE data_key = ?",
                         (user_id, STARTING_SCORE, SCORE_DATA_KEY)
                     )
                     before = int(cursor.fetchone()[0])
-                    cursor.execute("SELECT free_games, cheese_cells FROM web_videoslot_state WHERE user_id = %s FOR UPDATE", (user_id,))
+                    cursor.execute("SELECT free_games, cheese_cells FROM web_videoslot_state WHERE user_id = ?", (user_id,))
                     state_row = cursor.fetchone()
                     free_games = int(state_row[0])
                     cheese_cells = list(state_row[1] or [])
@@ -8242,7 +8202,7 @@ def web_videoslot_start():
                                 chosen = secrets.choice(empty)
                                 cheese_cells[chosen] = True
                                 board[chosen // 3][chosen % 3] = cheese_symbol
-                    cursor.execute("UPDATE web_videoslot_state SET cheese_cells=%s::jsonb WHERE user_id=%s", (json.dumps(cheese_cells), user_id))
+                    cursor.execute("UPDATE web_videoslot_state SET cheese_cells=? WHERE user_id=?", (json.dumps(cheese_cells), user_id))
                     if is_free_spin:
                         if free_games < 1:
                             return jsonify({"error": "no_free_games", "message": "FREE GAMEの残り回数がないよ。"}), 400
@@ -8253,18 +8213,18 @@ def web_videoslot_start():
                             return jsonify({"error": "insufficient_score", "balance": before, "message": "残高が足りないよ。"}), 400
                         after_debit = before - stake
                         cursor.execute(
-                            "UPDATE bot_json_data SET payload = jsonb_set(payload, ARRAY[%s]::text[], to_jsonb(%s::bigint), true), updated_at = NOW() WHERE data_key = %s",
+                            "UPDATE bot_json_data SET payload = json_set(payload, '$.' || json_quote(?), ?), updated_at = CURRENT_TIMESTAMP WHERE data_key = ?",
                             (user_id, after_debit, SCORE_DATA_KEY)
                         )
                     free_games += awarded
                     cursor.execute(
-                        "UPDATE web_videoslot_state SET free_games = %s, updated_at = NOW() WHERE user_id = %s",
+                        "UPDATE web_videoslot_state SET free_games = ?, updated_at = CURRENT_TIMESTAMP WHERE user_id = ?",
                         (free_games, user_id)
                     )
                     cursor.execute(
                         """INSERT INTO web_videoslot_pending
                            (token_id,user_id,stake,payout,board,rare_count,free_games_awarded)
-                           VALUES (%s,%s,%s,%s,%s::jsonb,%s,%s)""",
+                           VALUES (?,?,?,?,?,?,?)""",
                         (token_id, user_id, 0 if is_free_spin else stake, payout,
                          json.dumps(board), rare_count, awarded)
                     )
@@ -8303,16 +8263,16 @@ def web_videoslot_jpc():
             winning_rows.append({"row": row_index + 1, "symbol": row[0], "multiplier": multipliers[row[0]]})
     try:
         with WEB_SCORE_LOCK:
-            with psycopg2.connect(DATABASE_URL, connect_timeout=10) as connection:
+            with connect() as connection:
                 with connection.cursor() as cursor:
                     _ensure_json_table(cursor)
                     web_slot_ensure_tables(cursor)
                     cursor.execute(
-                        "INSERT INTO web_videoslot_state (user_id) VALUES (%s) ON CONFLICT (user_id) DO NOTHING",
+                        "INSERT INTO web_videoslot_state (user_id) VALUES (?) ON CONFLICT (user_id) DO NOTHING",
                         (user_id,)
                     )
                     cursor.execute(
-                        "SELECT cheese_cells FROM web_videoslot_state WHERE user_id=%s FOR UPDATE",
+                        "SELECT cheese_cells FROM web_videoslot_state WHERE user_id=?",
                         (user_id,)
                     )
                     state = cursor.fetchone()
@@ -8321,11 +8281,11 @@ def web_videoslot_jpc():
                     if not all(cheese_cells):
                         return jsonify({"error": "jpc_not_ready", "message": "チーズ15/15が必要です。"}), 409
                     cursor.execute(
-                        "UPDATE web_videoslot_state SET cheese_cells='[]'::jsonb, updated_at=NOW() WHERE user_id=%s",
+                        "UPDATE web_videoslot_state SET cheese_cells='[]', updated_at=CURRENT_TIMESTAMP WHERE user_id=?",
                         (user_id,)
                     )
                     cursor.execute(
-                        "SELECT COALESCE((payload ->> %s)::bigint, 0) FROM bot_json_data WHERE data_key=%s FOR UPDATE",
+                        "SELECT COALESCE((json_extract(payload, '$.' || json_quote(?))), 0) FROM bot_json_data WHERE data_key=?",
                         (user_id, SCORE_DATA_KEY)
                     )
                     score_row = cursor.fetchone()
@@ -8333,7 +8293,7 @@ def web_videoslot_jpc():
                     after = before + payout
                     if payout:
                         cursor.execute(
-                            "UPDATE bot_json_data SET payload=jsonb_set(payload, ARRAY[%s]::text[], to_jsonb(%s::bigint), true), updated_at=NOW() WHERE data_key=%s",
+                            "UPDATE bot_json_data SET payload=json_set(payload, '$.' || json_quote(?), ?), updated_at=CURRENT_TIMESTAMP WHERE data_key=?",
                             (user_id, after, SCORE_DATA_KEY)
                         )
         if payout:
@@ -8366,12 +8326,12 @@ def web_videoslot_settle():
     user_id = str(user["id"])
     try:
         with WEB_SCORE_LOCK:
-            with psycopg2.connect(DATABASE_URL, connect_timeout=10) as connection:
+            with connect() as connection:
                 with connection.cursor() as cursor:
                     _ensure_json_table(cursor)
                     web_slot_ensure_tables(cursor)
                     cursor.execute(
-                        "SELECT stake,payout,rare_count,free_games_awarded,status FROM web_videoslot_pending WHERE token_id=%s AND user_id=%s FOR UPDATE",
+                        "SELECT stake,payout,rare_count,free_games_awarded,status FROM web_videoslot_pending WHERE token_id=? AND user_id=?",
                         (token_id, user_id)
                     )
                     pending = cursor.fetchone()
@@ -8381,7 +8341,7 @@ def web_videoslot_settle():
                     if status_value != "pending":
                         return jsonify({"error": "already_settled"}), 409
                     cursor.execute(
-                        "SELECT COALESCE((payload ->> %s)::bigint, 0) FROM bot_json_data WHERE data_key=%s FOR UPDATE",
+                        "SELECT COALESCE((json_extract(payload, '$.' || json_quote(?))), 0) FROM bot_json_data WHERE data_key=?",
                         (user_id, SCORE_DATA_KEY)
                     )
                     row = cursor.fetchone()
@@ -8389,14 +8349,14 @@ def web_videoslot_settle():
                     payout, vip_cashback, is_vip = web_vip_adjust_settlement(user_id, int(stake), int(payout))
                     after = before + int(payout) + vip_cashback
                     cursor.execute(
-                        "UPDATE bot_json_data SET payload=jsonb_set(payload, ARRAY[%s]::text[], to_jsonb(%s::bigint), true), updated_at=NOW() WHERE data_key=%s",
+                        "UPDATE bot_json_data SET payload=json_set(payload, '$.' || json_quote(?), ?), updated_at=CURRENT_TIMESTAMP WHERE data_key=?",
                         (user_id, after, SCORE_DATA_KEY)
                     )
                     cursor.execute(
-                        "UPDATE web_videoslot_pending SET status='settled', settled_at=NOW() WHERE token_id=%s",
+                        "UPDATE web_videoslot_pending SET status='settled', settled_at=CURRENT_TIMESTAMP WHERE token_id=?",
                         (token_id,)
                     )
-                    cursor.execute("SELECT free_games FROM web_videoslot_state WHERE user_id=%s", (user_id,))
+                    cursor.execute("SELECT free_games FROM web_videoslot_state WHERE user_id=?", (user_id,))
                     state_row = cursor.fetchone()
                     free_games = int(state_row[0]) if state_row else 0
         score_before_spin = before + int(stake)
@@ -8444,16 +8404,16 @@ def web_api_me():
         "error": None,
         "slot_free_games": 0,
     }
-    if not DATABASE_URL:
+    if not TURSO_DATABASE_URL:
         response["error"] = "database_unavailable"
         return jsonify(response), 200
 
     try:
         uid = str(user["id"])
-        with psycopg2.connect(DATABASE_URL, connect_timeout=5) as connection:
+        with connect() as connection:
             with connection.cursor() as cursor:
                 cursor.execute(
-                    "SELECT payload ->> %s FROM bot_json_data WHERE data_key = %s",
+                    "SELECT json_extract(payload, '$.' || json_quote(?)) FROM bot_json_data WHERE data_key = ?",
                     (uid, SCORE_DATA_KEY),
                 )
                 row = cursor.fetchone()
@@ -8466,7 +8426,7 @@ def web_api_me():
                 # connection so the lobby does not pay for extra handshakes.
                 try:
                     cursor.execute(
-                        "SELECT balance FROM web_owo_balances WHERE user_id = %s",
+                        "SELECT balance FROM web_owo_balances WHERE user_id = ?",
                         (uid,),
                     )
                     owo_row = cursor.fetchone()
@@ -8477,7 +8437,7 @@ def web_api_me():
 
                 try:
                     cursor.execute(
-                        "SELECT language, theme, currency FROM web_user_preferences WHERE user_id = %s",
+                        "SELECT language, theme, currency FROM web_user_preferences WHERE user_id = ?",
                         (uid,),
                     )
                     pref_row = cursor.fetchone()
@@ -8532,13 +8492,13 @@ def web_poker_rank(cards):
 POKER_HAND_NAMES = ['ハイカード','ワンペア','ツーペア','スリーカード','ストレート','フラッシュ','フルハウス','フォーカード','ストレートフラッシュ']
 
 def web_poker_state(cursor, uid):
-    cursor.execute('SELECT state FROM web_poker_games WHERE user_id = %s FOR UPDATE', (uid,))
+    cursor.execute('SELECT state FROM web_poker_games WHERE user_id = ?', (uid,))
     row = cursor.fetchone()
     if not row: return None
     return row[0] if isinstance(row[0], dict) else json.loads(row[0])
 
 def web_poker_save(cursor, uid, state):
-    cursor.execute('INSERT INTO web_poker_games (user_id, state, updated_at) VALUES (%s, %s::jsonb, NOW()) ON CONFLICT (user_id) DO UPDATE SET state = EXCLUDED.state, updated_at = NOW()', (uid, json.dumps(state, ensure_ascii=False)))
+    cursor.execute('INSERT INTO web_poker_games (user_id, state, updated_at) VALUES (?, ?, CURRENT_TIMESTAMP) ON CONFLICT (user_id) DO UPDATE SET state = EXCLUDED.state, updated_at = CURRENT_TIMESTAMP', (uid, json.dumps(state, ensure_ascii=False)))
 
 def web_poker_public(state):
     return {'ok':True,'phase':state['phase'],'stage':state['stage'],'pot':state['pot'],'community':state['community'],'hand':state['players'][0]['cards'],'players':[{'name':p['name'],'stack':p['stack'],'cards':p['cards'] if p.get('reveal') else ['🂠','🂠'],'folded':p['folded'],'is_user':i==0} for i,p in enumerate(state['players'])],'to_call':max(0,state['current_bet']-state['players'][0]['round_bet']),'message':state.get('message',''),'result':state.get('result'),'balance':state.get('balance')}
@@ -8587,13 +8547,13 @@ def web_api_poker_start():
         deck=web_poker_cards(); players=[{'name':user.get('display_name') or 'YOU','cards':[deck.pop(),deck.pop()],'stack':buyin,'round_bet':0,'folded':False,'reveal':True}]
         for n in range(1,6): players.append({'name':'NPC '+str(n),'cards':[deck.pop(),deck.pop()],'stack':buyin,'round_bet':0,'folded':False,'reveal':False})
         state={'phase':'playing','stage':'preflop','deck':deck,'community':[],'players':players,'pot':0,'current_bet':0,'message':'ゲーム開始！アクションを選んでね','result':None,'balance':score-buyin,'buyin':buyin}
-        with psycopg2.connect(DATABASE_URL,connect_timeout=8) as connection:
+        with connect() as connection:
             with connection.cursor() as cursor:
-                cursor.execute('CREATE TABLE IF NOT EXISTS web_poker_games (user_id TEXT PRIMARY KEY, state JSONB NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())')
-                cursor.execute('SELECT payload ->> %s FROM bot_json_data WHERE data_key = %s FOR UPDATE',(uid,str(SCORES_FILE)))
+                cursor.execute('CREATE TABLE IF NOT EXISTS web_poker_games (user_id TEXT PRIMARY KEY, state TEXT NOT NULL, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)')
+                cursor.execute("SELECT json_extract(payload, '$.' || json_quote(?)) FROM bot_json_data WHERE data_key = ?",(uid,str(SCORES_FILE)))
                 row=cursor.fetchone(); current=int(row[0]) if row and row[0] is not None else 0
                 if current<buyin: return jsonify({'error':'insufficient_score','message':'スコアが足りないよ','balance':current}),400
-                cursor.execute('UPDATE bot_json_data SET payload=jsonb_set(payload,ARRAY[%s]::text[],to_jsonb(%s::bigint),true),updated_at=NOW() WHERE data_key=%s',(uid,current-buyin,str(SCORES_FILE)))
+                cursor.execute("UPDATE bot_json_data SET payload=json_set(payload,'$.' || json_quote(?),?),updated_at=CURRENT_TIMESTAMP WHERE data_key=?",(uid,current-buyin,str(SCORES_FILE)))
                 web_poker_save(cursor,uid,state)
         record_coin({
             "type": "web_poker_start", "user_id": uid, "stake": buyin,
@@ -8613,9 +8573,9 @@ def web_api_poker_state():
     user=session.get('user')
     if not isinstance(user,dict) or not user.get('id'): return jsonify({'error':'login_required'}),401
     try:
-        with psycopg2.connect(DATABASE_URL,connect_timeout=8) as connection:
+        with connect() as connection:
             with connection.cursor() as cursor:
-                cursor.execute('CREATE TABLE IF NOT EXISTS web_poker_games (user_id TEXT PRIMARY KEY, state JSONB NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())')
+                cursor.execute('CREATE TABLE IF NOT EXISTS web_poker_games (user_id TEXT PRIMARY KEY, state TEXT NOT NULL, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)')
                 state=web_poker_state(cursor,str(user['id']))
         if not state: return jsonify({'error':'no_game'}),404
         return jsonify(web_poker_public(state))
@@ -8631,9 +8591,9 @@ def web_api_poker_action():
     data=request.get_json(silent=True) or {}; action=data.get('action'); amount=data.get('amount',0); uid=str(user['id'])
     if action not in ('FOLD','CHECK','CALL','RAISE'): return jsonify({'error':'invalid_action'}),400
     try:
-        with psycopg2.connect(DATABASE_URL,connect_timeout=8) as connection:
+        with connect() as connection:
             with connection.cursor() as cursor:
-                cursor.execute('CREATE TABLE IF NOT EXISTS web_poker_games (user_id TEXT PRIMARY KEY, state JSONB NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())')
+                cursor.execute('CREATE TABLE IF NOT EXISTS web_poker_games (user_id TEXT PRIMARY KEY, state TEXT NOT NULL, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)')
                 state=web_poker_state(cursor,uid)
                 if not state or state['phase']!='playing': return jsonify({'error':'no_active_game'}),400
                 player=state['players'][0]; due=max(0,state['current_bet']-player['round_bet'])
@@ -8650,7 +8610,7 @@ def web_api_poker_action():
                     payout, vip_cashback, is_vip = web_vip_adjust_settlement(uid, int(state.get('buyin', 0)), payout)
                     score_before_payout = int(state.get('balance', 0))
                     payout_total = payout + vip_cashback
-                    cursor.execute('UPDATE bot_json_data SET payload=jsonb_set(payload,ARRAY[%s]::text[],to_jsonb((COALESCE((payload->>%s)::bigint,0)+%s)::bigint),true),updated_at=NOW() WHERE data_key=%s',(uid,uid,payout_total,str(SCORES_FILE)))
+                    cursor.execute("UPDATE bot_json_data SET payload=json_set(payload,'$.' || json_quote(?),(COALESCE((json_extract(payload, '$.' || json_quote(?))),0)+?)),updated_at=CURRENT_TIMESTAMP WHERE data_key=?",(uid,uid,payout_total,str(SCORES_FILE)))
                     state['balance']+=payout_total
                 web_poker_save(cursor,uid,state)
         if state['phase']=='finished':
@@ -8677,7 +8637,7 @@ POKER_MATCH_WAIT_SECONDS = 10
 POKER_QUEUE_STALE_SECONDS = 45
 
 def web_poker_ensure_queue(cursor):
-    cursor.execute("CREATE TABLE IF NOT EXISTS web_poker_queue (user_id TEXT PRIMARY KEY, display_name TEXT NOT NULL, avatar TEXT, status TEXT NOT NULL DEFAULT 'waiting', room_id TEXT, joined_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())")
+    cursor.execute("CREATE TABLE IF NOT EXISTS web_poker_queue (user_id TEXT PRIMARY KEY, display_name TEXT NOT NULL, avatar TEXT, status TEXT NOT NULL DEFAULT 'waiting', room_id TEXT, joined_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)")
     cursor.execute("CREATE INDEX IF NOT EXISTS web_poker_queue_status_joined_idx ON web_poker_queue (status, joined_at)")
 
 @app.route("/api/poker/join", methods=["POST"])
@@ -8687,23 +8647,23 @@ def web_api_poker_join():
     csrf = session.get("web_csrf_token")
     supplied = request.headers.get("X-CSRF-Token", "")
     if not csrf or not supplied or not secrets.compare_digest(csrf, supplied): return jsonify({"error": "csrf_failed"}), 403
-    if not DATABASE_URL: return jsonify({"error": "database_unavailable"}), 503
+    if not TURSO_DATABASE_URL: return jsonify({"error": "database_unavailable"}), 503
     uid = str(user["id"])
     try:
-        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+        with connect() as connection:
             with connection.cursor() as cursor:
                 web_poker_ensure_queue(cursor)
-                cursor.execute("DELETE FROM web_poker_queue WHERE status = 'waiting' AND joined_at < NOW() - (%s * INTERVAL '1 second')", (POKER_QUEUE_STALE_SECONDS,))
-                cursor.execute("SELECT status, room_id FROM web_poker_queue WHERE user_id = %s FOR UPDATE", (uid,))
+                cursor.execute("DELETE FROM web_poker_queue WHERE status = 'waiting' AND joined_at < datetime('now', '-' || ? || ' seconds')", (POKER_QUEUE_STALE_SECONDS,))
+                cursor.execute("SELECT status, room_id FROM web_poker_queue WHERE user_id = ?", (uid,))
                 own = cursor.fetchone()
                 if own and own[0] == 'matched' and own[1]: return jsonify({"ok": True, "state": "matched", "room_id": own[1], "opponent": "human"})
-                cursor.execute("SELECT user_id FROM web_poker_queue WHERE status = 'waiting' AND user_id <> %s ORDER BY joined_at ASC LIMIT 1 FOR UPDATE SKIP LOCKED", (uid,))
+                cursor.execute("SELECT user_id FROM web_poker_queue WHERE status = 'waiting' AND user_id <> ? ORDER BY joined_at ASC LIMIT 1", (uid,))
                 other = cursor.fetchone()
                 if other:
                     room = secrets.token_urlsafe(9)
-                    cursor.execute("UPDATE web_poker_queue SET status = 'matched', room_id = %s, updated_at = NOW() WHERE user_id IN (%s, %s)", (room, uid, other[0]))
+                    cursor.execute("UPDATE web_poker_queue SET status = 'matched', room_id = ?, updated_at = CURRENT_TIMESTAMP WHERE user_id IN (?, ?)", (room, uid, other[0]))
                     return jsonify({"ok": True, "state": "matched", "room_id": room, "opponent": "human"})
-                cursor.execute("INSERT INTO web_poker_queue (user_id, display_name, avatar, status, room_id, joined_at, updated_at) VALUES (%s, %s, %s, 'waiting', NULL, NOW(), NOW()) ON CONFLICT (user_id) DO UPDATE SET display_name = EXCLUDED.display_name, avatar = EXCLUDED.avatar, status = 'waiting', room_id = NULL, joined_at = NOW(), updated_at = NOW()", (uid, user.get("display_name") or user.get("username") or "Player", user.get("avatar")))
+                cursor.execute("INSERT INTO web_poker_queue (user_id, display_name, avatar, status, room_id, joined_at, updated_at) VALUES (?, ?, ?, 'waiting', NULL, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) ON CONFLICT (user_id) DO UPDATE SET display_name = EXCLUDED.display_name, avatar = EXCLUDED.avatar, status = 'waiting', room_id = NULL, joined_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP", (uid, user.get("display_name") or user.get("username") or "Player", user.get("avatar")))
         return jsonify({"ok": True, "state": "waiting", "wait_seconds": POKER_MATCH_WAIT_SECONDS})
     except Exception:
         app.logger.exception("Poker matchmaking join failed")
@@ -8714,15 +8674,15 @@ def web_api_poker_status():
     user = session.get("user")
     if not isinstance(user, dict) or not user.get("id"): return jsonify({"error": "login_required"}), 401
     try:
-        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+        with connect() as connection:
             with connection.cursor() as cursor:
                 web_poker_ensure_queue(cursor)
-                cursor.execute("SELECT status, room_id, joined_at FROM web_poker_queue WHERE user_id = %s", (str(user["id"]),))
+                cursor.execute("SELECT status, room_id, joined_at FROM web_poker_queue WHERE user_id = ?", (str(user["id"]),))
                 row = cursor.fetchone()
                 if not row: return jsonify({"ok": True, "state": "idle"})
                 status, room, joined = row
                 if status == 'waiting' and (datetime.now(timezone.utc) - joined).total_seconds() >= POKER_MATCH_WAIT_SECONDS:
-                    cursor.execute("UPDATE web_poker_queue SET status = 'npc', updated_at = NOW() WHERE user_id = %s AND status = 'waiting'", (str(user["id"]),))
+                    cursor.execute("UPDATE web_poker_queue SET status = 'npc', updated_at = CURRENT_TIMESTAMP WHERE user_id = ? AND status = 'waiting'", (str(user["id"]),))
                     status = 'npc'
         if status == 'matched': return jsonify({"ok": True, "state": "matched", "room_id": room, "opponent": "human"})
         if status == 'npc': return jsonify({"ok": True, "state": "npc", "opponents": 5})
@@ -8739,10 +8699,10 @@ def web_api_poker_leave():
     supplied = request.headers.get("X-CSRF-Token", "")
     if not csrf or not supplied or not secrets.compare_digest(csrf, supplied): return jsonify({"error": "csrf_failed"}), 403
     try:
-        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+        with connect() as connection:
             with connection.cursor() as cursor:
                 web_poker_ensure_queue(cursor)
-                cursor.execute("DELETE FROM web_poker_queue WHERE user_id = %s AND status = 'waiting'", (str(user["id"]),))
+                cursor.execute("DELETE FROM web_poker_queue WHERE user_id = ? AND status = 'waiting'", (str(user["id"]),))
         return jsonify({"ok": True})
     except Exception:
         app.logger.exception("Poker matchmaking leave failed")
@@ -8750,7 +8710,7 @@ def web_api_poker_leave():
 
 
 # ==================================================
-# Web Blackjack: Neon共有スコアを使う1人用BJ
+# Web Blackjack: Turso共有スコアを使う1人用BJ
 # ==================================================
 def web_bj_draw(deck):
     return deck.pop()
@@ -8796,7 +8756,7 @@ def web_bj_public(state):
     }
 
 def web_bj_get_state(cursor, uid):
-    cursor.execute("SELECT state FROM web_blackjack_games WHERE user_id=%s FOR UPDATE", (uid,))
+    cursor.execute("SELECT state FROM web_blackjack_games WHERE user_id=?", (uid,))
     row = cursor.fetchone()
     if not row:
         return None
@@ -8805,8 +8765,8 @@ def web_bj_get_state(cursor, uid):
 def web_bj_save(cursor, uid, state):
     cursor.execute("""
         INSERT INTO web_blackjack_games (user_id,state,updated_at)
-        VALUES (%s,%s::jsonb,NOW())
-        ON CONFLICT (user_id) DO UPDATE SET state=EXCLUDED.state,updated_at=NOW()
+        VALUES (?,?,CURRENT_TIMESTAMP)
+        ON CONFLICT (user_id) DO UPDATE SET state=EXCLUDED.state,updated_at=CURRENT_TIMESTAMP
     """, (uid, json.dumps(state, ensure_ascii=False)))
 
 def web_bj_settle(cursor, uid, state, outcome):
@@ -8850,7 +8810,7 @@ def web_api_blackjack_wager():
         return jsonify({"error":"invalid_wager","message":"チップ額が正しくありません。"}), 400
     uid = str(user["id"])
     try:
-        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+        with connect() as connection:
             with connection.cursor() as cursor:
                 score = excavation_read_score(cursor, uid, "OWO", lock=True)
                 if score < amount:
@@ -8896,9 +8856,9 @@ def web_api_blackjack_start():
     try:
         player = []
         dealer = []
-        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+        with connect() as connection:
             with connection.cursor() as cursor:
-                cursor.execute("CREATE TABLE IF NOT EXISTS web_blackjack_games (user_id TEXT PRIMARY KEY,state JSONB NOT NULL,updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())")
+                cursor.execute("CREATE TABLE IF NOT EXISTS web_blackjack_games (user_id TEXT PRIMARY KEY,state TEXT NOT NULL,updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)")
                 previous = web_bj_get_state(cursor, uid)
                 # A disconnected browser can leave the legacy per-user round marked
                 # as playing forever. Void that abandoned round as a push (refund the
@@ -8954,7 +8914,7 @@ def web_api_blackjack_settle():
         return jsonify({"error":"invalid_settlement","message":"精算データが正しくありません。"}), 400
     uid = str(user["id"])
     try:
-        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+        with connect() as connection:
             with connection.cursor() as cursor:
                 state = web_bj_get_state(cursor, uid)
                 if not state or state.get("round_id") != round_id:
@@ -8983,9 +8943,9 @@ def web_api_blackjack_state():
     if not isinstance(user, dict) or not user.get("id"):
         return jsonify({"error":"login_required"}), 401
     try:
-        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+        with connect() as connection:
             with connection.cursor() as cursor:
-                cursor.execute("CREATE TABLE IF NOT EXISTS web_blackjack_games (user_id TEXT PRIMARY KEY,state JSONB NOT NULL,updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())")
+                cursor.execute("CREATE TABLE IF NOT EXISTS web_blackjack_games (user_id TEXT PRIMARY KEY,state TEXT NOT NULL,updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)")
                 state = web_bj_get_state(cursor, str(user["id"]))
         if not state:
             return jsonify({"error":"no_game"}), 404
@@ -9008,9 +8968,9 @@ def web_api_blackjack_action():
         return jsonify({"error":"invalid_action"}), 400
     uid = str(user["id"])
     try:
-        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+        with connect() as connection:
             with connection.cursor() as cursor:
-                cursor.execute("CREATE TABLE IF NOT EXISTS web_blackjack_games (user_id TEXT PRIMARY KEY,state JSONB NOT NULL,updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())")
+                cursor.execute("CREATE TABLE IF NOT EXISTS web_blackjack_games (user_id TEXT PRIMARY KEY,state TEXT NOT NULL,updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)")
                 state = web_bj_get_state(cursor, uid)
                 if not state or state["phase"] != "playing":
                     return jsonify({"error":"no_active_game","message":"進行中のゲームがないよ。"}), 400
@@ -9023,13 +8983,13 @@ def web_api_blackjack_action():
                     if len(hands) != 1 or len(hand) != 2 or hand[0]["rank"] != hand[1]["rank"]:
                         return jsonify({"error":"split_unavailable","message":"同じ数字の2枚が最初の手札にあるときだけスプリットできるよ。"}), 400
                     extra = bets[active]
-                    cursor.execute("SELECT payload ->> %s FROM bot_json_data WHERE data_key=%s FOR UPDATE", (uid, str(SCORES_FILE)))
+                    cursor.execute("SELECT json_extract(payload, '$.' || json_quote(?)) FROM bot_json_data WHERE data_key=?", (uid, str(SCORES_FILE)))
                     row = cursor.fetchone()
                     score = int(row[0]) if row and row[0] is not None else 0
                     if score < extra:
                         return jsonify({"error":"insufficient_score","message":"スプリット分の残高が足りないよ。","balance":score}), 400
                     after = score - extra
-                    cursor.execute("UPDATE bot_json_data SET payload=jsonb_set(payload,ARRAY[%s]::text[],to_jsonb(%s::bigint),true),updated_at=NOW() WHERE data_key=%s", (uid, after, str(SCORES_FILE)))
+                    cursor.execute("UPDATE bot_json_data SET payload=json_set(payload,'$.' || json_quote(?),?),updated_at=CURRENT_TIMESTAMP WHERE data_key=?", (uid, after, str(SCORES_FILE)))
                     state["balance"] = after
                     first, second = hand
                     hands = [[first, web_bj_draw(state["deck"])], [second, web_bj_draw(state["deck"])]]
@@ -9047,13 +9007,13 @@ def web_api_blackjack_action():
                         if len(hand) != 2:
                             return jsonify({"error":"double_unavailable","message":"DOUBLEは各手札の最初の2枚のときだけ使えるよ。"}), 400
                         extra = bets[active]
-                        cursor.execute("SELECT payload ->> %s FROM bot_json_data WHERE data_key=%s FOR UPDATE", (uid, str(SCORES_FILE)))
+                        cursor.execute("SELECT json_extract(payload, '$.' || json_quote(?)) FROM bot_json_data WHERE data_key=?", (uid, str(SCORES_FILE)))
                         row = cursor.fetchone()
                         score = int(row[0]) if row and row[0] is not None else 0
                         if score < extra:
                             return jsonify({"error":"insufficient_score","message":"DOUBLE分の残高が足りないよ。","balance":score}), 400
                         after = score - extra
-                        cursor.execute("UPDATE bot_json_data SET payload=jsonb_set(payload,ARRAY[%s]::text[],to_jsonb(%s::bigint),true),updated_at=NOW() WHERE data_key=%s", (uid, after, str(SCORES_FILE)))
+                        cursor.execute("UPDATE bot_json_data SET payload=json_set(payload,'$.' || json_quote(?),?),updated_at=CURRENT_TIMESTAMP WHERE data_key=?", (uid, after, str(SCORES_FILE)))
                         state["balance"] = after
                         bets[active] += extra
                         hand.append(web_bj_draw(state["deck"]))
@@ -9089,11 +9049,11 @@ def web_api_blackjack_action():
                             outcomes.append({"outcome":outcome,"payout":hand_payout,"bet":hand_bet})
                             payout += hand_payout
                         payout, vip_cashback, is_vip = web_vip_adjust_settlement(uid, sum(bets), payout)
-                        cursor.execute("SELECT payload ->> %s FROM bot_json_data WHERE data_key=%s FOR UPDATE", (uid, str(SCORES_FILE)))
+                        cursor.execute("SELECT json_extract(payload, '$.' || json_quote(?)) FROM bot_json_data WHERE data_key=?", (uid, str(SCORES_FILE)))
                         row = cursor.fetchone()
                         score = int(row[0]) if row and row[0] is not None else 0
                         after = score + payout + vip_cashback
-                        cursor.execute("UPDATE bot_json_data SET payload=jsonb_set(payload,ARRAY[%s]::text[],to_jsonb(%s::bigint),true),updated_at=NOW() WHERE data_key=%s", (uid, after, str(SCORES_FILE)))
+                        cursor.execute("UPDATE bot_json_data SET payload=json_set(payload,'$.' || json_quote(?),?),updated_at=CURRENT_TIMESTAMP WHERE data_key=?", (uid, after, str(SCORES_FILE)))
                         state["balance"] = after
                         state["phase"] = "finished"
                         state["result"] = {"outcome":"win" if any(x["outcome"]=="win" for x in outcomes) else ("push" if all(x["outcome"]=="push" for x in outcomes) else "lose"),"payout":payout,"vip_cashback":vip_cashback,"is_vip":is_vip,"net":payout+vip_cashback-sum(bets),"hands":outcomes}
@@ -9117,7 +9077,7 @@ def web_api_blackjack_action():
 
 # Shared blackjack table seating (5 seats per table).
 def web_bj_room_read(cursor, table_id):
-    cursor.execute("SELECT state FROM web_blackjack_rooms WHERE table_id=%s FOR UPDATE", (table_id,))
+    cursor.execute("SELECT state FROM web_blackjack_rooms WHERE table_id=?", (table_id,))
     row = cursor.fetchone()
     if not row:
         return {"table_id": table_id, "phase": "waiting", "seats": [], "queue": [], "updated_at": None}
@@ -9126,8 +9086,8 @@ def web_bj_room_read(cursor, table_id):
 def web_bj_room_save(cursor, table_id, state):
     cursor.execute("""
         INSERT INTO web_blackjack_rooms(table_id,state,updated_at)
-        VALUES(%s,%s::jsonb,NOW())
-        ON CONFLICT(table_id) DO UPDATE SET state=EXCLUDED.state,updated_at=NOW()
+        VALUES(?,?,CURRENT_TIMESTAMP)
+        ON CONFLICT(table_id) DO UPDATE SET state=EXCLUDED.state,updated_at=CURRENT_TIMESTAMP
     """, (table_id, json.dumps(state, ensure_ascii=False)))
 
 def web_bj_room_public(state, uid=None):
@@ -9162,9 +9122,9 @@ def web_api_blackjack_room():
     allowed = {"beginner-1","beginner-2","beginner-3","standard-1","standard-2","standard-3","high-1","high-2","high-3","3d-test"}
     if table_id not in allowed: return jsonify({"error":"invalid_table"}), 400
     try:
-        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+        with connect() as connection:
             with connection.cursor() as cursor:
-                cursor.execute("CREATE TABLE IF NOT EXISTS web_blackjack_rooms (table_id TEXT PRIMARY KEY,state JSONB NOT NULL,updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())")
+                cursor.execute("CREATE TABLE IF NOT EXISTS web_blackjack_rooms (table_id TEXT PRIMARY KEY,state TEXT NOT NULL,updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)")
                 state = web_bj_room_read(cursor, table_id)
                 bj_room_evict_idle_players(state)
                 web_bj_room_save(cursor, table_id, state)
@@ -9191,10 +9151,10 @@ def web_api_blackjack_join():
     uid = str(user["id"])
     name = str(user.get("global_name") or user.get("username") or "PLAYER")[:32]
     try:
-        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+        with connect() as connection:
             with connection.cursor() as cursor:
-                cursor.execute("CREATE TABLE IF NOT EXISTS web_blackjack_rooms (table_id TEXT PRIMARY KEY,state JSONB NOT NULL,updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())")
-                cursor.execute("INSERT INTO web_blackjack_rooms(table_id,state) VALUES(%s,%s::jsonb) ON CONFLICT(table_id) DO NOTHING",
+                cursor.execute("CREATE TABLE IF NOT EXISTS web_blackjack_rooms (table_id TEXT PRIMARY KEY,state TEXT NOT NULL,updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)")
+                cursor.execute("INSERT INTO web_blackjack_rooms(table_id,state) VALUES(?,?) ON CONFLICT(table_id) DO NOTHING",
                                (table_id, json.dumps({"table_id":table_id,"phase":"waiting","seats":[],"queue":[]})))
                 state = web_bj_room_read(cursor, table_id)
                 bj_room_evict_idle_players(state)
@@ -9273,9 +9233,9 @@ def web_api_blackjack_leave():
     table_id = str(data.get("table_id", "standard-1"))
     uid = str(user["id"])
     try:
-        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+        with connect() as connection:
             with connection.cursor() as cursor:
-                cursor.execute("CREATE TABLE IF NOT EXISTS web_blackjack_rooms (table_id TEXT PRIMARY KEY,state JSONB NOT NULL,updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())")
+                cursor.execute("CREATE TABLE IF NOT EXISTS web_blackjack_rooms (table_id TEXT PRIMARY KEY,state TEXT NOT NULL,updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)")
                 state = web_bj_room_read(cursor, table_id)
                 if state.get("phase") == "playing":
                     return jsonify({"error":"round_active","message":"ラウンド中は席を離れられません。"}), 409
@@ -9315,20 +9275,20 @@ def bj_room_default(table_id):
 
 def bj_room_score(cursor, uid, currency="$"):
     if currency == "OWO":
-        cursor.execute("INSERT INTO web_owo_balances (user_id, balance) VALUES (%s, 0) ON CONFLICT (user_id) DO NOTHING", (str(uid),))
-        cursor.execute("SELECT balance FROM web_owo_balances WHERE user_id=%s FOR UPDATE", (str(uid),))
+        cursor.execute("INSERT INTO web_owo_balances (user_id, balance) VALUES (?, 0) ON CONFLICT (user_id) DO NOTHING", (str(uid),))
+        cursor.execute("SELECT balance FROM web_owo_balances WHERE user_id=?", (str(uid),))
     else:
-        cursor.execute("SELECT payload ->> %s FROM bot_json_data WHERE data_key=%s FOR UPDATE",
+        cursor.execute("SELECT json_extract(payload, '$.' || json_quote(?)) FROM bot_json_data WHERE data_key=?",
                        (str(uid), str(SCORES_FILE)))
     row = cursor.fetchone()
     return int(row[0]) if row and row[0] is not None else 0
 
 def bj_room_set_score(cursor, uid, value, currency="$"):
     if currency == "OWO":
-        cursor.execute("UPDATE web_owo_balances SET balance=%s, updated_at=NOW() WHERE user_id=%s",
+        cursor.execute("UPDATE web_owo_balances SET balance=?, updated_at=CURRENT_TIMESTAMP WHERE user_id=?",
                        (int(value), str(uid)))
     else:
-        cursor.execute("UPDATE bot_json_data SET payload=jsonb_set(payload,ARRAY[%s]::text[],to_jsonb(%s::bigint),true),updated_at=NOW() WHERE data_key=%s",
+        cursor.execute("UPDATE bot_json_data SET payload=json_set(payload,'$.' || json_quote(?),?),updated_at=CURRENT_TIMESTAMP WHERE data_key=?",
                        (str(uid), int(value), str(SCORES_FILE)))
 
 def bj_room_public(state, uid):
@@ -9375,8 +9335,8 @@ def bj_room_public(state, uid):
         "results": state.get("results", []),
     }
 def bj_room_ensure(cursor, table_id):
-    cursor.execute("CREATE TABLE IF NOT EXISTS web_blackjack_rooms (table_id TEXT PRIMARY KEY,state JSONB NOT NULL,updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())")
-    cursor.execute("INSERT INTO web_blackjack_rooms(table_id,state) VALUES(%s,%s::jsonb) ON CONFLICT(table_id) DO NOTHING",
+    cursor.execute("CREATE TABLE IF NOT EXISTS web_blackjack_rooms (table_id TEXT PRIMARY KEY,state TEXT NOT NULL,updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)")
+    cursor.execute("INSERT INTO web_blackjack_rooms(table_id,state) VALUES(?,?) ON CONFLICT(table_id) DO NOTHING",
                    (table_id, json.dumps(bj_room_default(table_id))))
     return web_bj_room_read(cursor, table_id)
 
@@ -9712,7 +9672,7 @@ def web_api_blackjack_room_bet():
             app.logger.exception("BJ VIP validation failed")
             return jsonify({"error":"vip_check_unavailable"}),503
     try:
-        with psycopg2.connect(DATABASE_URL,connect_timeout=8) as connection:
+        with connect() as connection:
             with connection.cursor() as cursor:
                 state = bj_room_ensure(cursor,table_id)
                 bj_room_advance_expired(cursor,state)
@@ -9771,7 +9731,7 @@ def web_api_blackjack_room_action():
         return jsonify({"error":"invalid_action"}),400
     uid=str(user["id"])
     try:
-        with psycopg2.connect(DATABASE_URL,connect_timeout=8) as connection:
+        with connect() as connection:
             with connection.cursor() as cursor:
                 state=bj_room_ensure(cursor,table_id)
                 bj_room_evict_idle_players(state)
@@ -9824,7 +9784,7 @@ def web_api_blackjack_room_state():
     if table_id not in BJ_TABLE_LIMITS: return jsonify({"error":"invalid_table"}),400
     uid=str(user["id"])
     try:
-        with psycopg2.connect(DATABASE_URL,connect_timeout=8) as connection:
+        with connect() as connection:
             with connection.cursor() as cursor:
                 state=bj_room_ensure(cursor,table_id)
                 bj_room_advance_expired(cursor,state)
@@ -9847,7 +9807,7 @@ def web_api_blackjack_tables_status():
         return error
     try:
         tables=[]
-        with psycopg2.connect(DATABASE_URL,connect_timeout=8) as connection:
+        with connect() as connection:
             with connection.cursor() as cursor:
                 for table_id in BJ_TABLE_LIMITS:
                     state=bj_room_ensure(cursor,table_id)
@@ -9914,15 +9874,15 @@ def web_cheeseslot_page():
 
 @app.route("/api/videoslot/assets/<asset_key>")
 def web_videoslot_asset_from_neon(asset_key):
-    # 公開URLは.png、Neonの既存保存キーは.webpのまま参照する。
+    # 公開URLは.png、Tursoの既存保存キーは.webpのまま参照する。
     storage_key = VIDEOSLOT_ASSET_ALIASES.get(asset_key, asset_key)
-    if (asset_key not in VIDEOSLOT_ASSET_KEYS and asset_key not in VIDEOSLOT_ASSET_ALIASES) or not DATABASE_URL:
+    if (asset_key not in VIDEOSLOT_ASSET_KEYS and asset_key not in VIDEOSLOT_ASSET_ALIASES) or not TURSO_DATABASE_URL:
         return jsonify({"error": "asset_not_found"}), 404
     try:
-        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+        with connect() as connection:
             with connection.cursor() as cursor:
                 cursor.execute(
-                    "SELECT content_type, asset_data FROM web_videoslot_assets WHERE asset_key=%s",
+                    "SELECT content_type, asset_data FROM web_videoslot_assets WHERE asset_key=?",
                     (storage_key,)
                 )
                 row = cursor.fetchone()
@@ -10018,30 +9978,29 @@ def web_game_icons_script():
 def excavation_read_score(cursor, user_id, currency, lock=False):
     if currency == "OWO":
         cursor.execute(
-            "INSERT INTO web_owo_balances(user_id,balance) VALUES(%s,0) ON CONFLICT(user_id) DO NOTHING",
+            "INSERT INTO web_owo_balances(user_id,balance) VALUES(?,0) ON CONFLICT(user_id) DO NOTHING",
             (user_id,))
-        cursor.execute("SELECT balance FROM web_owo_balances WHERE user_id=%s" +
-                       (" FOR UPDATE" if lock else ""), (user_id,))
+        cursor.execute("SELECT balance FROM web_owo_balances WHERE user_id=?",
+                       (user_id,))
         row = cursor.fetchone()
         return int(row[0] or 0)
     cursor.execute(
-        "INSERT INTO bot_json_data(data_key,payload) VALUES(%s,'{}'::jsonb) ON CONFLICT(data_key) DO NOTHING",
+        "INSERT INTO bot_json_data(data_key,payload) VALUES(?,'{}') ON CONFLICT(data_key) DO NOTHING",
         (SCORE_DATA_KEY,))
     cursor.execute(
-        "SELECT COALESCE((payload ->> %s)::bigint,0) FROM bot_json_data WHERE data_key=%s" +
-        (" FOR UPDATE" if lock else ""), (user_id, SCORE_DATA_KEY))
+        "SELECT COALESCE(json_extract(payload, '$.' || json_quote(?)), 0) FROM bot_json_data WHERE data_key=?",
+        (user_id, SCORE_DATA_KEY))
     return int(cursor.fetchone()[0] or 0)
 
 def excavation_write_score(cursor, user_id, currency, score):
     if currency == "OWO":
-        cursor.execute("UPDATE web_owo_balances SET balance=%s WHERE user_id=%s",
+        cursor.execute("UPDATE web_owo_balances SET balance=? WHERE user_id=?",
                        (int(score), user_id))
     else:
         cursor.execute("""
             UPDATE bot_json_data
-            SET payload=jsonb_set(COALESCE(payload,'{}'::jsonb),
-                ARRAY[%s],to_jsonb(%s::bigint),TRUE)
-            WHERE data_key=%s
+            SET payload=json_set(COALESCE(payload,'{}'),
+                '$."' || ? || '"',?)            WHERE data_key=?
         """, (user_id, int(score), SCORE_DATA_KEY))
 
 
@@ -10082,19 +10041,19 @@ def rewards_ensure_tables(cursor):
             reward_date DATE NOT NULL,
             score_amount BIGINT NOT NULL DEFAULT 0,
             chest_type TEXT,
-            claimed_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            claimed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
             PRIMARY KEY(user_id, reward_date)
         )
     """)
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS web_reward_chests (
-            chest_id BIGSERIAL PRIMARY KEY,
+            chest_id INTEGER PRIMARY KEY AUTOINCREMENT,
             user_id TEXT NOT NULL,
             chest_type TEXT NOT NULL,
             claimed_date DATE NOT NULL,
-            opened_at TIMESTAMPTZ,
+            opened_at TEXT,
             payout BIGINT,
-            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
         )
     """)
     cursor.execute("""
@@ -10116,15 +10075,15 @@ def api_rewards_state():
         return jsonify({"error": "login_required", "message": "Discordでログインしてください。"}), 401
     today = rewards_today()
     try:
-        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+        with connect() as connection:
             with connection.cursor() as cursor:
                 rewards_ensure_tables(cursor)
                 score = excavation_read_score(cursor, user_id, "OWO")
-                cursor.execute("SELECT reward_date FROM web_daily_reward_claims WHERE user_id=%s", (user_id,))
-                claimed = {row[0].isoformat() for row in cursor.fetchall()}
+                cursor.execute("SELECT reward_date FROM web_daily_reward_claims WHERE user_id=?", (user_id,))
+                claimed = {to_isoformat(row[0]) for row in cursor.fetchall()}
                 cursor.execute("""
                     SELECT chest_type, COUNT(*) FROM web_reward_chests
-                    WHERE user_id=%s AND opened_at IS NULL GROUP BY chest_type
+                    WHERE user_id=? AND opened_at IS NULL GROUP BY chest_type
                 """, (user_id,))
                 chest_counts = {row[0]: int(row[1]) for row in cursor.fetchall()}
             connection.commit()
@@ -10160,12 +10119,12 @@ def api_rewards_claim():
     score = int(reward.get("score", 0))
     chest = reward.get("chest")
     try:
-        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+        with connect() as connection:
             with connection.cursor() as cursor:
                 rewards_ensure_tables(cursor)
-                cursor.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (user_id + ":daily-reward",))
+                cursor.execute("SELECT ?", (user_id + ":daily-reward",))
                 cursor.execute(
-                    "SELECT 1 FROM web_daily_reward_claims WHERE user_id=%s AND reward_date=%s",
+                    "SELECT 1 FROM web_daily_reward_claims WHERE user_id=? AND reward_date=?",
                     (user_id, today)
                 )
                 if cursor.fetchone():
@@ -10177,12 +10136,12 @@ def api_rewards_claim():
                     excavation_write_score(cursor, user_id, "OWO", score)
                 if chest:
                     cursor.execute(
-                        "INSERT INTO web_reward_chests(user_id,chest_type,claimed_date) VALUES(%s,%s,%s)",
+                        "INSERT INTO web_reward_chests(user_id,chest_type,claimed_date) VALUES(?,?,?)",
                         (user_id, chest, today)
                     )
                 cursor.execute("""
                     INSERT INTO web_daily_reward_claims(user_id,reward_date,score_amount,chest_type)
-                    VALUES(%s,%s,%s,%s)
+                    VALUES(?,?,?,?)
                 """, (user_id, today, score, chest))
             connection.commit()
         message = f"{score:,} OWOを受け取りました。" if score else "宝箱を獲得しました。"
@@ -10205,14 +10164,14 @@ def api_rewards_open_chest():
     if chest_type not in CHEST_PAYOUTS:
         return jsonify({"ok": False, "error": "invalid_chest", "message": "宝箱の種類が不正です。"}), 400
     try:
-        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+        with connect() as connection:
             with connection.cursor() as cursor:
                 rewards_ensure_tables(cursor)
-                cursor.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (user_id + ":daily-reward",))
+                cursor.execute("SELECT ?", (user_id + ":daily-reward",))
                 cursor.execute("""
                     SELECT chest_id FROM web_reward_chests
-                    WHERE user_id=%s AND chest_type=%s AND opened_at IS NULL
-                    ORDER BY chest_id LIMIT 1 FOR UPDATE
+                    WHERE user_id=? AND chest_type=? AND opened_at IS NULL
+                    ORDER BY chest_id LIMIT 1
                 """, (user_id, chest_type))
                 row = cursor.fetchone()
                 if not row:
@@ -10223,7 +10182,7 @@ def api_rewards_open_chest():
                 score = excavation_read_score(cursor, user_id, "OWO", lock=True) + payout
                 excavation_write_score(cursor, user_id, "OWO", score)
                 cursor.execute(
-                    "UPDATE web_reward_chests SET opened_at=NOW(),payout=%s WHERE chest_id=%s",
+                    "UPDATE web_reward_chests SET opened_at=CURRENT_TIMESTAMP,payout=? WHERE chest_id=?",
                     (payout, int(row[0]))
                 )
             connection.commit()
@@ -10248,9 +10207,9 @@ def api_royal_jewel_blast_spin():
         return jsonify({"ok": False, "error": "invalid_bet"}), 400
     user_id = str(user["id"])
     try:
-        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+        with connect() as connection:
             with connection.cursor() as cursor:
-                cursor.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (user_id,))
+                cursor.execute("SELECT ?", (user_id,))
                 score = excavation_read_score(cursor, user_id, "OWO", lock=True)
                 if score < bet:
                     connection.rollback()
@@ -10286,9 +10245,9 @@ def api_royal_jewel_blast_settle():
         if payout < 0 or payout > 100000000:
             return jsonify({"ok": False, "error": "invalid_payout"}), 400
         user_id = str(user["id"])
-        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+        with connect() as connection:
             with connection.cursor() as cursor:
-                cursor.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (user_id,))
+                cursor.execute("SELECT ?", (user_id,))
                 score = excavation_read_score(cursor, user_id, "OWO", lock=True)
                 new_score = score + payout
                 if payout:
@@ -10343,9 +10302,8 @@ def record_web_game_activity(cursor, user, game, currency, bet, win_amount, net_
     # WIN FEEDはOWOかつ純増1以上の結果だけを保存する。
     if str(currency or "").upper() != "OWO" or int(net_result or 0) <= 0:
         return
-    cursor.execute("CREATE TABLE IF NOT EXISTS web_game_activity (activity_id BIGSERIAL PRIMARY KEY,user_id TEXT NOT NULL,display_name TEXT NOT NULL,game_name TEXT NOT NULL,currency TEXT NOT NULL,bet BIGINT NOT NULL DEFAULT 0,win_amount BIGINT NOT NULL DEFAULT 0,net_result BIGINT NOT NULL DEFAULT 0,created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())")
-    cursor.execute("INSERT INTO web_game_activity (user_id,display_name,game_name,currency,bet,win_amount,net_result) VALUES (%s,%s,%s,%s,%s,%s,%s)", (str(user.get('id') or ''),str(user.get('display_name') or user.get('username') or 'Player')[:80],game,currency,max(0,int(bet)),max(0,int(win_amount)),int(net_result)))
-    cursor.execute("NOTIFY mbot_win_feed, 'new'")
+    cursor.execute("CREATE TABLE IF NOT EXISTS web_game_activity (activity_id INTEGER PRIMARY KEY AUTOINCREMENT,user_id TEXT NOT NULL,display_name TEXT NOT NULL,game_name TEXT NOT NULL,currency TEXT NOT NULL,bet BIGINT NOT NULL DEFAULT 0,win_amount BIGINT NOT NULL DEFAULT 0,net_result BIGINT NOT NULL DEFAULT 0,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)")
+    cursor.execute("INSERT INTO web_game_activity (user_id,display_name,game_name,currency,bet,win_amount,net_result) VALUES (?,?,?,?,?,?,?)", (str(user.get('id') or ''),str(user.get('display_name') or user.get('username') or 'Player')[:80],game,currency,max(0,int(bet)),max(0,int(win_amount)),int(net_result)))
 
 
 # ==================================================
@@ -10354,13 +10312,13 @@ def record_web_game_activity(cursor, user, game, currency, bet, win_amount, net_
 def crash_ensure_table(cursor):
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS web_crash_rounds (
-            round_id BIGSERIAL PRIMARY KEY,
+            round_id INTEGER PRIMARY KEY AUTOINCREMENT,
             user_id TEXT NOT NULL,
             currency TEXT NOT NULL,
             bet BIGINT NOT NULL,
             crash_multiplier NUMERIC(10,2) NOT NULL,
             crash_after_seconds NUMERIC(12,5) NOT NULL,
-            started_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            started_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%d %H:%M:%f', 'now')),
             finished BOOLEAN NOT NULL DEFAULT FALSE,
             cashed_out BOOLEAN NOT NULL DEFAULT FALSE,
             payout BIGINT NOT NULL DEFAULT 0
@@ -10395,17 +10353,17 @@ def api_crash_state():
     if not currency:
         return jsonify({"error": "invalid_currency"}), 400
     try:
-        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+        with connect() as connection:
             with connection.cursor() as cursor:
                 crash_ensure_table(cursor)
-                cursor.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (str(user["id"]),))
+                cursor.execute("SELECT ?", (str(user["id"]),))
                 score = excavation_read_score(cursor, str(user["id"]), currency)
                 cursor.execute("""
                     SELECT round_id, bet, currency, crash_after_seconds,
-                           EXTRACT(EPOCH FROM (NOW()-started_at)), cashed_out, payout
+                           (julianday('now') - julianday(started_at)) * 86400.0, cashed_out, payout
                     FROM web_crash_rounds
-                    WHERE user_id=%s AND finished=FALSE
-                    ORDER BY round_id DESC LIMIT 1 FOR UPDATE
+                    WHERE user_id=? AND finished=FALSE
+                    ORDER BY round_id DESC LIMIT 1
                 """, (str(user["id"]),))
                 row = cursor.fetchone()
                 active = None
@@ -10414,7 +10372,7 @@ def api_crash_state():
                     elapsed = float(elapsed or 0)
                     crash_after = float(crash_after)
                     if elapsed >= crash_after:
-                        cursor.execute("UPDATE web_crash_rounds SET finished=TRUE WHERE round_id=%s", (rid,))
+                        cursor.execute("UPDATE web_crash_rounds SET finished=TRUE WHERE round_id=?", (rid,))
                         if not cashed:
                             record_web_game_activity(cursor, user, "CRASH", round_currency, bet, 0, -bet)
                     else:
@@ -10445,11 +10403,11 @@ def api_crash_start():
     if bet < 10 or bet > 1000000:
         return jsonify({"error": "invalid_bet", "message": "BETは10〜1,000,000で指定してね。"}), 400
     try:
-        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+        with connect() as connection:
             with connection.cursor() as cursor:
                 crash_ensure_table(cursor)
-                cursor.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (str(user["id"]),))
-                cursor.execute("SELECT round_id FROM web_crash_rounds WHERE user_id=%s AND finished=FALSE LIMIT 1 FOR UPDATE", (str(user["id"]),))
+                cursor.execute("SELECT ?", (str(user["id"]),))
+                cursor.execute("SELECT round_id FROM web_crash_rounds WHERE user_id=? AND finished=FALSE LIMIT 1", (str(user["id"]),))
                 if cursor.fetchone():
                     connection.rollback()
                     return jsonify({"error": "active_round", "message": "進行中のラウンドがあるよ。"}), 409
@@ -10466,7 +10424,7 @@ def api_crash_start():
                 cursor.execute("""
                     INSERT INTO web_crash_rounds
                     (user_id,currency,bet,crash_multiplier,crash_after_seconds)
-                    VALUES(%s,%s,%s,%s,%s) RETURNING round_id
+                    VALUES(?,?,?,?,?) RETURNING round_id
                 """, (str(user["id"]), currency, bet, crash_mult, crash_after))
                 round_id = int(cursor.fetchone()[0])
             connection.commit()
@@ -10482,16 +10440,16 @@ def api_crash_cashout():
     if not user:
         return jsonify({"error": "login_required"}), 401
     try:
-        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+        with connect() as connection:
             with connection.cursor() as cursor:
                 crash_ensure_table(cursor)
-                cursor.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (str(user["id"]),))
+                cursor.execute("SELECT ?", (str(user["id"]),))
                 cursor.execute("""
                     SELECT round_id, bet, currency, crash_after_seconds,
-                           EXTRACT(EPOCH FROM (NOW()-started_at))
+                           (julianday('now') - julianday(started_at)) * 86400.0
                     FROM web_crash_rounds
-                    WHERE user_id=%s AND finished=FALSE
-                    ORDER BY round_id DESC LIMIT 1 FOR UPDATE
+                    WHERE user_id=? AND finished=FALSE
+                    ORDER BY round_id DESC LIMIT 1
                 """, (str(user["id"]),))
                 row = cursor.fetchone()
                 if not row:
@@ -10499,7 +10457,7 @@ def api_crash_cashout():
                     return jsonify({"error": "no_round", "message": "利確できるラウンドがないよ。"}), 409
                 rid, bet, currency, crash_after, elapsed = row
                 if float(elapsed or 0) >= float(crash_after):
-                    cursor.execute("UPDATE web_crash_rounds SET finished=TRUE WHERE round_id=%s", (rid,))
+                    cursor.execute("UPDATE web_crash_rounds SET finished=TRUE WHERE round_id=?", (rid,))
                     record_web_game_activity(cursor, user, "CRASH", currency, bet, 0, -bet)
                     connection.commit()
                     score = excavation_read_score(cursor, str(user["id"]), currency)
@@ -10509,8 +10467,8 @@ def api_crash_cashout():
                 score = excavation_read_score(cursor, str(user["id"]), currency, lock=True)
                 excavation_write_score(cursor, str(user["id"]), currency, score + payout)
                 cursor.execute("""
-                    UPDATE web_crash_rounds SET finished=TRUE, cashed_out=TRUE, payout=%s
-                    WHERE round_id=%s
+                    UPDATE web_crash_rounds SET finished=TRUE, cashed_out=TRUE, payout=?
+                    WHERE round_id=?
                 """, (payout, rid))
                 record_web_game_activity(cursor, user, "CRASH", currency, bet, payout, payout - int(bet))
             connection.commit()
@@ -10538,18 +10496,18 @@ def mine_page():
 def mine_ensure_table(cursor):
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS web_mine_rounds (
-            round_id BIGSERIAL PRIMARY KEY,
+            round_id INTEGER PRIMARY KEY AUTOINCREMENT,
             user_id TEXT NOT NULL,
             currency TEXT NOT NULL,
             board_size INTEGER NOT NULL,
             bomb_count INTEGER NOT NULL,
             bet BIGINT NOT NULL,
-            bomb_positions JSONB NOT NULL,
-            revealed_positions JSONB NOT NULL DEFAULT '[]'::jsonb,
+            bomb_positions TEXT NOT NULL,
+            revealed_positions TEXT NOT NULL DEFAULT '[]',
             status TEXT NOT NULL DEFAULT 'active',
             payout BIGINT NOT NULL DEFAULT 0,
-            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-            finished_at TIMESTAMPTZ
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            finished_at TEXT
         )
     """)
     cursor.execute("""
@@ -10594,13 +10552,13 @@ def api_mine_state():
     if currency not in ("$", "OWO"):
         return jsonify({"error": "invalid_currency"}), 400
     try:
-        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+        with connect() as connection:
             with connection.cursor() as cursor:
                 mine_ensure_table(cursor)
                 score = excavation_read_score(cursor, str(user["id"]), currency)
                 cursor.execute("""
                     SELECT round_id,board_size,bomb_count,bet,bomb_positions,revealed_positions,status,payout
-                    FROM web_mine_rounds WHERE user_id=%s AND currency=%s AND status='active'
+                    FROM web_mine_rounds WHERE user_id=? AND currency=? AND status='active'
                     ORDER BY round_id DESC LIMIT 1
                 """, (str(user["id"]), currency))
                 game = mine_round_payload(cursor.fetchone())
@@ -10628,7 +10586,7 @@ def api_mine_start():
     user_id = str(user["id"])
     bomb_positions = secrets.SystemRandom().sample(range(total), bombs)
     try:
-        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+        with connect() as connection:
             with connection.cursor() as cursor:
                 mine_ensure_table(cursor)
                 score = excavation_read_score(cursor, user_id, currency, lock=True)
@@ -10638,14 +10596,14 @@ def api_mine_start():
                 excavation_write_score(cursor, user_id, currency, score - bet)
                 cursor.execute("""
                     INSERT INTO web_mine_rounds(user_id,currency,board_size,bomb_count,bet,bomb_positions)
-                    VALUES(%s,%s,%s,%s,%s,%s::jsonb)
+                    VALUES(?,?,?,?,?,?)
                     RETURNING round_id,board_size,bomb_count,bet,bomb_positions,revealed_positions,status,payout
                 """, (user_id, currency, size, bombs, bet, json.dumps(bomb_positions)))
                 game = mine_round_payload(cursor.fetchone())
                 score -= bet
             connection.commit()
         return jsonify({"ok": True, "balance": score, "game": game})
-    except psycopg2.errors.UniqueViolation:
+    except sqlite3.IntegrityError:
         app.logger.info("Mine start blocked by active round")
         return jsonify({"error": "active_round", "message": "進行中のMINEゲームがあります。続きからプレイしてね。"}), 409
     except Exception:
@@ -10664,12 +10622,12 @@ def api_mine_reveal():
     except (TypeError, ValueError):
         return jsonify({"error": "invalid_request"}), 400
     try:
-        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+        with connect() as connection:
             with connection.cursor() as cursor:
                 mine_ensure_table(cursor)
                 cursor.execute("""
                     SELECT round_id,board_size,bomb_count,bet,bomb_positions,revealed_positions,status,payout
-                    FROM web_mine_rounds WHERE round_id=%s AND user_id=%s FOR UPDATE
+                    FROM web_mine_rounds WHERE round_id=? AND user_id=?
                 """, (round_id, str(user["id"])))
                 row = cursor.fetchone()
                 if not row or row[6] != "active":
@@ -10685,11 +10643,11 @@ def api_mine_reveal():
                 bombs = [int(x) for x in (json.loads(row[4]) if isinstance(row[4], str) else row[4])]
                 revealed = list(game["revealed"])
                 # Resolve currency from the stored round, never from client input.
-                cursor.execute("SELECT currency FROM web_mine_rounds WHERE round_id=%s", (round_id,))
+                cursor.execute("SELECT currency FROM web_mine_rounds WHERE round_id=?", (round_id,))
                 currency = cursor.fetchone()[0]
                 score = excavation_read_score(cursor, str(user["id"]), currency, lock=True)
                 if index in bombs:
-                    cursor.execute("UPDATE web_mine_rounds SET status='lost',finished_at=NOW() WHERE round_id=%s", (round_id,))
+                    cursor.execute("UPDATE web_mine_rounds SET status='lost',finished_at=CURRENT_TIMESTAMP WHERE round_id=?", (round_id,))
                     record_web_game_activity(cursor, user, "MINE", currency, game["bet"], 0, -game["bet"])
                     game["status"] = "lost"
                     game["bombs"] = bombs
@@ -10698,9 +10656,9 @@ def api_mine_reveal():
                     revealed.append(index)
                     status = "won" if len(revealed) == game["size"] ** 2 - game["bomb_count"] else "active"
                     cursor.execute("""
-                        UPDATE web_mine_rounds SET revealed_positions=%s::jsonb,status=%s,
-                            finished_at=CASE WHEN %s='won' THEN NOW() ELSE NULL END
-                        WHERE round_id=%s
+                        UPDATE web_mine_rounds SET revealed_positions=?,status=?,
+                            finished_at=CASE WHEN ?='won' THEN CURRENT_TIMESTAMP ELSE NULL END
+                        WHERE round_id=?
                     """, (json.dumps(revealed), status, status, round_id))
                     game["revealed"] = revealed
                     game["status"] = status
@@ -10713,7 +10671,7 @@ def api_mine_reveal():
                         payout = int(game["bet"] * 0.97 / probability)
                         excavation_write_score(cursor, str(user["id"]), currency, score + payout)
                         score += payout
-                        cursor.execute("UPDATE web_mine_rounds SET payout=%s WHERE round_id=%s", (payout, round_id))
+                        cursor.execute("UPDATE web_mine_rounds SET payout=? WHERE round_id=?", (payout, round_id))
                         record_web_game_activity(cursor, user, "MINE", currency, game["bet"], payout, payout-game["bet"])
                         game["payout"] = payout
                 if not bomb and game["status"] == "active":
@@ -10756,12 +10714,12 @@ def api_mine_cashout():
     except (TypeError, ValueError):
         return jsonify({"error": "invalid_request"}), 400
     try:
-        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+        with connect() as connection:
             with connection.cursor() as cursor:
                 mine_ensure_table(cursor)
                 cursor.execute("""
                     SELECT round_id,board_size,bomb_count,bet,bomb_positions,revealed_positions,status,payout,currency
-                    FROM web_mine_rounds WHERE round_id=%s AND user_id=%s FOR UPDATE
+                    FROM web_mine_rounds WHERE round_id=? AND user_id=?
                 """, (round_id, str(user["id"])))
                 row = cursor.fetchone()
                 if not row or row[6] != "active" or not row[5]:
@@ -10776,7 +10734,7 @@ def api_mine_cashout():
                     probability *= (total-game["bomb_count"]-step)/(total-step)
                 payout = int(game["bet"] * 0.97 / probability)
                 excavation_write_score(cursor, str(user["id"]), currency, score + payout)
-                cursor.execute("UPDATE web_mine_rounds SET status='cashed_out',payout=%s,finished_at=NOW() WHERE round_id=%s",
+                cursor.execute("UPDATE web_mine_rounds SET status='cashed_out',payout=?,finished_at=CURRENT_TIMESTAMP WHERE round_id=?",
                                (payout, round_id))
                 record_web_game_activity(cursor, user, "MINE", currency, game["bet"], payout, payout-game["bet"])
                 game["status"] = "cashed_out"
@@ -10931,90 +10889,44 @@ def _plinko_multipliers(rows=16, risk="medium"):
 
 @app.route("/api/owo/events", methods=["GET"])
 def web_owo_score_events():
-    """Push committed OWO balance changes to browsers through PostgreSQL LISTEN/NOTIFY."""
+    """Push OWO balance changes to browsers by polling Turso."""
     user = session.get("user")
     if not isinstance(user, dict) or not user.get("id"):
         return jsonify({"authenticated": False}), 401
-    if not DATABASE_URL:
+    if not TURSO_DATABASE_URL or not TURSO_AUTH_TOKEN:
         return jsonify({"error": "database_unavailable"}), 503
     user_id = str(user["id"])
-    try:
-        with pooled_connection() as setup_connection:
-            with setup_connection.cursor() as cursor:
-                cursor.execute("""
-                    CREATE OR REPLACE FUNCTION notify_web_owo_balance_change()
-                    RETURNS trigger AS $function$
-                    BEGIN
-                        PERFORM pg_notify(
-                            'web_owo_balance_changed',
-                            json_build_object('user_id', NEW.user_id, 'balance', NEW.balance)::text
-                        );
-                        RETURN NEW;
-                    END;
-                    $function$ LANGUAGE plpgsql;
-                """)
-                cursor.execute("""
-                    DO $do$
-                    BEGIN
-                        IF NOT EXISTS (
-                            SELECT 1 FROM pg_trigger
-                            WHERE tgname = 'web_owo_balance_notify_trigger'
-                              AND NOT tgisinternal
-                        ) THEN
-                            CREATE TRIGGER web_owo_balance_notify_trigger
-                            AFTER INSERT OR UPDATE OF balance ON web_owo_balances
-                            FOR EACH ROW EXECUTE FUNCTION notify_web_owo_balance_change();
-                        END IF;
-                    END;
-                    $do$;
-                """)
-        def stream():
-            connection = None
+    def stream():
+        previous_balance = None
+        last_heartbeat = time.monotonic()
+        while True:
             try:
-                connection = psycopg2.connect(DATABASE_URL, connect_timeout=8)
-                connection.set_isolation_level(psycopg2.extensions.ISOLATION_LEVEL_AUTOCOMMIT)
-                with connection.cursor() as cursor:
-                    cursor.execute("LISTEN web_owo_balance_changed")
-                    cursor.execute(
-                        "SELECT balance FROM web_owo_balances WHERE user_id=%s",
-                        (user_id,),
-                    )
-                    row = cursor.fetchone()
-                    initial = int(row[0] or 0) if row else 0
-                yield "event: balance\ndata: " + json.dumps({"balance": initial}) + "\n\n"
-                last_heartbeat = time.monotonic()
-                while True:
-                    ready, _, _ = select.select([connection], [], [], 1.0)
-                    if ready:
-                        connection.poll()
-                        while connection.notifies:
-                            notification = connection.notifies.pop(0)
-                            try:
-                                payload = json.loads(notification.payload)
-                                if str(payload.get("user_id")) == user_id:
-                                    yield "event: balance\ndata: " + json.dumps(
-                                        {"balance": int(payload.get("balance", 0))}
-                                    ) + "\n\n"
-                            except (ValueError, TypeError, AttributeError):
-                                continue
-                    if time.monotonic() - last_heartbeat >= 15:
-                        yield ": keepalive\n\n"
-                        last_heartbeat = time.monotonic()
+                with pooled_connection() as connection:
+                    with connection.cursor() as cursor:
+                        cursor.execute(
+                            "SELECT balance FROM web_owo_balances WHERE user_id=?",
+                            (user_id,),
+                        )
+                        row = cursor.fetchone()
+                balance = int(row[0] or 0) if row else 0
+                if balance != previous_balance:
+                    yield "event: balance\ndata: " + json.dumps({"balance": balance}) + "\n\n"
+                    previous_balance = balance
+                    last_heartbeat = time.monotonic()
+                elif time.monotonic() - last_heartbeat >= 15:
+                    yield ": keepalive\n\n"
+                    last_heartbeat = time.monotonic()
+                time.sleep(1)
             except GeneratorExit:
                 raise
             except Exception:
                 app.logger.exception("OWO balance event stream failed")
-            finally:
-                if connection is not None:
-                    connection.close()
-        response = Response(stream(), mimetype="text/event-stream")
-        response.headers["Cache-Control"] = "no-cache, no-transform"
-        response.headers["X-Accel-Buffering"] = "no"
-        response.headers["Connection"] = "keep-alive"
-        return response
-    except Exception:
-        app.logger.exception("Could not initialize OWO balance event stream")
-        return jsonify({"error": "balance_events_unavailable"}), 503
+                return
+    response = Response(stream(), mimetype="text/event-stream")
+    response.headers["Cache-Control"] = "no-cache, no-transform"
+    response.headers["X-Accel-Buffering"] = "no"
+    response.headers["Connection"] = "keep-alive"
+    return response
 
 
 @app.route("/api/plinko/balance", methods=["GET"])
@@ -11023,13 +10935,13 @@ def web_plinko_score():
     user = session.get("user")
     if not isinstance(user, dict) or not user.get("id"):
         return jsonify({"authenticated": False}), 401
-    if not DATABASE_URL:
+    if not TURSO_DATABASE_URL:
         return jsonify({"error": "database_unavailable"}), 503
     try:
         with pooled_connection() as connection:
             with connection.cursor() as cursor:
                 cursor.execute(
-                    "SELECT balance FROM web_owo_balances WHERE user_id=%s",
+                    "SELECT balance FROM web_owo_balances WHERE user_id=?",
                     (str(user["id"]),),
                 )
                 row = cursor.fetchone()
@@ -11053,7 +10965,7 @@ def web_plinko_play():
     supplied_csrf = request.headers.get("X-CSRF-Token", "")
     if not csrf or not supplied_csrf or not secrets.compare_digest(csrf, supplied_csrf):
         return jsonify({"error": "csrf_failed", "message": "ページを再読み込みしてね。"}), 403
-    if not DATABASE_URL:
+    if not TURSO_DATABASE_URL:
         return jsonify({"error": "database_unavailable", "message": "OWOデータベースに接続できません。"}), 503
 
     payload = request.get_json(silent=True) or {}
@@ -11102,16 +11014,16 @@ def web_plinko_play():
                         multiplier DOUBLE PRECISION NOT NULL,
                         pocket INTEGER NOT NULL,
                         status TEXT NOT NULL DEFAULT 'pending',
-                        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-                        settled_at TIMESTAMPTZ
+                        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                        settled_at TEXT
                     )
                 """)
                 cursor.execute(
-                    "INSERT INTO web_owo_balances(user_id,balance) VALUES(%s,0) ON CONFLICT(user_id) DO NOTHING",
+                    "INSERT INTO web_owo_balances(user_id,balance) VALUES(?,0) ON CONFLICT(user_id) DO NOTHING",
                     (user_id,),
                 )
                 cursor.execute(
-                    "SELECT balance FROM web_owo_balances WHERE user_id=%s FOR UPDATE",
+                    "SELECT balance FROM web_owo_balances WHERE user_id=?",
                     (user_id,),
                 )
                 before = int((cursor.fetchone() or [0])[0] or 0)
@@ -11120,13 +11032,13 @@ def web_plinko_play():
                     return jsonify({"error": "insufficient_balance", "message": "OWO残高が足りません。", "balance": before}), 400
                 after = before - bet
                 cursor.execute(
-                    "UPDATE web_owo_balances SET balance=%s,updated_at=NOW() WHERE user_id=%s",
+                    "UPDATE web_owo_balances SET balance=?,updated_at=CURRENT_TIMESTAMP WHERE user_id=?",
                     (after, user_id),
                 )
                 cursor.execute("""
                     INSERT INTO web_plinko_pending
                     (settlement_id,user_id,stake,payout,vip_cashback,multiplier,pocket,status)
-                    VALUES(%s,%s,%s,%s,%s,%s,%s,'pending')
+                    VALUES(?,?,?,?,?,?,?,'pending')
                 """, (settlement_id, user_id, bet, payout, vip_cashback, multiplier, pocket))
             connection.commit()
         return jsonify({
@@ -11163,8 +11075,7 @@ def web_plinko_settle():
                     cursor.execute("""
                         SELECT stake,payout,vip_cashback,multiplier,pocket,status
                         FROM web_plinko_pending
-                        WHERE settlement_id=%s AND user_id=%s
-                        FOR UPDATE
+                        WHERE settlement_id=? AND user_id=?
                     """, (settlement_id, user_id))
                     row = cursor.fetchone()
                     if not row:
@@ -11172,7 +11083,7 @@ def web_plinko_settle():
                         return jsonify({"error": "settlement_not_found", "message": "精算情報が見つからないよ。"}), 404
                     stake, payout, vip_cashback = int(row[0]), int(row[1]), int(row[2])
                     multiplier, pocket, status = float(row[3]), int(row[4]), str(row[5])
-                    cursor.execute("SELECT balance FROM web_owo_balances WHERE user_id=%s FOR UPDATE", (user_id,))
+                    cursor.execute("SELECT balance FROM web_owo_balances WHERE user_id=?", (user_id,))
                     score_row = cursor.fetchone()
                     before = int(score_row[0] or 0) if score_row else 0
                     if status == "settled":
@@ -11181,11 +11092,11 @@ def web_plinko_settle():
                                         "stake": stake, "payout": payout, "vip_cashback": vip_cashback,
                                         "multiplier": multiplier, "pocket": pocket})
                     after = before + payout + vip_cashback
-                    cursor.execute("UPDATE web_owo_balances SET balance=%s,updated_at=NOW() WHERE user_id=%s",
+                    cursor.execute("UPDATE web_owo_balances SET balance=?,updated_at=CURRENT_TIMESTAMP WHERE user_id=?",
                                    (after, user_id))
                     cursor.execute("""
-                        UPDATE web_plinko_pending SET status='settled',settled_at=NOW()
-                        WHERE settlement_id=%s AND user_id=%s
+                        UPDATE web_plinko_pending SET status='settled',settled_at=CURRENT_TIMESTAMP
+                        WHERE settlement_id=? AND user_id=?
                     """, (settlement_id, user_id))
                 connection.commit()
         net_change = payout + vip_cashback - stake
@@ -11344,7 +11255,7 @@ def web_roulette_spin():
 
     payout, vip_cashback, is_vip = web_vip_adjust_settlement(str(user["id"]), total_stake, payout)
     try:
-        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+        with connect() as connection:
             with connection.cursor() as cursor:
                 before = web_hl_score(cursor, str(user["id"]), currency)
                 if before < total_stake:
@@ -11410,16 +11321,16 @@ def web_coinflip_state():
             score = web_read_score(user["id"])
         else:
             score = web_read_owo_score(user["id"])
-        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+        with connect() as connection:
             with connection.cursor() as cursor:
                 cursor.execute("""
                     CREATE TABLE IF NOT EXISTS web_coinflip_limits (
                         user_id TEXT NOT NULL, currency TEXT NOT NULL,
                         last_bet BIGINT NOT NULL, last_won BOOLEAN NOT NULL DEFAULT TRUE,
-                        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                        updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
                         PRIMARY KEY (user_id, currency))
                 """)
-                cursor.execute("SELECT last_bet,last_won FROM web_coinflip_limits WHERE user_id=%s AND currency=%s",
+                cursor.execute("SELECT last_bet,last_won FROM web_coinflip_limits WHERE user_id=? AND currency=?",
                                (str(user["id"]), currency))
                 row = cursor.fetchone()
         return jsonify({"balance": score, "previous_bet": int(row[0]) if row else None,
@@ -11445,7 +11356,7 @@ def web_coinflip_play():
         return jsonify({"error": "invalid_request"}), 400
     if bet < 1 or bet > 1000000:
         return jsonify({"error": "bet_limit", "message": "BETは1〜1,000,000の範囲で指定してね。"}), 400
-    if not DATABASE_URL:
+    if not TURSO_DATABASE_URL:
         return jsonify({"error": "database_unavailable"}), 503
 
     outcome = secrets.choice(("heads", "tails"))
@@ -11454,35 +11365,35 @@ def web_coinflip_play():
     user_id = str(user["id"])
     payout, vip_cashback, is_vip = web_vip_adjust_settlement(user_id, bet, payout)
     try:
-        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+        with connect() as connection:
             with connection.cursor() as cursor:
                 cursor.execute("""
                     CREATE TABLE IF NOT EXISTS web_coinflip_limits (
                         user_id TEXT NOT NULL, currency TEXT NOT NULL,
                         last_bet BIGINT NOT NULL, last_won BOOLEAN NOT NULL DEFAULT TRUE,
-                        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                        updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
                         PRIMARY KEY (user_id, currency))
                 """)
                 cursor.execute("""
                     CREATE TABLE IF NOT EXISTS web_coinflip_rounds (
-                        round_id BIGSERIAL PRIMARY KEY, user_id TEXT NOT NULL,
+                        round_id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT NOT NULL,
                         currency TEXT NOT NULL, bet BIGINT NOT NULL,
                         choice TEXT NOT NULL, outcome TEXT NOT NULL,
-                        payout BIGINT NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())
+                        payout BIGINT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)
                 """)
-                cursor.execute("SELECT last_bet,last_won FROM web_coinflip_limits WHERE user_id=%s AND currency=%s FOR UPDATE",
+                cursor.execute("SELECT last_bet,last_won FROM web_coinflip_limits WHERE user_id=? AND currency=?",
                                (user_id, currency))
                 limit_row = cursor.fetchone()
                 if currency == "$":
-                    cursor.execute("INSERT INTO bot_json_data (data_key,payload) VALUES (%s,'{}'::jsonb) ON CONFLICT (data_key) DO NOTHING",
+                    cursor.execute("INSERT INTO bot_json_data (data_key,payload) VALUES (?,'{}') ON CONFLICT (data_key) DO NOTHING",
                                    (SCORE_DATA_KEY,))
-                    cursor.execute("SELECT COALESCE((payload ->> %s)::bigint,0) FROM bot_json_data WHERE data_key=%s FOR UPDATE",
+                    cursor.execute("SELECT COALESCE((json_extract(payload, '$.' || json_quote(?))),0) FROM bot_json_data WHERE data_key=?",
                                    (user_id, SCORE_DATA_KEY))
                     current = int(cursor.fetchone()[0] or 0)
                 else:
-                    cursor.execute("INSERT INTO web_owo_balances (user_id,balance) VALUES (%s,0) ON CONFLICT (user_id) DO NOTHING",
+                    cursor.execute("INSERT INTO web_owo_balances (user_id,balance) VALUES (?,0) ON CONFLICT (user_id) DO NOTHING",
                                    (user_id,))
-                    cursor.execute("SELECT balance FROM web_owo_balances WHERE user_id=%s FOR UPDATE", (user_id,))
+                    cursor.execute("SELECT balance FROM web_owo_balances WHERE user_id=?", (user_id,))
                     current = int(cursor.fetchone()[0])
 
                 if current < bet:
@@ -11492,21 +11403,21 @@ def web_coinflip_play():
                 new_score = current - bet + payout + vip_cashback
                 if currency == "$":
                     cursor.execute("""
-                        UPDATE bot_json_data SET payload=jsonb_set(COALESCE(payload,'{}'::jsonb),
-                            ARRAY[%s],to_jsonb(%s::bigint),TRUE) WHERE data_key=%s
+                        UPDATE bot_json_data SET payload=json_set(COALESCE(payload,'{}'),
+                            '$.' || json_quote(?),?) WHERE data_key=?
                     """, (user_id, new_score, SCORE_DATA_KEY))
                 else:
-                    cursor.execute("UPDATE web_owo_balances SET balance=%s WHERE user_id=%s", (new_score, user_id))
+                    cursor.execute("UPDATE web_owo_balances SET balance=? WHERE user_id=?", (new_score, user_id))
 
                 cursor.execute("""
                     INSERT INTO web_coinflip_limits (user_id,currency,last_bet,last_won,updated_at)
-                    VALUES (%s,%s,%s,%s,NOW())
+                    VALUES (?,?,?,?,CURRENT_TIMESTAMP)
                     ON CONFLICT (user_id,currency) DO UPDATE
-                    SET last_bet=EXCLUDED.last_bet,last_won=EXCLUDED.last_won,updated_at=NOW()
+                    SET last_bet=EXCLUDED.last_bet,last_won=EXCLUDED.last_won,updated_at=CURRENT_TIMESTAMP
                 """, (user_id, currency, bet, won))
                 cursor.execute("""
                     INSERT INTO web_coinflip_rounds (user_id,currency,bet,choice,outcome,payout)
-                    VALUES (%s,%s,%s,%s,%s,%s)
+                    VALUES (?,?,?,?,?,?)
                 """, (user_id, currency, bet, choice, outcome, payout))
             connection.commit()
 
@@ -11531,15 +11442,15 @@ def web_logout():
 
 @app.route("/api/win-feed")
 def web_api_win_feed():
-    if not DATABASE_URL:
+    if not TURSO_DATABASE_URL:
         return jsonify({"entries": []})
     try:
         limit = max(1, min(50, int(request.args.get("limit", "20"))))
-        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+        with connect() as connection:
             with connection.cursor() as cursor:
                 cursor.execute("""
                     CREATE TABLE IF NOT EXISTS web_game_activity (
-                        activity_id BIGSERIAL PRIMARY KEY,
+                        activity_id INTEGER PRIMARY KEY AUTOINCREMENT,
                         user_id TEXT NOT NULL,
                         display_name TEXT NOT NULL,
                         game_name TEXT NOT NULL,
@@ -11547,31 +11458,31 @@ def web_api_win_feed():
                         bet BIGINT NOT NULL DEFAULT 0,
                         win_amount BIGINT NOT NULL DEFAULT 0,
                         net_result BIGINT NOT NULL DEFAULT 0,
-                        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
                     )
                 """)
-                cursor.execute("ALTER TABLE web_game_activity ADD COLUMN IF NOT EXISTS activity_id BIGSERIAL")
-                cursor.execute("ALTER TABLE web_game_activity ADD COLUMN IF NOT EXISTS user_id TEXT NOT NULL DEFAULT ''")
-                cursor.execute("ALTER TABLE web_game_activity ADD COLUMN IF NOT EXISTS display_name TEXT NOT NULL DEFAULT 'Player'")
-                cursor.execute("ALTER TABLE web_game_activity ADD COLUMN IF NOT EXISTS game_name TEXT NOT NULL DEFAULT 'GAME'")
-                cursor.execute("ALTER TABLE web_game_activity ADD COLUMN IF NOT EXISTS currency TEXT NOT NULL DEFAULT 'MTC'")
-                cursor.execute("ALTER TABLE web_game_activity ADD COLUMN IF NOT EXISTS bet BIGINT NOT NULL DEFAULT 0")
-                cursor.execute("ALTER TABLE web_game_activity ADD COLUMN IF NOT EXISTS win_amount BIGINT NOT NULL DEFAULT 0")
-                cursor.execute("ALTER TABLE web_game_activity ADD COLUMN IF NOT EXISTS net_result BIGINT NOT NULL DEFAULT 0")
-                cursor.execute("ALTER TABLE web_game_activity ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()")
+                ensure_column(cursor, "web_game_activity", "activity_id INTEGER")
+                ensure_column(cursor, "web_game_activity", "user_id TEXT NOT NULL DEFAULT ''")
+                ensure_column(cursor, "web_game_activity", "display_name TEXT NOT NULL DEFAULT 'Player'")
+                ensure_column(cursor, "web_game_activity", "game_name TEXT NOT NULL DEFAULT 'GAME'")
+                ensure_column(cursor, "web_game_activity", "currency TEXT NOT NULL DEFAULT 'MTC'")
+                ensure_column(cursor, "web_game_activity", "bet BIGINT NOT NULL DEFAULT 0")
+                ensure_column(cursor, "web_game_activity", "win_amount BIGINT NOT NULL DEFAULT 0")
+                ensure_column(cursor, "web_game_activity", "net_result BIGINT NOT NULL DEFAULT 0")
+                ensure_column(cursor, "web_game_activity", "created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP")
                 cursor.execute("""
                     SELECT display_name, game_name, currency, bet, win_amount,
                            created_at, net_result
                     FROM web_game_activity
                     WHERE net_result > 0 AND UPPER(currency) = 'OWO'
                     ORDER BY created_at DESC, activity_id DESC
-                    LIMIT %s
+                    LIMIT ?
                 """, (limit,))
                 rows = cursor.fetchall()
         return jsonify({"entries": [{
             "display_name": row[0], "game": row[1], "currency": row[2],
             "bet": int(row[3]), "win_amount": int(row[4]),
-            "created_at": row[5].isoformat(), "net_result": int(row[6])
+            "created_at": to_isoformat(row[5]), "net_result": int(row[6])
         } for row in rows]})
     except Exception:
         app.logger.exception("Could not load shared WIN FEED")
@@ -11611,13 +11522,13 @@ def chicken_multiplier_for_round(difficulty, steps):
 def chicken_ensure_table(cursor):
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS web_chicken_rounds (
-            round_id BIGSERIAL PRIMARY KEY, user_id TEXT NOT NULL,
+            round_id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT NOT NULL,
             currency TEXT NOT NULL, bet BIGINT NOT NULL, steps INTEGER NOT NULL DEFAULT 0,
-            status TEXT NOT NULL DEFAULT 'active', created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-            finished_at TIMESTAMPTZ
+            status TEXT NOT NULL DEFAULT 'active', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            finished_at TEXT
         )
     """)
-    cursor.execute("ALTER TABLE web_chicken_rounds ADD COLUMN IF NOT EXISTS difficulty TEXT NOT NULL DEFAULT 'legacy'")
+    ensure_column(cursor, "web_chicken_rounds", "difficulty TEXT NOT NULL DEFAULT 'legacy'")
     cursor.execute("""CREATE UNIQUE INDEX IF NOT EXISTS web_chicken_one_active
         ON web_chicken_rounds(user_id,currency) WHERE status='active'""")
 
@@ -11634,10 +11545,10 @@ def api_chicken_state():
         return jsonify({"error":"login_required"}), 401
     currency = chicken_currency(user, request.args.get("currency"))
     try:
-        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+        with connect() as connection:
             with connection.cursor() as cursor:
                 chicken_ensure_table(cursor)
-                cursor.execute("SELECT round_id,bet,steps,currency,difficulty FROM web_chicken_rounds WHERE user_id=%s AND status='active' ORDER BY round_id DESC LIMIT 1", (str(user["id"]),))
+                cursor.execute("SELECT round_id,bet,steps,currency,difficulty FROM web_chicken_rounds WHERE user_id=? AND status='active' ORDER BY round_id DESC LIMIT 1", (str(user["id"]),))
                 row = cursor.fetchone()
                 if row:
                     currency = row[3]
@@ -11669,11 +11580,11 @@ def api_chicken_start():
         return jsonify({"error":"invalid_bet","message":"BETは1〜1,000,000で指定してね。"}),400
     uid = str(user["id"])
     try:
-        with psycopg2.connect(DATABASE_URL,connect_timeout=8) as connection:
+        with connect() as connection:
             with connection.cursor() as cursor:
                 chicken_ensure_table(cursor)
-                cursor.execute("SELECT pg_advisory_xact_lock(hashtext(%s))",(uid,))
-                cursor.execute("SELECT 1 FROM web_chicken_rounds WHERE user_id=%s AND status='active' LIMIT 1 FOR UPDATE",(uid,))
+                cursor.execute("SELECT ?",(uid,))
+                cursor.execute("SELECT 1 FROM web_chicken_rounds WHERE user_id=? AND status='active' LIMIT 1",(uid,))
                 if cursor.fetchone():
                     connection.rollback()
                     return jsonify({"error":"active_round","message":"進行中のゲームがあるよ。"}),409
@@ -11682,12 +11593,12 @@ def api_chicken_start():
                     connection.rollback()
                     return jsonify({"error":"insufficient_balance","message":"選択した通貨の残高が足りないよ。"}),400
                 excavation_write_score(cursor,uid,currency,score-bet)
-                cursor.execute("INSERT INTO web_chicken_rounds(user_id,currency,bet,difficulty) VALUES(%s,%s,%s,%s) RETURNING round_id",(uid,currency,bet,difficulty))
+                cursor.execute("INSERT INTO web_chicken_rounds(user_id,currency,bet,difficulty) VALUES(?,?,?,?) RETURNING round_id",(uid,currency,bet,difficulty))
                 rid = int(cursor.fetchone()[0])
             connection.commit()
         schedule_web_coin_log({**user, "currency": currency},"CHICKEN ROAD","BET",-bet,score,score-bet,f"Currency: {currency} / BET: {bet:,}",0)
         return jsonify({"ok":True,"round_id":rid,"balance":score-bet,"currency":currency})
-    except psycopg2.errors.UniqueViolation:
+    except sqlite3.IntegrityError:
         return jsonify({"error":"active_round","message":"進行中のゲームがあるよ。"}),409
     except Exception:
         app.logger.exception("Chicken start failed")
@@ -11701,10 +11612,10 @@ def api_chicken_step():
         return jsonify({"error":"login_required"}),401
     uid = str(user["id"])
     try:
-        with psycopg2.connect(DATABASE_URL,connect_timeout=8) as connection:
+        with connect() as connection:
             with connection.cursor() as cursor:
                 chicken_ensure_table(cursor)
-                cursor.execute("SELECT round_id,bet,steps,currency,difficulty FROM web_chicken_rounds WHERE user_id=%s AND status='active' ORDER BY round_id DESC LIMIT 1 FOR UPDATE",(uid,))
+                cursor.execute("SELECT round_id,bet,steps,currency,difficulty FROM web_chicken_rounds WHERE user_id=? AND status='active' ORDER BY round_id DESC LIMIT 1",(uid,))
                 row = cursor.fetchone()
                 if not row:
                     connection.rollback()
@@ -11712,7 +11623,7 @@ def api_chicken_step():
                 rid,bet,steps,currency,difficulty = int(row[0]),int(row[1]),int(row[2])+1,row[3],row[4]
                 config = CHICKEN_ROAD_DIFFICULTIES.get(difficulty)
                 crashed = (random.random() < config["fail_prob"]) if config else (random.random() < min(.10+(steps-1)*.055,.72))
-                cursor.execute("UPDATE web_chicken_rounds SET steps=%s,status=%s,finished_at=CASE WHEN %s THEN NOW() ELSE NULL END WHERE round_id=%s",(steps,"lost" if crashed else "active",crashed,rid))
+                cursor.execute("UPDATE web_chicken_rounds SET steps=?,status=?,finished_at=CASE WHEN ? THEN CURRENT_TIMESTAMP ELSE NULL END WHERE round_id=?",(steps,"lost" if crashed else "active",crashed,rid))
                 score = excavation_read_score(cursor,uid,currency)
                 if crashed:
                     record_web_game_activity(cursor,user,"CHICKEN ROAD",currency,bet,0,-bet)
@@ -11730,10 +11641,10 @@ def api_chicken_cashout():
         return jsonify({"error":"login_required"}),401
     uid = str(user["id"])
     try:
-        with psycopg2.connect(DATABASE_URL,connect_timeout=8) as connection:
+        with connect() as connection:
             with connection.cursor() as cursor:
                 chicken_ensure_table(cursor)
-                cursor.execute("SELECT round_id,bet,steps,currency,difficulty FROM web_chicken_rounds WHERE user_id=%s AND status='active' ORDER BY round_id DESC LIMIT 1 FOR UPDATE",(uid,))
+                cursor.execute("SELECT round_id,bet,steps,currency,difficulty FROM web_chicken_rounds WHERE user_id=? AND status='active' ORDER BY round_id DESC LIMIT 1",(uid,))
                 row = cursor.fetchone()
                 if not row:
                     connection.rollback()
@@ -11747,7 +11658,7 @@ def api_chicken_cashout():
                 payout = int(round(bet*multiplier))
                 score = excavation_read_score(cursor,uid,currency,lock=True)
                 excavation_write_score(cursor,uid,currency,score+payout)
-                cursor.execute("UPDATE web_chicken_rounds SET status='cashed_out',finished_at=NOW() WHERE round_id=%s",(rid,))
+                cursor.execute("UPDATE web_chicken_rounds SET status='cashed_out',finished_at=CURRENT_TIMESTAMP WHERE round_id=?",(rid,))
                 record_web_game_activity(cursor,user,"CHICKEN ROAD",currency,bet,payout,payout-bet)
             connection.commit()
         schedule_web_coin_log({**user, "currency": currency},"CHICKEN ROAD","CASH OUT",payout,score,score+payout,f"Currency: {currency} / BET: {bet:,} / STEP: {steps} / MULTIPLIER: {multiplier:.2f}x",payout)
@@ -11764,7 +11675,7 @@ def api_chicken_cashout():
 def classic_road_ensure_table(cursor):
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS web_classic_road_rounds (
-            round_id BIGSERIAL PRIMARY KEY,
+            round_id INTEGER PRIMARY KEY AUTOINCREMENT,
             user_id TEXT NOT NULL,
             currency TEXT NOT NULL DEFAULT 'OWO',
             bet BIGINT NOT NULL,
@@ -11772,8 +11683,8 @@ def classic_road_ensure_table(cursor):
             coins INTEGER NOT NULL DEFAULT 0,
             difficulty TEXT NOT NULL DEFAULT 'easy',
             status TEXT NOT NULL DEFAULT 'active',
-            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-            finished_at TIMESTAMPTZ
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            finished_at TEXT
         )
     """)
     cursor.execute("CREATE UNIQUE INDEX IF NOT EXISTS web_classic_road_one_active ON web_classic_road_rounds(user_id) WHERE status='active'")
@@ -11795,11 +11706,11 @@ def api_classic_road_state():
         return jsonify({"ok": False, "error": "login_required", "message": "Discordログインが必要です。"}), 401
     uid = str(user["id"])
     try:
-        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+        with connect() as connection:
             with connection.cursor() as cursor:
                 classic_road_ensure_table(cursor)
                 score = excavation_read_score(cursor, uid, "OWO")
-                cursor.execute("SELECT round_id,bet,steps,coins,difficulty FROM web_classic_road_rounds WHERE user_id=%s AND status='active' ORDER BY round_id DESC LIMIT 1", (uid,))
+                cursor.execute("SELECT round_id,bet,steps,coins,difficulty FROM web_classic_road_rounds WHERE user_id=? AND status='active' ORDER BY round_id DESC LIMIT 1", (uid,))
                 row = cursor.fetchone()
             connection.commit()
         active = None
@@ -11827,11 +11738,11 @@ def api_classic_road_start():
         return jsonify({"ok": False, "error": "invalid_bet", "message": "BETまたは難易度が正しくありません。"}), 400
     uid = str(user["id"])
     try:
-        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+        with connect() as connection:
             with connection.cursor() as cursor:
                 classic_road_ensure_table(cursor)
-                cursor.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (uid,))
-                cursor.execute("SELECT 1 FROM web_classic_road_rounds WHERE user_id=%s AND status='active' LIMIT 1 FOR UPDATE", (uid,))
+                cursor.execute("SELECT ?", (uid,))
+                cursor.execute("SELECT 1 FROM web_classic_road_rounds WHERE user_id=? AND status='active' LIMIT 1", (uid,))
                 if cursor.fetchone():
                     connection.rollback()
                     return jsonify({"ok": False, "error": "active_round", "message": "進行中のゲームがあるよ。"}), 409
@@ -11840,7 +11751,7 @@ def api_classic_road_start():
                     connection.rollback()
                     return jsonify({"ok": False, "error": "insufficient_balance", "message": "OWO残高が足りません。"}), 400
                 excavation_write_score(cursor, uid, "OWO", score - bet)
-                cursor.execute("INSERT INTO web_classic_road_rounds(user_id,bet,difficulty) VALUES(%s,%s,%s) RETURNING round_id", (uid, bet, difficulty))
+                cursor.execute("INSERT INTO web_classic_road_rounds(user_id,bet,difficulty) VALUES(?,?,?) RETURNING round_id", (uid, bet, difficulty))
                 round_id = int(cursor.fetchone()[0])
             connection.commit()
         schedule_web_coin_log({**user, "currency": "OWO"}, "CHICKEN CLASSIC ROAD", "BET", -bet, score, score-bet, f"Currency: OWO / BET: {bet:,}", 0)
@@ -11863,10 +11774,10 @@ def api_classic_road_step():
         return jsonify({"ok": False, "error": "invalid_coins"}), 400
     uid = str(user["id"])
     try:
-        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+        with connect() as connection:
             with connection.cursor() as cursor:
                 classic_road_ensure_table(cursor)
-                cursor.execute("SELECT round_id,steps,coins,difficulty FROM web_classic_road_rounds WHERE user_id=%s AND status='active' ORDER BY round_id DESC LIMIT 1 FOR UPDATE", (uid,))
+                cursor.execute("SELECT round_id,steps,coins,difficulty FROM web_classic_road_rounds WHERE user_id=? AND status='active' ORDER BY round_id DESC LIMIT 1", (uid,))
                 row = cursor.fetchone()
                 if not row:
                     connection.rollback()
@@ -11874,7 +11785,7 @@ def api_classic_road_step():
                 rid, steps, old_coins, difficulty = int(row[0]), int(row[1])+1, int(row[2]), row[3]
                 coins = max(old_coins, coins)
                 multiplier = classic_road_multiplier(steps, coins, difficulty)
-                cursor.execute("UPDATE web_classic_road_rounds SET steps=%s,coins=%s WHERE round_id=%s", (steps, coins, rid))
+                cursor.execute("UPDATE web_classic_road_rounds SET steps=?,coins=? WHERE round_id=?", (steps, coins, rid))
                 score = excavation_read_score(cursor, uid, "OWO")
             connection.commit()
         return jsonify({"ok": True, "steps": steps, "coins": coins, "multiplier": multiplier, "balance": score})
@@ -11893,10 +11804,10 @@ def api_classic_road_cashout():
     uid = str(user["id"])
     try:
         coins = max(0, min(100000, int(data.get("coins", 0))))
-        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+        with connect() as connection:
             with connection.cursor() as cursor:
                 classic_road_ensure_table(cursor)
-                cursor.execute("SELECT round_id,bet,steps,coins,difficulty FROM web_classic_road_rounds WHERE user_id=%s AND status='active' ORDER BY round_id DESC LIMIT 1 FOR UPDATE", (uid,))
+                cursor.execute("SELECT round_id,bet,steps,coins,difficulty FROM web_classic_road_rounds WHERE user_id=? AND status='active' ORDER BY round_id DESC LIMIT 1", (uid,))
                 row = cursor.fetchone()
                 if not row:
                     connection.rollback()
@@ -11910,7 +11821,7 @@ def api_classic_road_cashout():
                 payout = int(round(bet * multiplier))
                 score = excavation_read_score(cursor, uid, "OWO", lock=True)
                 excavation_write_score(cursor, uid, "OWO", score + payout)
-                cursor.execute("UPDATE web_classic_road_rounds SET coins=%s,status='cashed_out',finished_at=NOW() WHERE round_id=%s", (coins, rid))
+                cursor.execute("UPDATE web_classic_road_rounds SET coins=?,status='cashed_out',finished_at=CURRENT_TIMESTAMP WHERE round_id=?", (coins, rid))
                 record_web_game_activity(cursor, user, "CHICKEN CLASSIC ROAD", "OWO", bet, payout, payout-bet)
             connection.commit()
         schedule_web_coin_log({**user, "currency": "OWO"}, "CHICKEN CLASSIC ROAD", "CASH OUT", payout, score, score+payout, f"Currency: OWO / BET: {bet:,} / STEP: {steps} / COINS: {coins} / MULTIPLIER: {multiplier:.2f}x", payout)
@@ -11928,17 +11839,17 @@ def api_classic_road_forfeit():
         return jsonify({"ok": False, "error": "csrf_failed"}), 403
     uid = str(user["id"])
     try:
-        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+        with connect() as connection:
             with connection.cursor() as cursor:
                 classic_road_ensure_table(cursor)
-                cursor.execute("SELECT round_id,bet,steps FROM web_classic_road_rounds WHERE user_id=%s AND status='active' ORDER BY round_id DESC LIMIT 1 FOR UPDATE", (uid,))
+                cursor.execute("SELECT round_id,bet,steps FROM web_classic_road_rounds WHERE user_id=? AND status='active' ORDER BY round_id DESC LIMIT 1", (uid,))
                 row = cursor.fetchone()
                 if not row:
                     connection.rollback()
                     return jsonify({"ok": False, "error": "no_round", "message": "精算するゲームがありません。"}), 409
                 rid, bet, steps = int(row[0]), int(row[1]), int(row[2])
                 score = excavation_read_score(cursor, uid, "OWO")
-                cursor.execute("UPDATE web_classic_road_rounds SET status='lost',finished_at=NOW() WHERE round_id=%s", (rid,))
+                cursor.execute("UPDATE web_classic_road_rounds SET status='lost',finished_at=CURRENT_TIMESTAMP WHERE round_id=?", (rid,))
             connection.commit()
         schedule_web_coin_log({**user, "currency": "OWO"}, "CHICKEN CLASSIC ROAD", "LOSE", 0, score, score, f"Currency: OWO / BET: {bet:,} / STEP: {steps}", 0)
         return jsonify({"ok": True, "balance": score, "currency": "OWO"})

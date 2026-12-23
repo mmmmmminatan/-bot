@@ -1,6 +1,6 @@
 """Run the Flask web app without starting the Discord bot process."""
 
-from main import (app, run_web, WEB_DIR, DATABASE_URL, psycopg2, session, request, jsonify, web_th_csrf_ok, excavation_read_score, excavation_write_score, schedule_web_coin_log, record_web_game_activity)
+from main import (app, run_web, WEB_DIR, TURSO_DATABASE_URL, connect, session, request, jsonify, web_th_csrf_ok, excavation_read_score, excavation_write_score, schedule_web_coin_log, record_web_game_activity, ensure_column)
 from flask import send_from_directory, Response
 
 
@@ -101,7 +101,7 @@ def web_clash_page():
     return response
 
 
-# Chicken Classic Road uses the same authenticated Discord account and Neon OWO ledger.
+# Chicken Classic Road uses the same authenticated Discord account and Turso OWO ledger.
 CLASSIC_ROAD_DIFFICULTIES = {
     "easy": (0.055, 0.065),
     "medium": (0.095, 0.115),
@@ -113,7 +113,7 @@ CLASSIC_ROAD_DIFFICULTIES = {
 def classic_road_ensure_table(cursor):
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS web_classic_road_rounds (
-            round_id BIGSERIAL PRIMARY KEY,
+            round_id INTEGER PRIMARY KEY AUTOINCREMENT,
             user_id TEXT NOT NULL,
             currency TEXT NOT NULL DEFAULT 'OWO',
             bet BIGINT NOT NULL,
@@ -121,8 +121,8 @@ def classic_road_ensure_table(cursor):
             steps INTEGER NOT NULL DEFAULT 0,
             coins INTEGER NOT NULL DEFAULT 0,
             status TEXT NOT NULL DEFAULT 'active',
-            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-            finished_at TIMESTAMPTZ
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            finished_at TEXT
         )
     """)
     cursor.execute("""
@@ -147,13 +147,13 @@ def classic_road_state():
         return jsonify({"error": "login_required"}), 401
     uid = str(user["id"])
     try:
-        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as con:
+        with connect() as con:
             with con.cursor() as cur:
                 classic_road_ensure_table(cur)
                 cur.execute("""
                     SELECT round_id, bet, difficulty, steps, coins
                     FROM web_classic_road_rounds
-                    WHERE user_id=%s AND status='active'
+                    WHERE user_id=? AND status='active'
                     ORDER BY round_id DESC LIMIT 1
                 """, (uid,))
                 row = cur.fetchone()
@@ -187,11 +187,11 @@ def classic_road_start():
         return jsonify({"error": "invalid_difficulty"}), 400
     uid = str(user["id"])
     try:
-        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as con:
+        with connect() as con:
             with con.cursor() as cur:
                 classic_road_ensure_table(cur)
-                cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (uid + ":classic-road",))
-                cur.execute("SELECT 1 FROM web_classic_road_rounds WHERE user_id=%s AND status='active' LIMIT 1 FOR UPDATE", (uid,))
+                cur.execute("SELECT ?", (uid + ":classic-road",))
+                cur.execute("SELECT 1 FROM web_classic_road_rounds WHERE user_id=? AND status='active' LIMIT 1", (uid,))
                 if cur.fetchone():
                     con.rollback()
                     return jsonify({"error": "active_round", "message": "進行中のゲームがあるよ。"}), 409
@@ -202,7 +202,7 @@ def classic_road_start():
                 excavation_write_score(cur, uid, "OWO", score - bet)
                 cur.execute("""
                     INSERT INTO web_classic_road_rounds(user_id, currency, bet, difficulty)
-                    VALUES(%s, 'OWO', %s, %s) RETURNING round_id
+                    VALUES(?, 'OWO', ?, ?) RETURNING round_id
                 """, (uid, bet, difficulty))
                 round_id = int(cur.fetchone()[0])
             con.commit()
@@ -226,14 +226,14 @@ def classic_road_step():
         return jsonify({"error": "invalid_coins"}), 400
     uid = str(user["id"])
     try:
-        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as con:
+        with connect() as con:
             with con.cursor() as cur:
                 classic_road_ensure_table(cur)
                 cur.execute("""
                     SELECT round_id, bet, difficulty, steps, coins
                     FROM web_classic_road_rounds
-                    WHERE user_id=%s AND status='active'
-                    ORDER BY round_id DESC LIMIT 1 FOR UPDATE
+                    WHERE user_id=? AND status='active'
+                    ORDER BY round_id DESC LIMIT 1
                 """, (uid,))
                 row = cur.fetchone()
                 if not row:
@@ -247,7 +247,7 @@ def classic_road_step():
                 multiplier = classic_road_multiplier(difficulty, steps, coins)
                 cur.execute("""
                     UPDATE web_classic_road_rounds
-                    SET steps=%s, coins=%s WHERE round_id=%s
+                    SET steps=?, coins=? WHERE round_id=?
                 """, (steps, coins, rid))
                 score = excavation_read_score(cur, uid, "OWO")
             con.commit()
@@ -266,14 +266,14 @@ def classic_road_cashout():
         return jsonify({"error": "csrf_failed"}), 403
     uid = str(user["id"])
     try:
-        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as con:
+        with connect() as con:
             with con.cursor() as cur:
                 classic_road_ensure_table(cur)
                 cur.execute("""
                     SELECT round_id, bet, difficulty, steps, coins
                     FROM web_classic_road_rounds
-                    WHERE user_id=%s AND status='active'
-                    ORDER BY round_id DESC LIMIT 1 FOR UPDATE
+                    WHERE user_id=? AND status='active'
+                    ORDER BY round_id DESC LIMIT 1
                 """, (uid,))
                 row = cur.fetchone()
                 if not row:
@@ -287,7 +287,7 @@ def classic_road_cashout():
                 payout = int(round(int(bet) * multiplier))
                 score = excavation_read_score(cur, uid, "OWO", lock=True)
                 excavation_write_score(cur, uid, "OWO", score + payout)
-                cur.execute("UPDATE web_classic_road_rounds SET status='cashed_out', finished_at=NOW() WHERE round_id=%s", (rid,))
+                cur.execute("UPDATE web_classic_road_rounds SET status='cashed_out', finished_at=CURRENT_TIMESTAMP WHERE round_id=?", (rid,))
                 record_web_game_activity(cur, user, "CHICKEN CLASSIC ROAD", "OWO", bet, payout, payout-int(bet))
             con.commit()
         schedule_web_coin_log({**user, "currency": "OWO"}, "CHICKEN CLASSIC ROAD", "CASH OUT", payout, score, score+payout, f"BET: {int(bet):,} / STEP: {int(steps)} / MULTIPLIER: {multiplier:.2f}x", payout)
@@ -306,20 +306,20 @@ def classic_road_forfeit():
         return jsonify({"error": "csrf_failed"}), 403
     uid = str(user["id"])
     try:
-        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as con:
+        with connect() as con:
             with con.cursor() as cur:
                 classic_road_ensure_table(cur)
                 cur.execute("""
                     SELECT round_id, bet FROM web_classic_road_rounds
-                    WHERE user_id=%s AND status='active'
-                    ORDER BY round_id DESC LIMIT 1 FOR UPDATE
+                    WHERE user_id=? AND status='active'
+                    ORDER BY round_id DESC LIMIT 1
                 """, (uid,))
                 row = cur.fetchone()
                 if not row:
                     con.rollback()
                     return jsonify({"error": "no_active_round"}), 409
                 rid, bet = int(row[0]), int(row[1])
-                cur.execute("UPDATE web_classic_road_rounds SET status='lost', finished_at=NOW() WHERE round_id=%s", (rid,))
+                cur.execute("UPDATE web_classic_road_rounds SET status='lost', finished_at=CURRENT_TIMESTAMP WHERE round_id=?", (rid,))
                 score = excavation_read_score(cur, uid, "OWO")
                 record_web_game_activity(cur, user, "CHICKEN CLASSIC ROAD", "OWO", bet, 0, -bet)
             con.commit()
@@ -344,12 +344,12 @@ NEW_CHICKEN_DIFFICULTIES = {
 def new_chicken_ensure_table(cur):
     cur.execute("""
         CREATE TABLE IF NOT EXISTS web_new_chicken_rounds (
-            round_id BIGSERIAL PRIMARY KEY, user_id TEXT NOT NULL,
+            round_id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT NOT NULL,
             bet BIGINT NOT NULL, difficulty TEXT NOT NULL,
             steps INTEGER NOT NULL DEFAULT 0,
             status TEXT NOT NULL DEFAULT 'active',
-            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-            finished_at TIMESTAMPTZ
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            finished_at TEXT
         )
     """)
     cur.execute("""
@@ -370,13 +370,13 @@ def new_chicken_state():
         return jsonify({"error": "login_required"}), 401
     uid = str(user["id"])
     try:
-        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as con:
+        with connect() as con:
             with con.cursor() as cur:
                 new_chicken_ensure_table(cur)
                 cur.execute("""
                     SELECT round_id, bet, difficulty, steps
                     FROM web_new_chicken_rounds
-                    WHERE user_id=%s AND status='active'
+                    WHERE user_id=? AND status='active'
                     ORDER BY round_id DESC LIMIT 1
                 """, (uid,))
                 row = cur.fetchone()
@@ -407,11 +407,11 @@ def new_chicken_start():
         return jsonify({"error": "invalid_difficulty"}), 400
     uid = str(user["id"])
     try:
-        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as con:
+        with connect() as con:
             with con.cursor() as cur:
                 new_chicken_ensure_table(cur)
-                cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (uid + ":new-chicken",))
-                cur.execute("SELECT 1 FROM web_new_chicken_rounds WHERE user_id=%s AND status='active' LIMIT 1 FOR UPDATE", (uid,))
+                cur.execute("SELECT ?", (uid + ":new-chicken",))
+                cur.execute("SELECT 1 FROM web_new_chicken_rounds WHERE user_id=? AND status='active' LIMIT 1", (uid,))
                 if cur.fetchone():
                     con.rollback()
                     return jsonify({"error": "active_round", "message": "進行中のゲームを先に終了してね。"}), 409
@@ -422,7 +422,7 @@ def new_chicken_start():
                 excavation_write_score(cur, uid, "OWO", score - bet)
                 cur.execute("""
                     INSERT INTO web_new_chicken_rounds(user_id, bet, difficulty)
-                    VALUES(%s, %s, %s) RETURNING round_id
+                    VALUES(?, ?, ?) RETURNING round_id
                 """, (uid, bet, difficulty))
                 round_id = int(cur.fetchone()[0])
             con.commit()
@@ -441,14 +441,14 @@ def new_chicken_step():
         return jsonify({"error": "login_required"}), 401
     uid = str(user["id"])
     try:
-        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as con:
+        with connect() as con:
             with con.cursor() as cur:
                 new_chicken_ensure_table(cur)
                 cur.execute("""
                     SELECT round_id, bet, difficulty, steps
                     FROM web_new_chicken_rounds
-                    WHERE user_id=%s AND status='active'
-                    ORDER BY round_id DESC LIMIT 1 FOR UPDATE
+                    WHERE user_id=? AND status='active'
+                    ORDER BY round_id DESC LIMIT 1
                 """, (uid,))
                 row = cur.fetchone()
                 if not row:
@@ -464,10 +464,10 @@ def new_chicken_step():
                 multiplier = new_chicken_multiplier(difficulty, steps)
                 score = excavation_read_score(cur, uid, "OWO")
                 if crashed:
-                    cur.execute("UPDATE web_new_chicken_rounds SET steps=%s,status='lost',finished_at=NOW() WHERE round_id=%s", (steps, rid))
+                    cur.execute("UPDATE web_new_chicken_rounds SET steps=?,status='lost',finished_at=CURRENT_TIMESTAMP WHERE round_id=?", (steps, rid))
                     record_web_game_activity(cur, user, "CHICKEN ROAD", "OWO", bet, 0, -bet)
                 else:
-                    cur.execute("UPDATE web_new_chicken_rounds SET steps=%s WHERE round_id=%s", (steps, rid))
+                    cur.execute("UPDATE web_new_chicken_rounds SET steps=? WHERE round_id=?", (steps, rid))
             con.commit()
         if crashed:
             schedule_web_coin_log({**user, "currency": "OWO"}, "CHICKEN ROAD", "BET LOST", -bet, score, score, f"BET: {bet:,} / STEP: {steps} / CRASH", 0)
@@ -484,14 +484,14 @@ def new_chicken_cashout():
         return jsonify({"error": "login_required"}), 401
     uid = str(user["id"])
     try:
-        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as con:
+        with connect() as con:
             with con.cursor() as cur:
                 new_chicken_ensure_table(cur)
                 cur.execute("""
                     SELECT round_id, bet, difficulty, steps
                     FROM web_new_chicken_rounds
-                    WHERE user_id=%s AND status='active'
-                    ORDER BY round_id DESC LIMIT 1 FOR UPDATE
+                    WHERE user_id=? AND status='active'
+                    ORDER BY round_id DESC LIMIT 1
                 """, (uid,))
                 row = cur.fetchone()
                 if not row:
@@ -505,7 +505,7 @@ def new_chicken_cashout():
                 payout = int(bet * multiplier)
                 score = excavation_read_score(cur, uid, "OWO", lock=True)
                 excavation_write_score(cur, uid, "OWO", score + payout)
-                cur.execute("UPDATE web_new_chicken_rounds SET status='cashed_out',finished_at=NOW() WHERE round_id=%s", (rid,))
+                cur.execute("UPDATE web_new_chicken_rounds SET status='cashed_out',finished_at=CURRENT_TIMESTAMP WHERE round_id=?", (rid,))
                 record_web_game_activity(cur, user, "CHICKEN ROAD", "OWO", bet, payout, payout-bet)
             con.commit()
         schedule_web_coin_log({**user, "currency": "OWO"}, "CHICKEN ROAD", "CASH OUT", payout, score, score+payout, f"BET: {bet:,} / STEP: {steps} / MULTIPLIER: {multiplier:.2f}x", payout)
@@ -566,23 +566,23 @@ def api_blackjack_tables():
     user = session.get("user")
     if not user: return jsonify({"ok": False, "error": "login_required"}), 401
     try:
-        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+        with connect() as connection:
             with connection.cursor() as cursor:
                 cursor.execute("""CREATE TABLE IF NOT EXISTS web_blackjack_table_presence (
                     table_id SMALLINT NOT NULL, user_id TEXT NOT NULL,
                     username TEXT NOT NULL DEFAULT 'Player',
                     seat_index SMALLINT,
                     entered BOOLEAN NOT NULL DEFAULT FALSE,
-                    last_activity_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-                    last_seen TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                    last_activity_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    last_seen TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
                     PRIMARY KEY(table_id,user_id))""")
-                cursor.execute("ALTER TABLE web_blackjack_table_presence ADD COLUMN IF NOT EXISTS seat_index SMALLINT")
-                cursor.execute("ALTER TABLE web_blackjack_table_presence ADD COLUMN IF NOT EXISTS entered BOOLEAN NOT NULL DEFAULT FALSE")
-                cursor.execute("ALTER TABLE web_blackjack_table_presence ADD COLUMN IF NOT EXISTS last_activity_at TIMESTAMPTZ NOT NULL DEFAULT NOW()")
-                cursor.execute("DELETE FROM web_blackjack_table_presence WHERE last_activity_at < NOW() - INTERVAL '3 minutes'")
+                ensure_column(cursor, "web_blackjack_table_presence", "seat_index SMALLINT")
+                ensure_column(cursor, "web_blackjack_table_presence", "entered BOOLEAN NOT NULL DEFAULT FALSE")
+                ensure_column(cursor, "web_blackjack_table_presence", "last_activity_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP")
+                cursor.execute("DELETE FROM web_blackjack_table_presence WHERE last_activity_at < datetime('now', '-3 minutes')")
                 cursor.execute("""SELECT table_id,COUNT(*) FROM web_blackjack_table_presence GROUP BY table_id""")
                 counts={int(r[0]):int(r[1]) for r in cursor.fetchall()}
-                cursor.execute("SELECT COUNT(DISTINCT table_id) FROM web_blackjack_table_presence WHERE user_id=%s",(str(user["id"]),))
+                cursor.execute("SELECT COUNT(DISTINCT table_id) FROM web_blackjack_table_presence WHERE user_id=?",(str(user["id"]),))
                 mine=int(cursor.fetchone()[0] or 0)
             connection.commit()
         return jsonify({"ok":True,"my_table_count":mine,"tables":[{"table_id":i,"count":counts.get(i,0)} for i in (1,)]})
@@ -608,24 +608,22 @@ def api_blackjack_table_join():
     uid = str(user["id"])
     username = str(user.get("display_name") or user.get("username") or "Player")[:64]
     try:
-        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+        with connect() as connection:
             with connection.cursor() as cursor:
                 cursor.execute("""CREATE TABLE IF NOT EXISTS web_blackjack_table_presence (
                     table_id SMALLINT NOT NULL, user_id TEXT NOT NULL,
                     username TEXT NOT NULL DEFAULT 'Player', seat_index SMALLINT,
-                    last_seen TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                    last_seen TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
                     PRIMARY KEY(table_id, user_id))""")
-                cursor.execute("ALTER TABLE web_blackjack_table_presence ADD COLUMN IF NOT EXISTS seat_index SMALLINT")
-                cursor.execute("ALTER TABLE web_blackjack_table_presence ADD COLUMN IF NOT EXISTS entered BOOLEAN NOT NULL DEFAULT FALSE")
-                cursor.execute("ALTER TABLE web_blackjack_table_presence ADD COLUMN IF NOT EXISTS last_activity_at TIMESTAMPTZ NOT NULL DEFAULT NOW()")
-                cursor.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", ("blackjack-single-table",))
-                cursor.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (uid,))
+                ensure_column(cursor, "web_blackjack_table_presence", "seat_index SMALLINT")
+                ensure_column(cursor, "web_blackjack_table_presence", "entered BOOLEAN NOT NULL DEFAULT FALSE")
+                ensure_column(cursor, "web_blackjack_table_presence", "last_activity_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP")
                 # This game has only one table: remove any legacy registrations on tables 2-7.
-                cursor.execute("DELETE FROM web_blackjack_table_presence WHERE user_id=%s AND table_id<>1", (uid,))
-                cursor.execute("DELETE FROM web_blackjack_table_presence WHERE last_activity_at < NOW() - INTERVAL '3 minutes'")
+                cursor.execute("DELETE FROM web_blackjack_table_presence WHERE user_id=? AND table_id<>1", (uid,))
+                cursor.execute("DELETE FROM web_blackjack_table_presence WHERE last_activity_at < datetime('now', '-3 minutes')")
                 # Keep existing seat assignments stable. Only new users receive the
                 # lowest currently free seat; never reorder players by heartbeat time.
-                cursor.execute("SELECT seat_index FROM web_blackjack_table_presence WHERE table_id=1 AND user_id=%s", (uid,))
+                cursor.execute("SELECT seat_index FROM web_blackjack_table_presence WHERE table_id=1 AND user_id=?", (uid,))
                 existing = cursor.fetchone()
                 if existing is None:
                     cursor.execute("SELECT COUNT(*) FROM web_blackjack_table_presence WHERE table_id=1")
@@ -634,7 +632,7 @@ def api_blackjack_table_join():
                         connection.rollback()
                         return jsonify({"ok": False, "error": "table_full", "message": "この卓は満席です。"}), 409
                     cursor.execute("""
-                        SELECT seat FROM generate_series(0,6) AS seat
+                        SELECT seat FROM (SELECT 0 AS seat UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4 UNION ALL SELECT 5 UNION ALL SELECT 6)
                         WHERE NOT EXISTS (
                             SELECT 1 FROM web_blackjack_table_presence
                             WHERE table_id=1 AND seat_index=seat
@@ -646,18 +644,18 @@ def api_blackjack_table_join():
                         return jsonify({"ok": False, "error": "table_full", "message": "この卓は満席です。"}), 409
                     cursor.execute("""
                         INSERT INTO web_blackjack_table_presence(table_id,user_id,username,seat_index,last_seen)
-                        VALUES(1,%s,%s,%s,NOW())
+                        VALUES(1,?,?,?,CURRENT_TIMESTAMP)
                     """, (uid, username, int(seat_row[0])))
                 else:
                     cursor.execute("""
                         UPDATE web_blackjack_table_presence
-                        SET username=%s, last_seen=NOW(), last_activity_at=NOW()
-                        WHERE table_id=1 AND user_id=%s
+                        SET username=?, last_seen=CURRENT_TIMESTAMP, last_activity_at=CURRENT_TIMESTAMP
+                        WHERE table_id=1 AND user_id=?
                     """, (username, uid))
                 cursor.execute("CREATE UNIQUE INDEX IF NOT EXISTS web_blackjack_presence_seat_uq ON web_blackjack_table_presence(table_id,seat_index) WHERE seat_index IS NOT NULL")
                 cursor.execute("SELECT COUNT(*) FROM web_blackjack_table_presence WHERE table_id=1")
                 count = int(cursor.fetchone()[0] or 0)
-                cursor.execute("SELECT seat_index FROM web_blackjack_table_presence WHERE table_id=1 AND user_id=%s", (uid,))
+                cursor.execute("SELECT seat_index FROM web_blackjack_table_presence WHERE table_id=1 AND user_id=?", (uid,))
                 seat = int(cursor.fetchone()[0])
             connection.commit()
         return jsonify({"ok": True, "table_id": 1, "count": count, "seat_index": seat})
@@ -677,18 +675,18 @@ def api_blackjack_table_heartbeat():
     if table_id != 1:return jsonify({"ok":False,"error":"invalid_table"}),400
     try:
         uid = str(user["id"])
-        with psycopg2.connect(DATABASE_URL,connect_timeout=8) as connection:
+        with connect() as connection:
             with connection.cursor() as cursor:
                 # A heartbeat keeps the connection visible, but does not reset the
                 # three-minute idle timer. During an active shared hand, however,
                 # keep every participant's seat alive even while waiting for a turn.
                 cursor.execute("""CREATE TABLE IF NOT EXISTS web_blackjack_shared_tables (
                     table_id SMALLINT PRIMARY KEY,
-                    state JSONB NOT NULL DEFAULT '{}'::jsonb,
-                    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                    state TEXT NOT NULL DEFAULT '{}',
+                    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
                 )""")
-                cursor.execute("INSERT INTO web_blackjack_shared_tables(table_id,state) VALUES(%s,'{}'::jsonb) ON CONFLICT(table_id) DO NOTHING", (table_id,))
-                cursor.execute("SELECT state FROM web_blackjack_shared_tables WHERE table_id=%s", (table_id,))
+                cursor.execute("INSERT INTO web_blackjack_shared_tables(table_id,state) VALUES(?,'{}') ON CONFLICT(table_id) DO NOTHING", (table_id,))
+                cursor.execute("SELECT state FROM web_blackjack_shared_tables WHERE table_id=?", (table_id,))
                 state_row = cursor.fetchone()
                 shared = state_row[0] if state_row else {}
                 if isinstance(shared, str):
@@ -702,12 +700,12 @@ def api_blackjack_table_heartbeat():
                 }
                 if phase in ("entry", "betting", "playing", "dealer") and uid in active_ids:
                     cursor.execute("""UPDATE web_blackjack_table_presence
-                        SET last_seen=NOW(),last_activity_at=NOW()
-                        WHERE table_id=%s AND user_id=%s""", (table_id,uid))
+                        SET last_seen=CURRENT_TIMESTAMP,last_activity_at=CURRENT_TIMESTAMP
+                        WHERE table_id=? AND user_id=?""", (table_id,uid))
                 else:
                     cursor.execute("""UPDATE web_blackjack_table_presence
-                        SET last_seen=NOW()
-                        WHERE table_id=%s AND user_id=%s""", (table_id,uid))
+                        SET last_seen=CURRENT_TIMESTAMP
+                        WHERE table_id=? AND user_id=?""", (table_id,uid))
                 found=cursor.rowcount>0
             connection.commit()
         return jsonify({"ok":found})
@@ -730,23 +728,22 @@ def api_blackjack_table_state():
         return jsonify({"ok": False, "error": "invalid_table"}), 400
     try:
         uid = str(user["id"])
-        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+        with connect() as connection:
             with connection.cursor() as cursor:
                 cursor.execute("""CREATE TABLE IF NOT EXISTS web_blackjack_table_presence (
                     table_id SMALLINT NOT NULL, user_id TEXT NOT NULL,
                     username TEXT NOT NULL DEFAULT 'Player',
                     seat_index SMALLINT,
                     entered BOOLEAN NOT NULL DEFAULT FALSE,
-                    last_activity_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-                    last_seen TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                    last_activity_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    last_seen TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
                     PRIMARY KEY(table_id,user_id))""")
-                cursor.execute("ALTER TABLE web_blackjack_table_presence ADD COLUMN IF NOT EXISTS seat_index SMALLINT")
-                cursor.execute("ALTER TABLE web_blackjack_table_presence ADD COLUMN IF NOT EXISTS entered BOOLEAN NOT NULL DEFAULT FALSE")
-                cursor.execute("ALTER TABLE web_blackjack_table_presence ADD COLUMN IF NOT EXISTS last_activity_at TIMESTAMPTZ NOT NULL DEFAULT NOW()")
+                ensure_column(cursor, "web_blackjack_table_presence", "seat_index SMALLINT")
+                ensure_column(cursor, "web_blackjack_table_presence", "entered BOOLEAN NOT NULL DEFAULT FALSE")
+                ensure_column(cursor, "web_blackjack_table_presence", "last_activity_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP")
                 # Serialize roster reads with joins, but preserve each player's assigned seat.
                 # Heartbeat timing must never move a player to a different chair.
-                cursor.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", ("blackjack-single-table",))
-                cursor.execute("DELETE FROM web_blackjack_table_presence WHERE last_activity_at < NOW() - INTERVAL '3 minutes'")
+                cursor.execute("DELETE FROM web_blackjack_table_presence WHERE last_activity_at < datetime('now', '-3 minutes')")
                 cursor.execute("""
                     CREATE UNIQUE INDEX IF NOT EXISTS web_blackjack_presence_seat_uq
                     ON web_blackjack_table_presence(table_id,seat_index)
@@ -754,7 +751,7 @@ def api_blackjack_table_state():
                 """)
                 cursor.execute("""SELECT user_id, username, seat_index, entered
                     FROM web_blackjack_table_presence
-                    WHERE table_id=%s ORDER BY seat_index""", (table_id,))
+                    WHERE table_id=? ORDER BY seat_index""", (table_id,))
                 rows = cursor.fetchall()
             connection.commit()
         players = [
@@ -812,14 +809,14 @@ def api_blackjack_shared_state():
     if table_id != 1:
         return jsonify({"ok": False, "error": "invalid_table"}), 400
     try:
-        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+        with connect() as connection:
             with connection.cursor() as cursor:
                 cursor.execute("""CREATE TABLE IF NOT EXISTS web_blackjack_shared_tables (
                     table_id SMALLINT PRIMARY KEY,
-                    state JSONB NOT NULL DEFAULT '{}'::jsonb,
-                    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                    state TEXT NOT NULL DEFAULT '{}',
+                    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
                 )""")
-                cursor.execute("SELECT state FROM web_blackjack_shared_tables WHERE table_id=%s FOR UPDATE", (table_id,))
+                cursor.execute("SELECT state FROM web_blackjack_shared_tables WHERE table_id=?", (table_id,))
                 row = cursor.fetchone()
                 state = row[0] if row else {}
                 if isinstance(state, str):
@@ -830,7 +827,7 @@ def api_blackjack_shared_state():
                     state["dealer_cards"] = []
                     state.pop("entry_deadline_ms", None)
                     state["entry_window_closed"] = bool(state.get("players"))
-                    cursor.execute("UPDATE web_blackjack_shared_tables SET state=%s::jsonb,updated_at=NOW() WHERE table_id=%s",
+                    cursor.execute("UPDATE web_blackjack_shared_tables SET state=?,updated_at=CURRENT_TIMESTAMP WHERE table_id=?",
                                    (json.dumps(state), table_id))
                 # Recover a round where the last player already stood but the
                 # previous request left the shared state in "playing"/"dealer".
@@ -853,12 +850,12 @@ def api_blackjack_shared_state():
                             else:
                                 payout, p["status"] = int(p.get("bet", 0)), "push"
                             p["payout"] = payout
-                            cursor.execute("UPDATE web_owo_balances SET balance=balance+%s,updated_at=NOW() WHERE user_id=%s",
+                            cursor.execute("UPDATE web_owo_balances SET balance=balance+?,updated_at=CURRENT_TIMESTAMP WHERE user_id=?",
                                            (payout, p["user_id"]))
                     state["phase"] = "finished"
                     state["current_index"] = -1
                     state["dealer_cards"] = dealer_cards
-                    cursor.execute("UPDATE web_blackjack_shared_tables SET state=%s::jsonb,updated_at=NOW() WHERE table_id=%s",
+                    cursor.execute("UPDATE web_blackjack_shared_tables SET state=?,updated_at=CURRENT_TIMESTAMP WHERE table_id=?",
                                    (json.dumps(state), table_id))
                 # Emergency close for a round stranded by an earlier client/action.
                 # This path is idempotent and never credits a second payout.
@@ -886,7 +883,7 @@ def api_blackjack_shared_state():
                                     p["status"] = "push"
                         state["phase"] = "finished"
                         state["current_index"] = -1
-                        cursor.execute("UPDATE web_blackjack_shared_tables SET state=%s::jsonb,updated_at=NOW() WHERE table_id=%s",
+                        cursor.execute("UPDATE web_blackjack_shared_tables SET state=?,updated_at=CURRENT_TIMESTAMP WHERE table_id=?",
                                        (json.dumps(state), table_id))
         if isinstance(state, str):
             state = json.loads(state)
@@ -920,16 +917,16 @@ def api_blackjack_shared_action():
     uid = str(user["id"])
     display = str(user.get("display_name") or user.get("username") or "Player")[:32]
     try:
-        with psycopg2.connect(DATABASE_URL, connect_timeout=8) as connection:
+        with connect() as connection:
             with connection.cursor() as cursor:
                 cursor.execute("""CREATE TABLE IF NOT EXISTS web_blackjack_shared_tables (
                     table_id SMALLINT PRIMARY KEY,
-                    state JSONB NOT NULL DEFAULT '{}'::jsonb,
-                    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                    state TEXT NOT NULL DEFAULT '{}',
+                    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
                 )""")
-                cursor.execute("SELECT pg_advisory_xact_lock(%s)", (910000 + table_id,))
-                cursor.execute("INSERT INTO web_blackjack_shared_tables(table_id,state) VALUES(%s,'{}'::jsonb) ON CONFLICT(table_id) DO NOTHING", (table_id,))
-                cursor.execute("SELECT state FROM web_blackjack_shared_tables WHERE table_id=%s FOR UPDATE", (table_id,))
+                cursor.execute("SELECT ?", (910000 + table_id,))
+                cursor.execute("INSERT INTO web_blackjack_shared_tables(table_id,state) VALUES(?,'{}') ON CONFLICT(table_id) DO NOTHING", (table_id,))
+                cursor.execute("SELECT state FROM web_blackjack_shared_tables WHERE table_id=?", (table_id,))
                 state = cursor.fetchone()[0] or {}
                 if isinstance(state, str):
                     state = json.loads(state)
@@ -953,7 +950,7 @@ def api_blackjack_shared_action():
                         state["round_id"] = secrets.token_urlsafe(12)
                         state["current_index"] = -1
                         state["entry_deadline_ms"] = int(__import__("time").time() * 1000) + 10000
-                        cursor.execute("UPDATE web_blackjack_shared_tables SET state=%s::jsonb,updated_at=NOW() WHERE table_id=%s",
+                        cursor.execute("UPDATE web_blackjack_shared_tables SET state=?,updated_at=CURRENT_TIMESTAMP WHERE table_id=?",
                                        (json.dumps(state), table_id))
                         connection.commit()
                         public_state = dict(state)
@@ -968,7 +965,7 @@ def api_blackjack_shared_action():
                         state["players"] = []
                         state["waiting_players"] = []
                         state["dealer_cards"] = []
-                        cursor.execute("UPDATE web_blackjack_shared_tables SET state=%s::jsonb,updated_at=NOW() WHERE table_id=%s",
+                        cursor.execute("UPDATE web_blackjack_shared_tables SET state=?,updated_at=CURRENT_TIMESTAMP WHERE table_id=?",
                                        (json.dumps(state), table_id))
                         connection.commit()
                         return jsonify({"ok": False, "error": "entry_expired", "state": state}), 409
@@ -985,9 +982,9 @@ def api_blackjack_shared_action():
                     cursor.execute("""CREATE TABLE IF NOT EXISTS web_blackjack_table_presence (
                         table_id SMALLINT NOT NULL, user_id TEXT NOT NULL,
                         username TEXT NOT NULL DEFAULT 'Player', seat_index SMALLINT,
-                        last_seen TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                        last_seen TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
                         PRIMARY KEY(table_id,user_id))""")
-                    cursor.execute("SELECT seat_index FROM web_blackjack_table_presence WHERE table_id=1 AND user_id=%s FOR UPDATE", (uid,))
+                    cursor.execute("SELECT seat_index FROM web_blackjack_table_presence WHERE table_id=1 AND user_id=?", (uid,))
                     presence = cursor.fetchone()
                     if not presence or presence[0] is None:
                         connection.rollback()
@@ -1005,14 +1002,14 @@ def api_blackjack_shared_action():
                         connection.rollback()
                         return jsonify({"ok": False, "error": "table_full"}), 409
 
-                    cursor.execute("INSERT INTO web_owo_balances(user_id,balance) VALUES(%s,0) ON CONFLICT(user_id) DO NOTHING", (uid,))
-                    cursor.execute("SELECT balance FROM web_owo_balances WHERE user_id=%s FOR UPDATE", (uid,))
+                    cursor.execute("INSERT INTO web_owo_balances(user_id,balance) VALUES(?,0) ON CONFLICT(user_id) DO NOTHING", (uid,))
+                    cursor.execute("SELECT balance FROM web_owo_balances WHERE user_id=?", (uid,))
                     score = int(cursor.fetchone()[0] or 0)
                     if score < bet:
                         connection.rollback()
                         return jsonify({"ok": False, "error": "insufficient_balance", "balance": score}), 400
-                    cursor.execute("UPDATE web_owo_balances SET balance=balance-%s,updated_at=NOW() WHERE user_id=%s", (bet, uid))
-                    cursor.execute("UPDATE web_blackjack_table_presence SET entered=TRUE,last_seen=NOW(),last_activity_at=NOW() WHERE table_id=1 AND user_id=%s", (uid,))
+                    cursor.execute("UPDATE web_owo_balances SET balance=balance-?,updated_at=CURRENT_TIMESTAMP WHERE user_id=?", (bet, uid))
+                    cursor.execute("UPDATE web_blackjack_table_presence SET entered=TRUE,last_seen=CURRENT_TIMESTAMP,last_activity_at=CURRENT_TIMESTAMP WHERE table_id=1 AND user_id=?", (uid,))
                     new_player = {"user_id": uid, "username": display, "bet": bet,
                                   "cards": [], "status": "waiting", "payout": 0}
                     if phase in ("playing", "dealer"):
@@ -1033,7 +1030,7 @@ def api_blackjack_shared_action():
                     if phase == "entry":
                         # First accepted Deal Now opens the shared betting/entry window.
                         state["phase"] = "betting"
-                    cursor.execute("UPDATE web_blackjack_shared_tables SET state=%s::jsonb,updated_at=NOW() WHERE table_id=%s",
+                    cursor.execute("UPDATE web_blackjack_shared_tables SET state=?,updated_at=CURRENT_TIMESTAMP WHERE table_id=?",
                                    (json.dumps(state), table_id))
                     connection.commit()
                     public_state = dict(state)
@@ -1086,12 +1083,12 @@ def api_blackjack_shared_action():
                             else:
                                 payout, p["status"] = int(p["bet"]), "push"
                             p["payout"] = payout
-                            cursor.execute("UPDATE web_owo_balances SET balance=balance+%s,updated_at=NOW() WHERE user_id=%s", (payout, p["user_id"]))
+                            cursor.execute("UPDATE web_owo_balances SET balance=balance+?,updated_at=CURRENT_TIMESTAMP WHERE user_id=?", (payout, p["user_id"]))
                         state["phase"] = "finished"
                         state["current_index"] = -1
 
                 elif action in ("hit", "stand", "double"):
-                    cursor.execute("UPDATE web_blackjack_table_presence SET last_activity_at=NOW(),last_seen=NOW() WHERE table_id=1 AND user_id=%s", (uid,))
+                    cursor.execute("UPDATE web_blackjack_table_presence SET last_activity_at=CURRENT_TIMESTAMP,last_seen=CURRENT_TIMESTAMP WHERE table_id=1 AND user_id=?", (uid,))
                     if phase != "playing" or not player or player.get("status") != "playing":
                         connection.rollback()
                         return jsonify({"ok": False, "error": "not_active"}), 409
@@ -1111,13 +1108,13 @@ def api_blackjack_shared_action():
                             connection.rollback()
                             return jsonify({"ok": False, "error": "double_not_allowed"}), 409
                         extra = int(player["bet"])
-                        cursor.execute("SELECT balance FROM web_owo_balances WHERE user_id=%s FOR UPDATE", (uid,))
+                        cursor.execute("SELECT balance FROM web_owo_balances WHERE user_id=?", (uid,))
                         score_row = cursor.fetchone()
                         score = int(score_row[0] or 0) if score_row else 0
                         if score < extra:
                             connection.rollback()
                             return jsonify({"ok": False, "error": "insufficient_balance", "balance": score}), 400
-                        cursor.execute("UPDATE web_owo_balances SET balance=balance-%s,updated_at=NOW() WHERE user_id=%s", (extra, uid))
+                        cursor.execute("UPDATE web_owo_balances SET balance=balance-?,updated_at=CURRENT_TIMESTAMP WHERE user_id=?", (extra, uid))
                         player["bet"] += extra
                         player["cards"].append(_bj_draw(state))
                         player["status"] = "bust" if _bj_card_value(player["cards"]) > 21 else "stood"
@@ -1147,7 +1144,7 @@ def api_blackjack_shared_action():
                             else:
                                 payout, p["status"] = int(p["bet"]), "push"
                             p["payout"] = payout
-                            cursor.execute("UPDATE web_owo_balances SET balance=balance+%s,updated_at=NOW() WHERE user_id=%s", (payout, p["user_id"]))
+                            cursor.execute("UPDATE web_owo_balances SET balance=balance+?,updated_at=CURRENT_TIMESTAMP WHERE user_id=?", (payout, p["user_id"]))
                         state["phase"] = "finished"
                         state["current_index"] = -1
                     else:
@@ -1157,7 +1154,7 @@ def api_blackjack_shared_action():
                     connection.rollback()
                     return jsonify({"ok": False, "error": "invalid_action"}), 400
 
-                cursor.execute("UPDATE web_blackjack_shared_tables SET state=%s::jsonb,updated_at=NOW() WHERE table_id=%s",
+                cursor.execute("UPDATE web_blackjack_shared_tables SET state=?,updated_at=CURRENT_TIMESTAMP WHERE table_id=?",
                                (json.dumps(state), table_id))
             connection.commit()
         public_state = dict(state)

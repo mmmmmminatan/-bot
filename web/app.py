@@ -16,6 +16,7 @@ from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 from io import BytesIO
 from functools import lru_cache
+import re
 from PIL import Image
 
 from database import connect
@@ -93,7 +94,7 @@ def optimize_game_icon_response(response):
             optimized = _optimized_game_icon(response.get_data())
             response.set_data(optimized)
             response.mimetype = "image/webp"
-            response.headers["Cache-Control"] = "public, max-age=86400"
+            response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
             response.headers["X-Content-Type-Options"] = "nosniff"
         except Exception:
             app.logger.exception("Game icon optimization failed; serving original image")
@@ -4116,3 +4117,34 @@ def api_blackjack_settle():
     except Exception:
         app.logger.exception("Blackjack settlement failed")
         return jsonify({"ok": False, "error": "blackjack_settle_failed"}), 503
+
+
+# Warm the optimized icon cache during application startup so the first
+# visitor does not pay the WebP conversion cost for lobby artwork.
+def warm_game_icon_cache():
+    registry_path = os.path.join(BASE_DIR, "game_icons.js")
+    if not os.path.isfile(registry_path):
+        return
+    try:
+        with open(registry_path, "r", encoding="utf-8") as registry_file:
+            registry = registry_file.read()
+        icon_paths = sorted({
+            value.split("?", 1)[0]
+            for value in re.findall(r'["\\'](/game-icon/[^"\\']+)["\\']', registry)
+        })
+        if not icon_paths:
+            return
+        with app.test_client() as client:
+            for icon_path in icon_paths:
+                try:
+                    response = client.get(icon_path)
+                    if response.status_code != 200:
+                        app.logger.warning("Icon cache warm-up skipped %s (HTTP %s)", icon_path, response.status_code)
+                except Exception:
+                    app.logger.exception("Icon cache warm-up failed for %s", icon_path)
+        app.logger.info("Warmed optimized cache for %s game icons", len(icon_paths))
+    except Exception:
+        app.logger.exception("Game icon cache warm-up failed")
+
+
+warm_game_icon_cache()

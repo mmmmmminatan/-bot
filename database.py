@@ -21,10 +21,20 @@ _JSON_COLUMNS = {"data", "payload", "state", "conditions", "metadata", "config"}
 
 def _translate_sql(statement):
     sql = str(statement).strip()
-    # PostgreSQL advisory locks have no libSQL equivalent. SQLite's write
-    # transaction is already serialized by the connection layer.
-    if re.match(r"SELECT\s+pg_advisory_xact_lock\s*\(", sql, re.I):
-        return "SELECT 1"
+    # Preserve transaction-scoped advisory locking with a row write.
+    advisory = re.match(
+        r"SELECT\\s+pg_advisory_xact_lock\\s*(?:\\(\\s*hashtext\\(\\s*(%s)\\s*\\)\\s*\\)|\\(\\s*(%s)\\s*\\))",
+        sql,
+        re.I,
+    )
+    if advisory:
+        placeholder = advisory.group(1) or advisory.group(2)
+        return (
+            "INSERT INTO mbot_advisory_locks(lock_key, version) "
+            "VALUES (" + placeholder + ", 1) "
+            "ON CONFLICT(lock_key) DO UPDATE SET "
+            "version = mbot_advisory_locks.version + 1"
+        )
     if re.match(r"^(NOTIFY|LISTEN|UNLISTEN)\b", sql, re.I):
         return "SELECT 1"
     # PostgreSQL notification trigger/function setup is not supported by libSQL.
@@ -151,6 +161,11 @@ class TursoConnection:
         if not TURSO_DATABASE_URL or not TURSO_AUTH_TOKEN:
             raise RuntimeError("TURSO_DATABASE_URL and TURSO_AUTH_TOKEN are required.")
         self.raw = libsql.connect(LOCAL_DATABASE_PATH, sync_url=TURSO_DATABASE_URL, auth_token=TURSO_AUTH_TOKEN)
+        self.raw.execute(
+            "CREATE TABLE IF NOT EXISTS mbot_advisory_locks (lock_key TEXT PRIMARY KEY, version INTEGER NOT NULL DEFAULT 0)"
+        )
+        self.raw.commit()
+        self.raw.sync()
         self.locked = False
         self.dirty = False
 

@@ -125,6 +125,7 @@ def optimize_game_icon_response(response):
     return response
 app.secret_key = os.environ.get("WEB_SESSION_SECRET", "")
 app.config.update(
+    MAX_CONTENT_LENGTH=64 * 1024 * 1024,
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SAMESITE="Lax",
     SESSION_COOKIE_SECURE=os.environ.get("COOKIE_SECURE", "true").lower() == "true",
@@ -643,20 +644,80 @@ def _read_game_icon_archive_member(archive_path, member_name):
 
 @app.get("/api/game-icons")
 def list_uploaded_game_icons():
-    """Return every converted user-uploaded icon; never truncate the list."""
-    icon_root = os.path.join(BASE_DIR, "game-icons", "uploaded")
-    icons = []
-    if os.path.isdir(icon_root):
-        for filename in sorted(os.listdir(icon_root)):
-            if filename.lower().endswith(".webp") and os.path.isfile(os.path.join(icon_root, filename)):
-                stem = os.path.splitext(filename)[0]
-                icons.append({
-                    "filename": filename,
-                    "name": stem,
-                    "url": "/game-icon/uploaded/" + filename,
-                    "updated": int(os.path.getmtime(os.path.join(icon_root, filename))),
-                })
-    return jsonify({"icons": icons, "count": len(icons)})
+    """List every lobby icon stored persistently in Turso."""
+    try:
+        with db_connection() as connection:
+            with connection.cursor() as cursor:
+                cursor.execute("""CREATE TABLE IF NOT EXISTS web_uploaded_game_icons (
+                    icon_id INTEGER PRIMARY KEY AUTOINCREMENT, filename TEXT NOT NULL,
+                    display_name TEXT NOT NULL, mime_type TEXT NOT NULL,
+                    image_data BLOB NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)""")
+                cursor.execute("SELECT icon_id,filename,display_name,created_at FROM web_uploaded_game_icons ORDER BY icon_id")
+                rows = cursor.fetchall()
+        icons = [{"id":r[0],"filename":r[1],"name":r[2],"url":"/api/game-icons/"+str(r[0]),"updated":r[3]} for r in rows]
+        return jsonify({"icons":icons,"count":len(icons)})
+    except Exception:
+        app.logger.exception("Could not list uploaded game icons")
+        return jsonify({"icons":[],"count":0,"error":"icon_storage_unavailable"}),503
+
+
+@app.get("/api/game-icons/<int:icon_id>")
+def uploaded_game_icon_file(icon_id):
+    try:
+        with db_connection() as connection:
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT filename,mime_type,image_data FROM web_uploaded_game_icons WHERE icon_id=%s",(icon_id,))
+                row=cursor.fetchone()
+        if not row: return jsonify({"error":"not_found"}),404
+        response=send_file(BytesIO(bytes(row[2])),mimetype=row[1],download_name=row[0],max_age=3600)
+        response.headers["X-Content-Type-Options"]="nosniff"
+        return response
+    except Exception:
+        app.logger.exception("Could not serve uploaded game icon")
+        return jsonify({"error":"icon_unavailable"}),503
+
+
+@app.post("/api/owner/game-icons")
+def upload_owner_game_icons():
+    if not is_owner(): return jsonify({"ok":False,"error":"forbidden"}),403
+    token=session.get("csrf_token")
+    if not token or request.headers.get("X-CSRF-Token")!=token:
+        return jsonify({"ok":False,"error":"csrf_failed"}),403
+    files=request.files.getlist("files")
+    if not files: return jsonify({"ok":False,"error":"no_files"}),400
+    if len(files)>30: return jsonify({"ok":False,"error":"too_many_files","limit":30}),400
+    prepared=[]; total=0
+    allowed={"PNG":"image/png","JPEG":"image/jpeg","WEBP":"image/webp"}
+    for uploaded in files:
+        raw=uploaded.read(8*1024*1024+1)
+        if not raw or len(raw)>8*1024*1024:
+            return jsonify({"ok":False,"error":"file_too_large","filename":uploaded.filename}),400
+        total+=len(raw)
+        if total>64*1024*1024: return jsonify({"ok":False,"error":"batch_too_large"}),400
+        try:
+            with Image.open(BytesIO(raw)) as image: image.verify(); fmt=image.format
+            if fmt not in allowed: return jsonify({"ok":False,"error":"unsupported_image","filename":uploaded.filename}),400
+        except Exception:
+            return jsonify({"ok":False,"error":"invalid_image","filename":uploaded.filename}),400
+        original=os.path.basename(uploaded.filename or "game-icon")
+        stem=os.path.splitext(original)[0][:80] or "game-icon"
+        display=re.sub(r"[^A-Za-z0-9ぁ-んァ-ヶ一-龠_-]+","-",stem).strip("-") or "game-icon"
+        filename=display+"-"+secrets.token_hex(4)+os.path.splitext(original)[1].lower()
+        prepared.append((filename,stem,allowed[fmt],raw))
+    try:
+        with db_connection() as connection:
+            with connection.cursor() as cursor:
+                cursor.execute("""CREATE TABLE IF NOT EXISTS web_uploaded_game_icons (
+                    icon_id INTEGER PRIMARY KEY AUTOINCREMENT, filename TEXT NOT NULL,
+                    display_name TEXT NOT NULL, mime_type TEXT NOT NULL,
+                    image_data BLOB NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)""")
+                for filename,display,mime,raw in prepared:
+                    cursor.execute("INSERT INTO web_uploaded_game_icons(filename,display_name,mime_type,image_data) VALUES(%s,%s,%s,%s)",(filename,display,mime,raw))
+            connection.commit()
+        return jsonify({"ok":True,"uploaded":len(prepared)})
+    except Exception:
+        app.logger.exception("Bulk game icon upload failed")
+        return jsonify({"ok":False,"error":"icon_storage_unavailable"}),503
 
 
 @app.get("/game-icon/<path:filename>")

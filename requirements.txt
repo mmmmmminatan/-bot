@@ -7,4 +7,3 @@ aiohttp
 yt-dlp
 
 libsql-experimental>=0.0.55
-asyncpg

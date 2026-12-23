@@ -28,7 +28,7 @@ def _translate_sql(statement):
         re.I,
     )
     if advisory:
-        placeholder = advisory.group(1) or advisory.group(2)
+        placeholder = "?"
         return (
             "INSERT INTO mbot_advisory_locks(lock_key, version) "
             "VALUES (" + placeholder + ", 1) "

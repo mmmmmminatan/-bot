@@ -8436,6 +8436,6725 @@ def web_api_me():
                     response["owo_balance"] = 0
 
                 try:
+                    # Create and migrate the preference table before the first
+                    # authenticated lobby read. Fresh Turso databases may not
+                    # have reached the preferences settings endpoint yet.
+                    cursor.execute("""
+                        CREATE TABLE IF NOT EXISTS web_user_preferences (
+                            user_id TEXT PRIMARY KEY,
+                            language TEXT NOT NULL DEFAULT 'en',
+                            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+                        )
+                    """)
+                    ensure_column(cursor, "web_user_preferences", "theme TEXT NOT NULL DEFAULT 'dark'")
+                    ensure_column(cursor, "web_user_preferences", "currency TEXT NOT NULL DEFAULT '
+                    pref_row = cursor.fetchone()
+                    if pref_row:
+                        response["language"] = pref_row[0] if pref_row[0] in ("ja", "en") else "en"
+                        response["theme"] = pref_row[1] if pref_row[1] in ("dark", "light") else "dark"
+                        response["currency"] = pref_row[2] if pref_row[2] in ("$", "OWO") else "$"
+                    else:
+                        response.update({"language": "en", "theme": "dark", "currency": "$"})
+                except Exception:
+                    app.logger.exception("Could not read web preferences")
+                    response.update({"language": "en", "theme": "dark", "currency": "$"})
+    except Exception:
+        app.logger.exception("Could not read shared balance")
+        response["error"] = "balance_unavailable"
+        return jsonify(response), 200
+
+    return jsonify(response), 200
+
+
+def web_poker_cards():
+    ranks = '23456789TJQKA'
+    suits = ['♠', '♥', '♦', '♣']
+    deck = [r + suit for suit in suits for r in ranks]
+    random.shuffle(deck)
+    return deck
+
+def web_poker_rank(cards):
+    values = {'2':2,'3':3,'4':4,'5':5,'6':6,'7':7,'8':8,'9':9,'T':10,'J':11,'Q':12,'K':13,'A':14}
+    best = (0,)
+    for hand in itertools.combinations(cards, 5):
+        nums = sorted([values[c[0]] for c in hand], reverse=True)
+        counts = {n: nums.count(n) for n in set(nums)}
+        groups = sorted(((cnt,n) for n,cnt in counts.items()), reverse=True)
+        flush = len({c[1] for c in hand}) == 1
+        uniq = sorted(set(nums), reverse=True)
+        straight = 0
+        if len(uniq) == 5 and uniq[0] - uniq[-1] == 4: straight = uniq[0]
+        elif uniq == [14,5,4,3,2]: straight = 5
+        if flush and straight: score = (8, straight)
+        elif groups[0][0] == 4: score = (7, groups[0][1], groups[1][1])
+        elif groups[0][0] == 3 and groups[1][0] == 2: score = (6, groups[0][1], groups[1][1])
+        elif flush: score = (5, *nums)
+        elif straight: score = (4, straight)
+        elif groups[0][0] == 3: score = (3, groups[0][1], *sorted([n for n in nums if n != groups[0][1]], reverse=True))
+        elif groups[0][0] == 2 and groups[1][0] == 2: score = (2, max(groups[0][1],groups[1][1]), min(groups[0][1],groups[1][1]), groups[2][1])
+        elif groups[0][0] == 2: score = (1, groups[0][1], *sorted([n for n in nums if n != groups[0][1]], reverse=True))
+        else: score = (0, *nums)
+        if score > best: best = score
+    return best
+
+POKER_HAND_NAMES = ['ハイカード','ワンペア','ツーペア','スリーカード','ストレート','フラッシュ','フルハウス','フォーカード','ストレートフラッシュ']
+
+def web_poker_state(cursor, uid):
+    cursor.execute('SELECT state FROM web_poker_games WHERE user_id = ?', (uid,))
+    row = cursor.fetchone()
+    if not row: return None
+    return row[0] if isinstance(row[0], dict) else json.loads(row[0])
+
+def web_poker_save(cursor, uid, state):
+    cursor.execute('INSERT INTO web_poker_games (user_id, state, updated_at) VALUES (?, ?, CURRENT_TIMESTAMP) ON CONFLICT (user_id) DO UPDATE SET state = EXCLUDED.state, updated_at = CURRENT_TIMESTAMP', (uid, json.dumps(state, ensure_ascii=False)))
+
+def web_poker_public(state):
+    return {'ok':True,'phase':state['phase'],'stage':state['stage'],'pot':state['pot'],'community':state['community'],'hand':state['players'][0]['cards'],'players':[{'name':p['name'],'stack':p['stack'],'cards':p['cards'] if p.get('reveal') else ['🂠','🂠'],'folded':p['folded'],'is_user':i==0} for i,p in enumerate(state['players'])],'to_call':max(0,state['current_bet']-state['players'][0]['round_bet']),'message':state.get('message',''),'result':state.get('result'),'balance':state.get('balance')}
+
+def web_poker_advance(state):
+    players=state['players']; user=players[0]
+    if user['folded']:
+        winner=random.choice([p for p in players[1:] if not p['folded']])
+        winner['stack'] += state['pot']; state['message']=winner['name']+' wins the pot.'; state['phase']='finished'; state['result']={'winner':winner['name'],'hand':'フォールド勝ち','payout':state['pot']}; return
+    live=[p for p in players if not p['folded']]
+    for npc in live[1:]:
+        if npc['stack'] <= 0: continue
+        strength=web_poker_rank(npc['cards']+state['community']) if len(state['community'])>=3 else random.random()
+        if random.random()<0.12 and state['current_bet']>npc['round_bet']:
+            npc['folded']=True
+        else:
+            due=max(0,state['current_bet']-npc['round_bet']); pay=min(due,npc['stack']); npc['stack']-=pay; npc['round_bet']+=pay; state['pot']+=pay
+    if len([p for p in players if not p['folded']])==1:
+        winner=next(p for p in players if not p['folded']); winner['stack'] += state['pot']; winner['reveal']=True
+        state['phase']='finished'; state['result']={'winner':winner['name'],'hand':'フォールド勝ち','payout':state['pot']}; state['message']=winner['name']+' の勝ち'; return
+    if state['stage']=='preflop': state['community'] += state['deck'][:3]; del state['deck'][:3]; state['stage']='flop'
+    elif state['stage']=='flop': state['community'].append(state['deck'].pop(0)); state['stage']='turn'
+    elif state['stage']=='turn': state['community'].append(state['deck'].pop(0)); state['stage']='river'
+    else:
+        contenders=[(web_poker_rank(p['cards']+state['community']),p) for p in players if not p['folded']]
+        best=max(x[0] for x in contenders); winners=[p for score,p in contenders if score==best]; share=state['pot']//len(winners)
+        for score,p in contenders: p['reveal']=True
+        for p in winners: p['stack']+=share
+        state['phase']='finished'; state['result']={'winner':', '.join(p['name'] for p in winners),'hand':POKER_HAND_NAMES[best[0]],'payout':share*len(winners)}; state['message']='ショーダウン！ '+state['result']['winner']+' の勝ち'; return
+    state['current_bet']=0
+    for p in players: p['round_bet']=0
+    state['message']={'flop':'フロップ','turn':'ターン','river':'リバー'}[state['stage']]+' に進んだよ'
+
+@app.route('/api/poker/start', methods=['POST'])
+def web_api_poker_start():
+    user=session.get('user')
+    if not isinstance(user,dict) or not user.get('id'): return jsonify({'error':'login_required'}),401
+    csrf=session.get('web_csrf_token'); supplied=request.headers.get('X-CSRF-Token','')
+    if not csrf or not supplied or not secrets.compare_digest(csrf,supplied): return jsonify({'error':'csrf_failed'}),403
+    data=request.get_json(silent=True) or {}; buyin=data.get('buyin')
+    if not isinstance(buyin,int) or buyin not in (10,50,100,500): return jsonify({'error':'invalid_buyin','message':'チップ額を選んでね'}),400
+    uid=str(user['id'])
+    try:
+        score=get_score(uid)
+        if score < buyin: return jsonify({'error':'insufficient_score','message':'スコアが足りないよ','balance':score}),400
+        deck=web_poker_cards(); players=[{'name':user.get('display_name') or 'YOU','cards':[deck.pop(),deck.pop()],'stack':buyin,'round_bet':0,'folded':False,'reveal':True}]
+        for n in range(1,6): players.append({'name':'NPC '+str(n),'cards':[deck.pop(),deck.pop()],'stack':buyin,'round_bet':0,'folded':False,'reveal':False})
+        state={'phase':'playing','stage':'preflop','deck':deck,'community':[],'players':players,'pot':0,'current_bet':0,'message':'ゲーム開始！アクションを選んでね','result':None,'balance':score-buyin,'buyin':buyin}
+        with connect() as connection:
+            with connection.cursor() as cursor:
+                cursor.execute('CREATE TABLE IF NOT EXISTS web_poker_games (user_id TEXT PRIMARY KEY, state TEXT NOT NULL, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)')
+                cursor.execute("SELECT json_extract(payload, '$.' || json_quote(?)) FROM bot_json_data WHERE data_key = ?",(uid,str(SCORES_FILE)))
+                row=cursor.fetchone(); current=int(row[0]) if row and row[0] is not None else 0
+                if current<buyin: return jsonify({'error':'insufficient_score','message':'スコアが足りないよ','balance':current}),400
+                cursor.execute("UPDATE bot_json_data SET payload=json_set(payload,'$.' || json_quote(?),?),updated_at=CURRENT_TIMESTAMP WHERE data_key=?",(uid,current-buyin,str(SCORES_FILE)))
+                web_poker_save(cursor,uid,state)
+        record_coin({
+            "type": "web_poker_start", "user_id": uid, "stake": buyin,
+            "before": score, "after": score - buyin, "net_change": -buyin,
+            "source": "web",
+        })
+        schedule_web_coin_log(
+            user, "ポーカー", "ゲーム開始・参加費", -buyin, score, score - buyin,
+            f"参加費: {buyin:,} score"
+        )
+        return jsonify(web_poker_public(state))
+    except Exception:
+        app.logger.exception('Poker game start failed'); return jsonify({'error':'poker_start_failed'}),503
+
+@app.route('/api/poker/state')
+def web_api_poker_state():
+    user=session.get('user')
+    if not isinstance(user,dict) or not user.get('id'): return jsonify({'error':'login_required'}),401
+    try:
+        with connect() as connection:
+            with connection.cursor() as cursor:
+                cursor.execute('CREATE TABLE IF NOT EXISTS web_poker_games (user_id TEXT PRIMARY KEY, state TEXT NOT NULL, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)')
+                state=web_poker_state(cursor,str(user['id']))
+        if not state: return jsonify({'error':'no_game'}),404
+        return jsonify(web_poker_public(state))
+    except Exception:
+        app.logger.exception('Poker state read failed'); return jsonify({'error':'poker_state_failed'}),503
+
+@app.route('/api/poker/action', methods=['POST'])
+def web_api_poker_action():
+    user=session.get('user')
+    if not isinstance(user,dict) or not user.get('id'): return jsonify({'error':'login_required'}),401
+    csrf=session.get('web_csrf_token'); supplied=request.headers.get('X-CSRF-Token','')
+    if not csrf or not supplied or not secrets.compare_digest(csrf,supplied): return jsonify({'error':'csrf_failed'}),403
+    data=request.get_json(silent=True) or {}; action=data.get('action'); amount=data.get('amount',0); uid=str(user['id'])
+    if action not in ('FOLD','CHECK','CALL','RAISE'): return jsonify({'error':'invalid_action'}),400
+    try:
+        with connect() as connection:
+            with connection.cursor() as cursor:
+                cursor.execute('CREATE TABLE IF NOT EXISTS web_poker_games (user_id TEXT PRIMARY KEY, state TEXT NOT NULL, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)')
+                state=web_poker_state(cursor,uid)
+                if not state or state['phase']!='playing': return jsonify({'error':'no_active_game'}),400
+                player=state['players'][0]; due=max(0,state['current_bet']-player['round_bet'])
+                if action=='CHECK' and due>0: return jsonify({'error':'cannot_check','message':'ベットがあるのでCHECKできないよ'}),400
+                if action=='CALL':
+                    pay=min(due,player['stack']); player['stack']-=pay; player['round_bet']+=pay; state['pot']+=pay
+                elif action=='RAISE':
+                    if not isinstance(amount,int) or amount not in (10,50,100,500): return jsonify({'error':'invalid_raise','message':'レイズ額を選んでね'}),400
+                    pay=min(player['stack'],due+amount); player['stack']-=pay; player['round_bet']+=pay; state['pot']+=pay; state['current_bet']=player['round_bet']
+                elif action=='FOLD': player['folded']=True
+                web_poker_advance(state)
+                if state['phase']=='finished':
+                    payout=next((p['stack'] for p in state['players'] if p['name']==player['name']),0)
+                    payout, vip_cashback, is_vip = web_vip_adjust_settlement(uid, int(state.get('buyin', 0)), payout)
+                    score_before_payout = int(state.get('balance', 0))
+                    payout_total = payout + vip_cashback
+                    cursor.execute("UPDATE bot_json_data SET payload=json_set(payload,'$.' || json_quote(?),(COALESCE((json_extract(payload, '$.' || json_quote(?))),0)+?)),updated_at=CURRENT_TIMESTAMP WHERE data_key=?",(uid,uid,payout_total,str(SCORES_FILE)))
+                    state['balance']+=payout_total
+                web_poker_save(cursor,uid,state)
+        if state['phase']=='finished':
+            score_after_payout = int(state.get('balance', 0))
+            net_change = score_after_payout - score_before_payout - int(state.get("buyin", 0))
+            record_coin({
+                "type": "web_poker_settle", "user_id": uid, "payout": int(payout), "vip_cashback": int(vip_cashback), "is_vip": is_vip,
+                "before": score_before_payout, "after": score_after_payout,
+                "net_change": net_change, "source": "web",
+                "result": state.get('result'),
+            })
+            result = state.get('result') or {}
+            schedule_web_coin_log(
+                user, "ポーカー", "ゲーム精算・払い戻し", net_change,
+                score_before_payout, score_after_payout,
+                f"払い戻し: {int(payout):,} score / VIP還元: {int(vip_cashback):,} score / 勝者: {result.get('winner', '不明')} / 役: {result.get('hand', '不明')} / 最終増減: {net_change:+,} score",
+                payout=int(payout)
+            )
+        return jsonify(web_poker_public(state))
+    except Exception:
+        app.logger.exception('Poker action failed'); return jsonify({'error':'poker_action_failed'}),503
+
+POKER_MATCH_WAIT_SECONDS = 10
+POKER_QUEUE_STALE_SECONDS = 45
+
+def web_poker_ensure_queue(cursor):
+    cursor.execute("CREATE TABLE IF NOT EXISTS web_poker_queue (user_id TEXT PRIMARY KEY, display_name TEXT NOT NULL, avatar TEXT, status TEXT NOT NULL DEFAULT 'waiting', room_id TEXT, joined_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)")
+    cursor.execute("CREATE INDEX IF NOT EXISTS web_poker_queue_status_joined_idx ON web_poker_queue (status, joined_at)")
+
+@app.route("/api/poker/join", methods=["POST"])
+def web_api_poker_join():
+    user = session.get("user")
+    if not isinstance(user, dict) or not user.get("id"): return jsonify({"error": "login_required"}), 401
+    csrf = session.get("web_csrf_token")
+    supplied = request.headers.get("X-CSRF-Token", "")
+    if not csrf or not supplied or not secrets.compare_digest(csrf, supplied): return jsonify({"error": "csrf_failed"}), 403
+    if not TURSO_DATABASE_URL: return jsonify({"error": "database_unavailable"}), 503
+    uid = str(user["id"])
+    try:
+        with connect() as connection:
+            with connection.cursor() as cursor:
+                web_poker_ensure_queue(cursor)
+                cursor.execute("DELETE FROM web_poker_queue WHERE status = 'waiting' AND joined_at < datetime('now', '-' || ? || ' seconds')", (POKER_QUEUE_STALE_SECONDS,))
+                cursor.execute("SELECT status, room_id FROM web_poker_queue WHERE user_id = ?", (uid,))
+                own = cursor.fetchone()
+                if own and own[0] == 'matched' and own[1]: return jsonify({"ok": True, "state": "matched", "room_id": own[1], "opponent": "human"})
+                cursor.execute("SELECT user_id FROM web_poker_queue WHERE status = 'waiting' AND user_id <> ? ORDER BY joined_at ASC LIMIT 1", (uid,))
+                other = cursor.fetchone()
+                if other:
+                    room = secrets.token_urlsafe(9)
+                    cursor.execute("UPDATE web_poker_queue SET status = 'matched', room_id = ?, updated_at = CURRENT_TIMESTAMP WHERE user_id IN (?, ?)", (room, uid, other[0]))
+                    return jsonify({"ok": True, "state": "matched", "room_id": room, "opponent": "human"})
+                cursor.execute("INSERT INTO web_poker_queue (user_id, display_name, avatar, status, room_id, joined_at, updated_at) VALUES (?, ?, ?, 'waiting', NULL, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP) ON CONFLICT (user_id) DO UPDATE SET display_name = EXCLUDED.display_name, avatar = EXCLUDED.avatar, status = 'waiting', room_id = NULL, joined_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP", (uid, user.get("display_name") or user.get("username") or "Player", user.get("avatar")))
+        return jsonify({"ok": True, "state": "waiting", "wait_seconds": POKER_MATCH_WAIT_SECONDS})
+    except Exception:
+        app.logger.exception("Poker matchmaking join failed")
+        return jsonify({"error": "matchmaking_unavailable"}), 503
+
+@app.route("/api/poker/status")
+def web_api_poker_status():
+    user = session.get("user")
+    if not isinstance(user, dict) or not user.get("id"): return jsonify({"error": "login_required"}), 401
+    try:
+        with connect() as connection:
+            with connection.cursor() as cursor:
+                web_poker_ensure_queue(cursor)
+                cursor.execute("SELECT status, room_id, joined_at FROM web_poker_queue WHERE user_id = ?", (str(user["id"]),))
+                row = cursor.fetchone()
+                if not row: return jsonify({"ok": True, "state": "idle"})
+                status, room, joined = row
+                if status == 'waiting' and (datetime.now(timezone.utc) - joined).total_seconds() >= POKER_MATCH_WAIT_SECONDS:
+                    cursor.execute("UPDATE web_poker_queue SET status = 'npc', updated_at = CURRENT_TIMESTAMP WHERE user_id = ? AND status = 'waiting'", (str(user["id"]),))
+                    status = 'npc'
+        if status == 'matched': return jsonify({"ok": True, "state": "matched", "room_id": room, "opponent": "human"})
+        if status == 'npc': return jsonify({"ok": True, "state": "npc", "opponents": 5})
+        return jsonify({"ok": True, "state": status})
+    except Exception:
+        app.logger.exception("Poker matchmaking status failed")
+        return jsonify({"error": "matchmaking_unavailable"}), 503
+
+@app.route("/api/poker/leave", methods=["POST"])
+def web_api_poker_leave():
+    user = session.get("user")
+    if not isinstance(user, dict) or not user.get("id"): return jsonify({"error": "login_required"}), 401
+    csrf = session.get("web_csrf_token")
+    supplied = request.headers.get("X-CSRF-Token", "")
+    if not csrf or not supplied or not secrets.compare_digest(csrf, supplied): return jsonify({"error": "csrf_failed"}), 403
+    try:
+        with connect() as connection:
+            with connection.cursor() as cursor:
+                web_poker_ensure_queue(cursor)
+                cursor.execute("DELETE FROM web_poker_queue WHERE user_id = ? AND status = 'waiting'", (str(user["id"]),))
+        return jsonify({"ok": True})
+    except Exception:
+        app.logger.exception("Poker matchmaking leave failed")
+        return jsonify({"error": "matchmaking_unavailable"}), 503
+
+
+# ==================================================
+# Web Blackjack: Turso共有スコアを使う1人用BJ
+# ==================================================
+def web_bj_draw(deck):
+    return deck.pop()
+
+def web_bj_value(cards):
+    total = 0
+    aces = 0
+    for card in cards:
+        rank = card["rank"]
+        if rank == "A":
+            total += 11
+            aces += 1
+        elif rank in ("J", "Q", "K"):
+            total += 10
+        else:
+            total += int(rank)
+    while total > 21 and aces:
+        total -= 10
+        aces -= 1
+    return total
+
+def web_bj_new_deck():
+    ranks = ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"]
+    suits = ["♠", "♥", "♦", "♣"]
+    deck = [{"rank": r, "suit": s} for s in suits for r in ranks]
+    random.shuffle(deck)
+    return deck
+
+def web_bj_public(state):
+    return {
+        "ok": True, "round_id": state.get("round_id"), "phase": state["phase"], "bet": state["bet"],
+        "player": state["player"], "dealer": ([state["dealer"][0], {"hidden": True}] if state["phase"] == "playing" and len(state["dealer"]) > 1 else state["dealer"]),
+        "dealer_hidden": state["phase"] == "playing",
+        "player_total": web_bj_value(state["player"]),
+        "dealer_total": None if state["phase"] == "playing" else web_bj_value(state["dealer"]),
+        "message": state.get("message", ""), "result": state.get("result"),
+        "balance": state.get("balance"), "deck_remaining": len(state.get("deck", [])),
+        "discard_count": len(state.get("discard", [])),
+        "player_hands": state.get("hands", [state["player"]]),
+        "hand_bets": state.get("hand_bets", [state["bet"]]),
+        "active_hand": state.get("active_hand", 0),
+        "hand_done": state.get("hand_done", [False])
+    }
+
+def web_bj_get_state(cursor, uid):
+    cursor.execute("SELECT state FROM web_blackjack_games WHERE user_id=?", (uid,))
+    row = cursor.fetchone()
+    if not row:
+        return None
+    return row[0] if isinstance(row[0], dict) else json.loads(row[0])
+
+def web_bj_save(cursor, uid, state):
+    cursor.execute("""
+        INSERT INTO web_blackjack_games (user_id,state,updated_at)
+        VALUES (?,?,CURRENT_TIMESTAMP)
+        ON CONFLICT (user_id) DO UPDATE SET state=EXCLUDED.state,updated_at=CURRENT_TIMESTAMP
+    """, (uid, json.dumps(state, ensure_ascii=False)))
+
+def web_bj_settle(cursor, uid, state, outcome):
+    if not state.get("cards_discarded"):
+        discard = state.setdefault("discard", [])
+        hands = state.get("hands") or [state.get("player", [])]
+        for hand in hands:
+            discard.extend(hand)
+        discard.extend(state.get("dealer", []))
+        state["cards_discarded"] = True
+    payout = 0
+    if outcome == "win":
+        payout = state["bet"] * 2
+    elif outcome == "blackjack":
+        payout = state["bet"] * 5 // 2
+    elif outcome == "push":
+        payout = state["bet"]
+    payout, vip_cashback, is_vip = web_vip_adjust_settlement(uid, int(state.get("bet", 0)), payout)
+    currency = state.get("currency", "OWO")
+    current = bj_room_score(cursor, uid, currency)
+    after = current + payout + vip_cashback
+    bj_room_set_score(cursor, uid, after, currency)
+    state["balance"] = after
+    state["phase"] = "finished"
+    state["result"] = {"outcome": outcome, "payout": payout, "vip_cashback": vip_cashback, "is_vip": is_vip, "net": payout + vip_cashback - state["bet"]}
+    web_bj_save(cursor, uid, state)
+
+@app.route("/api/blackjack/wager", methods=["POST"])
+def web_api_blackjack_wager():
+    """Debit a placed 3D Blackjack chip immediately from the shared in-game score."""
+    user = session.get("user")
+    if not isinstance(user, dict) or not user.get("id"):
+        return jsonify({"error":"login_required","message":"Discordログインが必要です。"}), 401
+    csrf = session.get("web_csrf_token")
+    supplied = request.headers.get("X-CSRF-Token", "")
+    if not csrf or not supplied or not secrets.compare_digest(csrf, supplied):
+        return jsonify({"error":"csrf_failed"}), 403
+    payload = request.get_json(silent=True) or {}
+    amount = payload.get("amount")
+    if isinstance(amount, bool) or not isinstance(amount, int) or amount not in (5, 25, 100, 500, 1000, 5000, 10000):
+        return jsonify({"error":"invalid_wager","message":"チップ額が正しくありません。"}), 400
+    uid = str(user["id"])
+    try:
+        with connect() as connection:
+            with connection.cursor() as cursor:
+                score = excavation_read_score(cursor, uid, "OWO", lock=True)
+                if score < amount:
+                    return jsonify({"error":"insufficient_balance","message":"残高が足りません。","balance":score}), 400
+                after = score - amount
+                excavation_write_score(cursor, uid, "OWO", after)
+        return jsonify({"ok":True,"balance":after,"deducted":amount,"currency":"OWO"})
+    except Exception:
+        app.logger.exception("3D Blackjack chip wager failed")
+        return jsonify({"error":"wager_unavailable","message":"チップを賭けられませんでした。"}), 503
+
+
+@app.route("/api/blackjack/start", methods=["POST"])
+def web_api_blackjack_start():
+    user = session.get("user")
+    if not isinstance(user, dict) or not user.get("id"):
+        return jsonify({"error":"login_required","message":"Discordログインが必要です。"}), 401
+    csrf = session.get("web_csrf_token")
+    supplied = request.headers.get("X-CSRF-Token", "")
+    if not csrf or not supplied or not secrets.compare_digest(csrf, supplied):
+        return jsonify({"error":"csrf_failed"}), 403
+    data = request.get_json(silent=True) or {}
+    bet = data.get("bet")
+    table_id = str(data.get("table_id", "standard-1"))
+    table_limits = {
+        "beginner-1": 100, "beginner-2": 250, "beginner-3": 500,
+        "standard-1": 1000, "standard-2": 5000, "standard-3": 10000,
+        "high-1": 50000, "high-2": 250000, "high-3": 100000000, "3d-test": 100000000,
+    }
+    table_max = table_limits.get(table_id)
+    if table_max is None:
+        return jsonify({"error":"invalid_table","message":"テーブルを選び直してね。"}), 400
+    if table_id.startswith("high-"):
+        try:
+            if not web_member_has_blackjack_vip(user["id"]):
+                return jsonify({"error":"vip_required","message":"HIGH TABLEは指定サーバーのVIPロール所持者限定です。"}), 403
+        except (HTTPError, URLError, TimeoutError, ValueError):
+            app.logger.exception("Could not verify Blackjack VIP role")
+            return jsonify({"error":"vip_check_unavailable","message":"VIP確認に失敗しました。少し時間をおいて再試行してください。"}), 503
+    if isinstance(bet, bool) or not isinstance(bet, int) or bet < 5 or bet > table_max:
+        return jsonify({"error":"invalid_bet","message":f"このテーブルのBET上限は{table_max:,}スコアだよ。"}), 400
+    uid = str(user["id"])
+    try:
+        player = []
+        dealer = []
+        with connect() as connection:
+            with connection.cursor() as cursor:
+                cursor.execute("CREATE TABLE IF NOT EXISTS web_blackjack_games (user_id TEXT PRIMARY KEY,state TEXT NOT NULL,updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)")
+                previous = web_bj_get_state(cursor, uid)
+                # A disconnected browser can leave the legacy per-user round marked
+                # as playing forever. Void that abandoned round as a push (refund the
+                # original stake) so it cannot block the shared online table flow.
+                if previous and previous.get("phase") == "playing":
+                    web_bj_settle(cursor, uid, previous, "push")
+                deck = list(previous.get("deck", [])) if previous else web_bj_new_deck()
+                discard = list(previous.get("discard", [])) if previous else []
+                if previous and not previous.get("cards_discarded"):
+                    discard.extend(previous.get("player", []))
+                    discard.extend(previous.get("dealer", []))
+                if len(deck) < 15:
+                    deck.extend(discard)
+                    random.shuffle(deck)
+                    discard = []
+                player = [web_bj_draw(deck), web_bj_draw(deck)]
+                dealer = [web_bj_draw(deck), web_bj_draw(deck)]
+                state = {"round_id":secrets.token_hex(12),"phase":"playing","bet":bet,"table_id":table_id,"deck":deck,"discard":discard,"player":player,"dealer":dealer,
+                         "message":"HIT・STAND・DOUBLEを選んでね。","result":None}
+                currency = "OWO"
+                score = bj_room_score(cursor, uid, currency)
+                if score < bet:
+                    return jsonify({"error":"insufficient_score","message":"OWOスコアが足りないよ。","balance":score}), 400
+                after = score - bet
+                bj_room_set_score(cursor, uid, after, currency)
+                state["currency"] = currency
+                state["balance"] = after
+                if web_bj_value(player) == 21 or web_bj_value(dealer) == 21:
+                    outcome = "push" if web_bj_value(player) == web_bj_value(dealer) else ("blackjack" if web_bj_value(player) == 21 else "lose")
+                    web_bj_settle(cursor, uid, state, outcome)
+                    state["message"] = {"push":"引き分け。賭けチップを返却したよ。","blackjack":"ブラックジャック！","lose":"ディーラーのブラックジャック。"}[outcome]
+                else:
+                    web_bj_save(cursor, uid, state)
+        return jsonify(web_bj_public(state))
+    except Exception:
+        app.logger.exception("Blackjack start failed")
+        return jsonify({"error":"blackjack_unavailable","message":"BJを開始できませんでした。"}), 503
+
+@app.route("/api/blackjack/settle", methods=["POST"])
+def web_api_blackjack_settle():
+    user = session.get("user")
+    if not isinstance(user, dict) or not user.get("id"):
+        return jsonify({"error":"login_required","message":"Discordログインが必要です。"}), 401
+    csrf = session.get("web_csrf_token")
+    supplied = request.headers.get("X-CSRF-Token", "")
+    if not csrf or not supplied or not secrets.compare_digest(csrf, supplied):
+        return jsonify({"error":"csrf_failed"}), 403
+    data = request.get_json(silent=True) or {}
+    round_id = str(data.get("round_id") or "")
+    player_total = data.get("player_total")
+    dealer_total = data.get("dealer_total")
+    if not round_id or any(isinstance(v, bool) or not isinstance(v, int) or v < 0 or v > 100 for v in (player_total, dealer_total)):
+        return jsonify({"error":"invalid_settlement","message":"精算データが正しくありません。"}), 400
+    uid = str(user["id"])
+    try:
+        with connect() as connection:
+            with connection.cursor() as cursor:
+                state = web_bj_get_state(cursor, uid)
+                if not state or state.get("round_id") != round_id:
+                    return jsonify({"error":"round_not_found","message":"対象ラウンドが見つかりません。"}), 409
+                if state.get("phase") == "playing":
+                    if player_total > 21 or (dealer_total <= 21 and player_total < dealer_total):
+                        outcome = "lose"
+                    elif player_total == dealer_total:
+                        outcome = "push"
+                    else:
+                        outcome = "win"
+                    web_bj_settle(cursor, uid, state, outcome)
+                elif state.get("phase") != "finished":
+                    return jsonify({"error":"round_not_active","message":"このラウンドは精算できません。"}), 409
+        result = web_bj_public(state)
+        result["round_id"] = round_id
+        return jsonify(result)
+    except Exception:
+        app.logger.exception("Blackjack settlement failed")
+        return jsonify({"error":"blackjack_settlement_failed","message":"ゲームを精算できませんでした。"}), 503
+
+
+@app.route("/api/blackjack/state")
+def web_api_blackjack_state():
+    user = session.get("user")
+    if not isinstance(user, dict) or not user.get("id"):
+        return jsonify({"error":"login_required"}), 401
+    try:
+        with connect() as connection:
+            with connection.cursor() as cursor:
+                cursor.execute("CREATE TABLE IF NOT EXISTS web_blackjack_games (user_id TEXT PRIMARY KEY,state TEXT NOT NULL,updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)")
+                state = web_bj_get_state(cursor, str(user["id"]))
+        if not state:
+            return jsonify({"error":"no_game"}), 404
+        return jsonify(web_bj_public(state))
+    except Exception:
+        app.logger.exception("Blackjack state failed")
+        return jsonify({"error":"blackjack_state_failed"}), 503
+
+@app.route("/api/blackjack/action", methods=["POST"])
+def web_api_blackjack_action():
+    user = session.get("user")
+    if not isinstance(user, dict) or not user.get("id"):
+        return jsonify({"error":"login_required"}), 401
+    csrf = session.get("web_csrf_token")
+    supplied = request.headers.get("X-CSRF-Token", "")
+    if not csrf or not supplied or not secrets.compare_digest(csrf, supplied):
+        return jsonify({"error":"csrf_failed"}), 403
+    action = (request.get_json(silent=True) or {}).get("action")
+    if action not in ("HIT", "STAND", "DOUBLE", "SPLIT"):
+        return jsonify({"error":"invalid_action"}), 400
+    uid = str(user["id"])
+    try:
+        with connect() as connection:
+            with connection.cursor() as cursor:
+                cursor.execute("CREATE TABLE IF NOT EXISTS web_blackjack_games (user_id TEXT PRIMARY KEY,state TEXT NOT NULL,updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)")
+                state = web_bj_get_state(cursor, uid)
+                if not state or state["phase"] != "playing":
+                    return jsonify({"error":"no_active_game","message":"進行中のゲームがないよ。"}), 400
+                hands = state.setdefault("hands", [state["player"]])
+                bets = state.setdefault("hand_bets", [state["bet"]])
+                done = state.setdefault("hand_done", [False] * len(hands))
+                active = int(state.setdefault("active_hand", 0))
+                if action == "SPLIT":
+                    hand = hands[active]
+                    if len(hands) != 1 or len(hand) != 2 or hand[0]["rank"] != hand[1]["rank"]:
+                        return jsonify({"error":"split_unavailable","message":"同じ数字の2枚が最初の手札にあるときだけスプリットできるよ。"}), 400
+                    extra = bets[active]
+                    cursor.execute("SELECT json_extract(payload, '$.' || json_quote(?)) FROM bot_json_data WHERE data_key=?", (uid, str(SCORES_FILE)))
+                    row = cursor.fetchone()
+                    score = int(row[0]) if row and row[0] is not None else 0
+                    if score < extra:
+                        return jsonify({"error":"insufficient_score","message":"スプリット分の残高が足りないよ。","balance":score}), 400
+                    after = score - extra
+                    cursor.execute("UPDATE bot_json_data SET payload=json_set(payload,'$.' || json_quote(?),?),updated_at=CURRENT_TIMESTAMP WHERE data_key=?", (uid, after, str(SCORES_FILE)))
+                    state["balance"] = after
+                    first, second = hand
+                    hands = [[first, web_bj_draw(state["deck"])], [second, web_bj_draw(state["deck"])]]
+                    bets = [extra, extra]
+                    done = [False, False]
+                    state["hands"], state["hand_bets"], state["hand_done"], state["active_hand"] = hands, bets, done, 0
+                    state["bet"] = sum(bets)
+                    state["player"] = hands[0]
+                    state["message"] = "スプリット！1枚目の手札をプレイしてね。"
+                else:
+                    if active >= len(hands) or done[active]:
+                        return jsonify({"error":"hand_complete","message":"この手札は終了しているよ。"}), 400
+                    hand = hands[active]
+                    if action == "DOUBLE":
+                        if len(hand) != 2:
+                            return jsonify({"error":"double_unavailable","message":"DOUBLEは各手札の最初の2枚のときだけ使えるよ。"}), 400
+                        extra = bets[active]
+                        cursor.execute("SELECT json_extract(payload, '$.' || json_quote(?)) FROM bot_json_data WHERE data_key=?", (uid, str(SCORES_FILE)))
+                        row = cursor.fetchone()
+                        score = int(row[0]) if row and row[0] is not None else 0
+                        if score < extra:
+                            return jsonify({"error":"insufficient_score","message":"DOUBLE分の残高が足りないよ。","balance":score}), 400
+                        after = score - extra
+                        cursor.execute("UPDATE bot_json_data SET payload=json_set(payload,'$.' || json_quote(?),?),updated_at=CURRENT_TIMESTAMP WHERE data_key=?", (uid, after, str(SCORES_FILE)))
+                        state["balance"] = after
+                        bets[active] += extra
+                        hand.append(web_bj_draw(state["deck"]))
+                        done[active] = True
+                    elif action == "HIT":
+                        hand.append(web_bj_draw(state["deck"]))
+                        if web_bj_value(hand) >= 21:
+                            done[active] = True
+                    elif action == "STAND":
+                        done[active] = True
+                    state["hands"], state["hand_bets"], state["hand_done"] = hands, bets, done
+                    next_hand = next((i for i, is_done in enumerate(done) if not is_done), None)
+                    if next_hand is not None:
+                        state["active_hand"] = next_hand
+                        state["player"] = hands[next_hand]
+                        state["bet"] = sum(bets)
+                        state["message"] = f"{next_hand + 1}枚目の手札をプレイしてね。"
+                    else:
+                        while web_bj_value(state["dealer"]) < 17:
+                            state["dealer"].append(web_bj_draw(state["deck"]))
+                        dealer_total = web_bj_value(state["dealer"])
+                        outcomes, payout = [], 0
+                        for player_hand, hand_bet in zip(hands, bets):
+                            total = web_bj_value(player_hand)
+                            if total > 21:
+                                outcome, hand_payout = "lose", 0
+                            elif dealer_total > 21 or total > dealer_total:
+                                outcome, hand_payout = "win", hand_bet * 2
+                            elif total == dealer_total:
+                                outcome, hand_payout = "push", hand_bet
+                            else:
+                                outcome, hand_payout = "lose", 0
+                            outcomes.append({"outcome":outcome,"payout":hand_payout,"bet":hand_bet})
+                            payout += hand_payout
+                        payout, vip_cashback, is_vip = web_vip_adjust_settlement(uid, sum(bets), payout)
+                        cursor.execute("SELECT json_extract(payload, '$.' || json_quote(?)) FROM bot_json_data WHERE data_key=?", (uid, str(SCORES_FILE)))
+                        row = cursor.fetchone()
+                        score = int(row[0]) if row and row[0] is not None else 0
+                        after = score + payout + vip_cashback
+                        cursor.execute("UPDATE bot_json_data SET payload=json_set(payload,'$.' || json_quote(?),?),updated_at=CURRENT_TIMESTAMP WHERE data_key=?", (uid, after, str(SCORES_FILE)))
+                        state["balance"] = after
+                        state["phase"] = "finished"
+                        state["result"] = {"outcome":"win" if any(x["outcome"]=="win" for x in outcomes) else ("push" if all(x["outcome"]=="push" for x in outcomes) else "lose"),"payout":payout,"vip_cashback":vip_cashback,"is_vip":is_vip,"net":payout+vip_cashback-sum(bets),"hands":outcomes}
+                        state["message"] = "2つの手札の勝敗が決まったよ。" if len(hands)>1 else {"win":"勝ち！","push":"引き分け。","lose":"ディーラーの勝ち。"}[state["result"]["outcome"]]
+                        state["bet"] = sum(bets)
+                    state["hands"], state["hand_bets"], state["hand_done"] = hands, bets, done
+                    state["player"] = hands[state.get("active_hand", 0)] if state["phase"] == "playing" else hands[0]
+                web_bj_save(cursor, uid, state)
+        result = web_bj_public(state)
+        result["player_hands"] = state.get("hands", [state["player"]])
+        result["hand_bets"] = state.get("hand_bets", [state["bet"]])
+        result["active_hand"] = state.get("active_hand", 0)
+        result["hand_done"] = state.get("hand_done", [False])
+        return jsonify(result)
+    except Exception:
+        app.logger.exception("Blackjack action failed")
+        return jsonify({"error":"blackjack_action_failed","message":"操作を処理できませんでした。"}), 503
+
+
+
+
+# Shared blackjack table seating (5 seats per table).
+def web_bj_room_read(cursor, table_id):
+    cursor.execute("SELECT state FROM web_blackjack_rooms WHERE table_id=?", (table_id,))
+    row = cursor.fetchone()
+    if not row:
+        return {"table_id": table_id, "phase": "waiting", "seats": [], "queue": [], "updated_at": None}
+    return row[0] if isinstance(row[0], dict) else json.loads(row[0])
+
+def web_bj_room_save(cursor, table_id, state):
+    cursor.execute("""
+        INSERT INTO web_blackjack_rooms(table_id,state,updated_at)
+        VALUES(?,?,CURRENT_TIMESTAMP)
+        ON CONFLICT(table_id) DO UPDATE SET state=EXCLUDED.state,updated_at=CURRENT_TIMESTAMP
+    """, (table_id, json.dumps(state, ensure_ascii=False)))
+
+def web_bj_room_public(state, uid=None):
+    seats = state.get("seats", [])
+    return {
+        "ok": True, "table_id": state.get("table_id"),
+        "phase": state.get("phase", "waiting"),
+        "seat_count": len(seats), "seat_limit": 5,
+        "my_seat": next((i + 1 for i, seat in enumerate(seats) if seat.get("user_id") == uid), None),
+        "seats": [{"seat": i + 1, "user_id": s.get("user_id"),
+                   "name": s.get("name", "PLAYER"), "status": s.get("status", "seated")}
+                  for i, s in enumerate(seats)],
+        "queue_count": len(state.get("queue", []))
+    }
+
+def web_bj_room_auth(require_csrf=False):
+    user = session.get("user")
+    if not isinstance(user, dict) or not user.get("id"):
+        return None, (jsonify({"error":"login_required","message":"Discordログインが必要です。"}), 401)
+    if require_csrf:
+        csrf = session.get("web_csrf_token")
+        supplied = request.headers.get("X-CSRF-Token", "")
+        if not csrf or not supplied or not secrets.compare_digest(csrf, supplied):
+            return None, (jsonify({"error":"csrf_failed"}), 403)
+    return user, None
+
+@app.route("/api/blackjack/room")
+def web_api_blackjack_room():
+    user, error = web_bj_room_auth()
+    if error: return error
+    table_id = str(request.args.get("table_id", "standard-1"))
+    allowed = {"beginner-1","beginner-2","beginner-3","standard-1","standard-2","standard-3","high-1","high-2","high-3","3d-test"}
+    if table_id not in allowed: return jsonify({"error":"invalid_table"}), 400
+    try:
+        with connect() as connection:
+            with connection.cursor() as cursor:
+                cursor.execute("CREATE TABLE IF NOT EXISTS web_blackjack_rooms (table_id TEXT PRIMARY KEY,state TEXT NOT NULL,updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)")
+                state = web_bj_room_read(cursor, table_id)
+                bj_room_evict_idle_players(state)
+                web_bj_room_save(cursor, table_id, state)
+        return jsonify(web_bj_room_public(state, str(user["id"])))
+    except Exception:
+        app.logger.exception("Blackjack room read failed")
+        return jsonify({"error":"room_unavailable","message":"テーブル情報を取得できませんでした。"}), 503
+
+@app.route("/api/blackjack/join", methods=["POST"])
+def web_api_blackjack_join():
+    user, error = web_bj_room_auth(True)
+    if error: return error
+    data = request.get_json(silent=True) or {}
+    table_id = str(data.get("table_id", "standard-1"))
+    allowed = {"beginner-1","beginner-2","beginner-3","standard-1","standard-2","standard-3","high-1","high-2","high-3","3d-test"}
+    if table_id not in allowed: return jsonify({"error":"invalid_table"}), 400
+    if table_id.startswith("high-"):
+        try:
+            if not web_member_has_blackjack_vip(user["id"]):
+                return jsonify({"error":"vip_required","message":"HIGH TABLEはVIP限定です。"}), 403
+        except (HTTPError, URLError, TimeoutError, ValueError):
+            app.logger.exception("Blackjack VIP check failed")
+            return jsonify({"error":"vip_check_unavailable","message":"VIP確認に失敗しました。"}), 503
+    uid = str(user["id"])
+    name = str(user.get("global_name") or user.get("username") or "PLAYER")[:32]
+    try:
+        with connect() as connection:
+            with connection.cursor() as cursor:
+                cursor.execute("CREATE TABLE IF NOT EXISTS web_blackjack_rooms (table_id TEXT PRIMARY KEY,state TEXT NOT NULL,updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)")
+                cursor.execute("INSERT INTO web_blackjack_rooms(table_id,state) VALUES(?,?) ON CONFLICT(table_id) DO NOTHING",
+                               (table_id, json.dumps({"table_id":table_id,"phase":"waiting","seats":[],"queue":[]})))
+                state = web_bj_room_read(cursor, table_id)
+                bj_room_evict_idle_players(state)
+                seats = state.setdefault("seats", [])
+                queue = state.setdefault("queue", [])
+
+                # A finished round becomes the next lobby only when someone requests PLAY.
+                if state.get("phase") == "finished":
+                    # Give players who queued during the completed round first access
+                    # to the next round, then retain previous seated players in free seats.
+                    queued_ids = set()
+                    next_seats = []
+                    for queued in queue:
+                        qid = str(queued.get("user_id"))
+                        if qid and qid not in queued_ids and len(next_seats) < BJ_ROOM_MAX_PLAYERS:
+                            queued_ids.add(qid)
+                            next_seats.append({"user_id":qid,"name":queued.get("name","PLAYER"),
+                                               "status":"seated","bet":0,"hands":[],"hand_bets":[],
+                                               "hand_done":[],"active_hand":0,"result":None,"payout":0})
+                    for old_player in seats:
+                        oid = str(old_player.get("user_id"))
+                        if oid and oid not in queued_ids and len(next_seats) < BJ_ROOM_MAX_PLAYERS:
+                            next_seats.append(old_player)
+                    state["seats"] = seats = next_seats
+                    state["queue"] = queue = [q for q in queue if str(q.get("user_id")) not in queued_ids]
+                    state["phase"] = "waiting"
+                    state["results"] = []
+                    state["dealer"] = []
+                    state["deck"] = []
+                    state["deadline"] = None
+                    state["settled"] = False
+                    state["turn_index"] = 0
+                    state["message"] = "次のラウンドの参加受付中"
+                    for old_player in seats:
+                        old_player.update({"status":"seated","bet":0,"hands":[],"hand_bets":[],
+                                           "hand_done":[],"active_hand":0,"result":None,"payout":0})
+
+                # Promote queued PLAY requests into any vacant seats before admitting new users.
+                while queue and len(seats) < BJ_ROOM_MAX_PLAYERS:
+                    queued = queue.pop(0)
+                    if not any(x.get("user_id") == queued.get("user_id") for x in seats):
+                        seats.append({"user_id":str(queued["user_id"]),"name":queued.get("name","PLAYER"),
+                                      "status":"seated","bet":0,"hands":[],"hand_bets":[],
+                                      "hand_done":[],"active_hand":0,"result":None,"payout":0})
+
+                if any(x.get("user_id") == uid for x in seats):
+                    pass
+                elif any(x.get("user_id") == uid for x in queue):
+                    pass
+                elif state.get("phase") == "playing":
+                    queue.append({"user_id":uid,"name":name,"status":"next_round",
+                                  "joined_at":datetime.now(timezone.utc).timestamp()})
+                elif len(seats) < BJ_ROOM_MAX_PLAYERS:
+                    seats.append({"user_id":uid,"name":name,"status":"seated","bet":0,
+                                  "hands":[],"hand_bets":[],"hand_done":[],"active_hand":0,
+                                  "joined_at":datetime.now(timezone.utc).timestamp()})
+                    if state.get("phase") == "betting":
+                        # A new player joining during the solo 5-second grace period
+                        # reopens the normal 15-second shared BET window.
+                        state["deadline"] = (datetime.now(timezone.utc) + timedelta(seconds=BJ_BET_WINDOW_SECONDS)).timestamp()
+                        state["message"] = "新しい参加者が入りました。BET受付中"
+                else:
+                    return jsonify({"error":"table_full","message":"このテーブルは満席です。"}), 409
+
+                web_bj_room_save(cursor, table_id, state)
+        return jsonify(web_bj_room_public(state, uid))
+    except Exception:
+        app.logger.exception("Blackjack join failed")
+        return jsonify({"error":"join_failed","message":"席を確保できませんでした。"}), 503
+
+@app.route("/api/blackjack/leave", methods=["POST"])
+def web_api_blackjack_leave():
+    user, error = web_bj_room_auth(True)
+    if error: return error
+    data = request.get_json(silent=True) or {}
+    table_id = str(data.get("table_id", "standard-1"))
+    uid = str(user["id"])
+    try:
+        with connect() as connection:
+            with connection.cursor() as cursor:
+                cursor.execute("CREATE TABLE IF NOT EXISTS web_blackjack_rooms (table_id TEXT PRIMARY KEY,state TEXT NOT NULL,updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)")
+                state = web_bj_room_read(cursor, table_id)
+                if state.get("phase") == "playing":
+                    return jsonify({"error":"round_active","message":"ラウンド中は席を離れられません。"}), 409
+                state["seats"] = [s for s in state.get("seats", []) if s.get("user_id") != uid]
+                state["queue"] = [s for s in state.get("queue", []) if s.get("user_id") != uid]
+                while state.get("queue") and len(state.get("seats", [])) < 5:
+                    queued = state["queue"].pop(0)
+                    state["seats"].append({"user_id":queued["user_id"],"name":queued.get("name","PLAYER"),
+                                           "status":"seated","bet":0,"hands":[],"hand_bets":[],"hand_done":[],"active_hand":0})
+                web_bj_room_save(cursor, table_id, state)
+        return jsonify(web_bj_room_public(state, uid))
+    except Exception:
+        app.logger.exception("Blackjack leave failed")
+        return jsonify({"error":"leave_failed"}), 503
+
+
+
+
+# ==================================================
+# Shared multiplayer Blackjack room engine
+# ==================================================
+BJ_TABLE_LIMITS = {
+    "beginner-1": 100, "beginner-2": 250, "beginner-3": 500,
+    "standard-1": 1000, "standard-2": 5000, "standard-3": 10000,
+    "high-1": 50000, "high-2": 250000, "high-3": 100000000,
+    "3d-test": 100000000,
+}
+BJ_ROOM_MAX_PLAYERS = 5
+BJ_BET_WINDOW_SECONDS = 15
+BJ_SOLO_BET_WINDOW_SECONDS = 10
+BJ_TURN_SECONDS = 15
+
+def bj_room_default(table_id):
+    return {"table_id": table_id, "phase": "waiting", "seats": [], "queue": [],
+            "round_id": 0, "deck": [], "dealer": [], "turn_index": 0,
+            "deadline": None, "message": "PLAYで席を確保してね", "results": []}
+
+def bj_room_score(cursor, uid, currency="$"):
+    if currency == "OWO":
+        cursor.execute("INSERT INTO web_owo_balances (user_id, balance) VALUES (?, 0) ON CONFLICT (user_id) DO NOTHING", (str(uid),))
+        cursor.execute("SELECT balance FROM web_owo_balances WHERE user_id=?", (str(uid),))
+    else:
+        cursor.execute("SELECT json_extract(payload, '$.' || json_quote(?)) FROM bot_json_data WHERE data_key=?",
+                       (str(uid), str(SCORES_FILE)))
+    row = cursor.fetchone()
+    return int(row[0]) if row and row[0] is not None else 0
+
+def bj_room_set_score(cursor, uid, value, currency="$"):
+    if currency == "OWO":
+        cursor.execute("UPDATE web_owo_balances SET balance=?, updated_at=CURRENT_TIMESTAMP WHERE user_id=?",
+                       (int(value), str(uid)))
+    else:
+        cursor.execute("UPDATE bot_json_data SET payload=json_set(payload,'$.' || json_quote(?),?),updated_at=CURRENT_TIMESTAMP WHERE data_key=?",
+                       (str(uid), int(value), str(SCORES_FILE)))
+
+def bj_room_public(state, uid):
+    seats = state.get("seats", [])
+    me = next((p for p in seats if p.get("user_id") == uid), None)
+    now = datetime.now(timezone.utc).timestamp()
+    public_players = []
+    for i, p in enumerate(seats):
+        is_me = p.get("user_id") == uid
+        hands = p.get("hands", [])
+        public_players.append({
+            "seat": i + 1, "user_id": p.get("user_id") if is_me else None,
+            "name": p.get("name", "PLAYER"), "status": p.get("status", "seated"),
+            "bet": int(p.get("bet") or 0), "has_bet": bool(p.get("bet")), "currency": p.get("currency", "$"),
+            "is_turn": state.get("phase") == "playing" and p.get("status") == "playing" and not p.get("pending_action"),
+            "hand_count": len(hands[0]) if hands else 0, "hands": hands,
+            "hand_values": [web_bj_value(h) for h in hands],
+            "active_hand": p.get("active_hand", 0) if is_me else None,
+            "hand_done": p.get("hand_done", []) if is_me else [],
+            "result": p.get("result") if is_me else None,
+            "payout": p.get("payout") if is_me else None,
+            "balance": p.get("balance") if is_me else None,
+        })
+    return {
+        "ok": True, "table_id": state.get("table_id"), "round_id": int(state.get("round_id", 0)),
+        "action_round": int(state.get("action_round", 0)), "phase": state.get("phase", "waiting"),
+        "seat_count": len(seats), "seat_limit": BJ_ROOM_MAX_PLAYERS,
+        "my_seat": next((i + 1 for i,p in enumerate(seats) if p.get("user_id")==uid), None),
+        "my_queue": any(q.get("user_id")==uid for q in state.get("queue", [])),
+        "queue_count": len(state.get("queue", [])),
+        "queue": [{"name": q.get("name","PLAYER")} for q in state.get("queue", [])],
+        "players": public_players,
+        "seats": [{"seat":i+1,"name":p.get("name","PLAYER"),"user_id":p.get("user_id") if p.get("user_id")==uid else None,"status":p.get("status","seated")} for i,p in enumerate(seats)],
+        "dealer": ([state["dealer"][0], {"hidden": True}] if state.get("phase") == "playing" and len(state.get("dealer", [])) > 1 else state.get("dealer", [])),
+        "dealer_hidden": state.get("phase") == "playing",
+        "dealer_total": None if state.get("phase") == "playing" else (web_bj_value(state.get("dealer", [])) if state.get("dealer") else None),
+        "current_turn": "全プレイヤー同時選択" if state.get("phase") == "playing" else None,
+        "deadline": state.get("deadline"),
+        "seconds_left": max(0, int(float(state.get("deadline") or now)-now)) if state.get("phase") == "playing" and state.get("deadline") else (max(0, int((state.get("deadline") or now)-now)) if state.get("deadline") else None),
+        "bet_window_seconds": (BJ_SOLO_BET_WINDOW_SECONDS if len(seats) == 1 else BJ_BET_WINDOW_SECONDS) if state.get("phase") == "betting" else None,
+        "message": state.get("message",""), "my_player": me,
+        "my_turn": bool(me and state.get("phase")=="playing" and me.get("status")=="playing" and not me.get("pending_action")),
+        "my_acted": bool(me and me.get("pending_action")),
+        "results": state.get("results", []),
+    }
+def bj_room_ensure(cursor, table_id):
+    cursor.execute("CREATE TABLE IF NOT EXISTS web_blackjack_rooms (table_id TEXT PRIMARY KEY,state TEXT NOT NULL,updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)")
+    cursor.execute("INSERT INTO web_blackjack_rooms(table_id,state) VALUES(?,?) ON CONFLICT(table_id) DO NOTHING",
+                   (table_id, json.dumps(bj_room_default(table_id))))
+    return web_bj_room_read(cursor, table_id)
+
+BJ_IDLE_DEAL_SECONDS = 180
+
+def bj_room_evict_idle_players(state):
+    """Remove players who have occupied a seat for 3 minutes without submitting a BET/DEAL."""
+    now = datetime.now(timezone.utc).timestamp()
+    seats = state.setdefault("seats", [])
+    queue = state.setdefault("queue", [])
+
+    kept_seats = []
+    removed = []
+    for player in seats:
+        if player.get("status", "seated") == "seated" and int(player.get("bet") or 0) < 5 and not player.get("hands"):
+            joined_at = player.get("joined_at")
+            if not joined_at:
+                player["joined_at"] = now
+                kept_seats.append(player)
+                continue
+            last_activity = float(player.get("last_activity_at") or joined_at)
+            if now - last_activity >= BJ_IDLE_DEAL_SECONDS:
+                removed.append(player.get("name", "PLAYER"))
+                continue
+        kept_seats.append(player)
+    state["seats"] = seats = kept_seats
+
+    kept_queue = []
+    for player in queue:
+        queued_at = player.get("joined_at") or player.get("queued_at")
+        if not queued_at:
+            player["joined_at"] = now
+            kept_queue.append(player)
+            continue
+        if now - float(queued_at) >= BJ_IDLE_DEAL_SECONDS:
+            continue
+        kept_queue.append(player)
+    state["queue"] = kept_queue
+
+    while state["queue"] and len(seats) < BJ_ROOM_MAX_PLAYERS and state.get("phase") != "playing":
+        queued = state["queue"].pop(0)
+        seats.append({"user_id":str(queued["user_id"]),"name":queued.get("name","PLAYER"),
+                      "status":"seated","bet":0,"hands":[],"hand_bets":[],"hand_done":[],
+                      "active_hand":0,"joined_at":queued.get("joined_at") or queued.get("queued_at") or now})
+
+    if removed:
+        state["message"] = "DEAL未操作のプレイヤーを3分経過で退出させました"
+    return bool(removed)
+
+def bj_room_finish_turn(state):
+    """Finish one shared action window, then either open the next one or reveal the dealer."""
+    now = datetime.now(timezone.utc).timestamp()
+    seats = state["seats"]
+    for p in seats:
+        if p.get("status") != "playing":
+            continue
+        while p.get("active_hand", 0) < len(p.get("hands", [])) and p["hand_done"][p["active_hand"]]:
+            p["active_hand"] += 1
+        if p["active_hand"] >= len(p["hands"]):
+            p["status"] = "done"
+            p.pop("pending_action", None)
+            p.pop("_balance_for_action", None)
+    if any(p.get("status") == "playing" for p in seats):
+        state["action_round"] = int(state.get("action_round", 0)) + 1
+        state["deadline"] = now + BJ_TURN_SECONDS
+        for p in seats:
+            if p.get("status") == "playing":
+                p.pop("pending_action", None)
+                p.pop("_balance_for_action", None)
+        state["message"] = "全プレイヤー同時に操作受付中"
+        return
+    # Reveal and play the dealer only after every player's hand is complete.
+    while web_bj_value(state["dealer"]) < 17:
+        state["dealer"].append(web_bj_draw(state["deck"]))
+    dealer_total = web_bj_value(state["dealer"])
+    results = []
+    for p in seats:
+        payout = 0
+        outcomes = []
+        for hand, bet in zip(p["hands"], p["hand_bets"]):
+            total = web_bj_value(hand)
+            natural = len(hand) == 2 and total == 21
+            dealer_natural = len(state["dealer"]) == 2 and dealer_total == 21
+            if natural and not dealer_natural: outcome, amount = "blackjack", bet * 5 // 2
+            elif natural and dealer_natural: outcome, amount = "push", bet
+            elif total > 21 or (dealer_total <= 21 and total < dealer_total): outcome, amount = "lose", 0
+            elif total == dealer_total: outcome, amount = "push", bet
+            else: outcome, amount = "win", bet * 2
+            payout += amount
+            outcomes.append({"outcome": outcome, "bet": bet, "payout": amount, "total": total})
+        payout += int(p.get("side_bet_payout", 0))
+        p["payout"], p["result"], p["status"] = payout, {"hands": outcomes, "side_bets": p.get("side_bet_results", {})}, "finished"
+        p.pop("pending_action", None)
+        p.pop("_balance_for_action", None)
+        results.append({"name": p["name"], "outcomes": outcomes, "payout": payout})
+    state["phase"], state["deadline"], state["results"] = "finished", None, results
+    queue = state.setdefault("queue", [])
+    while queue and len(state["seats"]) < BJ_ROOM_MAX_PLAYERS:
+        queued = queue.pop(0)
+        state["seats"].append({"user_id":queued["user_id"],"name":queued.get("name","PLAYER"),"status":"seated","bet":0,"hands":[],"hand_bets":[],"hand_done":[],"active_hand":0})
+    state["message"] = "ラウンド終了"
+def bj_room_apply_action(state, p, action, automatic=False):
+    hi = p["active_hand"]
+    hand = p["hands"][hi]
+    bet = p["hand_bets"][hi]
+    if action == "HIT":
+        hand.append(web_bj_draw(state["deck"]))
+        if web_bj_value(hand) >= 21: p["hand_done"][hi] = True
+    elif action == "STAND":
+        p["hand_done"][hi] = True
+    elif action == "DOUBLE":
+        if len(hand) != 2: raise ValueError("DOUBLEは最初の2枚だけ使えるよ。")
+        if not automatic:
+            bal = bj_room_score_for_player(p)
+            if bal < bet: raise ValueError("DOUBLE分のスコアが足りないよ。")
+            p["balance"] = bal - bet
+        p["hand_bets"][hi] += bet
+        hand.append(web_bj_draw(state["deck"]))
+        p["hand_done"][hi] = True
+    elif action == "SPLIT":
+        if len(hand) != 2 or hand[0]["rank"] != hand[1]["rank"] or len(p["hands"]) != 1:
+            raise ValueError("同じ数字の2枚のときだけSPLITできるよ。")
+        if not automatic:
+            bal = bj_room_score_for_player(p)
+            if bal < bet: raise ValueError("SPLIT分のスコアが足りないよ。")
+            p["balance"] = bal - bet
+        first, second = hand
+        p["hands"] = [[first, web_bj_draw(state["deck"])], [second, web_bj_draw(state["deck"])]]
+        p["hand_bets"] = [bet, bet]
+        p["hand_done"] = [False, False]
+        p["active_hand"] = 0
+    else:
+        raise ValueError("操作が無効です。")
+
+def bj_room_score_for_player(p):
+    return int(p.get("_balance_for_action", 0))
+
+def bj_room_auto_action(state, p):
+    if p.get("status") != "playing":
+        return
+    hi = int(p.get("active_hand", 0))
+    if hi < len(p.get("hand_done", [])):
+        p["hand_done"][hi] = True
+    p.pop("pending_action", None)
+
+def bj_room_process_action_round(cursor, state, timed_out=False):
+    """Apply each player's submitted choice as one shared round; missing choices become STAND."""
+    for p in state.get("seats", []):
+        if p.get("status") != "playing":
+            continue
+        action = p.pop("pending_action", None)
+        if action is None:
+            if timed_out:
+                hi = int(p.get("active_hand", 0))
+                if hi < len(p.get("hand_done", [])):
+                    p["hand_done"][hi] = True
+        else:
+            # DOUBLE/SPLIT extra score was already debited when the choice was submitted.
+            bj_room_apply_action(state, p, action, automatic=True)
+        p.pop("_balance_for_action", None)
+    bj_room_finish_turn(state)
+
+def bj_room_side_bet_result(player_hand, dealer_upcard, side_bets):
+    """Settle Perfect Pairs and 21+3 side bets; multipliers include returned stake."""
+    pp_bet = int((side_bets or {}).get("pp", 0))
+    three_bet = int((side_bets or {}).get("three", 0))
+    payout = 0
+    results = {}
+    if pp_bet:
+        a, b = player_hand[0], player_hand[1]
+        if a["rank"] == b["rank"]:
+            if a["suit"] == b["suit"]:
+                label, mult = "Perfect Pair", 30
+            elif (a["suit"] in ("♥", "♦")) == (b["suit"] in ("♥", "♦")):
+                label, mult = "Colored Pair", 10
+            else:
+                label, mult = "Mixed Pair", 5
+            amount = pp_bet * mult
+        else:
+            label, mult, amount = "No Pair", 0, 0
+        payout += amount
+        results["pp"] = {"result": label, "multiplier": mult, "payout": amount}
+    if three_bet:
+        cards = [player_hand[0], player_hand[1], dealer_upcard]
+        ranks = [c["rank"] for c in cards]
+        suits = [c["suit"] for c in cards]
+        rank_values = sorted(set(14 if r == "A" else {"J":11,"Q":12,"K":13}.get(r, int(r) if r.isdigit() else 0) for r in ranks))
+        is_flush = len(set(suits)) == 1
+        is_trips = len(set(ranks)) == 1
+        is_straight = False
+        if len(set(ranks)) == 3:
+            vals = sorted(14 if r == "A" else {"J":11,"Q":12,"K":13}.get(r, int(r) if r.isdigit() else 0) for r in ranks)
+            is_straight = vals == [2,3,14] or vals[2]-vals[0] == 2
+        if is_trips and is_flush:
+            label, mult = "Suited Trips", 100
+        elif is_straight and is_flush:
+            label, mult = "Straight Flush", 40
+        elif is_trips:
+            label, mult = "Three of a Kind", 30
+        elif is_straight:
+            label, mult = "Straight", 10
+        elif is_flush:
+            label, mult = "Flush", 5
+        else:
+            label, mult = "No Win", 0
+        amount = three_bet * mult
+        payout += amount
+        results["three"] = {"result": label, "multiplier": mult, "payout": amount}
+    return payout, results
+
+def bj_room_advance_expired(cursor, state):
+    now = datetime.now(timezone.utc).timestamp()
+    if state.get("phase") == "betting":
+        if not state.get("deadline") or now < float(state["deadline"]):
+            return
+        participants = [p for p in state["seats"] if int(p.get("bet") or 0) >= 5]
+        removed_idle = []
+        for player in state["seats"]:
+            if int(player.get("bet") or 0) < 5 and not player.get("hands"):
+                missed = int(player.get("missed_bet_rounds") or 0) + 1
+                player["missed_bet_rounds"] = missed
+                if missed >= 2:
+                    removed_idle.append(player.get("name", "PLAYER"))
+        state["seats"] = [
+            p for p in state["seats"]
+            if int(p.get("bet") or 0) >= 5 or int(p.get("missed_bet_rounds") or 0) < 2
+        ]
+        if not participants:
+            state["phase"], state["deadline"] = "waiting", None
+            state["message"] = (
+                "BET未操作が続いたプレイヤーを参加キャンセル・退席させました。ロビーに戻ります。"
+                if removed_idle else "BETがなかったためラウンドをキャンセルしました。BETをしない状態が2回続くと自動退席します。"
+            )
+            return
+        # Keep first-time non-bettors seated for one more round; the second
+        # consecutive missed BET removes them from the shared table.
+        for p in participants:
+            currency = p.get("currency", "$")
+            score = bj_room_score(cursor, p["user_id"], currency)
+            bet = int(p["bet"])
+            side_bets = p.get("side_bets", {})
+            total_bet = bet + int(side_bets.get("pp", 0)) + int(side_bets.get("three", 0))
+            if score < total_bet:
+                p["bet"], p["status"] = 0, "insufficient_score"
+                continue
+            bj_room_set_score(cursor, p["user_id"], score - total_bet, currency)
+            p["balance"] = score - total_bet
+        participants = [p for p in participants if int(p.get("bet") or 0) >= 5]
+        state["seats"] = participants
+        if not participants:
+            state["phase"], state["deadline"], state["message"] = "waiting", None, "スコア不足のためラウンドを開始できませんでした"
+            return
+        state["deck"] = web_bj_new_deck()
+        state["dealer"] = [web_bj_draw(state["deck"]), web_bj_draw(state["deck"])]
+        now = datetime.now(timezone.utc).timestamp()
+        for p in participants:
+            p["hands"] = [[web_bj_draw(state["deck"]), web_bj_draw(state["deck"])]]
+            p["hand_bets"] = [int(p["bet"])]
+            side_payout, side_results = bj_room_side_bet_result(p["hands"][0], state["dealer"][0], p.get("side_bets", {}))
+            p["side_bet_payout"], p["side_bet_results"] = side_payout, side_results
+            p["hand_done"] = [web_bj_value(p["hands"][0]) >= 21]
+            p["active_hand"] = 0
+            p["status"] = "playing" if not p["hand_done"][0] else "done"
+            p.pop("pending_action", None)
+            if p["hand_done"][0]:
+                p["active_hand"] = 1
+        state["phase"], state["turn_index"], state["message"] = "playing", 0, "全プレイヤー同時に操作受付中"
+        state["action_round"] = 0
+        state["deadline"] = None
+        bj_room_finish_turn(state)
+        return
+    if state.get("phase") == "playing":
+        deadline = state.get("deadline")
+        if deadline and now >= float(deadline):
+            bj_room_process_action_round(cursor, state, timed_out=True)
+def bj_room_settle_scores(cursor, state):
+    for p in state.get("seats", []):
+        uid = str(p["user_id"])
+        currency = p.get("currency", "$")
+        score = bj_room_score(cursor, uid, currency)
+        payout = int(p.get("payout", 0))
+        total_bet = sum(int(x) for x in p.get("hand_bets", []) or [p.get("bet", 0)]) + sum(int(x) for x in (p.get("side_bets") or {}).values())
+        payout, vip_cashback, is_vip = web_vip_adjust_settlement(uid, total_bet, payout)
+        after = score + payout + vip_cashback
+        p["payout"], p["vip_cashback"], p["is_vip"] = payout, vip_cashback, is_vip
+        bj_room_set_score(cursor, uid, after, currency)
+        p["balance"] = after
+
+        # Round-end win log: record only positive net results, once per settled round.
+        net_win = payout + vip_cashback - total_bet
+        if net_win > 0:
+            schedule_web_coin_log(
+                {
+                    "id": uid,
+                    "username": p.get("name") or uid,
+                    "currency": currency,
+                },
+                "BLACKJACK",
+                "WIN",
+                net_win,
+                score,
+                after,
+                details=f"BET: {total_bet:,} / PAYOUT: {payout:,}",
+                payout=payout,
+            )
+
+@app.route("/api/blackjack/room/bet", methods=["POST"])
+def web_api_blackjack_room_bet():
+    user, error = web_bj_room_auth(True)
+    if error: return error
+    data = request.get_json(silent=True) or {}
+    table_id = str(data.get("table_id","standard-1"))
+    bet = data.get("bet")
+    side_bets = data.get("side_bets") or {}
+    pp_bet = side_bets.get("pp", 0) if isinstance(side_bets, dict) else 0
+    three_bet = side_bets.get("three", 0) if isinstance(side_bets, dict) else 0
+    currency = str(data.get("currency", "$")).strip().upper()
+    # Normalize legacy UI labels to the canonical shared-score currency key.
+    if currency in ("MTC", "MTC SCORE", "SCORE"):
+        currency = "$"
+    if currency not in ("$", "OWO"):
+        return jsonify({"error":"invalid_currency","message":"通貨を選択し直してね。"}),400
+    if table_id not in BJ_TABLE_LIMITS: return jsonify({"error":"invalid_table"}),400
+    if isinstance(bet,bool) or not isinstance(bet,int) or bet < 5 or bet > BJ_TABLE_LIMITS[table_id]:
+        return jsonify({"error":"invalid_bet","message":f'BETは5〜{BJ_TABLE_LIMITS[table_id]:,}スコアだよ。'}),400
+    if any(isinstance(v,bool) or not isinstance(v,int) or v < 0 or v > BJ_TABLE_LIMITS[table_id] for v in (pp_bet, three_bet)):
+        return jsonify({"error":"invalid_side_bet","message":"PP / 21+3 のBET額が不正です。"}),400
+    uid = str(user["id"])
+    if table_id.startswith("high-"):
+        try:
+            if not web_member_has_blackjack_vip(uid): return jsonify({"error":"vip_required","message":"HIGH TABLEはVIP限定です。"}),403
+        except Exception:
+            app.logger.exception("BJ VIP validation failed")
+            return jsonify({"error":"vip_check_unavailable"}),503
+    try:
+        with connect() as connection:
+            with connection.cursor() as cursor:
+                state = bj_room_ensure(cursor,table_id)
+                bj_room_advance_expired(cursor,state)
+                if state.get("phase") not in ("waiting","betting"):
+                    return jsonify({"error":"round_active","message":"現在のラウンド終了後に参加できます。"}),409
+                p = next((x for x in state["seats"] if x["user_id"]==uid),None)
+                if not p:
+                    if len(state["seats"]) >= BJ_ROOM_MAX_PLAYERS:
+                        return jsonify({"error":"table_full","message":"このテーブルは満席です。"}),409
+                    p = {"user_id":uid,"name":str(user.get("global_name") or user.get("username") or "PLAYER")[:32],
+                         "status":"seated","bet":0,"hands":[],"hand_bets":[],"hand_done":[],
+                         "active_hand":0,"joined_at":datetime.now(timezone.utc).timestamp()}
+                    state["seats"].append(p)
+                if state["phase"] == "waiting":
+                    state["phase"]="betting"
+                    state["message"]="BET受付中"
+                    wait_seconds = BJ_SOLO_BET_WINDOW_SECONDS if len(state["seats"]) == 1 else BJ_BET_WINDOW_SECONDS
+                    state["deadline"]=(datetime.now(timezone.utc)+timedelta(seconds=wait_seconds)).timestamp()
+                # Lock each player's bet after their first BET/DEAL submission.
+                if int(p.get("bet") or 0) >= 5:
+                    return jsonify({"error":"bet_locked","message":"BET送信済みのため、このラウンド中はBETを変更できません。"}),409
+                total_initial_bet = bet + pp_bet + three_bet
+                bal = bj_room_score(cursor,uid,currency)
+                if bal < total_initial_bet: return jsonify({"error":"insufficient_score","message":("OWOスコア" if currency=="OWO" else "スコア")+"が足りないよ。"}),400
+                p["bet"]=bet
+                p["missed_bet_rounds"]=0
+                p["last_activity_at"]=datetime.now(timezone.utc).timestamp()
+                p["side_bets"]={"pp":pp_bet,"three":three_bet}
+                p["side_bet_payout"]=0
+                p["side_bet_results"]={}
+                p["currency"]=currency
+                p["name"]=str(user.get("global_name") or user.get("username") or p.get("name") or "PLAYER")[:32]
+                p["balance"]=bal
+                # A solo player pressing DEAL NOW starts immediately; otherwise the solo lobby
+                # keeps a 10-second countdown for another participant to join.
+                if len(state.get("seats", [])) == 1:
+                    state["deadline"] = datetime.now(timezone.utc).timestamp()
+                    bj_room_advance_expired(cursor, state)
+                    if state.get("phase") == "finished" and not state.get("settled"):
+                        bj_room_settle_scores(cursor, state)
+                        state["settled"] = True
+                web_bj_room_save(cursor,table_id,state)
+        return jsonify(bj_room_public(state,uid))
+    except Exception:
+        app.logger.exception("BJ room bet failed")
+        return jsonify({"error":"room_bet_failed"}),503
+
+@app.route("/api/blackjack/room/action", methods=["POST"])
+def web_api_blackjack_room_action():
+    user, error = web_bj_room_auth(True)
+    if error: return error
+    data=request.get_json(silent=True) or {}
+    table_id=str(data.get("table_id","standard-1"))
+    action=str(data.get("action","")).upper()
+    if table_id not in BJ_TABLE_LIMITS or action not in ("HIT","STAND","DOUBLE","SPLIT"):
+        return jsonify({"error":"invalid_action"}),400
+    uid=str(user["id"])
+    try:
+        with connect() as connection:
+            with connection.cursor() as cursor:
+                state=bj_room_ensure(cursor,table_id)
+                bj_room_evict_idle_players(state)
+                now=datetime.now(timezone.utc).timestamp()
+                if state.get("phase")=="playing" and state.get("deadline") and now >= float(state["deadline"]):
+                    bj_room_advance_expired(cursor,state)
+                    if state.get("phase")=="finished" and not state.get("settled"):
+                        bj_room_settle_scores(cursor,state)
+                        state["settled"]=True
+                    web_bj_room_save(cursor,table_id,state)
+                    return jsonify({"error":"turn_expired","message":"15秒の全員共通の選択時間が終了しました。"}),409
+                if state.get("phase")!="playing":
+                    return jsonify({"error":"no_turn","message":"現在操作できるラウンドではありません。"}),409
+                p=next((x for x in state["seats"] if x.get("user_id")==uid),None)
+                if not p or p.get("status")!="playing":
+                    return jsonify({"error":"hand_complete","message":"あなたの手札は終了しています。"}),409
+                if p.get("pending_action"):
+                    return jsonify({"error":"already_submitted","message":"この選択ラウンドでは送信済みです。"}),409
+                active_hand = p["hands"][p["active_hand"]]
+                if action == "DOUBLE" and len(active_hand) != 2:
+                    return jsonify({"error":"action_unavailable","message":"DOUBLEは最初の2枚だけ使えるよ。"}),400
+                if action == "SPLIT" and (len(active_hand) != 2 or active_hand[0]["rank"] != active_hand[1]["rank"] or len(p["hands"]) != 1):
+                    return jsonify({"error":"action_unavailable","message":"同じ数字の2枚のときだけSPLITできるよ。"}),400
+                if action in ("DOUBLE","SPLIT"):
+                    currency=p.get("currency", "$")
+                    bal=bj_room_score(cursor,uid,currency)
+                    extra=int(p["hand_bets"][p["active_hand"]])
+                    if bal<extra: return jsonify({"error":"insufficient_score","message":"追加スコアが足りないよ。"}),400
+                    bj_room_set_score(cursor,uid,bal-extra,currency)
+                    p["_balance_for_action"]=bal-extra
+                    p["balance"]=bal-extra
+                p["pending_action"]=action
+                active_players=[x for x in state["seats"] if x.get("status")=="playing"]
+                if active_players and all(x.get("pending_action") for x in active_players):
+                    bj_room_process_action_round(cursor,state)
+                if state.get("phase")=="finished" and not state.get("settled"):
+                    bj_room_settle_scores(cursor,state)
+                    state["settled"]=True
+                web_bj_room_save(cursor,table_id,state)
+        return jsonify(bj_room_public(state,uid))
+    except Exception:
+        app.logger.exception("BJ room action failed")
+        return jsonify({"error":"room_action_failed"}),503
+
+@app.route("/api/blackjack/room/state")
+def web_api_blackjack_room_state():
+    user,error=web_bj_room_auth()
+    if error: return error
+    table_id=str(request.args.get("table_id","standard-1"))
+    if table_id not in BJ_TABLE_LIMITS: return jsonify({"error":"invalid_table"}),400
+    uid=str(user["id"])
+    try:
+        with connect() as connection:
+            with connection.cursor() as cursor:
+                state=bj_room_ensure(cursor,table_id)
+                bj_room_advance_expired(cursor,state)
+                if state.get("phase")=="finished" and state.get("deadline") is not None:
+                    state["deadline"]=None
+                # When a deadline auto-play completes a round, settle every player's score.
+                if state.get("phase")=="finished" and not state.get("settled"):
+                    bj_room_settle_scores(cursor,state)
+                    state["settled"]=True
+                web_bj_room_save(cursor,table_id,state)
+        return jsonify(bj_room_public(state,uid))
+    except Exception:
+        app.logger.exception("BJ room state failed")
+        return jsonify({"error":"room_state_failed"}),503
+
+@app.route("/api/blackjack/tables/status")
+def web_api_blackjack_tables_status():
+    user,error=web_bj_room_auth()
+    if error:
+        return error
+    try:
+        tables=[]
+        with connect() as connection:
+            with connection.cursor() as cursor:
+                for table_id in BJ_TABLE_LIMITS:
+                    state=bj_room_ensure(cursor,table_id)
+                    bj_room_evict_idle_players(state)
+                    bj_room_advance_expired(cursor,state)
+                    if state.get("phase")=="finished" and not state.get("settled"):
+                        bj_room_settle_scores(cursor,state)
+                        state["settled"]=True
+                    if state.get("phase")=="finished":
+                        state["deadline"]=None
+                    web_bj_room_save(cursor,table_id,state)
+                    tables.append({
+                        "table_id":table_id,
+                        "players":len(state.get("seats",[])),
+                        "limit":BJ_ROOM_MAX_PLAYERS,
+                        "queue":len(state.get("queue",[])),
+                        "phase":state.get("phase","waiting"),
+                    })
+        return jsonify({"ok":True,"tables":tables})
+    except Exception:
+        app.logger.exception("BJ table status failed")
+        return jsonify({"error":"table_status_failed"}),503
+
+@app.route("/blackjack/tables")
+def web_blackjack_tables_page():
+    return send_from_directory(str(WEB_DIR), "blackjack_tables.html")
+
+
+@app.route("/blackjack")
+def web_blackjack_page():
+    return send_from_directory(str(WEB_DIR), "blackjack.html")
+
+
+@app.route("/blackjack/3d")
+def web_blackjack_3d_page():
+    return send_from_directory(str(WEB_DIR), "blackjack_3d_table.html", max_age=0)
+
+@app.route("/blackjack-assets/<path:filename>")
+def web_blackjack_asset(filename):
+    # Serve artwork stored in the web directory for the 3D blackjack scene.
+    return send_from_directory(str(WEB_DIR), filename, conditional=True, max_age=3600)
+
+
+@app.route("/poker")
+@app.route("/poker.html")
+def web_poker_page():
+    return send_from_directory(str(WEB_DIR), "poker.html")
+
+
+@app.route("/videoslot")
+def web_videoslot_page():
+    return send_from_directory(str(WEB_DIR), "videoslot.html")
+
+
+@app.route("/cheeseslot")
+@app.route("/cheeseslot.html")
+def web_cheeseslot_page():
+    response = send_from_directory(str(WEB_DIR), "cheeseslot.html", max_age=0, conditional=False)
+    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+    response.headers["Pragma"] = "no-cache"
+    response.headers["Expires"] = "0"
+    return response
+
+
+@app.route("/api/videoslot/assets/<asset_key>")
+def web_videoslot_asset_from_neon(asset_key):
+    # 公開URLは.png、Tursoの既存保存キーは.webpのまま参照する。
+    storage_key = VIDEOSLOT_ASSET_ALIASES.get(asset_key, asset_key)
+    if (asset_key not in VIDEOSLOT_ASSET_KEYS and asset_key not in VIDEOSLOT_ASSET_ALIASES) or not TURSO_DATABASE_URL:
+        return jsonify({"error": "asset_not_found"}), 404
+    try:
+        with connect() as connection:
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    "SELECT content_type, asset_data FROM web_videoslot_assets WHERE asset_key=?",
+                    (storage_key,)
+                )
+                row = cursor.fetchone()
+        if not row:
+            return jsonify({"error": "asset_not_found", "asset": storage_key}), 404
+        asset_data = bytes(row[1])
+        content_type = row[0]
+        # 実データの形式を最終判定し、拡張子や古いDBのMIME値に依存しない。
+        if asset_key != "scene_background.mp4":
+            if asset_data.startswith(b"\x89PNG\r\n\x1a\n"):
+                content_type = "image/png"
+            elif asset_data.startswith(b"RIFF") and asset_data[8:12] == b"WEBP":
+                content_type = "image/webp"
+            elif asset_data.startswith(b"\xff\xd8\xff"):
+                content_type = "image/jpeg"
+            elif asset_data.startswith((b"GIF87a", b"GIF89a")):
+                content_type = "image/gif"
+        if asset_key == "scene_background.mp4":
+            return send_file(BytesIO(asset_data), mimetype=content_type, conditional=True, max_age=3600, download_name=asset_key)
+        response = Response(asset_data, mimetype=content_type)
+        response.headers["Cache-Control"] = "public, max-age=3600"
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        return response
+    except Exception as error:
+        print(f"[VIDEOSLOT ASSET READ ERROR] {asset_key}: {error}")
+        return jsonify({"error": "asset_unavailable"}), 503
+
+
+@app.route("/669BCB45-CA31-4F1A-8670-5C7791F59B33.png")
+@app.route("/slot_symbols.webp")
+@app.route("/rare_chigyu.webp")
+@app.route("/chigyu.webp")
+@app.route("/IMG_1808.jpeg")
+@app.route("/IMG_1809.jpeg")
+@app.route("/IMG_1810.jpeg")
+@app.route("/IMG_1811.jpeg")
+@app.route("/IMG_1812.jpeg")
+@app.route("/cheese_god.png")
+@app.route("/IMG_1813.jpeg")
+@app.route("/IMG_1814.png")
+@app.route("/IMG_1815.webp")
+@app.route("/image.jpeg")
+@app.route("/symbol_7_red_topping.png")
+@app.route("/symbol_8_eggs.png")
+@app.route("/symbol_2_cheese.png")
+@app.route("/symbol_1_cow.png")
+@app.route("/symbol_4_glasses_woman.png")
+@app.route("/symbol_5_glasses_man.png")
+@app.route("/symbol_3_cheese_bowl.png")
+@app.route("/IMG_2270.jpeg")
+@app.route("/IMG_2272.jpeg")
+@app.route("/IMG_2273.jpeg")
+@app.route("/IMG_2274.jpeg")
+@app.route("/IMG_2275.jpeg")
+@app.route("/IMG_2278.jpeg")
+@app.route("/6DC122D4-AE48-42E8-87FB-F4EDCFF936F4.png")
+@app.route("/6D02533F-BA10-4FE1-BBA5-26CC4D0ACE51.png")
+@app.route("/A2C59185-A679-40CA-BADA-8047D19D038B.jpeg")
+@app.route("/C40BAA47-9665-4588-A85C-9BB7B5D929E9.png")
+def web_videoslot_asset():
+    from flask import request
+    return send_from_directory(str(WEB_DIR), request.path.lstrip("/"))
+
+
+@app.route("/game-icon/<path:filename>")
+def web_game_icon_asset(filename):
+    # Lobby artwork stored directly in web/ rather than assets/game-icons/.
+    root_assets = {
+        "mine.png": "E3F384D6-BAAA-409C-8BEC-2B9B79F2E90A.png",
+        "highlow.png": "8B872E80-9F92-407F-9863-DE3EF3205BF4.png",
+        "poker.png": "5B00538E-AA3A-4952-A12D-352220DFC090.png",
+        "cheegyu_slot.png": "032DD452-ABE7-4126-95D4-58E34C7E8EEA.png",
+        "roulette.png": "C91F0459-AE1C-4C40-A0B7-13385CA81B87.png",
+        "plinko.png": "56F4B7A0-D49E-4AAB-97AC-0D1251BBF4B3.png",
+        "blackjack.png": "7BF25C7C-418D-4F54-AEFC-9B3F4BA58890.png",
+        "treasure_hunter.png": "D763A5A6-4E04-484E-94BE-353F4B92CEC6.png",
+        "excavation_slot.png": "C5D84440-49D3-4861-A743-9166606FF679.png",
+        "coin_flip.png": "CE9C9A5B-1703-4F07-A1C9-38B8568534BB.png",
+        "chicken_road.png": "4F0100EA-1040-4D0F-836D-BF9BA47AECB9.png",
+        "chicken_classic_road.png": "CCBD4B37-1B30-4507-B8BB-A179B801A8C4.png",
+        "crash.png": "36B129DE-89C4-40B7-A23E-49A913450940.png",
+    }
+    if filename in root_assets:
+        return send_from_directory(str(WEB_DIR), root_assets[filename])
+    return send_from_directory(str(WEB_DIR / "assets" / "game-icons"), filename)
+
+
+@app.route("/game_icons.js")
+def web_game_icons_script():
+    return send_from_directory(str(WEB_DIR), "game_icons.js", mimetype="application/javascript")
+
+
+def excavation_read_score(cursor, user_id, currency, lock=False):
+    if currency == "OWO":
+        cursor.execute(
+            "INSERT INTO web_owo_balances(user_id,balance) VALUES(?,0) ON CONFLICT(user_id) DO NOTHING",
+            (user_id,))
+        cursor.execute("SELECT balance FROM web_owo_balances WHERE user_id=?",
+                       (user_id,))
+        row = cursor.fetchone()
+        return int(row[0] or 0)
+    cursor.execute(
+        "INSERT INTO bot_json_data(data_key,payload) VALUES(?,'{}') ON CONFLICT(data_key) DO NOTHING",
+        (SCORE_DATA_KEY,))
+    cursor.execute(
+        "SELECT COALESCE(json_extract(payload, '$.' || json_quote(?)), 0) FROM bot_json_data WHERE data_key=?",
+        (user_id, SCORE_DATA_KEY))
+    return int(cursor.fetchone()[0] or 0)
+
+def excavation_write_score(cursor, user_id, currency, score):
+    if currency == "OWO":
+        cursor.execute("UPDATE web_owo_balances SET balance=? WHERE user_id=?",
+                       (int(score), user_id))
+    else:
+        cursor.execute("""
+            UPDATE bot_json_data
+            SET payload=json_set(COALESCE(payload,'{}'),
+                '$."' || ? || '"',?)            WHERE data_key=?
+        """, (user_id, int(score), SCORE_DATA_KEY))
+
+
+
+# ==================================================
+# DAILY REWARDS — 16–26 December 2026
+# These routes live in main.py because Railway starts web_only.py,
+# which imports the Flask app from this module.
+# ==================================================
+REWARD_START = datetime(2026, 12, 16, tzinfo=timezone(timedelta(hours=9))).date()
+REWARD_END = datetime(2026, 12, 26, tzinfo=timezone(timedelta(hours=9))).date()
+REWARD_DAYS = {
+    16: {"score": 10000, "label": "10,000 OWO"},
+    17: {"score": 20000, "label": "20,000 OWO"},
+    18: {"chest": "wooden", "label": "木の宝箱"},
+    19: {"score": 30000, "label": "30,000 OWO"},
+    20: {"chest": "silver", "label": "銀の宝箱"},
+    21: {"score": 50000, "label": "50,000 OWO"},
+    22: {"chest": "gold", "label": "金の宝箱"},
+    23: {"score": 100000, "label": "100,000 OWO"},
+    24: {"chest": "diamond", "label": "ダイヤ宝箱"},
+    25: {"chest": "royal", "label": "ロイヤル宝箱"},
+    26: {"score": 5000000, "chest": "legendary", "label": "5,000,000 OWO + 伝説の宝箱"},
+}
+CHEST_PAYOUTS = {
+    "wooden": (5000, 25000),
+    "silver": (20000, 75000),
+    "gold": (50000, 200000),
+    "diamond": (100000, 500000),
+    "royal": (250000, 1000000),
+    "legendary": (1000000, 5000000),
+}
+
+def rewards_ensure_tables(cursor):
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS web_daily_reward_claims (
+            user_id TEXT NOT NULL,
+            reward_date DATE NOT NULL,
+            score_amount BIGINT NOT NULL DEFAULT 0,
+            chest_type TEXT,
+            claimed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY(user_id, reward_date)
+        )
+    """)
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS web_reward_chests (
+            chest_id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id TEXT NOT NULL,
+            chest_type TEXT NOT NULL,
+            claimed_date DATE NOT NULL,
+            opened_at TEXT,
+            payout BIGINT,
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+    cursor.execute("""
+        CREATE INDEX IF NOT EXISTS idx_web_reward_chests_user_unopened
+        ON web_reward_chests(user_id, chest_type) WHERE opened_at IS NULL
+    """)
+
+def rewards_today():
+    return datetime.now(timezone(timedelta(hours=9))).date()
+
+def rewards_user_id():
+    user = session.get("user")
+    return str(user.get("id")) if isinstance(user, dict) and user.get("id") else None
+
+@app.get("/api/rewards/state")
+def api_rewards_state():
+    user_id = rewards_user_id()
+    if not user_id:
+        return jsonify({"error": "login_required", "message": "Discordでログインしてください。"}), 401
+    today = rewards_today()
+    try:
+        with connect() as connection:
+            with connection.cursor() as cursor:
+                rewards_ensure_tables(cursor)
+                score = excavation_read_score(cursor, user_id, "OWO")
+                cursor.execute("SELECT reward_date FROM web_daily_reward_claims WHERE user_id=?", (user_id,))
+                claimed = {to_isoformat(row[0]) for row in cursor.fetchall()}
+                cursor.execute("""
+                    SELECT chest_type, COUNT(*) FROM web_reward_chests
+                    WHERE user_id=? AND opened_at IS NULL GROUP BY chest_type
+                """, (user_id,))
+                chest_counts = {row[0]: int(row[1]) for row in cursor.fetchall()}
+            connection.commit()
+        days = []
+        for day, reward in REWARD_DAYS.items():
+            reward_date = datetime(2026, 12, day).date()
+            days.append({
+                "day": day, "date": reward_date.isoformat(),
+                "label": reward["label"], "chest": bool(reward.get("chest")),
+                "claimed": reward_date.isoformat() in claimed
+            })
+        chests = [{"type": kind, "count": count} for kind, count in chest_counts.items() if count]
+        return jsonify({
+            "today": today.isoformat(), "balance": score, "days": days, "chests": chests,
+            "today_available": REWARD_START <= today <= REWARD_END,
+            "today_claimed": today.isoformat() in claimed
+        })
+    except Exception:
+        app.logger.exception("Daily rewards state failed")
+        return jsonify({"error": "rewards_unavailable", "message": "ログインボーナスを取得できませんでした。"}), 503
+
+@app.post("/api/rewards/claim")
+def api_rewards_claim():
+    user_id = rewards_user_id()
+    if not user_id:
+        return jsonify({"ok": False, "error": "login_required", "message": "Discordでログインしてください。"}), 401
+    if not web_th_csrf_ok():
+        return jsonify({"ok": False, "error": "csrf_failed", "message": "ページを再読み込みしてください。"}), 403
+    today = rewards_today()
+    if not REWARD_START <= today <= REWARD_END:
+        return jsonify({"ok": False, "error": "outside_event", "message": "ログインボーナスの開催期間外です。"}), 400
+    reward = REWARD_DAYS[today.day]
+    score = int(reward.get("score", 0))
+    chest = reward.get("chest")
+    try:
+        with connect() as connection:
+            with connection.cursor() as cursor:
+                rewards_ensure_tables(cursor)
+                cursor.execute("SELECT ?", (user_id + ":daily-reward",))
+                cursor.execute(
+                    "SELECT 1 FROM web_daily_reward_claims WHERE user_id=? AND reward_date=?",
+                    (user_id, today)
+                )
+                if cursor.fetchone():
+                    connection.rollback()
+                    return jsonify({"ok": False, "error": "already_claimed", "message": "今日は受取済みです。"}), 409
+                score = excavation_read_score(cursor, user_id, "OWO", lock=True)
+                if score:
+                    score += score
+                    excavation_write_score(cursor, user_id, "OWO", score)
+                if chest:
+                    cursor.execute(
+                        "INSERT INTO web_reward_chests(user_id,chest_type,claimed_date) VALUES(?,?,?)",
+                        (user_id, chest, today)
+                    )
+                cursor.execute("""
+                    INSERT INTO web_daily_reward_claims(user_id,reward_date,score_amount,chest_type)
+                    VALUES(?,?,?,?)
+                """, (user_id, today, score, chest))
+            connection.commit()
+        message = f"{score:,} OWOを受け取りました。" if score else "宝箱を獲得しました。"
+        if chest:
+            message += f" {chest} chestも追加！"
+        return jsonify({"ok": True, "score": score, "chest": chest, "balance": score, "message": message})
+    except Exception:
+        app.logger.exception("Daily rewards claim failed")
+        return jsonify({"ok": False, "error": "claim_failed", "message": "受取処理に失敗しました。"}), 503
+
+@app.post("/api/rewards/open-chest")
+def api_rewards_open_chest():
+    user_id = rewards_user_id()
+    if not user_id:
+        return jsonify({"ok": False, "error": "login_required", "message": "Discordでログインしてください。"}), 401
+    if not web_th_csrf_ok():
+        return jsonify({"ok": False, "error": "csrf_failed", "message": "ページを再読み込みしてください。"}), 403
+    data = request.get_json(silent=True) or {}
+    chest_type = str(data.get("type") or "")
+    if chest_type not in CHEST_PAYOUTS:
+        return jsonify({"ok": False, "error": "invalid_chest", "message": "宝箱の種類が不正です。"}), 400
+    try:
+        with connect() as connection:
+            with connection.cursor() as cursor:
+                rewards_ensure_tables(cursor)
+                cursor.execute("SELECT ?", (user_id + ":daily-reward",))
+                cursor.execute("""
+                    SELECT chest_id FROM web_reward_chests
+                    WHERE user_id=? AND chest_type=? AND opened_at IS NULL
+                    ORDER BY chest_id LIMIT 1
+                """, (user_id, chest_type))
+                row = cursor.fetchone()
+                if not row:
+                    connection.rollback()
+                    return jsonify({"ok": False, "error": "no_chest", "message": "その宝箱を持っていません。"}), 404
+                low, high = CHEST_PAYOUTS[chest_type]
+                payout = low + secrets.randbelow(high - low + 1)
+                score = excavation_read_score(cursor, user_id, "OWO", lock=True) + payout
+                excavation_write_score(cursor, user_id, "OWO", score)
+                cursor.execute(
+                    "UPDATE web_reward_chests SET opened_at=CURRENT_TIMESTAMP,payout=? WHERE chest_id=?",
+                    (payout, int(row[0]))
+                )
+            connection.commit()
+        return jsonify({"ok": True, "payout": payout, "balance": score})
+    except Exception:
+        app.logger.exception("Daily reward chest opening failed")
+        return jsonify({"ok": False, "error": "open_failed", "message": "宝箱を開けられませんでした。"}), 503
+
+
+@app.post("/api/royal-jewel-blast/spin")
+def api_royal_jewel_blast_spin():
+    user = session.get("user")
+    if not user:
+        return jsonify({"ok": False, "error": "login_required"}), 401
+    token = session.get("web_csrf_token")
+    supplied_token = request.headers.get("X-CSRF-Token", "")
+    if not token or not supplied_token or not secrets.compare_digest(token, supplied_token):
+        return jsonify({"ok": False, "error": "csrf_failed"}), 403
+    data = request.get_json(silent=True) or {}
+    bet = data.get("bet", 250)
+    if isinstance(bet, bool) or not isinstance(bet, int) or bet < 50 or bet > 100000 or bet % 50 != 0:
+        return jsonify({"ok": False, "error": "invalid_bet"}), 400
+    user_id = str(user["id"])
+    try:
+        with connect() as connection:
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT ?", (user_id,))
+                score = excavation_read_score(cursor, user_id, "OWO", lock=True)
+                if score < bet:
+                    connection.rollback()
+                    return jsonify({"ok": False, "error": "insufficient_balance",
+                                    "balance": score}), 400
+                new_score = score - bet
+                excavation_write_score(cursor, user_id, "OWO", new_score)
+                verified_score = excavation_read_score(cursor, user_id, "OWO", lock=True)
+                if verified_score != new_score:
+                    connection.rollback()
+                    app.logger.error("Royal Jewel Blast debit mismatch user=%s", user_id)
+                    return jsonify({"ok": False, "error": "debit_failed"}), 503
+            connection.commit()
+        return jsonify({"ok": True, "bet": bet, "currency": "OWO",
+                        "balance": verified_score})
+    except Exception:
+        app.logger.exception("Royal Jewel Blast spin debit failed")
+        return jsonify({"ok": False, "error": "spin_debit_failed"}), 503
+
+
+@app.post("/api/royal-jewel-blast/settle")
+def api_royal_jewel_blast_settle():
+    user = session.get("user")
+    if not user:
+        return jsonify({"ok": False, "error": "login_required"}), 401
+    token = session.get("web_csrf_token")
+    supplied_token = request.headers.get("X-CSRF-Token", "")
+    if not token or not supplied_token or not secrets.compare_digest(token, supplied_token):
+        return jsonify({"ok": False, "error": "csrf_failed"}), 403
+    try:
+        data = request.get_json(silent=True) or {}
+        payout = int(data.get("payout", 0))
+        if payout < 0 or payout > 100000000:
+            return jsonify({"ok": False, "error": "invalid_payout"}), 400
+        user_id = str(user["id"])
+        with connect() as connection:
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT ?", (user_id,))
+                score = excavation_read_score(cursor, user_id, "OWO", lock=True)
+                new_score = score + payout
+                if payout:
+                    excavation_write_score(cursor, user_id, "OWO", new_score)
+                    verified = excavation_read_score(cursor, user_id, "OWO", lock=True)
+                    if verified != new_score:
+                        connection.rollback()
+                        return jsonify({"ok": False, "error": "settlement_failed"}), 503
+            connection.commit()
+        return jsonify({"ok": True, "payout": payout, "balance": new_score, "currency": "OWO"})
+    except Exception:
+        app.logger.exception("Royal Jewel Blast payout settlement failed")
+        return jsonify({"ok": False, "error": "settlement_failed"}), 503
+
+@app.post("/api/royal-jewel-blast/log-win")
+def api_royal_jewel_blast_log_win():
+    user = session.get("user")
+    if not user:
+        return jsonify({"ok": False, "error": "login_required"}), 401
+    token = session.get("web_csrf_token")
+    supplied_token = request.headers.get("X-CSRF-Token", "")
+    if not token or not supplied_token or not secrets.compare_digest(token, supplied_token):
+        return jsonify({"ok": False, "error": "csrf_failed"}), 403
+    try:
+        data = request.get_json(silent=True) or {}
+        bet = data.get("bet", 0)
+        payout = data.get("payout", 0)
+        if (isinstance(bet, bool) or not isinstance(bet, int) or
+                isinstance(payout, bool) or not isinstance(payout, int) or
+                bet <= 0 or payout <= bet or payout > 100000000):
+            return jsonify({"ok": True, "logged": False})
+        # 純増1 OWO以上の勝利を、共通WIN FEEDとDiscord勝利ログの両方へ送る。
+        # schedule_web_coin_log内でOWOの純増を判定し、通常勝利はCasino Win Log、
+        # 大当たりはCasino Win LogとBig Win Logへ送信する。
+        net_profit = payout - bet
+        schedule_web_coin_log(
+            user,
+            "ROYAL JEWEL BLAST",
+            "WIN",
+            net_profit,
+            0,
+            net_profit,
+            details=f"BET: {bet:,} OWO | PAYOUT: {payout:,} OWO",
+        )
+        return jsonify({"ok": True, "logged": True, "queued": True, "net_profit": net_profit})
+    except Exception:
+        app.logger.exception("Royal Jewel Blast win feed logging failed")
+        return jsonify({"ok": False, "error": "win_log_failed"}), 503
+
+
+def record_web_game_activity(cursor, user, game, currency, bet, win_amount, net_result):
+    # WIN FEEDはOWOかつ純増1以上の結果だけを保存する。
+    if str(currency or "").upper() != "OWO" or int(net_result or 0) <= 0:
+        return
+    cursor.execute("CREATE TABLE IF NOT EXISTS web_game_activity (activity_id INTEGER PRIMARY KEY AUTOINCREMENT,user_id TEXT NOT NULL,display_name TEXT NOT NULL,game_name TEXT NOT NULL,currency TEXT NOT NULL,bet BIGINT NOT NULL DEFAULT 0,win_amount BIGINT NOT NULL DEFAULT 0,net_result BIGINT NOT NULL DEFAULT 0,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)")
+    cursor.execute("INSERT INTO web_game_activity (user_id,display_name,game_name,currency,bet,win_amount,net_result) VALUES (?,?,?,?,?,?,?)", (str(user.get('id') or ''),str(user.get('display_name') or user.get('username') or 'Player')[:80],game,currency,max(0,int(bet)),max(0,int(win_amount)),int(net_result)))
+
+
+# ==================================================
+# CRASH GAME — routes registered on Railway's live Flask app (main.py)
+# ==================================================
+def crash_ensure_table(cursor):
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS web_crash_rounds (
+            round_id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id TEXT NOT NULL,
+            currency TEXT NOT NULL,
+            bet BIGINT NOT NULL,
+            crash_multiplier NUMERIC(10,2) NOT NULL,
+            crash_after_seconds NUMERIC(12,5) NOT NULL,
+            started_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%d %H:%M:%f', 'now')),
+            finished BOOLEAN NOT NULL DEFAULT FALSE,
+            cashed_out BOOLEAN NOT NULL DEFAULT FALSE,
+            payout BIGINT NOT NULL DEFAULT 0
+        )
+    """)
+    cursor.execute("CREATE INDEX IF NOT EXISTS web_crash_active_idx ON web_crash_rounds(user_id) WHERE finished=FALSE")
+
+def crash_currency(data):
+    currency = data.get("currency", "OWO")
+    return currency if currency in ("MTC", "OWO") else None
+
+def crash_multiplier_at(elapsed):
+    elapsed = max(0.0, float(elapsed))
+    return math.exp(min(12.0, .085 * elapsed + .0042 * (elapsed ** 1.65)))
+
+def crash_seconds_for_multiplier(multiplier):
+    lo, hi = 0.0, 180.0
+    for _ in range(48):
+        mid = (lo + hi) / 2
+        if crash_multiplier_at(mid) < multiplier:
+            lo = mid
+        else:
+            hi = mid
+    return hi
+
+@app.get("/api/crash/state")
+def api_crash_state():
+    user = session.get("user")
+    if not user:
+        return jsonify({"error": "login_required"}), 401
+    currency = crash_currency(request.args)
+    if not currency:
+        return jsonify({"error": "invalid_currency"}), 400
+    try:
+        with connect() as connection:
+            with connection.cursor() as cursor:
+                crash_ensure_table(cursor)
+                cursor.execute("SELECT ?", (str(user["id"]),))
+                score = excavation_read_score(cursor, str(user["id"]), currency)
+                cursor.execute("""
+                    SELECT round_id, bet, currency, crash_after_seconds,
+                           (julianday('now') - julianday(started_at)) * 86400.0, cashed_out, payout
+                    FROM web_crash_rounds
+                    WHERE user_id=? AND finished=FALSE
+                    ORDER BY round_id DESC LIMIT 1
+                """, (str(user["id"]),))
+                row = cursor.fetchone()
+                active = None
+                if row:
+                    rid, bet, round_currency, crash_after, elapsed, cashed, payout = row
+                    elapsed = float(elapsed or 0)
+                    crash_after = float(crash_after)
+                    if elapsed >= crash_after:
+                        cursor.execute("UPDATE web_crash_rounds SET finished=TRUE WHERE round_id=?", (rid,))
+                        if not cashed:
+                            record_web_game_activity(cursor, user, "CRASH", round_currency, bet, 0, -bet)
+                    else:
+                        active = {
+                            "round_id": int(rid), "bet": int(bet), "currency": round_currency,
+                            "elapsed": elapsed, "multiplier": round(float(crash_multiplier_at(elapsed)), 2),
+                            "cashed_out": bool(cashed), "payout": int(payout or 0)
+                        }
+            connection.commit()
+        return jsonify({"ok": True, "balance": score, "currency": currency, "active": active})
+    except Exception:
+        app.logger.exception("Crash state failed")
+        return jsonify({"error": "state_unavailable"}), 503
+
+@app.post("/api/crash/start")
+def api_crash_start():
+    user = session.get("user")
+    if not user:
+        return jsonify({"error": "login_required"}), 401
+    data = request.get_json(silent=True) or {}
+    currency = crash_currency(data)
+    if not currency:
+        return jsonify({"error": "invalid_currency"}), 400
+    try:
+        bet = int(data.get("bet"))
+    except (TypeError, ValueError):
+        return jsonify({"error": "invalid_bet"}), 400
+    if bet < 10 or bet > 1000000:
+        return jsonify({"error": "invalid_bet", "message": "BETは10〜1,000,000で指定してね。"}), 400
+    try:
+        with connect() as connection:
+            with connection.cursor() as cursor:
+                crash_ensure_table(cursor)
+                cursor.execute("SELECT ?", (str(user["id"]),))
+                cursor.execute("SELECT round_id FROM web_crash_rounds WHERE user_id=? AND finished=FALSE LIMIT 1", (str(user["id"]),))
+                if cursor.fetchone():
+                    connection.rollback()
+                    return jsonify({"error": "active_round", "message": "進行中のラウンドがあるよ。"}), 409
+                score = excavation_read_score(cursor, str(user["id"]), currency, lock=True)
+                if score < bet:
+                    connection.rollback()
+                    return jsonify({"error": "insufficient_balance", "balance": score,
+                                    "message": "選択中のスコア残高が足りないよ。"}), 400
+                excavation_write_score(cursor, str(user["id"]), currency, score - bet)
+                crash_mult = 1.00 if secrets.randbelow(1000) < 30 else min(
+                    120.0, max(1.01, .97 / max(.0001, 1 - secrets.randbelow(999900) / 1000000)))
+                crash_mult = math.floor(crash_mult * 100) / 100
+                crash_after = crash_seconds_for_multiplier(crash_mult)
+                cursor.execute("""
+                    INSERT INTO web_crash_rounds
+                    (user_id,currency,bet,crash_multiplier,crash_after_seconds)
+                    VALUES(?,?,?,?,?) RETURNING round_id
+                """, (str(user["id"]), currency, bet, crash_mult, crash_after))
+                round_id = int(cursor.fetchone()[0])
+            connection.commit()
+        return jsonify({"ok": True, "round_id": round_id, "balance": score - bet,
+                        "bet": bet, "currency": currency})
+    except Exception:
+        app.logger.exception("Crash start failed")
+        return jsonify({"error": "start_failed"}), 503
+
+@app.post("/api/crash/cashout")
+def api_crash_cashout():
+    user = session.get("user")
+    if not user:
+        return jsonify({"error": "login_required"}), 401
+    try:
+        with connect() as connection:
+            with connection.cursor() as cursor:
+                crash_ensure_table(cursor)
+                cursor.execute("SELECT ?", (str(user["id"]),))
+                cursor.execute("""
+                    SELECT round_id, bet, currency, crash_after_seconds,
+                           (julianday('now') - julianday(started_at)) * 86400.0
+                    FROM web_crash_rounds
+                    WHERE user_id=? AND finished=FALSE
+                    ORDER BY round_id DESC LIMIT 1
+                """, (str(user["id"]),))
+                row = cursor.fetchone()
+                if not row:
+                    connection.rollback()
+                    return jsonify({"error": "no_round", "message": "利確できるラウンドがないよ。"}), 409
+                rid, bet, currency, crash_after, elapsed = row
+                if float(elapsed or 0) >= float(crash_after):
+                    cursor.execute("UPDATE web_crash_rounds SET finished=TRUE WHERE round_id=?", (rid,))
+                    record_web_game_activity(cursor, user, "CRASH", currency, bet, 0, -bet)
+                    connection.commit()
+                    score = excavation_read_score(cursor, str(user["id"]), currency)
+                    return jsonify({"error": "crashed", "balance": score}), 409
+                multiplier = round(crash_multiplier_at(float(elapsed or 0)), 2)
+                payout = int(int(bet) * multiplier)
+                score = excavation_read_score(cursor, str(user["id"]), currency, lock=True)
+                excavation_write_score(cursor, str(user["id"]), currency, score + payout)
+                cursor.execute("""
+                    UPDATE web_crash_rounds SET finished=TRUE, cashed_out=TRUE, payout=?
+                    WHERE round_id=?
+                """, (payout, rid))
+                record_web_game_activity(cursor, user, "CRASH", currency, bet, payout, payout - int(bet))
+            connection.commit()
+        return jsonify({"ok": True, "balance": score + payout, "payout": payout,
+                        "multiplier": multiplier, "currency": currency})
+    except Exception:
+        app.logger.exception("Crash cashout failed")
+        return jsonify({"error": "cashout_failed"}), 503
+
+@app.get("/chicken")
+@app.get("/chicken.html")
+def chicken_page():
+    # Keep the original MR Chicken Road game UI and gameplay.
+    response = send_from_directory(str(WEB_DIR / "chicken-classic-road"), "index.html", max_age=0)
+    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+    return response
+
+
+@app.get("/mine")
+@app.get("/mine.html")
+def mine_page():
+    return send_from_directory(str(WEB_DIR), "mine.html")
+
+
+def mine_ensure_table(cursor):
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS web_mine_rounds (
+            round_id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id TEXT NOT NULL,
+            currency TEXT NOT NULL,
+            board_size INTEGER NOT NULL,
+            bomb_count INTEGER NOT NULL,
+            bet BIGINT NOT NULL,
+            bomb_positions TEXT NOT NULL,
+            revealed_positions TEXT NOT NULL DEFAULT '[]',
+            status TEXT NOT NULL DEFAULT 'active',
+            payout BIGINT NOT NULL DEFAULT 0,
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            finished_at TEXT
+        )
+    """)
+    cursor.execute("""
+        CREATE UNIQUE INDEX IF NOT EXISTS web_mine_one_active_round
+        ON web_mine_rounds(user_id, currency) WHERE status='active'
+    """)
+
+
+def mine_round_payload(row):
+    if not row:
+        return None
+    round_id, size, bombs, bet, bomb_positions, revealed, status, payout = row
+    if isinstance(bomb_positions, str):
+        bomb_positions = json.loads(bomb_positions)
+    if isinstance(revealed, str):
+        revealed = json.loads(revealed)
+    safe_count = len(revealed or [])
+    total = int(size) * int(size)
+    if safe_count:
+        probability = 1.0
+        for step in range(safe_count):
+            probability *= (total - int(bombs) - step) / (total - step)
+        multiplier = 0.97 / probability if probability > 0 else 0
+    else:
+        multiplier = 1.0
+    return {
+        "round_id": int(round_id), "size": int(size), "bomb_count": int(bombs),
+        "bet": int(bet), "revealed": [int(x) for x in (revealed or [])],
+        "status": status, "payout": int(payout or 0),
+        "multiplier": float(multiplier),
+        "estimated": int(int(bet) * multiplier) if safe_count else 0,
+        "bombs": [int(x) for x in bomb_positions] if status != "active" else []
+    }
+
+
+@app.get("/api/mine/state")
+def api_mine_state():
+    user = session.get("user")
+    if not user:
+        return jsonify({"error": "login_required"}), 401
+    currency = request.args.get("currency", "$")
+    if currency not in ("$", "OWO"):
+        return jsonify({"error": "invalid_currency"}), 400
+    try:
+        with connect() as connection:
+            with connection.cursor() as cursor:
+                mine_ensure_table(cursor)
+                score = excavation_read_score(cursor, str(user["id"]), currency)
+                cursor.execute("""
+                    SELECT round_id,board_size,bomb_count,bet,bomb_positions,revealed_positions,status,payout
+                    FROM web_mine_rounds WHERE user_id=? AND currency=? AND status='active'
+                    ORDER BY round_id DESC LIMIT 1
+                """, (str(user["id"]), currency))
+                game = mine_round_payload(cursor.fetchone())
+            connection.commit()
+        return jsonify({"balance": score, "currency": currency, "game": game})
+    except Exception:
+        app.logger.exception("Mine state failed")
+        return jsonify({"error": "state_unavailable"}), 503
+
+
+@app.post("/api/mine/start")
+def api_mine_start():
+    user = session.get("user")
+    if not user:
+        return jsonify({"error": "login_required"}), 401
+    data = request.get_json(silent=True) or {}
+    currency = data.get("currency")
+    try:
+        size, bombs, bet = int(data.get("size")), int(data.get("bombs")), int(data.get("bet"))
+    except (TypeError, ValueError):
+        return jsonify({"error": "invalid_request"}), 400
+    total = size * size
+    if currency not in ("$", "OWO") or size not in (3, 4, 5) or bombs < 1 or bombs >= total or bet < 1 or bet > 1000000:
+        return jsonify({"error": "invalid_request", "message": "盤面・爆弾数・BETを確認してね。"}), 400
+    user_id = str(user["id"])
+    bomb_positions = secrets.SystemRandom().sample(range(total), bombs)
+    try:
+        with connect() as connection:
+            with connection.cursor() as cursor:
+                mine_ensure_table(cursor)
+                score = excavation_read_score(cursor, user_id, currency, lock=True)
+                if score < bet:
+                    connection.rollback()
+                    return jsonify({"error": "insufficient_balance", "message": "残高が足りません。"}), 400
+                excavation_write_score(cursor, user_id, currency, score - bet)
+                cursor.execute("""
+                    INSERT INTO web_mine_rounds(user_id,currency,board_size,bomb_count,bet,bomb_positions)
+                    VALUES(?,?,?,?,?,?)
+                    RETURNING round_id,board_size,bomb_count,bet,bomb_positions,revealed_positions,status,payout
+                """, (user_id, currency, size, bombs, bet, json.dumps(bomb_positions)))
+                game = mine_round_payload(cursor.fetchone())
+                score -= bet
+            connection.commit()
+        return jsonify({"ok": True, "balance": score, "game": game})
+    except sqlite3.IntegrityError:
+        app.logger.info("Mine start blocked by active round")
+        return jsonify({"error": "active_round", "message": "進行中のMINEゲームがあります。続きからプレイしてね。"}), 409
+    except Exception:
+        app.logger.exception("Mine start failed")
+        return jsonify({"error": "start_failed", "message": "開始に失敗しました。残高を確認してね。"}), 503
+
+
+@app.post("/api/mine/reveal")
+def api_mine_reveal():
+    user = session.get("user")
+    if not user:
+        return jsonify({"error": "login_required"}), 401
+    data = request.get_json(silent=True) or {}
+    try:
+        round_id, index = int(data.get("round_id")), int(data.get("index"))
+    except (TypeError, ValueError):
+        return jsonify({"error": "invalid_request"}), 400
+    try:
+        with connect() as connection:
+            with connection.cursor() as cursor:
+                mine_ensure_table(cursor)
+                cursor.execute("""
+                    SELECT round_id,board_size,bomb_count,bet,bomb_positions,revealed_positions,status,payout
+                    FROM web_mine_rounds WHERE round_id=? AND user_id=?
+                """, (round_id, str(user["id"])))
+                row = cursor.fetchone()
+                if not row or row[6] != "active":
+                    connection.rollback()
+                    return jsonify({"error": "round_not_active", "message": "進行中のゲームがありません。"}), 409
+                game = mine_round_payload(row)
+                if index < 0 or index >= game["size"] ** 2:
+                    connection.rollback()
+                    return jsonify({"error": "invalid_index"}), 400
+                if index in game["revealed"]:
+                    connection.rollback()
+                    return jsonify({"error": "already_revealed", "message": "そのマスは開いています。"}), 409
+                bombs = [int(x) for x in (json.loads(row[4]) if isinstance(row[4], str) else row[4])]
+                revealed = list(game["revealed"])
+                # Resolve currency from the stored round, never from client input.
+                cursor.execute("SELECT currency FROM web_mine_rounds WHERE round_id=?", (round_id,))
+                currency = cursor.fetchone()[0]
+                score = excavation_read_score(cursor, str(user["id"]), currency, lock=True)
+                if index in bombs:
+                    cursor.execute("UPDATE web_mine_rounds SET status='lost',finished_at=CURRENT_TIMESTAMP WHERE round_id=?", (round_id,))
+                    record_web_game_activity(cursor, user, "MINE", currency, game["bet"], 0, -game["bet"])
+                    game["status"] = "lost"
+                    game["bombs"] = bombs
+                    bomb = True
+                else:
+                    revealed.append(index)
+                    status = "won" if len(revealed) == game["size"] ** 2 - game["bomb_count"] else "active"
+                    cursor.execute("""
+                        UPDATE web_mine_rounds SET revealed_positions=?,status=?,
+                            finished_at=CASE WHEN ?='won' THEN CURRENT_TIMESTAMP ELSE NULL END
+                        WHERE round_id=?
+                    """, (json.dumps(revealed), status, status, round_id))
+                    game["revealed"] = revealed
+                    game["status"] = status
+                    bomb = False
+                    if status == "won":
+                        probability = 1.0
+                        total = game["size"] ** 2
+                        for step in range(len(revealed)):
+                            probability *= (total-game["bomb_count"]-step)/(total-step)
+                        payout = int(game["bet"] * 0.97 / probability)
+                        excavation_write_score(cursor, str(user["id"]), currency, score + payout)
+                        score += payout
+                        cursor.execute("UPDATE web_mine_rounds SET payout=? WHERE round_id=?", (payout, round_id))
+                        record_web_game_activity(cursor, user, "MINE", currency, game["bet"], payout, payout-game["bet"])
+                        game["payout"] = payout
+                if not bomb and game["status"] == "active":
+                    probability = 1.0
+                    total = game["size"] ** 2
+                    for step in range(len(revealed)):
+                        probability *= (total-game["bomb_count"]-step)/(total-step)
+                    game["multiplier"] = 0.97 / probability
+                    game["estimated"] = int(game["bet"] * game["multiplier"])
+                elif game["status"] == "won":
+                    game["multiplier"] = game["payout"] / game["bet"] if game["bet"] else 0
+                    game["estimated"] = game["payout"]
+                else:
+                    game["multiplier"] = 0
+                    game["estimated"] = 0
+                    game["bombs"] = bombs
+            connection.commit()
+        if game.get("status") == "won":
+            mine_net = int(game.get("payout", 0)) - int(game.get("bet", 0))
+            schedule_web_coin_log(
+                {"id": user.get("id"), "display_name": user.get("display_name") or user.get("username") or "Player", "currency": currency},
+                "MINE", "WIN", mine_net, int(score) - int(game.get("payout", 0)), int(score),
+                f"BET: {int(game.get('bet', 0)):,} / 盤面: {game.get('size')}×{game.get('size')} / 爆弾: {game.get('bomb_count')} / 安全マス全開放",
+                int(game.get("payout", 0)),
+            )
+        return jsonify({"ok": True, "balance": score, "game": game, "bomb": bomb})
+    except Exception:
+        app.logger.exception("Mine reveal failed")
+        return jsonify({"error": "reveal_failed", "message": "マスを開けられませんでした。"}), 503
+
+
+@app.post("/api/mine/cashout")
+def api_mine_cashout():
+    user = session.get("user")
+    if not user:
+        return jsonify({"error": "login_required"}), 401
+    data = request.get_json(silent=True) or {}
+    try:
+        round_id = int(data.get("round_id"))
+    except (TypeError, ValueError):
+        return jsonify({"error": "invalid_request"}), 400
+    try:
+        with connect() as connection:
+            with connection.cursor() as cursor:
+                mine_ensure_table(cursor)
+                cursor.execute("""
+                    SELECT round_id,board_size,bomb_count,bet,bomb_positions,revealed_positions,status,payout,currency
+                    FROM web_mine_rounds WHERE round_id=? AND user_id=?
+                """, (round_id, str(user["id"])))
+                row = cursor.fetchone()
+                if not row or row[6] != "active" or not row[5]:
+                    connection.rollback()
+                    return jsonify({"error": "cannot_cashout", "message": "安全なマスを1つ以上開いてね。"}), 409
+                game = mine_round_payload(row[:8])
+                currency = row[8]
+                score = excavation_read_score(cursor, str(user["id"]), currency, lock=True)
+                total = game["size"] ** 2
+                probability = 1.0
+                for step in range(len(game["revealed"])):
+                    probability *= (total-game["bomb_count"]-step)/(total-step)
+                payout = int(game["bet"] * 0.97 / probability)
+                excavation_write_score(cursor, str(user["id"]), currency, score + payout)
+                cursor.execute("UPDATE web_mine_rounds SET status='cashed_out',payout=?,finished_at=CURRENT_TIMESTAMP WHERE round_id=?",
+                               (payout, round_id))
+                record_web_game_activity(cursor, user, "MINE", currency, game["bet"], payout, payout-game["bet"])
+                game["status"] = "cashed_out"
+                game["payout"] = payout
+                game["bombs"] = [int(x) for x in (json.loads(row[4]) if isinstance(row[4], str) else row[4])]
+            connection.commit()
+        mine_net = int(payout) - int(game.get("bet", 0))
+        schedule_web_coin_log(
+            {"id": user.get("id"), "display_name": user.get("display_name") or user.get("username") or "Player", "currency": currency},
+            "MINE", "WIN", mine_net, int(score), int(score) + int(payout),
+            f"BET: {int(game.get('bet', 0)):,} / 盤面: {game.get('size')}×{game.get('size')} / 爆弾: {game.get('bomb_count')} / 安全マス: {len(game.get('revealed', []))} / CASH OUT",
+            int(payout),
+        )
+        return jsonify({"ok": True, "balance": score+payout, "payout": payout, "game": game})
+    except Exception:
+        app.logger.exception("Mine cashout failed")
+        return jsonify({"error": "cashout_failed", "message": "CASH OUTに失敗しました。"}), 503
+
+
+@app.route("/plinko")
+def web_plinko_page():
+    if not session.get("user"):
+        return redirect("/login")
+    return send_from_directory(str(WEB_DIR), "plinko.html")
+
+
+def _simulate_plinko_2d(rows=16):
+    """Simulate a continuous Plinko path and never finish above the pockets."""
+    import math
+    import random
+
+    rows = max(8, min(24, int(rows)))
+    rng = random.SystemRandom()
+    center, top, slot_y = 540.0, 41.0, 726.0
+    spacing = min(44.0, 760.0 / (rows + 1))
+    row_gap = (slot_y - top) / (rows - 1)
+    x, y = center, 12.0
+    vx, vy = rng.uniform(-100.0, 100.0), 0.0
+    radius, peg_radius = 14.0, min(5.5, spacing * 0.125)
+    gravity, restitution = 1550.0, 0.28
+    dt = 1.0 / 480.0
+    pegs = []
+    for row in range(rows):
+        visible = row + 2
+        py = top + row * row_gap
+        for j in range(visible + 1):
+            pegs.append((center - visible * spacing / 2 + j * spacing, py))
+
+    frames = [[round(x, 2), round(y, 2)]]
+    left_bound = center - (rows + 1) * spacing / 2 - 24.0
+    right_bound = center + (rows + 1) * spacing / 2 + 24.0
+    pocket = None
+    pocket_left = pocket_right = None
+
+    # Continue the actual physics until the ball clears the final peg row.
+    # There is no elapsed-time or frame-count cutoff.
+    tick = 0
+    while y < slot_y + radius + peg_radius:
+        vy += gravity * dt
+        x += vx * dt
+        y += vy * dt
+
+        if x < left_bound + radius:
+            x, vx = left_bound + radius, abs(vx) * restitution
+        elif x > right_bound - radius:
+            x, vx = right_bound - radius, -abs(vx) * restitution
+
+        for px, py in pegs:
+            dx, dy = x - px, y - py
+            min_dist = radius + peg_radius
+            d2 = dx * dx + dy * dy
+            if d2 < min_dist * min_dist:
+                dist = math.sqrt(d2)
+                if dist < 1e-6:
+                    speed = math.hypot(vx, vy)
+                    nx, ny = (-vx / speed, -vy / speed) if speed > 1e-6 else (0.0, -1.0)
+                else:
+                    nx, ny = dx / dist, dy / dist
+                overlap = min_dist - dist
+                x += nx * overlap
+                y += ny * overlap
+                vn = vx * nx + vy * ny
+                if vn < 0:
+                    impulse = (1.0 + restitution) * vn
+                    vx -= impulse * nx
+                    vy -= impulse * ny
+                    vx *= 0.985
+
+        if tick % 2 == 0:
+            frames.append([round(x, 2), round(y, 2)])
+        # Keep peg collisions active through the lowest peg row.
+        tick += 1
+
+    left_edge = center - (rows + 1) * spacing / 2
+    pocket = max(0, min(rows, int(math.floor((x - left_edge) / spacing))))
+    pocket_left = left_edge + pocket * spacing + radius * 0.35
+    pocket_right = pocket_left + spacing - radius * 0.7
+
+    # Continue the same trajectory down inside the selected pocket until the
+    # whole ball clears the 43px pocket body. Side walls prevent crossing bins.
+    pocket_tick = 0
+    while y < slot_y + 43 + radius + 2:
+        vy += gravity * dt
+        x += vx * dt
+        y += vy * dt
+        if x < pocket_left:
+            x, vx = pocket_left, abs(vx) * 0.22
+        elif x > pocket_right:
+            x, vx = pocket_right, -abs(vx) * 0.22
+        if pocket_tick % 2 == 0:
+            frames.append([round(x, 2), round(y, 2)])
+        pocket_tick += 1
+
+    if not frames or frames[-1] != [round(x, 2), round(y, 2)]:
+        frames.append([round(x, 2), round(y, 2)])
+    return frames, pocket
+
+
+def _plinko_multipliers(rows=16, risk="medium"):
+    """Return symmetric multipliers calibrated to about 95% RTP where the base RTP exceeds 100%."""
+    curves = {
+        "low":    [3.0, 2.2, 1.8, 1.5, 1.3, 1.15, 1.05, 0.95, 0.85, 0.95, 1.05, 1.15, 1.3, 1.5, 1.8, 2.2, 3.0],
+        "medium": [16, 9, 4, 2, 1.5, 1.2, 1, 0.75, 0.5, 0.75, 1, 1.2, 1.5, 2, 4, 9, 16],
+        "high":   [100, 40, 15, 6, 3, 1.5, 0.8, 0.4, 0.2, 0.4, 0.8, 1.5, 3, 6, 15, 40, 100],
+    }
+    # Per-row/risk scaling factors; only configurations whose original RTP exceeded 100% are adjusted.
+    rtp_scales = {
+        "low": {8: 0.854233, 9: 0.860672, 10: 0.885813, 11: 0.889409, 12: 0.908013, 13: 0.912262, 14: 0.924642, 15: 0.925679, 16: 0.936805},
+        "medium": {9: 0.785657, 10: 0.861342, 11: 0.887073, 12: 0.945434},
+        "high": {9: 0.408410, 10: 0.502168, 11: 0.584970, 12: 0.676766, 13: 0.752328, 14: 0.834635, 15: 0.908002},
+    }
+    risk = str(risk).lower()
+    risk = {"med": "medium", "mid": "medium", "normal": "medium"}.get(risk, risk)
+    rows = max(8, min(24, int(rows)))
+    if rows == 8 and risk == "medium":
+        values = [3.8, 2.4, 1.4, 0.75, 0.45, 0.75, 1.4, 2.4, 3.8]
+    elif rows == 8 and risk == "high":
+        values = [5.2, 2.6, 1.1, 0.5, 0.25, 0.5, 1.1, 2.6, 5.2]
+    else:
+        base = curves.get(risk, curves["medium"])
+        count = rows + 1
+        values = []
+        for index in range(count):
+            position = index * 16 / (count - 1)
+            low = int(position)
+            high = min(16, low + 1)
+            fraction = position - low
+            values.append(base[low] * (1 - fraction) + base[high] * fraction)
+    scale = rtp_scales.get(risk, {}).get(rows, 1.0)
+    return [round(value * scale, 2) for value in values]
+
+
+@app.route("/api/owo/events", methods=["GET"])
+def web_owo_score_events():
+    """Push OWO balance changes to browsers by polling Turso."""
+    user = session.get("user")
+    if not isinstance(user, dict) or not user.get("id"):
+        return jsonify({"authenticated": False}), 401
+    if not TURSO_DATABASE_URL or not TURSO_AUTH_TOKEN:
+        return jsonify({"error": "database_unavailable"}), 503
+    user_id = str(user["id"])
+    def stream():
+        previous_balance = None
+        last_heartbeat = time.monotonic()
+        while True:
+            try:
+                with pooled_connection() as connection:
+                    with connection.cursor() as cursor:
+                        cursor.execute(
+                            "SELECT balance FROM web_owo_balances WHERE user_id=?",
+                            (user_id,),
+                        )
+                        row = cursor.fetchone()
+                balance = int(row[0] or 0) if row else 0
+                if balance != previous_balance:
+                    yield "event: balance\ndata: " + json.dumps({"balance": balance}) + "\n\n"
+                    previous_balance = balance
+                    last_heartbeat = time.monotonic()
+                elif time.monotonic() - last_heartbeat >= 15:
+                    yield ": keepalive\n\n"
+                    last_heartbeat = time.monotonic()
+                time.sleep(1)
+            except GeneratorExit:
+                raise
+            except Exception:
+                app.logger.exception("OWO balance event stream failed")
+                return
+    response = Response(stream(), mimetype="text/event-stream")
+    response.headers["Cache-Control"] = "no-cache, no-transform"
+    response.headers["X-Accel-Buffering"] = "no"
+    response.headers["Connection"] = "keep-alive"
+    return response
+
+
+@app.route("/api/plinko/balance", methods=["GET"])
+def web_plinko_score():
+    """Fast, dedicated live OWO balance read for the Plinko HUD."""
+    user = session.get("user")
+    if not isinstance(user, dict) or not user.get("id"):
+        return jsonify({"authenticated": False}), 401
+    if not TURSO_DATABASE_URL:
+        return jsonify({"error": "database_unavailable"}), 503
+    try:
+        with pooled_connection() as connection:
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    "SELECT balance FROM web_owo_balances WHERE user_id=?",
+                    (str(user["id"]),),
+                )
+                row = cursor.fetchone()
+                score = int(row[0] or 0) if row else 0
+        response = jsonify({"authenticated": True, "owo_balance": score})
+        response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+        response.headers["Pragma"] = "no-cache"
+        return response
+    except Exception:
+        app.logger.exception("Plinko live balance read failed")
+        return jsonify({"error": "balance_unavailable"}), 503
+
+
+@app.route("/api/plinko/play", methods=["POST"])
+def web_plinko_play():
+    """Reserve a Plinko bet immediately; payout is credited only at pocket arrival."""
+    user = session.get("user")
+    if not isinstance(user, dict) or not user.get("id"):
+        return jsonify({"error": "login_required", "message": "Discord連携が必要です。"}), 401
+    csrf = session.get("web_csrf_token")
+    supplied_csrf = request.headers.get("X-CSRF-Token", "")
+    if not csrf or not supplied_csrf or not secrets.compare_digest(csrf, supplied_csrf):
+        return jsonify({"error": "csrf_failed", "message": "ページを再読み込みしてね。"}), 403
+    if not TURSO_DATABASE_URL:
+        return jsonify({"error": "database_unavailable", "message": "OWOデータベースに接続できません。"}), 503
+
+    payload = request.get_json(silent=True) or {}
+    try:
+        raw_bet = payload.get("bet", payload.get("stake", payload.get("amount", 100)))
+        if isinstance(raw_bet, str):
+            raw_bet = raw_bet.replace(",", "").replace("OWO", "").strip()
+        bet = int(float(raw_bet))
+        rows = int(float(payload.get("rows", 12)))
+    except (TypeError, ValueError, OverflowError):
+        return jsonify({"error": "invalid_input", "message": "BETとROWSは数値で指定してください。"}), 400
+
+    risk = str(payload.get("risk", "med") or "med").strip().lower()
+    risk = {"med": "medium", "mid": "medium", "normal": "medium"}.get(risk, risk)
+    if risk not in ("low", "medium", "high"):
+        risk = "medium"
+    if bet < 1 or bet > 1000000:
+        return jsonify({"error": "invalid_bet", "message": "BETは1〜1,000,000 OWOにしてください。"}), 400
+    if rows < 8 or rows > 16:
+        return jsonify({"error": "invalid_rows", "message": "ROWSは8〜16にしてください。"}), 400
+
+    raw_steps = payload.get("steps")
+    if not isinstance(raw_steps, list) or len(raw_steps) != rows:
+        return jsonify({"error": "invalid_steps", "message": "球の経路が不正です。"}), 400
+    if any(type(step) is not int or step not in (0, 1) for step in raw_steps):
+        return jsonify({"error": "invalid_steps", "message": "球の経路が不正です。"}), 400
+
+    steps = raw_steps
+    pocket = sum(steps)
+    multiplier = _plinko_multipliers(rows, risk)[pocket]
+    gross_payout = int(math.floor(bet * multiplier + 0.5))
+    user_id = str(user["id"])
+    settlement_id = secrets.token_urlsafe(24)
+
+    try:
+        payout, vip_cashback, is_vip = web_vip_adjust_settlement(user_id, bet, gross_payout)
+        with pooled_connection() as connection:
+            with connection.cursor() as cursor:
+                cursor.execute("""
+                    CREATE TABLE IF NOT EXISTS web_plinko_pending (
+                        settlement_id TEXT PRIMARY KEY,
+                        user_id TEXT NOT NULL,
+                        stake BIGINT NOT NULL,
+                        payout BIGINT NOT NULL,
+                        vip_cashback BIGINT NOT NULL DEFAULT 0,
+                        multiplier DOUBLE PRECISION NOT NULL,
+                        pocket INTEGER NOT NULL,
+                        status TEXT NOT NULL DEFAULT 'pending',
+                        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                        settled_at TEXT
+                    )
+                """)
+                cursor.execute(
+                    "INSERT INTO web_owo_balances(user_id,balance) VALUES(?,0) ON CONFLICT(user_id) DO NOTHING",
+                    (user_id,),
+                )
+                cursor.execute(
+                    "SELECT balance FROM web_owo_balances WHERE user_id=?",
+                    (user_id,),
+                )
+                before = int((cursor.fetchone() or [0])[0] or 0)
+                if before < bet:
+                    connection.rollback()
+                    return jsonify({"error": "insufficient_balance", "message": "OWO残高が足りません。", "balance": before}), 400
+                after = before - bet
+                cursor.execute(
+                    "UPDATE web_owo_balances SET balance=?,updated_at=CURRENT_TIMESTAMP WHERE user_id=?",
+                    (after, user_id),
+                )
+                cursor.execute("""
+                    INSERT INTO web_plinko_pending
+                    (settlement_id,user_id,stake,payout,vip_cashback,multiplier,pocket,status)
+                    VALUES(?,?,?,?,?,?,?,'pending')
+                """, (settlement_id, user_id, bet, payout, vip_cashback, multiplier, pocket))
+            connection.commit()
+        return jsonify({
+            "ok": True, "settlement_id": settlement_id, "bet": bet,
+            "rows": rows, "risk": risk, "steps": steps, "pocket": pocket,
+            "multiplier": multiplier, "payout": payout,
+            "vip_cashback": vip_cashback, "is_vip": is_vip,
+            "balance": after, "status": "pending",
+        })
+    except Exception:
+        app.logger.exception("OWO PLINKO bet reservation failed")
+        return jsonify({"error": "play_failed", "message": "ベットの確定に失敗しました。残高を確認してください。"}), 503
+
+
+@app.route("/api/plinko/settle", methods=["POST"])
+def web_plinko_settle():
+    """Credit the payout once, after the client has completed the landing animation."""
+    user = session.get("user")
+    if not user:
+        return jsonify({"error": "login_required", "message": "Discord連携が必要です。"}), 401
+    csrf = session.get("web_csrf_token")
+    supplied_csrf = request.headers.get("X-CSRF-Token", "")
+    if not csrf or not supplied_csrf or not secrets.compare_digest(csrf, supplied_csrf):
+        return jsonify({"error": "csrf_failed", "message": "ページを再読み込みしてね。"}), 403
+    payload = request.get_json(silent=True) or {}
+    settlement_id = str(payload.get("settlement_id") or "")
+    if not settlement_id or len(settlement_id) > 128:
+        return jsonify({"error": "invalid_settlement", "message": "精算情報が不正だよ。"}), 400
+
+    user_id = str(user["id"])
+    try:
+        with pooled_connection() as connection:
+                with connection.cursor() as cursor:
+                    cursor.execute("""
+                        SELECT stake,payout,vip_cashback,multiplier,pocket,status
+                        FROM web_plinko_pending
+                        WHERE settlement_id=? AND user_id=?
+                    """, (settlement_id, user_id))
+                    row = cursor.fetchone()
+                    if not row:
+                        connection.rollback()
+                        return jsonify({"error": "settlement_not_found", "message": "精算情報が見つからないよ。"}), 404
+                    stake, payout, vip_cashback = int(row[0]), int(row[1]), int(row[2])
+                    multiplier, pocket, status = float(row[3]), int(row[4]), str(row[5])
+                    cursor.execute("SELECT balance FROM web_owo_balances WHERE user_id=?", (user_id,))
+                    score_row = cursor.fetchone()
+                    before = int(score_row[0] or 0) if score_row else 0
+                    if status == "settled":
+                        connection.commit()
+                        return jsonify({"ok": True, "already_settled": True, "balance": before,
+                                        "stake": stake, "payout": payout, "vip_cashback": vip_cashback,
+                                        "multiplier": multiplier, "pocket": pocket})
+                    after = before + payout + vip_cashback
+                    cursor.execute("UPDATE web_owo_balances SET balance=?,updated_at=CURRENT_TIMESTAMP WHERE user_id=?",
+                                   (after, user_id))
+                    cursor.execute("""
+                        UPDATE web_plinko_pending SET status='settled',settled_at=CURRENT_TIMESTAMP
+                        WHERE settlement_id=? AND user_id=?
+                    """, (settlement_id, user_id))
+                connection.commit()
+        net_change = payout + vip_cashback - stake
+        record_coin({"type": "web_plinko_play", "user_id": user_id, "stake": stake,
+                     "multiplier": multiplier, "payout": payout, "vip_cashback": vip_cashback,
+                     "is_vip": bool(vip_cashback), "before": before - stake,
+                     "after": after, "net_change": net_change, "pocket": pocket, "source": "web"})
+        schedule_web_coin_log(
+            user, "プリンコ", "結果", net_change, before - stake, after,
+            f"投入: {stake:,} score / 払い戻し: {payout:,} score / 倍率: x{multiplier:g} / 純増減: {net_change:+,} score / ポケット: {pocket}",
+            payout=payout,
+        )
+        return jsonify({"ok": True, "stake": stake, "payout": payout, "vip_cashback": vip_cashback,
+                        "multiplier": multiplier, "pocket": pocket, "balance": after,
+                        "net_change": net_change})
+    except Exception:
+        app.logger.exception("Could not settle Plinko play")
+        return jsonify({"error": "settlement_failed", "message": "払い戻しの精算に失敗したよ。再読み込みして確認してね。"}), 503
+
+@app.route("/roulette")
+def web_roulette_page():
+    return send_from_directory(str(WEB_DIR), "roulette.html")
+
+
+@app.route("/roulette-chip-sound")
+def web_roulette_chip_sound():
+    audio_b64 = (WEB_DIR / "roulette-chip.mp3.b64").read_text(encoding="ascii")
+    return Response(base64.b64decode(audio_b64), mimetype="audio/mpeg",
+                    headers={"Cache-Control": "public, max-age=31536000"})
+
+
+ROULETTE_WHEEL_ORDER = [
+    0, 32, 15, 19, 4, 21, 2, 25, 17, 34, 6, 27, 13, 36, 11, 30, 8,
+    23, 10, 5, 24, 16, 33, 1, 20, 14, 31, 9, 22, 18, 29, 7, 28, 12,
+    35, 3, 26,
+]
+ROULETTE_WEB_RED = {
+    1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36
+}
+
+
+@app.route("/api/roulette/spin", methods=["POST"])
+def web_roulette_spin():
+    user = session.get("user")
+    if not user:
+        return jsonify({"error": "login_required", "message": "Discord連携が必要です。"}), 401
+    csrf = session.get("web_csrf_token")
+    supplied_csrf = request.headers.get("X-CSRF-Token", "")
+    if not csrf or not supplied_csrf or not secrets.compare_digest(csrf, supplied_csrf):
+        return jsonify({"error": "csrf_failed", "message": "ページを再読み込みしてね。"}), 403
+
+    payload = request.get_json(silent=True) or {}
+    currency = str(payload.get("currency", "$")).upper()
+    if currency not in ("$", "OWO"):
+        return jsonify({"error": "invalid_currency"}), 400
+    raw_bets = payload.get("bets")
+    if not isinstance(raw_bets, list) or not raw_bets or len(raw_bets) > 100:
+        return jsonify({"error": "invalid_bets", "message": "チップを置いてからスピンしてね。"}), 400
+
+    valid_types = {"number", "split", "corner", "red", "black", "odd", "even", "low", "high", "dozen1", "dozen2", "dozen3", "column1", "column2", "column3"}
+    bets = []
+    total_stake = 0
+    try:
+        for item in raw_bets:
+            if not isinstance(item, dict):
+                raise ValueError
+            bet_type = str(item.get("type", ""))
+            raw_value = item.get("value", 0)
+            amount = int(item.get("amount", 0))
+            if bet_type not in valid_types or amount < 1 or amount > 1000000:
+                raise ValueError
+            if bet_type == "number":
+                value = int(raw_value)
+                if not 0 <= value <= 36:
+                    raise ValueError
+            elif bet_type in ("split", "corner"):
+                nums = sorted(int(part) for part in str(raw_value).split(","))
+                if len(nums) != (2 if bet_type == "split" else 4) or len(set(nums)) != len(nums):
+                    raise ValueError
+                if any(n < 0 or n > 36 for n in nums):
+                    raise ValueError
+                def roulette_position(n):
+                    return None if n == 0 else ((n - 1) // 3, 2 - ((n - 1) % 3))
+                if bet_type == "split":
+                    if 0 in nums:
+                        valid = next(n for n in nums if n != 0) in (1, 2, 3)
+                    else:
+                        c1, r1 = roulette_position(nums[0])
+                        c2, r2 = roulette_position(nums[1])
+                        valid = (r1 == r2 and abs(c1-c2) == 1) or (c1 == c2 and abs(r1-r2) == 1)
+                    if not valid:
+                        raise ValueError
+                else:
+                    if 0 in nums:
+                        raise ValueError
+                    positions = [roulette_position(n) for n in nums]
+                    cols = sorted({p[0] for p in positions})
+                    rows = sorted({p[1] for p in positions})
+                    valid = len(cols) == 2 and len(rows) == 2 and set(positions) == {(c, r) for c in cols for r in rows}
+                    if not valid:
+                        raise ValueError
+                value = ",".join(str(n) for n in nums)
+            else:
+                value = 0
+            total_stake += amount
+            bets.append({"type": bet_type, "value": value, "amount": amount})
+    except (TypeError, ValueError, OverflowError):
+        return jsonify({"error": "invalid_bets", "message": "賭け内容を確認してね。"}), 400
+
+    if total_stake < 1 or total_stake > 1000000:
+        return jsonify({"error": "stake_range", "message": "合計投入額は1〜1,000,000 MTCにしてね。"}), 400
+
+    # 出目は画面上の物理ボールが実際に止まったポケットを受け取る。
+    # サーバー側で別の数字を先に抽選してボールを誘導する処理は行わない。
+    try:
+        landed = int(payload.get("landed_number"))
+    except (TypeError, ValueError, OverflowError):
+        return jsonify({"error": "invalid_result", "message": "抽選結果を確認できません。"}), 400
+    if landed not in ROULETTE_WHEEL_ORDER:
+        return jsonify({"error": "invalid_result", "message": "抽選結果が不正です。"}), 400
+    color = "green" if landed == 0 else ("red" if landed in ROULETTE_WEB_RED else "black")
+    payout = 0
+    winning = []
+    for bet in bets:
+        kind, value, amount = bet["type"], bet["value"], bet["amount"]
+        won = False
+        multiplier = 0
+        if kind == "number":
+            won, multiplier = landed == value, 36
+        elif kind == "split":
+            won, multiplier = landed in [int(n) for n in value.split(",")], 18
+        elif kind == "corner":
+            won, multiplier = landed in [int(n) for n in value.split(",")], 9
+        elif kind == "red":
+            won, multiplier = color == "red", 2
+        elif kind == "black":
+            won, multiplier = color == "black", 2
+        elif kind == "odd":
+            won, multiplier = landed != 0 and landed % 2 == 1, 2
+        elif kind == "even":
+            won, multiplier = landed != 0 and landed % 2 == 0, 2
+        elif kind == "low":
+            won, multiplier = 1 <= landed <= 18, 2
+        elif kind == "high":
+            won, multiplier = 19 <= landed <= 36, 2
+        elif kind.startswith("dozen"):
+            group = int(kind[-1])
+            won, multiplier = (group - 1) * 12 < landed <= group * 12, 3
+        elif kind.startswith("column"):
+            column = int(kind[-1])
+            won, multiplier = landed != 0 and (landed - 1) % 3 == column - 1, 3
+        returned = amount * multiplier if won else 0
+        payout += returned
+        if won:
+            winning.append({"type": kind, "value": value, "amount": amount, "payout": returned})
+
+    payout, vip_cashback, is_vip = web_vip_adjust_settlement(str(user["id"]), total_stake, payout)
+    try:
+        with connect() as connection:
+            with connection.cursor() as cursor:
+                before = web_hl_score(cursor, str(user["id"]), currency)
+                if before < total_stake:
+                    return jsonify({"error":"insufficient_score","balance":before,"required":total_stake,
+                                    "message":"残高が足りないよ。必要額は"+currency+format(total_stake,",")+"。"}), 400
+                after = before - total_stake + payout + vip_cashback
+                web_hl_set_score(cursor, str(user["id"]), after, currency)
+    except Exception:
+        app.logger.exception("Roulette balance settlement failed")
+        return jsonify({"error":"database_error","message":"残高の更新に失敗したよ。"}), 503
+
+    record_coin({
+        "type": "web_roulette",
+        "user_id": str(user["id"]),
+        "bets": bets,
+        "number": landed,
+        "color": color,
+        "stake": total_stake,
+        "payout": payout,
+        "vip_cashback": vip_cashback,
+        "is_vip": is_vip,
+        "before": before,
+        "after": after,
+        "net_change": after - before,
+        "source": "web",
+    })
+    schedule_web_coin_log(
+        {**user, "currency": currency}, "ルーレット", "プレイ精算", after - before, before, after,
+        f"出目: {landed} ({color}) / 投入: {total_stake:,} score / 払い戻し: {payout:,} score / VIP還元: {vip_cashback:,} score / 純増減: {after - before:+,} score / 賭け数: {len(bets)}",
+        payout=int(payout)
+    )
+    return jsonify({
+        "ok": True,
+        "number": landed,
+        "color": color,
+        "total_stake": total_stake,
+        "total_payout": payout,
+        "net_change": after - before,
+        "balance": after,
+        "currency": currency,
+        "winning_bets": winning,
+    })
+
+
+
+@app.route("/coinflip")
+def web_coinflip_page():
+    response = send_from_directory(str(WEB_DIR), "coinflip.html", max_age=0)
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+@app.route("/api/coinflip/state")
+def web_coinflip_state():
+    user = session.get("user")
+    if not user:
+        return jsonify({"error": "login_required"}), 401
+    currency = request.args.get("currency", "$")
+    if currency not in ("$", "OWO"):
+        return jsonify({"error": "invalid_currency"}), 400
+    try:
+        if currency == "$":
+            score = web_read_score(user["id"])
+        else:
+            score = web_read_owo_score(user["id"])
+        with connect() as connection:
+            with connection.cursor() as cursor:
+                cursor.execute("""
+                    CREATE TABLE IF NOT EXISTS web_coinflip_limits (
+                        user_id TEXT NOT NULL, currency TEXT NOT NULL,
+                        last_bet BIGINT NOT NULL, last_won BOOLEAN NOT NULL DEFAULT TRUE,
+                        updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                        PRIMARY KEY (user_id, currency))
+                """)
+                cursor.execute("SELECT last_bet,last_won FROM web_coinflip_limits WHERE user_id=? AND currency=?",
+                               (str(user["id"]), currency))
+                row = cursor.fetchone()
+        return jsonify({"balance": score, "previous_bet": int(row[0]) if row else None,
+                        "previous_won": bool(row[1]) if row else None, "payout_multiplier": 1.95,
+                        "max_bet": 1000000})
+    except Exception:
+        app.logger.exception("Coinflip state failed")
+        return jsonify({"error": "database_unavailable"}), 503
+
+
+@app.route("/api/coinflip/play", methods=["POST"])
+def web_coinflip_play():
+    user = session.get("user")
+    if not user:
+        return jsonify({"error": "login_required"}), 401
+    data = request.get_json(silent=True) or {}
+    currency, choice = data.get("currency"), data.get("choice")
+    try:
+        bet = int(data.get("bet"))
+    except (TypeError, ValueError):
+        return jsonify({"error": "invalid_bet"}), 400
+    if currency not in ("$", "OWO") or choice not in ("heads", "tails"):
+        return jsonify({"error": "invalid_request"}), 400
+    if bet < 1 or bet > 1000000:
+        return jsonify({"error": "bet_limit", "message": "BETは1〜1,000,000の範囲で指定してね。"}), 400
+    if not TURSO_DATABASE_URL:
+        return jsonify({"error": "database_unavailable"}), 503
+
+    outcome = secrets.choice(("heads", "tails"))
+    won = outcome == choice
+    payout = int(bet * 1.95) if won else 0
+    user_id = str(user["id"])
+    payout, vip_cashback, is_vip = web_vip_adjust_settlement(user_id, bet, payout)
+    try:
+        with connect() as connection:
+            with connection.cursor() as cursor:
+                cursor.execute("""
+                    CREATE TABLE IF NOT EXISTS web_coinflip_limits (
+                        user_id TEXT NOT NULL, currency TEXT NOT NULL,
+                        last_bet BIGINT NOT NULL, last_won BOOLEAN NOT NULL DEFAULT TRUE,
+                        updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                        PRIMARY KEY (user_id, currency))
+                """)
+                cursor.execute("""
+                    CREATE TABLE IF NOT EXISTS web_coinflip_rounds (
+                        round_id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT NOT NULL,
+                        currency TEXT NOT NULL, bet BIGINT NOT NULL,
+                        choice TEXT NOT NULL, outcome TEXT NOT NULL,
+                        payout BIGINT NOT NULL, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)
+                """)
+                cursor.execute("SELECT last_bet,last_won FROM web_coinflip_limits WHERE user_id=? AND currency=?",
+                               (user_id, currency))
+                limit_row = cursor.fetchone()
+                if currency == "$":
+                    cursor.execute("INSERT INTO bot_json_data (data_key,payload) VALUES (?,'{}') ON CONFLICT (data_key) DO NOTHING",
+                                   (SCORE_DATA_KEY,))
+                    cursor.execute("SELECT COALESCE((json_extract(payload, '$.' || json_quote(?))),0) FROM bot_json_data WHERE data_key=?",
+                                   (user_id, SCORE_DATA_KEY))
+                    current = int(cursor.fetchone()[0] or 0)
+                else:
+                    cursor.execute("INSERT INTO web_owo_balances (user_id,balance) VALUES (?,0) ON CONFLICT (user_id) DO NOTHING",
+                                   (user_id,))
+                    cursor.execute("SELECT balance FROM web_owo_balances WHERE user_id=?", (user_id,))
+                    current = int(cursor.fetchone()[0])
+
+                if current < bet:
+                    connection.rollback()
+                    return jsonify({"error": "insufficient_balance", "message": "残高が足りないよ。"}), 400
+
+                new_score = current - bet + payout + vip_cashback
+                if currency == "$":
+                    cursor.execute("""
+                        UPDATE bot_json_data SET payload=json_set(COALESCE(payload,'{}'),
+                            '$.' || json_quote(?),?) WHERE data_key=?
+                    """, (user_id, new_score, SCORE_DATA_KEY))
+                else:
+                    cursor.execute("UPDATE web_owo_balances SET balance=? WHERE user_id=?", (new_score, user_id))
+
+                cursor.execute("""
+                    INSERT INTO web_coinflip_limits (user_id,currency,last_bet,last_won,updated_at)
+                    VALUES (?,?,?,?,CURRENT_TIMESTAMP)
+                    ON CONFLICT (user_id,currency) DO UPDATE
+                    SET last_bet=EXCLUDED.last_bet,last_won=EXCLUDED.last_won,updated_at=CURRENT_TIMESTAMP
+                """, (user_id, currency, bet, won))
+                cursor.execute("""
+                    INSERT INTO web_coinflip_rounds (user_id,currency,bet,choice,outcome,payout)
+                    VALUES (?,?,?,?,?,?)
+                """, (user_id, currency, bet, choice, outcome, payout))
+            connection.commit()
+
+        net = payout + vip_cashback - bet
+        log_user = {"id": user_id, "username": str(user.get("username") or user_id), "currency": currency}
+        detail = (f"BET：{bet:,} {currency}\n予想：{'表' if choice == 'heads' else '裏'}\n"
+                  f"結果：{'表' if outcome == 'heads' else '裏'}\n配当：{payout:,} {currency}")
+        schedule_web_coin_log(log_user, "COIN FLIP", "WIN" if won else "LOSS",
+                              net, current, new_score, detail, payout=payout)
+        return jsonify({"ok": True, "outcome": outcome, "won": won, "bet": bet,
+                        "payout": payout, "vip_cashback": vip_cashback, "is_vip": is_vip, "net": net, "balance": new_score, "multiplier": 1.95})
+    except Exception:
+        app.logger.exception("Coinflip play failed")
+        return jsonify({"error": "play_failed", "message": "プレイ処理に失敗したよ。残高を確認してね。"}), 503
+
+
+@app.route("/logout", methods=["POST"])
+def web_logout():
+    session.clear()
+    return jsonify({"ok": True})
+
+
+@app.route("/api/win-feed")
+def web_api_win_feed():
+    if not TURSO_DATABASE_URL:
+        return jsonify({"entries": []})
+    try:
+        limit = max(1, min(50, int(request.args.get("limit", "20"))))
+        with connect() as connection:
+            with connection.cursor() as cursor:
+                cursor.execute("""
+                    CREATE TABLE IF NOT EXISTS web_game_activity (
+                        activity_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        user_id TEXT NOT NULL,
+                        display_name TEXT NOT NULL,
+                        game_name TEXT NOT NULL,
+                        currency TEXT NOT NULL,
+                        bet BIGINT NOT NULL DEFAULT 0,
+                        win_amount BIGINT NOT NULL DEFAULT 0,
+                        net_result BIGINT NOT NULL DEFAULT 0,
+                        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+                    )
+                """)
+                ensure_column(cursor, "web_game_activity", "activity_id INTEGER")
+                ensure_column(cursor, "web_game_activity", "user_id TEXT NOT NULL DEFAULT ''")
+                ensure_column(cursor, "web_game_activity", "display_name TEXT NOT NULL DEFAULT 'Player'")
+                ensure_column(cursor, "web_game_activity", "game_name TEXT NOT NULL DEFAULT 'GAME'")
+                ensure_column(cursor, "web_game_activity", "currency TEXT NOT NULL DEFAULT 'MTC'")
+                ensure_column(cursor, "web_game_activity", "bet BIGINT NOT NULL DEFAULT 0")
+                ensure_column(cursor, "web_game_activity", "win_amount BIGINT NOT NULL DEFAULT 0")
+                ensure_column(cursor, "web_game_activity", "net_result BIGINT NOT NULL DEFAULT 0")
+                ensure_column(cursor, "web_game_activity", "created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP")
+                cursor.execute("""
+                    SELECT display_name, game_name, currency, bet, win_amount,
+                           created_at, net_result
+                    FROM web_game_activity
+                    WHERE net_result > 0 AND UPPER(currency) = 'OWO'
+                    ORDER BY created_at DESC, activity_id DESC
+                    LIMIT ?
+                """, (limit,))
+                rows = cursor.fetchall()
+        return jsonify({"entries": [{
+            "display_name": row[0], "game": row[1], "currency": row[2],
+            "bet": int(row[3]), "win_amount": int(row[4]),
+            "created_at": to_isoformat(row[5]), "net_result": int(row[6])
+        } for row in rows]})
+    except Exception:
+        app.logger.exception("Could not load shared WIN FEED")
+        return jsonify({"error": "win_feed_unavailable"}), 503
+
+
+@app.route("/api/win-feed/stream")
+def web_api_win_feed_stream():
+    def events():
+        while True:
+            yield "event: refresh\ndata: {}\n\n"
+            __import__("time").sleep(8)
+    return Response(events(), mimetype="text/event-stream",
+                    headers={"Cache-Control": "no-cache",
+                             "X-Accel-Buffering": "no",
+                             "Connection": "keep-alive"})
+
+
+
+# ==================================================
+# CHICKEN ROAD — Mbot Web virtual-score game
+# ==================================================
+CHICKEN_ROAD_DIFFICULTIES = {
+    "easy": {"fail_prob": 0.08, "multipliers": [1.03,1.07,1.12,1.17,1.23,1.29,1.36,1.44,1.53,1.63,1.75,1.88,2.04,2.22,2.45,2.72,3.06,3.50,4.08,4.90]},
+    "medium": {"fail_prob": 0.16, "multipliers": [1.12,1.28,1.47,1.70,1.98,2.33,2.76,3.31,4.03,4.98,6.26,8.05,10.60,14.40,20.30,30.10,47.50,81.00,152.00,320.00]},
+    "hard": {"fail_prob": 0.25, "multipliers": [1.25,1.62,2.12,2.82,3.80,5.20,7.25,10.30,14.90,22.10,33.80,53.50,88.00,152.00,278.00,540.00,1140.00,2650.00]},
+    "hardcore": {"fail_prob": 0.40, "multipliers": [1.60,2.65,4.50,7.80,13.80,25.00,46.50,89.00,176.00,360.00,765.00,1700.00,4000.00,10000.00]},
+}
+
+def chicken_multiplier_for_round(difficulty, steps):
+    steps = max(0, int(steps))
+    config = CHICKEN_ROAD_DIFFICULTIES.get(difficulty)
+    if config and steps:
+        return config["multipliers"][min(steps, len(config["multipliers"])) - 1]
+    return round(1 + steps * .22, 2)
+
+def chicken_ensure_table(cursor):
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS web_chicken_rounds (
+            round_id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT NOT NULL,
+            currency TEXT NOT NULL, bet BIGINT NOT NULL, steps INTEGER NOT NULL DEFAULT 0,
+            status TEXT NOT NULL DEFAULT 'active', created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            finished_at TEXT
+        )
+    """)
+    ensure_column(cursor, "web_chicken_rounds", "difficulty TEXT NOT NULL DEFAULT 'legacy'")
+    cursor.execute("""CREATE UNIQUE INDEX IF NOT EXISTS web_chicken_one_active
+        ON web_chicken_rounds(user_id,currency) WHERE status='active'""")
+
+def chicken_currency(user, requested=None):
+    if requested in ("MTC", "OWO"):
+        return requested
+    prefs = web_get_preferences(str(user["id"]))
+    return "OWO" if prefs.get("currency") == "OWO" else "MTC"
+
+@app.get("/api/chicken/state")
+def api_chicken_state():
+    user = session.get("user")
+    if not isinstance(user, dict) or not user.get("id"):
+        return jsonify({"error":"login_required"}), 401
+    currency = chicken_currency(user, request.args.get("currency"))
+    try:
+        with connect() as connection:
+            with connection.cursor() as cursor:
+                chicken_ensure_table(cursor)
+                cursor.execute("SELECT round_id,bet,steps,currency,difficulty FROM web_chicken_rounds WHERE user_id=? AND status='active' ORDER BY round_id DESC LIMIT 1", (str(user["id"]),))
+                row = cursor.fetchone()
+                if row:
+                    currency = row[3]
+                score = excavation_read_score(cursor, str(user["id"]), currency)
+            connection.commit()
+        active = {"round_id":int(row[0]),"bet":int(row[1]),"steps":int(row[2]),
+                  "currency":row[3],"difficulty":row[4],
+                  "multiplier":chicken_multiplier_for_round(row[4],row[2])} if row else None
+        return jsonify({"balance":score,"currency":currency,"active":active})
+    except Exception:
+        app.logger.exception("Chicken state failed")
+        return jsonify({"error":"state_unavailable"}),503
+
+@app.post("/api/chicken/start")
+def api_chicken_start():
+    user = session.get("user")
+    if not isinstance(user,dict) or not user.get("id"):
+        return jsonify({"error":"login_required"}),401
+    data = request.get_json(silent=True) or {}
+    currency = chicken_currency(user, data.get("currency"))
+    difficulty = str(data.get("difficulty") or "legacy")
+    if difficulty not in ("legacy", *CHICKEN_ROAD_DIFFICULTIES.keys()):
+        return jsonify({"error":"invalid_difficulty","message":"難易度を確認してね。"}),400
+    try:
+        bet = int(data.get("bet"))
+    except (TypeError,ValueError):
+        return jsonify({"error":"invalid_bet","message":"BETを確認してね。"}),400
+    if bet < 1 or bet > 1000000:
+        return jsonify({"error":"invalid_bet","message":"BETは1〜1,000,000で指定してね。"}),400
+    uid = str(user["id"])
+    try:
+        with connect() as connection:
+            with connection.cursor() as cursor:
+                chicken_ensure_table(cursor)
+                cursor.execute("SELECT ?",(uid,))
+                cursor.execute("SELECT 1 FROM web_chicken_rounds WHERE user_id=? AND status='active' LIMIT 1",(uid,))
+                if cursor.fetchone():
+                    connection.rollback()
+                    return jsonify({"error":"active_round","message":"進行中のゲームがあるよ。"}),409
+                score = excavation_read_score(cursor,uid,currency,lock=True)
+                if score < bet:
+                    connection.rollback()
+                    return jsonify({"error":"insufficient_balance","message":"選択した通貨の残高が足りないよ。"}),400
+                excavation_write_score(cursor,uid,currency,score-bet)
+                cursor.execute("INSERT INTO web_chicken_rounds(user_id,currency,bet,difficulty) VALUES(?,?,?,?) RETURNING round_id",(uid,currency,bet,difficulty))
+                rid = int(cursor.fetchone()[0])
+            connection.commit()
+        schedule_web_coin_log({**user, "currency": currency},"CHICKEN ROAD","BET",-bet,score,score-bet,f"Currency: {currency} / BET: {bet:,}",0)
+        return jsonify({"ok":True,"round_id":rid,"balance":score-bet,"currency":currency})
+    except sqlite3.IntegrityError:
+        return jsonify({"error":"active_round","message":"進行中のゲームがあるよ。"}),409
+    except Exception:
+        app.logger.exception("Chicken start failed")
+        return jsonify({"error":"start_failed","message":"ゲームを開始できなかったよ。"}),503
+
+@app.post("/api/chicken/step")
+def api_chicken_step():
+    import random
+    user = session.get("user")
+    if not isinstance(user,dict) or not user.get("id"):
+        return jsonify({"error":"login_required"}),401
+    uid = str(user["id"])
+    try:
+        with connect() as connection:
+            with connection.cursor() as cursor:
+                chicken_ensure_table(cursor)
+                cursor.execute("SELECT round_id,bet,steps,currency,difficulty FROM web_chicken_rounds WHERE user_id=? AND status='active' ORDER BY round_id DESC LIMIT 1",(uid,))
+                row = cursor.fetchone()
+                if not row:
+                    connection.rollback()
+                    return jsonify({"error":"no_round","message":"先にBETしてスタートしてね。"}),409
+                rid,bet,steps,currency,difficulty = int(row[0]),int(row[1]),int(row[2])+1,row[3],row[4]
+                config = CHICKEN_ROAD_DIFFICULTIES.get(difficulty)
+                crashed = (random.random() < config["fail_prob"]) if config else (random.random() < min(.10+(steps-1)*.055,.72))
+                cursor.execute("UPDATE web_chicken_rounds SET steps=?,status=?,finished_at=CASE WHEN ? THEN CURRENT_TIMESTAMP ELSE NULL END WHERE round_id=?",(steps,"lost" if crashed else "active",crashed,rid))
+                score = excavation_read_score(cursor,uid,currency)
+                if crashed:
+                    record_web_game_activity(cursor,user,"CHICKEN ROAD",currency,bet,0,-bet)
+                multiplier = chicken_multiplier_for_round(difficulty,steps)
+            connection.commit()
+        return jsonify({"ok":True,"balance":score,"steps":steps,"multiplier":multiplier,"crashed":crashed,"currency":currency})
+    except Exception:
+        app.logger.exception("Chicken step failed")
+        return jsonify({"error":"step_failed","message":"進行に失敗したよ。"}),503
+
+@app.post("/api/chicken/cashout")
+def api_chicken_cashout():
+    user = session.get("user")
+    if not isinstance(user,dict) or not user.get("id"):
+        return jsonify({"error":"login_required"}),401
+    uid = str(user["id"])
+    try:
+        with connect() as connection:
+            with connection.cursor() as cursor:
+                chicken_ensure_table(cursor)
+                cursor.execute("SELECT round_id,bet,steps,currency,difficulty FROM web_chicken_rounds WHERE user_id=? AND status='active' ORDER BY round_id DESC LIMIT 1",(uid,))
+                row = cursor.fetchone()
+                if not row:
+                    connection.rollback()
+                    return jsonify({"error":"no_round","message":"キャッシュアウトできるゲームがないよ。"}),409
+                rid,bet,steps,currency,difficulty = int(row[0]),int(row[1]),int(row[2]),row[3],row[4]
+                config = CHICKEN_ROAD_DIFFICULTIES.get(difficulty)
+                if steps < 1:
+                    connection.rollback()
+                    return jsonify({"error":"no_safe_step","message":"まだ進んでいないよ。"}),409
+                multiplier = chicken_multiplier_for_round(difficulty,steps)
+                payout = int(round(bet*multiplier))
+                score = excavation_read_score(cursor,uid,currency,lock=True)
+                excavation_write_score(cursor,uid,currency,score+payout)
+                cursor.execute("UPDATE web_chicken_rounds SET status='cashed_out',finished_at=CURRENT_TIMESTAMP WHERE round_id=?",(rid,))
+                record_web_game_activity(cursor,user,"CHICKEN ROAD",currency,bet,payout,payout-bet)
+            connection.commit()
+        schedule_web_coin_log({**user, "currency": currency},"CHICKEN ROAD","CASH OUT",payout,score,score+payout,f"Currency: {currency} / BET: {bet:,} / STEP: {steps} / MULTIPLIER: {multiplier:.2f}x",payout)
+        return jsonify({"ok":True,"balance":score+payout,"payout":payout,"multiplier":multiplier,"currency":currency})
+    except Exception:
+        app.logger.exception("Chicken cashout failed")
+        return jsonify({"error":"cashout_failed","message":"精算に失敗したよ。"}),503
+
+
+
+# ==================================================
+# CHICKEN CLASSIC ROAD — OWO score wallet API
+# ==================================================
+def classic_road_ensure_table(cursor):
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS web_classic_road_rounds (
+            round_id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id TEXT NOT NULL,
+            currency TEXT NOT NULL DEFAULT 'OWO',
+            bet BIGINT NOT NULL,
+            steps INTEGER NOT NULL DEFAULT 0,
+            coins INTEGER NOT NULL DEFAULT 0,
+            difficulty TEXT NOT NULL DEFAULT 'easy',
+            status TEXT NOT NULL DEFAULT 'active',
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            finished_at TEXT
+        )
+    """)
+    cursor.execute("CREATE UNIQUE INDEX IF NOT EXISTS web_classic_road_one_active ON web_classic_road_rounds(user_id) WHERE status='active'")
+
+def classic_road_multiplier(steps, coins, difficulty):
+    gains = {
+        "easy": (0.055, 0.065),
+        "medium": (0.095, 0.115),
+        "hard": (0.165, 0.195),
+        "hardcore": (0.285, 0.325),
+    }
+    step_gain, coin_gain = gains.get(str(difficulty).lower(), gains["easy"])
+    return round(1.0 + max(0, int(steps)) * step_gain + max(0, int(coins)) * coin_gain, 2)
+
+@app.get("/api/classic-road/state")
+def api_classic_road_state():
+    user = session.get("user")
+    if not isinstance(user, dict) or not user.get("id"):
+        return jsonify({"ok": False, "error": "login_required", "message": "Discordログインが必要です。"}), 401
+    uid = str(user["id"])
+    try:
+        with connect() as connection:
+            with connection.cursor() as cursor:
+                classic_road_ensure_table(cursor)
+                score = excavation_read_score(cursor, uid, "OWO")
+                cursor.execute("SELECT round_id,bet,steps,coins,difficulty FROM web_classic_road_rounds WHERE user_id=? AND status='active' ORDER BY round_id DESC LIMIT 1", (uid,))
+                row = cursor.fetchone()
+            connection.commit()
+        active = None
+        if row:
+            active = {"round_id": int(row[0]), "bet": int(row[1]), "steps": int(row[2]), "coins": int(row[3]), "difficulty": row[4], "multiplier": classic_road_multiplier(row[2], row[3], row[4])}
+        return jsonify({"ok": True, "balance": score, "currency": "OWO", "active": active})
+    except Exception:
+        app.logger.exception("Classic Road state failed")
+        return jsonify({"ok": False, "error": "state_unavailable", "message": "OWO残高を取得できませんでした。"}), 503
+
+@app.post("/api/classic-road/start")
+def api_classic_road_start():
+    user = session.get("user")
+    if not isinstance(user, dict) or not user.get("id"):
+        return jsonify({"ok": False, "error": "login_required", "message": "Discordログインが必要です。"}), 401
+    if not web_th_csrf_ok():
+        return jsonify({"ok": False, "error": "csrf_failed", "message": "ページを再読み込みしてね。"}), 403
+    data = request.get_json(silent=True) or {}
+    try:
+        bet = int(data.get("bet"))
+    except (TypeError, ValueError):
+        return jsonify({"ok": False, "error": "invalid_bet", "message": "BETを確認してね。"}), 400
+    difficulty = str(data.get("difficulty") or "easy").lower()
+    if bet < 1 or bet > 1000000 or difficulty not in ("easy", "medium", "hard", "hardcore"):
+        return jsonify({"ok": False, "error": "invalid_bet", "message": "BETまたは難易度が正しくありません。"}), 400
+    uid = str(user["id"])
+    try:
+        with connect() as connection:
+            with connection.cursor() as cursor:
+                classic_road_ensure_table(cursor)
+                cursor.execute("SELECT ?", (uid,))
+                cursor.execute("SELECT 1 FROM web_classic_road_rounds WHERE user_id=? AND status='active' LIMIT 1", (uid,))
+                if cursor.fetchone():
+                    connection.rollback()
+                    return jsonify({"ok": False, "error": "active_round", "message": "進行中のゲームがあるよ。"}), 409
+                score = excavation_read_score(cursor, uid, "OWO", lock=True)
+                if score < bet:
+                    connection.rollback()
+                    return jsonify({"ok": False, "error": "insufficient_balance", "message": "OWO残高が足りません。"}), 400
+                excavation_write_score(cursor, uid, "OWO", score - bet)
+                cursor.execute("INSERT INTO web_classic_road_rounds(user_id,bet,difficulty) VALUES(?,?,?) RETURNING round_id", (uid, bet, difficulty))
+                round_id = int(cursor.fetchone()[0])
+            connection.commit()
+        schedule_web_coin_log({**user, "currency": "OWO"}, "CHICKEN CLASSIC ROAD", "BET", -bet, score, score-bet, f"Currency: OWO / BET: {bet:,}", 0)
+        return jsonify({"ok": True, "round_id": round_id, "balance": score-bet, "currency": "OWO"})
+    except Exception:
+        app.logger.exception("Classic Road start failed")
+        return jsonify({"ok": False, "error": "start_failed", "message": "BETを開始できませんでした。"}), 503
+
+@app.post("/api/classic-road/step")
+def api_classic_road_step():
+    user = session.get("user")
+    if not isinstance(user, dict) or not user.get("id"):
+        return jsonify({"ok": False, "error": "login_required"}), 401
+    if not web_th_csrf_ok():
+        return jsonify({"ok": False, "error": "csrf_failed"}), 403
+    data = request.get_json(silent=True) or {}
+    try:
+        coins = max(0, min(100000, int(data.get("coins", 0))))
+    except (TypeError, ValueError):
+        return jsonify({"ok": False, "error": "invalid_coins"}), 400
+    uid = str(user["id"])
+    try:
+        with connect() as connection:
+            with connection.cursor() as cursor:
+                classic_road_ensure_table(cursor)
+                cursor.execute("SELECT round_id,steps,coins,difficulty FROM web_classic_road_rounds WHERE user_id=? AND status='active' ORDER BY round_id DESC LIMIT 1", (uid,))
+                row = cursor.fetchone()
+                if not row:
+                    connection.rollback()
+                    return jsonify({"ok": False, "error": "no_round", "message": "進行中のゲームがありません。"}), 409
+                rid, steps, old_coins, difficulty = int(row[0]), int(row[1])+1, int(row[2]), row[3]
+                coins = max(old_coins, coins)
+                multiplier = classic_road_multiplier(steps, coins, difficulty)
+                cursor.execute("UPDATE web_classic_road_rounds SET steps=?,coins=? WHERE round_id=?", (steps, coins, rid))
+                score = excavation_read_score(cursor, uid, "OWO")
+            connection.commit()
+        return jsonify({"ok": True, "steps": steps, "coins": coins, "multiplier": multiplier, "balance": score})
+    except Exception:
+        app.logger.exception("Classic Road step failed")
+        return jsonify({"ok": False, "error": "step_failed", "message": "進行を保存できませんでした。"}), 503
+
+@app.post("/api/classic-road/cashout")
+def api_classic_road_cashout():
+    user = session.get("user")
+    if not isinstance(user, dict) or not user.get("id"):
+        return jsonify({"ok": False, "error": "login_required"}), 401
+    if not web_th_csrf_ok():
+        return jsonify({"ok": False, "error": "csrf_failed"}), 403
+    data = request.get_json(silent=True) or {}
+    uid = str(user["id"])
+    try:
+        coins = max(0, min(100000, int(data.get("coins", 0))))
+        with connect() as connection:
+            with connection.cursor() as cursor:
+                classic_road_ensure_table(cursor)
+                cursor.execute("SELECT round_id,bet,steps,coins,difficulty FROM web_classic_road_rounds WHERE user_id=? AND status='active' ORDER BY round_id DESC LIMIT 1", (uid,))
+                row = cursor.fetchone()
+                if not row:
+                    connection.rollback()
+                    return jsonify({"ok": False, "error": "no_round", "message": "精算できるゲームがありません。"}), 409
+                rid, bet, steps, old_coins, difficulty = int(row[0]), int(row[1]), int(row[2]), int(row[3]), row[4]
+                coins = max(old_coins, coins)
+                if steps < 1:
+                    connection.rollback()
+                    return jsonify({"ok": False, "error": "no_safe_step", "message": "1歩以上進んでから回収してね。"}), 409
+                multiplier = classic_road_multiplier(steps, coins, difficulty)
+                payout = int(round(bet * multiplier))
+                score = excavation_read_score(cursor, uid, "OWO", lock=True)
+                excavation_write_score(cursor, uid, "OWO", score + payout)
+                cursor.execute("UPDATE web_classic_road_rounds SET coins=?,status='cashed_out',finished_at=CURRENT_TIMESTAMP WHERE round_id=?", (coins, rid))
+                record_web_game_activity(cursor, user, "CHICKEN CLASSIC ROAD", "OWO", bet, payout, payout-bet)
+            connection.commit()
+        schedule_web_coin_log({**user, "currency": "OWO"}, "CHICKEN CLASSIC ROAD", "CASH OUT", payout, score, score+payout, f"Currency: OWO / BET: {bet:,} / STEP: {steps} / COINS: {coins} / MULTIPLIER: {multiplier:.2f}x", payout)
+        return jsonify({"ok": True, "balance": score+payout, "payout": payout, "multiplier": multiplier, "currency": "OWO"})
+    except Exception:
+        app.logger.exception("Classic Road cashout failed")
+        return jsonify({"ok": False, "error": "cashout_failed", "message": "精算に失敗しました。"}), 503
+
+@app.post("/api/classic-road/forfeit")
+def api_classic_road_forfeit():
+    user = session.get("user")
+    if not isinstance(user, dict) or not user.get("id"):
+        return jsonify({"ok": False, "error": "login_required"}), 401
+    if not web_th_csrf_ok():
+        return jsonify({"ok": False, "error": "csrf_failed"}), 403
+    uid = str(user["id"])
+    try:
+        with connect() as connection:
+            with connection.cursor() as cursor:
+                classic_road_ensure_table(cursor)
+                cursor.execute("SELECT round_id,bet,steps FROM web_classic_road_rounds WHERE user_id=? AND status='active' ORDER BY round_id DESC LIMIT 1", (uid,))
+                row = cursor.fetchone()
+                if not row:
+                    connection.rollback()
+                    return jsonify({"ok": False, "error": "no_round", "message": "精算するゲームがありません。"}), 409
+                rid, bet, steps = int(row[0]), int(row[1]), int(row[2])
+                score = excavation_read_score(cursor, uid, "OWO")
+                cursor.execute("UPDATE web_classic_road_rounds SET status='lost',finished_at=CURRENT_TIMESTAMP WHERE round_id=?", (rid,))
+            connection.commit()
+        schedule_web_coin_log({**user, "currency": "OWO"}, "CHICKEN CLASSIC ROAD", "LOSE", 0, score, score, f"Currency: OWO / BET: {bet:,} / STEP: {steps}", 0)
+        return jsonify({"ok": True, "balance": score, "currency": "OWO"})
+    except Exception:
+        app.logger.exception("Classic Road forfeit failed")
+        return jsonify({"ok": False, "error": "forfeit_failed", "message": "BETの精算に失敗しました。"}), 503
+
+
+def run_web():
+    port = int(os.environ.get("PORT", 8080))
+    app.run(host="0.0.0.0", port=port, use_reloader=False)
+
+
+# ==========================================
+# ブラックジャック関連機能（ダブルダウン・終了ログ対応完全版）
+# ==========================================
+
+from PIL import Image
+from io import BytesIO
+import os
+import random
+import asyncio
+import discord
+
+# ==========================================
+# 設定
+# ==========================================
+
+BJ_TIMEOUT = 300
+
+active_blackjack_users = set()
+
+# ==========================================
+# 金額表示
+# ==========================================
+
+def bj_money(amount):
+    return f"MTC {amount:,}"
+
+
+def bj_money_change(amount):
+    if amount > 0:
+        return f"+MTC {amount:,}"
+    elif amount < 0:
+        return f"-MTC {abs(amount):,}"
+    return "±MTC 0"
+
+
+# ==========================================
+# カード画像
+# ==========================================
+
+def get_card_image_path(suit, value):
+
+    if suit == "back":
+        return "cards/IMG_0678.png"
+
+    if suit == "joker":
+        return "cards/IMG_0677.png"
+
+    suit_offsets = {
+        "spade": 625,
+        "club": 638,
+        "diamond": 651,
+        "heart": 664
+    }
+
+    if suit in suit_offsets:
+
+        val_map = {
+            "A": 1,
+            "J": 11,
+            "Q": 12,
+            "K": 13
+        }
+
+        if isinstance(value, str) and value.upper() in val_map:
+            val = val_map[value.upper()]
+        else:
+            val = int(value)
+
+        file_num = suit_offsets[suit] + (val - 1)
+
+        return f"cards/IMG_{file_num:04d}.png"
+
+    return "cards/IMG_0678.png"
+
+
+# ==========================================
+# ブラックジャック用カスタム絵文字
+# ==========================================
+
+BJ_EMOJI_GUILD_SPLITS = {
+    1573260159403294793: range(625, 652),
+    1573260415474073660: range(652, 679),
+}
+BJ_EMOJI_MAP_FILE = Path(os.getenv("DATA_DIR", ".")) / "bj_emoji_map.json"
+BJ_EMOJI_DONE_FILE = Path(os.getenv("DATA_DIR", ".")) / "bj_emoji_registration_done.json"
+bj_emoji_map = load_json(BJ_EMOJI_MAP_FILE, {})
+bj_emoji_registration_done = load_json(BJ_EMOJI_DONE_FILE, False)
+
+
+def get_bj_emoji(file_number):
+    data = bj_emoji_map.get(str(int(file_number)))
+    if not isinstance(data, dict):
+        return None
+    emoji_id = data.get("id")
+    emoji_name = data.get("name")
+    if not emoji_id or not emoji_name:
+        return None
+    return f"<:{emoji_name}:{emoji_id}>"
+
+
+# ユーザーが登録した54枚のカード絵文字（A〜K × 4スート + 裏面 + ジョーカー）
+USER_CARD_EMOJIS = {
+    ("s", 1): "<:s1:1573305697343373383>",
+    ("s", 2): "<:s2:1573305750543925348>",
+    ("s", 3): "<:s3:1573305820261777509>",
+    ("s", 4): "<:s4:1573305883780456590>",
+    ("s", 5): "<:s5:1573305934590124132>",
+    ("s", 6): "<:s6:1573305990915563700>",
+    ("s", 7): "<:s7:1573306049010733086>",
+    ("s", 8): "<:s8:1573306098960564264>",
+    ("s", 9): "<:s9:1573306153524265101>",
+    ("s", 10): "<:s10:1573306233044078723>",
+    ("s", 11): "<:s11:1573306310282317834>",
+    ("s", 12): "<:s12:1573306431963402341>",
+    ("s", 13): "<:s13:1573306500405788732>",
+    ("q", 1): "<:q1:1573306572371796178>",
+    ("q", 2): "<:q2:1573311234126909440>",
+    ("q", 3): "<:q3:1573306687425880154>",
+    ("q", 4): "<:q4:1573306747928445020>",
+    ("q", 5): "<:q5:1573306791083646976>",
+    ("q", 6): "<:q6:1573306838106112120>",
+    ("q", 7): "<:q7:1573306889347928084>",
+    ("q", 8): "<:q8:1573306947950616666>",
+    ("q", 9): "<:q9:1573307010114650272>",
+    ("q", 10): "<:q10:1573307074467729490>",
+    ("q", 11): "<:q11:1573307125554483232>",
+    ("q", 12): "<:q12:1573307177538551818>",
+    ("q", 13): "<:q13:1573307197281140796>",
+    ("d", 1): "<:d1:1573307226851123200>",
+    ("d", 2): "<:d2:1573307256320295093>",
+    ("d", 3): "<:d3:1573307278390595644>",
+    ("d", 4): "<:d4:1573307314524651550>",
+    ("d", 5): "<:d5:1573307510272823366>",
+    ("d", 6): "<:d6:1573307556506378321>",
+    ("d", 7): "<:d7:1573307593278095360>",
+    ("d", 8): "<:d8:1573307633065140285>",
+    ("d", 9): "<:d9:1573307668293099663>",
+    ("d", 10): "<:d10:1573307710038876230>",
+    ("d", 11): "<:d11:1573307736949792819>",
+    ("d", 12): "<:d12:1573307758416236595>",
+    ("d", 13): "<:d13:1573307802070286357>",
+    ("h", 1): "<:h1:1573307852641009775>",
+    ("h", 2): "<:h2:1573307891165823046>",
+    ("h", 3): "<:h3:1573307936812306492>",
+    ("h", 4): "<:h4:1573307982782013550>",
+    ("h", 5): "<:h5:1573308007490781245>",
+    ("h", 6): "<:h6:1573308050717020250>",
+    ("h", 7): "<:h7:1573308077074284645>",
+    ("h", 8): "<:h8:1573308111828033717>",
+    ("h", 9): "<:h9:1573308130127904888>",
+    ("h", 10): "<:h10:1573308159081185320>",
+    ("h", 11): "<:h11:1573308191679184906>",
+    ("h", 12): "<:h12:1573309679826763959>",
+    ("h", 13): "<:h13:1573309699334344754>",
+    ("back", 0): "<:back:1573309763108864010>",
+    ("joker", 0): "<:jk:1573309728816242791>",
+}
+
+def get_card_emoji(suit, value):
+    """登録済みの54個のカスタム絵文字からカード表示を取得する。"""
+    if suit in ("back", "joker"):
+        return USER_CARD_EMOJIS.get((suit, 0))
+    value_map = {"A": 1, "J": 11, "Q": 12, "K": 13}
+    try:
+        rank = value_map.get(str(value).upper(), int(value) if str(value).isdigit() else None)
+    except (TypeError, ValueError):
+        rank = None
+    suit_map = {
+        "spade": "s",
+        "club": "q",
+        "diamond": "d",
+        "heart": "h",
+        "s": "s",
+        "q": "q",
+        "d": "d",
+        "h": "h",
+    }
+    emoji_suit = suit_map.get(str(suit).lower())
+    if emoji_suit is None or rank is None:
+        return None
+    return USER_CARD_EMOJIS.get((emoji_suit, rank))
+
+
+def prepare_bj_emoji_image(path):
+    """カード全体を切らずに透明背景の128x128絵文字画像へ収める。"""
+    if not os.path.exists(path):
+        raise FileNotFoundError(f"カード画像が見つかりません: {path}")
+
+    with Image.open(path) as source:
+        card = source.convert("RGBA")
+        resampling = getattr(Image, "Resampling", Image)
+        card.thumbnail((112, 112), resampling.LANCZOS)
+        # 余白は完全な透明にし、カード画像の見た目はそのまま残す。
+        canvas = Image.new("RGBA", (128, 128), (0, 0, 0, 0))
+        x = (128 - card.width) // 2
+        y = (128 - card.height) // 2
+        canvas.alpha_composite(card, (x, y))
+        buffer = BytesIO()
+        canvas.save(buffer, format="PNG", optimize=True)
+        return buffer.getvalue()
+
+
+@app_commands.guilds(
+    discord.Object(id=1573260159403294793),
+    discord.Object(id=1573260415474073660),
+)
+@bot.tree.command(
+    name="bj-emoji-register",
+    description="ブラックジャックのカード絵文字54個を2つのサーバーに登録する（一度だけ）",
+)
+async def register_bj_emojis(interaction: discord.Interaction):
+    if interaction.guild is None or interaction.guild.id not in BJ_EMOJI_GUILD_SPLITS:
+        await interaction.response.send_message(
+            "このコマンドは指定された2つのサーバーでのみ使えます。",
+            ephemeral=True,
+        )
+        return
+
+    await interaction.response.defer(ephemeral=True, thinking=True)
+
+    target_guilds = {}
+    prepared = {}
+    try:
+        # 登録前に両サーバーの権限・空き枠・全画像をまとめて確認する
+        for guild_id, file_numbers in BJ_EMOJI_GUILD_SPLITS.items():
+            guild = bot.get_guild(guild_id)
+            if guild is None:
+                raise RuntimeError(f"Botがサーバー {guild_id} に参加していません。")
+
+            bot_member = guild.get_member(bot.user.id) if bot.user else None
+            if bot_member is None or not bot_member.guild_permissions.manage_emojis_and_stickers:
+                raise RuntimeError(
+                    f"サーバー {guild_id} でBotに「絵文字とスタンプの管理」権限がありません。"
+                )
+
+            wanted_names = {f"bj_{number}" for number in file_numbers}
+            existing = {
+                emoji.name: emoji
+                for emoji in guild.emojis
+                if emoji.name in wanted_names
+            }
+            missing = [
+                number for number in file_numbers
+                if f"bj_{number}" not in existing
+            ]
+            available = guild.emoji_limit - len(guild.emojis)
+            if len(missing) > available:
+                raise RuntimeError(
+                    f"サーバー {guild_id} の空き枠不足。必要: {len(missing)}個 / 空き: {available}個"
+                )
+
+            target_guilds[guild_id] = (guild, existing)
+            for number in file_numbers:
+                prepared[number] = prepare_bj_emoji_image(
+                    f"cards/IMG_{number:04d}.png"
+                )
+
+    except Exception as error:
+        await interaction.edit_original_response(
+            content=f"登録前チェックで停止したよ。\n{error}"
+        )
+        return
+
+    new_map = dict(bj_emoji_map)
+    completed = 0
+    failed = []
+    total = sum(len(numbers) for numbers in BJ_EMOJI_GUILD_SPLITS.values())
+
+    for guild_id, file_numbers in BJ_EMOJI_GUILD_SPLITS.items():
+        guild, existing = target_guilds[guild_id]
+        for number in file_numbers:
+            name = f"bj_{number}"
+            emoji = existing.get(name)
+
+            if emoji is None:
+                # 一時的なDiscord側エラーだけ最大3回まで再試行する。
+                for attempt in range(3):
+                    try:
+                        emoji = await guild.create_custom_emoji(
+                            name=name,
+                            image=prepared[number],
+                            reason="ブラックジャック用カード絵文字の一括登録",
+                        )
+                        break
+                    except discord.HTTPException as error:
+                        if error.status not in (500, 502, 503, 504) or attempt == 2:
+                            failed.append(f"{name}: {error}")
+                            break
+                        await asyncio.sleep(1.5 * (attempt + 1))
+                    except Exception as error:
+                        failed.append(f"{name}: {error}")
+                        break
+
+            if emoji is not None:
+                new_map[str(number)] = {
+                    "guild_id": guild_id,
+                    "id": emoji.id,
+                    "name": emoji.name,
+                }
+                completed += 1
+
+            # 3個ごとに進捗を更新。大量の編集リクエストも避ける。
+            if completed % 3 == 0 or completed == total or (number == list(file_numbers)[-1]):
+                status = f"絵文字登録中：{completed}/{total}個"
+                if failed:
+                    status += f"\n失敗：{len(failed)}個（最後まで続けるよ）"
+                try:
+                    await interaction.edit_original_response(content=status)
+                except discord.HTTPException:
+                    pass
+
+        # サーバーごとに途中経過を保存し、失敗時も成功分を失わない
+        save_json(BJ_EMOJI_MAP_FILE, new_map)
+
+    bj_emoji_map.clear()
+    bj_emoji_map.update(new_map)
+
+    if not failed and completed == total:
+        save_json(BJ_EMOJI_DONE_FILE, True)
+        bj_emoji_registration_done = True
+        # スラッシュコマンドは起動時のグローバル同期に一本化。ここでは再同期しない。
+        await interaction.edit_original_response(
+            content=(
+                f"登録完了！ {completed}/{total}個\n"
+                "サーバー①：27個\nサーバー②：27個"
+            )
+        )
+    else:
+        save_json(BJ_EMOJI_DONE_FILE, False)
+        bj_emoji_registration_done = False
+        detail = "\n".join(failed[:12])
+        await interaction.edit_original_response(
+            content=(
+                f"登録処理終了：成功 {completed}/{total}個、失敗 {len(failed)}個。\n"
+                "成功したIDは保存済み。もう一度コマンドを実行すると、残りだけ登録するよ。\n"
+                + detail
+            )[:1900]
+        )
+
+
+@app_commands.guilds(
+    discord.Object(id=1573260159403294793),
+    discord.Object(id=1573260415474073660),
+)
+@bot.tree.command(
+    name="bj-emoji-delete",
+    description="ブラックジャック用のカード絵文字54個を両サーバーから削除する",
+)
+async def delete_bj_emojis(interaction: discord.Interaction):
+    if interaction.guild is None or interaction.guild.id not in BJ_EMOJI_GUILD_SPLITS:
+        await interaction.response.send_message(
+            "このコマンドは指定された2つのサーバーでのみ使えます。",
+            ephemeral=True,
+        )
+        return
+
+    if interaction.user.id != OWNER_USER_ID:
+        await interaction.response.send_message(
+            "この操作はBot所有者だけが実行できます。",
+            ephemeral=True,
+        )
+        return
+
+    await interaction.response.defer(ephemeral=True, thinking=True)
+    deleted = 0
+    errors = []
+
+    for guild_id, file_numbers in BJ_EMOJI_GUILD_SPLITS.items():
+        guild = bot.get_guild(guild_id)
+        if guild is None:
+            errors.append(f"サーバー {guild_id}: Botが参加していません")
+            continue
+
+        bot_member = guild.get_member(bot.user.id) if bot.user else None
+        if bot_member is None or not bot_member.guild_permissions.manage_emojis_and_stickers:
+            errors.append(f"サーバー {guild_id}: Botに絵文字管理権限がありません")
+            continue
+
+        target_names = {f"bj_{number}" for number in file_numbers}
+        for emoji in list(guild.emojis):
+            if emoji.name not in target_names:
+                continue
+            try:
+                await emoji.delete(reason="ブラックジャックカード絵文字の透明背景版へ入れ替え")
+                deleted += 1
+            except Exception as error:
+                errors.append(f"{guild.name}/{emoji.name}: {error}")
+
+    # 登録済みIDを破棄し、透明背景版を再登録できる状態に戻す
+    new_map = {
+        key: value for key, value in bj_emoji_map.items()
+        if not (str(key).isdigit() and 625 <= int(key) <= 678)
+    }
+    save_json(BJ_EMOJI_MAP_FILE, new_map)
+    bj_emoji_map.clear()
+    bj_emoji_map.update(new_map)
+    save_json(BJ_EMOJI_DONE_FILE, False)
+    bj_emoji_registration_done = False
+
+    result = f"削除した絵文字: {deleted}/54個"
+    if errors:
+        result += "\n一部削除できなかったよ:\n" + "\n".join(errors[:8])
+    else:
+        result += "\n54個の登録枠を空けたよ。次に /bj-emoji-register を実行してね。"
+    await interaction.followup.send(result[:1900], ephemeral=True)
+
+
+# ==========================================
+# 横並び画像作成
+# ==========================================
+
+def merge_horizontal(image_paths):
+
+    try:
+
+        if not image_paths:
+            return None
+
+        images = []
+
+        for path in image_paths:
+
+            if not os.path.exists(path):
+                print(f"[BJ IMAGE ERROR] File not found: {path}")
+                return None
+
+            with Image.open(path) as source:
+                images.append(source.convert("RGBA"))
+
+        h = max(img.height for img in images)
+
+        resized_images = []
+
+        for img in images:
+
+            if img.height != h:
+                new_width = int(img.width * h / img.height)
+                img = img.resize((new_width, h))
+
+            resized_images.append(img)
+
+        total_width = sum(img.width for img in resized_images)
+
+        merged_img = Image.new(
+            "RGBA",
+            (total_width, h),
+            (0, 0, 0, 0)
+        )
+
+        x_offset = 0
+
+        for img in resized_images:
+
+            merged_img.paste(
+                img,
+                (x_offset, 0),
+                img
+            )
+
+            x_offset += img.width
+
+        return merged_img
+
+    except Exception as e:
+
+        print(f"[BJ HORIZONTAL ERROR] {e}")
+        return None
+
+
+# ==========================================
+# 上下合体画像作成
+# ==========================================
+
+def create_bj_table_image(
+    dealer_paths,
+    player_paths,
+    output_path
+):
+
+    try:
+
+        img_dealer = merge_horizontal(dealer_paths)
+        img_player = merge_horizontal(player_paths)
+
+        if img_dealer is None or img_player is None:
+            return None
+
+        max_width = max(
+            img_dealer.width,
+            img_player.width
+        )
+
+        total_height = (
+            img_dealer.height +
+            img_player.height
+        )
+
+        table_img = Image.new(
+            "RGBA",
+            (max_width, total_height),
+            (0, 0, 0, 0)
+        )
+
+        d_x = (max_width - img_dealer.width) // 2
+        p_x = (max_width - img_player.width) // 2
+
+        table_img.paste(
+            img_dealer,
+            (d_x, 0),
+            img_dealer
+        )
+
+        table_img.paste(
+            img_player,
+            (p_x, img_dealer.height),
+            img_player
+        )
+
+        os.makedirs("cards", exist_ok=True)
+
+        # カード全体を従来表示の約1/3に縮小。背景は透明のまま維持する。
+        display_size = (
+            max(1, table_img.width // 3),
+            max(1, table_img.height // 3),
+        )
+        table_img = table_img.resize(display_size, Image.Resampling.LANCZOS)
+
+        table_img.save(output_path)
+
+        return output_path
+
+    except Exception as e:
+
+        print(f"[BJ TABLE ERROR] {e}")
+        return None
+
+
+# ==========================================
+# 手札合計計算
+# ==========================================
+
+def calculate_hand(hand):
+
+    score = 0
+    aces = 0
+
+    for card in hand:
+
+        val = card["val"]
+
+        if val in ["J", "Q", "K"]:
+            score += 10
+
+        elif val == "A":
+            score += 11
+            aces += 1
+
+        else:
+            score += int(val)
+
+    while score > 21 and aces > 0:
+        score -= 10
+        aces -= 1
+
+    return score
+
+
+# ==========================================
+# ブラックジャック判定
+# ==========================================
+
+def is_blackjack(hand):
+
+    if len(hand) != 2:
+        return False
+
+    values = [card["val"] for card in hand]
+
+    has_ace = "A" in values
+
+    has_ten = any(
+        val in ["10", "J", "Q", "K"]
+        for val in values
+    )
+
+    return has_ace and has_ten
+
+
+# ==========================================
+# ブラックジャック画面
+# ==========================================
+
+class BlackjackView(discord.ui.View):
+
+    def __init__(
+        self,
+        ctx,
+        deck,
+        player_hand,
+        dealer_hand,
+        bet
+    ):
+
+        super().__init__(timeout=BJ_TIMEOUT)
+
+        self.ctx = ctx
+        self.deck = deck
+
+        self.player_hand = player_hand
+        self.dealer_hand = dealer_hand
+
+        # 元の賭け金
+        self.original_bet = bet
+
+        # 現在の合計賭け金
+        self.bet = bet
+
+        self.message = None
+        self.lock = asyncio.Lock()
+
+        self.game_over = False
+        self.settled = False
+
+        self.user_id = ctx.author.id
+
+        # ダブルダウン使用済みか
+        self.doubled_down = False
+
+        # 最初の2枚の状態でのみ使用可能
+        self.can_double_down = True
+
+        # ログ二重送信防止
+        self.log_sent = False
+
+        self.image_path = f"cards/bj_table_{id(self)}.png"
+        game_settings = get_server_settings(ctx.guild.id if ctx.guild else None)
+        self.card_mode = game_settings.get("bj_card_mode", "emoji")
+
+    # --------------------------------------
+    # 勝敗決済
+    # --------------------------------------
+
+    def settle_game(self, outcome):
+
+        if self.settled:
+            return 0, 0
+
+        if outcome == "bj":
+
+            # ブラックジャック：2.5倍返却
+            returned = self.bet * 5 // 2
+
+        elif outcome == "win":
+
+            # 通常勝利：2倍返却
+            returned = self.bet * 2
+
+        elif outcome == "push":
+
+            # 引き分け：全額返却
+            returned = self.bet
+
+        else:
+
+            # 敗北：返却なし
+            returned = 0
+
+        profit = returned - self.bet
+
+        # 残高更新
+        current_score = get_score(self.user_id)
+
+        set_score(
+            self.user_id,
+            current_score + returned
+        )
+
+        # 残高更新成功後に決済済みにする
+        self.settled = True
+
+        active_blackjack_users.discard(self.user_id)
+
+        return profit, returned
+
+    # --------------------------------------
+    # ゲーム終了処理
+    # --------------------------------------
+
+    def finish_game(self, result, outcome):
+
+        if self.game_over:
+            return
+
+        profit, returned = self.settle_game(outcome)
+
+        self.game_over = True
+
+        self.can_double_down = False
+
+        for child in self.children:
+            child.disabled = True
+
+        if outcome in ["win", "bj"]:
+            color = discord.Color.green()
+
+        elif outcome == "lose":
+            color = discord.Color.red()
+
+        else:
+            color = discord.Color.light_grey()
+
+        self.final_profit = profit
+        self.final_returned = returned
+
+        self.final_result = result
+        self.final_color = color
+
+    # --------------------------------------
+    # 終了ログ送信
+    # --------------------------------------
+
+    async def send_bj_log(self):
+
+        # 未決済・送信済みなら何もしない
+        if self.log_sent or not self.settled:
+            return
+
+        self.log_sent = True
+
+        try:
+
+            channel = bot.get_channel(LOG_CHANNEL_ID)
+
+            if channel is None:
+                channel = await bot.fetch_channel(LOG_CHANNEL_ID)
+
+            # プレイヤーの手札
+            player_cards = ", ".join(
+                f"{card['suit'].upper()} {card['val']}"
+                for card in self.player_hand
+            )
+
+            # ディーラーの手札
+            dealer_cards = ", ".join(
+                f"{card['suit'].upper()} {card['val']}"
+                for card in self.dealer_hand
+            )
+
+            hand_text = (
+                f"**プレイヤー：** {player_cards} "
+                f"({calculate_hand(self.player_hand)})\n"
+                f"**ディーラー：** {dealer_cards} "
+                f"({calculate_hand(self.dealer_hand)})"
+            )
+
+            # 決済後の残高
+            score = get_score(self.user_id)
+
+            embed = discord.Embed(
+                title="🃏 ブラックジャック終了ログ",
+                color=self.final_color
+            )
+
+            embed.add_field(
+                name="ログ名",
+                value=self.ctx.author.display_name,
+                inline=False
+            )
+
+            embed.add_field(
+                name="手札",
+                value=hand_text,
+                inline=False
+            )
+
+            embed.add_field(
+                name="利益",
+                value=bj_money_change(self.final_profit),
+                inline=True
+            )
+
+            embed.add_field(
+                name="返却",
+                value=bj_money(self.final_returned),
+                inline=True
+            )
+
+            embed.add_field(
+                name="残高",
+                value=bj_money(score),
+                inline=True
+            )
+
+            if self.ctx.guild is not None:
+                embed.add_field(
+                    name="プレイしたサーバー",
+                    value=f"{self.ctx.guild.name} (ID: {self.ctx.guild.id})",
+                    inline=False,
+                )
+
+            await channel.send(embed=embed)
+
+            # 勝利時は全ゲーム共通のCasino Win Logにも記録する。
+            if self.final_profit > 0:
+                await send_win_log(
+                    self.ctx.guild,
+                    self.ctx.author,
+                    "BLACKJACK",
+                    self.final_profit,
+                    self.final_returned,
+                    self.bet,
+                    f"結果: {self.final_result}",
+                )
+
+        except Exception as e:
+
+            print(f"[BJ LOG ERROR] {e}")
+
+    # --------------------------------------
+    # 山札確認
+    # --------------------------------------
+
+    def check_deck(self):
+
+        if not self.deck:
+            raise RuntimeError("山札がなくなりました。")
+
+    # --------------------------------------
+    # 操作できる人を制限
+    # --------------------------------------
+
+    async def interaction_check(self, interaction):
+
+        if interaction.user.id == self.user_id:
+            return True
+
+        await interaction.response.send_message(
+            "You cannot control another player's game.",
+            ephemeral=True
+        )
+
+        return False
+
+    # --------------------------------------
+    # ディーラーの勝負処理
+    # --------------------------------------
+
+    def resolve_dealer(self):
+
+        while calculate_hand(self.dealer_hand) < 17:
+
+            self.check_deck()
+
+            self.dealer_hand.append(
+                self.deck.pop()
+            )
+
+        p_score = calculate_hand(self.player_hand)
+        d_score = calculate_hand(self.dealer_hand)
+
+        if d_score > 21:
+
+            result = "DEALER BUSTS — YOU WIN! 🎉"
+            outcome = "win"
+
+        elif p_score > d_score:
+
+            result = "YOU WIN! 🏆"
+            outcome = "win"
+
+        elif p_score < d_score:
+
+            result = "YOU LOSE 😢"
+            outcome = "lose"
+
+        else:
+
+            result = "PUSH 🤝"
+            outcome = "push"
+
+        self.finish_game(result, outcome)
+
+    # --------------------------------------
+    # 操作エラー表示
+    # --------------------------------------
+
+    async def send_error(self, interaction, message):
+
+        try:
+
+            await interaction.followup.send(
+                message,
+                ephemeral=True
+            )
+
+        except discord.HTTPException:
+            pass
+
+    # --------------------------------------
+    # タイムアウト
+    # --------------------------------------
+
+    async def on_timeout(self):
+
+        async with self.lock:
+
+            if self.game_over:
+                return
+
+            self.finish_game(
+                "TIMEOUT — BET FORFEITED",
+                "lose"
+            )
+
+            # 終了ログ
+            await self.send_bj_log()
+
+            embed, files = self.create_embed_and_files(
+                game_over=True
+            )
+
+            if self.message:
+
+                try:
+
+                    await self.message.edit(
+                        embed=embed,
+                        attachments=files,
+                        view=self
+                    )
+
+                except discord.HTTPException as e:
+
+                    print(f"[BJ TIMEOUT ERROR] {e}")
+
+            self.stop()
+
+    # ======================================
+    # ヒット
+    # ======================================
+
+    @discord.ui.button(
+        label="HIT",
+        style=discord.ButtonStyle.green
+    )
+    async def hit(
+        self,        interaction: discord.Interaction,
+        button: discord.ui.Button
+    ):
+
+        await interaction.response.defer()
+
+        async with self.lock:
+
+            if self.game_over:
+
+                await self.send_error(
+                    interaction,
+                    "This game has ended."
+                )
+                return
+
+            try:
+
+                # ヒットしたらダブルダウン不可
+                self.can_double_down = False
+                self.double_down.disabled = True
+
+                self.check_deck()
+
+                self.player_hand.append(
+                    self.deck.pop()
+                )
+
+                p_score = calculate_hand(
+                    self.player_hand
+                )
+
+                if p_score > 21:
+
+                    self.finish_game(
+                        "BUST — YOU LOSE 😭",
+                        "lose"
+                    )
+
+                # ゲーム終了時だけログ送信
+                if self.game_over:
+                    await self.send_bj_log()
+
+                embed, files = self.create_embed_and_files(
+                    game_over=self.game_over
+                )
+
+                await interaction.edit_original_response(
+                    embed=embed,
+                    attachments=files,
+                    view=self
+                )
+
+                if self.game_over:
+                    self.stop()
+
+            except Exception as e:
+
+                print(f"[BJ HIT ERROR] {e}")
+
+                await self.send_error(
+                    interaction,
+                    "An error occurred."
+                )
+
+    # ======================================
+    # スタンド    # ======================================
+
+    @discord.ui.button(
+        label="STAND",
+        style=discord.ButtonStyle.blurple
+    )
+    async def stand(
+        self,
+        interaction: discord.Interaction,
+        button: discord.ui.Button
+    ):
+
+        await interaction.response.defer()
+
+        async with self.lock:
+
+            if self.game_over:
+
+                await self.send_error(
+                    interaction,
+                    "This game has ended."
+                )
+                return
+
+            try:
+
+                # スタンドしたらダブルダウン不可
+                self.can_double_down = False
+                self.double_down.disabled = True
+
+                self.resolve_dealer()
+
+                # 終了ログ
+                await self.send_bj_log()
+
+                embed, files = self.create_embed_and_files(
+                    game_over=True
+                )
+
+                await interaction.edit_original_response(
+                    embed=embed,
+                    attachments=files,
+                    view=self
+                )
+
+                self.stop()
+
+            except Exception as e:
+
+                print(f"[BJ STAND ERROR] {e}")
+
+                await self.send_error(
+                    interaction,
+                    "An error occurred."
+                )
+
+    # ======================================
+    # ダブルダウン
+    # ======================================
+
+    @discord.ui.button(
+        label="DOUBLE",
+        style=discord.ButtonStyle.red
+    )
+    async def double_down(
+        self,
+        interaction: discord.Interaction,
+        button: discord.ui.Button
+    ):
+
+        await interaction.response.defer()
+
+        async with self.lock:
+
+            if self.game_over:
+
+                await self.send_error(
+                    interaction,
+                    "This game has ended."
+                )
+                return
+
+            # 使用済みなら拒否
+            if self.doubled_down or not self.can_double_down:
+
+                button.disabled = True
+
+                await self.send_error(
+                    interaction,
+                    "Double is not available."
+                )
+                return
+
+            try:
+
+                # 追加で必要な金額
+                additional_bet = self.original_bet
+
+                current_score = get_score(self.user_id)
+
+                # 残高確認
+                if current_score < additional_bet:
+
+                    await self.send_error(
+                        interaction,
+                        f"Insufficient balance.\n"
+                        f"Additional amount required: {bj_money(additional_bet)}\n"
+                        f"Current balance: {bj_money(current_score)}"
+                    )
+                    return
+
+                # ==================================
+                # 二重使用防止
+                # ==================================
+
+                self.doubled_down = True
+                self.can_double_down = False
+
+                # 即座にボタン無効化
+                button.disabled = True
+
+                # ヒット・スタンドも無効化
+                self.hit.disabled = True
+                self.stand.disabled = True
+
+                # ==================================
+                # 追加賭け金徴収
+                # ==================================
+
+                set_score(
+                    self.user_id,
+                    current_score - additional_bet
+                )
+
+                # 合計賭け金を2倍にする
+                self.bet += additional_bet
+
+                # ==================================
+                # カードを1枚だけ引く
+                # ==================================
+
+                self.check_deck()
+
+                self.player_hand.append(
+                    self.deck.pop()
+                )
+
+                p_score = calculate_hand(
+                    self.player_hand
+                )
+
+                # ==================================
+                # 自動勝負
+                # ==================================
+
+                if p_score > 21:
+
+                    self.finish_game(
+                        "DOUBLE BUST — YOU LOSE 😭",
+                        "lose"
+                    )
+
+                else:
+
+                    self.resolve_dealer()
+
+                # 終了ログ
+                await self.send_bj_log()
+
+                embed, files = self.create_embed_and_files(
+                    game_over=True
+                )
+
+                await interaction.edit_original_response(
+                    embed=embed,
+                    attachments=files,
+                    view=self
+                )
+
+                self.stop()
+
+            except Exception as e:
+
+                print(f"[BJ DOUBLE DOWN ERROR] {e}")
+
+                await self.send_error(
+                    interaction,
+                    "ダブルダウンの処理中にエラーが発生しました。"
+                )
+
+    # ======================================
+    # Embed・画像作成
+    # ======================================
+
+    def create_embed_and_files(self, game_over=False):
+
+        color = (
+            self.final_color
+            if game_over and self.settled
+            else discord.Color.gold()
+        )
+
+        embed = discord.Embed(
+            title="🃏 BLACKJACK",
+            color=color
+        )
+
+        p_score = calculate_hand(self.player_hand)
+        d_score = calculate_hand(self.dealer_hand)
+
+        # ----------------------------------
+        # ディーラー・プレイヤーのカード表示
+        # ----------------------------------
+
+        if game_over:
+            dealer_text = f"HAND (TOTAL: {d_score})"
+            dealer_cards = list(self.dealer_hand)
+        else:
+            dealer_text = "HAND (2ND CARD HIDDEN)"
+            dealer_cards = [self.dealer_hand[0]]
+
+        if self.card_mode == "photo":
+            dealer_paths = [
+                get_card_image_path(card["suit"], card["val"])
+                for card in dealer_cards
+            ]
+            if not game_over:
+                dealer_paths.append(get_card_image_path("back", 0))
+            player_paths = [
+                get_card_image_path(card["suit"], card["val"])
+                for card in self.player_hand
+            ]
+            table_path = create_bj_table_image(
+                dealer_paths,
+                player_paths,
+                self.image_path,
+            )
+            if table_path:
+                files = [discord.File(table_path, filename="bj_cards.png")]
+                embed.set_image(url="attachment://bj_cards.png")
+            else:
+                files = []
+            d_cards_str = "写真を確認してね。"
+            p_cards_str = "写真を確認してね。"
+        else:
+            dealer_emojis = [
+                get_card_emoji(card["suit"], card["val"])
+                or f"{card['suit'].upper()} {card['val']}"
+                for card in dealer_cards
+            ]
+            if not game_over:
+                dealer_emojis.append(get_card_emoji("back", 0) or "HIDDEN")
+            d_cards_str = " ".join(dealer_emojis)
+
+            player_emojis = [
+                get_card_emoji(card["suit"], card["val"])
+                or f"{card['suit'].upper()} {card['val']}"
+                for card in self.player_hand
+            ]
+            p_cards_str = " ".join(player_emojis)
+            files = []
+
+        # ----------------------------------
+        # 手札表示（見た目のみ：カードを大きな見出しにする）
+        # ----------------------------------
+
+        embed.description = (
+            f"**DEALER {dealer_text}**\n"
+            f"# {d_cards_str}\n\n"
+            f"**PLAYER HAND (TOTAL: {p_score})**\n"
+            f"# {p_cards_str}"
+        )
+
+        # ----------------------------------
+        # 賭け金表示
+        # ----------------------------------
+
+        embed.add_field(
+            name="💰 BET",
+            value=bj_money(self.bet),
+            inline=True
+        )
+
+        if self.doubled_down:
+
+            embed.add_field(
+                name="EXTRA BET",
+                value=bj_money(self.original_bet),
+                inline=True
+            )
+
+        # ----------------------------------
+        # 終了後
+        # ----------------------------------
+
+        if game_over:
+
+            embed.add_field(
+                name="RESULT",
+                value=self.final_result,
+                inline=False
+            )
+
+            embed.add_field(
+                name="📊 PROFIT",
+                value=f"**{bj_money_change(self.final_profit)}**",
+                inline=True
+            )
+
+            embed.add_field(
+                name="💵 RETURN",
+                value=f"**{bj_money(self.final_returned)}**",
+                inline=True
+            )
+
+            embed.set_footer(
+                text="BLACKJACK • GAME OVER"
+            )
+
+        else:
+
+            embed.add_field(
+                name="🎮 ACTIONS",
+                value=(
+                    "HIT: Draw a card\n"
+                    "STAND: Keep your hand\n"
+                    "DOUBLE: Double your bet and draw one card"
+                ),
+                inline=False
+            )
+
+        return embed, files
+
+
+# ==========================================
+# ブラックジャック開始コマンド
+# ==========================================
+
+@bot.command(name="bj")
+async def blackjack(ctx, bet: int = None):
+
+    user_id = ctx.author.id
+
+    # --------------------------------------
+    # 賭け金確認
+    # --------------------------------------
+
+    if bet is None:
+        await ctx.send("使い方：`.bj 1000`")
+        return
+
+    # サーバーの設定（最低・最高賭け金）を取得
+    settings = get_server_settings(ctx.guild.id)
+    bet_limits = settings.get("bet_limits", {})
+    bj_limit = bet_limits.get("bj", {"min": 0, "max": "inf"})
+    
+    min_bet = bj_limit.get("min", 0)
+    max_bet = bj_limit.get("max", "inf")
+
+    if bet < min_bet:
+        await ctx.send(f"ブラックジャックの最低賭け金は **{bj_money(min_bet)}** です。")
+        return
+
+    if max_bet != "inf" and bet > max_bet:
+        max_str = bj_money(max_bet)
+        await ctx.send(f"ブラックジャックの最高賭け金は **{max_str}** までです。")
+        return
+
+    # --------------------------------------
+    # 同時ゲーム防止
+    # --------------------------------------
+
+    if user_id in active_blackjack_users:
+
+        await ctx.send(
+            "既にブラックジャックをプレイ中です！"
+        )
+        return
+
+    # --------------------------------------
+    # 残高確認
+    # --------------------------------------
+
+    score = get_score(user_id)
+
+    if score < bet:
+
+        await ctx.send(
+            f"Insufficient balance.\n"
+            f"必要額：{bj_money(bet)}\n"
+            f"現在の残高：{bj_money(score)}"
+        )
+        return
+
+    # --------------------------------------
+    # ゲーム開始
+    # --------------------------------------
+
+    active_blackjack_users.add(user_id)
+
+    try:
+
+        set_score(
+            user_id,
+            score - bet
+        )
+
+        # ----------------------------------
+        # 山札作成
+        # ----------------------------------
+
+        suits = [
+            "spade",
+            "club",
+            "diamond",
+            "heart"
+        ]
+
+        values = [
+            "A", "2", "3", "4", "5",
+            "6", "7", "8", "9", "10",
+            "J", "Q", "K"
+        ]
+
+        deck = [
+            {"suit": s, "val": v}
+            for s in suits
+            for v in values
+        ]
+
+        random.shuffle(deck)
+
+        # ----------------------------------
+        # 初期手札
+        # ----------------------------------
+
+        player_hand = [
+            deck.pop(),
+            deck.pop()
+        ]
+
+        dealer_hand = [
+            deck.pop(),
+            deck.pop()
+        ]
+
+        # ----------------------------------
+        # View作成
+        # ----------------------------------
+
+        view = BlackjackView(
+            ctx,
+            deck,
+            player_hand,
+            dealer_hand,
+            bet
+        )
+
+        # ----------------------------------
+        # 初期BJ判定
+        # ----------------------------------
+
+        player_bj = is_blackjack(player_hand)
+        dealer_bj = is_blackjack(dealer_hand)
+
+        if player_bj and dealer_bj:
+
+            view.finish_game(
+                "BOTH BLACKJACK — PUSH 🤝",
+                "push"
+            )
+
+        elif player_bj:
+
+            view.finish_game(
+                "NATURAL BLACKJACK — YOU WIN! 🎉",
+                "bj"
+            )
+
+        elif dealer_bj:
+
+            view.finish_game(
+                "DEALER BLACKJACK — YOU LOSE",
+                "lose"
+            )
+
+        # ----------------------------------
+        # Embed作成
+        # ----------------------------------
+
+        embed, files = view.create_embed_and_files(
+            game_over=view.game_over
+        )
+
+        if files:
+
+            view.message = await ctx.send(
+                embed=embed,
+                files=files,
+                view=view
+            )
+
+        else:
+
+            view.message = await ctx.send(
+                embed=embed,
+                view=view
+            )
+
+        # 初期ブラックジャックなどで即終了した場合
+        if view.game_over:
+            await view.send_bj_log()
+            view.stop()
+
+    except Exception as e:
+
+        print(f"[BJ START ERROR] {type(e).__name__}: {e}")
+        import traceback
+        traceback.print_exc()
+
+        # 開始失敗時の返金
+        if 'view' not in locals() or not view.settled:
+
+            try:
+
+                current_score = get_score(user_id)
+
+                set_score(
+                    user_id,
+                    current_score + bet
+                )
+
+            except Exception as refund_error:
+
+                print(f"[BJ REFUND ERROR] {refund_error}")
+
+            active_blackjack_users.discard(user_id)
+
+        await ctx.send(
+            "ブラックジャックの開始に失敗しました。"
+        )
+        
+from PIL import Image, ImageDraw
+import os
+
+from PIL import Image, ImageDraw
+import os
+
+from PIL import Image, ImageDraw
+import os
+
+import os
+import random
+import asyncio
+import math
+from datetime import datetime, timezone
+import discord
+from PIL import Image, ImageDraw
+
+# ==================================================
+# 🎡 ルーレットゲーム（ボール位置・半径調整完了版）
+# ==================================================
+
+# ジャックポットのプール管理用関数
+def get_jackpot_pool():
+    if "pool" not in jackpot_data:
+        jackpot_data["pool"] = 10000
+        save_json(JACKPOT_FILE, jackpot_data)
+    return int(jackpot_data["pool"])
+
+def add_jackpot_pool(amount):
+    current = get_jackpot_pool()
+    jackpot_data["pool"] = current + int(amount)
+    save_json(JACKPOT_FILE, jackpot_data)
+    return jackpot_data["pool"]
+
+def reset_jackpot_pool(amount=10000):
+    jackpot_data["pool"] = int(amount)
+    save_json(JACKPOT_FILE, jackpot_data)
+
+
+# 各ベット位置の正確な座標マップ（ベット確認用のテーブル画像サイズ: 1070 × 607 用）
+ROULETTE_COORDINATES = {
+    # 色（ダイヤの位置）
+    "red": (469, 119),
+    "black": (600, 119),
+    
+    # 奇数・偶数・ハイロー・ダースなど（外側エリアの座標）
+    "even": (300, 119),
+    "odd": (700, 119),
+    "1 to 18": (180, 119),
+    "19 to 36": (820, 119),
+    "1 to 12": (300, 550),
+    "13 to 24": (535, 550),
+    "25 to 36": (770, 550),
+    
+    # 0の位置
+    0: (108, 294),
+}
+
+# 1〜36 の数字座標を辞書に一気にマージ
+ROULETTE_COORDINATES.update({
+    1: (174, 383),  2: (174, 295),  3: (174, 206),
+    4: (240, 383),  5: (240, 295),  6: (240, 206),
+    7: (306, 383),  8: (306, 295),  9: (306, 206),
+    10: (372, 383), 11: (372, 295), 12: (372, 206),
+    13: (437, 383), 14: (437, 295), 15: (437, 206),
+    16: (503, 383), 17: (503, 295), 18: (503, 206),
+    19: (568, 383), 20: (568, 295), 21: (568, 206),
+    22: (634, 383), 23: (634, 295), 24: (634, 206),
+    25: (700, 383), 26: (700, 295), 27: (700, 206),
+    28: (765, 383), 29: (765, 295), 30: (765, 206),
+    31: (831, 383), 32: (831, 295), 33: (831, 206),
+    34: (897, 383), 35: (897, 295), 36: (897, 206),
+})
+
+# ヨーロピアンルーレットのホイール上の数字の並び順（時計回り）
+WHEEL_NUMBERS = [
+    0, 32, 15, 19, 4, 21, 2, 25, 17, 34, 6, 27, 13, 36, 11, 30, 8, 23, 
+    10, 5, 24, 16, 33, 1, 20, 14, 31, 9, 22, 18, 29, 7, 28, 12, 35, 3, 26
+]
+
+
+def generate_roulette_table_image(target_key):
+    """
+    【ベット確認用】指定されたテーブル上の位置にチップを置いて画像を生成する
+    """
+    board_path = "cards/IMG_0715.jpeg"
+    chip_path = "cards/IMG_0730.jpeg"
+    
+    if not os.path.exists(board_path) or not os.path.exists(chip_path):
+        return None
+        
+    base_image = Image.open(board_path).convert("RGBA")
+    
+    chip_img = Image.open(chip_path).convert("RGBA")
+    chip_size = 40
+    chip_img = chip_img.resize((chip_size, chip_size), Image.Resampling.LANCZOS)
+    
+    mask = Image.new("L", (chip_size, chip_size), 0)
+    draw = ImageDraw.Draw(mask)
+    draw.ellipse((0, 0, chip_size, chip_size), fill=255)
+    
+    rounded_chip = Image.new("RGBA", (chip_size, chip_size))
+    rounded_chip.paste(chip_img, (0, 0), mask=mask)
+    
+    target_clean = str(target_key).strip().lower()
+    
+    if target_clean.isdigit():
+        lookup_key = int(target_clean)
+    else:
+        lookup_key = target_clean
+    
+    if lookup_key in ROULETTE_COORDINATES:
+        x, y = ROULETTE_COORDINATES[lookup_key]
+        paste_x = x - chip_size // 2
+        paste_y = y - chip_size // 2
+        base_image.paste(rounded_chip, (paste_x, paste_y), mask=rounded_chip)
+        
+    output_path = "cards/current_roulette_board.png"
+    os.makedirs("cards", exist_ok=True)
+    base_image.save(output_path)
+    
+    return output_path
+
+
+def remove_ball_background(ball_path, output_path="cards/transparent_ball.png"):
+    """
+    金色のボール画像（IMG_0751.jpeg）の白い背景を透明にして保存する
+    """
+    if not os.path.exists(ball_path):
+        return None
+        
+    img = Image.open(ball_path).convert("RGBA")
+    datas = img.getdata()
+    
+    new_data = []
+    for item in datas:
+        if item[0] > 220 and item[1] > 220 and item[2] > 220:
+            new_data.append((255, 255, 255, 0))
+        else:
+            new_data.append(item)
+            
+    img.putdata(new_data)
+    os.makedirs(os.path.dirname(output_path), exist_ok=True)
+    img.save(output_path, "PNG")
+    return output_path
+
+
+def generate_wheel_result_image(landed_number):
+    """
+    【結果発表用】円形ホイール（IMG_0734.jpeg）の白背景を透過し、赤黒数字の帯の上にボールを置く
+    """
+    wheel_path = "cards/IMG_0734.jpeg" 
+    raw_ball_path = "cards/IMG_0751.jpeg"      
+    
+    ball_path = remove_ball_background(raw_ball_path, "cards/transparent_ball.png")
+    
+    if not os.path.exists(wheel_path) or not ball_path:
+        return None
+
+    base_image = Image.open(wheel_path).convert("RGBA")
+    
+    # ホイール側の白背景を透明化
+    datas = base_image.getdata()
+    new_data = []
+    for item in datas:
+        if item[0] > 220 and item[1] > 220 and item[2] > 220:
+            new_data.append((255, 255, 255, 0))
+        else:
+            new_data.append(item)
+    base_image.putdata(new_data)
+
+    width, height = base_image.size
+    center_x = width / 2
+    center_y = height / 2
+    
+    # ▼【調整】赤黒数字の帯の位置に合うように半径を外側（0.42）に広げました
+    radius = min(width, height) * 0.24  
+    
+    try:
+        index = WHEEL_NUMBERS.index(int(landed_number))
+    except ValueError:
+        return None
+        
+    angle_deg = (index * (360 / len(WHEEL_NUMBERS))) - 90
+    angle_rad = math.radians(angle_deg)
+    
+    ball_x = center_x + radius * math.cos(angle_rad)
+    ball_y = center_y + radius * math.sin(angle_rad)
+    
+    ball_img = Image.open(ball_path).convert("RGBA")
+    
+    # ボールのサイズ（全体の約5.5%）
+    ball_size = int(min(width, height) * 0.04)  
+    ball_img = ball_img.resize((ball_size, ball_size), Image.Resampling.LANCZOS)
+    
+    paste_x = int(ball_x - ball_size / 2)
+    paste_y = int(ball_y - ball_size / 2)
+    base_image.paste(ball_img, (paste_x, paste_y), mask=ball_img)
+    
+    output_path = "cards/current_wheel_result.png"
+    os.makedirs("cards", exist_ok=True)
+    base_image.save(output_path)
+    
+    return output_path
+
+
+ROULETTE_RED = {1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36}
+ROULETTE_BLACK = {2, 4, 6, 8, 10, 11, 13, 15, 17, 20, 22, 24, 26, 28, 29, 31, 33, 35}
+
+
+# 1. ベット確認用のボタン View
+class RouletteConfirmView(discord.ui.View):
+    def __init__(self, ctx, bet, target_clean, target_raw):
+        super().__init__(timeout=60)
+        self.ctx = ctx
+        self.bet = bet
+        self.target_clean = target_clean
+        self.target_raw = target_raw
+        self.confirmed = False
+        self.message = None
+
+    @discord.ui.button(label="確認（ルーレット開始）", style=discord.ButtonStyle.green, emoji="🎡")
+    async def confirm_button(self, interaction: discord.Interaction, button: discord.ui.Button):
+        if interaction.user.id != self.ctx.author.id:
+            await interaction.response.send_message("他の人のゲームのボタンは押せないよ！", ephemeral=True)
+            return
+
+        if self.confirmed:
+            return
+        self.confirmed = True
+
+        for child in self.children:
+            child.disabled = True
+
+        await interaction.response.edit_message(content="🎡 ルーレットを回転中...", embed=None, view=self, attachments=[])
+        await execute_roulette_game(self.ctx, interaction.message, self.bet, self.target_clean, self.target_raw)
+
+    async def on_timeout(self):
+        if not self.confirmed:
+            for child in self.children:
+                child.disabled = True
+            if self.message:
+                try:
+                    await self.message.edit(content="⏰ 時間切れでキャンセルされたよ。", view=self, attachments=[])
+                except:
+                    pass
+
+
+# 2. ルーレットのメイン処理（ボタン押下後）
+async def execute_roulette_game(ctx, message, bet, target_clean, target_raw):
+    current_score = get_score(ctx.author.id)
+    if bet > current_score:
+        await message.edit(content=f"残高が足りないよ！\n残高：**{money(current_score)}**", view=None)
+        return
+
+    set_score(ctx.author.id, current_score - bet)
+
+    landed_number = random.randint(0, 36)
+    if landed_number == 0:
+        landed_color = "green"
+        color_emoji = "🟢"
+    elif landed_number in ROULETTE_RED:
+        landed_color = "red"
+        color_emoji = "🔴"
+    else:
+        landed_color = "black"
+        color_emoji = "⚫"
+
+    bet_type = None
+    bet_value = None
+
+    if target_clean.isdigit():
+        num = int(target_clean)
+        if 0 <= num <= 36:
+            bet_type = "number"
+            bet_value = num
+    elif target_clean in ["red", "赤"]:
+        bet_type = "color"
+        bet_value = "red"
+    elif target_clean in ["black", "黒"]:
+        bet_type = "color"
+        bet_value = "black"
+    elif target_clean in ["odd", "奇数"]:
+        bet_type = "even_odd"
+        bet_value = "odd"
+    elif target_clean in ["even", "偶数"]:
+        bet_type = "even_odd"
+        bet_value = "even"
+    elif target_clean in ["1 to 18", "19 to 36"]:
+        bet_type = "high_low"
+        bet_value = target_clean
+    elif target_clean in ["1 to 12", "13 to 24", "25 to 36"]:
+        bet_type = "dozen"
+        bet_value = target_clean
+
+    won = False
+    multiplier = 0
+
+    if bet_type == "number" and bet_value == landed_number:
+        won = True
+        multiplier = 36
+    elif bet_type == "color" and bet_value == landed_color:
+        won = True
+        multiplier = 2
+    elif bet_type == "even_odd" and landed_number != 0:
+        if bet_value == "odd" and landed_number % 2 != 0:
+            won = True
+            multiplier = 2
+        elif bet_value == "even" and landed_number % 2 == 0:
+            won = True
+            multiplier = 2
+    elif bet_type == "high_low" and landed_number != 0:
+        if bet_value == "1 to 18" and 1 <= landed_number <= 18:
+            won = True
+            multiplier = 2
+        elif bet_value == "19 to 36" and 19 <= landed_number <= 36:
+            won = True
+            multiplier = 2
+    elif bet_type == "dozen" and landed_number != 0:
+        if bet_value == "1 to 12" and 1 <= landed_number <= 12:
+            won = True
+            multiplier = 3
+        elif bet_value == "13 to 24" and 13 <= landed_number <= 24:
+            won = True
+            multiplier = 3
+        elif bet_value == "25 to 36" and 25 <= landed_number <= 36:
+            won = True
+            multiplier = 3
+
+    payout = bet * multiplier if won else 0
+    profit = payout - bet
+    new_score = (current_score - bet) + payout
+    set_score(ctx.author.id, new_score)
+
+    transfer_to_house(
+        player_id=ctx.author.id,
+        profit=profit,
+        guild_id=ctx.guild.id if ctx.guild else None,
+        game="roulette",
+    )
+
+    # 🔄 回転中のGIF演出（IMG_0745.gif を使用）
+    spinning_gif_path = "cards/IMG_0745.gif"
+    if os.path.exists(spinning_gif_path):
+        try:
+            await message.edit(
+                content=None,
+                embed=discord.Embed(title="🎡 ルーレット回転中...").set_image(url="attachment://spin.gif"),
+                attachments=[discord.File(spinning_gif_path, filename="spin.gif")]
+            )
+        except:
+            pass
+    
+    # ⏱️ 1.5秒間回転させる
+    await asyncio.sleep(1.5)
+
+    # 🎯【結果発表】円形ホイールの赤黒数字帯の上にボールを置いた画像を生成
+    board_image_path = generate_wheel_result_image(landed_number)
+    files = []
+    if board_image_path and os.path.exists(board_image_path):
+        files.append(discord.File(board_image_path, filename="roulette_result.png"))
+
+    color = discord.Color.green() if won else discord.Color.red()
+    result_text = f"🎉 **当たり！ 配当: {money(payout)}**" if won else "💸 **ハズレ…**"
+
+    embed = discord.Embed(
+        title="🎰 ルーレット結果",
+        description=(
+            f"プレイヤー：{ctx.author.mention}\n"
+            f"賭けた内容：`{target_raw}` ({money(bet)})\n\n"
+            f"🎯 出目：**{color_emoji} {landed_number}**\n\n"
+            f"{result_text}\n"
+            f"収支：**{money_change(profit)}**\n"
+            f"残高：**{money(new_score)}**"
+        ),
+        color=color,
+    )
+    
+    if files:
+        embed.set_image(url="attachment://roulette_result.png")
+
+    await message.edit(content=None, embed=embed, attachments=files if files else [], view=None)
+
+    record_coin({
+        "type": "roulette",
+        "timestamp": datetime.now(timezone.utc).timestamp(),
+        "guild_id": ctx.guild.id if ctx.guild else None,
+        "user_id": ctx.author.id,
+        "username": str(ctx.author),
+        "bet": bet,
+        "target": target_raw,
+        "landed": f"{color_emoji}{landed_number}",
+        "won": won,
+        "payout": payout,
+        "profit": profit,
+        "balance": new_score,
+    })
+
+    if ctx.guild is not None:
+        await send_coin_log(
+            ctx.guild,
+            discord.Embed(
+                title="🎰 ルーレットログ",
+                description=(                    f"ユーザー：{ctx.author.mention} (`{ctx.author.id}`)\n"
+                    f"賭け金：**{money(bet)}** | 賭け先：`{target_raw}`\n"
+                    f"結果：{color_emoji} **{landed_number}** ({'当たり' if won else 'ハズレ'})\n"
+                    f"配当：**{money(payout)}** | 収支：**{money_change(profit)}**\n"
+                    f"残高：**{money(new_score)}**"
+                ),
+                color=color,
+            ),
+        )
+        if profit > 0:
+            await send_win_log(ctx.guild, ctx.author, "ルーレット", profit, payout, bet, f"出目: {color_emoji} {landed_number}")
+
+
+# 3. ルーレットコマンド本体（ベット確認画面 ＋ チップ配置画像表示）
+@bot.command(name="roulette", aliases=["r", "ルーレット"])
+async def roulette_command(ctx, bet_text: str = None, target: str = None):
+    if ctx.guild is None:
+        await ctx.reply("このコマンドはサーバー内で使ってね。", mention_author=False)
+        return
+
+    if bet_text is None or target is None:
+        await ctx.reply(
+            "【ルーレットの使い方】\n"
+            "`.r <賭け金> <賭ける対象>`\n\n"
+            "**賭け方の種類:**\n"
+            "・数字（0〜36）: 例 `.r 100 7` （配当 36倍）\n"
+            "・色（red / black / 赤 / 黒）: 例 `.r 100 red` （配当 2倍）\n"
+            "・奇数/偶数（odd / even / 奇数 / 偶数）: 例 `.r 100 even` （配当 2倍）",
+            mention_author=False,
+        )
+        return
+
+    bet = resolve_bet(ctx.author.id, bet_text)
+    if bet is None or bet <= 0:
+        await ctx.reply("賭け金は正の数字か `all` で指定してね。", mention_author=False)
+        return
+
+    settings = get_server_settings(ctx.guild.id)
+    bet_limits = settings.get("bet_limits", {})
+    roulette_limit = bet_limits.get("roulette", {"min": 0, "max": "inf"})
+    
+    min_bet = roulette_limit.get("min", 0)
+    max_bet = roulette_limit.get("max", "inf")
+
+    if bet < min_bet:
+        await ctx.reply(f"ルーレットの最低賭け金は **{money(min_bet)}** だよ。", mention_author=False)
+        return
+
+    if max_bet != "inf" and bet > max_bet:
+        max_str = money(max_bet)
+        await ctx.reply(f"ルーレットの最高賭け金は **{max_str}** までだよ。", mention_author=False)
+        return
+
+    current_score = get_score(ctx.author.id)
+    if bet > current_score:
+        await ctx.reply(f"残高が足りないよ！\n残高：**{money(current_score)}**", mention_author=False)
+        return
+
+    target_clean = target.strip().lower()
+    valid_target = False
+    if target_clean.isdigit() and 0 <= int(target_clean) <= 36:
+        valid_target = True
+    elif target_clean in ["red", "black", "赤", "黒", "odd", "even", "奇数", "偶数", "1 to 18", "19 to 36", "1 to 12", "13 to 24", "25 to 36"]:
+        valid_target = True
+
+    if not valid_target:
+        await ctx.reply("賭ける対象が正しくないよ。（数字: 0-36, 色: red/black, 奇偶: odd/even など）", mention_author=False)
+        return
+    # 🎡 自分が賭けた位置にチップが置かれたボード画像を生成
+    board_image_path = generate_roulette_table_image(target_clean)
+    files = []
+    if board_image_path and os.path.exists(board_image_path):
+        files.append(discord.File(board_image_path, filename="roulette_confirm.png"))
+
+    embed = discord.Embed(
+        title="🎡 ルーレット ベット確認",
+        description=(
+            f"プレイヤー：{ctx.author.mention}\n"
+            f"賭け金：**{money(bet)}**\n"
+            f"賭け先：`{target}`\n\n"
+            "内容とチップの位置を確認して下のボタンを押してね！"
+        ),
+        color=discord.Color.blurple()
+    )
+    
+    if files:
+        embed.set_image(url="attachment://roulette_confirm.png")
+
+    view = RouletteConfirmView(ctx, bet, target_clean, target)
+    msg = await ctx.reply(embed=embed, files=files if files else [], view=view, mention_author=False)
+    view.message = msg
+
+
+
+# ==================================================
+# /userinfo DiscordユーザーIDから公開プロフィールを確認（Botオーナー専用）
+# ==================================================
+
+@bot.tree.command(
+    name="userinfo",
+    description="DiscordユーザーIDからユーザー情報を確認する（Botオーナー専用）",
+)
+@app_commands.describe(user_id="調べたいDiscordユーザーID（数字のみ）")
+async def userinfo_command(interaction: discord.Interaction, user_id: str):
+    if not await require_owner(interaction):
+        return
+
+    raw_id = str(user_id).strip()
+    if not re.fullmatch(r"\d{17,20}", raw_id):
+        await interaction.response.send_message(
+            "有効なDiscordユーザーID（17〜20桁の数字）を入力してね。",
+            ephemeral=True,
+        )
+        return
+
+    await interaction.response.defer(ephemeral=True, thinking=True)
+    try:
+        user = await bot.fetch_user(int(raw_id))
+    except discord.NotFound:
+        await interaction.followup.send("そのIDのユーザーは見つからなかったよ。IDを確認してね。", ephemeral=True)
+        return
+    except discord.Forbidden:
+        await interaction.followup.send("Discordからユーザー情報を取得する権限がありません。", ephemeral=True)
+        return
+    except discord.HTTPException:
+        await interaction.followup.send("Discordへの問い合わせに失敗したよ。少し待ってから再試行してね。", ephemeral=True)
+        return
+
+    embed = discord.Embed(
+        title="Discord ユーザー情報",
+        color=discord.Color.blurple(),
+        timestamp=user.created_at,
+    )
+    embed.add_field(name="ユーザー名", value=f"{user.name}", inline=True)
+    embed.add_field(name="表示名", value=user.global_name or "未設定", inline=True)
+    embed.add_field(name="ユーザーID", value=f"`{user.id}`", inline=False)
+    embed.add_field(name="Botアカウント", value="はい" if user.bot else "いいえ", inline=True)
+    embed.add_field(
+        name="アカウント作成日時",
+        value=discord.utils.format_dt(user.created_at, style="F"),
+        inline=False,
+    )
+
+    shared_guilds = [
+        guild.name for guild in bot.guilds
+        if guild.get_member(user.id) is not None
+    ]
+    embed.add_field(
+        name=f"Botとの共通サーバー（キャッシュ上 {len(shared_guilds)}件）",
+        value="、".join(shared_guilds[:15]) if shared_guilds else "キャッシュ上では確認できません",
+        inline=False,
+    )
+    if user.avatar:
+        embed.set_thumbnail(url=user.display_avatar.url)
+
+    await interaction.followup.send(embed=embed, ephemeral=True)
+
+
+# ==================================================
+# /servers Botの参加サーバー数（オーナー専用）
+# ==================================================
+
+@bot.tree.command(
+    name="servers",
+    description="Botが現在参加しているサーバー一覧を表示する",
+)
+async def servers_command(interaction: discord.Interaction):
+    if not await require_owner(interaction):
+        return
+
+    # 先に応答を確保し、サーバー情報取得中のタイムアウトや二重応答を防ぐ
+    if not interaction.response.is_done():
+        await interaction.response.defer(ephemeral=True)
+
+    guilds = sorted(bot.guilds, key=lambda guild: guild.name.casefold())
+    embed = discord.Embed(
+        title="🤖 Bot 参加サーバー一覧",
+        description=f"現在 **{len(guilds):,} サーバー** に参加しています。",
+        color=discord.Color.blurple(),
+    )
+
+    for index, guild in enumerate(guilds, start=1):
+        owner_name = "取得できません"
+        try:
+            owner = guild.owner or await guild.fetch_member(guild.owner_id)
+            owner_name = f"{owner}（ID: {guild.owner_id}）"
+        except (discord.NotFound, discord.Forbidden, discord.HTTPException):
+            owner_name = f"ID: {guild.owner_id}"
+
+        embed.add_field(
+            name=f"{index}. {guild.name}",
+            value=(
+                f"**サーバーID:** `{guild.id}`\n"
+                f"**メンバー数:** {guild.member_count if guild.member_count is not None else '不明'}\n"
+                f"**オーナー:** {owner_name}"
+            ),
+            inline=False,
+        )
+
+    embed.set_footer(text="オーナー専用表示 • 実行時点の情報")
+    await interaction.followup.send(embed=embed, ephemeral=True)
+
+
+# ==================================================
+# 所持金管理システム（必要に応じて既存のDBや別ファイルのものに変更してください）
+# ==================================================
+USER_SCORES = {}  # ユーザーID: 所持金 の辞書
+
+
+def get_user_score(user_id: int) -> int:
+  # 初期所持金は 1000 コインとする
+  return USER_SCORES.get(user_id, 1000)
+
+
+def update_user_score(user_id: int, amount: int):
+  current = get_user_score(user_id)
+  USER_SCORES[user_id] = current + amount
+
+
+import asyncio
+import os
+import random
+import discord
+from discord.ext import commands
+
+# ==================================================
+# 共通の所持金管理（本来の残高と完全共有）
+# ==================================================
+# scores / get_score / set_score は上部の共通残高システムを使用する。
+# ここでJSONを再読み込みすると、メモリ上の最新残高を古い内容で上書きする
+# 原因になるため、再読み込みや関数の再定義はしない。
+
+def update_user_score(user_id: int, amount: int):
+  current = get_score(user_id)
+  set_score(user_id, current + int(amount))
+
+
+import asyncio
+import os
+import random
+from discord import ui
+import discord
+from PIL import Image
+
+# ==================================================
+# ハイ＆ロー 設定
+# ==================================================
+
+HL_SUITS = ["spade", "club", "diamond", "heart"]
+HL_RANKS = {
+    1: "A",
+    2: "2",
+    3: "3",
+    4: "4",
+    5: "5",
+    6: "6",
+    7: "7",
+    8: "8",
+    9: "9",
+    10: "10",
+    11: "J",
+    12: "Q",
+    13: "K",
+}
+
+
+def hl_make_deck():
+  deck = [
+      {"suit": suit, "val": value} for suit in HL_SUITS for value in HL_RANKS
+  ]
+  deck.extend([
+      {"suit": "joker", "val": "JOKER"},
+      {"suit": "joker", "val": "JOKER"},
+  ])
+  random.shuffle(deck)
+  return deck
+
+
+def hl_card_label(card):
+  if card["suit"] == "joker":
+    return "🃏 JOKER"
+  suit_symbols = {
+      "spade": "♠",
+      "club": "♣",
+      "diamond": "♦",
+      "heart": "♥",
+  }
+  return f"{suit_symbols[card['suit']]} {HL_RANKS[card['val']]}"
+
+
+def hl_card_image_path(card):
+  return get_card_image_path(card["suit"], card["val"])
+
+
+def calculate_odds(deck: list, current_card: dict, high: bool) -> float:
+  """残りデッキと現在のカードから、HIGH/LOWのオッズ（倍率）を確率に基づいて計算する"""
+  if current_card["suit"] == "joker":
+    return 2.0
+
+  old_val = current_card["val"]
+  total_remaining = len(deck)
+  if total_remaining == 0:
+    return 1.0
+
+  count_target = 0
+  for card in deck:
+    if card["suit"] == "joker":
+      continue
+    if high and card["val"] > old_val:
+      count_target += 1
+    elif not high and card["val"] < old_val:
+      count_target += 1
+
+  if count_target == 0:
+    return 0.0
+
+  probability = count_target / total_remaining
+  raw_odds = 1.0 / probability
+  odds = round(raw_odds * 0.95, 2)
+
+  return max(odds, 1.05)
+
+
+class HighLowButton(ui.Button):
+
+  def __init__(self, label, style, action_type, disabled=False):
+    super().__init__(label=label, style=style, disabled=disabled)
+    self.action_type = action_type
+
+  async def callback(self, interaction: discord.Interaction):
+    view: HighLowView = self.view
+    if self.action_type == "high":
+      await view.choose(interaction, True)
+    elif self.action_type == "low":
+      await view.choose(interaction, False)
+    elif self.action_type == "same":
+      await view.choose(interaction, None)
+    elif self.action_type == "fin":
+      await view.finish(
+          interaction,
+          f"ゲームを終了して精算したよ！連続正解：**{view.streak}回**",
+          won=True,
+      )
+
+
+class HighLowView(discord.ui.LayoutView):
+
+  def __init__(self, owner_id: int, deck: list, current: dict, bet: int, guild):
+    super().__init__(timeout=180)
+    self.owner_id = owner_id
+    self.guild = guild
+    game_settings = get_server_settings(guild.id if guild else None)
+    self.card_mode = game_settings.get("hl_card_mode", "photo")
+    self.deck = deck
+    self.current = current
+    self.last_comparison = None
+    self.bet = bet
+    self.current_prize = bet
+    self.streak = 0
+    self.finished = False
+    self.end_status = None
+    self.final_profit = 0
+    self.image_path = f"cards/hl_{id(self)}.png"
+    self.lock = asyncio.Lock()
+
+    self.render_cards(show_back=True)
+    self.rebuild_container()
+
+  async def interaction_check(self, interaction: discord.Interaction) -> bool:
+    if interaction.user.id != self.owner_id:
+      await interaction.response.send_message(
+          "このハイ＆ローを開始した人だけ操作できます。",
+          ephemeral=True,
+      )
+      return False
+    if self.finished:
+      await interaction.response.send_message(
+          "This game has ended.",
+          ephemeral=True,
+      )
+      return False
+    return True
+
+  def card_emoji_text(self, show_back=True):
+    # 負けた場合は、直前のカードと引いたカードを比較表示する。
+    if self.finished and self.end_status == "Lose" and self.last_comparison:
+      previous_card, revealed_card = self.last_comparison
+      previous_emoji = get_card_emoji(previous_card["suit"], previous_card["val"]) or hl_card_label(previous_card)
+      revealed_emoji = get_card_emoji(revealed_card["suit"], revealed_card["val"]) or hl_card_label(revealed_card)
+      arrow_emoji = "<:emoji_6:1573327039774195863>"
+      return f"{previous_emoji}　{arrow_emoji}　{revealed_emoji}"
+
+    current_emoji = get_card_emoji(self.current["suit"], self.current["val"])
+    if not current_emoji:
+      current_emoji = hl_card_label(self.current)
+    if show_back:
+      back_emoji = get_card_emoji("back", 0) or "🂠"
+      arrow_emoji = "<:emoji_6:1573327039774195863>"
+      return f"{current_emoji}　{arrow_emoji}　{back_emoji}"
+    return current_emoji
+
+  def render_cards(self, show_back=True):
+    if self.card_mode == "emoji":
+      return True
+    paths = [hl_card_image_path(self.current)]
+    if show_back:
+      paths.append(get_card_image_path("back", 0))
+    image = merge_horizontal(paths)
+    if image is None:
+      return False
+
+    # カードを従来表示の約1/3に縮小し、背景は完全な透明にする。
+    display_size = (
+        max(1, image.width // 3),
+        max(1, image.height // 3),
+    )
+    image = image.resize(display_size, Image.Resampling.LANCZOS)
+    image.save(self.image_path, format="PNG")
+    return True
+
+  def rebuild_container(self, show_back=True):
+    self.clear_items()
+
+    high_odds = calculate_odds(self.deck, self.current, True)
+    low_odds = calculate_odds(self.deck, self.current, False)
+
+    if self.finished:
+      title_text = f"### {self.end_status}"
+      won_value = f"+MTC {self.final_profit:,}" if self.final_profit > 0 else "0 MTC"
+      desc_text = (
+          f"**Bet** : **{self.bet:,} MTC**\n"
+          f"**Won** : **{won_value}**"
+      )
+      if self.end_status != "Cash out":
+        desc_text += (
+            f"\n\n**Odds**\n"
+            f"HIGH : **{high_odds}x**\n"
+            f"LOW : **{low_odds}x**\n"
+            f"SAME : **10x**"
+        )
+    else:
+      title_text = "### HIGH&LOW"
+      desc_text = (
+          f"**Combo** : **{self.streak}**\n"
+          f"**Bet** : **{self.bet:,} MTC**\n"
+          f"**Won** : **{int(self.current_prize):,} MTC**\n\n"
+          f"**Odds**\n"
+          f"HIGH : **{high_odds}x**\n"
+          f"LOW : **{low_odds}x**\n"
+          f"SAME : **10x**"
+      )
+
+    accent_color = None
+    if self.finished:
+      if self.end_status == "Lose":
+        accent_color = discord.Color.red()
+      elif self.end_status == "Cash out":
+        accent_color = discord.Color.green()
+
+    card_component = (
+        ui.MediaGallery(
+            discord.MediaGalleryItem(
+                media=f"attachment://{os.path.basename(self.image_path)}"
+            )
+        )
+        if self.card_mode == "photo"
+        else ui.TextDisplay(f"# {self.card_emoji_text(show_back=show_back)}")
+    )
+
+    container = ui.Container(
+        ui.TextDisplay(title_text),
+        card_component,
+        ui.TextDisplay(desc_text),
+        ui.TextDisplay(f"-# {len(self.deck)} cards"),
+        ui.ActionRow(
+            HighLowButton(
+                "HIGH",
+                discord.ButtonStyle.success,
+                "high",
+                disabled=self.finished,
+            ),
+            HighLowButton(
+                "LOW", discord.ButtonStyle.danger, "low", disabled=self.finished
+            ),
+            HighLowButton(
+                "SAME", discord.ButtonStyle.primary, "same", disabled=self.finished
+            ),
+            HighLowButton(
+                "FIN",
+                discord.ButtonStyle.secondary,
+                "fin",
+                disabled=self.finished,
+            ),
+        ),
+        accent_color=accent_color,
+    )
+
+    self.add_item(container)
+
+  async def update_message(
+      self, interaction, description, show_back=True, disable=False
+  ):
+    self.rebuild_container(show_back=show_back)
+    if self.card_mode == "photo":
+      file = discord.File(
+          self.image_path, filename=os.path.basename(self.image_path)
+      )
+      attachments = [file]
+    else:
+      attachments = []
+
+    await interaction.response.edit_message(
+        view=self,
+        attachments=attachments,
+    )
+
+  async def finish(self, interaction, message, won=False):
+    if self.finished:
+      return
+    self.finished = True
+
+    final_payout = int(self.current_prize) if won else 0
+    self.end_status = "Cash out" if won else "Lose"
+    self.final_profit = final_payout - self.bet if won else 0
+    if final_payout > 0:
+      update_user_score(self.owner_id, final_payout)
+
+    final_score = get_score(self.owner_id)
+    if self.guild is not None:
+      record_coin({
+          "type": "highlow_settlement",
+          "guild_id": self.guild.id,
+          "user_id": str(self.owner_id),
+          "balance": final_score,
+      })
+    profit = final_payout - self.bet
+    if won:
+      message += f"\n\n💰 **+{final_payout:,} コイン** を獲得しました！（所持金: {final_score:,} コイン）"
+    else:
+      message += f"\n\n💸 賭け金 **{self.bet:,} コイン** を失いました…（所持金: {final_score:,} コイン）"
+
+    if profit > 0 and self.guild is not None:
+      winner = bot.get_user(self.owner_id)
+      if winner is None:
+        try:
+          winner = await bot.fetch_user(self.owner_id)
+        except Exception:
+          winner = None
+      if winner is not None:
+        await send_win_log(self.guild, winner, "HIGH&LOW", profit, final_payout, self.bet)
+    if self.guild is not None:
+      await send_coin_log(
+          self.guild,
+          discord.Embed(
+              title="🃏 HIGH&LOW 精算ログ",
+              description=(
+                  f"ユーザー：<@{self.owner_id}> (`{self.owner_id}`)\n"
+                  f"賭け金：**{money(self.bet)}**\n"
+                  f"配当：**{money(final_payout)}**\n"
+                  f"収支：**{money_change(profit)}**\n"
+                  f"残高：**{money(final_score)}**\n"
+                  f"Combo：**{self.streak}**"
+              ),
+              color=discord.Color.green() if won else discord.Color.red(),
+          ),
+      )
+
+    await self.update_message(
+        interaction, message, show_back=False, disable=True
+    )
+
+  async def choose(self, interaction, high=None):
+    async with self.lock:
+      if self.finished:
+        await interaction.response.send_message(
+            "This game has ended.",
+            ephemeral=True,
+        )
+        return
+
+      if not self.deck:
+        await self.finish(
+            interaction,
+            f"山札がなくなったよ！連続正解：**{self.streak}回**",
+            won=True,
+        )
+        return
+
+      odds = None if high is None else calculate_odds(self.deck, self.current, high)
+      if high is not None and odds <= 0.0:
+        await interaction.response.send_message(
+            "その選択肢に該当するカードが残っていません！別のほうを選んでね。",
+            ephemeral=True,
+        )
+        return
+
+      # Web OWO通常モードと同じく、3連勝ごとに0.25x（最大2.00x）を加算。
+      combo_bonus = min(2.00, (self.streak // 3) * 0.25)
+      effective_odds = round(odds + combo_bonus, 2) if high is not None else None
+
+      next_card = self.deck.pop()
+      self.last_comparison = (self.current.copy(), next_card.copy())
+      old_rank = self.current["val"]
+      next_rank = next_card["val"]
+
+      if self.current["suit"] == "joker" or next_card["suit"] == "joker":
+        self.current = next_card
+        self.render_cards(show_back=True)
+        await self.update_message(
+            interaction,
+            f"🃏 ジョーカー！引き分けだよ。連続正解数と賞金はそのまま。\\n次のカードは HIGH？ LOW？",
+        )
+        return
+
+      if high is None:
+        self.current = next_card
+        self.render_cards(show_back=False)
+        if old_rank == next_rank:
+          self.current_prize = self.bet * 10
+          await self.finish(
+              interaction,
+              f"🎯 SAME成功！同じ数字だよ！**10倍払い出し**！",
+              won=True,
+          )
+        else:
+          await self.finish(
+              interaction,
+              f"❌ SAME失敗！次のカードは **{hl_card_label(next_card)}** でした。",
+              won=False,
+          )
+        return
+
+      self.current = next_card
+      self.render_cards(show_back=True)
+
+      # OWO通常モードでは同じ数字は当たりではなく、HIGH/LOWの不正解。
+      if old_rank == next_rank:
+        await self.finish(
+            interaction,
+            f"❌ 同じ数字！HIGH / LOW は不正解だよ。次のカードは **{hl_card_label(next_card)}** でした。\\n連続正解：**{self.streak}回**",
+            won=False,
+        )
+        return
+
+      correct = (next_rank > old_rank) if high else (next_rank < old_rank)
+      if correct:
+        earned_bonus = max(1, int(self.bet * (effective_odds - 1.0)))
+        self.streak += 1
+        self.current_prize += earned_bonus
+        await self.update_message(
+            interaction,
+            f"✅ 正解！(+{earned_bonus:,}コイン / オッズ{effective_odds}倍 / COMBO +{combo_bonus:.2f}x) 次のカードは **{hl_card_label(next_card)}**！\\n次のカードは HIGH？ LOW？",
+        )
+      else:
+        await self.finish(
+            interaction,
+            f"❌ 不正解！次のカードは **{hl_card_label(next_card)}** でした。\\n連続正解：**{self.streak}回**",
+            won=False,
+        )
+
+  async def on_timeout(self):
+    if not self.finished:
+      self.finished = True
+      final_score = get_score(self.owner_id)
+      if self.guild is not None:
+        record_coin({
+            "type": "highlow_timeout",
+            "guild_id": self.guild.id,
+            "user_id": str(self.owner_id),
+            "balance": final_score,
+        })
+        await send_coin_log(
+            self.guild,
+            discord.Embed(
+                title="🃏 HIGH&LOW タイムアウトログ",
+                description=(
+                    f"ユーザー：<@{self.owner_id}> (`{self.owner_id}`)\n"
+                    f"賭け金：**{money(self.bet)}**\n"
+                    f"配当：**{money(0)}**\n"
+                    f"収支：**{money_change(-self.bet)}**\n"
+                    f"残高：**{money(final_score)}**\n"
+                    f"Combo：**{self.streak}**"
+                ),
+                color=discord.Color.red(),
+            ),
+        )
+    try:
+      if os.path.exists(self.image_path):
+        os.remove(self.image_path)
+    except OSError:
+      pass
+
+
+# ==================================================
+# ==================================================
+# TREASURE HUNT
+# ==================================================
+
+TH_LANES = 9
+TH_GREEN_DEPTH = 3
+TH_BROWN_DEPTH = 6
+TH_LANE_LABELS = ["①", "②", "③", "④", "⑤", "⑥", "⑦", "⑧", "⑨"]
+active_treasure_hunt_users = set()
+
+
+class TreasureHuntView(discord.ui.View):
+    def __init__(self, ctx, bet_amount, lane):
+        super().__init__(timeout=600)
+        self.ctx = ctx
+        self.owner_id = ctx.author.id
+        self.guild = ctx.guild
+        self.bet = int(bet_amount)
+        self.lock = asyncio.Lock()
+        self.finished = False
+        self.message = None
+        self.selected_lane = int(lane) - 1
+        self.total_digs = 0
+        self.profit = 0
+        self.found = []
+
+        self.game_settings = get_server_settings(ctx.guild.id if ctx.guild else None)
+
+        # 緑3段のどこか1マスに💰
+        self.money_cell = (
+            random.randrange(TH_LANES),
+            random.randrange(TH_GREEN_DEPTH),
+        )
+
+        # 設定した確率で各レーンにダイヤを配置
+        diamond_chance = self.game_settings.get("th_diamond_chance", 70)
+        self.diamonds = {
+            lane: (random.randrange(TH_BROWN_DEPTH) if random.random() * 100 < diamond_chance else None)
+            for lane in range(TH_LANES)
+        }
+
+        # 設定した確率で宝箱を配置
+        # 配置する場合、80%の確率でダイヤと同じレーンの「ダイヤより下」に置く
+        self.chest = None
+        if random.random() * 100 < self.game_settings.get("th_chest_chance", 25):
+            below_diamond_positions = [
+                (lane, depth)
+                for lane in range(TH_LANES)
+                for depth in range(TH_BROWN_DEPTH)
+                if self.diamonds[lane] is not None
+                and depth > self.diamonds[lane]
+            ]
+
+            all_possible_positions = [
+                (lane, depth)
+                for lane in range(TH_LANES)
+                for depth in range(TH_BROWN_DEPTH)
+                if self.diamonds[lane] != depth
+            ]
+
+            if below_diamond_positions and random.random() < 0.80:
+                self.chest = random.choice(below_diamond_positions)
+            else:
+                self.chest = random.choice(all_possible_positions)
+
+        # 各レーンは設定した確率で、茶色6段のどこかに岩を1個配置
+        self.rocks = set()
+        rock_chance = self.game_settings.get("th_rock_chance", 50)
+        for lane in range(TH_LANES):
+            if random.random() * 100 < rock_chance:
+                possible = [
+                    depth for depth in range(TH_BROWN_DEPTH)
+                    if self.diamonds[lane] != depth
+                    and self.chest != (lane, depth)
+                ]
+                if possible:
+                    self.rocks.add((lane, random.choice(possible)))
+
+        # 選んだレーンの掘削位置。0〜2=緑、3〜8=茶色
+        self.depths = [0] * TH_LANES
+        self.revealed = [
+            [None for _ in range(TH_GREEN_DEPTH + TH_BROWN_DEPTH)]
+            for _ in range(TH_LANES)
+        ]
+
+        self.add_item(TreasureHuntDigButton())
+        self.add_item(TreasureHuntAllDigButton())
+        self.add_item(TreasureHuntFinButton())
+
+    def render_map(self, reveal_all=False):
+        # Discord上で数字と9列をそろえるため、等幅コードブロックで表示
+        lines = [" ".join(TH_LANE_LABELS)]
+        for depth in range(TH_GREEN_DEPTH + TH_BROWN_DEPTH):
+            row = []
+            for lane in range(TH_LANES):
+                cell = self.revealed[lane][depth]
+                if reveal_all and depth < TH_GREEN_DEPTH:
+                    if self.money_cell == (lane, depth):
+                        cell = "💰"
+                    elif cell is None:
+                        cell = "🟩"
+                elif reveal_all and depth >= TH_GREEN_DEPTH:
+                    brown_depth = depth - TH_GREEN_DEPTH
+                    if self.diamonds[lane] == brown_depth:
+                        cell = "💎"
+                    elif self.chest == (lane, brown_depth):
+                        cell = "🪎"
+                    elif (lane, brown_depth) in self.rocks:
+                        cell = "🪨"
+                    elif cell is None:
+                        cell = "🟫"
+                elif cell is None:
+                    cell = "🟩" if depth < TH_GREEN_DEPTH else "🟫"
+                row.append(cell)
+            lines.append("".join(row))
+        return chr(96) * 3 + "\n" + "\n".join(lines) + "\n" + chr(96) * 3
+
+    def make_embed(self, status=None, reveal_all=False):
+        embed = discord.Embed(
+            title="⛏️ TREASURE HUNT",
+            description=self.render_map(reveal_all=reveal_all),
+            color=discord.Color.gold() if self.finished else discord.Color.green(),
+        )
+        lane_text = TH_LANE_LABELS[self.selected_lane] if self.selected_lane is not None else "-"
+        result_text = status or ("\n".join(self.found[-3:]) if self.found else "-")
+        embed.add_field(
+            name="STATUS",
+            value=(
+                f"Bet : {money(self.bet)}\n"
+                f"Digs : {self.total_digs}\n"
+                f"Won : {money_change(self.profit)}\n"
+                f"Balance : {money(get_score(self.owner_id))}\n"
+                f"LANE : {lane_text}\n"
+                f"Result : {result_text}"
+            ),
+            inline=False,
+        )
+        return embed
+
+    async def select_lane(self, interaction, lane):
+        async with self.lock:
+            if self.finished:
+                await interaction.response.send_message("This game has ended.", ephemeral=True)
+                return
+            if self.selected_lane is not None and self.selected_lane != lane:
+                await interaction.response.send_message(
+                    f"レーン{TH_LANE_LABELS[self.selected_lane]}を選択済みだよ。他のレーンには変更できないよ。",
+                    ephemeral=True,
+                )
+                return
+            self.selected_lane = lane
+            # レーン選択後は①〜⑨の選択ボタンを表示から取り除く
+            for item in list(self.children):
+                if isinstance(item, TreasureHuntLaneButton):
+                    self.remove_item(item)
+            await interaction.response.edit_message(
+                embed=self.make_embed(f"レーン {TH_LANE_LABELS[lane]} を選択したよ。DIGで掘ってね。"),
+                view=self,
+            )
+
+    async def dig_selected(self, interaction):
+        await self.dig_lane(interaction, max_cells=1)
+
+    async def dig_all_selected(self, interaction):
+        await self.dig_lane(interaction, max_cells=None)
+
+    async def dig_lane(self, interaction, max_cells=1):
+        async with self.lock:
+            if self.finished:
+                await interaction.response.send_message("This game has ended.", ephemeral=True)
+                return
+
+            lane = self.selected_lane
+            total_depth = TH_GREEN_DEPTH + TH_BROWN_DEPTH
+            start_depth = self.depths[lane]
+            if start_depth >= total_depth:
+                await interaction.response.send_message("このレーンは一番下まで掘り終わっているよ。", ephemeral=True)
+                return
+
+            end_depth = total_depth if max_cells is None else min(total_depth, start_depth + max_cells)
+            # ALL DIGは残りマスをまとめて掘る。必要額を先に確認し、不足時は何も掘らない。
+            total_cost = 0
+            for depth in range(start_depth, end_depth):
+                brown_depth = depth - TH_GREEN_DEPTH
+                is_rock = depth >= TH_GREEN_DEPTH and (lane, brown_depth) in self.rocks
+                total_cost += self.bet * (2 if is_rock else 1)
+
+            score = get_score(self.owner_id)
+            if score < total_cost:
+                await interaction.response.send_message(
+                    f"残高が足りないよ。必要額：**{money(total_cost)}** / 残高：**{money(score)}**",
+                    ephemeral=True,
+                )
+                return
+
+            # ALL DIGは処理に時間がかかるため、先に応答を確定してUnknown interactionを防ぐ
+            await interaction.response.defer()
+
+            results = []
+            for depth in range(start_depth, end_depth):
+                brown_depth = depth - TH_GREEN_DEPTH
+                is_rock = depth >= TH_GREEN_DEPTH and (lane, brown_depth) in self.rocks
+                dig_cost = self.bet * 2 if is_rock else self.bet
+
+                set_score(self.owner_id, get_score(self.owner_id) - dig_cost)
+                self.profit -= dig_cost
+                self.total_digs += 1
+
+                result = None
+                if depth < TH_GREEN_DEPTH:
+                    if self.money_cell == (lane, depth):
+                        multiplier = random.randint(self.game_settings.get("th_green_min_multiplier", 9), self.game_settings.get("th_green_max_multiplier", 15))
+                        payout = self.bet * multiplier
+                        set_score(self.owner_id, get_score(self.owner_id) + payout)
+                        self.profit += payout
+                        result = f"💰 Green Money **{multiplier}x** / **+{money(payout)}**"
+                        self.found.append(result)
+                        self.revealed[lane][depth] = "💰"
+                    else:
+                        self.revealed[lane][depth] = "⬛"
+                else:
+                    if is_rock:
+                        self.revealed[lane][depth] = "🪨"
+                        result = f"🪨 ROCK / Dig cost **{money(dig_cost)} (2x)**"
+                    elif self.diamonds[lane] == brown_depth:
+                        diamond_type = random.choices(
+                            ["Small Dia", "Medium Dia", "BIG Dia"],
+                            weights=[75, 24, 1],
+                            k=1,
+                        )[0]
+                        multiplier = self.game_settings.get("th_diamond_payouts", {"small": 5, "medium": 15, "big": 75}).get(
+                            {"Small Dia": "small", "Medium Dia": "medium", "BIG Dia": "big"}[diamond_type], 5
+                        )
+                        payout = self.bet * multiplier
+                        set_score(self.owner_id, get_score(self.owner_id) + payout)
+                        self.profit += payout
+                        result = f"💎 **{diamond_type}** / **{multiplier}x** / **+{money(payout)}**"
+                        self.found.append(result)
+                        self.revealed[lane][depth] = "💎"
+                    elif self.chest == (lane, brown_depth):
+                        chest_multiplier = self.game_settings.get("th_chest_payout", 150)
+                        payout = self.bet * chest_multiplier
+                        set_score(self.owner_id, get_score(self.owner_id) + payout)
+                        self.profit += payout
+                        result = f"🪎 **TREASURE CHEST** / **{chest_multiplier}x** / **+{money(payout)}**"
+                        self.found.append(result)
+                        self.revealed[lane][depth] = "🪎"
+                    else:
+                        self.revealed[lane][depth] = "⬛"
+
+                self.depths[lane] = depth + 1
+                if result:
+                    results.append(result)
+
+                current_score = get_score(self.owner_id)
+                record_coin({
+                    "type": "treasure_hunt_dig",
+                    "timestamp": datetime.now(timezone.utc).timestamp(),
+                    "guild_id": self.guild.id if self.guild else None,
+                    "user_id": str(self.owner_id),
+                    "username": str(self.ctx.author),
+                    "bet": self.bet,
+                    "dig_cost": dig_cost,
+                    "lane": lane + 1,
+                    "depth": depth + 1,
+                    "balance": current_score,
+                    "profit": self.profit,
+                })
+
+            if self.depths[lane] >= total_depth:
+                self.finished = True
+                active_treasure_hunt_users.discard(self.owner_id)
+                for item in self.children:
+                    item.disabled = True
+                results.append("このレーンを最後まで掘ったよ。")
+                await interaction.edit_original_response(
+                    embed=self.make_embed("\n".join(results) or "ALL DIG 完了。", reveal_all=True),
+                    view=self,
+                )
+                await self.send_final_log("レーン完掘")
+                return
+
+            if max_cells is None:
+                status = f"ALL DIG — {end_depth - start_depth}マス掘ったよ。"
+            else:
+                status = f"レーン {TH_LANE_LABELS[lane]} を1マス掘ったよ。"
+            if results:
+                status += "\n" + "\n".join(results)
+            await interaction.edit_original_response(embed=self.make_embed(status), view=self)
+
+    async def finish_game(self, interaction):
+        async with self.lock:
+            if self.finished:
+                await interaction.response.send_message("This game has ended.", ephemeral=True)
+                return
+            self.finished = True
+            active_treasure_hunt_users.discard(self.owner_id)
+            for item in self.children:
+                item.disabled = True
+            await interaction.response.edit_message(
+                embed=self.make_embed("FIN — ゲーム終了。本来の宝の位置を公開したよ。", reveal_all=True),
+                view=self,
+            )
+            await self.send_final_log("FIN")
+
+    async def send_final_log(self, reason):
+        if self.guild is None:
+            return
+        try:
+            await send_coin_log(
+                self.guild,
+                discord.Embed(
+                    title="⛏️ TREASURE HUNT LOG",
+                    description=(
+                        f"ユーザー：{self.ctx.author.mention} (`{self.owner_id}`)\n"
+                        f"BET / DIG：**{money(self.bet)}**\n"
+                        f"Digs：**{self.total_digs}**\n"
+                        f"Won：**{money_change(self.profit)}**\n"
+                        f"残高：**{money(get_score(self.owner_id))}**\n"
+                        f"終了理由：{reason}"
+                    ),
+                    color=discord.Color.green() if self.profit >= 0 else discord.Color.red(),
+                ),
+            )
+            if self.profit > 0:
+                await send_win_log(
+                    self.guild,
+                    self.ctx.author,
+                    "TREASURE HUNT",
+                    self.profit,
+                    self.profit + self.bet,
+                    self.bet,
+                    f"Digs: {self.total_digs} / {reason}",
+                )
+        except Exception:
+            print("[TREASURE HUNT LOG ERROR]")
+            traceback.print_exc()
+
+    async def on_timeout(self):
+        if self.finished:
+            return
+        self.finished = True
+        active_treasure_hunt_users.discard(self.owner_id)
+        for item in self.children:
+            item.disabled = True
+        if self.message:
+            try:
+                await self.message.edit(
+                    embed=self.make_embed("TIMEOUT — ゲーム終了。宝の位置を公開したよ。", reveal_all=True),
+                    view=self,
+                )
+            except (discord.NotFound, discord.Forbidden, discord.HTTPException):
+                pass
+        await self.send_final_log("タイムアウト")
+
+
+class TreasureHuntLaneButton(discord.ui.Button):
+    def __init__(self, lane):
+        super().__init__(
+            label=TH_LANE_LABELS[lane],
+            style=discord.ButtonStyle.success,
+            row=lane // 5,
+        )
+        self.lane = lane
+
+    async def callback(self, interaction: discord.Interaction):
+        view = self.view
+        if interaction.user.id != view.owner_id:
+            await interaction.response.send_message("このゲームを開始した人だけ操作できるよ。", ephemeral=True)
+            return
+        await view.select_lane(interaction, self.lane)
+
+
+class TreasureHuntDigButton(discord.ui.Button):
+    def __init__(self):
+        super().__init__(label="DIG", style=discord.ButtonStyle.primary, row=2)
+
+    async def callback(self, interaction: discord.Interaction):
+        if interaction.user.id != self.view.owner_id:
+            await interaction.response.send_message("このゲームを開始した人だけ操作できるよ。", ephemeral=True)
+            return
+        await self.view.dig_selected(interaction)
+
+
+class TreasureHuntAllDigButton(discord.ui.Button):
+    def __init__(self):
+        super().__init__(label="ALL DIG", style=discord.ButtonStyle.success, row=2)
+
+    async def callback(self, interaction: discord.Interaction):
+        if interaction.user.id != self.view.owner_id:
+            await interaction.response.send_message("このゲームを開始した人だけ操作できるよ。", ephemeral=True)
+            return
+        await self.view.dig_all_selected(interaction)
+
+
+class TreasureHuntFinButton(discord.ui.Button):
+    def __init__(self):
+        super().__init__(label="FIN", style=discord.ButtonStyle.danger, row=2)
+
+    async def callback(self, interaction: discord.Interaction):
+        if interaction.user.id != self.view.owner_id:
+            await interaction.response.send_message("このゲームを開始した人だけ操作できるよ。", ephemeral=True)
+            return
+        await self.view.finish_game(interaction)
+
+
+@bot.command(name="th")
+async def treasure_hunt_command(ctx: commands.Context, bet: str, lane: str):
+    """宝探しゲームを開始（例：.th 100 1）"""
+    if ctx.guild is None:
+        await ctx.send("サーバー内で使ってね。")
+        return
+    try:
+        bet_amount = int(str(bet).replace(",", "").strip())
+        lane_number = int(str(lane).strip())
+    except (TypeError, ValueError):
+        await ctx.send("使い方：`.th 賭け金 1〜9`（例：`.th 100 3`）")
+        return
+    if bet_amount <= 0:
+        await ctx.send("賭け金は1以上を指定してください。")
+        return
+    if lane_number < 1 or lane_number > TH_LANES:
+        await ctx.send("レーンは1〜9から選んでね。")
+        return
+    if ctx.author.id in active_treasure_hunt_users:
+        await ctx.send("すでにTREASURE HUNTをプレイ中だよ。")
+        return
+
+    # レーンはコマンドで指定。開始時には残高を引かず、DIG時に徴収する。
+    view = TreasureHuntView(ctx, bet_amount, lane_number)
+    active_treasure_hunt_users.add(ctx.author.id)
+    try:
+        view.message = await ctx.send(
+            embed=view.make_embed(f"レーン {TH_LANE_LABELS[lane_number - 1]} を選択。DIGで掘ってね。"),
+            view=view,
+        )
+    except Exception:
+        active_treasure_hunt_users.discard(ctx.author.id)
+        raise
+
+
+@bot.group(name="o", invoke_without_command=True)
+async def owo_helper(ctx: commands.Context):
+    await ctx.send("使い方: o hl — OwOの進行中HighLowを分析するよ。")
+
+
+@owo_helper.command(name="hl")
+async def owo_highlow_advice(ctx: commands.Context):
+    """同じチャンネルの最新OwO HighLowカードを確率分析する。"""
+    state = latest_owo_hl_cards.get(ctx.channel.id)
+    if not state:
+        await ctx.send("OwOのHighLowカードをまだ検出できていないよ。ゲーム画面を表示してから o hl を実行してね。")
+        return
+    rank = state["rank"]
+    higher = (14 - rank) * 4
+    lower = (rank - 2) * 4
+    same = 3
+    probabilities = {"HIGHER": higher / 51, "LOWER": lower / 51, "SAME": same / 51}
+    best = max(probabilities, key=probabilities.get)
+    lines = [f"{name}: {prob * 100:.1f}%" for name, prob in probabilities.items()]
+    await ctx.send(
+        f"OwO HighLow 分析\n現在のカード: {state['text']} ({rank})\n"
+        f"推定で最も出やすい選択: {best}\n" + "\n".join(lines) +
+        "\n※標準52枚デッキを仮定した概算。OwO側の仕様や既出カードは未反映。"
+    )
+
+
+@bot.command(name="hl", aliases=["highlow"])
+async def highlow_command(ctx: commands.Context, bet: str = "100"):
+    """ハイ＆ローを開始（例: .hl 500, .hl all）"""
+    score = get_score(ctx.author.id)
+
+    # 「all」が指定された場合の判定
+    if bet.lower() == "all":
+        if score <= 250000:
+            bet_amount = score
+        else:
+            bet_amount = 250000
+    else:
+        try:
+            bet_amount = int(bet)
+        except ValueError:
+            await ctx.send(
+                "賭け金には数値を指定するか、`all` を指定してください。",
+                ephemeral=True,
+            )
+            return
+
+    settings = get_server_settings(ctx.guild.id if ctx.guild else None)
+    hl_limit = settings.get("bet_limits", {}).get("hl", {"min": 0, "max": "inf"})
+    min_bet = int(hl_limit.get("min", 0))
+    max_bet = hl_limit.get("max", "inf")
+
+    if bet_amount <= 0:
+        await ctx.send("賭け金は1以上の数値を指定してください。", ephemeral=True)
+        return
+    if bet_amount < min_bet:
+        await ctx.send(f"ハイ＆ローの最低賭け金は **{money(min_bet)}** だよ。")
+        return
+    if max_bet != "inf" and bet_amount > int(max_bet):
+        await ctx.send(f"ハイ＆ローの最高賭け金は **{money(max_bet)}** までだよ。")
+        return
+
+    if score < bet_amount:
+        await ctx.send(
+            f"所持金が足りません！ 現在の所持金: **{score:,} コイン**",
+            ephemeral=True,
+        )
+        return
+
+    # 本来の残高から賭け金を差し引く
+    update_user_score(ctx.author.id, -bet_amount)
+    score_after_bet = get_score(ctx.author.id)
+
+    if ctx.guild is not None:
+        record_coin({
+            "type": "highlow_bet",
+            "guild_id": ctx.guild.id,
+            "user_id": str(ctx.author.id),
+            "balance": score_after_bet,
+        })
+        await send_coin_log(
+            ctx.guild,
+            discord.Embed(
+                title="🃏 HIGH&LOW ベットログ",
+                description=(
+                    f"ユーザー：{ctx.author.mention} (`{ctx.author.id}`)\n"
+                    f"賭け金：**{money(bet_amount)}**\n"
+                    f"ベット後残高：**{money(score_after_bet)}**"
+                ),
+                color=discord.Color.orange(),
+            ),
+        )
+
+    deck = hl_make_deck()
+    current = deck.pop()
+    view = HighLowView(ctx.author.id, deck, current, bet_amount, ctx.guild)
+
+    # HighLowView は LayoutView（Components V2）なので、通常の Embed は渡さず
+    # View 内の Container とカード画像ファイルをそのまま送信する。
+    try:
+        if view.card_mode == "photo":
+            if not os.path.exists(view.image_path):
+                raise FileNotFoundError(f"HIGH&LOW card image not found: {view.image_path}")
+            await ctx.send(
+                file=discord.File(view.image_path, filename=os.path.basename(view.image_path)),
+                view=view,
+            )
+        else:
+            await ctx.send(view=view)
+    except Exception:
+        # 開始画面の送信に失敗した場合は、先に徴収したベットを返金する。
+        update_user_score(ctx.author.id, bet_amount)
+        raise
+
+# ==================================================
+# 景品配布機能
+# ==================================================
+from giveaway_feature import setup_giveaway
+from race_feature import setup_race
+
+setup_giveaway(bot, get_score, set_score, send_coin_log, OWNER_USER_ID)
+setup_race(bot, get_score, set_score, money)
+
+
+# ==================================================
+# 大量メンション対策設定コマンド
+# ==================================================
+
+# スラッシュコマンド共通制限
+# ==================================================
+
+async def server_owner_slash_check(interaction: discord.Interaction):
+    # MINATANNから移行した便利機能は、サーバーオーナーまたは管理者が利用可能
+    command = interaction.command
+    if command is not None:
+        callback_module = getattr(command.callback, "__module__", "")
+        if callback_module in {"minatann_features", "video_feature"}:
+            return (
+                interaction.guild is not None
+                and (
+                    interaction.user.id == interaction.guild.owner_id
+                    or interaction.user.guild_permissions.administrator
+                )
+            )
+
+        # 既存のBot所有者専用コマンドは、従来の require_owner 判定に任せる
+        try:
+            callback_source = inspect.getsource(command.callback)
+        except (OSError, TypeError):
+            callback_source = ""
+
+        if "require_owner(" in callback_source:
+            return True
+
+    # サーバー内の通常スラッシュコマンドは、そのサーバーのオーナーのみ
+    if interaction.guild is None:
+        await interaction.response.send_message(
+            "このコマンドはサーバー内のオーナーだけが使えます。",
+            ephemeral=True,
+        )
+        return False
+
+    if interaction.user.id != interaction.guild.owner_id:
+        message = "❌ このスラッシュコマンドを使えるのは、このサーバーのオーナーだけです。"
+        if interaction.response.is_done():
+            await interaction.followup.send(message, ephemeral=True)
+        else:
+            await interaction.response.send_message(message, ephemeral=True)
+        return False
+
+    return True
+
+
+# CommandTreeの共通チェックとして登録
+bot.tree.interaction_check = server_owner_slash_check
+
+# MINATANNの便利機能をMbotへ統合（元のMINATANNリポジトリは変更しない）
+from minatann_features import register_minatann_features
+register_minatann_features(bot)
+
+
+
+# ==================================================
+# 起動
+# ==================================================
+
+if __name__ == "__main__":
+    if not TOKEN:
+        raise RuntimeError("環境変数 DISCORD_TOKEN が設定されていません。")
+
+    Thread(target=run_web, daemon=True).start()
+    bot.run(TOKEN)")
                     cursor.execute(
                         "SELECT language, theme, currency FROM web_user_preferences WHERE user_id = ?",
                         (uid,),

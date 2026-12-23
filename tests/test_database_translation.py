@@ -1,3 +1,4 @@
+import sqlite3
 import sys
 import types
 import unittest
@@ -49,6 +50,40 @@ class SQLTranslationTests(unittest.TestCase):
         self.assertIn("julianday(CURRENT_TIMESTAMP)", sql)
         self.assertIn("julianday(started_at)", sql)
         self.assertNotIn("EXTRACT", sql)
+
+    def test_json_score_write_executes_in_sqlite(self):
+        conn = sqlite3.connect(":memory:")
+        conn.execute("CREATE TABLE bot_json_data (data_key TEXT PRIMARY KEY, payload TEXT)")
+        conn.execute("INSERT INTO bot_json_data VALUES (?, ?)", ("scores.json", '{"42": 10}'))
+        sql = database._translate_sql(
+            "UPDATE bot_json_data SET payload=jsonb_set(COALESCE(payload,'{}'::jsonb), ARRAY[%s], to_jsonb(%s::bigint), TRUE) WHERE data_key=%s"
+        )
+        conn.execute(sql, ("42", 25, "scores.json"))
+        value = conn.execute(
+            "SELECT json_extract(payload, '$.42') FROM bot_json_data WHERE data_key=?",
+            ("scores.json",),
+        ).fetchone()[0]
+        self.assertEqual(value, 25)
+
+    def test_advisory_lock_write_executes_in_sqlite(self):
+        conn = sqlite3.connect(":memory:")
+        conn.execute("CREATE TABLE mbot_advisory_locks (lock_key TEXT PRIMARY KEY, version INTEGER NOT NULL DEFAULT 0)")
+        sql = database._translate_sql("SELECT pg_advisory_xact_lock(hashtext(%s))")
+        conn.execute(sql, ("user:42",))
+        conn.execute(sql, ("user:42",))
+        version = conn.execute(
+            "SELECT version FROM mbot_advisory_locks WHERE lock_key=?",
+            ("user:42",),
+        ).fetchone()[0]
+        self.assertEqual(version, 2)
+
+    def test_epoch_expression_executes_in_sqlite(self):
+        conn = sqlite3.connect(":memory:")
+        sql = database._translate_sql(
+            "SELECT EXTRACT(EPOCH FROM (NOW()-started_at))"
+        )
+        elapsed = conn.execute(sql.replace("started_at", "'2000-01-01 00:00:00'")).fetchone()[0]
+        self.assertGreater(elapsed, 0)
 
     def test_any_array_placeholder(self):
         sql = database._translate_sql("SELECT user_id FROM balances WHERE user_id = ANY(%s)")

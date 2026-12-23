@@ -10088,7 +10088,7 @@ def web_game_icon_asset(filename):
         "highlow.png": "8B872E80-9F92-407F-9863-DE3EF3205BF4.png",
         "poker.png": "5B00538E-AA3A-4952-A12D-352220DFC090.png",
         "cheegyu_slot.png": "032DD452-ABE7-4126-95D4-58E34C7E8EEA.png",
-        "roulette.png": "C91F0459-9661-4C40-A0B7-13385CA81B87.png",
+        "roulette.png": "C91F0459-AE1C-4C40-A0B7-13385CA81B87.png",
         "plinko.png": "56F4B7A0-D49E-4AAB-97AC-0D1251BBF4B3.png",
         "blackjack.png": "7BF25C7C-418D-4F54-AEFC-9B3F4BA58890.png",
         "treasure_hunter.png": "D763A5A6-4E04-484E-94BE-353F4B92CEC6.png",

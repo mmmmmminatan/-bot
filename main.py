@@ -10082,6 +10082,15 @@ def _read_web_image_archive_member(archive_path, member):
         return archive.read(member)
 
 
+@app.route("/game-icon-webp/<path:filename>")
+def web_game_icon_webp_asset(filename):
+    # Serve the checked-in optimized lobby icons directly from web/game-icon-webp/.
+    response = send_from_directory(str(WEB_DIR / "game-icon-webp"), filename, conditional=True, max_age=31536000)
+    response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    return response
+
+
 @app.route("/game-icon/<path:filename>")
 def web_game_icon_asset(filename):
     # Resolve the friendly lobby key to its original uploaded filename.

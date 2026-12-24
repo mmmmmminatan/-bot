@@ -513,7 +513,8 @@ def save_json(path, data):
                     """,
                     (str(path), json.dumps(data, ensure_ascii=False)),
                 )
-        print(f"[NEON] Saved: {path}")
+        _JSON_CACHE[str(path)] = data
+        print(f"[TURSO] Saved: {path}")
     except Exception:
         print(f"[TURSO SAVE ERROR] {path}")
         traceback.print_exc()

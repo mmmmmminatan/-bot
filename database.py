@@ -416,6 +416,30 @@ class TursoConnection:
         return False
 
     def _mark_dirty(self, sql):
+        # GET handlers often run idempotent CREATE TABLE IF NOT EXISTS guards.
+        # Do not force a remote replica sync when the table/index already exists.
+        table_match = re.match(
+            r"\s*CREATE\s+TABLE\s+IF\s+NOT\s+EXISTS\s+[\"'`]?([A-Za-z_][A-Za-z0-9_]*)",
+            sql, re.I,
+        )
+        if table_match:
+            exists = self.raw.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name=? LIMIT 1",
+                (table_match.group(1),),
+            ).fetchone()
+            if exists:
+                return
+        index_match = re.match(
+            r"\s*CREATE\s+(?:UNIQUE\s+)?INDEX\s+IF\s+NOT\s+EXISTS\s+[\"'`]?([A-Za-z_][A-Za-z0-9_]*)",
+            sql, re.I,
+        )
+        if index_match:
+            exists = self.raw.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='index' AND name=? LIMIT 1",
+                (index_match.group(1),),
+            ).fetchone()
+            if exists:
+                return
         if re.match(r"\s*(INSERT|UPDATE|DELETE|REPLACE|CREATE|ALTER|DROP)\b", sql, re.I):
             self.dirty = True
             if re.search(r"\bweb_owo_balances\b", sql, re.I):

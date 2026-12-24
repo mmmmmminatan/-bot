@@ -373,19 +373,21 @@ class TursoConnection:
             _THREAD_CONNECTION.raw = self.raw
             sync_ms = 0.0
 
-            # The embedded replica is synchronized once per process. Keep the
-            # connection alive per worker thread so requests do not reopen it.
-            if not _INITIALIZED:
-                with _INITIALIZATION_LOCK:
-                    if not _INITIALIZED:
-                        self.raw.execute(
-                            "CREATE TABLE IF NOT EXISTS mbot_advisory_locks (lock_key TEXT PRIMARY KEY, version INTEGER NOT NULL DEFAULT 0)"
-                        )
-                        self.raw.commit()
-                        sync_started = time.perf_counter()
-                        self.raw.sync()
-                        sync_ms = (time.perf_counter() - sync_started) * 1000
-                        _INITIALIZED = True
+            # Every thread-local embedded-replica connection must sync when it
+            # is first opened. A process-wide flag is not sufficient: a
+            # background executor can initialize first and leave Flask worker
+            # connections with an unsynchronized local schema.
+            with _INITIALIZATION_LOCK:
+                if not _INITIALIZED:
+                    self.raw.execute(
+                        "CREATE TABLE IF NOT EXISTS mbot_advisory_locks (lock_key TEXT PRIMARY KEY, version INTEGER NOT NULL DEFAULT 0)"
+                    )
+                    self.raw.commit()
+                    _INITIALIZED = True
+                sync_started = time.perf_counter()
+                self.raw.sync()
+                sync_ms = (time.perf_counter() - sync_started) * 1000
+            _THREAD_CONNECTION.synced = True
             _DB_LOGGER.warning(
                 "TURSO_CONNECTION request_id=%s connect_ms=%.1f initial_sync_ms=%.1f "
                 "reused=false local_busy_timeout_ms=%d",

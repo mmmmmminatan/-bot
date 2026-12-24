@@ -336,28 +336,29 @@ function dropBall(){
  if(state.balance===null){toast('残高を読み込み中');return}
  if(state.balance<bet){toast('OWO残高が足りません');if(state.auto)toggleAuto();return}
  const dropRows=state.rows,dropRisk=state.risk;
- const steps=Array.from({length:dropRows},()=>Math.random()<.5?0:1);
- const pocket=steps.reduce((sum,step)=>sum+step,0);
- const multiplier=makeMultipliers(dropRows,dropRisk)[pocket];
- const payout=Math.floor(bet*multiplier+.5),net=payout-bet;
+ // Server response is authoritative for the route and score.
+ const steps=Array.from({length:dropRows},()=>0);
+ const pocket=0,multiplier=0,payout=0,net=0;
  const nodes=pathFor(steps,pocket);
  state.pendingDrops++;state.pendingBet+=bet;state.busy=true;
  // Reflect the stake deduction on the same frame as the DROP press.
  applyLocalBalanceDelta(-bet,{updateChart:false});
  
- const ball={nodes,nodeIdx:0,progress:0,stepTime:.13,x:nodes[0].x,y:nodes[0].y,r:Math.max(4.2,Math.min(7.5,pegs[0][0].r*1.45)),trail:[],confirmed:true,bet,reservedBet:bet,preview:false,slotIdx:pocket,mult:multiplier,payout,net,pendingSettlement:{bet,payout,net,multiplier,pocket},settlementId:null,landed:false,settling:false};
+ const ball={nodes,nodeIdx:0,progress:0,stepTime:.13,x:nodes[0].x,y:nodes[0].y,r:Math.max(4.2,Math.min(7.5,pegs[0][0].r*1.45)),trail:[],confirmed:false,bet,reservedBet:bet,preview:false,slotIdx:pocket,mult:multiplier,payout,net,pendingSettlement:null,settlementId:null,landed:false,settling:false};
  balls.push(ball);
  // Reserve the bet on the server immediately; the returned token is used only at landing.
  fetch('/api/plinko/play',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':state.csrf},body:JSON.stringify({bet,rows:dropRows,risk:dropRisk,steps})})
  .then(async r=>{const d=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(Error(d.message||d.error||('HTTP '+r.status+'：ベットに失敗しました')),{data:d});return d})
  .then(d=>{
-  if(!d.ok||Number(d.pocket)!==pocket||Number(d.payout)<0||!d.settlement_id)throw Error('サーバー結果が一致しません');
-  ball.settlementId=d.settlement_id;
-  
-  ball.pendingSettlement.vipCashback=Number(d.vip_cashback)||0;
-  ball.pendingSettlement.payout=Number(d.payout)||0;
-  ball.pendingSettlement.net=ball.pendingSettlement.payout+ball.pendingSettlement.vipCashback-bet;
-  if(ball.landed){applyConfirmedPayout(ball);settleBall(ball);}
+  if(!d.ok||!Array.isArray(d.steps)||d.steps.length!==dropRows||!Number.isFinite(Number(d.pocket))||!Number.isFinite(Number(d.payout))||!Number.isFinite(Number(d.balance)))throw Error('サーバー結果が不正です');
+  ball.nodes=pathFor(d.steps.map(v=>Number(v)?1:0),Number(d.pocket));
+  ball.slotIdx=Number(d.pocket);ball.mult=Number(d.multiplier);
+  ball.payout=Number(d.payout);ball.net=Number(d.net);
+  ball.pendingSettlement={bet,payout:ball.payout,net:ball.net,multiplier:ball.mult,pocket:ball.slotIdx};
+  ball.confirmed=true;
+  state.balance=Math.max(0,Number(d.balance));renderBalance();
+  if(typeof window.MBOT_SET_BALANCE==='function')window.MBOT_SET_BALANCE(state.balance);
+  if(ball.landed)recordConfirmedRound(ball);
  })
  .catch(async e=>{
   ball.reserveFailed=true;
@@ -381,22 +382,14 @@ function applyConfirmedPayout(b){
  applyLocalBalanceDelta(credit,{updateChart:false});
  updateBalanceChart();
 }
-function settleBall(b){
- if(!b.landed||!b.settlementId||b.settling||b.reserveFailed)return;
- b.settling=true;
- fetch('/api/plinko/settle',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':state.csrf},body:JSON.stringify({settlement_id:b.settlementId})})
- .then(async r=>{const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.message||d.error||('HTTP '+r.status+'：払い戻しに失敗しました'));return d})
- .then(d=>{
-  if(!d.ok)throw Error('払い戻しを確認できませんでした');
-  if(Number.isFinite(Number(d.balance))){
-   // Reconcile wallet only. The chart point is added once at pocket arrival.
-   state.balance=Math.max(0,Number(d.balance));
-   if(state.startBalance===null)state.startBalance=state.balance;
-   renderBalance();
-   if(typeof window.MBOT_SET_BALANCE==='function')window.MBOT_SET_BALANCE(state.balance);
-  }
- })
- .catch(e=>{toast(e.message);})
+function recordConfirmedRound(b){
+ if(b.roundRecorded||!b.pendingSettlement)return;
+ b.roundRecorded=true;
+ const net=Number(b.pendingSettlement.net);
+ if(!Number.isFinite(net))return;
+ if(!state.chartValues.length)state.chartValues=[state.startBalance??state.balance];
+ state.chartValues.push(state.chartValues[state.chartValues.length-1]+net);
+ state.chartValues=state.chartValues.slice(-30);updateBalanceChart();
 }
 function toggleAuto(){state.auto=!state.auto;$('auto-button').classList.toggle('running',state.auto);$('auto-button').textContent=state.auto?'STOP':'AUTO';if(state.auto){dropBall();state.autoTimer=setInterval(()=>{if(state.auto)dropBall()},120)}else{clearInterval(state.autoTimer);state.autoTimer=null}}
 function arrive(b){
@@ -408,8 +401,7 @@ function arrive(b){
   state.sessionTrend.push(state.sessionNet);updateSessionStats();
  }
  // Update the lower graph immediately on pocket arrival, using only the server-confirmed payout.
- if(b.settlementId)applyConfirmedPayout(b);
- if(b.settlementId)settleBall(b);
+ if(b.confirmed)recordConfirmedRound(b);
  if(b.reservedBet){state.pendingBet=Math.max(0,state.pendingBet-b.reservedBet);state.pendingDrops=Math.max(0,state.pendingDrops-1);state.busy=state.pendingDrops>0}
  const s=slots[b.slotIdx];if(s){s.bounce=1;s.flash=1;for(let i=0;i<(b.mult>=5?24:b.mult>=2?12:0);i++){const a=-Math.PI*.15-Math.random()*Math.PI*.7,v=70+Math.random()*180;particles.push({x:s.cx,y:s.y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:1,color:i%2?'#fde047':'#38bdf8'})}}
  historyAdd(b.slotIdx,b.mult);winSound(b.mult);toast(b.mult+'x · '+(b.payout>=b.bet?'+':'')+money(b.net)+' OWO');
@@ -417,7 +409,7 @@ function arrive(b){
 function step(dt){
  pegs.forEach(row=>row.forEach(p=>p.glow=Math.max(0,p.glow-dt*5)));
  slots.forEach(s=>{s.bounce=Math.max(0,s.bounce-dt*6);s.flash=Math.max(0,s.flash-dt*3.4)});
- for(let i=balls.length-1;i>=0;i--){const b=balls[i];b.progress+=dt/b.stepTime;while(b.progress>=1&&b.nodeIdx<b.nodes.length-1){b.progress--;b.nodeIdx++;const n=b.nodes[b.nodeIdx];if(n.row>=0){pegs[n.row][n.col].glow=1;pegSound(n.row)}}
+ for(let i=balls.length-1;i>=0;i--){const b=balls[i];if(!b.confirmed)continue;b.progress+=dt/b.stepTime;while(b.progress>=1&&b.nodeIdx<b.nodes.length-1){b.progress--;b.nodeIdx++;const n=b.nodes[b.nodeIdx];if(n.row>=0){pegs[n.row][n.col].glow=1;pegSound(n.row)}}
  if(b.nodeIdx>=b.nodes.length-1){arrive(b);balls.splice(i,1);continue}
  const a=b.nodes[b.nodeIdx],t=b.nodes[b.nodeIdx+1],q=Math.max(0,Math.min(1,b.progress));b.x=a.x+(t.x-a.x)*q;b.y=a.y+(t.y-a.y)*q-Math.sin(q*Math.PI)*Math.min(18,Math.abs(t.y-a.y)*.42);b.trail.push({x:b.x,y:b.y});if(b.trail.length>9)b.trail.shift()
  }

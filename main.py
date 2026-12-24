@@ -11093,7 +11093,7 @@ def web_owo_score_events():
         last_heartbeat = time.monotonic()
         while True:
             try:
-                with connect() as connection:
+                with connect(read_only=True) as connection:
                     with connection.cursor() as cursor:
                         cursor.execute("SELECT balance FROM web_owo_balances WHERE user_id=%s", (user_id,))
                         row = cursor.fetchone()

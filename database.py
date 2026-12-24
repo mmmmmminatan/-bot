@@ -18,6 +18,29 @@ LOCAL_DATABASE_PATH = os.environ.get("TURSO_LOCAL_DATABASE_PATH", "/tmp/mbot.db"
 _CONNECTION_LOCK = threading.RLock()
 _INITIALIZATION_LOCK = threading.RLock()
 _INITIALIZED = False
+_THREAD_CONNECTION = threading.local()
+_BALANCE_CACHE = {}
+_BALANCE_CACHE_LOCK = threading.RLock()
+
+
+def get_cached_owo_balance(user_id, loader, ttl_seconds=3.0):
+    """Process-local read cache. The DB write wrapper invalidates it on settlement."""
+    key = str(user_id)
+    now = __import__("time").monotonic()
+    with _BALANCE_CACHE_LOCK:
+        cached = _BALANCE_CACHE.get(key)
+        if cached and cached[0] > now:
+            return cached[1], True
+        value = int(loader())
+        _BALANCE_CACHE[key] = (now + max(0.0, float(ttl_seconds)), value)
+        return value, False
+
+
+def invalidate_owo_balance_cache():
+    with _BALANCE_CACHE_LOCK:
+        _BALANCE_CACHE.clear()
+
+
 _JSON_COLUMNS = {"data", "payload", "state", "conditions", "metadata", "config"}
 
 
@@ -220,9 +243,19 @@ class TursoConnection:
         global _INITIALIZED
         if not TURSO_DATABASE_URL or not TURSO_AUTH_TOKEN:
             raise RuntimeError("TURSO_DATABASE_URL and TURSO_AUTH_TOKEN are required.")
-        self.raw = libsql.connect(LOCAL_DATABASE_PATH, sync_url=TURSO_DATABASE_URL, auth_token=TURSO_AUTH_TOKEN)
+        # Keep one libSQL embedded-replica connection per worker thread.
+        # Reopening it on every Flask request caused avoidable setup overhead.
+        self.raw = getattr(_THREAD_CONNECTION, "raw", None)
+        if self.raw is None:
+            self.raw = libsql.connect(
+                LOCAL_DATABASE_PATH,
+                sync_url=TURSO_DATABASE_URL,
+                auth_token=TURSO_AUTH_TOKEN,
+            )
+            _THREAD_CONNECTION.raw = self.raw
         self.locked = False
         self.dirty = False
+        self.invalidate_balance_cache = False
 
         # A remote sync is a network round-trip. Do it once per worker, not
         # twice for every HTTP request. Subsequent writes sync on commit.
@@ -248,13 +281,13 @@ class TursoConnection:
                 self.commit()
             else:
                 self.rollback()
-        finally:
-            self.raw.close()
         return False
 
     def _mark_dirty(self, sql):
         if re.match(r"\s*(INSERT|UPDATE|DELETE|REPLACE|CREATE|ALTER|DROP)\b", sql, re.I):
             self.dirty = True
+            if re.search(r"\bweb_owo_balances\b", sql, re.I):
+                self.invalidate_balance_cache = True
 
     def cursor(self, *args, **kwargs):
         return TursoCursor(self, self.raw.cursor(*args, **kwargs))
@@ -268,13 +301,19 @@ class TursoConnection:
         if self.dirty:
             self.raw.sync()
         self.dirty = False
+        if self.invalidate_balance_cache:
+            invalidate_owo_balance_cache()
+            self.invalidate_balance_cache = False
 
     def rollback(self):
         self.raw.rollback()
         self.dirty = False
+        self.invalidate_balance_cache = False
 
     def close(self):
         self.raw.close()
+        if getattr(_THREAD_CONNECTION, "raw", None) is self.raw:
+            del _THREAD_CONNECTION.raw
 
     def __getattr__(self, name):
         return getattr(self.raw, name)

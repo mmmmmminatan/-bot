@@ -263,6 +263,8 @@
 
     <style id="mbet-original-only">
       .category-tabs,.game-meta,.status,.section-more{display:none!important}
+      .game-category[aria-labelledby="slotsTitle"] .game{display:flex!important}
+      .game-category[aria-labelledby="slotsTitle"] .game-icon{display:block!important;width:100%!important;height:142.86px!important;object-fit:cover;flex:none}
       .mbet-original-games .game{display:flex!important;flex:0 0 100px!important;flex-direction:column;align-items:center;gap:3px;width:100px!important;min-width:100px!important;padding:2px!important;overflow:hidden;scroll-snap-align:start;border:1px solid var(--line);border-radius:10px;background:#15131b}
       .mbet-original-games .game-icon{display:block!important;width:100%!important;height:142.86px!important;object-fit:cover;border-radius:0;flex:none}
       .mbet-original-games .game-name{font-size:10px!important;text-align:center;white-space:normal!important;line-height:1.2;min-height:24px}
@@ -830,6 +832,7 @@
         categoryTabs.forEach(item=>item.classList.toggle('active',item===tab));
         filterGames();
       }));
+      filterGames();
       let winFeedEntries=[],activeWinFeed='bets';
       const winFeedLabels={
         en:{bets:'BET FEED',winners:'TOP WINNERS',best:'BEST RESULTS',empty:'No game activity yet.',error:'Could not load the feed.',bet:'BET',win:'WIN',plays:'PLAYS'},

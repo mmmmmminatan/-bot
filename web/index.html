@@ -1046,5 +1046,88 @@
     })();
   </script>
 
+  <style id="mbot-spa-game-shell-style">
+    #mbot-spa-game-shell{position:fixed;inset:0;z-index:2147483000;display:none;background:#080a12;color:#fff}
+    #mbot-spa-game-shell.is-open{display:flex;flex-direction:column}
+    #mbot-spa-game-shell .mbot-spa-toolbar{height:42px;min-height:42px;display:flex;align-items:center;padding:0 12px;background:#101522;border-bottom:1px solid rgba(255,255,255,.1);gap:12px}
+    #mbot-spa-game-shell .mbot-spa-back{appearance:none;border:0;border-radius:9px;background:#252e40;color:#fff;font:600 14px system-ui;padding:8px 13px;cursor:pointer}
+    #mbot-spa-game-shell .mbot-spa-label{font:600 13px system-ui;opacity:.8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    #mbot-spa-game-frame{display:block;border:0;width:100%;height:calc(100% - 42px);flex:1;background:#080a12}
+    body.mbot-spa-game-open{overflow:hidden!important}
+    @media(prefers-reduced-motion:no-preference){#mbot-spa-game-shell{animation:mbotSpaIn .12s ease-out}@keyframes mbotSpaIn{from{opacity:.75}to{opacity:1}}}
+  </style>
+  <section id="mbot-spa-game-shell" aria-label="ゲーム画面" aria-hidden="true">
+    <div class="mbot-spa-toolbar">
+      <button class="mbot-spa-back" id="mbot-spa-back" type="button">← ロビー</button>
+      <span class="mbot-spa-label" id="mbot-spa-label">GAME</span>
+    </div>
+    <iframe id="mbot-spa-game-frame" title="ゲーム" allow="autoplay; fullscreen; gamepad" allowfullscreen></iframe>
+  </section>
+  <script id="mbot-spa-game-router">
+    (() => {
+      const shell = document.getElementById('mbot-spa-game-shell');
+      const frame = document.getElementById('mbot-spa-game-frame');
+      const back = document.getElementById('mbot-spa-back');
+      const label = document.getElementById('mbot-spa-label');
+      if (!shell || !frame || !back) return;
+      let active = false;
+      let previousScroll = 0;
+      const gameLinks = new Map(
+        [...document.querySelectorAll('a.game[href^="/"]')].map(a => {
+          const url = new URL(a.getAttribute('href'), location.origin);
+          return [url.pathname, (a.querySelector('.game-name,.game-title,h3,h4')?.textContent || a.textContent || 'GAME').trim()];
+        })
+      );
+      const openGame = (path, title, push = true) => {
+        if (!path || !path.startsWith('/') || path.startsWith('//')) return;
+        if (push) history.pushState({ ...(history.state || {}), mbotSpaGame: true, mbotSpaPath: path }, '', path);
+        previousScroll = window.scrollY;
+        label.textContent = title || 'GAME';
+        shell.classList.add('is-open');
+        shell.setAttribute('aria-hidden', 'false');
+        document.body.classList.add('mbot-spa-game-open');
+        active = true;
+        if (frame.dataset.path !== path) {
+          frame.dataset.path = path;
+          frame.src = path;
+        }
+      };
+      const closeGame = (restoreUrl = true) => {
+        if (!active) return;
+        active = false;
+        shell.classList.remove('is-open');
+        shell.setAttribute('aria-hidden', 'true');
+        document.body.classList.remove('mbot-spa-game-open');
+        if (restoreUrl && history.state?.mbotSpaGame) history.back();
+        window.scrollTo({ top: previousScroll, behavior: 'instant' });
+      };
+      document.addEventListener('click', event => {
+        const link = event.target.closest('a.game[href^="/"]');
+        if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        const url = new URL(link.href, location.origin);
+        if (url.origin !== location.origin) return;
+        event.preventDefault();
+        const title = (link.querySelector('.game-name,.game-title,h3,h4')?.textContent || link.textContent || 'GAME').trim();
+        openGame(url.pathname + url.search + url.hash, title);
+      });
+      back.addEventListener('click', () => closeGame(true));
+      window.addEventListener('popstate', event => {
+        if (active && !event.state?.mbotSpaGame) closeGame(false);
+        else if (event.state?.mbotSpaGame && event.state.mbotSpaPath) {
+          const path = event.state.mbotSpaPath;
+          const title = gameLinks.get(path) || 'GAME';
+          openGame(path, title, false);
+        }
+      });
+      document.addEventListener('keydown', event => {
+        if (active && event.key === 'Escape') closeGame(true);
+      });
+      // If the browser restores a lobby entry with a game state, restore the game shell.
+      if (history.state?.mbotSpaGame && history.state.mbotSpaPath) {
+        openGame(history.state.mbotSpaPath, gameLinks.get(history.state.mbotSpaPath) || 'GAME', false);
+      }
+    })();
+  </script>
+
 </body>
 </html>

@@ -440,24 +440,34 @@
     <footer>MBOT WEB GAME · © 2026</footer>
   </div>
   <script>
-    // Warm game pages in the browser cache so tapping a lobby card navigates faster.
+    // Fast lobby navigation: prefetch a page on first intent, then warm a small
+    // set of popular game documents after the lobby has settled.
     (() => {
-      const prefetchGamePages = () => {
-        document.querySelectorAll('a.game[href^="/"]').forEach((link) => {
-          const href = link.getAttribute('href');
-          if (!href || href === '/login' || link.dataset.prefetchAdded) return;
-          link.dataset.prefetchAdded = '1';
-          const hint = document.createElement('link');
-          hint.rel = 'prefetch';
-          hint.href = href;
-          hint.as = 'document';
-          document.head.appendChild(hint);
-        });
+      const warmed = new Set();
+      const warmPage = (href) => {
+        if (!href || !href.startsWith('/') || href === '/login' || warmed.has(href)) return;
+        warmed.add(href);
+        const hint = document.createElement('link');
+        hint.rel = 'prefetch';
+        hint.href = href;
+        hint.as = 'document';
+        hint.fetchPriority = 'low';
+        document.head.appendChild(hint);
+      };
+      const cards = [...document.querySelectorAll('a.game[href^="/"]')];
+      cards.forEach((card) => {
+        const warm = () => warmPage(card.getAttribute('href'));
+        card.addEventListener('touchstart', warm, {passive:true, once:true});
+        card.addEventListener('pointerenter', warm, {passive:true, once:true});
+        card.addEventListener('mouseenter', warm, {passive:true, once:true});
+      });
+      const warmPopular = () => {
+        ['/plinko','/roulette','/highlow','/th','/coinflip'].forEach(warmPage);
       };
       if ('requestIdleCallback' in window) {
-        requestIdleCallback(prefetchGamePages, { timeout: 1800 });
+        requestIdleCallback(warmPopular, {timeout:2200});
       } else {
-        window.addEventListener('load', () => setTimeout(prefetchGamePages, 250));
+        window.addEventListener('load', () => setTimeout(warmPopular, 350), {once:true});
       }
     })();
   </script>

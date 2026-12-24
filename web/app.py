@@ -719,6 +719,20 @@ def upload_owner_game_icons():
         return jsonify({"ok":False,"error":"icon_storage_unavailable"}),503
 
 
+@app.get("/game-icon-webp/<path:filename>")
+def game_icon_webp_file(filename):
+    # Use the same public URL convention as every other MBET ORIGINAL WebP icon.
+    icon_dir = os.path.join(BASE_DIR, "game-icon-webp")
+    safe_name = os.path.basename(filename)
+    if safe_name != filename or not safe_name.lower().endswith(".webp"):
+        return "", 404
+    if not os.path.isfile(os.path.join(icon_dir, safe_name)):
+        return "", 404
+    response = send_from_directory(icon_dir, safe_name, mimetype="image/webp", max_age=3600)
+    response.headers["Cache-Control"] = "public, max-age=3600"
+    return response
+
+
 @app.get("/game-icon/<path:filename>")
 def game_icon_file(filename):
     # Serve game-specific uploaded artwork from nested folders (e.g. game-icons/crazy-time).

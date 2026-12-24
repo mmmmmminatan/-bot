@@ -3541,7 +3541,7 @@ def api_chicken_state():
     currency=chicken_currency(request.args)
     if not currency: return jsonify({"error":"invalid_currency"}),400
     try:
-        with db_connection(DATABASE_URL,connect_timeout=8,read_only=True) as connection:
+        with db_connection(DATABASE_URL,connect_timeout=8,read_only=_CHICKEN_SCHEMA_READY) as connection:
             with connection.cursor() as cursor:
                 chicken_ensure_tables(cursor)
                 balance=excavation_read_balance(cursor,str(user_id),currency)

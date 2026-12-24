@@ -9,6 +9,7 @@ import shutil
 import time
 import threading
 from contextlib import contextmanager
+from flask import g
 from concurrent.futures import ThreadPoolExecutor
 import zipfile
 from urllib.error import HTTPError, URLError
@@ -19,7 +20,7 @@ from functools import lru_cache
 import re
 from PIL import Image, ImageOps
 
-from database import connect, get_cached_owo_balance
+from database import connect, get_cached_owo_balance, set_request_id
 from flask import Flask, Response, jsonify, redirect, request, session, send_from_directory, send_file, stream_with_context
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -92,6 +93,15 @@ def sync_uploaded_game_icons():
 
 app = Flask(__name__, static_folder=BASE_DIR, static_url_path="")
 sync_uploaded_game_icons()
+
+@app.before_request
+def assign_request_id():
+    # Reuse a caller-provided id only when it is safe and bounded.
+    supplied = request.headers.get("X-Request-ID", "")
+    request_id = supplied[:80] if supplied and all(c.isalnum() or c in "-_." for c in supplied) else secrets.token_hex(8)
+    g.request_id = request_id
+    set_request_id(request_id)
+
 
 # Optimize lobby/game icon responses without changing the source artwork.
 # The cached WebP bytes avoid repeating image conversion on every request.
@@ -600,6 +610,7 @@ def read_owo_score(discord_user_id, request_id="-", return_meta=False):
     metrics = dict(db_metrics)
     metrics.update({
         "cache": cache_state,
+        "stale": cache_state == "stale",
         "cache_elapsed_ms": (time.perf_counter() - cache_started) * 1000,
     })
     if return_meta:
@@ -1854,7 +1865,7 @@ def callback():
 @app.get("/api/plinko/balance")
 def api_plinko_score():
     total_started = time.perf_counter()
-    request_id = secrets.token_hex(5)
+    request_id = getattr(g, "request_id", secrets.token_hex(5))
 
     auth_started = time.perf_counter()
     user = session.get("user")
@@ -1862,7 +1873,7 @@ def api_plinko_score():
 
     if not user:
         app.logger.warning(
-            "BALANCE_API id=%s path=/api/plinko/balance auth_ms=%.2f total_ms=%.2f status=401",
+            "BALANCE_API request_id=%s path=/api/plinko/balance cache=not_applicable connection_ms=0 query_ms=0 remote_sync_ms=0 sync_ran=false stale=false auth_ms=%.2f total_ms=%.2f status=401",
             request_id, auth_ms, (time.perf_counter() - total_started) * 1000,
         )
         return jsonify({"authenticated": False}), 401
@@ -1882,13 +1893,13 @@ def api_plinko_score():
         total_ms = (time.perf_counter() - total_started) * 1000
         app.logger.warning(
             "BALANCE_REQUEST request_id=%s path=/api/plinko/balance cache=%s "
-            "connection_ms=%.2f query_ms=%.2f remote_sync_ms=%.2f sync_ran=%s "
+            "connection_ms=%.2f query_ms=%.2f remote_sync_ms=%.2f sync_ran=%s stale=%s "
             "score_ms=%.2f total_ms=%.2f status=200",
             request_id, db_metrics["cache"], db_metrics["connection_ms"],
             db_metrics["query_ms"], db_metrics["remote_sync_ms"],
-            db_metrics["sync_ran"], db_ms, total_ms,
+            db_metrics["sync_ran"], db_metrics["stale"], db_ms, total_ms,
         )
-        return jsonify({"authenticated": True, "owo_balance": score})
+        return jsonify({"authenticated": True, "owo_balance": score, "stale": db_metrics["stale"]})
     except Exception:
         app.logger.exception(
             "BALANCE_API id=%s path=/api/plinko/balance failed total_ms=%.2f",
@@ -3153,7 +3164,7 @@ def callback():
 @app.get("/api/me")
 def api_me():
     total_started = time.perf_counter()
-    request_id = secrets.token_hex(5)
+    request_id = getattr(g, "request_id", secrets.token_hex(5))
 
     auth_started = time.perf_counter()
     user = session.get("user")
@@ -3161,7 +3172,7 @@ def api_me():
 
     if not user:
         app.logger.warning(
-            "BALANCE_API id=%s path=/api/me auth_ms=%.2f total_ms=%.2f status=200 authenticated=false",
+            "BALANCE_API request_id=%s path=/api/me cache=not_applicable connection_ms=0 query_ms=0 remote_sync_ms=0 sync_ran=false stale=false auth_ms=%.2f total_ms=%.2f status=200 authenticated=false",
             request_id, auth_ms, (time.perf_counter() - total_started) * 1000,
         )
         return jsonify({"authenticated": False}), 200
@@ -3185,11 +3196,11 @@ def api_me():
         total_ms = (time.perf_counter() - total_started) * 1000
         app.logger.warning(
             "BALANCE_REQUEST request_id=%s path=/api/me cache=%s "
-            "connection_ms=%.2f query_ms=%.2f remote_sync_ms=%.2f sync_ran=%s "
+            "connection_ms=%.2f query_ms=%.2f remote_sync_ms=%.2f sync_ran=%s stale=%s "
             "auth_ms=%.2f prep_ms=%.2f score_ms=%.2f total_ms=%.2f status=200",
             request_id, db_metrics["cache"], db_metrics["connection_ms"],
             db_metrics["query_ms"], db_metrics["remote_sync_ms"],
-            db_metrics["sync_ran"], auth_ms, prep_ms, score_ms, total_ms,
+            db_metrics["sync_ran"], db_metrics["stale"], auth_ms, prep_ms, score_ms, total_ms,
         )
         return jsonify({
             "authenticated": True,
@@ -3199,6 +3210,7 @@ def api_me():
             "score": score,
             "is_owner": owner,
             "csrf_token": csrf_token,
+            "stale": db_metrics["stale"],
         })
     except Exception:
         app.logger.exception(

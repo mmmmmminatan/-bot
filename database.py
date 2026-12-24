@@ -438,9 +438,9 @@ class TursoConnection:
             except Exception:
                 sync_error = True
                 _DB_LOGGER.exception(
-                    "TURSO_REMOTE_SYNC_FAILED request_id=- sync_ran=true "
+                    "TURSO_REMOTE_SYNC_FAILED request_id=%s sync_ran=true "
                     "remote_sync_ms=%.2f local_commit_succeeded=true",
-                    (time.perf_counter() - sync_started) * 1000,
+                    _request_id(), (time.perf_counter() - sync_started) * 1000,
                 )
             finally:
                 sync_ms = (time.perf_counter() - sync_started) * 1000

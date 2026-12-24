@@ -21,18 +21,33 @@ _INITIALIZED = False
 _THREAD_CONNECTION = threading.local()
 _BALANCE_CACHE = {}
 _BALANCE_CACHE_LOCK = threading.RLock()
+_BALANCE_USER_LOCKS = {}
 
 
 def get_cached_owo_balance(user_id, loader, ttl_seconds=3.0):
-    """Process-local read cache. The DB write wrapper invalidates it on settlement."""
+    """Process-local 3-second cache with per-user miss coalescing."""
     key = str(user_id)
     now = __import__("time").monotonic()
     with _BALANCE_CACHE_LOCK:
         cached = _BALANCE_CACHE.get(key)
         if cached and cached[0] > now:
             return cached[1], True
+        user_lock = _BALANCE_USER_LOCKS.setdefault(key, threading.Lock())
+
+    # Do not hold the global cache lock while a slow database read runs.
+    with user_lock:
+        now = __import__("time").monotonic()
+        with _BALANCE_CACHE_LOCK:
+            cached = _BALANCE_CACHE.get(key)
+            if cached and cached[0] > now:
+                return cached[1], True
         value = int(loader())
-        _BALANCE_CACHE[key] = (now + max(0.0, float(ttl_seconds)), value)
+        with _BALANCE_CACHE_LOCK:
+            _BALANCE_CACHE[key] = (now + max(0.0, float(ttl_seconds)), value)
+            if len(_BALANCE_CACHE) > 4096:
+                expired = [k for k, entry in _BALANCE_CACHE.items() if entry[0] <= now]
+                for expired_key in expired:
+                    _BALANCE_CACHE.pop(expired_key, None)
         return value, False
 
 

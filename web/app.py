@@ -150,7 +150,8 @@ DATABASE_URL = os.environ.get("TURSO_DATABASE_URL", "")
 # Use the same Turso connection layer as the Discord bot.
 @contextmanager
 def db_connection(*args, **kwargs):
-    with connect() as connection:
+    # Forward local lock-wait timeout options to the shared Turso adapter.
+    with connect(*args, **kwargs) as connection:
         yield connection
 
 # Discord network logging must never hold a game response open.

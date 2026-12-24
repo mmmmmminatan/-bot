@@ -441,40 +441,56 @@ def _ensure_json_table(cursor):
     )
 
 
-def load_json(path, default):
-    """Load application state exclusively from Turso."""
+_JSON_CACHE = {}
+
+
+def load_json_many(items):
+    """Load startup JSON state in one Turso connection and one SELECT."""
     if not DATABASE_URL:
         raise RuntimeError("DATABASE_URL is required; local JSON storage is disabled.")
 
-    data_key = str(path)
+    normalized = {str(path): (path, default) for path, default in items.items()}
+    missing = {key: default for key, (_, default) in normalized.items() if key not in _JSON_CACHE}
+    if not missing:
+        return {key: _JSON_CACHE[key] for key in normalized}
+
     try:
         with connect(DATABASE_URL, connect_timeout=10) as connection:
             with connection.cursor() as cursor:
                 _ensure_json_table(cursor)
+                keys = list(missing)
+                placeholders = ", ".join(["%s"] * len(keys))
                 cursor.execute(
-                    "SELECT payload FROM bot_json_data WHERE data_key = %s",
-                    (data_key,),
+                    f"SELECT data_key, payload FROM bot_json_data WHERE data_key IN ({placeholders})",
+                    tuple(keys),
                 )
-                row = cursor.fetchone()
-                if row is not None:
-                    print(f"[TURSO] Loaded: {data_key}")
-                    return row[0]
+                found = {str(row[0]): row[1] for row in cursor.fetchall()}
 
-                # Initialize a missing Neon record from the code's default value.
-                cursor.execute(
-                    """
-                    INSERT INTO bot_json_data (data_key, payload)
-                    VALUES (%s, %s::jsonb)
-                    ON CONFLICT (data_key) DO NOTHING
-                    """,
-                    (data_key, json.dumps(default, ensure_ascii=False)),
-                )
-                print(f"[NEON] Initialized: {data_key}")
-                return default
+                absent = [(key, json.dumps(default, ensure_ascii=False))
+                          for key, default in missing.items() if key not in found]
+                if absent:
+                    cursor.executemany(
+                        """INSERT INTO bot_json_data (data_key, payload)
+                           VALUES (%s, %s::jsonb)
+                           ON CONFLICT (data_key) DO NOTHING""",
+                        absent,
+                    )
+                for key, default in missing.items():
+                    _JSON_CACHE[key] = found.get(key, default)
+                    print(f"[TURSO] Loaded: {key}" if key in found else f"[TURSO] Initialized: {key}")
+        return {key: _JSON_CACHE[key] for key in normalized}
     except Exception:
-        print(f"[TURSO LOAD ERROR] {data_key}")
+        print("[TURSO LOAD ERROR] startup batch")
         traceback.print_exc()
         raise
+
+
+def load_json(path, default):
+    """Load cached application state; query Turso only on first access."""
+    data_key = str(path)
+    if data_key in _JSON_CACHE:
+        return _JSON_CACHE[data_key]
+    return load_json_many({path: default})[data_key]
 
 
 def save_json(path, data):
@@ -596,22 +612,42 @@ def import_legacy_minatann_snapshot():
     return imported
 
 # ==================================================
-scores = load_json(SCORES_FILE, {})
-slot_positions = load_json(POSITIONS_FILE, {})
-slot_logs = load_json(SLOT_LOGS_FILE, [])
-log_configs = load_json(LOG_CONFIG_FILE, {})
-coin_logs = load_json(COIN_LOGS_FILE, [])
-server_settings = load_json(SETTINGS_FILE, {})
-daily_data = load_json(DAILY_FILE, {})
-guess_data = load_json(GUESS_FILE, {})
-jackpot_data = load_json(JACKPOT_FILE, {"pool": 10000})
-au_whitelist = set(str(user_id) for user_id in load_json(AU_WHITELIST_FILE, []))
 AU_SETTINGS_FILE = Path(os.getenv("DATA_DIR", ".")) / "au_settings.json"
 AU_TIMEOUTS_FILE = Path(os.getenv("DATA_DIR", ".")) / "au_timeout_records.json"
 AU_DEBT_FILE = Path(os.getenv("DATA_DIR", ".")) / "au_debt_records.json"
-au_settings = load_json(AU_SETTINGS_FILE, {})
-au_timeout_records = load_json(AU_TIMEOUTS_FILE, {})
-au_debt_records = load_json(AU_DEBT_FILE, {})
+BJ_EMOJI_MAP_FILE = Path(os.getenv("DATA_DIR", ".")) / "bj_emoji_map.json"
+BJ_EMOJI_DONE_FILE = Path(os.getenv("DATA_DIR", ".")) / "bj_emoji_registration_done.json"
+
+_STARTUP_STATE = load_json_many({
+    SCORES_FILE: {},
+    POSITIONS_FILE: {},
+    SLOT_LOGS_FILE: [],
+    LOG_CONFIG_FILE: {},
+    COIN_LOGS_FILE: [],
+    SETTINGS_FILE: {},
+    DAILY_FILE: {},
+    GUESS_FILE: {},
+    JACKPOT_FILE: {"pool": 10000},
+    AU_WHITELIST_FILE: [],
+    AU_SETTINGS_FILE: {},
+    AU_TIMEOUTS_FILE: {},
+    AU_DEBT_FILE: {},
+    BJ_EMOJI_MAP_FILE: {},
+    BJ_EMOJI_DONE_FILE: False,
+})
+scores = _STARTUP_STATE[str(SCORES_FILE)]
+slot_positions = _STARTUP_STATE[str(POSITIONS_FILE)]
+slot_logs = _STARTUP_STATE[str(SLOT_LOGS_FILE)]
+log_configs = _STARTUP_STATE[str(LOG_CONFIG_FILE)]
+coin_logs = _STARTUP_STATE[str(COIN_LOGS_FILE)]
+server_settings = _STARTUP_STATE[str(SETTINGS_FILE)]
+daily_data = _STARTUP_STATE[str(DAILY_FILE)]
+guess_data = _STARTUP_STATE[str(GUESS_FILE)]
+jackpot_data = _STARTUP_STATE[str(JACKPOT_FILE)]
+au_whitelist = set(str(user_id) for user_id in _STARTUP_STATE[str(AU_WHITELIST_FILE)])
+au_settings = _STARTUP_STATE[str(AU_SETTINGS_FILE)]
+au_timeout_records = _STARTUP_STATE[str(AU_TIMEOUTS_FILE)]
+au_debt_records = _STARTUP_STATE[str(AU_DEBT_FILE)]
 AU_TIMEOUT_TASKS = {}
 
 
@@ -12077,10 +12113,8 @@ BJ_EMOJI_GUILD_SPLITS = {
     1573260159403294793: range(625, 652),
     1573260415474073660: range(652, 679),
 }
-BJ_EMOJI_MAP_FILE = Path(os.getenv("DATA_DIR", ".")) / "bj_emoji_map.json"
-BJ_EMOJI_DONE_FILE = Path(os.getenv("DATA_DIR", ".")) / "bj_emoji_registration_done.json"
-bj_emoji_map = load_json(BJ_EMOJI_MAP_FILE, {})
-bj_emoji_registration_done = load_json(BJ_EMOJI_DONE_FILE, False)
+bj_emoji_map = _STARTUP_STATE[str(BJ_EMOJI_MAP_FILE)]
+bj_emoji_registration_done = _STARTUP_STATE[str(BJ_EMOJI_DONE_FILE)]
 
 
 def get_bj_emoji(file_number):

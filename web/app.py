@@ -750,6 +750,13 @@ def game_icon_file(filename):
     if os.path.isfile(uploaded_icon_path):
         return send_from_directory(uploaded_icon_dir, os.path.basename(filename))
 
+    # WebP lobby artwork is stored in the dedicated game-icon-webp directory.
+    webp_icon_dir = os.path.join(BASE_DIR, "game-icon-webp")
+    webp_icon_path = os.path.join(webp_icon_dir, os.path.basename(filename))
+    if os.path.isfile(webp_icon_path):
+        return send_from_directory(webp_icon_dir, os.path.basename(filename),
+                                   mimetype="image/webp", max_age=3600)
+
     direct_icon_dir = os.path.join(BASE_DIR, "game-icon")
     direct_icon_path = os.path.join(direct_icon_dir, os.path.basename(filename))
     if os.path.isfile(direct_icon_path):

@@ -589,7 +589,7 @@ def read_owo_score(discord_user_id, request_id="-", return_meta=False):
 
     def _load_from_turso():
         connection_started = time.perf_counter()
-        with db_connection(DATABASE_URL, connect_timeout=2) as connection:
+        with db_connection(DATABASE_URL, connect_timeout=2, read_only=True) as connection:
             db_metrics["connection_ms"] = (time.perf_counter() - connection_started) * 1000
             query_started = time.perf_counter()
             with connection.cursor() as cursor:

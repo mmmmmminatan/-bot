@@ -439,36 +439,6 @@
     </nav>
     <footer>MBOT WEB GAME · © 2026</footer>
   </div>
-  <script>
-    // Register the shared game-page cache and warm pages as soon as the
-    // visitor shows intent. The native prefetch remains a fallback.
-    (() => {
-      const urls = [...new Set([...document.querySelectorAll('a.game[href^="/"]')]
-        .map(a => new URL(a.href, location.href).pathname))];
-      const swReady = ('serviceWorker' in navigator)
-        ? navigator.serviceWorker.register('/mbet-sw.js', {scope:'/'}).then(() => navigator.serviceWorker.ready).catch(() => null)
-        : Promise.resolve(null);
-      const warmed = new Set();
-      const warm = (url) => {
-        if (!url || warmed.has(url)) return;
-        warmed.add(url);
-        swReady.then(reg => {
-          const target = reg?.active || navigator.serviceWorker?.controller;
-          if (target) target.postMessage({type:'WARM_PAGE',url});
-        });
-        const hint=document.createElement('link');hint.rel='prefetch';hint.href=url;hint.as='document';hint.fetchPriority='low';document.head.appendChild(hint);
-      };
-      document.querySelectorAll('a.game[href^="/"]').forEach(card => {
-        const go=()=>warm(new URL(card.href,location.href).pathname);
-        card.addEventListener('touchstart',go,{passive:true,once:true});
-        card.addEventListener('pointerenter',go,{passive:true,once:true});
-        card.addEventListener('mouseenter',go,{passive:true,once:true});
-      });
-      const warmPopular=()=>urls.forEach(warm);
-      if('requestIdleCallback' in window)requestIdleCallback(warmPopular,{timeout:1600});
-      else window.addEventListener('load',()=>setTimeout(warmPopular,250),{once:true});
-    })();
-  </script>>
   <script defer src="/game_icons.js?v=20261224-game-icon-mapping-v15"></script>
   <script>
     (() => {
@@ -881,11 +851,16 @@
       }
       async function loadWinFeed(){try{const r=await fetch('/api/win-feed?limit=50',{cache:'no-store'});if(!r.ok)throw Error();const d=await r.json();winFeedEntries=Array.isArray(d.entries)?d.entries:[];renderWinFeed();}catch(e){document.getElementById('winFeedList').textContent=winFeedLabels[language==='ja'?'ja':'en'].error;}}
       document.querySelectorAll('.win-feed-tab').forEach(tab=>tab.addEventListener('click',()=>{activeWinFeed=tab.dataset.feedTab;renderWinFeed();}));
-      loadWinFeed();
-      const winFeedEvents=new EventSource('/api/win-feed/stream');
-      winFeedEvents.addEventListener('refresh',loadWinFeed);
-      updateOnlineCount();
-      setInterval(updateOnlineCount,30000);
+      // Non-critical feed and presence requests start after the lobby has rendered.
+      const startSecondaryLobbyData=()=>{
+        loadWinFeed();
+        const winFeedEvents=new EventSource('/api/win-feed/stream');
+        winFeedEvents.addEventListener('refresh',loadWinFeed);
+        updateOnlineCount();
+        setInterval(updateOnlineCount,30000);
+      };
+      if('requestIdleCallback' in window)requestIdleCallback(startSecondaryLobbyData,{timeout:2200});
+      else setTimeout(startSecondaryLobbyData,1200);
       applyLanguage();
       // Re-check on OAuth return and when Safari restores the page from its cache.
       loadAccount();
@@ -1048,8 +1023,10 @@
 
   <script id="mbot-game-navigation">
     (() => {
-      // Games are ordinary same-origin page navigations: no iframe and no
-      // eager loading of the entire game catalog.
+      // Register the page cache without downloading any game pages up front.
+      const swReady = ('serviceWorker' in navigator)
+        ? navigator.serviceWorker.register('/mbet-sw.js', {scope:'/'}).then(() => navigator.serviceWorker.ready).catch(() => null)
+        : Promise.resolve(null);
       const prefetched = new Set();
       const prefetchOnIntent = event => {
         const link = event.target.closest('a.game[href^="/"]');
@@ -1061,13 +1038,17 @@
         hint.rel = 'prefetch';
         hint.as = 'document';
         hint.href = url.href;
+        hint.fetchPriority = 'low';
         document.head.appendChild(hint);
+        swReady.then(reg => {
+          const target = reg?.active || navigator.serviceWorker?.controller;
+          if (target) target.postMessage({type:'WARM_PAGE',url:url.pathname});
+        });
       };
-      document.addEventListener('pointerover', prefetchOnIntent, { passive: true });
+      document.addEventListener('pointerover', prefetchOnIntent, {passive:true});
       document.addEventListener('focusin', prefetchOnIntent);
-      document.addEventListener('touchstart', prefetchOnIntent, { passive: true, capture: true });
-      // Deliberately do not intercept clicks. The browser navigates directly
-      // to only the selected game's route and Back returns to the lobby.
+      document.addEventListener('touchstart', prefetchOnIntent, {passive:true,capture:true});
+      // Only the game the visitor is about to open is prefetched.
     })();
   </script>
 

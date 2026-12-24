@@ -440,37 +440,37 @@
     <footer>MBOT WEB GAME · © 2026</footer>
   </div>
   <script>
-    // Fast lobby navigation: prefetch a page on first intent, then warm a small
-    // set of popular game documents after the lobby has settled.
+    // Register the shared game-page cache and warm pages as soon as the
+    // visitor shows intent. The native prefetch remains a fallback.
     (() => {
-      const warmed = new Set();
-      const warmPage = (href) => {
-        if (!href || !href.startsWith('/') || href === '/login' || warmed.has(href)) return;
-        warmed.add(href);
-        const hint = document.createElement('link');
-        hint.rel = 'prefetch';
-        hint.href = href;
-        hint.as = 'document';
-        hint.fetchPriority = 'low';
-        document.head.appendChild(hint);
-      };
-      const cards = [...document.querySelectorAll('a.game[href^="/"]')];
-      cards.forEach((card) => {
-        const warm = () => warmPage(card.getAttribute('href'));
-        card.addEventListener('touchstart', warm, {passive:true, once:true});
-        card.addEventListener('pointerenter', warm, {passive:true, once:true});
-        card.addEventListener('mouseenter', warm, {passive:true, once:true});
-      });
-      const warmPopular = () => {
-        ['/plinko','/roulette','/highlow','/th','/coinflip'].forEach(warmPage);
-      };
-      if ('requestIdleCallback' in window) {
-        requestIdleCallback(warmPopular, {timeout:2200});
-      } else {
-        window.addEventListener('load', () => setTimeout(warmPopular, 350), {once:true});
+      const urls = [...new Set([...document.querySelectorAll('a.game[href^="/"]')]
+        .map(a => new URL(a.href, location.href).pathname))];
+      let worker = null;
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('/mbet-sw.js', {scope:'/'})
+          .then(reg => navigator.serviceWorker.ready)
+          .then(reg => { worker = reg.active || reg.waiting || reg.installing; })
+          .catch(() => {});
       }
+      const warmed = new Set();
+      const warm = (url) => {
+        if (!url || warmed.has(url)) return;
+        warmed.add(url);
+        if (worker) worker.postMessage({type:'WARM_PAGE', url});
+        else if (navigator.serviceWorker?.controller) navigator.serviceWorker.controller.postMessage({type:'WARM_PAGE',url});
+        const hint=document.createElement('link');hint.rel='prefetch';hint.href=url;hint.as='document';hint.fetchPriority='low';document.head.appendChild(hint);
+      };
+      document.querySelectorAll('a.game[href^="/"]').forEach(card => {
+        const go=()=>warm(new URL(card.href,location.href).pathname);
+        card.addEventListener('touchstart',go,{passive:true,once:true});
+        card.addEventListener('pointerenter',go,{passive:true,once:true});
+        card.addEventListener('mouseenter',go,{passive:true,once:true});
+      });
+      const warmPopular=()=>urls.slice(0,8).forEach(warm);
+      if('requestIdleCallback' in window)requestIdleCallback(warmPopular,{timeout:1600});
+      else window.addEventListener('load',()=>setTimeout(warmPopular,250),{once:true});
     })();
-  </script>
+  </script>>
   <script defer src="/game_icons.js?v=20261224-game-icon-mapping-v15"></script>
   <script>
     (() => {

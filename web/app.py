@@ -561,9 +561,7 @@ def api_maintenance_status():
     if game not in GAME_MAINTENANCE:
         return jsonify({"enabled": False})
     try:
-        with db_connection(DATABASE_URL, connect_timeout=5) as connection:
-            with connection.cursor() as cursor:
-                config = read_maintenance_config(cursor)
+        config = get_cached_maintenance_config()
         item = config["games"].get(game, {})
         enabled = bool(config["enabled"] or item.get("enabled"))
         message = config["message"] if config["enabled"] else item.get("message", "")
@@ -643,7 +641,7 @@ def read_owo_score(discord_user_id, request_id="-", return_meta=False):
 
 def read_score(discord_user_id):
     # Read the same JSONB object the Discord bot uses. The web app never writes scores.
-    with db_connection(DATABASE_URL, connect_timeout=8) as connection:
+    with db_connection(DATABASE_URL, connect_timeout=8, read_only=True) as connection:
         with connection.cursor() as cursor:
             cursor.execute(
                 "SELECT payload ->> %s FROM bot_json_data WHERE data_key = %s",
@@ -725,7 +723,7 @@ def list_uploaded_game_icons():
 @app.get("/api/game-icons/<int:icon_id>")
 def uploaded_game_icon_file(icon_id):
     try:
-        with db_connection() as connection:
+        with db_connection(read_only=True) as connection:
             with connection.cursor() as cursor:
                 cursor.execute("SELECT filename,mime_type,image_data FROM web_uploaded_game_icons WHERE icon_id=%s",(icon_id,))
                 row=cursor.fetchone()
@@ -1758,7 +1756,7 @@ def api_win_feed_stream():
         last_activity_id = None
         while True:
             try:
-                with db_connection() as conn:
+                with db_connection(read_only=True) as conn:
                     with conn.cursor() as cur:
                         cur.execute("SELECT COALESCE(MAX(activity_id), 0) FROM web_game_activity")
                         row = cur.fetchone()
@@ -2131,7 +2129,7 @@ def api_presence_users():
         return jsonify({"error": "database_unavailable"}), 503
     try:
         ensure_presence_table()
-        with db_connection(DATABASE_URL, connect_timeout=8) as connection:
+        with db_connection(DATABASE_URL, connect_timeout=8, read_only=True) as connection:
             with connection.cursor() as cursor:
                 cursor.execute("""
                     SELECT display_name, username, avatar, authenticated, game_name

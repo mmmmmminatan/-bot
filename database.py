@@ -346,7 +346,7 @@ class TursoCursor:
 
 
 class TursoConnection:
-    def __init__(self, connect_timeout=None):
+    def __init__(self, connect_timeout=None, read_only=False):
         global _INITIALIZED
         if not TURSO_DATABASE_URL or not TURSO_AUTH_TOKEN:
             raise RuntimeError("TURSO_DATABASE_URL and TURSO_AUTH_TOKEN are required.")
@@ -354,6 +354,7 @@ class TursoConnection:
         # Reopening it on every Flask request caused avoidable setup overhead.
         self.raw = getattr(_THREAD_CONNECTION, "raw", None)
         self.locked = False
+        self.read_only = bool(read_only)
         self.dirty = False
         self.invalidate_balance_cache = False
 
@@ -397,12 +398,15 @@ class TursoConnection:
             )
 
     def __enter__(self):
-        # Let SQLite coordinate concurrent readers/writers. The former global
-        # lock plus BEGIN IMMEDIATE serialized every request, including reads.
-        self.raw.execute("BEGIN")
+        # Read-only balance lookups avoid opening an interactive transaction.
+        # Hrana can roll back idle interactive transactions under load.
+        if not self.read_only:
+            self.raw.execute("BEGIN")
         return self
 
     def __exit__(self, exc_type, exc, tb):
+        if self.read_only:
+            return False
         if exc_type is None:
             self.commit()
         else:
@@ -473,7 +477,8 @@ class TursoConnection:
 def connect(*args, **kwargs):
     """Return a Turso connection; connect_timeout bounds local SQLite lock waits."""
     connect_timeout = kwargs.pop("connect_timeout", None)
-    return TursoConnection(connect_timeout=connect_timeout)
+    read_only = kwargs.pop("read_only", False)
+    return TursoConnection(connect_timeout=connect_timeout, read_only=read_only)
 
 
 def _raise_integrity_error(exc):

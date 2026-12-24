@@ -276,11 +276,10 @@ class TursoConnection:
         return self
 
     def __exit__(self, exc_type, exc, tb):
-        try:
-            if exc_type is None:
-                self.commit()
-            else:
-                self.rollback()
+        if exc_type is None:
+            self.commit()
+        else:
+            self.rollback()
         return False
 
     def _mark_dirty(self, sql):

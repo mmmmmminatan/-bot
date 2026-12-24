@@ -1894,51 +1894,6 @@ def callback():
         return "Discord認証に失敗しました。もう一度ログインしてください。", 502
 
 
-@app.get("/api/plinko/balance")
-def api_plinko_score():
-    total_started = time.perf_counter()
-    request_id = getattr(g, "request_id", secrets.token_hex(5))
-
-    auth_started = time.perf_counter()
-    user = session.get("user")
-    auth_ms = (time.perf_counter() - auth_started) * 1000
-
-    if not user:
-        app.logger.warning(
-            "BALANCE_API request_id=%s path=/api/plinko/balance cache=not_applicable connection_ms=0 query_ms=0 remote_sync_ms=0 sync_ran=false stale=false auth_ms=%.2f total_ms=%.2f status=401",
-            request_id, auth_ms, (time.perf_counter() - total_started) * 1000,
-        )
-        return jsonify({"authenticated": False}), 401
-
-    if not DATABASE_URL:
-        return jsonify({"error": "database_unavailable"}), 503
-
-    try:
-        prep_started = time.perf_counter()
-        user_id = str(user["id"])
-        prep_ms = (time.perf_counter() - prep_started) * 1000
-
-        db_started = time.perf_counter()
-        score, db_metrics = read_owo_score(user_id, request_id=request_id, return_meta=True)
-        db_ms = (time.perf_counter() - db_started) * 1000
-
-        total_ms = (time.perf_counter() - total_started) * 1000
-        app.logger.warning(
-            "BALANCE_REQUEST request_id=%s path=/api/plinko/balance cache=%s "
-            "connection_ms=%.2f query_ms=%.2f remote_sync_ms=%.2f sync_ran=%s stale=%s "
-            "score_ms=%.2f total_ms=%.2f status=200",
-            request_id, db_metrics["cache"], db_metrics["connection_ms"],
-            db_metrics["query_ms"], db_metrics["remote_sync_ms"],
-            db_metrics["sync_ran"], db_metrics["stale"], db_ms, total_ms,
-        )
-        return jsonify({"authenticated": True, "owo_balance": score, "stale": db_metrics["stale"]})
-    except Exception:
-        app.logger.exception(
-            "BALANCE_API id=%s path=/api/plinko/balance failed total_ms=%.2f",
-            request_id, (time.perf_counter() - total_started) * 1000,
-        )
-        return jsonify({"error": "balance_unavailable"}), 503
-
 @app.get("/api/rewards/state")
 def api_rewards_state():
     user_id=rewards_require_user()

@@ -445,19 +445,17 @@
     (() => {
       const urls = [...new Set([...document.querySelectorAll('a.game[href^="/"]')]
         .map(a => new URL(a.href, location.href).pathname))];
-      let worker = null;
-      if ('serviceWorker' in navigator) {
-        navigator.serviceWorker.register('/mbet-sw.js', {scope:'/'})
-          .then(reg => navigator.serviceWorker.ready)
-          .then(reg => { worker = reg.active || reg.waiting || reg.installing; })
-          .catch(() => {});
-      }
+      const swReady = ('serviceWorker' in navigator)
+        ? navigator.serviceWorker.register('/mbet-sw.js', {scope:'/'}).then(() => navigator.serviceWorker.ready).catch(() => null)
+        : Promise.resolve(null);
       const warmed = new Set();
       const warm = (url) => {
         if (!url || warmed.has(url)) return;
         warmed.add(url);
-        if (worker) worker.postMessage({type:'WARM_PAGE', url});
-        else if (navigator.serviceWorker?.controller) navigator.serviceWorker.controller.postMessage({type:'WARM_PAGE',url});
+        swReady.then(reg => {
+          const target = reg?.active || navigator.serviceWorker?.controller;
+          if (target) target.postMessage({type:'WARM_PAGE',url});
+        });
         const hint=document.createElement('link');hint.rel='prefetch';hint.href=url;hint.as='document';hint.fetchPriority='low';document.head.appendChild(hint);
       };
       document.querySelectorAll('a.game[href^="/"]').forEach(card => {

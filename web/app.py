@@ -3487,16 +3487,26 @@ CHICKEN_CLASSIC_DIFFICULTIES = {
     "hardcore": {"fail": 0.40, "multipliers": [1.60,2.65,4.50,7.80,13.80,25.00,46.50,89.00,176.00,360.00,765.00,1700.00,4000.00,10000.00]}
 }
 
+_CHICKEN_SCHEMA_READY = False
+_CHICKEN_SCHEMA_LOCK = threading.Lock()
+
 def chicken_ensure_tables(cursor):
-    cursor.execute("""CREATE TABLE IF NOT EXISTS web_chicken_rounds (
-        round_id BIGSERIAL PRIMARY KEY,user_id TEXT NOT NULL,currency TEXT NOT NULL DEFAULT 'OWO',
-        bet BIGINT NOT NULL,steps INTEGER NOT NULL DEFAULT 0,
-        state JSONB NOT NULL DEFAULT '{}'::jsonb,finished BOOLEAN NOT NULL DEFAULT FALSE,
-        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-    )""")
-    cursor.execute("ALTER TABLE web_chicken_rounds ADD COLUMN IF NOT EXISTS currency TEXT NOT NULL DEFAULT 'OWO'")
-    cursor.execute("ALTER TABLE web_chicken_rounds ADD COLUMN IF NOT EXISTS difficulty TEXT NOT NULL DEFAULT 'easy'")
-    cursor.execute("CREATE INDEX IF NOT EXISTS web_chicken_active_idx ON web_chicken_rounds(user_id) WHERE finished=FALSE")
+    global _CHICKEN_SCHEMA_READY
+    if _CHICKEN_SCHEMA_READY:
+        return
+    with _CHICKEN_SCHEMA_LOCK:
+        if _CHICKEN_SCHEMA_READY:
+            return
+        cursor.execute("""CREATE TABLE IF NOT EXISTS web_chicken_rounds (
+            round_id BIGSERIAL PRIMARY KEY,user_id TEXT NOT NULL,currency TEXT NOT NULL DEFAULT 'OWO',
+            bet BIGINT NOT NULL,steps INTEGER NOT NULL DEFAULT 0,
+            state JSONB NOT NULL DEFAULT '{}'::jsonb,finished BOOLEAN NOT NULL DEFAULT FALSE,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )""")
+        cursor.execute("ALTER TABLE web_chicken_rounds ADD COLUMN IF NOT EXISTS currency TEXT NOT NULL DEFAULT 'OWO'")
+        cursor.execute("ALTER TABLE web_chicken_rounds ADD COLUMN IF NOT EXISTS difficulty TEXT NOT NULL DEFAULT 'easy'")
+        cursor.execute("CREATE INDEX IF NOT EXISTS web_chicken_active_idx ON web_chicken_rounds(user_id) WHERE finished=FALSE")
+        _CHICKEN_SCHEMA_READY = True
 
 def chicken_currency(data_or_args):
     currency = data_or_args.get("currency", "OWO")
@@ -3531,7 +3541,7 @@ def api_chicken_state():
     currency=chicken_currency(request.args)
     if not currency: return jsonify({"error":"invalid_currency"}),400
     try:
-        with db_connection(DATABASE_URL,connect_timeout=8) as connection:
+        with db_connection(DATABASE_URL,connect_timeout=8,read_only=True) as connection:
             with connection.cursor() as cursor:
                 chicken_ensure_tables(cursor)
                 balance=excavation_read_balance(cursor,str(user_id),currency)

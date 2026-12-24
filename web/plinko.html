@@ -315,7 +315,7 @@ async function syncWalletRealtime(){
  if(walletSyncBusy||document.visibilityState!=='visible')return;
  walletSyncBusy=true;const requestRevision=balanceRevision;
  try{
-  const r=await fetch('/api/plinko/balance',{credentials:'same-origin',cache:'no-store'});
+  const r=await fetch('/api/me',{credentials:'same-origin',cache:'no-store'});
   const d=await r.json().catch(()=>({}));
   if(r.ok&&d.authenticated&&Number.isFinite(Number(d.owo_balance))&&requestRevision===balanceRevision){
    setBalanceFromServer(d.owo_balance,{stale:!!d.stale,version:d.balance_version||d.updated_at});

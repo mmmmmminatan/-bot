@@ -875,6 +875,14 @@ def blackjack_rules_artwork():
     return send_from_directory(BASE_DIR, "無題120_20261211114046.png", mimetype="image/png", max_age=3600)
 
 
+@app.get("/mbet-sw.js")
+def mbet_service_worker():
+    response = send_from_directory(BASE_DIR, "mbet-sw.js", mimetype="application/javascript")
+    response.headers["Cache-Control"] = "no-cache"
+    response.headers["Service-Worker-Allowed"] = "/"
+    return response
+
+
 @app.get("/global-header.js")
 def global_header_js():
     return send_from_directory(BASE_DIR, "global-header.js", mimetype="application/javascript")

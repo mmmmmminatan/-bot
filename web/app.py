@@ -19,7 +19,7 @@ from functools import lru_cache
 import re
 from PIL import Image, ImageOps
 
-from database import connect
+from database import connect, get_cached_owo_balance
 from flask import Flask, Response, jsonify, redirect, request, session, send_from_directory, send_file, stream_with_context
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -570,14 +570,36 @@ def inject_global_game_header(response):
 
 
 def read_owo_score(discord_user_id):
-    with db_connection(DATABASE_URL, connect_timeout=8) as connection:
-        with connection.cursor() as cursor:
-            cursor.execute(
-                "SELECT balance FROM web_owo_balances WHERE user_id = %s",
-                (str(discord_user_id),),
-            )
-            row = cursor.fetchone()
-    return int(row[0]) if row else 0
+    user_id = str(discord_user_id)
+
+    def _load_from_turso():
+        total_started = time.perf_counter()
+        connect_started = total_started
+        with db_connection(DATABASE_URL, connect_timeout=8) as connection:
+            connect_ms = (time.perf_counter() - connect_started) * 1000
+            query_started = time.perf_counter()
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    "SELECT balance FROM web_owo_balances WHERE user_id = %s",
+                    (user_id,),
+                )
+                row = cursor.fetchone()
+            query_ms = (time.perf_counter() - query_started) * 1000
+        total_ms = (time.perf_counter() - total_started) * 1000
+        app.logger.warning(
+            "BALANCE_DB user=%s connect_begin_ms=%.1f query_fetch_ms=%.1f db_total_ms=%.1f",
+            user_id, connect_ms, query_ms, total_ms,
+        )
+        return int(row[0]) if row else 0
+
+    cache_started = time.perf_counter()
+    score, cache_hit = get_cached_owo_balance(user_id, _load_from_turso, ttl_seconds=3.0)
+    app.logger.warning(
+        "BALANCE_READ user=%s cache=%s cache_total_ms=%.1f",
+        user_id, "hit" if cache_hit else "miss",
+        (time.perf_counter() - cache_started) * 1000,
+    )
+    return score
 
 
 def read_score(discord_user_id):
@@ -1827,16 +1849,28 @@ def callback():
 
 @app.get("/api/plinko/balance")
 def api_plinko_score():
+    total_started = time.perf_counter()
+    auth_started = total_started
     user = session.get("user")
+    auth_ms = (time.perf_counter() - auth_started) * 1000
     if not user:
+        app.logger.warning("BALANCE_API path=/api/plinko/balance auth_ms=%.1f total_ms=%.1f status=401",
+                           auth_ms, (time.perf_counter() - total_started) * 1000)
         return jsonify({"authenticated": False}), 401
     if not DATABASE_URL:
+        app.logger.warning("BALANCE_API path=/api/plinko/balance auth_ms=%.1f total_ms=%.1f status=503 db_url_missing=true",
+                           auth_ms, (time.perf_counter() - total_started) * 1000)
         return jsonify({"error": "database_unavailable"}), 503
     try:
+        prep_ms = (time.perf_counter() - total_started) * 1000
         score = read_owo_score(user["id"])
+        total_ms = (time.perf_counter() - total_started) * 1000
+        app.logger.warning("BALANCE_API path=/api/plinko/balance auth_ms=%.1f prep_ms=%.1f total_ms=%.1f status=200",
+                           auth_ms, prep_ms, total_ms)
         return jsonify({"authenticated": True, "owo_balance": score})
     except Exception:
-        app.logger.exception("Could not read shared OWO balance")
+        app.logger.exception("BALANCE_API path=/api/plinko/balance failed total_ms=%.1f",
+                             (time.perf_counter() - total_started) * 1000)
         return jsonify({"error": "balance_unavailable"}), 503
 
 
@@ -3205,21 +3239,35 @@ def callback():
 
 @app.get("/api/me")
 def api_me():
+    total_started = time.perf_counter()
+    auth_started = total_started
     user = session.get("user")
+    auth_ms = (time.perf_counter() - auth_started) * 1000
     if not user:
+        app.logger.warning("BALANCE_API path=/api/me auth_ms=%.1f total_ms=%.1f status=200 authenticated=false",
+                           auth_ms, (time.perf_counter() - total_started) * 1000)
         return jsonify({"authenticated": False}), 200
     if not DATABASE_URL:
+        app.logger.warning("BALANCE_API path=/api/me auth_ms=%.1f total_ms=%.1f status=503 db_url_missing=true",
+                           auth_ms, (time.perf_counter() - total_started) * 1000)
         return jsonify({"authenticated": True, "user": user, "error": "database_unavailable"}), 503
     try:
-        # Use the same online OWO score table as the web games.
-        # Keep both response keys for existing clients, but return one canonical score.
-        score = read_owo_score(user["id"])
+        prep_started = time.perf_counter()
         csrf_token = session.setdefault("csrf_token", secrets.token_urlsafe(32))
+        owner = is_owner()
+        prep_ms = (time.perf_counter() - prep_started) * 1000
+        score_started = time.perf_counter()
+        score = read_owo_score(user["id"])
+        score_ms = (time.perf_counter() - score_started) * 1000
+        total_ms = (time.perf_counter() - total_started) * 1000
+        app.logger.warning("BALANCE_API path=/api/me auth_ms=%.1f prep_ms=%.1f score_ms=%.1f total_ms=%.1f status=200",
+                           auth_ms, prep_ms, score_ms, total_ms)
         return jsonify({"authenticated": True, "user": user, "balance": score,
-                        "owo_balance": score, "score": score, "is_owner": is_owner(),
+                        "owo_balance": score, "score": score, "is_owner": owner,
                         "csrf_token": csrf_token})
     except Exception:
-        app.logger.exception("Could not read shared online score")
+        app.logger.exception("BALANCE_API path=/api/me failed total_ms=%.1f",
+                             (time.perf_counter() - total_started) * 1000)
         return jsonify({"authenticated": True, "user": user, "error": "score_unavailable"}), 503
 
 

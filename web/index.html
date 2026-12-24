@@ -258,6 +258,14 @@
         display: none !important;
       }
     </style>
+
+    <style id="mbet-original-only">
+      .category-tabs,.game-icon,.game-meta,.status,.section-more{display:none!important}
+      .mbet-original-games{display:flex!important;flex-wrap:nowrap;gap:12px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;padding:8px 2px 16px}
+      .mbet-original-games::-webkit-scrollbar{display:none}
+      .mbet-original-games .game{flex:0 0 auto;width:auto;min-width:max-content;scroll-snap-align:start;padding:16px 20px;border:1px solid var(--line);border-radius:14px;background:#15131b}
+      .mbet-original-games .game-name{font-size:15px;font-weight:800;white-space:nowrap}
+    </style>
 </head>
 <body>
   <div class="shell">
@@ -326,63 +334,19 @@
         <div style="margin-top:16px;display:flex;gap:10px;flex-wrap:wrap"><button class="button" id="ownerControl" type="button" hidden>メンテナンス管理</button><button class="button" id="ownerIconUpload" type="button" hidden>ゲームアイコン一括追加</button></div>
       </section>
       <div class="search-wrap"><input id="gameSearch" type="search" placeholder="ゲームを検索..." aria-label="ゲームを検索"></div>
-      <nav class="category-tabs" aria-label="ゲームカテゴリ">
-        <button class="category-tab active" type="button" data-filter="all">♟　ロビー</button>
-        <button class="category-tab" type="button" data-filter="table">✦　テーブルゲーム</button>
-        <button class="category-tab" type="button" data-filter="slots">♨　スロット</button>
-        <button class="category-tab" type="button" data-filter="arcade">◈　アーケード</button>
-        <button class="category-tab" type="button" data-filter="other">✦　その他</button>
-      </nav>
+      
       <section class="game-category" aria-labelledby="newGamesTitle">
         <div class="section-head"><h2 id="newGamesTitle">MBET ORIGINAL</h2></div>
-        <div class="games horizontal-games" aria-label="MBET ORIGINAL games">
-          <a class="game" data-category="arcade" href="/chicken-road" aria-label="CHICKEN ROADをプレイ"><div class="game-icon"><img data-game-icon="chicken_road" alt="CHICKEN ROAD" loading="eager" decoding="async" src="/game-icon-webp/chicken_road.webp"></div><div><div class="game-name">CHICKEN ROAD</div></div></a>
-          <a class="game" data-category="arcade" href="/chicken-classic-road" aria-label="CHICKEN CLASSIC ROADをプレイ"><div class="game-icon"><img data-game-icon="chicken_classic_road" alt="CHICKEN CLASSIC ROAD" loading="eager" decoding="async" src="/game-icon-webp/chicken_classic_road.webp"></div><div><div class="game-name">CHICKEN CLASSIC ROAD</div></div></a>
-          <a class="game" data-category="slots" href="/roulette" aria-label="ROULETTEをプレイ"><div class="game-icon"><img data-game-icon="roulette" alt="ROULETTE" loading="eager" decoding="async" src="/game-icon-webp/roulette.webp"></div><div><div class="game-name">ROULETTE</div></div></a>
-          <a class="game" data-category="arcade" href="/plinko" aria-label="PLINKOをプレイ"><div class="game-icon"><img data-game-icon="plinko" alt="PLINKO" loading="eager" decoding="async" src="/game-icon-webp/plinko.webp"></div><div><div class="game-name">PLINKO</div></div></a>
-          <a class="game" data-category="arcade" href="/mine" aria-label="MINEをプレイ"><div class="game-icon"><img data-game-icon="mine" alt="MINE" loading="eager" decoding="async" src="/game-icon-webp/mine.webp"></div><div><div class="game-name">MINE</div></div></a>
-          <a class="game" data-category="table" href="/highlow" aria-label="HIGHLOWをプレイ"><div class="game-icon"><img data-game-icon="highlow" alt="HIGHLOW" loading="eager" decoding="async" src="/game-icon-webp/highlow.webp"></div><div><div class="game-name">HIGHLOW</div></div></a>
-          <a class="game" data-category="other" href="/th" aria-label="TREASURE HUNTをプレイ"><div class="game-icon"><img data-game-icon="treasure_hunt" alt="TREASURE HUNT" loading="eager" decoding="async" src="/game-icon-webp/treasure_hunt.webp"></div><div><div class="game-name">TREASURE HUNT</div></div></a>
-          <a class="game" data-category="other" href="/coinflip" aria-label="COIN FLIPをプレイ"><div class="game-icon"><img data-game-icon="coin_flip" alt="COIN FLIP" loading="eager" decoding="async" src="/game-icon-webp/coin_flip.webp"></div><div><div class="game-name">COIN FLIP</div></div></a>
-          <a class="game" data-category="arcade" href="/clash" aria-label="CRASHをプレイ"><div class="game-icon"><img data-game-icon="crash" alt="CRASH" loading="eager" decoding="async" src="/game-icon-webp/crash.webp"></div><div><div class="game-name">CRASH</div></div></a>
-        </div>
-      </section>
-      <section class="game-category" aria-labelledby="liveCasinoTitle">
-        <div class="section-head"><h2 id="liveCasinoTitle">ライブもどきカジノ</h2><span class="section-more">LIVE CASINO</span></div>
-        <div class="games horizontal-games">
-          <a class="game" data-category="live" href="/blackjack/tables" aria-label="BLACKJACKをプレイ"><div class="game-icon icon-blackjack"><img data-game-icon="blackjack" src="/game-icon/blackjack.png" alt="BLACKJACK" loading="lazy" decoding="async"></div><div><div class="game-name">BLACKJACK</div><div class="game-meta">BLACKJACK · 21</div><span class="status">SCORE GAME</span></div></a>
-          <a class="game" data-category="live" href="/crazy-time" aria-label="CRAZY TIMEをプレイ"><div class="game-icon"><img data-game-icon="crazy_time" src="/game-icon/crazytime.png" alt="CRAZY TIME" loading="lazy" decoding="async"></div><div><div class="game-name">CRAZY TIME</div><div class="game-meta">8 BET PANELS · WHEEL</div><span class="status">OWO SCORE GAME</span></div></a>
-        </div>
-      </section>
-      <section class="game-category" aria-labelledby="cardGamesTitle">
-        <div class="section-head"><h2 id="cardGamesTitle">♠　カードゲーム</h2><span class="section-more">横にスワイプ　›</span></div>
-        <div class="games horizontal-games">
-          <a class="game" data-category="table" href="/blackjack/tables" aria-label="ブラックジャックをプレイ"><div class="game-icon icon-blackjack"><img data-game-icon="blackjack" src="/game-icon/blackjack.png" alt="BLACKJACK" loading="eager" decoding="async"></div><div><div class="game-name">BLACKJACK</div><div class="game-meta">BLACKJACK · 21</div><span class="status">SCORE GAME</span></div></a>
-          <a class="game" data-category="table" href="/highlow" aria-label="ハイ＆ローをプレイ"><div class="game-icon icon-highlow"><img data-game-icon="highlow" alt="HIGHLOW" loading="lazy" src="/game-icon-webp/highlow.webp" ></div><div><div class="game-name">HIGHLOW</div><div class="game-meta">HIGH & LOW</div><span class="status">SCORE GAME</span></div></a>
-          <a class="game" data-category="table" href="/poker.html" aria-label="ポーカーをプレイ"><div class="game-icon icon-poker"><img data-game-icon="poker" src="/game-icon/poker.png" alt="POKER" loading="lazy" decoding="async"></div><div><div class="game-name">POKER</div><div class="game-meta">TEXAS HOLD'EM</div><span class="status">ONLINE · NPC</span></div></a>
-        </div>
-      </section>
-      <section class="game-category" aria-labelledby="slotsTitle">
-        <div class="section-head"><h2 id="slotsTitle">🎰　スロット</h2><span class="section-more">横にスワイプ　›</span></div>
-        <div class="games horizontal-games">
-          <a class="game" data-category="slots" href="/royal-jewel-blast" aria-label="ROYAL JEWEL BLASTをプレイ"><div class="game-icon"><img src="/game-icon/20261213203047_96330807.jpeg?v=20261214-jewelblast-direct-v11" alt="ROYAL JEWEL BLAST" loading="eager" decoding="async" onerror="this.onerror=null;this.src='https://raw.githubusercontent.com/mmmmmminatan/-bot/main/web/game-icons/20261213203047_96330807.jpeg?v=20261214-jewelblast-direct-v11'"></div><div><div class="game-name">ROYAL JEWEL BLAST</div><div class="game-meta">6 COLUMNS · 5 ROWS</div><span class="status">SCORE GAME</span></div></a>
-          <a class="game" data-category="slots" href="/cheeseslot" aria-label="CHEESE SLOTをプレイ"><div class="game-icon"><img src="/assets/videoslot/cheese_god.png" alt="CHEESE SLOT" loading="lazy"></div><div><div class="game-name">CHEESE SLOT</div><div class="game-meta">5 REELS · 3 ROWS</div><span class="status">SPIN ONLY</span></div></a>
-    <a class="game" data-category="slots" href="/videoslot" aria-label="ビデオスロットをプレイ"><div class="game-icon icon-videoslot"><img data-game-icon="cheegyu_slot" src="/game-icon/cheegyu_slot.png" alt="CHEEGYU SLOT" loading="lazy" decoding="async"></div><div><div class="game-name">CHEEGYU SLOT</div><div class="game-meta">VIDEO SLOT</div><span class="status">5 REELS · 3 ROWS</span></div></a>
-        
-          <a class="game" data-category="slots" href="/excavation" aria-label="EXCAVATIONをプレイ"><div class="game-icon"><img data-game-icon="excavation" src="/game-icon/excavation_slot.png" alt="EXCAVATION" loading="lazy" decoding="async"></div><div><div class="game-name">EXCAVATION</div><div class="game-meta">3×7 REELS · 7×7 FIELD</div><span class="status">OWO SCORE GAME</span></div></a>
-        </div>
-      </section>
-
-      <section class="game-category" aria-labelledby="otherGamesTitle">
-        <div class="section-head"><h2 id="otherGamesTitle">✦　その他</h2><span class="section-more">横にスワイプ　›</span></div>
-        <div class="games horizontal-games">
-          <a class="game" data-category="arcade" href="/chicken-classic-road" aria-label="CHICKEN CLASSIC ROADをプレイ"><div class="game-icon"><img data-game-icon="chicken_classic_road" alt="CHICKEN CLASSIC ROAD" loading="lazy" src="/game-icon-webp/chicken_classic_road.webp" ></div><div><div class="game-name">CHICKEN CLASSIC ROAD</div><div class="game-meta">4 DIFFICULTIES · STEP · CASH OUT</div><span class="status">OWO / OWO SCORE GAME</span></div></a>
-<a class="game" data-category="arcade" href="/chicken-road" aria-label="CHICKEN ROADをプレイ"><div class="game-icon"><img data-game-icon="chicken_road" alt="CHICKEN ROAD" loading="lazy" src="/game-icon-webp/chicken_road.webp" ></div><div><div class="game-name">CHICKEN ROAD</div><div class="game-meta">CROSS THE ROAD · STEP · CASH OUT</div><span class="status">OWO SCORE GAME</span></div></a>
-          <a class="game" data-category="arcade" href="/mine" aria-label="MINEをプレイ"><div class="game-icon icon-mine"><img data-game-icon="mine" alt="MINE" loading="lazy" src="/game-icon-webp/mine.webp" ></div><div><div class="game-name">MINE</div><div class="game-meta">3×3 · 4×4 · 5×5</div><span class="status">OWO SCORE GAME</span></div></a>
-          <a class="game" data-category="arcade" href="/plinko" aria-label="Play Plinko"><div class="game-icon icon-plinko"><img data-game-icon="plinko" alt="PLINKO" loading="lazy" src="/game-icon-webp/plinko.webp" ></div><div><div class="game-name">PLINKO</div><div class="game-meta">PLINKO</div><span class="status" id="plinkoStatus">Discord連携必須</span></div></a>
-          <a class="game" data-category="slots" href="/roulette" aria-label="ルーレットをプレイ"><div class="game-icon icon-roulette"><img data-game-icon="roulette" alt="ROULETTE" loading="lazy" src="/game-icon-webp/roulette.webp" ></div><div><div class="game-name">ROULETTE</div><div class="game-meta">ROULETTE</div><span class="status">SCORE GAME</span></div></a>
-          <a class="game" data-category="other" href="/th" aria-label="TREASURE HUNTをプレイ"><div class="game-icon"><img data-game-icon="treasure_hunter" alt="TREASURE HUNTER" loading="lazy" src="/game-icon-webp/treasure_hunt.webp" ></div><div><div class="game-name">TREASURE HUNT</div><div class="game-meta">9 LANES · 9 DEPTHS</div><span class="status">SCORE GAME</span></div></a>
-          <a class="game" data-category="other" href="/coinflip" aria-label="コインフリップをプレイ"><div class="game-icon"><img data-game-icon="coin_flip" alt="COIN FLIP" loading="lazy" src="/game-icon-webp/coin_flip.webp" ></div><div><div class="game-name">COIN FLIP</div><div class="game-meta">3D PHYSICS</div><span class="status">SCORE GAME · 1.95×</span></div></a>
+        <div class="games horizontal-games mbet-original-games" aria-label="MBET ORIGINAL">
+          <a class="game" href="/chicken-road" aria-label="CHICKEN ROADをプレイ"><div class="game-name">CHICKEN ROAD</div></a>
+          <a class="game" href="/chicken-classic-road" aria-label="CHICKEN CLASSIC ROADをプレイ"><div class="game-name">CHICKEN CLASSIC ROAD</div></a>
+          <a class="game" href="/roulette" aria-label="ROULETTEをプレイ"><div class="game-name">ROULETTE</div></a>
+          <a class="game" href="/plinko" aria-label="PLINKOをプレイ"><div class="game-name">PLINKO</div></a>
+          <a class="game" href="/mine" aria-label="MINEをプレイ"><div class="game-name">MINE</div></a>
+          <a class="game" href="/highlow" aria-label="HIGHLOWをプレイ"><div class="game-name">HIGHLOW</div></a>
+          <a class="game" href="/th" aria-label="TREASURE HUNTをプレイ"><div class="game-name">TREASURE HUNT</div></a>
+          <a class="game" href="/coinflip" aria-label="COIN FLIPをプレイ"><div class="game-name">COIN FLIP</div></a>
+          <a class="game" href="/clash" aria-label="CRASHをプレイ"><div class="game-name">CRASH</div></a>
         </div>
       </section>
       <section class="win-feed" aria-labelledby="winFeedTitle">

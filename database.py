@@ -24,43 +24,98 @@ _THREAD_CONNECTION = threading.local()
 _BALANCE_CACHE = {}
 _BALANCE_CACHE_LOCK = threading.RLock()
 _BALANCE_USER_LOCKS = {}
+_BALANCE_CACHE_GENERATION = 0
 
 
-def get_cached_owo_balance(user_id, loader, ttl_seconds=3.0):
-    """Process-local 3-second cache with per-user miss coalescing."""
+def get_cached_owo_balance(
+    user_id, loader, ttl_seconds=3.0, stale_seconds=30.0,
+    request_id="-", return_meta=False,
+):
+    """3s process cache; coalesce misses per user and serve bounded stale data on errors."""
     key = str(user_id)
-    now = __import__("time").monotonic()
+    now = time.monotonic()
     with _BALANCE_CACHE_LOCK:
         cached = _BALANCE_CACHE.get(key)
         if cached and cached[0] > now:
-            return cached[1], True
+            result = (cached[2], True, "hit")
+            _DB_LOGGER.info(
+                "BALANCE_CACHE request_id=%s user=%s state=hit",
+                request_id, key,
+            )
+            return result if return_meta else result[:2]
         user_lock = _BALANCE_USER_LOCKS.setdefault(key, threading.Lock())
 
-    # Do not hold the global cache lock while a slow database read runs.
+    # Only one thread per user may refresh an expired cache entry.
     with user_lock:
-        now = __import__("time").monotonic()
+        now = time.monotonic()
         with _BALANCE_CACHE_LOCK:
             cached = _BALANCE_CACHE.get(key)
+            generation = _BALANCE_CACHE_GENERATION
             if cached and cached[0] > now:
-                return cached[1], True
-        value = int(loader())
+                result = (cached[2], True, "hit_after_wait")
+                _DB_LOGGER.info(
+                    "BALANCE_CACHE request_id=%s user=%s state=hit_after_wait",
+                    request_id, key,
+                )
+                return result if return_meta else result[:2]
+
+        try:
+            load_started = time.perf_counter()
+            value = int(loader())
+            load_ms = (time.perf_counter() - load_started) * 1000
+        except Exception:
+            now = time.monotonic()
+            with _BALANCE_CACHE_LOCK:
+                cached = _BALANCE_CACHE.get(key)
+                stale_ok = bool(cached and cached[1] > now)
+            if stale_ok:
+                _DB_LOGGER.exception(
+                    "BALANCE_CACHE request_id=%s user=%s state=stale_fallback",
+                    request_id, key,
+                )
+                result = (cached[2], True, "stale")
+                return result if return_meta else result[:2]
+            _DB_LOGGER.exception(
+                "BALANCE_CACHE request_id=%s user=%s state=miss_error",
+                request_id, key,
+            )
+            raise
+
+        now = time.monotonic()
         with _BALANCE_CACHE_LOCK:
-            _BALANCE_CACHE[key] = (now + max(0.0, float(ttl_seconds)), value)
-            if len(_BALANCE_CACHE) > 4096:
-                expired = [k for k, entry in _BALANCE_CACHE.items() if entry[0] <= now]
-                for expired_key in expired:
-                    _BALANCE_CACHE.pop(expired_key, None)
-        return value, False
+            # A concurrent committed write may have invalidated the cache while
+            # this read was in flight. Never repopulate from that old snapshot.
+            if generation == _BALANCE_CACHE_GENERATION:
+                ttl = max(0.0, float(ttl_seconds))
+                stale_ttl = max(ttl, float(stale_seconds))
+                _BALANCE_CACHE[key] = (now + ttl, now + stale_ttl, value)
+                if len(_BALANCE_CACHE) > 4096:
+                    expired = [
+                        cache_key for cache_key, entry in _BALANCE_CACHE.items()
+                        if entry[1] <= now
+                    ]
+                    for expired_key in expired:
+                        _BALANCE_CACHE.pop(expired_key, None)
+        _DB_LOGGER.info(
+            "BALANCE_CACHE request_id=%s user=%s state=miss load_ms=%.2f",
+            request_id, key, load_ms,
+        )
+        result = (value, False, "miss")
+        return result if return_meta else result[:2]
 
 
 def invalidate_owo_balance_cache():
+    global _BALANCE_CACHE_GENERATION
     with _BALANCE_CACHE_LOCK:
+        _BALANCE_CACHE_GENERATION += 1
         _BALANCE_CACHE.clear()
 
 
 _JSON_COLUMNS = {"data", "payload", "state", "conditions", "metadata", "config"}
 _DB_LOGGER = logging.getLogger("mbot.database")
-LOCAL_BUSY_TIMEOUT_MS = max(0, int(os.environ.get("TURSO_LOCAL_BUSY_TIMEOUT_MS", "5000")))
+# This is SQLite's local lock wait only; it is not a remote HTTP timeout.
+LOCAL_BUSY_TIMEOUT_MS = max(0, int(os.environ.get("TURSO_LOCAL_BUSY_TIMEOUT_MS", "1000")))
+SYNC_ON_WRITE = os.environ.get("TURSO_SYNC_ON_WRITE", "true").strip().lower() in ("1", "true", "yes", "on")
 
 
 def _translate_sql(statement):
@@ -331,18 +386,31 @@ class TursoConnection:
         commit_ms = (time.perf_counter() - commit_started) * 1000
 
         sync_ms = 0.0
-        if self.dirty:
+        sync_ran = False
+        sync_error = False
+        if self.dirty and SYNC_ON_WRITE:
+            sync_ran = True
             sync_started = time.perf_counter()
-            self.raw.sync()
-            sync_ms = (time.perf_counter() - sync_started) * 1000
+            try:
+                self.raw.sync()
+            except Exception:
+                sync_error = True
+                _DB_LOGGER.exception(
+                    "TURSO_REMOTE_SYNC_FAILED request_id=- sync_ran=true "
+                    "remote_sync_ms=%.2f local_commit_succeeded=true",
+                    (time.perf_counter() - sync_started) * 1000,
+                )
+            finally:
+                sync_ms = (time.perf_counter() - sync_started) * 1000
 
         _DB_LOGGER.warning(
-            "TURSO_WRITE commit_ms=%.2f remote_sync_ms=%.2f dirty=%s",
-            commit_ms, sync_ms, self.dirty,
+            "TURSO_WRITE commit_ms=%.2f remote_sync_ms=%.2f sync_ran=%s "
+            "sync_error=%s dirty=%s",
+            commit_ms, sync_ms, sync_ran, sync_error, self.dirty,
         )
         self.dirty = False
         if self.invalidate_balance_cache:
-            # Any committed write to web_owo_balances invalidates local reads.
+            # The local transaction committed, so invalidate even if remote sync failed.
             invalidate_owo_balance_cache()
             self.invalidate_balance_cache = False
 

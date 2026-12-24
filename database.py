@@ -4,7 +4,9 @@ All application database access must go through connect(). PostgreSQL SQL emitte
 legacy call sites is normalized here only where SQLite/libSQL has an equivalent.
 """
 import json
+import logging
 import os
+import time
 import re
 import sqlite3
 import threading
@@ -57,6 +59,8 @@ def invalidate_owo_balance_cache():
 
 
 _JSON_COLUMNS = {"data", "payload", "state", "conditions", "metadata", "config"}
+_DB_LOGGER = logging.getLogger("mbot.database")
+LOCAL_BUSY_TIMEOUT_MS = max(0, int(os.environ.get("TURSO_LOCAL_BUSY_TIMEOUT_MS", "5000")))
 
 
 def _translate_sql(statement):
@@ -261,28 +265,39 @@ class TursoConnection:
         # Keep one libSQL embedded-replica connection per worker thread.
         # Reopening it on every Flask request caused avoidable setup overhead.
         self.raw = getattr(_THREAD_CONNECTION, "raw", None)
+        self.locked = False
+        self.dirty = False
+        self.invalidate_balance_cache = False
+
         if self.raw is None:
+            connect_started = time.perf_counter()
             self.raw = libsql.connect(
                 LOCAL_DATABASE_PATH,
                 sync_url=TURSO_DATABASE_URL,
                 auth_token=TURSO_AUTH_TOKEN,
             )
+            connect_ms = (time.perf_counter() - connect_started) * 1000
+            self.raw.execute("PRAGMA busy_timeout=%d" % LOCAL_BUSY_TIMEOUT_MS)
             _THREAD_CONNECTION.raw = self.raw
-        self.locked = False
-        self.dirty = False
-        self.invalidate_balance_cache = False
+            sync_ms = 0.0
 
-        # A remote sync is a network round-trip. Do it once per worker, not
-        # twice for every HTTP request. Subsequent writes sync on commit.
-        if not _INITIALIZED:
-            with _INITIALIZATION_LOCK:
-                if not _INITIALIZED:
-                    self.raw.execute(
-                        "CREATE TABLE IF NOT EXISTS mbot_advisory_locks (lock_key TEXT PRIMARY KEY, version INTEGER NOT NULL DEFAULT 0)"
-                    )
-                    self.raw.commit()
-                    self.raw.sync()
-                    _INITIALIZED = True
+            # The embedded replica is synchronized once per process. Keep the
+            # connection alive per worker thread so requests do not reopen it.
+            if not _INITIALIZED:
+                with _INITIALIZATION_LOCK:
+                    if not _INITIALIZED:
+                        self.raw.execute(
+                            "CREATE TABLE IF NOT EXISTS mbot_advisory_locks (lock_key TEXT PRIMARY KEY, version INTEGER NOT NULL DEFAULT 0)"
+                        )
+                        self.raw.commit()
+                        sync_started = time.perf_counter()
+                        self.raw.sync()
+                        sync_ms = (time.perf_counter() - sync_started) * 1000
+                        _INITIALIZED = True
+            _DB_LOGGER.warning(
+                "TURSO_CONNECTION_INIT connect_ms=%.1f initial_sync_ms=%.1f local_busy_timeout_ms=%d",
+                connect_ms, sync_ms, LOCAL_BUSY_TIMEOUT_MS,
+            )
 
     def __enter__(self):
         # Let SQLite coordinate concurrent readers/writers. The former global

@@ -326,11 +326,23 @@ class TursoConnection:
         return cursor.execute(statement, params)
 
     def commit(self):
+        commit_started = time.perf_counter()
         self.raw.commit()
+        commit_ms = (time.perf_counter() - commit_started) * 1000
+
+        sync_ms = 0.0
         if self.dirty:
+            sync_started = time.perf_counter()
             self.raw.sync()
+            sync_ms = (time.perf_counter() - sync_started) * 1000
+
+        _DB_LOGGER.warning(
+            "TURSO_WRITE commit_ms=%.2f remote_sync_ms=%.2f dirty=%s",
+            commit_ms, sync_ms, self.dirty,
+        )
         self.dirty = False
         if self.invalidate_balance_cache:
+            # Any committed write to web_owo_balances invalidates local reads.
             invalidate_owo_balance_cache()
             self.invalidate_balance_cache = False
 

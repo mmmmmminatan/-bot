@@ -198,7 +198,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(
 <div class="game-shell">
 <header class="top-bar">
  <div class="logo-group"><div class="logo-badge">P</div><div class="logo-text">PLINKO</div></div>
- <div class="top-actions"><div class="balance-chip"><span>OWO</span><span id="balance-value">読み込み中…</span></div><button id="sound-toggle" class="icon-action" type="button" aria-label="サウンド切替">🔊</button></div>
+ <div class="top-actions"><div class="balance-chip"><span>OWO</span><span id="balance-value">---</span><span id="balance-sync" aria-live="polite" style="font-size:9px;color:#94a3b8">同期中</span></div><button id="sound-toggle" class="icon-action" type="button" aria-label="サウンド切替">🔊</button></div>
 </header>
 <main id="board-stage" class="board-stage"><div id="history-bar" class="history-bar"><span class="history-placeholder">DROPの結果がここに表示されます</span></div><canvas id="plinko-canvas"></canvas><div id="status-toast" class="status-toast"></div></main>
 
@@ -238,7 +238,7 @@ const canvas=$('plinko-canvas'),stage=$('board-stage'),ctx=canvas.getContext('2d
 // Prevent iOS Safari double-tap zoom on the DROP control only.
 $('drop-button').addEventListener('dblclick',e=>e.preventDefault());
 const controlDeck=$('drop-button').closest('.control-deck');controlDeck.addEventListener('dblclick',e=>e.preventDefault());
-const state={balance:null,startBalance:null,chartValues:[],bet:100,rows:12,risk:'med',sound:true,auto:false,autoTimer:null,busy:false,pendingDrops:0,pendingBet:0,csrf:'',history:[],sessionNet:0,sessionWins:0,sessionLosses:0,sessionAmount:0,sessionTrend:[0]};
+const state={balance:null,startBalance:null,chartValues:[],bet:100,rows:12,risk:'med',sound:true,auto:false,autoTimer:null,busy:false,pendingDrops:0,pendingBet:0,csrf:'',history:[],sessionNet:0,sessionWins:0,sessionLosses:0,sessionAmount:0,sessionTrend:[0]};\nlet balanceRevision=0; const BALANCE_STORAGE_KEY='mbot_owo_balance_v1';\nfunction readLocalBalance(){try{const raw=localStorage.getItem(BALANCE_STORAGE_KEY);if(raw===null)return null;const value=Number(JSON.parse(raw).balance);return Number.isFinite(value)&&value>=0?value:null}catch(e){return null}}\nfunction saveLocalBalance(value,version){try{localStorage.setItem(BALANCE_STORAGE_KEY,JSON.stringify({balance:Number(value),version:Number(version)||Date.now()}))}catch(e){}}
 const BET_STORAGE_KEY='mbot_plinko_bet_v1';
 function normalizeBet(value){return Math.max(1,Math.min(1000000,Math.floor(Number(value)||1)))}
 function saveBet(){try{localStorage.setItem(BET_STORAGE_KEY,String(normalizeBet($('bet-amount').value)))}catch(e){}}
@@ -295,33 +295,35 @@ function size(){const r=stage.getBoundingClientRect();W=Math.max(260,Math.floor(
 function setRows(v){if(state.busy||balls.length)return;state.rows=Math.max(8,Math.min(16,Math.round(v)));$('rows-range').value=state.rows;$('rows-value').textContent=state.rows;$('rows-dec').disabled=state.rows<=8;$('rows-inc').disabled=state.rows>=16;balls=[];size()}
 function setRisk(v){if(!configs[v]||state.busy||balls.length)return;state.risk=v;document.querySelectorAll('.risk-option').forEach(b=>{b.classList.remove('active-low','active-med','active-high');if(b.dataset.risk===v)b.classList.add('active-'+v)});layout()}
 function updateSessionStats(){const net=$('session-net'),wins=$('session-wins'),losses=$('session-losses'),amount=$('session-amount'),line=$('session-trend-line');if(!net)return;net.textContent=(state.sessionNet>0?'+':'')+money(state.sessionNet)+' OWO';net.classList.toggle('positive',state.sessionNet>0);net.classList.toggle('negative',state.sessionNet<0);wins.textContent=String(state.sessionWins);losses.textContent=String(state.sessionLosses);amount.textContent=money(state.sessionAmount)+' OWO';const vals=state.sessionTrend.slice(-30),min=Math.min(0,...vals),max=Math.max(0,...vals),range=Math.max(1,max-min);const pts=vals.map((v,i)=>{const x=vals.length===1?0:i/(vals.length-1)*300;const y=6+(max-v)/range*113;return x.toFixed(1)+','+y.toFixed(1)}).join(' ');line.setAttribute('points',pts);line.setAttribute('stroke',state.sessionNet>=0?'#22c55e':'#fb7185')}
-function renderBalance(){$('balance-value').textContent=state.balance===null?'—':money(state.balance)}
-function applyLocalBalanceDelta(delta,{updateChart=true}={}){if(state.balance===null||!Number.isFinite(Number(delta)))return;state.balance=Math.max(0,state.balance+Number(delta));if(updateChart){state.chartValues.push(state.balance);state.chartValues=state.chartValues.slice(-30);updateBalanceChart()}renderBalance();if(typeof window.MBOT_SET_BALANCE==='function')window.MBOT_SET_BALANCE(state.balance)}
+function renderBalance(){$('balance-value').textContent=state.balance===null?'---':money(state.balance)}\nfunction setBalanceFromServer(value,{stale=false,version=Date.now()}={}){const next=Number(value);if(!Number.isFinite(next)||next<0)return;state.balance=next;if(state.startBalance===null){state.startBalance=next;state.chartValues=[next];updateBalanceChart()}renderBalance();$('balance-sync').textContent=stale?'暫定':'同期済み';$('balance-sync').style.color=stale?'#fbbf24':'#22c55e';saveLocalBalance(next,version);if(typeof window.MBOT_SET_BALANCE==='function')window.MBOT_SET_BALANCE(next)}
+function applyLocalBalanceDelta(delta,{updateChart=true}={}){if(state.balance===null||!Number.isFinite(Number(delta)))return;balanceRevision++;state.balance=Math.max(0,state.balance+Number(delta));saveLocalBalance(state.balance);if(updateChart){state.chartValues.push(state.balance);state.chartValues=state.chartValues.slice(-30);updateBalanceChart()}renderBalance();if(typeof window.MBOT_SET_BALANCE==='function')window.MBOT_SET_BALANCE(state.balance)}
 function updateBalanceChart(){if(state.balance===null)return;if(state.startBalance===null)state.startBalance=state.balance;if(!state.chartValues.length)state.chartValues=[state.startBalance];const vals=state.chartValues.slice(-30),chartCurrent=vals[vals.length-1],delta=chartCurrent-state.startBalance;const min=Math.min(...vals,state.startBalance),max=Math.max(...vals,state.startBalance),range=Math.max(1,max-min),pad=6;const yFor=v=>pad+(max-v)/range*(66-pad*2);const pts=vals.map((v,i)=>{const x=vals.length===1?0:i/(vals.length-1)*320;return x.toFixed(1)+','+yFor(v).toFixed(1)}).join(' ');const baselineY=yFor(state.startBalance),offset=Math.max(0,Math.min(1,baselineY/66));$('balance-chart-line').setAttribute('points',pts);$('balance-green-stop').setAttribute('offset',offset);$('balance-red-start').setAttribute('offset',offset);$('chart-delta').textContent=(delta>0?'+':delta<0?'−':'±')+money(Math.abs(delta))+' OWO';$('chart-delta').style.color=delta>=0?'#22c55e':'#ef4444';$('chart-start').textContent='開始 '+money(state.startBalance);$('chart-current').textContent='現在 '+money(chartCurrent);$('chart-current').style.color=delta>=0?'#22c55e':'#ef4444'}
 function historyAdd(slot,mult){state.history.unshift({slot,mult});state.history=state.history.slice(0,16);const el=$('history-bar');el.replaceChildren();state.history.forEach(x=>{const b=document.createElement('span');b.className='history-badge';b.textContent=Number(x.mult).toFixed(2).replace(/0+$/,'').replace(/\.$/,'')+'x';b.style.background=colorAt(x.slot,state.rows+1);el.appendChild(b)})}
-async function loadWallet(){const r=await fetch('/api/me',{credentials:'same-origin',cache:'no-store'});const d=await r.json().catch(()=>({}));if(!d.authenticated){location.href='/login';throw Error('Discord連携が必要です')};if(!r.ok||d.error)throw Error('OWO残高を読み込めません：'+(d.error||('HTTP '+r.status)));if(!Number.isFinite(Number(d.owo_balance))||!d.csrf_token)throw Error('残高または認証情報を取得できません');state.balance=Number(d.owo_balance);state.startBalance=state.balance;state.chartValues=[state.balance];state.csrf=d.csrf_token;renderBalance();updateBalanceChart()}
+async function loadWallet(){
+ const requestRevision=balanceRevision;
+ const r=await fetch('/api/me',{credentials:'same-origin',cache:'no-store'});
+ const d=await r.json().catch(()=>({}));
+ if(!d.authenticated){location.href='/login';throw Error('Discord連携が必要です')}
+ if(!r.ok||d.error)throw Error('OWO残高を読み込めません：'+(d.error||('HTTP '+r.status)));
+ if(!Number.isFinite(Number(d.owo_balance))||!d.csrf_token)throw Error('残高または認証情報を取得できません');
+ state.csrf=d.csrf_token;
+ if(requestRevision===balanceRevision)setBalanceFromServer(d.owo_balance,{stale:!!d.stale,version:d.balance_version||d.updated_at});
+}
 let walletSyncBusy=false;
-
 async function syncWalletRealtime(){
  if(walletSyncBusy||document.visibilityState!=='visible')return;
- walletSyncBusy=true;
+ walletSyncBusy=true;const requestRevision=balanceRevision;
  try{
   const r=await fetch('/api/plinko/balance',{credentials:'same-origin',cache:'no-store'});
   const d=await r.json().catch(()=>({}));
-  if(r.ok&&d.authenticated&&Number.isFinite(Number(d.owo_balance))){
-   const next=Number(d.owo_balance);
-   if(state.balance===null||next!==state.balance){
-    state.balance=Math.max(0,next);
-    if(state.startBalance===null)state.startBalance=state.balance;
-    // Wallet polling reconciles the displayed balance only. A Plinko round records
-    // its chart point exactly once when its ball reaches the pocket.
-    renderBalance();
-    if(typeof window.MBOT_SET_BALANCE==='function')window.MBOT_SET_BALANCE(state.balance);
-   }
+  if(r.ok&&d.authenticated&&Number.isFinite(Number(d.owo_balance))&&requestRevision===balanceRevision){
+   setBalanceFromServer(d.owo_balance,{stale:!!d.stale,version:d.balance_version||d.updated_at});
   }
  }catch(e){}finally{walletSyncBusy=false}
 }
-const plinkoBalanceEvents=new EventSource('/api/owo/events');plinkoBalanceEvents.addEventListener('balance',event=>{try{const amount=Number(JSON.parse(event.data).balance);if(!Number.isFinite(amount))return;const next=Math.max(0,amount);if(state.balance!==next){state.balance=next;if(state.startBalance===null)state.startBalance=next;/* balance event only: chart is recorded by the pocket settlement */renderBalance();if(typeof window.MBOT_SET_BALANCE==='function')window.MBOT_SET_BALANCE(next)}}catch(e){}});plinkoBalanceEvents.onerror=()=>syncWalletRealtime();setInterval(syncWalletRealtime,5000);
+const plinkoBalanceEvents=new EventSource('/api/owo/events');
+plinkoBalanceEvents.addEventListener('balance',event=>{try{const payload=JSON.parse(event.data),amount=Number(payload.balance);if(!Number.isFinite(amount)||amount<0)return;balanceRevision++;setBalanceFromServer(amount,{version:payload.version||payload.updated_at})}catch(e){}});
+plinkoBalanceEvents.onerror=()=>syncWalletRealtime();setInterval(syncWalletRealtime,5000);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syncWalletRealtime()});
 window.addEventListener('focus',syncWalletRealtime);
 function pathFor(steps,slotIdx){
@@ -356,7 +358,7 @@ function dropBall(){
   ball.payout=Number(d.payout);ball.net=Number(d.net);
   ball.pendingSettlement={bet,payout:ball.payout,net:ball.net,multiplier:ball.mult,pocket:ball.slotIdx};
   ball.confirmed=true;
-  state.balance=Math.max(0,Number(d.balance));renderBalance();
+  balanceRevision++;state.balance=Math.max(0,Number(d.balance));saveLocalBalance(state.balance,d.balance_version||d.updated_at);renderBalance();
   if(typeof window.MBOT_SET_BALANCE==='function')window.MBOT_SET_BALANCE(state.balance);
   if(ball.landed)recordConfirmedRound(ball);
  })
@@ -437,7 +439,7 @@ $('rows-range').addEventListener('input',e=>setRows(Number(e.target.value)));
 $('rows-dec').addEventListener('click',()=>setRows(state.rows-1));$('rows-inc').addEventListener('click',()=>setRows(state.rows+1));
 if(typeof ResizeObserver!=='undefined')new ResizeObserver(size).observe(stage);window.addEventListener('resize',size);
 async function waitForHeaderBalance(){const value=document.getElementById('balance-value');if(state.balance===null||!Number.isFinite(Number(state.balance))||!value||!value.textContent.trim()||value.textContent.trim()==='—')throw Error('OWO残高を読み込めません。通信を確認して再読み込みしてください。');return true}
-async function init(){const loading=$('plinko-loading'),status=$('plinko-loading-status');size();setRows(12);setRisk('med');try{status.textContent='スコアとゲームデータを確認中…';const logo=loading.querySelector('img');if(logo&&!logo.complete)await new Promise(resolve=>{logo.onload=resolve;logo.onerror=resolve});await loadWallet();status.textContent='上部の残高を確認中…';await waitForHeaderBalance();status.textContent='ゲーム準備完了';requestAnimationFrame(loop);requestAnimationFrame(()=>loading.classList.add('is-hidden'));setTimeout(()=>loading.remove(),350)}catch(e){status.textContent=e.message||'読み込みに失敗しました';toast(e.message);if(String(e.message).includes('Discord'))location.href='/login'}}
+async function init(){const loading=$('plinko-loading'),status=$('plinko-loading-status');size();setRows(12);setRisk('med');const cached=readLocalBalance();if(cached!==null){state.balance=cached;state.startBalance=cached;state.chartValues=[cached];renderBalance();updateBalanceChart();$('balance-sync').textContent='暫定';$('balance-sync').style.color='#fbbf24'}requestAnimationFrame(loop);requestAnimationFrame(()=>loading.classList.add('is-hidden'));setTimeout(()=>loading.remove(),220);loadWallet().catch(e=>{if(String(e.message).includes('Discord'))location.href='/login';else{$('balance-sync').textContent='未同期';$('balance-sync').style.color='#fbbf24';console.warn('Wallet sync failed',e)}});}
 init();
 })();
 </script>

@@ -149,9 +149,7 @@ $('spin').addEventListener('click',async()=>{
    $('spin').textContent=L[language].spin;
  }
 });
-document.querySelectorAll('[data-currency]').forEach(btn=>btn.addEventListener('click',()=>{if(busy||bets.length)return;currency='OWO';document.querySelectorAll('[data-currency]').forEach(x=>x.classList.toggle('active',x===btn));fetch('/api/me',{credentials:'same-origin'}).then(r=>r.json()).then(d=>{balance=Number(currency==='OWO'?d.owo_balance:d.balance)||0;$('balance').textContent=('OWO ')+balance.toLocaleString(language==='ja'?'ja-JP':'en-US')}).catch(()=>{});renderBets()}));applyLanguage();renderBets();
-  async function sendPresence(){try{await fetch('/api/presence',{method:'POST',credentials:'same-origin'})}catch(e){}}
-  sendPresence();setInterval(sendPresence,30000);
+document.querySelectorAll('[data-currency]').forEach(btn=>btn.addEventListener('click',()=>{if(busy||bets.length)return;currency='OWO';document.querySelectorAll('[data-currency]').forEach(x=>x.classList.toggle('active',x===btn));renderBets()}));applyLanguage();renderBets();
 })();
 </script>
 

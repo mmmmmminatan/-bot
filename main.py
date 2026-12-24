@@ -1742,28 +1742,7 @@ def record_shared_win_feed(user, game, currency, bet, win_amount, net_result):
     try:
         with connect(DATABASE_URL, connect_timeout=8) as connection:
             with connection.cursor() as cursor:
-                cursor.execute("""
-                    CREATE TABLE IF NOT EXISTS web_game_activity (
-                        activity_id BIGSERIAL PRIMARY KEY,
-                        user_id TEXT NOT NULL,
-                        display_name TEXT NOT NULL,
-                        game_name TEXT NOT NULL,
-                        currency TEXT NOT NULL,
-                        bet BIGINT NOT NULL DEFAULT 0,
-                        win_amount BIGINT NOT NULL DEFAULT 0,
-                        net_result BIGINT NOT NULL DEFAULT 0,
-                        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-                    )
-                """)
-                cursor.execute("ALTER TABLE web_game_activity ADD COLUMN IF NOT EXISTS activity_id BIGSERIAL")
-                cursor.execute("ALTER TABLE web_game_activity ADD COLUMN IF NOT EXISTS user_id TEXT NOT NULL DEFAULT ''")
-                cursor.execute("ALTER TABLE web_game_activity ADD COLUMN IF NOT EXISTS display_name TEXT NOT NULL DEFAULT 'Player'")
-                cursor.execute("ALTER TABLE web_game_activity ADD COLUMN IF NOT EXISTS game_name TEXT NOT NULL DEFAULT 'GAME'")
-                cursor.execute("ALTER TABLE web_game_activity ADD COLUMN IF NOT EXISTS currency TEXT NOT NULL DEFAULT 'MTC'")
-                cursor.execute("ALTER TABLE web_game_activity ADD COLUMN IF NOT EXISTS bet BIGINT NOT NULL DEFAULT 0")
-                cursor.execute("ALTER TABLE web_game_activity ADD COLUMN IF NOT EXISTS win_amount BIGINT NOT NULL DEFAULT 0")
-                cursor.execute("ALTER TABLE web_game_activity ADD COLUMN IF NOT EXISTS net_result BIGINT NOT NULL DEFAULT 0")
-                cursor.execute("ALTER TABLE web_game_activity ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()")
+                # Schema is managed separately; never run DDL during a game-result write.
                 cursor.execute("""
                     INSERT INTO web_game_activity
                         (user_id, display_name, game_name, currency, bet, win_amount, net_result)
@@ -10476,7 +10455,7 @@ def record_web_game_activity(cursor, user, game, currency, bet, win_amount, net_
     # WIN FEEDはOWOかつ純増1以上の結果だけを保存する。
     if str(currency or "").upper() != "OWO" or int(net_result or 0) <= 0:
         return
-    cursor.execute("CREATE TABLE IF NOT EXISTS web_game_activity (activity_id BIGSERIAL PRIMARY KEY,user_id TEXT NOT NULL,display_name TEXT NOT NULL,game_name TEXT NOT NULL,currency TEXT NOT NULL,bet BIGINT NOT NULL DEFAULT 0,win_amount BIGINT NOT NULL DEFAULT 0,net_result BIGINT NOT NULL DEFAULT 0,created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())")
+    # Table schema is managed separately; keep game transactions DML-only.
     cursor.execute("INSERT INTO web_game_activity (user_id,display_name,game_name,currency,bet,win_amount,net_result) VALUES (%s,%s,%s,%s,%s,%s,%s)", (str(user.get('id') or ''),str(user.get('display_name') or user.get('username') or 'Player')[:80],game,currency,max(0,int(bet)),max(0,int(win_amount)),int(net_result)))
     cursor.execute("NOTIFY mbot_win_feed, 'new'")
 
@@ -11619,36 +11598,15 @@ def web_api_win_feed():
         return jsonify({"entries": []})
     try:
         limit = max(1, min(50, int(request.args.get("limit", "20"))))
-        with connect(DATABASE_URL, connect_timeout=8) as connection:
+        # Read-only request path: schema changes here caused DB transaction contention.
+        with connect(DATABASE_URL, connect_timeout=3) as connection:
             with connection.cursor() as cursor:
-                cursor.execute("""
-                    CREATE TABLE IF NOT EXISTS web_game_activity (
-                        activity_id BIGSERIAL PRIMARY KEY,
-                        user_id TEXT NOT NULL,
-                        display_name TEXT NOT NULL,
-                        game_name TEXT NOT NULL,
-                        currency TEXT NOT NULL,
-                        bet BIGINT NOT NULL DEFAULT 0,
-                        win_amount BIGINT NOT NULL DEFAULT 0,
-                        net_result BIGINT NOT NULL DEFAULT 0,
-                        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-                    )
-                """)
-                cursor.execute("ALTER TABLE web_game_activity ADD COLUMN IF NOT EXISTS activity_id BIGSERIAL")
-                cursor.execute("ALTER TABLE web_game_activity ADD COLUMN IF NOT EXISTS user_id TEXT NOT NULL DEFAULT ''")
-                cursor.execute("ALTER TABLE web_game_activity ADD COLUMN IF NOT EXISTS display_name TEXT NOT NULL DEFAULT 'Player'")
-                cursor.execute("ALTER TABLE web_game_activity ADD COLUMN IF NOT EXISTS game_name TEXT NOT NULL DEFAULT 'GAME'")
-                cursor.execute("ALTER TABLE web_game_activity ADD COLUMN IF NOT EXISTS currency TEXT NOT NULL DEFAULT 'MTC'")
-                cursor.execute("ALTER TABLE web_game_activity ADD COLUMN IF NOT EXISTS bet BIGINT NOT NULL DEFAULT 0")
-                cursor.execute("ALTER TABLE web_game_activity ADD COLUMN IF NOT EXISTS win_amount BIGINT NOT NULL DEFAULT 0")
-                cursor.execute("ALTER TABLE web_game_activity ADD COLUMN IF NOT EXISTS net_result BIGINT NOT NULL DEFAULT 0")
-                cursor.execute("ALTER TABLE web_game_activity ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()")
                 cursor.execute("""
                     SELECT display_name, game_name, currency, bet, win_amount,
                            created_at, net_result
                     FROM web_game_activity
                     WHERE net_result > 0 AND UPPER(currency) = 'OWO'
-                    ORDER BY created_at DESC, activity_id DESC
+                    ORDER BY created_at DESC
                     LIMIT %s
                 """, (limit,))
                 rows = cursor.fetchall()

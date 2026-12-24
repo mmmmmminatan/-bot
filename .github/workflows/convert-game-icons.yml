@@ -1,0 +1,71 @@
+name: Convert game icons to WebP
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "web/game-icon/**"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  convert:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install Pillow
+      - name: Convert source icons
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from PIL import Image, ImageOps
+
+          source = Path("web/game-icon")
+          output = Path("web/game-icon-webp")
+          output.mkdir(parents=True, exist_ok=True)
+
+          names = {
+              "treasure_hunt.jpeg": "treasure_hunt.webp",
+              "coin_flip.jpeg": "coin_flip.webp",
+              "crash.jpeg": "crash.webp",
+              "highlow.jpeg": "highlow.webp",
+              "mine.jpeg": "mine.webp",
+              "plinko.jpeg": "plinko.webp",
+              "roulette.jpeg": "roulette.webp",
+              "IMG_4158.jpeg": "chicken_classic_road.webp",
+              "EDF567A7-1B8C-49BC-B21A-4C122052A6A9.jpeg": "chicken_road.webp",
+              "8AA9AE8B-D720-4B0B-8DA4-304D0E18E128.png": "chicken_classic_road_variant_01.webp",
+              "A1CE25B5-F0D6-46F0-ADF4-8176006914E2.png": "chicken_classic_road_variant_02.webp",
+              "D03FB6CF-9DE8-4FA4-958F-394E5777CC40.png": "chicken_classic_road_variant_03.webp",
+              "E2AE5FA1-0496-42B7-8EAD-75FF0178343F.png": "chicken_road_variant_01.webp",
+              "E59F1F1C-52B8-4F16-8EEF-86D5FDD0F1D4.png": "chicken_road_variant_02.webp",
+          }
+
+          converted = 0
+          for source_name, output_name in names.items():
+              path = source / source_name
+              if not path.is_file():
+                  raise FileNotFoundError(f"Missing source icon: {path}")
+              with Image.open(path) as original:
+                  image = ImageOps.exif_transpose(original)
+                  if image.mode not in ("RGB", "RGBA"):
+                      image = image.convert("RGBA" if "transparency" in image.info else "RGB")
+                  image.save(output / output_name, "WEBP", quality=82, method=6)
+              converted += 1
+              print(f"{source_name} -> {output_name}")
+          print(f"Converted {converted} icons.")
+          PY
+      - name: Commit WebP files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add web/game-icon-webp
+          if ! git diff --cached --quiet; then
+            git commit -m "Add 14 game icons in WebP format"
+            git push
+          fi

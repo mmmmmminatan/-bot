@@ -574,9 +574,9 @@ def read_owo_score(discord_user_id):
 
     def _load_from_turso():
         total_started = time.perf_counter()
-        connect_started = total_started
+        connection_started = total_started
         with db_connection(DATABASE_URL, connect_timeout=8) as connection:
-            connect_ms = (time.perf_counter() - connect_started) * 1000
+            connection_ms = (time.perf_counter() - connection_started) * 1000
             query_started = time.perf_counter()
             with connection.cursor() as cursor:
                 cursor.execute(
@@ -584,23 +584,22 @@ def read_owo_score(discord_user_id):
                     (user_id,),
                 )
                 row = cursor.fetchone()
-            query_ms = (time.perf_counter() - query_started) * 1000
-        total_ms = (time.perf_counter() - total_started) * 1000
+            query_fetch_ms = (time.perf_counter() - query_started) * 1000
+        db_total_ms = (time.perf_counter() - total_started) * 1000
         app.logger.warning(
-            "BALANCE_DB user=%s connect_begin_ms=%.1f query_fetch_ms=%.1f db_total_ms=%.1f",
-            user_id, connect_ms, query_ms, total_ms,
+            "BALANCE_DB user=%s connection_transaction_ms=%.2f query_fetch_ms=%.2f db_total_ms=%.2f",
+            user_id, connection_ms, query_fetch_ms, db_total_ms,
         )
         return int(row[0]) if row else 0
 
     cache_started = time.perf_counter()
     score, cache_hit = get_cached_owo_balance(user_id, _load_from_turso, ttl_seconds=3.0)
     app.logger.warning(
-        "BALANCE_READ user=%s cache=%s cache_total_ms=%.1f",
+        "BALANCE_CACHE user=%s result=%s elapsed_ms=%.2f",
         user_id, "hit" if cache_hit else "miss",
         (time.perf_counter() - cache_started) * 1000,
     )
     return score
-
 
 def read_score(discord_user_id):
     # Read the same JSONB object the Discord bot uses. The web app never writes scores.
@@ -1850,118 +1849,43 @@ def callback():
 @app.get("/api/plinko/balance")
 def api_plinko_score():
     total_started = time.perf_counter()
-    auth_started = total_started
+    request_id = secrets.token_hex(5)
+
+    auth_started = time.perf_counter()
     user = session.get("user")
     auth_ms = (time.perf_counter() - auth_started) * 1000
+
     if not user:
-        app.logger.warning("BALANCE_API path=/api/plinko/balance auth_ms=%.1f total_ms=%.1f status=401",
-                           auth_ms, (time.perf_counter() - total_started) * 1000)
+        app.logger.warning(
+            "BALANCE_API id=%s path=/api/plinko/balance auth_ms=%.2f total_ms=%.2f status=401",
+            request_id, auth_ms, (time.perf_counter() - total_started) * 1000,
+        )
         return jsonify({"authenticated": False}), 401
+
     if not DATABASE_URL:
-        app.logger.warning("BALANCE_API path=/api/plinko/balance auth_ms=%.1f total_ms=%.1f status=503 db_url_missing=true",
-                           auth_ms, (time.perf_counter() - total_started) * 1000)
         return jsonify({"error": "database_unavailable"}), 503
+
     try:
-        prep_ms = (time.perf_counter() - total_started) * 1000
-        score = read_owo_score(user["id"])
+        prep_started = time.perf_counter()
+        user_id = str(user["id"])
+        prep_ms = (time.perf_counter() - prep_started) * 1000
+
+        db_started = time.perf_counter()
+        score = read_owo_score(user_id)
+        db_ms = (time.perf_counter() - db_started) * 1000
+
         total_ms = (time.perf_counter() - total_started) * 1000
-        app.logger.warning("BALANCE_API path=/api/plinko/balance auth_ms=%.1f prep_ms=%.1f total_ms=%.1f status=200",
-                           auth_ms, prep_ms, total_ms)
+        app.logger.warning(
+            "BALANCE_API id=%s path=/api/plinko/balance auth_ms=%.2f prep_ms=%.2f score_ms=%.2f total_ms=%.2f status=200",
+            request_id, auth_ms, prep_ms, db_ms, total_ms,
+        )
         return jsonify({"authenticated": True, "owo_balance": score})
     except Exception:
-        app.logger.exception("BALANCE_API path=/api/plinko/balance failed total_ms=%.1f",
-                             (time.perf_counter() - total_started) * 1000)
+        app.logger.exception(
+            "BALANCE_API id=%s path=/api/plinko/balance failed total_ms=%.2f",
+            request_id, (time.perf_counter() - total_started) * 1000,
+        )
         return jsonify({"error": "balance_unavailable"}), 503
-
-
-@app.get("/api/me")
-def api_me():
-    user = session.get("user")
-    if not user:
-        return jsonify({"authenticated": False}), 200
-    if not DATABASE_URL:
-        return jsonify({"authenticated": True, "user": user, "error": "database_unavailable"}), 503
-    try:
-        # Keep profile/session bootstrap independent from PostgreSQL score reads.
-        # The shared score is fetched asynchronously from /api/plinko/score.
-        csrf_token = session.setdefault("csrf_token", secrets.token_urlsafe(32))
-        return jsonify({"authenticated": True, "user": user,
-                        "is_owner": is_owner(), "csrf_token": csrf_token})
-    except Exception:
-        app.logger.exception("Could not read shared balance")
-        return jsonify({"authenticated": True, "user": user, "error": "balance_unavailable"}), 503
-
-
-
-
-# ==================================================
-# DAILY REWARDS — 16–26 December 2026
-# ==================================================
-from datetime import date as _date
-from zoneinfo import ZoneInfo
-
-REWARD_TZ = ZoneInfo("Asia/Tokyo")
-REWARD_START = _date(2026, 12, 16)
-REWARD_END = _date(2026, 12, 26)
-REWARD_DAYS = {
-    16: {"score": 10000, "label": "10,000 OWO"},
-    17: {"score": 20000, "label": "20,000 OWO"},
-    18: {"chest": "wooden", "label": "木の宝箱"},
-    19: {"score": 30000, "label": "30,000 OWO"},
-    20: {"chest": "silver", "label": "銀の宝箱"},
-    21: {"score": 50000, "label": "50,000 OWO"},
-    22: {"chest": "gold", "label": "金の宝箱"},
-    23: {"score": 100000, "label": "100,000 OWO"},
-    24: {"chest": "diamond", "label": "ダイヤ宝箱"},
-    25: {"chest": "royal", "label": "ロイヤル宝箱"},
-    26: {"score": 10000000, "chest": "legendary", "label": "10,000,000 OWO + 伝説の宝箱"},
-}
-CHEST_PAYOUTS = {
-    "wooden": (5000, 25000),
-    "silver": (20000, 75000),
-    "gold": (50000, 200000),
-    "diamond": (100000, 500000),
-    "royal": (250000, 1000000),
-    "legendary": (1000000, 5000000),
-}
-
-def rewards_ensure_tables(cursor):
-    cursor.execute("""
-        CREATE TABLE IF NOT EXISTS web_daily_reward_claims (
-            user_id TEXT NOT NULL,
-            reward_date DATE NOT NULL,
-            score_amount BIGINT NOT NULL DEFAULT 0,
-            chest_type TEXT,
-            claimed_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-            PRIMARY KEY(user_id, reward_date)
-        )
-    """)
-    cursor.execute("""
-        CREATE TABLE IF NOT EXISTS web_reward_chests (
-            chest_id BIGSERIAL PRIMARY KEY,
-            user_id TEXT NOT NULL,
-            chest_type TEXT NOT NULL,
-            claimed_date DATE NOT NULL,
-            opened_at TIMESTAMPTZ,
-            payout BIGINT,
-            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-        )
-    """)
-    cursor.execute("""
-        CREATE INDEX IF NOT EXISTS idx_web_reward_chests_user_unopened
-        ON web_reward_chests(user_id, chest_type) WHERE opened_at IS NULL
-    """)
-
-def rewards_today():
-    return _date.today() if False else __import__("datetime").datetime.now(REWARD_TZ).date()
-
-def rewards_require_user():
-    user=session.get("user")
-    return str(user.get("id")) if user and user.get("id") else None
-
-def rewards_check_csrf():
-    token=session.get("csrf_token")
-    return bool(token and request.headers.get("X-CSRF-Token")==token)
 
 @app.get("/api/rewards/state")
 def api_rewards_state():
@@ -2891,26 +2815,6 @@ def callback():
         return "Discord認証に失敗しました。もう一度ログインしてください。", 502
 
 
-@app.get("/api/me")
-def api_me():
-    user = session.get("user")
-    if not user:
-        return jsonify({"authenticated": False}), 200
-    if not DATABASE_URL:
-        return jsonify({"authenticated": True, "user": user, "error": "database_unavailable"}), 503
-    try:
-        balance = read_balance(user["id"])
-        owo_balance = read_owo_balance(user["id"])
-        csrf_token = session.setdefault("csrf_token", secrets.token_urlsafe(32))
-        return jsonify({"authenticated": True, "user": user, "balance": balance,
-                        "owo_balance": owo_balance, "is_owner": is_owner(),
-                        "csrf_token": csrf_token})
-    except Exception:
-        app.logger.exception("Could not read shared balance")
-        return jsonify({"authenticated": True, "user": user, "error": "balance_unavailable"}), 503
-
-
-
 @app.post("/api/presence")
 def api_presence():
     if not DATABASE_URL:
@@ -3240,37 +3144,58 @@ def callback():
 @app.get("/api/me")
 def api_me():
     total_started = time.perf_counter()
-    auth_started = total_started
+    request_id = secrets.token_hex(5)
+
+    auth_started = time.perf_counter()
     user = session.get("user")
     auth_ms = (time.perf_counter() - auth_started) * 1000
+
     if not user:
-        app.logger.warning("BALANCE_API path=/api/me auth_ms=%.1f total_ms=%.1f status=200 authenticated=false",
-                           auth_ms, (time.perf_counter() - total_started) * 1000)
+        app.logger.warning(
+            "BALANCE_API id=%s path=/api/me auth_ms=%.2f total_ms=%.2f status=200 authenticated=false",
+            request_id, auth_ms, (time.perf_counter() - total_started) * 1000,
+        )
         return jsonify({"authenticated": False}), 200
+
     if not DATABASE_URL:
-        app.logger.warning("BALANCE_API path=/api/me auth_ms=%.1f total_ms=%.1f status=503 db_url_missing=true",
-                           auth_ms, (time.perf_counter() - total_started) * 1000)
-        return jsonify({"authenticated": True, "user": user, "error": "database_unavailable"}), 503
+        return jsonify({
+            "authenticated": True, "user": user,
+            "error": "database_unavailable",
+        }), 503
+
     try:
         prep_started = time.perf_counter()
         csrf_token = session.setdefault("csrf_token", secrets.token_urlsafe(32))
         owner = is_owner()
         prep_ms = (time.perf_counter() - prep_started) * 1000
+
         score_started = time.perf_counter()
         score = read_owo_score(user["id"])
         score_ms = (time.perf_counter() - score_started) * 1000
+
         total_ms = (time.perf_counter() - total_started) * 1000
-        app.logger.warning("BALANCE_API path=/api/me auth_ms=%.1f prep_ms=%.1f score_ms=%.1f total_ms=%.1f status=200",
-                           auth_ms, prep_ms, score_ms, total_ms)
-        return jsonify({"authenticated": True, "user": user, "balance": score,
-                        "owo_balance": score, "score": score, "is_owner": owner,
-                        "csrf_token": csrf_token})
+        app.logger.warning(
+            "BALANCE_API id=%s path=/api/me auth_ms=%.2f prep_ms=%.2f score_ms=%.2f total_ms=%.2f status=200",
+            request_id, auth_ms, prep_ms, score_ms, total_ms,
+        )
+        return jsonify({
+            "authenticated": True,
+            "user": user,
+            "balance": score,
+            "owo_balance": score,
+            "score": score,
+            "is_owner": owner,
+            "csrf_token": csrf_token,
+        })
     except Exception:
-        app.logger.exception("BALANCE_API path=/api/me failed total_ms=%.1f",
-                             (time.perf_counter() - total_started) * 1000)
-        return jsonify({"authenticated": True, "user": user, "error": "score_unavailable"}), 503
-
-
+        app.logger.exception(
+            "BALANCE_API id=%s path=/api/me failed total_ms=%.2f",
+            request_id, (time.perf_counter() - total_started) * 1000,
+        )
+        return jsonify({
+            "authenticated": True, "user": user,
+            "error": "score_unavailable",
+        }), 503
 
 @app.post("/api/presence")
 def api_presence():

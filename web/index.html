@@ -430,6 +430,28 @@
     </nav>
     <footer>MBOT WEB GAME · © 2026</footer>
   </div>
+  <script>
+    // Warm game pages in the browser cache so tapping a lobby card navigates faster.
+    (() => {
+      const prefetchGamePages = () => {
+        document.querySelectorAll('a.game[href^="/"]').forEach((link) => {
+          const href = link.getAttribute('href');
+          if (!href || href === '/login' || link.dataset.prefetchAdded) return;
+          link.dataset.prefetchAdded = '1';
+          const hint = document.createElement('link');
+          hint.rel = 'prefetch';
+          hint.href = href;
+          hint.as = 'document';
+          document.head.appendChild(hint);
+        });
+      };
+      if ('requestIdleCallback' in window) {
+        requestIdleCallback(prefetchGamePages, { timeout: 1800 });
+      } else {
+        window.addEventListener('load', () => setTimeout(prefetchGamePages, 250));
+      }
+    })();
+  </script>
   <script defer src="/game_icons.js?v=20261224-game-icon-mapping-v15"></script>
   <script>
     (() => {

@@ -986,5 +986,25 @@
   })();
   </script>
 
+  <script id="mbet-original-allowlist">
+    (() => {
+      const allowed = new Set([
+        '/chicken-road', '/chicken-classic-road', '/roulette',
+        '/plinko', '/mine', '/highlow', '/th', '/coinflip', '/clash'
+      ]);
+      const apply = () => {
+        document.querySelectorAll('.mbet-original-games .game').forEach(card => {
+          const path = new URL(card.getAttribute('href'), location.origin).pathname.replace(/\\/$/, '');
+          if (!allowed.has(path)) card.remove();
+        });
+      };
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', apply, { once: true });
+      } else {
+        apply();
+      }
+    })();
+  </script>
+
 </body>
 </html>

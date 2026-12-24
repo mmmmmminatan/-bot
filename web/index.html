@@ -1078,6 +1078,22 @@
           return [url.pathname, (a.querySelector('.game-name,.game-title,h3,h4')?.textContent || a.textContent || 'GAME').trim()];
         })
       );
+      // Start the game document as soon as the user shows intent, before
+      // the click opens the shell. Reuse the same iframe so an in-flight or
+      // completed load is never restarted on click.
+      let preloadPath = '';
+      let preloadTimer = 0;
+      const preloadGame = path => {
+        if (!path || !path.startsWith('/') || path.startsWith('//')) return;
+        if (frame.dataset.path === path || preloadPath === path) return;
+        preloadPath = path;
+        clearTimeout(preloadTimer);
+        preloadTimer = window.setTimeout(() => {
+          if (active || preloadPath !== path) return;
+          frame.dataset.path = path;
+          frame.src = path;
+        }, 70);
+      };
       const openGame = (path, title, push = true) => {
         if (!path || !path.startsWith('/') || path.startsWith('//')) return;
         if (push) history.pushState({ ...(history.state || {}), mbotSpaGame: true, mbotSpaPath: path }, '', path);
@@ -1088,6 +1104,8 @@
         document.body.classList.add('mbot-spa-game-open');
         active = true;
         if (frame.dataset.path !== path) {
+          clearTimeout(preloadTimer);
+          preloadPath = path;
           frame.dataset.path = path;
           frame.src = path;
         }
@@ -1101,6 +1119,18 @@
         if (restoreUrl && history.state?.mbotSpaGame) history.back();
         window.scrollTo({ top: previousScroll, behavior: 'instant' });
       };
+      // Warm the one shared game frame on hover/focus/touch. On phones,
+      // touchstart begins loading before the click handler displays it.
+      const warmFromIntent = event => {
+        const link = event.target.closest('a.game[href^="/"]');
+        if (!link) return;
+        const url = new URL(link.href, location.origin);
+        if (url.origin === location.origin) preloadGame(url.pathname + url.search + url.hash);
+      };
+      document.addEventListener('pointerover', warmFromIntent, { passive: true });
+      document.addEventListener('touchstart', warmFromIntent, { passive: true, capture: true });
+      document.addEventListener('focusin', warmFromIntent);
+
       document.addEventListener('click', event => {
         const link = event.target.closest('a.game[href^="/"]');
         if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;

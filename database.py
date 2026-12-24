@@ -124,9 +124,6 @@ _JSON_COLUMNS = {"data", "payload", "state", "conditions", "metadata", "config"}
 _DB_LOGGER = logging.getLogger("mbot.database")
 # This is SQLite's local lock wait only; it is not a remote HTTP timeout.
 LOCAL_BUSY_TIMEOUT_MS = max(0, int(os.environ.get("TURSO_LOCAL_BUSY_TIMEOUT_MS", "750")))
-DB_CONNECT_TIMEOUT_SECONDS = max(1, float(os.environ.get("DB_CONNECT_TIMEOUT", "2")))
-DB_QUERY_TIMEOUT_SECONDS = max(1, float(os.environ.get("DB_QUERY_TIMEOUT", "3")))
-DB_REMOTE_SYNC_TIMEOUT_SECONDS = max(1, float(os.environ.get("DB_REMOTE_SYNC_TIMEOUT", "3")))
 SYNC_ON_WRITE = os.environ.get("TURSO_SYNC_ON_WRITE", "true").strip().lower() in ("1", "true", "yes", "on")
 
 
@@ -349,14 +346,13 @@ class TursoCursor:
 
 
 class TursoConnection:
-    def __init__(self):
+    def __init__(self, connect_timeout=None):
         global _INITIALIZED
         if not TURSO_DATABASE_URL or not TURSO_AUTH_TOKEN:
             raise RuntimeError("TURSO_DATABASE_URL and TURSO_AUTH_TOKEN are required.")
         # Keep one libSQL embedded-replica connection per worker thread.
         # Reopening it on every Flask request caused avoidable setup overhead.
         self.raw = getattr(_THREAD_CONNECTION, "raw", None)
-        reused_connection = self.raw is not None
         self.locked = False
         self.dirty = False
         self.invalidate_balance_cache = False
@@ -369,7 +365,10 @@ class TursoConnection:
                 auth_token=TURSO_AUTH_TOKEN,
             )
             connect_ms = (time.perf_counter() - connect_started) * 1000
-            self.raw.execute("PRAGMA busy_timeout=%d" % LOCAL_BUSY_TIMEOUT_MS)
+            busy_timeout_ms = LOCAL_BUSY_TIMEOUT_MS
+            if connect_timeout is not None:
+                busy_timeout_ms = min(busy_timeout_ms, max(0, int(float(connect_timeout) * 1000)))
+            self.raw.execute("PRAGMA busy_timeout=%d" % busy_timeout_ms)
             _THREAD_CONNECTION.raw = self.raw
             sync_ms = 0.0
 
@@ -472,8 +471,9 @@ class TursoConnection:
 
 
 def connect(*args, **kwargs):
-    """Return a Turso connection; obsolete connection kwargs are ignored."""
-    return TursoConnection()
+    """Return a Turso connection; connect_timeout bounds local SQLite lock waits."""
+    connect_timeout = kwargs.pop("connect_timeout", None)
+    return TursoConnection(connect_timeout=connect_timeout)
 
 
 def _raise_integrity_error(exc):

@@ -1007,7 +1007,11 @@ def th_ensure_tables(cursor):
         )
     """)
     cursor.execute("ALTER TABLE web_th_rounds ADD COLUMN IF NOT EXISTS currency TEXT NOT NULL DEFAULT 'OWO'")
-    cursor.execute("UPDATE web_th_rounds SET currency='OWO' WHERE currency <> 'OWO' AND finished=FALSE")
+    # Run the legacy-currency migration only when there is something to migrate.
+    # Most calls are state polling, so avoid turning every read into a write/sync.
+    cursor.execute("SELECT 1 FROM web_th_rounds WHERE currency <> 'OWO' AND finished=FALSE LIMIT 1")
+    if cursor.fetchone():
+        cursor.execute("UPDATE web_th_rounds SET currency='OWO' WHERE currency <> 'OWO' AND finished=FALSE")
     cursor.execute("""
         CREATE INDEX IF NOT EXISTS web_th_active_user_idx
         ON web_th_rounds(user_id) WHERE finished = FALSE
@@ -1347,13 +1351,17 @@ def excavation_read_score(cursor, user_id, currency, lock=False):
     if str(currency or "").upper() != "OWO":
         raise ValueError("OWO_ONLY")
     if currency == "OWO":
-        cursor.execute(
-            "INSERT INTO web_owo_balances(user_id,balance) VALUES(%s,0) ON CONFLICT(user_id) DO NOTHING",
-            (user_id,))
+        # State/read APIs must not issue a no-op INSERT on every poll:
+        # it marks the transaction dirty and forces an unnecessary Turso sync.
+        # Only create/lock the balance row in paths that will write to it.
+        if lock:
+            cursor.execute(
+                "INSERT INTO web_owo_balances(user_id,balance) VALUES(%s,0) ON CONFLICT(user_id) DO NOTHING",
+                (user_id,))
         cursor.execute("SELECT balance FROM web_owo_balances WHERE user_id=%s" +
                        (" FOR UPDATE" if lock else ""), (user_id,))
         row = cursor.fetchone()
-        return int(row[0] or 0)
+        return int(row[0] or 0) if row else 0
     cursor.execute(
         "INSERT INTO bot_json_data(data_key,payload) VALUES(%s,'{}'::jsonb) ON CONFLICT(data_key) DO NOTHING",
         (SCORE_DATA_KEY,))

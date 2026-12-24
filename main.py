@@ -11629,32 +11629,51 @@ def web_logout():
     return jsonify({"ok": True})
 
 
+_WIN_FEED_CACHE = {"expires_at": 0.0, "entries": []}
+_WIN_FEED_CACHE_LOCK = __import__("threading").Lock()
+
+
 @app.route("/api/win-feed")
 def web_api_win_feed():
     if not DATABASE_URL:
         return jsonify({"entries": []})
-    try:
-        limit = max(1, min(50, int(request.args.get("limit", "20"))))
-        # Read-only request path: schema changes here caused DB transaction contention.
-        with connect(DATABASE_URL, connect_timeout=3) as connection:
-            with connection.cursor() as cursor:
-                cursor.execute("""
-                    SELECT display_name, game_name, currency, bet, win_amount,
-                           created_at, net_result
-                    FROM web_game_activity
-                    WHERE net_result > 0 AND UPPER(currency) = 'OWO'
-                    ORDER BY created_at DESC
-                    LIMIT %s
-                """, (limit,))
-                rows = cursor.fetchall()
-        return jsonify({"entries": [{
-            "display_name": row[0], "game": row[1], "currency": row[2],
-            "bet": int(row[3]), "win_amount": int(row[4]),
-            "created_at": row[5].isoformat(), "net_result": int(row[6])
-        } for row in rows]})
-    except Exception:
-        app.logger.exception("Could not load shared WIN FEED")
-        return jsonify({"error": "win_feed_unavailable"}), 503
+
+    limit = max(1, min(50, int(request.args.get("limit", "20"))))
+    # Cache the shared feed briefly so lobby refreshes do not create repeated
+    # remote Turso transactions. Reads use the local read-only replica.
+    with _WIN_FEED_CACHE_LOCK:
+        now = time.monotonic()
+        cached = _WIN_FEED_CACHE["entries"]
+        if now < _WIN_FEED_CACHE["expires_at"]:
+            return jsonify({"entries": cached[:limit]})
+
+        try:
+            with connect(DATABASE_URL, connect_timeout=2, read_only=True) as connection:
+                with connection.cursor() as cursor:
+                    cursor.execute("""
+                        SELECT display_name, game_name, currency, bet, win_amount,
+                               created_at, net_result
+                        FROM web_game_activity
+                        WHERE net_result > 0 AND UPPER(currency) = 'OWO'
+                        ORDER BY created_at DESC
+                        LIMIT %s
+                    """, (limit,))
+                    rows = cursor.fetchall()
+
+            entries = [{
+                "display_name": row[0], "game": row[1], "currency": row[2],
+                "bet": int(row[3]), "win_amount": int(row[4]),
+                "created_at": row[5].isoformat() if hasattr(row[5], "isoformat") else str(row[5]),
+                "net_result": int(row[6])
+            } for row in rows]
+            _WIN_FEED_CACHE["entries"] = entries
+            _WIN_FEED_CACHE["expires_at"] = time.monotonic() + 3.0
+            return jsonify({"entries": entries})
+        except Exception:
+            # Keep the last successful feed visible during a transient DB stall.
+            app.logger.exception("Could not refresh shared WIN FEED")
+            _WIN_FEED_CACHE["expires_at"] = time.monotonic() + 2.0
+            return jsonify({"entries": cached[:limit]})
 
 
 @app.route("/api/win-feed/stream")

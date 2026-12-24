@@ -27,6 +27,15 @@ _BALANCE_USER_LOCKS = {}
 _BALANCE_CACHE_GENERATION = 0
 
 
+def set_request_id(request_id):
+    """Attach the active HTTP request id to DB logs on this worker thread."""
+    _THREAD_CONNECTION.request_id = str(request_id or "-")
+
+
+def _request_id():
+    return getattr(_THREAD_CONNECTION, "request_id", "-")
+
+
 def get_cached_owo_balance(
     user_id, loader, ttl_seconds=3.0, stale_seconds=30.0,
     request_id="-", return_meta=False,
@@ -114,7 +123,10 @@ def invalidate_owo_balance_cache():
 _JSON_COLUMNS = {"data", "payload", "state", "conditions", "metadata", "config"}
 _DB_LOGGER = logging.getLogger("mbot.database")
 # This is SQLite's local lock wait only; it is not a remote HTTP timeout.
-LOCAL_BUSY_TIMEOUT_MS = max(0, int(os.environ.get("TURSO_LOCAL_BUSY_TIMEOUT_MS", "1000")))
+LOCAL_BUSY_TIMEOUT_MS = max(0, int(os.environ.get("TURSO_LOCAL_BUSY_TIMEOUT_MS", "750")))
+DB_CONNECT_TIMEOUT_SECONDS = max(1, float(os.environ.get("DB_CONNECT_TIMEOUT", "2")))
+DB_QUERY_TIMEOUT_SECONDS = max(1, float(os.environ.get("DB_QUERY_TIMEOUT", "3")))
+DB_REMOTE_SYNC_TIMEOUT_SECONDS = max(1, float(os.environ.get("DB_REMOTE_SYNC_TIMEOUT", "3")))
 SYNC_ON_WRITE = os.environ.get("TURSO_SYNC_ON_WRITE", "true").strip().lower() in ("1", "true", "yes", "on")
 
 
@@ -260,19 +272,43 @@ class TursoCursor:
             values = params[-1] if isinstance(params[-1], (list, tuple)) else [params[-1]]
             sql = sql.replace("= ANY(?)", "IN (" + ",".join("?" for _ in values) + ")")
             params = tuple(params[:-1]) + tuple(values)
+        query_started = time.perf_counter()
+        query_error = False
         try:
             self.cursor.execute(sql, params)
         except ValueError as exc:
+            query_error = True
             _raise_integrity_error(exc)
+        except Exception:
+            query_error = True
+            raise
+        finally:
+            _DB_LOGGER.info(
+                "TURSO_QUERY request_id=%s query_ms=%.2f failed=%s sql_kind=%s",
+                _request_id(), (time.perf_counter() - query_started) * 1000,
+                query_error, sql.split(None, 1)[0].upper() if sql else "EMPTY",
+            )
         return self
 
     def executemany(self, statement, seq):
         sql = _translate_sql(statement)
         self.connection._mark_dirty(sql)
+        query_started = time.perf_counter()
+        query_error = False
         try:
             self.cursor.executemany(sql, [_normalize(row) for row in seq])
         except ValueError as exc:
+            query_error = True
             _raise_integrity_error(exc)
+        except Exception:
+            query_error = True
+            raise
+        finally:
+            _DB_LOGGER.info(
+                "TURSO_QUERY request_id=%s query_ms=%.2f failed=%s sql_kind=%s many=true",
+                _request_id(), (time.perf_counter() - query_started) * 1000,
+                query_error, sql.split(None, 1)[0].upper() if sql else "EMPTY",
+            )
         return self
 
     def fetchone(self):
@@ -320,6 +356,7 @@ class TursoConnection:
         # Keep one libSQL embedded-replica connection per worker thread.
         # Reopening it on every Flask request caused avoidable setup overhead.
         self.raw = getattr(_THREAD_CONNECTION, "raw", None)
+        reused_connection = self.raw is not None
         self.locked = False
         self.dirty = False
         self.invalidate_balance_cache = False
@@ -350,8 +387,14 @@ class TursoConnection:
                         sync_ms = (time.perf_counter() - sync_started) * 1000
                         _INITIALIZED = True
             _DB_LOGGER.warning(
-                "TURSO_CONNECTION_INIT connect_ms=%.1f initial_sync_ms=%.1f local_busy_timeout_ms=%d",
-                connect_ms, sync_ms, LOCAL_BUSY_TIMEOUT_MS,
+                "TURSO_CONNECTION request_id=%s connect_ms=%.1f initial_sync_ms=%.1f "
+                "reused=false local_busy_timeout_ms=%d",
+                _request_id(), connect_ms, sync_ms, LOCAL_BUSY_TIMEOUT_MS,
+            )
+        else:
+            _DB_LOGGER.info(
+                "TURSO_CONNECTION request_id=%s connect_ms=0.0 reused=true",
+                _request_id(),
             )
 
     def __enter__(self):
@@ -404,9 +447,9 @@ class TursoConnection:
                 sync_ms = (time.perf_counter() - sync_started) * 1000
 
         _DB_LOGGER.warning(
-            "TURSO_WRITE commit_ms=%.2f remote_sync_ms=%.2f sync_ran=%s "
+            "TURSO_WRITE request_id=%s commit_ms=%.2f remote_sync_ms=%.2f sync_ran=%s "
             "sync_error=%s dirty=%s",
-            commit_ms, sync_ms, sync_ran, sync_error, self.dirty,
+            _request_id(), commit_ms, sync_ms, sync_ran, sync_error, self.dirty,
         )
         self.dirty = False
         if self.invalidate_balance_cache:

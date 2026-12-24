@@ -82,6 +82,10 @@ def sync_uploaded_game_icons():
             continue
         output_path = os.path.join(output_dir, os.path.splitext(filename)[0] + ".webp")
         try:
+            # Do not re-encode every uploaded icon on every worker restart.
+            if (os.path.isfile(output_path)
+                    and os.path.getmtime(output_path) >= os.path.getmtime(source_path)):
+                continue
             with Image.open(source_path) as opened:
                 image = ImageOps.exif_transpose(opened)
                 if image.mode not in ("RGB", "RGBA"):
@@ -133,6 +137,25 @@ def optimize_game_icon_response(response):
         except Exception:
             app.logger.exception("Game icon optimization failed; serving original image")
     return response
+
+@app.after_request
+def cache_static_game_assets(response):
+    # Keep game pages and API responses fresh, but cache their heavy static
+    # dependencies so moving between games does not redownload every asset.
+    if (response.status_code == 200
+            and not request.path.startswith("/api/")
+            and response.mimetype in {
+                "image/png", "image/jpeg", "image/webp", "image/gif",
+                "image/svg+xml", "audio/mpeg", "audio/ogg", "audio/wav",
+                "video/mp4", "text/css", "application/javascript",
+                "font/woff", "font/woff2", "application/font-woff",
+            }):
+        if request.args.get("v"):
+            response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        else:
+            response.headers.setdefault("Cache-Control", "public, max-age=86400")
+    return response
+
 app.secret_key = os.environ.get("WEB_SESSION_SECRET", "")
 app.config.update(
     MAX_CONTENT_LENGTH=64 * 1024 * 1024,

@@ -262,7 +262,10 @@
     </style>
 
     <style id="mbet-original-only">
-      .category-tabs,.game-icon,.game-meta,.status,.section-more{display:none!important}
+      .category-tabs,.game-meta,.status,.section-more{display:none!important}
+      .mbet-original-games .game{display:flex!important;flex-direction:column;align-items:center;gap:8px;width:138px;min-width:138px;padding:8px!important;overflow:hidden}
+      .mbet-original-games .game-icon{display:block!important;width:100%;height:172px;object-fit:cover;border-radius:0;flex:none}
+      .mbet-original-games .game-name{font-size:12px!important;text-align:center;white-space:normal!important;line-height:1.25;min-height:30px}
       .mbet-original-games{display:flex!important;flex-wrap:nowrap;gap:12px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;padding:8px 2px 16px}
       .mbet-original-games::-webkit-scrollbar{display:none}
       .mbet-original-games .game{flex:0 0 auto;width:auto;min-width:max-content;scroll-snap-align:start;padding:16px 20px;border:1px solid var(--line);border-radius:14px;background:#15131b}
@@ -340,15 +343,15 @@
       <section class="game-category" aria-labelledby="newGamesTitle">
         <div class="section-head"><h2 id="newGamesTitle">◆ MBET ORIGINAL</h2></div>
         <div class="games horizontal-games mbet-original-games" aria-label="MBET ORIGINAL">
-          <a class="game" href="/chicken-road" aria-label="CHICKEN ROADをプレイ"><div class="game-name">CHICKEN ROAD</div></a>
-          <a class="game" href="/chicken-classic-road" aria-label="CHICKEN CLASSIC ROADをプレイ"><div class="game-name">CHICKEN CLASSIC ROAD</div></a>
-          <a class="game" href="/roulette" aria-label="ROULETTEをプレイ"><div class="game-name">ROULETTE</div></a>
-          <a class="game" href="/plinko" aria-label="PLINKOをプレイ"><div class="game-name">PLINKO</div></a>
-          <a class="game" href="/mine" aria-label="MINEをプレイ"><div class="game-name">MINE</div></a>
-          <a class="game" href="/highlow" aria-label="HIGHLOWをプレイ"><div class="game-name">HIGHLOW</div></a>
-          <a class="game" href="/th" aria-label="TREASURE HUNTをプレイ"><div class="game-name">TREASURE HUNT</div></a>
-          <a class="game" href="/coinflip" aria-label="COIN FLIPをプレイ"><div class="game-name">COIN FLIP</div></a>
-          <a class="game" href="/clash" aria-label="CRASHをプレイ"><div class="game-name">CRASH</div></a>
+          <a class="game" href="/chicken-road" aria-label="CHICKEN ROADをプレイ"><img class="game-icon" src="/game-icon-webp/chicken_road.webp" alt="CHICKEN ROAD" loading="eager"><div class="game-name">CHICKEN ROAD</div></a>
+          <a class="game" href="/chicken-classic-road" aria-label="CHICKEN CLASSIC ROADをプレイ"><img class="game-icon" src="/game-icon-webp/chicken_classic_road.webp" alt="CHICKEN CLASSIC ROAD" loading="eager"><div class="game-name">CHICKEN CLASSIC ROAD</div></a>
+          <a class="game" href="/roulette" aria-label="ROULETTEをプレイ"><img class="game-icon" src="/game-icon-webp/roulette.webp" alt="ROULETTE" loading="lazy"><div class="game-name">ROULETTE</div></a>
+          <a class="game" href="/plinko" aria-label="PLINKOをプレイ"><img class="game-icon" src="/game-icon-webp/plinko.webp" alt="PLINKO" loading="lazy"><div class="game-name">PLINKO</div></a>
+          <a class="game" href="/mine" aria-label="MINEをプレイ"><img class="game-icon" src="/game-icon-webp/mine.webp" alt="MINE" loading="lazy"><div class="game-name">MINE</div></a>
+          <a class="game" href="/highlow" aria-label="HIGHLOWをプレイ"><img class="game-icon" src="/game-icon-webp/highlow.webp" alt="HIGHLOW" loading="lazy"><div class="game-name">HIGHLOW</div></a>
+          <a class="game" href="/th" aria-label="TREASURE HUNTをプレイ"><img class="game-icon" src="/game-icon-webp/treasure_hunt.webp" alt="TREASURE HUNT" loading="lazy"><div class="game-name">TREASURE HUNT</div></a>
+          <a class="game" href="/coinflip" aria-label="COIN FLIPをプレイ"><img class="game-icon" src="/game-icon-webp/coin_flip.webp" alt="COIN FLIP" loading="lazy"><div class="game-name">COIN FLIP</div></a>
+          <a class="game" href="/clash" aria-label="CRASHをプレイ"><img class="game-icon" src="/game-icon-webp/crash.webp" alt="CRASH" loading="lazy"><div class="game-name">CRASH</div></a>
         </div>
       </section>
       <section class="win-feed" aria-labelledby="winFeedTitle">

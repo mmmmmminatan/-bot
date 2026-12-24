@@ -569,14 +569,17 @@ def inject_global_game_header(response):
     return response
 
 
-def read_owo_score(discord_user_id):
+def read_owo_score(discord_user_id, request_id="-", return_meta=False):
     user_id = str(discord_user_id)
+    db_metrics = {
+        "connection_ms": 0.0, "query_ms": 0.0,
+        "remote_sync_ms": 0.0, "sync_ran": False,
+    }
 
     def _load_from_turso():
-        total_started = time.perf_counter()
-        connection_started = total_started
-        with db_connection(DATABASE_URL, connect_timeout=8) as connection:
-            connection_ms = (time.perf_counter() - connection_started) * 1000
+        connection_started = time.perf_counter()
+        with db_connection(DATABASE_URL, connect_timeout=2) as connection:
+            db_metrics["connection_ms"] = (time.perf_counter() - connection_started) * 1000
             query_started = time.perf_counter()
             with connection.cursor() as cursor:
                 cursor.execute(
@@ -584,21 +587,23 @@ def read_owo_score(discord_user_id):
                     (user_id,),
                 )
                 row = cursor.fetchone()
-            query_fetch_ms = (time.perf_counter() - query_started) * 1000
-        db_total_ms = (time.perf_counter() - total_started) * 1000
-        app.logger.warning(
-            "BALANCE_DB user=%s connection_transaction_ms=%.2f query_fetch_ms=%.2f db_total_ms=%.2f",
-            user_id, connection_ms, query_fetch_ms, db_total_ms,
-        )
+            db_metrics["query_ms"] = (time.perf_counter() - query_started) * 1000
+        # Read-only transactions never call remote sync. The embedded replica
+        # is read locally; writes perform sync in TursoConnection.commit().
         return int(row[0]) if row else 0
 
     cache_started = time.perf_counter()
-    score, cache_hit = get_cached_owo_balance(user_id, _load_from_turso, ttl_seconds=3.0)
-    app.logger.warning(
-        "BALANCE_CACHE user=%s result=%s elapsed_ms=%.2f",
-        user_id, "hit" if cache_hit else "miss",
-        (time.perf_counter() - cache_started) * 1000,
+    score, cache_hit, cache_state = get_cached_owo_balance(
+        user_id, _load_from_turso, ttl_seconds=3.0, stale_seconds=30.0,
+        request_id=request_id, return_meta=True,
     )
+    metrics = dict(db_metrics)
+    metrics.update({
+        "cache": cache_state,
+        "cache_elapsed_ms": (time.perf_counter() - cache_started) * 1000,
+    })
+    if return_meta:
+        return score, metrics
     return score
 
 def read_score(discord_user_id):
@@ -1871,13 +1876,17 @@ def api_plinko_score():
         prep_ms = (time.perf_counter() - prep_started) * 1000
 
         db_started = time.perf_counter()
-        score = read_owo_score(user_id)
+        score, db_metrics = read_owo_score(user_id, request_id=request_id, return_meta=True)
         db_ms = (time.perf_counter() - db_started) * 1000
 
         total_ms = (time.perf_counter() - total_started) * 1000
         app.logger.warning(
-            "BALANCE_API id=%s path=/api/plinko/balance auth_ms=%.2f prep_ms=%.2f score_ms=%.2f total_ms=%.2f status=200",
-            request_id, auth_ms, prep_ms, db_ms, total_ms,
+            "BALANCE_REQUEST request_id=%s path=/api/plinko/balance cache=%s "
+            "connection_ms=%.2f query_ms=%.2f remote_sync_ms=%.2f sync_ran=%s "
+            "score_ms=%.2f total_ms=%.2f status=200",
+            request_id, db_metrics["cache"], db_metrics["connection_ms"],
+            db_metrics["query_ms"], db_metrics["remote_sync_ms"],
+            db_metrics["sync_ran"], db_ms, total_ms,
         )
         return jsonify({"authenticated": True, "owo_balance": score})
     except Exception:
@@ -3170,13 +3179,17 @@ def api_me():
         prep_ms = (time.perf_counter() - prep_started) * 1000
 
         score_started = time.perf_counter()
-        score = read_owo_score(user["id"])
+        score, db_metrics = read_owo_score(user["id"], request_id=request_id, return_meta=True)
         score_ms = (time.perf_counter() - score_started) * 1000
 
         total_ms = (time.perf_counter() - total_started) * 1000
         app.logger.warning(
-            "BALANCE_API id=%s path=/api/me auth_ms=%.2f prep_ms=%.2f score_ms=%.2f total_ms=%.2f status=200",
-            request_id, auth_ms, prep_ms, score_ms, total_ms,
+            "BALANCE_REQUEST request_id=%s path=/api/me cache=%s "
+            "connection_ms=%.2f query_ms=%.2f remote_sync_ms=%.2f sync_ran=%s "
+            "auth_ms=%.2f prep_ms=%.2f score_ms=%.2f total_ms=%.2f status=200",
+            request_id, db_metrics["cache"], db_metrics["connection_ms"],
+            db_metrics["query_ms"], db_metrics["remote_sync_ms"],
+            db_metrics["sync_ran"], auth_ms, prep_ms, score_ms, total_ms,
         )
         return jsonify({
             "authenticated": True,

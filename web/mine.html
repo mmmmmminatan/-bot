@@ -1214,8 +1214,10 @@
       try {
         const data = await apiRequest('/api/mine/state?currency=' + GAME_CURRENCY);
         applyServerGame(data);
-        els.statusText.textContent = state.active
-          ? '進行中のラウンドを復元しました。安全なマスを選んでね。'
+        els.statusText.textContent = data.settlement
+          ? (data.settlement.safe_count === 0
+              ? '前回のゲームは未開放のため、BETを全額返金しました。'
+              : '前回のゲームを終了し、開放時点の配当を払い戻しました。')
           : 'OWOスコア接続済み。BETと爆弾数を設定して開始。';
       } catch (error) {
         balanceLoaded = false;

@@ -8129,13 +8129,43 @@ class WebDiscordLinkApprovalView(discord.ui.View):
             child.disabled = True
         await interaction.response.edit_message(content="Webログインを拒否しました。", embed=None, view=self)
 
+def _discord_link_bot_proxy(path, method="GET", payload=None):
+    """Mbot-Web forwards approval operations to the Mbot process that owns the Discord gateway."""
+    base = os.environ.get("MBOT_INTERNAL_URL", "http://mbot.railway.internal:8080").rstrip("/")
+    data = json.dumps(payload or {}).encode("utf-8") if payload is not None else None
+    headers = {"User-Agent": "MBOT-Web/1.0", "X-Mbot-Internal": os.environ.get("MBOT_INTERNAL_SECRET", "")}
+    if data is not None:
+        headers["Content-Type"] = "application/json"
+    req = Request(base + path, data=data, headers=headers, method=method)
+    try:
+        with urlopen(req, timeout=18) as response:
+            return json.loads(response.read().decode("utf-8")), response.status
+    except HTTPError as exc:
+        try:
+            body = json.loads(exc.read().decode("utf-8"))
+        except Exception:
+            body = {"ok": False, "message": "Mbotへの接続に失敗しました。"}
+        return body, exc.code
+    except Exception:
+        app.logger.exception("Mbot internal approval API unavailable")
+        return {"ok": False, "message": "Mbotに接続できません。Botの起動状態を確認してください。"}, 503
+
+
 @app.post("/api/discord-link/request")
 def web_discord_link_request():
     payload = request.get_json(silent=True) or {}
     target_id = str(payload.get("discord_id", "")).strip()
     if not target_id.isdigit() or not (17 <= len(target_id) <= 20):
         return jsonify({"ok": False, "error": "invalid_id", "message": "Discord IDを正しく入力してください。"}), 400
-    if not WEB_BOT_LOOP or not WEB_BOT_LOOP.is_running() or not bot.is_ready():
+
+    # Mbot-Web has no Discord gateway. Forward the request to the Mbot service.
+    if WEB_BOT_LOOP is None:
+        result, status = _discord_link_bot_proxy("/api/discord-link/request", "POST", {"discord_id": target_id})
+        if result.get("ok") and result.get("request_token"):
+            session["web_link_request_token"] = result["request_token"]
+        return jsonify(result), status
+
+    if not WEB_BOT_LOOP.is_running() or not bot.is_ready():
         return jsonify({"ok": False, "error": "bot_unavailable", "message": "Botが起動していません。時間をおいて再試行してください。"}), 503
     request_token = secrets.token_urlsafe(32)
     with WEB_LINK_REQUESTS_LOCK:
@@ -8165,14 +8195,17 @@ def web_discord_link_request():
             WEB_LINK_REQUESTS.pop(request_token, None)
         app.logger.exception("Could not send Discord link approval DM")
         return jsonify({"ok": False, "error": "dm_failed", "message": "確認DMを送信できませんでした。"}), 502
-    session["web_link_request_token"] = request_token
-    return jsonify({"ok": True, "message": "Discordに確認DMを送信しました。DM内の「許可する」を押してください。", "expires_in": WEB_LINK_REQUEST_TTL})
+    return jsonify({"ok": True, "request_token": request_token, "message": "Discordに確認DMを送信しました。DM内の「許可する」を押してください。", "expires_in": WEB_LINK_REQUEST_TTL})
+
 
 @app.get("/api/discord-link/status")
 def web_discord_link_status():
-    request_token = session.get("web_link_request_token")
+    request_token = str(request.args.get("token") or session.get("web_link_request_token") or "")
     if not request_token:
         return jsonify({"status": "missing"}), 404
+    if WEB_BOT_LOOP is None:
+        result, status = _discord_link_bot_proxy("/api/discord-link/status?token=" + request_token)
+        return jsonify(result), status
     with WEB_LINK_REQUESTS_LOCK:
         item = WEB_LINK_REQUESTS.get(request_token)
         if not item:
@@ -8181,15 +8214,31 @@ def web_discord_link_status():
             item["status"] = "expired"
         return jsonify({"status": item["status"]}), 200
 
+
 @app.get("/discord-link/continue")
 def web_discord_link_continue():
-    request_token = session.get("web_link_request_token")
-    with WEB_LINK_REQUESTS_LOCK:
-        item = WEB_LINK_REQUESTS.get(request_token) if request_token else None
-        if not item or item["expires_at"] < time.time() or item["status"] != "approved":
+    request_token = str(request.args.get("token") or session.get("web_link_request_token") or "")
+    if not request_token:
+        return "Discord本人確認が完了していません。Moreからもう一度リクエストしてください。", 403
+    if WEB_BOT_LOOP is None:
+        result, status = _discord_link_bot_proxy("/discord-link/continue?token=" + request_token)
+        if status != 200 or not result.get("approved_id"):
             return "Discord本人確認が完了していません。Moreからもう一度リクエストしてください。", 403
-        session["web_link_approved_id"] = item["discord_id"]
+        session["web_link_request_token"] = request_token
+        session["web_link_approved_id"] = str(result["approved_id"])
+        return redirect("/login?confirmed=1")
+    with WEB_LINK_REQUESTS_LOCK:
+        item = WEB_LINK_REQUESTS.get(request_token)
+        if not item or item["expires_at"] < time.time() or item["status"] != "approved":
+            return jsonify({"ok": False, "status": "not_approved"}), 403
+        approved_id = item["discord_id"]
+    # Internal Mbot response is consumed by Mbot-Web; browser receives only the OAuth redirect.
+    if request.args.get("internal") == "1":
+        return jsonify({"approved_id": approved_id})
+    session["web_link_approved_id"] = approved_id
+    session["web_link_request_token"] = request_token
     return redirect("/login?confirmed=1")
+
 
 @app.route("/login")
 def web_login():

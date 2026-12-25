@@ -1255,6 +1255,14 @@
         await initializeGame();
         return;
       }
+      // Reveal the selected tile locally on the same tap frame.
+      // The server still validates and settles the round in the background.
+      state.revealed.add(index);
+      state.lastRevealedIndex = index;
+      if (state.minePositions.has(index)) state.hitMineIndex = index;
+      SoundEngine.playClick(760);
+      renderUI();
+
       revealQueue.push(index);
       queuedRevealIndexes.add(index);
       if (!revealInFlight) processRevealQueue();

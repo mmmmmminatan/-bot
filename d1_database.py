@@ -27,11 +27,20 @@ class D1Cursor:
         if sql in ("BEGIN", "COMMIT", "ROLLBACK"):
             return self
         result = self.connection.query(sql, params or ())
-        self._rows = [tuple(row) for row in result.get("results", [])]
+        raw_rows = result.get("results", []) or []
+        # Cloudflare D1 returns each result row as a dict. Converting dict
+        # directly with tuple(row) yields column names, not values.
+        self._rows = [
+            tuple(row.values()) if isinstance(row, dict) else tuple(row)
+            for row in raw_rows
+        ]
         columns = result.get("meta", {}).get("columns") or []
+        if not columns and raw_rows and isinstance(raw_rows[0], dict):
+            columns = list(raw_rows[0].keys())
         self.description = [(name, None, None, None, None, None, None) for name in columns] if columns else None
         meta = result.get("meta", {})
-        self.rowcount = int(meta.get("changes", -1))
+        changes = meta.get("changes", -1)
+        self.rowcount = int(changes) if changes is not None else -1
         self.lastrowid = meta.get("last_row_id")
         self._index = 0
         return self

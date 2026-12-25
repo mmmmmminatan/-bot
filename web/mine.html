@@ -1273,8 +1273,12 @@
       }
     }
 
+    let cashoutInFlight = false;
     async function cashoutRound() {
-      if (!state.active || state.revealed.size === 0 || !serverRoundId) return;
+      if (cashoutInFlight || !state.active || state.revealed.size === 0 || !serverRoundId) return;
+      cashoutInFlight = true;
+      els.primaryActionBtn.disabled = true;
+      els.statusText.textContent = 'キャッシュアウト処理中…';
       try {
         const data = await apiRequest('/api/mine/cashout', { round_id: serverRoundId });
         state.balance = Number(data.balance ?? state.balance);
@@ -1285,9 +1289,11 @@
         state.wins += 1;
         els.statusText.textContent = `Cashed out ${formatMoney(data.payout)}.`;
         SoundEngine.playCashout();
-        renderUI();
       } catch (error) {
-        els.statusText.textContent = error.message;
+        els.statusText.textContent = error.message || 'キャッシュアウトに失敗しました。';
+      } finally {
+        cashoutInFlight = false;
+        renderUI();
       }
     }
 
@@ -1441,12 +1447,14 @@
       els.gridBoard.appendChild(frag);
     }
 
-    // Delegate one pointer handler to the board so dynamically rebuilt tiles
-    // remain tappable on iOS Safari and other touch browsers.
-    if (!els.gridBoard.dataset.pointerHandlerBound) {
-      els.gridBoard.dataset.pointerHandlerBound = '1';
-      els.gridBoard.addEventListener('pointerup', (event) => {
-        const btn = event.target.closest('button[data-index]');
+    // Use the native click event, not pointerup. iOS Safari can emit
+    // pointerup when a finger lifts after scrolling, which caused tiles
+    // to reveal without an intentional tap.
+    if (!els.gridBoard.dataset.clickHandlerBound) {
+      els.gridBoard.dataset.clickHandlerBound = '1';
+      els.gridBoard.addEventListener('click', (event) => {
+        const target = event.target instanceof Element ? event.target : null;
+        const btn = target && target.closest('button[data-index]');
         if (!btn || !els.gridBoard.contains(btn) || btn.disabled) return;
         event.preventDefault();
         const index = Number(btn.dataset.index);
@@ -1515,7 +1523,7 @@
           startAutoBet();
         }
       } else if (state.active) {
-        cashoutRound(false);
+        cashoutRound();
       } else {
         startRound();
       }

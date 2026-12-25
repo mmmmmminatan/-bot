@@ -386,6 +386,7 @@
           <div class="more-group" id="moreOwnerGroup" hidden>
             <button class="more-row" type="button" id="moreOwnerMaintenance"><span class="more-icon">🛠️</span><span>メンテナンス管理</span><span class="more-arrow">›</span></button>
           </div>
+          <div class="more-group"><button class="more-row" type="button" id="openDiscordLink"><span class="more-icon">🔗</span><span>Discord IDで本人確認</span><span class="more-arrow">›</span></button></div>
           <div class="more-group"><button class="more-row more-primary" id="openCasinoMenu" type="button"><span class="more-icon">🎰</span><span>カジノ</span><span class="more-arrow">›</span></button></div>
           <div class="more-group">
             <button class="more-row" type="button" id="openBonus"><span class="more-icon">🎁</span><span>ボーナス</span><span class="more-arrow">›</span></button>
@@ -414,7 +415,7 @@
             <button class="more-row" data-more-filter="megaways"><span class="more-icon">⭐</span><span>メガウェイズ</span></button>
           </div>
         </div>
-        <div id="moreInfoView" hidden><div class="more-group"><div class="more-row" id="moreInfoText">この項目は現在利用できません。</div><section id="moreRedeemPanel" style="display:none;padding:20px;background:#242424"><label for="moreRedeemInput" style="display:block;font-weight:800;margin-bottom:10px">🎁 コードを入力</label><div style="display:flex;gap:10px;flex-wrap:wrap"><input id="moreRedeemInput" type="text" maxlength="32" autocomplete="off" placeholder="コードを入力" style="flex:1;min-width:0;padding:14px;border-radius:12px;border:1px solid #555;background:#111;color:#fff;font-size:16px"><button id="moreRedeemButton" type="button" style="padding:14px 18px;border:0;border-radius:12px;background:#f0b429;color:#171717;font-weight:900">引き換え</button></div><p id="moreRedeemStatus" role="status" aria-live="polite" style="margin:12px 0 0;color:#ddd"></p></section></div></div>
+        <div id="moreInfoView" hidden><div class="more-group"><div class="more-row" id="moreInfoText">この項目は現在利用できません。</div><section id="moreDiscordLinkPanel" hidden style="padding:20px;background:#242424"><label for="moreDiscordId" style="display:block;font-weight:800;margin-bottom:10px">Discord ID</label><input id="moreDiscordId" inputmode="numeric" autocomplete="off" placeholder="Discord IDを入力" maxlength="20" style="width:100%;box-sizing:border-box;padding:14px;border-radius:12px;border:1px solid #555;background:#111;color:#fff;font-size:16px"><button id="moreDiscordSend" type="button" style="margin-top:12px;padding:14px 18px;border:0;border-radius:12px;background:#f0b429;color:#171717;font-weight:900;width:100%">本人確認DMを送信</button><p id="moreDiscordStatus" role="status" aria-live="polite" style="margin:12px 0 0;color:#ddd">入力したDiscord IDの本人に確認DMを送ります。</p></section><section id="moreRedeemPanel" style="display:none;padding:20px;background:#242424"><label for="moreRedeemInput" style="display:block;font-weight:800;margin-bottom:10px">🎁 コードを入力</label><div style="display:flex;gap:10px;flex-wrap:wrap"><input id="moreRedeemInput" type="text" maxlength="32" autocomplete="off" placeholder="コードを入力" style="flex:1;min-width:0;padding:14px;border-radius:12px;border:1px solid #555;background:#111;color:#fff;font-size:16px"><button id="moreRedeemButton" type="button" style="padding:14px 18px;border:0;border-radius:12px;background:#f0b429;color:#171717;font-weight:900">引き換え</button></div><p id="moreRedeemStatus" role="status" aria-live="polite" style="margin:12px 0 0;color:#ddd"></p></section></div></div>
       </div>
     </section>
     
@@ -912,6 +913,49 @@
     const close=()=>{screen.hidden=true;document.body.style.overflow='';nav?.setAttribute('aria-expanded','false');};
     nav?.addEventListener('click',e=>{e.preventDefault();open();});
     document.getElementById('moreClose').addEventListener('click',close);
+
+    const linkPanel=document.getElementById('moreDiscordLinkPanel');
+    const linkStatus=document.getElementById('moreDiscordStatus');
+    let linkPoll=null;
+    document.getElementById('openDiscordLink').addEventListener('click',()=>{
+      show('info','Discord本人確認');
+      document.getElementById('moreInfoText').hidden=true;
+      document.getElementById('moreRedeemPanel').style.display='none';
+      linkPanel.hidden=false;
+      linkStatus.textContent='Discord IDを入力して本人確認DMを送信してください。';
+    });
+    document.getElementById('moreDiscordSend').addEventListener('click',async()=>{
+      const id=document.getElementById('moreDiscordId').value.trim();
+      const button=document.getElementById('moreDiscordSend');
+      button.disabled=true;
+      linkStatus.textContent='確認DMを送信しています…';
+      try{
+        const res=await fetch('/api/discord-link/request',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({discord_id:id})});
+        const data=await res.json();
+        if(!res.ok) throw new Error(data.message||'DMを送信できませんでした。');
+        linkStatus.textContent=data.message+' 5分以内に許可してください。';
+        if(linkPoll) clearInterval(linkPoll);
+        linkPoll=setInterval(async()=>{
+          try{
+            const stateRes=await fetch('/api/discord-link/status',{credentials:'same-origin',cache:'no-store'});
+            const state=await stateRes.json();
+            if(state.status==='approved'){
+              clearInterval(linkPoll);linkPoll=null;
+              linkStatus.textContent='本人確認完了。Discordログインに進みます…';
+              location.href='/discord-link/continue';
+            }else if(state.status==='denied'||state.status==='expired'||state.status==='missing'){
+              clearInterval(linkPoll);linkPoll=null;
+              linkStatus.textContent=state.status==='denied'?'本人がログインを拒否しました。':'確認期限が切れました。もう一度送信してください。';
+              button.disabled=false;
+            }
+          }catch(e){console.error('[DISCORD LINK STATUS]',e);}
+        },2000);
+      }catch(error){
+        linkStatus.textContent=error.message||'DiscordのDMを受信できません。';
+        button.disabled=false;
+      }
+    });
+
     document.getElementById('openCasinoMenu').addEventListener('click',()=>show('casino','カジノ'));
     document.querySelectorAll('[data-more-action="history"]').forEach(b=>b.addEventListener('click',()=>{close();document.getElementById('showWinHistory')?.click();}));
     document.querySelectorAll('[data-more-filter]').forEach(b=>b.addEventListener('click',()=>{

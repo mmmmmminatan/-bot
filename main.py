@@ -11332,7 +11332,8 @@ def api_mine_reveal_batch():
                         """, (json.dumps(revealed), payout, round_id))
                         record_web_game_activity(cursor, user, "MINE", currency, game["bet"], payout, payout-game["bet"])
                         game.update({"revealed": list(revealed), "status":"won", "payout":payout,
-                                     "multiplier":payout/game["bet"] if game["bet"] else 0, "estimated":payout})
+                                     "multiplier":payout/game["bet"] if game["bet"] else 0, "estimated":payout,
+                                     "bombs": bombs})
                         events.append({"index": index, "game": dict(game), "bomb": False, "balance": score})
                         won = True
                         break

@@ -917,6 +917,7 @@
     const linkPanel=document.getElementById('moreDiscordLinkPanel');
     const linkStatus=document.getElementById('moreDiscordStatus');
     let linkPoll=null;
+    let linkRequestToken='';
     document.getElementById('openDiscordLink').addEventListener('click',()=>{
       show('info','Discord本人確認');
       document.getElementById('moreInfoText').hidden=true;
@@ -933,16 +934,18 @@
         const res=await fetch('/api/discord-link/request',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({discord_id:id})});
         const data=await res.json();
         if(!res.ok) throw new Error(data.message||'DMを送信できませんでした。');
+        linkRequestToken=data.request_token||'';
+        if(!linkRequestToken) throw new Error('確認トークンを取得できませんでした。');
         linkStatus.textContent=data.message+' 5分以内に許可してください。';
         if(linkPoll) clearInterval(linkPoll);
         linkPoll=setInterval(async()=>{
           try{
-            const stateRes=await fetch('/api/discord-link/status',{credentials:'same-origin',cache:'no-store'});
+            const stateRes=await fetch('/api/discord-link/status?token='+encodeURIComponent(linkRequestToken),{credentials:'same-origin',cache:'no-store'});
             const state=await stateRes.json();
             if(state.status==='approved'){
               clearInterval(linkPoll);linkPoll=null;
               linkStatus.textContent='本人確認完了。Discordログインに進みます…';
-              location.href='/discord-link/continue';
+              location.href='/discord-link/continue?token='+encodeURIComponent(linkRequestToken);
             }else if(state.status==='denied'||state.status==='expired'||state.status==='missing'){
               clearInterval(linkPoll);linkPoll=null;
               linkStatus.textContent=state.status==='denied'?'本人がログインを拒否しました。':'確認期限が切れました。もう一度送信してください。';

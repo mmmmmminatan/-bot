@@ -1,39 +1,1577 @@
-<!doctype html>
-<html lang="ja"><head><meta name="color-scheme" content="dark"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#232228"><title>MINE | MBOT ROYAL</title>
-<style>
-html{background:#232228;color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#243747,#232228 65%);color:#f5f7fa;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}.wrap{max-width:760px;margin:auto;padding:16px 14px 40px}.top{display:flex;justify-content:space-between;color:#aab8c3;font-size:12px}.top a{color:inherit;text-decoration:none}.head{margin:22px 0 16px}.head h1{margin:0;font-size:30px;font-weight:950}.head p{color:#9cabb7;font-size:13px}.panel{background:#172630;border:1px solid #344957;border-radius:16px;padding:15px;margin:12px 0}.balance{color:#9aabb7;font-size:12px}.balance strong{display:block;color:#fff;font-size:24px;margin-top:4px}.currencies,.sizes{display:flex;gap:8px;flex-wrap:wrap}.currencies button,.sizes button{background:#263b48;border:1px solid #435966;color:#eaf0f4;border-radius:10px;padding:10px 15px;font-weight:850}.currencies button.active,.sizes button.active{border-color:#f0c65c;color:#f0c65c}.fields{display:grid;grid-template-columns:minmax(0,.75fr) minmax(0,1.25fr);gap:10px;margin-top:14px}.field label{display:block;color:#aab8c3;font-size:12px;margin-bottom:7px}.field input{width:100%;padding:12px;border:1px solid #405563;border-radius:10px;background:#101b24;color:#fff;font-size:18px;font-weight:850}.bet-control{display:flex;gap:6px;align-items:stretch;min-width:0}.bet-control input{min-width:0;flex:1}.bet-control button{flex:0 0 44px;border:1px solid #405563;border-radius:10px;background:#2d4655;color:#f3f7fa;font-size:18px;font-weight:950}.bet-control button:disabled{opacity:.4}.board{display:grid;gap:8px;margin:16px auto;max-width:510px}.tile{aspect-ratio:1;border:1px solid #49606d;border-radius:11px;background:linear-gradient(145deg,#405866,#253946);box-shadow:inset 0 2px 0 #ffffff16,0 4px 8px #0005;color:white;font-size:clamp(22px,6vw,34px);font-weight:900;cursor:pointer}.tile:disabled{cursor:default;opacity:1}.tile.safe{background:linear-gradient(145deg,#247e69,#155345);border-color:#49b89a}.tile.bomb{background:linear-gradient(145deg,#9a4848,#542b35);border-color:#e27676}.tile.hidden{filter:brightness(.95)}.stats{display:flex;justify-content:space-between;gap:10px;color:#9eafba;font-size:12px}.stats strong{display:block;color:#f4d274;font-size:20px;margin-top:4px}.action{width:100%;border:0;border-radius:12px;padding:15px;margin-top:10px;font-size:16px;font-weight:950;background:#edc75b;color:#171717}.action.secondary{background:#2d4655;color:#f3f7fa;border:1px solid #506b7a}.action:disabled{opacity:.4}.status{text-align:center;min-height:22px;color:#f1d17a;font-size:13px;font-weight:800;margin-top:10px}.note{font-size:11px;color:#91a1ad;line-height:1.6;margin-top:14px}@media(max-width:480px){.wrap{padding:12px 10px 30px}.panel{padding:12px}.board{gap:6px}.tile{border-radius:8px}.head h1{font-size:27px}}
-</style><link rel="stylesheet" href="/global-header.css?v=8"><script defer src="/global-header.js?v=9"></script>
-<style>
-.mine-bottom-nav{position:fixed;z-index:9999;left:0;right:0;bottom:0;height:calc(76px + env(safe-area-inset-bottom));padding:0 0 env(safe-area-inset-bottom);display:flex;justify-content:space-around;align-items:center;background:#232228;border-top:1px solid #302f35;backdrop-filter:none;isolation:isolate}.mine-bottom-nav a{display:flex;flex:1;min-width:0;flex-direction:column;align-items:center;justify-content:center;gap:5px;color:#918b98;text-decoration:none;font-size:11px;font-weight:800}.mine-bottom-nav a span:first-child{font-size:22px;line-height:1.1}.mine-bottom-nav a.active,.mine-bottom-nav a:active{color:#13ef82}body{padding-bottom:calc(110px + env(safe-area-inset-bottom))!important}
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mines — Play-Money Demo</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            slateBg: '#0f1923',
+            cardBg: '#1a2c38',
+            cardBorder: '#263b49',
+            tileIdle: '#2f4553',
+            tileHover: '#3d5869',
+            accentBlue: '#1475e1',
+            accentBlueHover: '#1a88ff',
+            emeraldGem: '#00e701',
+            crimsonMine: '#ff3b5c',
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    /* Custom animations and tactile polish */
+    #gridBoard {
+      perspective: 900px;
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      grid-template-rows: repeat(5, minmax(0, 1fr));
+      aspect-ratio: 1 / 1;
+      width: 100%;
+    }
 
-</style>
-<link rel="stylesheet" href="/global-desktop.css?v=4">
-<script defer src="/global-desktop.js?v=3"></script>
-</head><body><main class="wrap">
-<header class="top"><a href="/">← MBOT WEB</a><span>ARCADE · SCORE GAME</span></header>
-<section class="head"><h1>💎 MINE</h1><p>安全なタイルを開いて倍率を上げよう。好きなタイミングでCASH OUT。</p></section>
-<section class="panel"><div class="currencies"><button class="active" data-currency="OWO">OWO</button></div><div class="balance" style="margin-top:13px">YOUR BALANCE<strong id="balance">読み込み中…</strong></div>
-<div style="margin-top:16px;color:#aab8c3;font-size:12px;margin-bottom:8px">BOARD SIZE</div><div class="sizes"><button data-size="3" class="active">3 × 3</button><button data-size="4">4 × 4</button><button data-size="5">5 × 5</button></div>
-<div class="fields"><div class="field"><label for="bombs">BOMBS (1〜<span id="maxBombs">8</span>)</label><input id="bombs" type="number" min="1" max="8" value="3"></div><div class="field"><label for="bet">BET</label><div class="bet-control"><input id="bet" type="number" min="1" step="1" value="100"><button type="button" id="halfBet" aria-label="BETを半分にする">½</button><button type="button" id="doubleBet" aria-label="BETを2倍にする">2×</button></div></div></div>
-<button class="action" id="start">START GAME</button><div class="note">OWOスコアのみを使用。</div></section>
-<section class="panel"><div class="stats"><div>SAFE TILES<strong id="safeCount">0</strong></div><div>CURRENT MULTIPLIER<strong id="multiplier">1.00×</strong></div><div>EST. WIN<strong id="estimated">0</strong></div></div><div class="board" id="board"></div><button class="action secondary" id="cashout" disabled>CASH OUT</button><div class="status" id="status">ゲーム設定を選んでSTART。</div></section>
-</main>
-<script>
-(()=>{let currency='OWO',size=3,game=null,balance=0,busy=false,restoring=true;const $=id=>document.getElementById(id),fmt=n=>Number(n||0).toLocaleString();const board=$('board');
-function setStatus(t){$('status').textContent=t}
-function adjustBet(factor){const input=$('bet');const current=Math.max(1,Math.floor(Number(input.value)||1));input.value=String(Math.max(1,Math.floor(current*factor)))}
-function updateControls(){const active=!!game&&game.status==='active';$('start').disabled=busy||restoring||active;$('cashout').disabled=busy||!active||game.revealed.length===0;$('bombs').max=String(size*size-1);$('maxBombs').textContent=size*size-1;$('bombs').value=Math.min(Math.max(1,Number($('bombs').value)||1),size*size-1);$('safeCount').textContent=game?game.revealed.length:0;$('multiplier').textContent=(game?game.multiplier:1).toFixed(2)+'×';$('estimated').textContent=fmt(game?game.estimated:0)+' '+('OWO')}
-function draw(){board.style.gridTemplateColumns='repeat('+size+',minmax(0,1fr))';board.replaceChildren();for(let i=0;i<size*size;i++){const b=document.createElement('button');b.className='tile hidden';b.type='button';const revealed=game&&game.revealed.includes(i);if(revealed){b.className='tile safe';b.textContent='💎';b.disabled=true}else if(game&&game.status!=='active'&&game.bombs.includes(i)){b.className='tile bomb';b.textContent='💣';b.disabled=true}else{b.textContent='?';b.disabled=!game||game.status!=='active'||busy;b.addEventListener('click',()=>reveal(i))}board.append(b)}updateControls()}
-async function request(url,body){const r=await fetch(url,{method:body?'POST':'GET',headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined,cache:'no-store'});const d=await r.json();if(!r.ok)throw Error(d.message||({login_required:'Discordログインが必要です。',insufficient_balance:'残高が足りません。',active_round:'進行中のゲームがあります。'}[d.error]||'処理に失敗しました。'));return d}
-async function load(){restoring=true;updateControls();try{const d=await request('/api/mine/state?currency='+encodeURIComponent(currency));balance=d.balance;$('balance').textContent=fmt(balance)+' '+('OWO');if(d.game){game=d.game;size=game.size;$('bombs').value=game.bomb_count;$('bet').value=game.bet;document.querySelectorAll('[data-size]').forEach(b=>b.classList.toggle('active',Number(b.dataset.size)===size));setStatus('進行中のゲームを復元しました。続きからプレイできます。')}else{game=null;setStatus('ゲーム設定を選んでSTART。')}draw()}catch(e){game=null;setStatus('ゲーム状態を読み込めませんでした。通信を確認して再読み込みしてください。')}finally{restoring=false;draw()}}
-async function start(){if(busy||restoring)return;busy=true;updateControls();try{const bombs=Number($('bombs').value),bet=Number($('bet').value);const d=await request('/api/mine/start',{currency,size,bombs,bet});game=d.game;balance=d.balance;$('balance').textContent=fmt(balance)+' '+('OWO');setStatus('開始！安全なタイルを選択。');draw()}catch(e){setStatus(e.message)}finally{busy=false;draw()}}
-async function reveal(i){if(busy||!game)return;busy=true;updateControls();try{const d=await request('/api/mine/reveal',{round_id:game.round_id,index:i});balance=d.balance;$('balance').textContent=fmt(balance)+' '+('OWO');game=d.game;if(d.bomb){setStatus('💣 BOMB! BETを失いました。')}else if(game.status==='won'){setStatus('全ての安全タイルを開きました！')}else{setStatus('SAFE！倍率 '+game.multiplier.toFixed(2)+'×')}draw()}catch(e){setStatus(e.message)}finally{busy=false;draw()}}
-async function cashout(){if(busy||!game)return;busy=true;updateControls();try{const d=await request('/api/mine/cashout',{round_id:game.round_id});balance=d.balance;$('balance').textContent=fmt(balance)+' '+('OWO');game=d.game;setStatus('CASH OUT成功！ +'+fmt(d.payout)+' '+('OWO'));draw()}catch(e){setStatus(e.message)}finally{busy=false;draw()}}
-$('halfBet').addEventListener('click',()=>adjustBet(0.5));$('doubleBet').addEventListener('click',()=>adjustBet(2));$('start').addEventListener('click',start);$('cashout').addEventListener('click',cashout);
-document.querySelectorAll('[data-size]').forEach(b=>b.addEventListener('click',()=>{if(restoring||(game&&game.status==='active'))return;size=Number(b.dataset.size);document.querySelectorAll('[data-size]').forEach(x=>x.classList.toggle('active',x===b));draw()}));
-document.querySelectorAll('[data-currency]').forEach(b=>b.addEventListener('click',()=>{if(restoring||(game&&game.status==='active'))return;currency='OWO';document.querySelectorAll('[data-currency]').forEach(x=>x.classList.toggle('active',x===b));game=null;load()}));
-load();
-})();
-</script>>
-<nav class="mine-bottom-nav" aria-label="Main menu"><a href="/" aria-label="Lobby"><span>⌂</span><span>Lobby</span></a><a href="/#gameSearch" aria-label="Games"><span>🎰</span><span>Games</span></a><a href="/blackjack/tables" aria-label="Tables"><span>♠</span><span>Tables</span></a><a href="/#gameSearch" aria-label="Search"><span>⌕</span><span>Search</span></a><a href="/#more" aria-label="More"><span>▤</span><span>More</span></a></nav>
-<script src="/mbot-win-overlay.js" defer></script>\n</body></html>
+    @keyframes flipPopGem {
+      0% {
+        transform: perspective(600px) rotateY(90deg) scale(0.75);
+        opacity: 0.4;
+      }
+      55% {
+        transform: perspective(600px) rotateY(-12deg) scale(1.06);
+        opacity: 1;
+      }
+      100% {
+        transform: perspective(600px) rotateY(0deg) scale(1);
+        opacity: 1;
+      }
+    }
+
+    @keyframes gemIconBounce {
+      0% {
+        transform: scale(0.2) rotate(-18deg);
+        opacity: 0;
+      }
+      55% {
+        transform: scale(1.25) rotate(6deg);
+        opacity: 1;
+      }
+      80% {
+        transform: scale(0.95) rotate(-2deg);
+      }
+      100% {
+        transform: scale(1) rotate(0deg);
+        opacity: 1;
+      }
+    }
+
+    @keyframes gemShimmer {
+      0% {
+        transform: translateX(-140%) skewX(-24deg);
+        opacity: 0;
+      }
+      30% {
+        opacity: 0.7;
+      }
+      100% {
+        transform: translateX(180%) skewX(-24deg);
+        opacity: 0;
+      }
+    }
+
+    @keyframes rippleRing {
+      0% {
+        transform: scale(0.55);
+        opacity: 0.9;
+      }
+      100% {
+        transform: scale(1.55);
+        opacity: 0;
+      }
+    }
+
+    @keyframes particleBurst {
+      0% {
+        transform: translate(-50%, -50%) scale(1);
+        opacity: 1;
+      }
+      100% {
+        transform: translate(calc(-50% + var(--tx)), calc(-50% + var(--ty))) scale(0);
+        opacity: 0;
+      }
+    }
+
+    @keyframes floatMult {
+      0% {
+        transform: translate(-50%, 6px) scale(0.75);
+        opacity: 0;
+      }
+      25% {
+        transform: translate(-50%, -6px) scale(1.08);
+        opacity: 1;
+      }
+      100% {
+        transform: translate(-50%, -28px) scale(0.95);
+        opacity: 0;
+      }
+    }
+
+    @keyframes flipPopMine {
+      0% {
+        transform: perspective(600px) rotateY(90deg) scale(0.7);
+        opacity: 0.4;
+      }
+      45% {
+        transform: perspective(600px) rotateY(-10deg) scale(1.1);
+        opacity: 1;
+      }
+      100% {
+        transform: perspective(600px) rotateY(0deg) scale(1);
+        opacity: 1;
+      }
+    }
+
+    @keyframes mineIconShake {
+      0% { transform: scale(0.3) rotate(0deg); }
+      25% { transform: scale(1.22) rotate(-14deg); }
+      45% { transform: scale(1.1) rotate(14deg); }
+      65% { transform: scale(1.06) rotate(-10deg); }
+      85% { transform: scale(1.02) rotate(6deg); }
+      100% { transform: scale(1) rotate(0deg); }
+    }
+
+    @keyframes cascadeReveal {
+      0% {
+        transform: perspective(500px) rotateY(45deg) scale(0.82);
+        opacity: 0;
+      }
+      100% {
+        transform: perspective(500px) rotateY(0deg) scale(1);
+        opacity: var(--target-opacity, 0.5);
+      }
+    }
+
+    @keyframes screenShake {
+      0%, 100% { transform: translate3d(0, 0, 0); }
+      15% { transform: translate3d(-7px, 4px, 0); }
+      30% { transform: translate3d(7px, -5px, 0); }
+      45% { transform: translate3d(-6px, -3px, 0); }
+      60% { transform: translate3d(6px, 3px, 0); }
+      75% { transform: translate3d(-3px, 2px, 0); }
+      90% { transform: translate3d(3px, -2px, 0); }
+    }
+
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(0, 231, 1, 0.28); }
+      50% { box-shadow: 0 0 22px 4px rgba(0, 231, 1, 0.45); }
+    }
+
+    .animate-flip-gem {
+      animation: flipPopGem 0.34s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    .animate-gem-icon {
+      animation: gemIconBounce 0.38s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+
+    .animate-flip-mine {
+      animation: flipPopMine 0.32s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    .animate-mine-icon {
+      animation: mineIconShake 0.48s cubic-bezier(0.36, 0.07, 0.19, 0.97) forwards;
+    }
+
+    .animate-cascade {
+      opacity: 0;
+      animation: cascadeReveal 0.26s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      animation-delay: var(--cascade-delay, 0ms);
+    }
+
+    .tile-shimmer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.28), transparent);
+      animation: gemShimmer 0.55s ease-out forwards;
+    }
+
+    .tile-ripple {
+      position: absolute;
+      inset: -2px;
+      border-radius: inherit;
+      pointer-events: none;
+      border: 2.5px solid currentColor;
+      animation: rippleRing 0.48s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    .tile-particle {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 6px;
+      height: 6px;
+      border-radius: 9999px;
+      pointer-events: none;
+      z-index: 20;
+      animation: particleBurst 0.52s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    .float-mult-badge {
+      position: absolute;
+      left: 50%;
+      top: 18%;
+      pointer-events: none;
+      z-index: 30;
+      font-size: 0.72rem;
+      font-weight: 800;
+      color: #a7ffaa;
+      text-shadow: 0 2px 8px rgba(0, 0, 0, 0.85), 0 0 10px rgba(0, 231, 1, 0.65);
+      white-space: nowrap;
+      animation: floatMult 0.75s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    .animate-shake {
+      animation: screenShake 0.42s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+    }
+
+    .gem-glow {
+      animation: pulseGlow 1.9s ease-in-out infinite;
+    }
+
+    /* Custom range slider */
+    input[type="range"].mines-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 8px;
+      border-radius: 9999px;
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"].mines-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 22px;
+      height: 22px;
+      border-radius: 9999px;
+      background: #ffffff;
+      border: 4px solid #1475e1;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+      cursor: pointer;
+      transition: transform 0.12s ease;
+    }
+
+    input[type="range"].mines-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.12);
+    }
+
+    input[type="range"].mines-slider::-moz-range-thumb {
+      width: 22px;
+      height: 22px;
+      border-radius: 9999px;
+      background: #ffffff;
+      border: 4px solid #1475e1;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+      cursor: pointer;
+    }
+
+    /* Tactile 3D-ish tile press */
+    .tile-btn {
+      position: relative;
+      aspect-ratio: 1 / 1;
+      width: 100%;
+      height: 100%;
+      min-width: 0;
+      min-height: 0;
+      padding: 0;
+      margin: 0;
+      box-sizing: border-box;
+      overflow: hidden;
+      box-shadow: 0 4px 0 #1b2a33, 0 6px 12px rgba(0, 0, 0, 0.25);
+      transition: transform 0.12s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.15s ease, box-shadow 0.12s ease;
+      transform-style: preserve-3d;
+      will-change: transform, opacity;
+    }
+
+    .tile-inner {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+    }
+
+    .tile-btn:hover:not(:disabled) {
+      transform: translateY(-3px) scale(1.02);
+      box-shadow: 0 7px 0 #1b2a33, 0 12px 18px rgba(0, 0, 0, 0.34);
+    }
+
+    .tile-btn:active:not(:disabled) {
+      transform: translateY(2px) scale(0.95);
+      box-shadow: 0 2px 0 #1b2a33, 0 3px 6px rgba(0, 0, 0, 0.22);
+    }
+  </style>
+</head>
+<body class="bg-slateBg text-slate-100 min-h-screen antialiased selection:bg-accentBlue/40">
+  <!-- Main Workspace -->
+  <main class="max-w-5xl mx-auto px-3 sm:px-6 py-4 sm:py-6">
+    <div id="gameContainer" class="flex flex-col lg:flex-row bg-cardBg border border-cardBorder rounded-2xl overflow-hidden shadow-2xl">
+      <!-- Left / Controls Panel -->
+      <section class="w-full lg:w-[320px] shrink-0 order-2 lg:order-1 bg-[#213743] border-t lg:border-t-0 lg:border-r border-cardBorder p-4 sm:p-5 space-y-4">
+        <!-- Manual / Auto Mode Toggle -->
+        <div class="grid grid-cols-2 p-1 bg-slateBg border border-cardBorder rounded-xl gap-1">
+          <button
+            id="modeManualBtn"
+            type="button"
+            class="py-2 rounded-lg text-xs font-bold bg-tileIdle text-white transition cursor-pointer"
+          >
+            Manual
+          </button>
+          <button
+            id="modeAutoBtn"
+            type="button"
+            class="py-2 rounded-lg text-xs font-bold text-slate-400 hover:text-slate-200 transition cursor-pointer"
+          >
+            Auto
+          </button>
+        </div>
+
+        <!-- Bet Amount -->
+        <div>
+          <div class="flex items-center justify-between text-xs font-semibold text-slate-300 mb-1.5">
+            <label for="betInput">Bet Amount</label>
+            <span id="betUsdHint" class="text-slate-400 tabular-nums">Play Money</span>
+          </div>
+          <div class="flex items-stretch bg-slateBg border border-cardBorder rounded-xl overflow-hidden focus-within:border-accentBlueHover transition">
+            <div class="flex items-center pl-3.5 pr-2 text-slate-400 font-bold select-none">$</div>
+            <input
+              id="betInput"
+              type="number"
+              min="0.01"
+              step="0.01"
+              value="50.00"
+              class="w-full bg-transparent py-2.5 pr-2 text-white font-semibold tabular-nums focus:outline-none text-sm sm:text-base"
+            />
+            <button
+              id="halfBetBtn"
+              type="button"
+              class="px-3 text-xs font-bold text-slate-200 hover:bg-cardBg border-l border-cardBorder active:bg-tileIdle transition cursor-pointer"
+            >
+              1/2
+            </button>
+            <button
+              id="doubleBetBtn"
+              type="button"
+              class="px-3 text-xs font-bold text-slate-200 hover:bg-cardBg border-l border-cardBorder active:bg-tileIdle transition cursor-pointer"
+            >
+              2x
+            </button>
+          </div>
+          <p id="betWarning" class="hidden mt-1.5 text-xs font-medium text-rose-400 flex items-center gap-1">
+            <span>!</span>
+            <span>Bet cannot exceed your current balance.</span>
+          </p>
+        </div>
+
+        <!-- Primary Bet / Cashout Button -->
+        <button
+          id="primaryActionBtn"
+          type="button"
+          class="w-full py-3.5 px-4 rounded-xl font-bold text-base text-white bg-accentBlue hover:bg-accentBlueHover active:scale-[0.99] transition shadow-lg shadow-accentBlue/25 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+        >
+          Bet
+        </button>
+
+        <!-- Auto Mode Settings -->
+        <div id="autoControlsPanel" class="hidden space-y-3 bg-slateBg/70 border border-cardBorder rounded-xl p-3">
+          <div>
+            <div class="flex items-center justify-between text-xs font-semibold text-slate-300 mb-1.5">
+              <label for="autoBetCountInput">Number of Bets</label>
+              <span class="text-slate-400">0 = ∞</span>
+            </div>
+            <input
+              id="autoBetCountInput"
+              type="number"
+              min="0"
+              step="1"
+              value="10"
+              class="w-full bg-slateBg border border-cardBorder rounded-xl px-3 py-2 text-white font-semibold tabular-nums focus:outline-none focus:border-accentBlueHover text-sm"
+            />
+          </div>
+          <div class="flex items-center justify-between text-xs">
+            <span class="text-slate-400">Selected Tiles: <span id="autoSelectedCount" class="font-bold text-sky-400 tabular-nums">0</span></span>
+            <button
+              id="autoClearBtn"
+              type="button"
+              class="font-semibold text-slate-300 hover:text-white underline cursor-pointer disabled:opacity-40"
+            >
+              Clear
+            </button>
+          </div>
+        </div>
+
+        <!-- Random Pick Button -->
+        <button
+          id="randomPickBtn"
+          type="button"
+          disabled
+          class="w-full py-2.5 px-4 rounded-xl font-semibold text-sm bg-tileIdle/80 hover:bg-tileHover text-slate-100 border border-cardBorder transition cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+        >
+          <svg class="w-4 h-4 text-emeraldGem" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="2" y="2" width="20" height="20" rx="5"></rect>
+            <circle cx="8" cy="8" r="1.2" fill="currentColor"></circle>
+            <circle cx="16" cy="8" r="1.2" fill="currentColor"></circle>
+            <circle cx="8" cy="16" r="1.2" fill="currentColor"></circle>
+            <circle cx="16" cy="16" r="1.2" fill="currentColor"></circle>
+            <circle cx="12" cy="12" r="1.2" fill="currentColor"></circle>
+          </svg>
+          <span>Random Pick</span>
+        </button>
+
+        <!-- Mines Slider & Gems Sync -->
+        <div class="pt-1">
+          <!-- Grid Size Selector -->
+          <div class="mb-3">
+            <div class="flex items-center justify-between text-xs font-semibold text-slate-300 mb-1.5">
+              <span>Grid Size</span>
+              <span id="gridSizeLabel" class="text-slate-400 tabular-nums">5×5</span>
+            </div>
+            <div class="grid grid-cols-3 gap-2">
+              <button type="button" data-grid-size="3" class="grid-size-btn py-2 rounded-xl text-xs font-bold border border-cardBorder bg-slateBg text-slate-300 hover:bg-tileIdle transition cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed">3×3</button>
+              <button type="button" data-grid-size="4" class="grid-size-btn py-2 rounded-xl text-xs font-bold border border-cardBorder bg-slateBg text-slate-300 hover:bg-tileIdle transition cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed">4×4</button>
+              <button type="button" data-grid-size="5" class="grid-size-btn py-2 rounded-xl text-xs font-bold border border-accentBlue bg-accentBlue text-white transition cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed">5×5</button>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between text-xs font-semibold mb-2">
+            <span class="text-slate-300">Mines</span>
+            <span class="text-slate-300">Gems</span>
+          </div>
+          <div class="grid grid-cols-2 gap-2 mb-2.5">
+            <div class="bg-slateBg border border-cardBorder rounded-xl px-3 py-2 flex items-center justify-between">
+              <span class="text-xs text-slate-400">Mines</span>
+              <span id="minesCountDisplay" class="font-bold tabular-nums text-white">6</span>
+            </div>
+            <div class="bg-slateBg border border-cardBorder rounded-xl px-3 py-2 flex items-center justify-between">
+              <span class="text-xs text-slate-400">Gems</span>
+              <span id="gemsCountDisplay" class="font-bold tabular-nums text-emeraldGem">19</span>
+            </div>
+          </div>
+          <input
+            id="minesSlider"
+            type="range"
+            min="1"
+            max="24"
+            value="6"
+            class="mines-slider w-full"
+          />
+        </div>
+
+        <!-- Total Profit Readout -->
+        <div class="bg-slateBg border border-cardBorder rounded-xl p-3.5">
+          <div class="flex items-center justify-between text-xs text-slate-400 mb-1">
+            <span>Total Profit</span>
+            <span id="profitMultTag" class="font-semibold text-slate-300 tabular-nums">1.00x</span>
+          </div>
+          <div id="totalProfitDisplay" class="text-xl font-extrabold tabular-nums text-slate-200">$0.00</div>
+        </div>
+
+        <!-- Session Stats + Mini Sparkline -->
+        <div class="bg-slateBg border border-cardBorder rounded-xl p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between text-xs">
+            <span class="font-semibold text-slate-300">Session Stats</span>
+            <div class="flex items-center gap-3 font-semibold tabular-nums">
+              <span class="text-emeraldGem">W: <span id="winsCount">0</span></span>
+              <span class="text-rose-400">L: <span id="lossesCount">0</span></span>
+            </div>
+          </div>
+          <div class="h-14 w-full rounded-lg bg-[#0b131b] border border-cardBorder/70 overflow-hidden relative">
+            <svg id="sparklineSvg" class="w-full h-full" viewBox="0 0 300 60" preserveAspectRatio="none" aria-label="Session Profit Sparkline">
+              <defs>
+                <linearGradient id="sparklineGrad" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="60">
+                  <stop id="sparkStopGreen" offset="50%" stop-color="#00e701" />
+                  <stop id="sparkStopRed" offset="50%" stop-color="#fb7185" />
+                </linearGradient>
+              </defs>
+              <line id="sparklineZeroLine" x1="0" y1="30" x2="300" y2="30" stroke="#263b49" stroke-width="1" stroke-dasharray="3 3" />
+              <polyline id="sparklineLine" fill="none" stroke="url(#sparklineGrad)" stroke-width="2.2" points="0,30 300,30" />
+            </svg>
+            <div id="sparklineEmpty" class="absolute inset-0 flex items-center justify-center text-[11px] text-slate-500">
+              Complete a round to track profit
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right / Grid Area -->
+      <section class="flex-1 order-1 lg:order-2 bg-[#0f212e] p-4 sm:p-8 flex flex-col items-center justify-center space-y-4">
+        <!-- Status Toast / Banner -->
+        <div id="statusBanner" class="w-full max-w-[520px] min-h-[38px] px-3.5 py-2 rounded-xl bg-[#1a2c38]/90 border border-cardBorder flex items-center justify-between text-xs sm:text-sm text-slate-300">
+          <span id="statusText">Set your bet &amp; mines count, then press Bet to start.</span>
+          <span id="gemsFoundBadge" class="font-bold tabular-nums text-emeraldGem shrink-0 ml-2">0 / 19 Gems</span>
+        </div>
+
+        <!-- Hidden multiplier readouts kept for JS sync -->
+        <div class="hidden">
+          <span id="currentMultDisplay">1.00x</span>
+          <span id="nextMultDisplay">1.30x</span>
+          <span id="maxMultDisplay">175,329x</span>
+        </div>
+
+        <!-- 5x5 Tiles Grid -->
+        <div id="gridBoard" class="grid grid-cols-5 grid-rows-5 gap-2 sm:gap-3 aspect-square max-w-[520px] mx-auto w-full select-none"></div>
+
+        <!-- Bottom Multiplier Pill (like "1442.10x on win") -->
+        <div class="px-5 py-1.5 rounded-full bg-[#1a2c38] border border-cardBorder text-xs sm:text-sm font-bold text-slate-200 tabular-nums shadow-md">
+          <span id="onWinMultLabel">1.30×</span> <span class="text-slate-400 font-semibold">on win</span>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    // =========================================================================
+    // Synthesized Web Audio API Sound Engine (No external assets)
+    // =========================================================================
+    const SoundEngine = (() => {
+      let ctx = null;
+      let enabled = true;
+
+      function ensureContext() {
+        if (!enabled) return null;
+        try {
+          if (!ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (!AudioCtx) return null;
+            ctx = new AudioCtx();
+          }
+          if (ctx.state === 'suspended') {
+            ctx.resume().catch(() => {});
+          }
+          return ctx;
+        } catch {
+          return null;
+        }
+      }
+
+      function setEnabled(val) {
+        enabled = Boolean(val);
+        if (enabled) ensureContext();
+      }
+
+      function isEnabled() {
+        return enabled;
+      }
+
+      // Subtle tactile click for UI controls
+      function playClick(pitch = 520) {
+        const c = ensureContext();
+        if (!c) return;
+        const now = c.currentTime;
+        const osc = c.createOscillator();
+        const gain = c.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(pitch, now);
+        osc.frequency.exponentialRampToValueAtTime(pitch * 0.65, now + 0.045);
+
+        gain.gain.setValueAtTime(0.08, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+
+        osc.connect(gain);
+        gain.connect(c.destination);
+        osc.start(now);
+        osc.stop(now + 0.055);
+      }
+
+      // Crisp ascending chime/bell on each gem reveal
+      // Crisp, warm ascending chime on each gem reveal (video-like tone)
+      function playGem(stepIndex) {
+        const c = ensureContext();
+        if (!c) return;
+        const now = c.currentTime;
+        // Smooth pentatonic-style climb
+        const notes = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.51, 1567.98];
+        const baseFreq = notes[Math.min(stepIndex, notes.length - 1)] * (stepIndex >= notes.length ? Math.pow(2, (stepIndex - notes.length + 1) / 12) : 1);
+
+        const osc1 = c.createOscillator();
+        const osc2 = c.createOscillator();
+        const gain = c.createGain();
+        const osc2Gain = c.createGain();
+
+        osc1.type = 'sine';
+        osc1.frequency.setValueAtTime(baseFreq, now);
+
+        osc2.type = 'sine';
+        osc2.frequency.setValueAtTime(baseFreq * 2, now);
+
+        osc2Gain.gain.setValueAtTime(0.08, now);
+        osc2Gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.22, now + 0.008);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+
+        osc1.connect(gain);
+        osc2.connect(osc2Gain);
+        osc2Gain.connect(gain);
+        gain.connect(c.destination);
+
+        osc1.start(now);
+        osc2.start(now);
+        osc1.stop(now + 0.3);
+        osc2.stop(now + 0.3);
+      }
+
+      // Punchy low thud + short crack on mine detonation (video-like tone)
+      function playMine() {
+        const c = ensureContext();
+        if (!c) return;
+        const now = c.currentTime;
+
+        // Tight low thud
+        const sub = c.createOscillator();
+        const subGain = c.createGain();
+        sub.type = 'sine';
+        sub.frequency.setValueAtTime(160, now);
+        sub.frequency.exponentialRampToValueAtTime(42, now + 0.22);
+        subGain.gain.setValueAtTime(0.38, now);
+        subGain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+        sub.connect(subGain);
+        subGain.connect(c.destination);
+        sub.start(now);
+        sub.stop(now + 0.27);
+
+        // Short muffled burst
+        const bufferSize = Math.floor(c.sampleRate * 0.22);
+        const buffer = c.createBuffer(1, bufferSize, c.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+          data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / bufferSize, 2.2);
+        }
+
+        const noise = c.createBufferSource();
+        noise.buffer = buffer;
+
+        const filter = c.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(900, now);
+        filter.frequency.exponentialRampToValueAtTime(140, now + 0.2);
+
+        const noiseGain = c.createGain();
+        noiseGain.gain.setValueAtTime(0.24, now);
+        noiseGain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+
+        noise.connect(filter);
+        filter.connect(noiseGain);
+        noiseGain.connect(c.destination);
+        noise.start(now);
+      }
+
+      // Bright arpeggio chime on Cashout
+      function playCashout() {
+        const c = ensureContext();
+        if (!c) return;
+        const now = c.currentTime;
+        const notes = [523.25, 659.25, 783.99, 1046.5]; // C5, E5, G5, C6
+
+        notes.forEach((freq, idx) => {
+          const t = now + idx * 0.065;
+          const osc = c.createOscillator();
+          const gain = c.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(freq, t);
+
+          gain.gain.setValueAtTime(0.001, t);
+          gain.gain.linearRampToValueAtTime(0.14, t + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.32);
+
+          osc.connect(gain);
+          gain.connect(c.destination);
+          osc.start(t);
+          osc.stop(t + 0.35);
+        });
+      }
+
+      return { setEnabled, isEnabled, playClick, playGem, playMine, playCashout };
+    })();
+
+    // =========================================================================
+    // Game State & Multiplier Math
+    // =========================================================================
+    let TOTAL_TILES = 25;
+    const INITIAL_BALANCE = 1000.0;
+    const HOUSE_EDGE = 0.99; // Classic 1% demo edge
+
+    const state = {
+      balance: INITIAL_BALANCE,
+      bet: 50.0,
+      gridSize: 5,
+      minesCount: 6,
+      mode: 'manual', // 'manual' | 'auto'
+      autoSelected: new Set(),
+      autoRunning: false,
+      autoRemaining: 0,
+      autoTimer: null,
+      active: false,
+      roundOver: false,
+      minePositions: new Set(),
+      revealed: new Set(),
+      hitMineIndex: null,
+      wins: 0,
+      losses: 0,
+      profitHistory: [0], // Cumulative profit points for sparkline
+      lastProfit: 0,
+      lastRevealedIndex: null,
+      needsCascade: false,
+    };
+
+    // Combinatorial multiplier: 0.99 * C(25, k) / C(25 - mines, k)
+    function computeMultiplier(revealedCount, mines) {
+      if (revealedCount <= 0) return 1.0;
+      const safeTotal = TOTAL_TILES - mines;
+      if (revealedCount > safeTotal) return 1.0;
+
+      let ratio = 1;
+      for (let i = 0; i < revealedCount; i++) {
+        ratio *= (TOTAL_TILES - i) / (safeTotal - i);
+      }
+      return Math.max(1.0, ratio * HOUSE_EDGE);
+    }
+
+    function formatMoney(val) {
+      return '$' + Number(val).toLocaleString('en-US', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      });
+    }
+
+    function formatMult(val) {
+      if (val >= 1000000) return (val / 1000000).toFixed(2) + 'M×';
+      if (val >= 1000) return Math.round(val).toLocaleString('en-US') + '×';
+      return val.toFixed(2) + '×';
+    }
+
+    // =========================================================================
+    // DOM References
+    // =========================================================================
+    const els = {
+      balanceDisplay: document.getElementById('balanceDisplay'),
+      resetBalanceBtn: document.getElementById('resetBalanceBtn'),
+      soundToggleBtn: document.getElementById('soundToggleBtn'),
+      soundOnIcon: document.getElementById('soundOnIcon'),
+      soundOffIcon: document.getElementById('soundOffIcon'),
+      gameContainer: document.getElementById('gameContainer'),
+      betInput: document.getElementById('betInput'),
+      halfBetBtn: document.getElementById('halfBetBtn'),
+      doubleBetBtn: document.getElementById('doubleBetBtn'),
+      betWarning: document.getElementById('betWarning'),
+      primaryActionBtn: document.getElementById('primaryActionBtn'),
+      modeManualBtn: document.getElementById('modeManualBtn'),
+      modeAutoBtn: document.getElementById('modeAutoBtn'),
+      autoControlsPanel: document.getElementById('autoControlsPanel'),
+      autoBetCountInput: document.getElementById('autoBetCountInput'),
+      autoSelectedCount: document.getElementById('autoSelectedCount'),
+      autoClearBtn: document.getElementById('autoClearBtn'),
+      randomPickBtn: document.getElementById('randomPickBtn'),
+      minesSlider: document.getElementById('minesSlider'),
+      minesCountDisplay: document.getElementById('minesCountDisplay'),
+      gemsCountDisplay: document.getElementById('gemsCountDisplay'),
+      gridSizeLabel: document.getElementById('gridSizeLabel'),
+      gridSizeBtns: document.querySelectorAll('.grid-size-btn'),
+      totalProfitDisplay: document.getElementById('totalProfitDisplay'),
+      profitMultTag: document.getElementById('profitMultTag'),
+      winsCount: document.getElementById('winsCount'),
+      lossesCount: document.getElementById('lossesCount'),
+      sparklineLine: document.getElementById('sparklineLine'),
+      sparklineZeroLine: document.getElementById('sparklineZeroLine'),
+      sparkStopGreen: document.getElementById('sparkStopGreen'),
+      sparkStopRed: document.getElementById('sparkStopRed'),
+      sparklineEmpty: document.getElementById('sparklineEmpty'),
+      currentMultDisplay: document.getElementById('currentMultDisplay'),
+      nextMultDisplay: document.getElementById('nextMultDisplay'),
+      maxMultDisplay: document.getElementById('maxMultDisplay'),
+      statusText: document.getElementById('statusText'),
+      gemsFoundBadge: document.getElementById('gemsFoundBadge'),
+      onWinMultLabel: document.getElementById('onWinMultLabel'),
+      gridBoard: document.getElementById('gridBoard'),
+    };
+
+    // SVG templates (strictly proportional and centered inside .tile-inner)
+    const GEM_SVG = `
+      <svg class="w-[68%] h-[68%] drop-shadow-[0_4px_10px_rgba(0,0,0,0.45)]" viewBox="0 0 100 100" aria-hidden="true">
+        <!-- Dark outer border matching tile style -->
+        <polygon points="27,18 73,18 90,39 50,86 10,39" fill="#0d1419" stroke="#0d1419" stroke-width="6" stroke-linejoin="round" />
+        <!-- Base green body -->
+        <polygon points="27,18 73,18 90,39 50,86 10,39" fill="#00c701" />
+        <!-- Top crown facets -->
+        <polygon points="27,18 73,18 65,37 35,37" fill="#00f201" />
+        <polygon points="27,18 35,37 10,39" fill="#00b001" />
+        <polygon points="73,18 90,39 65,37" fill="#3dff3e" />
+        <!-- Bright highlight on right crown facet -->
+        <polygon points="73,18 85,33 67,35" fill="#d9ffda" opacity="0.92" />
+        <!-- Lower pavilion facets -->
+        <polygon points="10,39 35,37 50,86" fill="#009e01" />
+        <polygon points="35,37 65,37 50,86" fill="#00e701" />
+        <polygon points="65,37 90,39 50,86" fill="#00a801" />
+        <!-- Subtle top edge sheen -->
+        <polygon points="31,20 69,20 64,27 36,27" fill="#9eff9f" opacity="0.7" />
+        <!-- Crisp inner edge lines -->
+        <path d="M10,39 L90,39 M27,18 L35,37 L50,86 L65,37 L73,18" fill="none" stroke="#006b01" stroke-width="1.5" stroke-linejoin="round" opacity="0.5" />
+      </svg>
+    `;
+
+    const MINE_SVG = `
+      <svg class="w-[68%] h-[68%] drop-shadow-[0_4px_10px_rgba(0,0,0,0.45)]" viewBox="0 0 100 100" aria-hidden="true">
+        <!-- Dark outline behind bomb body -->
+        <circle cx="46" cy="54" r="31" fill="#10181f" />
+        <!-- Main bright red bomb body -->
+        <circle cx="46" cy="54" r="27" fill="#ff1e42" />
+        <!-- Soft top-left inner shading/rim -->
+        <path d="M25,44 A22,22 0 0,1 55,31" fill="none" stroke="#ff5c77" stroke-width="5" stroke-linecap="round" opacity="0.75" />
+        <!-- Lower shadow crescent -->
+        <path d="M26,69 A24,24 0 0,0 67,67" fill="none" stroke="#d40f32" stroke-width="6" stroke-linecap="round" opacity="0.7" />
+        <!-- Cap/neck of the bomb -->
+        <g transform="translate(61,35) rotate(35)">
+          <rect x="-10" y="-7" width="20" height="14" rx="5" fill="#10181f" />
+          <rect x="-8" y="-5" width="16" height="10" rx="4" fill="#ff1e42" />
+        </g>
+        <!-- Curved black fuse -->
+        <path d="M68,31 C80,30 82,48 68,54" fill="none" stroke="#18232c" stroke-width="7.5" stroke-linecap="round" />
+        <path d="M68,31 C80,30 82,48 68,54" fill="none" stroke="#0b1015" stroke-width="4" stroke-linecap="round" />
+        <!-- Orange-yellow outer spark burst -->
+        <g transform="translate(63,56)">
+          <polygon points="0,-16 3,-5 12,-11 6,-1 16,2 5,5 10,14 1,7 -4,16 -5,5 -15,8 -7,0 -14,-9 -4,-5" fill="#ff9f1c" />
+          <!-- Bright white inner star -->
+          <polygon points="0,-12 2.2,-3.5 9,-8 4.5,-0.5 12,1.5 3.8,3.8 7.5,10.5 0.5,5 -3,12 -3.8,3.8 -11,6 -5,0 -10.5,-6.8 -3,-3.8" fill="#ffffff" />
+        </g>
+      </svg>
+    `;
+
+    // =========================================================================
+    // Transient Particle & Ripple Effects (60fps GPU-friendly cleanup)
+    // =========================================================================
+    function spawnTileEffects(btn, type, multLabel = null) {
+      if (!btn) return;
+      const isGem = type === 'gem';
+
+      // Expanding ripple ring
+      const ripple = document.createElement('span');
+      ripple.className = 'tile-ripple ' + (isGem ? 'text-emeraldGem' : 'text-crimsonMine');
+      btn.appendChild(ripple);
+      setTimeout(() => ripple.remove(), 500);
+
+      // Shimmer sweep on gem
+      if (isGem) {
+        const shimmer = document.createElement('span');
+        shimmer.className = 'tile-shimmer';
+        btn.appendChild(shimmer);
+        setTimeout(() => shimmer.remove(), 560);
+      }
+
+      // Floating multiplier badge on gem
+      if (isGem && multLabel) {
+        const badge = document.createElement('span');
+        badge.className = 'float-mult-badge';
+        badge.textContent = multLabel;
+        btn.appendChild(badge);
+        setTimeout(() => badge.remove(), 760);
+      }
+
+      // Burst of sparkles (gem) or embers/smoke (mine)
+      const count = isGem ? 10 : 12;
+      const colors = isGem
+        ? ['#00e701', '#a7ffaa', '#34d399', '#fef08a']
+        : ['#ff3b5c', '#ff7b54', '#fbbf24', '#64748b'];
+
+      for (let i = 0; i < count; i++) {
+        const p = document.createElement('span');
+        p.className = 'tile-particle';
+        const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.45;
+        const dist = (isGem ? 26 : 32) + Math.random() * 24;
+        p.style.setProperty('--tx', `${(Math.cos(angle) * dist).toFixed(1)}px`);
+        p.style.setProperty('--ty', `${(Math.sin(angle) * dist).toFixed(1)}px`);
+        p.style.backgroundColor = colors[i % colors.length];
+        if (!isGem && i % 3 === 0) {
+          p.style.width = '8px';
+          p.style.height = '8px';
+        }
+        btn.appendChild(p);
+        setTimeout(() => p.remove(), 540);
+      }
+    }
+
+    // =========================================================================
+    // Rendering & UI Sync
+    // =========================================================================
+    function updateSliderTrack() {
+      const min = Number(els.minesSlider.min);
+      const max = Number(els.minesSlider.max);
+      const pct = ((state.minesCount - min) / (max - min)) * 100;
+      els.minesSlider.style.background = `linear-gradient(to right, #1475e1 0%, #1475e1 ${pct}%, #0f1923 ${pct}%, #0f1923 100%)`;
+    }
+
+    function updateSparkline() {
+      const pts = state.profitHistory;
+      if (pts.length <= 1) {
+        els.sparklineEmpty.classList.remove('hidden');
+        els.sparklineLine.setAttribute('points', '0,30 300,30');
+        els.sparklineZeroLine.setAttribute('y1', '30');
+        els.sparklineZeroLine.setAttribute('y2', '30');
+        els.sparkStopGreen.setAttribute('offset', '50%');
+        els.sparkStopRed.setAttribute('offset', '50%');
+        return;
+      }
+      els.sparklineEmpty.classList.add('hidden');
+      const minVal = Math.min(0, ...pts);
+      const maxVal = Math.max(0, ...pts);
+      const span = Math.max(1, maxVal - minVal);
+
+      const zeroY = 52 - ((0 - minVal) / span) * 44;
+      const zeroPct = Math.max(0, Math.min(100, (zeroY / 60) * 100)).toFixed(2) + '%';
+
+      els.sparklineZeroLine.setAttribute('y1', zeroY.toFixed(1));
+      els.sparklineZeroLine.setAttribute('y2', zeroY.toFixed(1));
+      els.sparkStopGreen.setAttribute('offset', zeroPct);
+      els.sparkStopRed.setAttribute('offset', zeroPct);
+
+      const coords = pts.map((v, i) => {
+        const x = (i / (pts.length - 1)) * 300;
+        const y = 52 - ((v - minVal) / span) * 44;
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+      });
+
+      els.sparklineLine.setAttribute('points', coords.join(' '));
+      els.sparklineLine.setAttribute('stroke', 'url(#sparklineGrad)');
+    }
+
+    function renderGrid() {
+      const buttons = els.gridBoard.children;
+      const safeTotal = TOTAL_TILES - state.minesCount;
+      let cascadeIdx = 0;
+
+      for (let i = 0; i < TOTAL_TILES; i++) {
+        const btn = buttons[i];
+        if (!btn) continue;
+
+        const isRevealed = state.revealed.has(i);
+        const isMine = state.minePositions.has(i);
+        const isHitMine = state.hitMineIndex === i;
+        const isFresh = state.lastRevealedIndex === i;
+        const isAutoSelected = state.mode === 'auto' && state.autoSelected.has(i);
+
+        btn.style.removeProperty('--cascade-delay');
+        btn.style.removeProperty('--target-opacity');
+        btn.className = 'tile-btn rounded-xl sm:rounded-2xl border ';
+
+        if (isRevealed) {
+          btn.disabled = true;
+          if (isMine) {
+            btn.className += isHitMine
+              ? 'bg-rose-950/90 border-crimsonMine ring-2 ring-crimsonMine/70' + (isFresh ? ' animate-flip-mine' : '')
+              : 'bg-rose-950/50 border-rose-500/40 opacity-55';
+            btn.innerHTML = isHitMine && isFresh
+              ? `<div class="tile-inner animate-mine-icon">${MINE_SVG}</div>`
+              : `<div class="tile-inner">${MINE_SVG}</div>`;
+          } else {
+            btn.className += 'bg-emerald-950/85 border-emeraldGem/60 gem-glow' + (isFresh ? ' animate-flip-gem' : '');
+            btn.innerHTML = isFresh
+              ? `<div class="tile-inner animate-gem-icon">${GEM_SVG}</div>`
+              : `<div class="tile-inner">${GEM_SVG}</div>`;
+          }
+        } else if (state.roundOver && state.minePositions.size > 0) {
+          // Dimmed post-round staggered cascade reveal of remaining tiles
+          btn.disabled = !(state.mode === 'auto' && !state.autoRunning);
+          const targetOp = isMine ? '0.52' : '0.42';
+          btn.style.setProperty('--target-opacity', targetOp);
+          btn.style.setProperty('--cascade-delay', `${Math.min(cascadeIdx * 24, 420)}ms`);
+          cascadeIdx += 1;
+
+          const cascadeClass = state.needsCascade ? ' animate-cascade' : '';
+          const autoRing = isAutoSelected ? ' ring-2 ring-sky-400' : '';
+          if (isMine) {
+            btn.className += `bg-rose-950/40 border-rose-500/30${autoRing}${cascadeClass || ' opacity-50'}`;
+            btn.innerHTML = `<div class="tile-inner">${MINE_SVG}</div>`;
+          } else {
+            btn.className += `bg-emerald-950/35 border-emeraldGem/25${autoRing}${cascadeClass || ' opacity-45'}`;
+            btn.innerHTML = `<div class="tile-inner">${GEM_SVG}</div>`;
+          }
+        } else {
+          // Unopened interactive tile (clean surface, no center dot)
+          const canSelectAuto = state.mode === 'auto' && !state.autoRunning;
+          btn.disabled = !(state.active || canSelectAuto);
+          if (isAutoSelected) {
+            btn.className += 'bg-purple-600/80 border-purple-400 ring-2 ring-purple-400/70 shadow-[0_4px_0_#4c1d95] cursor-pointer';
+            btn.innerHTML = `<div class="tile-inner"></div>`;
+          } else {
+            btn.className += (state.active || canSelectAuto)
+              ? 'bg-tileIdle hover:bg-tileHover border-[#3d5869] cursor-pointer'
+              : 'bg-tileIdle/65 border-cardBorder cursor-default';
+            btn.innerHTML = '<div class="tile-inner"></div>';
+          }
+        }
+      }
+
+      // Reset one-shot animation triggers after applying
+      state.lastRevealedIndex = null;
+      state.needsCascade = false;
+
+      const foundGems = state.active
+        ? state.revealed.size
+        : [...state.revealed].filter((idx) => !state.minePositions.has(idx)).length;
+      els.gemsFoundBadge.textContent = `${foundGems} / ${safeTotal} Gems`;
+    }
+
+    function renderUI() {
+      const safeTotal = TOTAL_TILES - state.minesCount;
+      const revealedGems = state.revealed.size;
+      const currentMult = state.active ? computeMultiplier(revealedGems, state.minesCount) : 1.0;
+      const nextMult = state.active && revealedGems < safeTotal
+        ? computeMultiplier(revealedGems + 1, state.minesCount)
+        : computeMultiplier(1, state.minesCount);
+      const maxMult = computeMultiplier(safeTotal, state.minesCount);
+
+      els.balanceDisplay && (els.balanceDisplay.textContent = formatMoney(state.balance));
+      els.minesCountDisplay.textContent = String(state.minesCount);
+      els.gemsCountDisplay.textContent = String(safeTotal);
+      els.minesSlider.max = String(TOTAL_TILES - 1);
+      els.minesSlider.value = String(state.minesCount);
+      els.minesSlider.disabled = state.active || state.autoRunning;
+      els.gridSizeLabel.textContent = `${state.gridSize}×${state.gridSize}`;
+      els.gridSizeBtns.forEach((b) => {
+        const sz = Number(b.dataset.gridSize);
+        const isSelected = sz === state.gridSize;
+        b.disabled = state.active || state.autoRunning;
+        b.className = isSelected
+          ? 'grid-size-btn py-2 rounded-xl text-xs font-bold border border-accentBlue bg-accentBlue text-white transition cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed'
+          : 'grid-size-btn py-2 rounded-xl text-xs font-bold border border-cardBorder bg-slateBg text-slate-300 hover:bg-tileIdle transition cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed';
+      });
+      updateSliderTrack();
+
+      // Mode toggle & Auto panel
+      const isAuto = state.mode === 'auto';
+      els.modeManualBtn.disabled = state.active || state.autoRunning;
+      els.modeAutoBtn.disabled = state.active || state.autoRunning;
+      els.modeManualBtn.className = !isAuto
+        ? 'py-2 rounded-lg text-xs font-bold bg-tileIdle text-white transition cursor-pointer disabled:opacity-45'
+        : 'py-2 rounded-lg text-xs font-bold text-slate-400 hover:text-slate-200 transition cursor-pointer disabled:opacity-45';
+      els.modeAutoBtn.className = isAuto
+        ? 'py-2 rounded-lg text-xs font-bold bg-accentBlue text-white transition cursor-pointer disabled:opacity-45'
+        : 'py-2 rounded-lg text-xs font-bold text-slate-400 hover:text-slate-200 transition cursor-pointer disabled:opacity-45';
+      els.autoControlsPanel.classList.toggle('hidden', !isAuto);
+      els.autoSelectedCount.textContent = String(state.autoSelected.size);
+      els.autoBetCountInput.disabled = state.autoRunning;
+      els.autoClearBtn.disabled = state.autoRunning || state.autoSelected.size === 0;
+      els.randomPickBtn.classList.toggle('hidden', isAuto);
+
+      els.currentMultDisplay.textContent = formatMult(currentMult);
+      els.nextMultDisplay.textContent = formatMult(nextMult);
+      els.maxMultDisplay.textContent = formatMult(maxMult);
+      if (els.onWinMultLabel) {
+        const displayMult = state.mode === 'auto' && state.autoSelected.size > 0
+          ? computeMultiplier(state.autoSelected.size, state.minesCount)
+          : (state.active && revealedGems > 0 ? currentMult : nextMult);
+        els.onWinMultLabel.textContent = formatMult(displayMult);
+      }
+
+      // Bet input & warning
+      const parsedBet = Number(els.betInput.value);
+      const showWarn = Number.isFinite(parsedBet) && parsedBet > state.balance + 1e-9 && !state.active && !state.autoRunning;
+      els.betWarning.classList.toggle('hidden', !showWarn);
+      els.betInput.disabled = state.active || state.autoRunning;
+      els.halfBetBtn.disabled = state.active || state.autoRunning;
+      els.doubleBetBtn.disabled = state.active || state.autoRunning;
+
+      // Primary Action Button
+      if (isAuto) {
+        if (state.autoRunning) {
+          els.primaryActionBtn.textContent = 'Stop Auto Bet';
+          els.primaryActionBtn.className = 'w-full py-3.5 px-4 rounded-xl font-bold text-base text-white bg-rose-600 hover:bg-rose-500 active:scale-[0.99] transition shadow-lg shadow-rose-600/25 cursor-pointer';
+          els.primaryActionBtn.disabled = false;
+        } else {
+          els.primaryActionBtn.textContent = 'Start Auto Bet';
+          els.primaryActionBtn.className = 'w-full py-3.5 px-4 rounded-xl font-bold text-base text-white bg-accentBlue hover:bg-accentBlueHover active:scale-[0.99] transition shadow-lg shadow-accentBlue/25 cursor-pointer';
+          els.primaryActionBtn.disabled = false;
+        }
+        els.randomPickBtn.disabled = true;
+      } else if (state.active) {
+        const payout = state.bet * currentMult;
+        els.primaryActionBtn.textContent = revealedGems > 0
+          ? `Cashout ${formatMoney(payout)}`
+          : `Active Round (${formatMoney(state.bet)})`;
+        els.primaryActionBtn.className = revealedGems > 0
+          ? 'w-full py-3.5 px-4 rounded-xl font-bold text-base text-slate-950 bg-emeraldGem hover:bg-[#2cff2e] active:scale-[0.99] transition shadow-lg shadow-emeraldGem/25 cursor-pointer'
+          : 'w-full py-3.5 px-4 rounded-xl font-bold text-base text-white bg-accentBlue/80 cursor-default';
+        els.primaryActionBtn.disabled = revealedGems === 0;
+        els.randomPickBtn.disabled = false;
+      } else {
+        els.primaryActionBtn.textContent = 'Bet';
+        els.primaryActionBtn.className = 'w-full py-3.5 px-4 rounded-xl font-bold text-base text-white bg-accentBlue hover:bg-accentBlueHover active:scale-[0.99] transition shadow-lg shadow-accentBlue/25 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed';
+        const invalidBet = !Number.isFinite(parsedBet) || parsedBet <= 0 || parsedBet > state.balance + 1e-9;
+        els.primaryActionBtn.disabled = invalidBet;
+        els.randomPickBtn.disabled = true;
+      }
+
+      // Profit readout
+      const liveProfit = state.active
+        ? (revealedGems > 0 ? state.bet * currentMult - state.bet : 0)
+        : state.lastProfit;
+      els.profitMultTag.textContent = state.active ? formatMult(currentMult) : 'Last Round';
+      els.totalProfitDisplay.textContent = (liveProfit >= 0 ? '+' : '-') + formatMoney(Math.abs(liveProfit));
+      els.totalProfitDisplay.className = 'text-xl font-extrabold tabular-nums ' + (
+        liveProfit > 0 ? 'text-emeraldGem' : liveProfit < 0 ? 'text-rose-400' : 'text-slate-200'
+      );
+
+      els.winsCount.textContent = String(state.wins);
+      els.lossesCount.textContent = String(state.losses);
+      updateSparkline();
+      renderGrid();
+    }
+
+    // =========================================================================
+    // Round Lifecycle
+    // =========================================================================
+    function startRound() {
+      const rawBet = Number(els.betInput.value);
+      if (!Number.isFinite(rawBet) || rawBet <= 0) return;
+      if (rawBet > state.balance + 1e-9) {
+        els.betWarning.classList.remove('hidden');
+        return;
+      }
+
+      state.bet = Math.round(rawBet * 100) / 100;
+      els.betInput.value = state.bet.toFixed(2);
+      state.balance = Math.max(0, Math.round((state.balance - state.bet) * 100) / 100);
+
+      // Generate unique mine indices using Fisher-Yates
+      const indices = Array.from({ length: TOTAL_TILES }, (_, i) => i);
+      for (let i = indices.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [indices[i], indices[j]] = [indices[j], indices[i]];
+      }
+      state.minePositions = new Set(indices.slice(0, state.minesCount));
+      state.revealed = new Set();
+      state.hitMineIndex = null;
+      state.active = true;
+      state.roundOver = false;
+      state.lastProfit = 0;
+      state.lastRevealedIndex = null;
+      state.needsCascade = false;
+
+      // Keep previous board tiles visually intact until a new tile is revealed
+      // (only clear internal round state so the盤面 isn't wiped blank on Bet)
+      Array.from(els.gridBoard.children).forEach((btn) => {
+        btn.disabled = false;
+        btn.classList.remove('opacity-45', 'opacity-50', 'opacity-55', 'cursor-default');
+        btn.classList.add('cursor-pointer');
+      });
+
+      els.statusText.textContent = 'Round started — pick a tile or use Random Pick.';
+      SoundEngine.playClick(640);
+      renderUI();
+    }
+
+    function revealTile(index) {
+      if (!state.active || state.revealed.has(index)) return;
+
+      state.revealed.add(index);
+      state.lastRevealedIndex = index;
+      const tileBtn = els.gridBoard.children[index];
+
+      if (state.minePositions.has(index)) {
+        // Mine detonated
+        state.hitMineIndex = index;
+        state.active = false;
+        state.roundOver = true;
+        state.needsCascade = true;
+        state.losses += 1;
+        state.lastProfit = -state.bet;
+
+        const prevCum = state.profitHistory[state.profitHistory.length - 1] ?? 0;
+        state.profitHistory.push(prevCum - state.bet);
+
+        els.statusText.textContent = `Boom! Hit a mine and lost ${formatMoney(state.bet)}.`;
+        SoundEngine.playMine();
+
+        // Screen shake
+        els.gameContainer.classList.remove('animate-shake');
+        void els.gameContainer.offsetWidth;
+        els.gameContainer.classList.add('animate-shake');
+
+        renderUI();
+        spawnTileEffects(tileBtn, 'mine');
+        return;
+      }
+
+      // Safe gem revealed
+      const gemsCount = state.revealed.size;
+      const mult = computeMultiplier(gemsCount, state.minesCount);
+      SoundEngine.playGem(gemsCount - 1);
+
+      const safeTotal = TOTAL_TILES - state.minesCount;
+      if (gemsCount >= safeTotal) {
+        // Auto-cashout on full board clear
+        cashoutRound(true);
+        spawnTileEffects(tileBtn, 'gem', formatMult(mult));
+        return;
+      }
+
+      els.statusText.textContent = `Gem found! Cashout available at ${formatMult(mult)}.`;
+      renderUI();
+      spawnTileEffects(tileBtn, 'gem', formatMult(mult));
+    }
+
+    function cashoutRound(clearedBoard = false) {
+      if (!state.active || state.revealed.size === 0) return;
+
+      const mult = computeMultiplier(state.revealed.size, state.minesCount);
+      const payout = Math.round(state.bet * mult * 100) / 100;
+      const netProfit = Math.round((payout - state.bet) * 100) / 100;
+
+      state.balance = Math.round((state.balance + payout) * 100) / 100;
+      state.active = false;
+      state.roundOver = true;
+      state.needsCascade = true;
+      state.wins += 1;
+      state.lastProfit = netProfit;
+
+      const prevCum = state.profitHistory[state.profitHistory.length - 1] ?? 0;
+      state.profitHistory.push(prevCum + netProfit);
+
+      els.statusText.textContent = clearedBoard
+        ? `Board cleared! Won ${formatMoney(payout)} (+${formatMoney(netProfit)}).`
+        : `Cashed out ${formatMoney(payout)} at ${formatMult(mult)} (+${formatMoney(netProfit)}).`;
+
+      SoundEngine.playCashout();
+      renderUI();
+    }
+
+    function randomPick() {
+      if (!state.active) return;
+      const remaining = [];
+      for (let i = 0; i < TOTAL_TILES; i++) {
+        if (!state.revealed.has(i)) remaining.push(i);
+      }
+      if (remaining.length === 0) return;
+      const chosen = remaining[Math.floor(Math.random() * remaining.length)];
+      SoundEngine.playClick(760);
+      revealTile(chosen);
+    }
+
+    // =========================================================================
+    // Auto Bet Mode
+    // =========================================================================
+    function toggleAutoTile(index) {
+      if (state.mode !== 'auto' || state.autoRunning) return;
+      const safeTotal = TOTAL_TILES - state.minesCount;
+      if (state.autoSelected.has(index)) {
+        state.autoSelected.delete(index);
+      } else {
+        if (state.autoSelected.size >= safeTotal) {
+          els.statusText.textContent = `Max ${safeTotal} tiles can be selected for ${state.minesCount} mines.`;
+          return;
+        }
+        state.autoSelected.add(index);
+      }
+      SoundEngine.playClick(state.autoSelected.has(index) ? 620 : 420);
+      renderUI();
+    }
+
+    function stopAutoBet(message = 'Auto bet stopped.') {
+      state.autoRunning = false;
+      if (state.autoTimer) {
+        clearTimeout(state.autoTimer);
+        state.autoTimer = null;
+      }
+      els.statusText.textContent = message;
+      renderUI();
+    }
+
+    function runAutoRound() {
+      if (!state.autoRunning) return;
+      const rawBet = Number(els.betInput.value);
+      if (!Number.isFinite(rawBet) || rawBet <= 0 || rawBet > state.balance + 1e-9) {
+        stopAutoBet('Auto bet stopped: insufficient balance.');
+        return;
+      }
+      if (state.autoSelected.size === 0) {
+        stopAutoBet('Auto bet stopped: no tiles selected.');
+        return;
+      }
+
+      // Start round
+      state.bet = Math.round(rawBet * 100) / 100;
+      els.betInput.value = state.bet.toFixed(2);
+      state.balance = Math.max(0, Math.round((state.balance - state.bet) * 100) / 100);
+
+      const indices = Array.from({ length: TOTAL_TILES }, (_, i) => i);
+      for (let i = indices.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [indices[i], indices[j]] = [indices[j], indices[i]];
+      }
+      state.minePositions = new Set(indices.slice(0, state.minesCount));
+      state.revealed = new Set();
+      state.hitMineIndex = null;
+      state.active = true;
+      state.roundOver = false;
+      state.lastProfit = 0;
+
+      const picks = [...state.autoSelected];
+      let hitMine = false;
+      for (const idx of picks) {
+        state.revealed.add(idx);
+        state.lastRevealedIndex = idx;
+        if (state.minePositions.has(idx)) {
+          hitMine = true;
+          state.hitMineIndex = idx;
+          break;
+        }
+      }
+
+      state.active = false;
+      state.roundOver = true;
+      state.needsCascade = true;
+
+      if (hitMine) {
+        state.losses += 1;
+        state.lastProfit = -state.bet;
+        const prevCum = state.profitHistory[state.profitHistory.length - 1] ?? 0;
+        state.profitHistory.push(prevCum - state.bet);
+        els.statusText.textContent = `Auto: Hit a mine! Lost ${formatMoney(state.bet)}.`;
+        SoundEngine.playMine();
+        els.gameContainer.classList.remove('animate-shake');
+        void els.gameContainer.offsetWidth;
+        els.gameContainer.classList.add('animate-shake');
+        renderUI();
+        spawnTileEffects(els.gridBoard.children[state.hitMineIndex], 'mine');
+      } else {
+        const mult = computeMultiplier(picks.length, state.minesCount);
+        const payout = Math.round(state.bet * mult * 100) / 100;
+        const netProfit = Math.round((payout - state.bet) * 100) / 100;
+        state.balance = Math.round((state.balance + payout) * 100) / 100;
+        state.wins += 1;
+        state.lastProfit = netProfit;
+        const prevCum = state.profitHistory[state.profitHistory.length - 1] ?? 0;
+        state.profitHistory.push(prevCum + netProfit);
+        els.statusText.textContent = `Auto: Won ${formatMoney(payout)} at ${formatMult(mult)}!`;
+        SoundEngine.playCashout();
+        renderUI();
+        const lastIdx = picks[picks.length - 1];
+        spawnTileEffects(els.gridBoard.children[lastIdx], 'gem', formatMult(mult));
+      }
+
+      if (state.autoRemaining > 0) {
+        state.autoRemaining -= 1;
+        if (state.autoRemaining === 0) {
+          state.autoRunning = false;
+          renderUI();
+          return;
+        }
+      }
+
+      renderUI();
+      state.autoTimer = setTimeout(runAutoRound, 520);
+    }
+
+    function startAutoBet() {
+      if (state.autoRunning) return;
+      if (state.autoSelected.size === 0) {
+        els.statusText.textContent = 'Auto mode: Tap at least 1 tile on the grid to select first.';
+        SoundEngine.playClick(320);
+        return;
+      }
+      const rawBet = Number(els.betInput.value);
+      if (!Number.isFinite(rawBet) || rawBet <= 0) {
+        els.statusText.textContent = 'Enter a valid bet amount greater than $0.00.';
+        SoundEngine.playClick(320);
+        return;
+      }
+      if (rawBet > state.balance + 1e-9) {
+        els.betWarning.classList.remove('hidden');
+        els.statusText.textContent = 'Bet cannot exceed your current balance.';
+        SoundEngine.playClick(320);
+        return;
+      }
+      const parsedCount = Number(els.autoBetCountInput.value);
+      const count = Number.isFinite(parsedCount) && parsedCount > 0 ? Math.floor(parsedCount) : 0;
+      els.autoBetCountInput.value = String(count);
+      state.autoRemaining = count; // 0 means infinite
+      state.autoRunning = true;
+      SoundEngine.playClick(680);
+      runAutoRound();
+    }
+
+    // =========================================================================
+    // Event Listeners & Initialization
+    // =========================================================================
+    function buildGridButtons() {
+      els.gridBoard.innerHTML = '';
+      els.gridBoard.style.gridTemplateColumns = `repeat(${state.gridSize}, minmax(0, 1fr))`;
+      els.gridBoard.style.gridTemplateRows = `repeat(${state.gridSize}, minmax(0, 1fr))`;
+      const frag = document.createDocumentFragment();
+      for (let i = 0; i < TOTAL_TILES; i++) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.dataset.index = String(i);
+        btn.setAttribute('aria-label', `Tile ${i + 1}`);
+        btn.addEventListener('click', () => {
+          if (state.mode === 'auto') {
+            toggleAutoTile(i);
+          } else {
+            revealTile(i);
+          }
+        });
+        frag.appendChild(btn);
+      }
+      els.gridBoard.appendChild(frag);
+    }
+
+    function setGridSize(newSize) {
+      if (state.active || state.autoRunning || newSize === state.gridSize) return;
+      state.gridSize = newSize;
+      TOTAL_TILES = newSize * newSize;
+      state.minesCount = Math.min(state.minesCount, TOTAL_TILES - 1);
+      state.autoSelected.clear();
+      state.roundOver = false;
+      state.minePositions = new Set();
+      state.revealed = new Set();
+      state.hitMineIndex = null;
+      state.lastRevealedIndex = null;
+      state.needsCascade = false;
+      buildGridButtons();
+      SoundEngine.playClick(500 + newSize * 40);
+      renderUI();
+    }
+
+    els.gridSizeBtns.forEach((btn) => {
+      btn.addEventListener('click', () => setGridSize(Number(btn.dataset.gridSize)));
+    });
+
+    els.modeManualBtn.addEventListener('click', () => {
+      if (state.active || state.autoRunning || state.mode === 'manual') return;
+      state.mode = 'manual';
+      els.statusText.textContent = 'Set your bet & mines count, then press Bet to start.';
+      SoundEngine.playClick(520);
+      renderUI();
+    });
+
+    els.modeAutoBtn.addEventListener('click', () => {
+      if (state.active || state.autoRunning || state.mode === 'auto') return;
+      state.mode = 'auto';
+      state.roundOver = false;
+      state.minePositions = new Set();
+      state.revealed = new Set();
+      state.hitMineIndex = null;
+      els.statusText.textContent = 'Auto mode: tap tiles on the grid to select, then press Start Auto Bet.';
+      SoundEngine.playClick(600);
+      renderUI();
+    });
+
+    els.autoClearBtn.addEventListener('click', () => {
+      if (state.autoRunning) return;
+      state.autoSelected.clear();
+      SoundEngine.playClick(420);
+      renderUI();
+    });
+
+    els.primaryActionBtn.addEventListener('click', () => {
+      if (state.mode === 'auto') {
+        if (state.autoRunning) {
+          stopAutoBet();
+        } else {
+          startAutoBet();
+        }
+      } else if (state.active) {
+        cashoutRound(false);
+      } else {
+        startRound();
+      }
+    });
+
+    els.randomPickBtn.addEventListener('click', randomPick);
+
+    els.halfBetBtn.addEventListener('click', () => {
+      if (state.active || state.autoRunning) return;
+      const cur = Math.max(0.01, Number(els.betInput.value) || 0);
+      els.betInput.value = Math.max(0.01, cur / 2).toFixed(2);
+      SoundEngine.playClick(460);
+      renderUI();
+    });
+
+    els.doubleBetBtn.addEventListener('click', () => {
+      if (state.active || state.autoRunning) return;
+      const cur = Math.max(0.01, Number(els.betInput.value) || 0);
+      els.betInput.value = Math.min(state.balance || cur * 2, cur * 2).toFixed(2);
+      SoundEngine.playClick(580);
+      renderUI();
+    });
+
+    els.betInput.addEventListener('input', () => {
+      renderUI();
+    });
+
+    els.minesSlider.addEventListener('input', (e) => {
+      if (state.active || state.autoRunning) return;
+      state.minesCount = Number(e.target.value);
+      const safeTotal = TOTAL_TILES - state.minesCount;
+      while (state.autoSelected.size > safeTotal) {
+        const last = [...state.autoSelected].pop();
+        state.autoSelected.delete(last);
+      }
+      state.roundOver = false;
+      state.minePositions = new Set();
+      state.revealed = new Set();
+      state.hitMineIndex = null;
+      state.lastRevealedIndex = null;
+      state.needsCascade = false;
+      SoundEngine.playClick(420 + state.minesCount * 18);
+      renderUI();
+    });
+
+    if (els.resetBalanceBtn) {
+      els.resetBalanceBtn.addEventListener('click', () => {
+        state.balance = INITIAL_BALANCE;
+        state.active = false;
+        state.roundOver = false;
+        state.minePositions = new Set();
+        state.revealed = new Set();
+        state.hitMineIndex = null;
+        state.lastRevealedIndex = null;
+        state.needsCascade = false;
+        state.wins = 0;
+        state.losses = 0;
+        state.lastProfit = 0;
+        state.profitHistory = [0];
+        els.statusText.textContent = 'Demo balance reset to $1,000.00.';
+        SoundEngine.playClick(500);
+        renderUI();
+      });
+    }
+
+    if (els.soundToggleBtn) {
+      els.soundToggleBtn.addEventListener('click', () => {
+        const next = !SoundEngine.isEnabled();
+        SoundEngine.setEnabled(next);
+        els.soundToggleBtn.setAttribute('aria-pressed', String(next));
+        if (els.soundOnIcon) els.soundOnIcon.classList.toggle('hidden', !next);
+        if (els.soundOffIcon) els.soundOffIcon.classList.toggle('hidden', next);
+        if (next) SoundEngine.playClick(700);
+      });
+    }
+
+    buildGridButtons();
+    renderUI();
+  </script>
+</body>
+</html>

@@ -608,9 +608,19 @@ class TursoConnection:
 
 
 def connect(*args, **kwargs):
-    """Return a Turso connection; connect_timeout bounds local SQLite lock waits."""
+    """Return the configured database connection.
+
+    Set DATABASE_BACKEND=d1 to route all shared bot/web DB access to Cloudflare D1.
+    Turso remains the default until the D1 environment variables are configured.
+    """
+    backend = os.environ.get("DATABASE_BACKEND", "turso").strip().lower()
     connect_timeout = kwargs.pop("connect_timeout", None)
     read_only = kwargs.pop("read_only", False)
+    if backend == "d1":
+        from d1_database import D1Connection
+        return D1Connection(connect_timeout=connect_timeout, read_only=read_only)
+    if backend != "turso":
+        raise RuntimeError("DATABASE_BACKEND must be either 'turso' or 'd1'.")
     return TursoConnection(connect_timeout=connect_timeout, read_only=read_only)
 
 

@@ -4600,6 +4600,9 @@ async def add_owo_command(
         await interaction.response.send_message("Neonデータベースに接続できないよ。", ephemeral=True)
         return
 
+    # DB処理に入る前に応答を確保し、Discordの3秒制限によるUnknown interactionを防ぐ
+    await interaction.response.defer(ephemeral=True, thinking=True)
+
     try:
         with connect(DATABASE_URL, connect_timeout=8) as connection:
             with connection.cursor() as cursor:
@@ -4623,7 +4626,7 @@ async def add_owo_command(
     except Exception:
         print("[ADD OWO COMMAND ERROR]")
         traceback.print_exc()
-        await interaction.response.send_message("OWOスコアの追加に失敗したよ。", ephemeral=True)
+        await interaction.followup.send("OWOスコアの追加に失敗したよ。", ephemeral=True)
         return
 
     embed = discord.Embed(
@@ -4636,7 +4639,7 @@ async def add_owo_command(
         ),
         color=discord.Color.from_rgb(160, 92, 220),
     )
-    await interaction.response.send_message(embed=embed, ephemeral=True)
+    await interaction.followup.send(embed=embed, ephemeral=True)
 
 
 # ==================================================

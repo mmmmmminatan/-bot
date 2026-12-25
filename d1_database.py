@@ -92,24 +92,24 @@ class D1Connection:
     @staticmethod
     def translate_sql(statement):
         sql = str(statement).strip().rstrip(";")
-        sql = re.sub(r"::\\s*(?:jsonb|json|text|integer|bigint|boolean)", "", sql, flags=re.I)
-        sql = re.sub(r"\\bBIGSERIAL\\s+PRIMARY\\s+KEY\\b", "INTEGER PRIMARY KEY AUTOINCREMENT", sql, flags=re.I)
-        sql = re.sub(r"\\bSERIAL\\s+PRIMARY\\s+KEY\\b", "INTEGER PRIMARY KEY AUTOINCREMENT", sql, flags=re.I)
-        sql = re.sub(r"\\bTIMESTAMPTZ\\b", "TEXT", sql, flags=re.I)
-        sql = re.sub(r"\\bJSONB\\b", "TEXT", sql, flags=re.I)
-        sql = re.sub(r"\\bBYTEA\\b", "BLOB", sql, flags=re.I)
-        sql = re.sub(r"\\bBOOLEAN\\b", "INTEGER", sql, flags=re.I)
-        sql = re.sub(r"\\bTRUE\\b", "1", sql, flags=re.I)
-        sql = re.sub(r"\\bFALSE\\b", "0", sql, flags=re.I)
-        sql = re.sub(r"\\s+ILIKE\\s+", " LIKE ", sql, flags=re.I)
-        sql = re.sub(r"\\s+FOR\\s+(?:NO\\s+KEY\\s+)?UPDATE\\b", "", sql, flags=re.I)
-        sql = re.sub(r"\\s+SKIP\\s+LOCKED\\b", "", sql, flags=re.I)
-        sql = re.sub(r"\\s+FOR\\s+SHARE\\b", "", sql, flags=re.I)
-        sql = re.sub(r"NOW\\(\\)", "CURRENT_TIMESTAMP", sql, flags=re.I)
+        sql = re.sub(r"::\s*(?:jsonb|json|text|integer|bigint|boolean)", "", sql, flags=re.I)
+        sql = re.sub(r"\bBIGSERIAL\s+PRIMARY\s+KEY\b", "INTEGER PRIMARY KEY AUTOINCREMENT", sql, flags=re.I)
+        sql = re.sub(r"\bSERIAL\s+PRIMARY\s+KEY\b", "INTEGER PRIMARY KEY AUTOINCREMENT", sql, flags=re.I)
+        sql = re.sub(r"\bTIMESTAMPTZ\b", "TEXT", sql, flags=re.I)
+        sql = re.sub(r"\bJSONB\b", "TEXT", sql, flags=re.I)
+        sql = re.sub(r"\bBYTEA\b", "BLOB", sql, flags=re.I)
+        sql = re.sub(r"\bBOOLEAN\b", "INTEGER", sql, flags=re.I)
+        sql = re.sub(r"\bTRUE\b", "1", sql, flags=re.I)
+        sql = re.sub(r"\bFALSE\b", "0", sql, flags=re.I)
+        sql = re.sub(r"\s+ILIKE\s+", " LIKE ", sql, flags=re.I)
+        sql = re.sub(r"\s+FOR\s+(?:NO\s+KEY\s+)?UPDATE\b", "", sql, flags=re.I)
+        sql = re.sub(r"\s+SKIP\s+LOCKED\b", "", sql, flags=re.I)
+        sql = re.sub(r"\s+FOR\s+SHARE\b", "", sql, flags=re.I)
+        sql = re.sub(r"NOW\(\)", "CURRENT_TIMESTAMP", sql, flags=re.I)
         sql = sql.replace("%s", "?")
-        if re.match(r"^(NOTIFY|LISTEN|UNLISTEN)\\b", sql, re.I):
+        if re.match(r"^(NOTIFY|LISTEN|UNLISTEN)\b", sql, re.I):
             return "SELECT 1"
-        if re.match(r"^(DO\\s+\\$|CREATE\\s+OR\\s+REPLACE\\s+FUNCTION\\b)", sql, re.I):
+        if re.match(r"^(DO\s+\$|CREATE\s+OR\s+REPLACE\s+FUNCTION\b)", sql, re.I):
             return "SELECT 1"
         return sql
 

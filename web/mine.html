@@ -1248,6 +1248,7 @@
         const data = await apiRequest('/api/mine/reveal', { round_id: serverRoundId, index });
         const game = data.game;
         state.balance = Number(data.balance ?? state.balance);
+        if (Number.isFinite(state.balance) && typeof window.MBOT_SET_BALANCE === 'function') window.MBOT_SET_BALANCE(state.balance);
         state.revealed = new Set((game.revealed || []).map(Number));
         state.minePositions = new Set((game.bombs || []).map(Number));
         state.active = game.status === 'active';
@@ -1293,6 +1294,7 @@
       try {
         const data = await apiRequest('/api/mine/cashout', { round_id: serverRoundId });
         state.balance = Number(data.balance ?? state.balance);
+        if (Number.isFinite(state.balance) && typeof window.MBOT_SET_BALANCE === 'function') window.MBOT_SET_BALANCE(state.balance);
         state.active = false;
         state.roundOver = true;
         state.minePositions = new Set((data.game.bombs || []).map(Number));

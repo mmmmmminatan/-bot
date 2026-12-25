@@ -1288,7 +1288,15 @@
           if (!indexes.length) continue;
           try {
             els.statusText.textContent = 'マスを開いています…';
-            const data = await apiRequest('/api/mine/reveal_batch', { round_id: serverRoundId, indices: indexes });
+            // The server exposes the single-tile reveal endpoint; process queued
+            // taps against that endpoint in order until the round ends.
+            const data = { events: [], balance: state.balance };
+            for (const index of indexes) {
+              const result = await apiRequest('/api/mine/reveal', { round_id: serverRoundId, index });
+              data.balance = result.balance ?? data.balance;
+              data.events.push({ index, game: result.game, bomb: Boolean(result.bomb), balance: result.balance });
+              if (result.bomb || result.game?.status !== 'active') break;
+            }
             const visualEvents = [];
             let hitBomb = false;
             for (const event of (data.events || [])) {

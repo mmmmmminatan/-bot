@@ -23,7 +23,7 @@ import sqlite3
 from database import connect
 import secrets
 from urllib.parse import urlencode, urlparse
-from urllib.request import Request, urlopen
+from urllib.request import Request, urlopen, build_opener, ProxyHandler
 from urllib.error import HTTPError, URLError
 
 
@@ -8138,7 +8138,9 @@ def _discord_link_bot_proxy(path, method="GET", payload=None):
         headers["Content-Type"] = "application/json"
     req = Request(base + path, data=data, headers=headers, method=method)
     try:
-        with urlopen(req, timeout=18) as response:
+        # Railway private-network traffic must bypass process-level HTTP proxies.
+        internal_opener = build_opener(ProxyHandler({}))
+        with internal_opener.open(req, timeout=18) as response:
             return json.loads(response.read().decode("utf-8")), response.status
     except HTTPError as exc:
         try:

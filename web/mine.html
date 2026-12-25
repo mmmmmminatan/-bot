@@ -716,6 +716,9 @@
     const INITIAL_BALANCE = 0;
     const GAME_CURRENCY = 'OWO';
     let serverRoundId = null;
+    // The shared header may show a cached wallet while the Mines state request is pending or unavailable.
+    // Only enforce the client-side balance limit after Mines has received an authoritative balance.
+    let balanceLoaded = false;
     const HOUSE_EDGE = 0.97; // Server-side OWO score game
 
     const state = {
@@ -1091,7 +1094,7 @@
 
       // Bet input & warning
       const parsedBet = Math.floor(Number(els.betInput.value));
-      const showWarn = Number.isFinite(parsedBet) && parsedBet > state.balance + 1e-9 && !state.active && !state.autoRunning;
+      const showWarn = balanceLoaded && Number.isFinite(parsedBet) && parsedBet > state.balance + 1e-9 && !state.active && !state.autoRunning;
       els.betWarning.classList.toggle('hidden', !showWarn);
       els.betInput.disabled = state.active || state.autoRunning;
       els.halfBetBtn.disabled = state.active || state.autoRunning;
@@ -1122,7 +1125,7 @@
       } else {
         els.primaryActionBtn.textContent = 'Bet';
         els.primaryActionBtn.className = 'w-full py-3.5 px-4 rounded-xl font-bold text-base text-white bg-accentBlue hover:bg-accentBlueHover active:scale-[0.99] transition shadow-lg shadow-accentBlue/25 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed';
-        const invalidBet = !Number.isFinite(parsedBet) || parsedBet <= 0 || parsedBet > state.balance + 1e-9;
+        const invalidBet = !Number.isFinite(parsedBet) || parsedBet <= 0 || (balanceLoaded && parsedBet > state.balance + 1e-9);
         els.primaryActionBtn.disabled = invalidBet;
         els.randomPickBtn.disabled = true;
       }
@@ -1160,6 +1163,7 @@
 
     function applyServerGame(data) {
       state.balance = Number(data.balance ?? state.balance);
+      balanceLoaded = Number.isFinite(state.balance);
       // Keep the shared wallet header aligned with the exact server balance
       // returned by Mines; never leave an older LocalStorage value displayed.
       if (Number.isFinite(state.balance) && typeof window.MBOT_SET_BALANCE === 'function') {
@@ -1201,8 +1205,10 @@
           ? '進行中のラウンドを復元しました。安全なマスを選んでね。'
           : 'OWOスコア接続済み。BETと爆弾数を設定して開始。';
       } catch (error) {
+        balanceLoaded = false;
         els.statusText.textContent = error.message;
-        els.primaryActionBtn.disabled = true;
+        // Let the server validate the score if the state read failed; do not block
+        // a valid bet based on the zero-valued startup placeholder.
       }
       renderUI();
     }
@@ -1210,11 +1216,11 @@
     async function startRound() {
       const rawBet = Math.floor(Number(els.betInput.value));
       if (!Number.isFinite(rawBet) || rawBet < 1) return;
-      if (rawBet > state.balance) {
+      if (balanceLoaded && rawBet > state.balance) {
         els.betWarning.classList.remove('hidden');
         els.statusText.textContent = '最新のOWO残高を確認しています…';
         await initializeGame();
-        if (rawBet > state.balance) {
+        if (balanceLoaded && rawBet > state.balance) {
           els.betWarning.classList.remove('hidden');
           renderUI();
           return;
@@ -1355,7 +1361,7 @@
       if (!state.autoRunning) return;
       const rawBet = Math.floor(Number(els.betInput.value));
       const picks = [...state.autoSelected];
-      if (picks.length === 0 || rawBet < 1 || rawBet > state.balance) {
+      if (picks.length === 0 || rawBet < 1 || (balanceLoaded && rawBet > state.balance)) {
         stopAutoBet('Auto stopped: BET or selected tiles are invalid.');
         return;
       }
@@ -1426,7 +1432,7 @@
         SoundEngine.playClick(320);
         return;
       }
-      if (rawBet > state.balance + 1e-9) {
+      if (balanceLoaded && rawBet > state.balance + 1e-9) {
         els.betWarning.classList.remove('hidden');
         els.statusText.textContent = 'BETが現在のOWO残高を超えています。';
         SoundEngine.playClick(320);

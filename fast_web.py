@@ -25,8 +25,8 @@ def _is_web_file(path: str) -> bool:
     return candidate.is_file()
 
 
-@app.route("/", defaults={"asset_path": ""}, methods=["GET", "HEAD"])
-@app.route("/<path:asset_path>", methods=["GET", "HEAD"])
+@app.route("/", defaults={"asset_path": ""}, methods=["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"])
+@app.route("/<path:asset_path>", methods=["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"])
 def fast_lobby_dispatch(asset_path):
     # The lobby is public HTML and must never wait for a database connection.
     if not asset_path:

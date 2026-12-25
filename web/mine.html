@@ -310,13 +310,18 @@
       background: #385466;
       border-color: #60a5fa;
       box-shadow: 0 0 0 2px rgba(96, 165, 250, 0.22), 0 0 18px rgba(59, 130, 246, 0.28);
-      animation: tilePendingPulse 0.7s ease-in-out infinite alternate;
+      animation: tileTapOpen 180ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
       cursor: wait;
     }
 
-    @keyframes tilePendingPulse {
-      from { filter: brightness(1); }
-      to { filter: brightness(1.35); }
+    @keyframes tileTapOpen {
+      0% { transform: perspective(420px) rotateX(0deg) scale(1); filter: brightness(1); }
+      45% { transform: perspective(420px) rotateX(18deg) scale(0.94); filter: brightness(1.45); }
+      100% { transform: perspective(420px) rotateX(0deg) scale(1); filter: brightness(1.12); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .tile-btn.tile-pending { animation-duration: 1ms; }
     }
 
     .tile-inner {

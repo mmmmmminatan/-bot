@@ -1264,7 +1264,7 @@
       try {
         while (revealQueue.length && state.active) {
           // A short collection window lets near-simultaneous taps share one request.
-          await new Promise(resolve => setTimeout(resolve, 35));
+          await new Promise(resolve => setTimeout(resolve, 0));
           const indexes = revealQueue.splice(0).filter(index => !state.revealed.has(index));
           if (!indexes.length) continue;
           try {

@@ -10966,27 +10966,50 @@ def mine_page():
     return send_from_directory(str(WEB_DIR), "mine.html")
 
 
-def mine_ensure_table(cursor):
-    cursor.execute("""
-        CREATE TABLE IF NOT EXISTS web_mine_rounds (
-            round_id BIGSERIAL PRIMARY KEY,
-            user_id TEXT NOT NULL,
-            currency TEXT NOT NULL,
-            board_size INTEGER NOT NULL,
-            bomb_count INTEGER NOT NULL,
-            bet BIGINT NOT NULL,
-            bomb_positions JSONB NOT NULL,
-            revealed_positions JSONB NOT NULL DEFAULT '[]'::jsonb,
-            status TEXT NOT NULL DEFAULT 'active',
-            payout BIGINT NOT NULL DEFAULT 0,
-            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-            finished_at TIMESTAMPTZ
-        )
-    """)
-    cursor.execute("""
-        CREATE UNIQUE INDEX IF NOT EXISTS web_mine_one_active_round
-        ON web_mine_rounds(user_id, currency) WHERE status='active'
-    """)
+_MINE_SCHEMA_READY = False
+_MINE_SCHEMA_LOCK = threading.Lock()
+
+
+def mine_ensure_table():
+    """Create the MINE schema outside gameplay transactions.
+
+    Turso expires idle interactive transactions. Running both DDL statements
+    inside the bet transaction could consume the transaction idle window
+    before the score update and round insert.
+    """
+    global _MINE_SCHEMA_READY
+    if _MINE_SCHEMA_READY:
+        return
+    with _MINE_SCHEMA_LOCK:
+        if _MINE_SCHEMA_READY:
+            return
+        with connect(DATABASE_URL, connect_timeout=8) as connection:
+            with connection.cursor() as cursor:
+                cursor.execute("""
+                    CREATE TABLE IF NOT EXISTS web_mine_rounds (
+                        round_id BIGSERIAL PRIMARY KEY,
+                        user_id TEXT NOT NULL,
+                        currency TEXT NOT NULL,
+                        board_size INTEGER NOT NULL,
+                        bomb_count INTEGER NOT NULL,
+                        bet BIGINT NOT NULL,
+                        bomb_positions JSONB NOT NULL,
+                        revealed_positions JSONB NOT NULL DEFAULT '[]'::jsonb,
+                        status TEXT NOT NULL DEFAULT 'active',
+                        payout BIGINT NOT NULL DEFAULT 0,
+                        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                        finished_at TIMESTAMPTZ
+                    )
+                """)
+            connection.commit()
+        with connect(DATABASE_URL, connect_timeout=8) as connection:
+            with connection.cursor() as cursor:
+                cursor.execute("""
+                    CREATE UNIQUE INDEX IF NOT EXISTS web_mine_one_active_round
+                    ON web_mine_rounds(user_id, currency) WHERE status='active'
+                """)
+            connection.commit()
+        _MINE_SCHEMA_READY = True
 
 
 def mine_round_payload(row):
@@ -11027,7 +11050,7 @@ def api_mine_state():
     try:
         with connect(DATABASE_URL, connect_timeout=8) as connection:
             with connection.cursor() as cursor:
-                mine_ensure_table(cursor)
+                mine_ensure_table()
                 score = excavation_read_score(cursor, str(user["id"]), currency)
                 cursor.execute("""
                     SELECT round_id,board_size,bomb_count,bet,bomb_positions,revealed_positions,status,payout
@@ -11061,7 +11084,7 @@ def api_mine_start():
     try:
         with connect(DATABASE_URL, connect_timeout=8) as connection:
             with connection.cursor() as cursor:
-                mine_ensure_table(cursor)
+                mine_ensure_table()
                 score = excavation_read_score(cursor, user_id, currency, lock=True)
                 if score < bet:
                     connection.rollback()
@@ -11097,7 +11120,7 @@ def api_mine_reveal():
     try:
         with connect(DATABASE_URL, connect_timeout=8) as connection:
             with connection.cursor() as cursor:
-                mine_ensure_table(cursor)
+                mine_ensure_table()
                 cursor.execute("""
                     SELECT round_id,board_size,bomb_count,bet,bomb_positions,revealed_positions,status,payout
                     FROM web_mine_rounds WHERE round_id=%s AND user_id=%s FOR UPDATE
@@ -11189,7 +11212,7 @@ def api_mine_cashout():
     try:
         with connect(DATABASE_URL, connect_timeout=8) as connection:
             with connection.cursor() as cursor:
-                mine_ensure_table(cursor)
+                mine_ensure_table()
                 cursor.execute("""
                     SELECT round_id,board_size,bomb_count,bet,bomb_positions,revealed_positions,status,payout,currency
                     FROM web_mine_rounds WHERE round_id=%s AND user_id=%s FOR UPDATE

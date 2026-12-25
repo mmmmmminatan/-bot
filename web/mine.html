@@ -1270,6 +1270,8 @@
           try {
             els.statusText.textContent = 'マスを開いています…';
             const data = await apiRequest('/api/mine/reveal_batch', { round_id: serverRoundId, indices });
+            const visualEvents = [];
+            let hitBomb = false;
             for (const event of (data.events || [])) {
               const game = event.game;
               const index = event.index;
@@ -1287,11 +1289,8 @@
                 state.lastProfit = -state.bet;
                 els.statusText.textContent = `💣 Mine! ${formatMoney(state.bet)} points used.`;
                 SoundEngine.playMine();
-                els.gameContainer.classList.remove('animate-shake');
-                void els.gameContainer.offsetWidth;
-                els.gameContainer.classList.add('animate-shake');
-                renderUI();
-                spawnTileEffects(tileBtn, 'mine');
+                visualEvents.push({ tileBtn, type: 'mine' });
+                hitBomb = true;
                 break;
               } else {
                 const mult = Number(game.multiplier || computeMultiplier(state.revealed.size, state.minesCount));
@@ -1303,9 +1302,19 @@
                 } else {
                   els.statusText.textContent = `Gem found! Cashout at ${formatMult(mult)}.`;
                 }
-                renderUI();
-                spawnTileEffects(tileBtn, 'gem', formatMult(mult));
+                visualEvents.push({ tileBtn, type: 'gem', mult: formatMult(mult) });
               }
+            }
+            // Apply the complete server batch in one DOM pass instead of
+            // rebuilding all 25 tiles once for every revealed index.
+            renderUI();
+            for (const visual of visualEvents) {
+              if (visual.tileBtn) spawnTileEffects(visual.tileBtn, visual.type, visual.mult);
+            }
+            if (hitBomb) {
+              els.gameContainer.classList.remove('animate-shake');
+              void els.gameContainer.offsetWidth;
+              els.gameContainer.classList.add('animate-shake');
             }
           } catch (error) {
             els.statusText.textContent = error.message || 'マスを開けられませんでした。もう一度試してください。';

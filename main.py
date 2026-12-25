@@ -10967,7 +10967,7 @@ def mine_page():
 
 
 _MINE_SCHEMA_READY = False
-_MINE_SCHEMA_LOCK = threading.Lock()
+_MINE_SCHEMA_LOCK = RLock()
 
 
 def mine_ensure_table():

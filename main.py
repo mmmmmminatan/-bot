@@ -8740,12 +8740,9 @@ def web_api_me():
                         """
                         SELECT
                             (SELECT payload ->> %s FROM bot_json_data WHERE data_key = %s),
-                            (SELECT balance FROM web_owo_balances WHERE user_id = %s),
-                            (SELECT language FROM web_user_preferences WHERE user_id = %s),
-                            (SELECT theme FROM web_user_preferences WHERE user_id = %s),
-                            (SELECT currency FROM web_user_preferences WHERE user_id = %s)
+                            (SELECT balance FROM web_owo_balances WHERE user_id = %s)
                         """,
-                        (uid, SCORE_DATA_KEY, uid, uid, uid, uid),
+                        (uid, SCORE_DATA_KEY, uid),
                     )
                     row = cursor.fetchone()
 
@@ -8757,9 +8754,11 @@ def web_api_me():
                 owo_balance = int(row[1]) if row and row[1] is not None else 0
             except (TypeError, ValueError):
                 owo_balance = 0
-            language = row[2] if row and row[2] in ("ja", "en") else "en"
-            theme = row[3] if row and row[3] in ("dark", "light") else "dark"
-            currency = row[4] if row and row[4] in ("$", "OWO") else "$"
+            # Preferences are optional and may not yet exist on a fresh Turso DB.
+            # Do not let a missing preferences table block lobby/game startup.
+            language = "en"
+            theme = "dark"
+            currency = "$"
             db_data = {
                 "balance": balance,
                 "owo_balance": owo_balance,

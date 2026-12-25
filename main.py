@@ -8087,10 +8087,116 @@ def health():
     return jsonify({"ok": True})
 
 
+
+# Discord ID ownership confirmation for More -> Discord link requests.
+WEB_LINK_REQUESTS = {}
+WEB_LINK_REQUESTS_LOCK = __import__("threading").RLock()
+WEB_LINK_REQUEST_TTL = 300
+
+class WebDiscordLinkApprovalView(discord.ui.View):
+    def __init__(self, request_token, target_user_id):
+        super().__init__(timeout=WEB_LINK_REQUEST_TTL)
+        self.request_token = request_token
+        self.target_user_id = str(target_user_id)
+
+    async def interaction_check(self, interaction):
+        if str(interaction.user.id) != self.target_user_id:
+            await interaction.response.send_message("この確認ボタンは指定されたDiscordアカウント専用です。", ephemeral=True)
+            return False
+        return True
+
+    @discord.ui.button(label="許可する", style=discord.ButtonStyle.success)
+    async def approve(self, interaction, button):
+        with WEB_LINK_REQUESTS_LOCK:
+            item = WEB_LINK_REQUESTS.get(self.request_token)
+            if not item or item["expires_at"] < time.time() or item["status"] != "pending":
+                await interaction.response.edit_message(content="この確認リクエストは期限切れ、または処理済みです。", embed=None, view=None)
+                return
+            item["status"] = "approved"
+        for child in self.children:
+            child.disabled = True
+        await interaction.response.edit_message(content="Webログインを許可しました。元のWeb画面に戻ってください。", embed=None, view=self)
+
+    @discord.ui.button(label="拒否する", style=discord.ButtonStyle.danger)
+    async def deny(self, interaction, button):
+        with WEB_LINK_REQUESTS_LOCK:
+            item = WEB_LINK_REQUESTS.get(self.request_token)
+            if not item or item["expires_at"] < time.time() or item["status"] != "pending":
+                await interaction.response.edit_message(content="この確認リクエストは期限切れ、または処理済みです。", embed=None, view=None)
+                return
+            item["status"] = "denied"
+        for child in self.children:
+            child.disabled = True
+        await interaction.response.edit_message(content="Webログインを拒否しました。", embed=None, view=self)
+
+@app.post("/api/discord-link/request")
+def web_discord_link_request():
+    payload = request.get_json(silent=True) or {}
+    target_id = str(payload.get("discord_id", "")).strip()
+    if not target_id.isdigit() or not (17 <= len(target_id) <= 20):
+        return jsonify({"ok": False, "error": "invalid_id", "message": "Discord IDを正しく入力してください。"}), 400
+    if not WEB_BOT_LOOP or not WEB_BOT_LOOP.is_running() or not bot.is_ready():
+        return jsonify({"ok": False, "error": "bot_unavailable", "message": "Botが起動していません。時間をおいて再試行してください。"}), 503
+    request_token = secrets.token_urlsafe(32)
+    with WEB_LINK_REQUESTS_LOCK:
+        for key in [k for k,v in WEB_LINK_REQUESTS.items() if v["expires_at"] < time.time() or v["status"] != "pending"]:
+            WEB_LINK_REQUESTS.pop(key, None)
+        WEB_LINK_REQUESTS[request_token] = {
+            "discord_id": target_id, "status": "pending",
+            "expires_at": time.time() + WEB_LINK_REQUEST_TTL,
+        }
+    async def send_approval_dm():
+        target = await bot.fetch_user(int(target_id))
+        embed = discord.Embed(
+            title="Mbot Web ログイン確認",
+            description="このDiscordアカウントをMbot Webに連携しようとしています。\n本人が操作した場合のみ「許可する」を押してください。\n\n有効期限：5分",
+            color=discord.Color.blurple(),
+        )
+        await target.send(embed=embed, view=WebDiscordLinkApprovalView(request_token, target_id))
+    future = asyncio.run_coroutine_threadsafe(send_approval_dm(), WEB_BOT_LOOP)
+    try:
+        future.result(timeout=15)
+    except discord.Forbidden:
+        with WEB_LINK_REQUESTS_LOCK:
+            WEB_LINK_REQUESTS.pop(request_token, None)
+        return jsonify({"ok": False, "error": "dm_unavailable", "message": "DiscordのDMを受信できません。DM設定を確認してください。"}), 409
+    except Exception:
+        with WEB_LINK_REQUESTS_LOCK:
+            WEB_LINK_REQUESTS.pop(request_token, None)
+        app.logger.exception("Could not send Discord link approval DM")
+        return jsonify({"ok": False, "error": "dm_failed", "message": "確認DMを送信できませんでした。"}), 502
+    session["web_link_request_token"] = request_token
+    return jsonify({"ok": True, "message": "Discordに確認DMを送信しました。DM内の「許可する」を押してください。", "expires_in": WEB_LINK_REQUEST_TTL})
+
+@app.get("/api/discord-link/status")
+def web_discord_link_status():
+    request_token = session.get("web_link_request_token")
+    if not request_token:
+        return jsonify({"status": "missing"}), 404
+    with WEB_LINK_REQUESTS_LOCK:
+        item = WEB_LINK_REQUESTS.get(request_token)
+        if not item:
+            return jsonify({"status": "expired"}), 200
+        if item["expires_at"] < time.time():
+            item["status"] = "expired"
+        return jsonify({"status": item["status"]}), 200
+
+@app.get("/discord-link/continue")
+def web_discord_link_continue():
+    request_token = session.get("web_link_request_token")
+    with WEB_LINK_REQUESTS_LOCK:
+        item = WEB_LINK_REQUESTS.get(request_token) if request_token else None
+        if not item or item["expires_at"] < time.time() or item["status"] != "approved":
+            return "Discord本人確認が完了していません。Moreからもう一度リクエストしてください。", 403
+        session["web_link_approved_id"] = item["discord_id"]
+    return redirect("/login?confirmed=1")
+
 @app.route("/login")
 def web_login():
+    if request.args.get("confirmed") == "1" and not session.get("web_link_approved_id"):
+        return "Discord本人確認が必要です。", 403
     if not web_oauth_configured():
-        return "Discordログインの環境変数が未設定です。RenderのEnvironmentを確認してください。", 503
+        return "Discordログインの環境変数が未設定です。RailwayのVariablesを確認してください。", 503
     # OAuth stateは署名付き・有効期限付きトークンにしてCookie依存を避ける。
     # iOSアプリ内ブラウザ等でセッションCookieが引き継がれなくても検証できる。
     state = URLSafeTimedSerializer(app.secret_key, salt="mbot-discord-oauth-state").dumps(
@@ -8138,6 +8244,14 @@ def web_callback():
         )
         user = web_discord_request("https://discord.com/api/users/@me", access_token=token_data["access_token"])
         user_id = str(user["id"])
+        approved_id = session.get("web_link_approved_id")
+        if approved_id and not secrets.compare_digest(str(approved_id), user_id):
+            return "確認したDiscordアカウントとログイン中のアカウントが一致しません。", 403
+        if approved_id:
+            token = session.pop("web_link_request_token", None)
+            with WEB_LINK_REQUESTS_LOCK:
+                if token:
+                    WEB_LINK_REQUESTS.pop(token, None)
         avatar = (
             f"https://cdn.discordapp.com/avatars/{user_id}/{user['avatar']}.png?size=128"
             if user.get("avatar") else None

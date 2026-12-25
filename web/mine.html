@@ -1160,6 +1160,11 @@
 
     function applyServerGame(data) {
       state.balance = Number(data.balance ?? state.balance);
+      // Keep the shared wallet header aligned with the exact server balance
+      // returned by Mines; never leave an older LocalStorage value displayed.
+      if (Number.isFinite(state.balance) && typeof window.MBOT_SET_BALANCE === 'function') {
+        window.MBOT_SET_BALANCE(state.balance);
+      }
       const game = data.game;
       if (!game) {
         serverRoundId = null;
@@ -1207,7 +1212,13 @@
       if (!Number.isFinite(rawBet) || rawBet < 1) return;
       if (rawBet > state.balance) {
         els.betWarning.classList.remove('hidden');
-        return;
+        els.statusText.textContent = '最新のOWO残高を確認しています…';
+        await initializeGame();
+        if (rawBet > state.balance) {
+          els.betWarning.classList.remove('hidden');
+          renderUI();
+          return;
+        }
       }
       try {
         const data = await apiRequest('/api/mine/start', {

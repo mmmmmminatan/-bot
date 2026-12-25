@@ -8221,7 +8221,7 @@ def web_discord_link_continue():
     if not request_token:
         return "Discord本人確認が完了していません。Moreからもう一度リクエストしてください。", 403
     if WEB_BOT_LOOP is None:
-        result, status = _discord_link_bot_proxy("/discord-link/continue?token=" + request_token)
+        result, status = _discord_link_bot_proxy("/discord-link/continue?token=" + request_token + "&internal=1")
         if status != 200 or not result.get("approved_id"):
             return "Discord本人確認が完了していません。Moreからもう一度リクエストしてください。", 403
         session["web_link_request_token"] = request_token

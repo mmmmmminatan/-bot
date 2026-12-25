@@ -306,6 +306,19 @@
       -webkit-tap-highlight-color: transparent;
     }
 
+    .tile-btn.tile-pending {
+      background: #385466;
+      border-color: #60a5fa;
+      box-shadow: 0 0 0 2px rgba(96, 165, 250, 0.22), 0 0 18px rgba(59, 130, 246, 0.28);
+      animation: tilePendingPulse 0.7s ease-in-out infinite alternate;
+      cursor: wait;
+    }
+
+    @keyframes tilePendingPulse {
+      from { filter: brightness(1); }
+      to { filter: brightness(1.35); }
+    }
+
     .tile-inner {
       position: absolute;
       inset: 0;
@@ -1255,6 +1268,12 @@
       }
       revealQueue.push(index);
       queuedRevealIndexes.add(index);
+      // Give immediate visual feedback while the server validates the reveal.
+      const pendingTile = els.gridBoard.children[index];
+      if (pendingTile) {
+        pendingTile.classList.add('tile-pending');
+        pendingTile.disabled = true;
+      }
       if (!revealInFlight) processRevealQueue();
     }
 

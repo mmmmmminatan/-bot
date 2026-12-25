@@ -1255,13 +1255,15 @@
         await initializeGame();
         return;
       }
-      // Reveal the selected tile locally on the same tap frame.
-      // The server still validates and settles the round in the background.
-      state.revealed.add(index);
-      state.lastRevealedIndex = index;
-      if (state.minePositions.has(index)) state.hitMineIndex = index;
+      // Give immediate tap feedback without guessing the result.
+      // Active rounds intentionally keep bomb positions hidden from the browser;
+      // only the server response may reveal a gem or a mine.
+      const tileBtn = els.gridBoard.children[index];
+      if (tileBtn) {
+        tileBtn.classList.add('ring-2', 'ring-sky-400');
+        tileBtn.style.transform = 'scale(0.96)';
+      }
       SoundEngine.playClick(760);
-      renderUI();
 
       revealQueue.push(index);
       queuedRevealIndexes.add(index);

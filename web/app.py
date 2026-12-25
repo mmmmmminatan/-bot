@@ -2262,17 +2262,26 @@ def api_mine_state():
     if currency not in ("$", "OWO"):
         return jsonify({"error": "invalid_currency"}), 400
     try:
-        with db_connection(DATABASE_URL, connect_timeout=8) as connection:
+        # Use the same cached OWO ledger reader as the global wallet header.
+        # The old direct replica read could return an older balance than /api/me,
+        # causing the client to disable a BET that the visible wallet can cover.
+        if currency == "OWO":
+            score = read_owo_score(
+                user["id"], request_id=getattr(g, "request_id", "-")
+            )
+        else:
+            score = read_score(user["id"])
+
+        # State retrieval is read-only; do not open a write transaction or sync
+        # the Turso replica just to inspect the active round.
+        with db_connection(DATABASE_URL, connect_timeout=5, read_only=True) as connection:
             with connection.cursor() as cursor:
-                mine_ensure_table(cursor)
-                score = excavation_read_score(cursor, str(user["id"]), currency)
                 cursor.execute("""
                     SELECT round_id,board_size,bomb_count,bet,bomb_positions,revealed_positions,status,payout
                     FROM web_mine_rounds WHERE user_id=%s AND currency=%s AND status='active'
                     ORDER BY round_id DESC LIMIT 1
                 """, (str(user["id"]), currency))
                 game = mine_round_payload(cursor.fetchone())
-            connection.commit()
         return jsonify({"balance": score, "currency": currency, "game": game})
     except Exception:
         app.logger.exception("Mine state failed")

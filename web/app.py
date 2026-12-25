@@ -2208,7 +2208,12 @@ def mine_page():
     return response
 
 
+_MINE_SCHEMA_READY = False
+
 def mine_ensure_table(cursor):
+    global _MINE_SCHEMA_READY
+    if _MINE_SCHEMA_READY:
+        return
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS web_mine_rounds (
             round_id BIGSERIAL PRIMARY KEY,
@@ -2229,6 +2234,7 @@ def mine_ensure_table(cursor):
         CREATE UNIQUE INDEX IF NOT EXISTS web_mine_one_active_round
         ON web_mine_rounds(user_id, currency) WHERE status='active'
     """)
+    _MINE_SCHEMA_READY = True
 
 
 def mine_round_payload(row):
@@ -2382,7 +2388,7 @@ def api_mine_reveal():
             with connection.cursor() as cursor:
                 mine_ensure_table(cursor)
                 cursor.execute("""
-                    SELECT round_id,board_size,bomb_count,bet,bomb_positions,revealed_positions,status,payout
+                    SELECT round_id,board_size,bomb_count,bet,bomb_positions,revealed_positions,status,payout,currency
                     FROM web_mine_rounds WHERE round_id=%s AND user_id=%s FOR UPDATE
                 """, (round_id, str(user["id"])))
                 row = cursor.fetchone()
@@ -2399,9 +2405,8 @@ def api_mine_reveal():
                 bombs = [int(x) for x in (json.loads(row[4]) if isinstance(row[4], str) else row[4])]
                 revealed = list(game["revealed"])
                 # Resolve currency from the stored round, never from client input.
-                cursor.execute("SELECT currency FROM web_mine_rounds WHERE round_id=%s", (round_id,))
-                currency = cursor.fetchone()[0]
-                score = excavation_read_score(cursor, str(user["id"]), currency, lock=True)
+                currency = row[8]
+                score = None
                 if index in bombs:
                     cursor.execute("UPDATE web_mine_rounds SET status='lost',finished_at=NOW() WHERE round_id=%s", (round_id,))
                     record_web_game_activity(cursor, user, "MINE", currency, game["bet"], 0, -game["bet"])
@@ -2420,6 +2425,7 @@ def api_mine_reveal():
                     game["status"] = status
                     bomb = False
                     if status == "won":
+                        score = excavation_read_score(cursor, str(user["id"]), currency, lock=True)
                         probability = 1.0
                         total = game["size"] ** 2
                         for step in range(len(revealed)):
@@ -2445,7 +2451,10 @@ def api_mine_reveal():
                     game["estimated"] = 0
                     game["bombs"] = bombs
             connection.commit()
-        return jsonify({"ok": True, "balance": score, "game": game, "bomb": bomb})
+        result = {"ok": True, "game": game, "bomb": bomb}
+        if score is not None:
+            result["balance"] = score
+        return jsonify(result)
     except Exception:
         app.logger.exception("Mine reveal failed")
         return jsonify({"error": "reveal_failed", "message": "マスを開けられませんでした。"}), 503

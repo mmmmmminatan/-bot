@@ -276,9 +276,23 @@ class TursoCursor:
         except ValueError as exc:
             query_error = True
             _raise_integrity_error(exc)
-        except Exception:
-            query_error = True
-            raise
+        except Exception as exc:
+            # libSQL embedded-replica streams can expire while a thread-local
+            # connection is being reused. Retry once only before this request
+            # has issued any write, so a partially executed transaction is
+            # never replayed.
+            if self.connection._is_expired_stream_error(exc) and not self.connection.dirty:
+                try:
+                    self.connection._reconnect()
+                    self.cursor = self.connection.raw.cursor()
+                    self.cursor.execute(sql, params)
+                    query_error = False
+                except Exception:
+                    query_error = True
+                    raise
+            else:
+                query_error = True
+                raise
         finally:
             _DB_LOGGER.info(
                 "TURSO_QUERY request_id=%s query_ms=%.2f failed=%s sql_kind=%s",
@@ -399,6 +413,47 @@ class TursoConnection:
                 "TURSO_CONNECTION request_id=%s connect_ms=0.0 reused=true",
                 _request_id(),
             )
+
+    @staticmethod
+    def _is_expired_stream_error(exc):
+        message = str(exc).lower()
+        return (
+            "stream not found" in message
+            or ("hrana" in message and "404" in message)
+        )
+
+    def _reconnect(self):
+        """Replace an expired thread-local libSQL stream and sync its replica."""
+        old_raw = self.raw
+        try:
+            old_raw.close()
+        except Exception:
+            pass
+
+        connect_started = time.perf_counter()
+        raw = libsql.connect(
+            LOCAL_DATABASE_PATH,
+            sync_url=TURSO_DATABASE_URL,
+            auth_token=TURSO_AUTH_TOKEN,
+        )
+        raw.execute("PRAGMA busy_timeout=%d" % LOCAL_BUSY_TIMEOUT_MS)
+        sync_started = time.perf_counter()
+        raw.sync()
+        sync_ms = (time.perf_counter() - sync_started) * 1000
+
+        self.raw = raw
+        _THREAD_CONNECTION.raw = raw
+        _THREAD_CONNECTION.synced = True
+        # The failed stream invalidates any previous transaction. Re-open the
+        # transaction only when this request is a writer.
+        if not self.read_only:
+            raw.execute("BEGIN")
+        _DB_LOGGER.warning(
+            "TURSO_RECONNECT request_id=%s connect_ms=%.1f sync_ms=%.1f",
+            _request_id(),
+            (time.perf_counter() - connect_started) * 1000 - sync_ms,
+            sync_ms,
+        )
 
     def __enter__(self):
         # A thread-local embedded-replica connection can still be reached by

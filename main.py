@@ -11182,15 +11182,19 @@ def api_mine_reveal():
     try:
         with connect(DATABASE_URL, connect_timeout=8) as connection:
             with connection.cursor() as cursor:
+                # Fetch currency with the round in the same locked query.
                 cursor.execute("""
-                    SELECT round_id,board_size,bomb_count,bet,bomb_positions,revealed_positions,status,payout
-                    FROM web_mine_rounds WHERE round_id=%s AND user_id=%s FOR UPDATE
+                    SELECT round_id,board_size,bomb_count,bet,bomb_positions,
+                           revealed_positions,status,payout,currency
+                    FROM web_mine_rounds
+                    WHERE round_id=%s AND user_id=%s FOR UPDATE
                 """, (round_id, str(user["id"])))
                 row = cursor.fetchone()
                 if not row or row[6] != "active":
                     connection.rollback()
                     return jsonify({"error": "round_not_active", "message": "進行中のゲームがありません。"}), 409
-                game = mine_round_payload(row)
+                game = mine_round_payload(row[:8])
+                currency = row[8]
                 if index < 0 or index >= game["size"] ** 2:
                     connection.rollback()
                     return jsonify({"error": "invalid_index"}), 400
@@ -11199,16 +11203,15 @@ def api_mine_reveal():
                     return jsonify({"error": "already_revealed", "message": "そのマスは開いています。"}), 409
                 bombs = [int(x) for x in (json.loads(row[4]) if isinstance(row[4], str) else row[4])]
                 revealed = list(game["revealed"])
-                # Resolve currency from the stored round, never from client input.
-                cursor.execute("SELECT currency FROM web_mine_rounds WHERE round_id=%s", (round_id,))
-                currency = cursor.fetchone()[0]
-                score = excavation_read_score(cursor, str(user["id"]), currency, lock=True)
-                if index in bombs:
-                    cursor.execute("UPDATE web_mine_rounds SET status='lost',finished_at=NOW() WHERE round_id=%s", (round_id,))
+                bomb = index in bombs
+                score = None
+                if bomb:
+                    cursor.execute(
+                        "UPDATE web_mine_rounds SET status='lost',finished_at=NOW() WHERE round_id=%s",
+                        (round_id,))
                     record_web_game_activity(cursor, user, "MINE", currency, game["bet"], 0, -game["bet"])
                     game["status"] = "lost"
                     game["bombs"] = bombs
-                    bomb = True
                 else:
                     revealed.append(index)
                     status = "won" if len(revealed) == game["size"] ** 2 - game["bomb_count"] else "active"
@@ -11219,8 +11222,9 @@ def api_mine_reveal():
                     """, (json.dumps(revealed), status, status, round_id))
                     game["revealed"] = revealed
                     game["status"] = status
-                    bomb = False
                     if status == "won":
+                        # Read and lock the wallet only on a winning reveal.
+                        score = excavation_read_score(cursor, str(user["id"]), currency, lock=True)
                         probability = 1.0
                         total = game["size"] ** 2
                         for step in range(len(revealed)):
@@ -11244,7 +11248,8 @@ def api_mine_reveal():
                 else:
                     game["multiplier"] = 0
                     game["estimated"] = 0
-                    game["bombs"] = bombs
+                    if bomb:
+                        game["bombs"] = bombs
             connection.commit()
         if game.get("status") == "won":
             mine_net = int(game.get("payout", 0)) - int(game.get("bet", 0))
@@ -11254,11 +11259,13 @@ def api_mine_reveal():
                 f"BET: {int(game.get('bet', 0)):,} / 盤面: {game.get('size')}×{game.get('size')} / 爆弾: {game.get('bomb_count')} / 安全マス全開放",
                 int(game.get("payout", 0)),
             )
-        return jsonify({"ok": True, "balance": score, "game": game, "bomb": bomb})
+        response = {"ok": True, "game": game, "bomb": bomb}
+        if score is not None:
+            response["balance"] = score
+        return jsonify(response)
     except Exception:
         app.logger.exception("Mine reveal failed")
         return jsonify({"error": "reveal_failed", "message": "マスを開けられませんでした。"}), 503
-
 
 @app.post("/api/mine/cashout")
 def api_mine_cashout():

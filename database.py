@@ -283,7 +283,7 @@ class TursoCursor:
             # never replayed.
             if self.connection._is_expired_stream_error(exc) and not self.connection.dirty:
                 try:
-                    self.connection._reconnect()
+                    self.connection._reconnect(begin_transaction=not self.connection.read_only)
                     self.cursor = self.connection.raw.cursor()
                     self.cursor.execute(sql, params)
                     query_error = False
@@ -422,7 +422,7 @@ class TursoConnection:
             or ("hrana" in message and "404" in message)
         )
 
-    def _reconnect(self):
+    def _reconnect(self, begin_transaction=False):
         """Replace an expired thread-local libSQL stream and sync its replica."""
         old_raw = self.raw
         try:
@@ -444,9 +444,10 @@ class TursoConnection:
         self.raw = raw
         _THREAD_CONNECTION.raw = raw
         _THREAD_CONNECTION.synced = True
-        # The failed stream invalidates any previous transaction. Re-open the
-        # transaction only when this request is a writer.
-        if not self.read_only:
+        # Re-open a transaction only when the caller explicitly requests it.
+        # __enter__ also uses this path to recover a stale transaction before
+        # starting a fresh one.
+        if begin_transaction and not self.read_only:
             raw.execute("BEGIN")
         _DB_LOGGER.warning(
             "TURSO_RECONNECT request_id=%s connect_ms=%.1f sync_ms=%.1f",
@@ -468,9 +469,17 @@ class TursoConnection:
         self.locked = True
         try:
             # Read-only lookups avoid opening an interactive transaction.
-            # Hrana can roll back idle interactive transactions under load.
+            # Recover a thread-local connection left in an invalid Txn state
+            # before starting the next request's transaction.
             if not self.read_only:
-                self.raw.execute("BEGIN")
+                try:
+                    self.raw.execute("BEGIN")
+                except Exception as exc:
+                    message = str(exc).lower()
+                    if "invalid state" not in message and "started with txn" not in message:
+                        raise
+                    self._reconnect(begin_transaction=False)
+                    self.raw.execute("BEGIN")
             return self
         except Exception:
             self.locked = False

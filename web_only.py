@@ -3,7 +3,7 @@
 from main import (
     app, run_web, WEB_DIR, session, request, jsonify, web_th_csrf_ok,
     excavation_read_score, excavation_write_score, schedule_web_coin_log,
-    record_web_game_activity,
+    record_web_game_activity, web_discord_link_request,
 )
 from database import connect
 
@@ -14,6 +14,16 @@ def turso_compat_connect(*args, **kwargs):
 
 
 from flask import send_from_directory, Response
+
+
+# Explicitly register the Discord link POST endpoint in the web-only process.
+# This avoids a method mismatch when only the web entrypoint is running.
+app.add_url_rule(
+    "/api/discord-link/request",
+    endpoint="web_only_discord_link_request",
+    view_func=web_discord_link_request,
+    methods=["POST"],
+)
 from flask import send_from_directory, Response
 
 

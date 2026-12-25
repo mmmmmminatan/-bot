@@ -2262,20 +2262,16 @@ def api_mine_state():
     if currency not in ("$", "OWO"):
         return jsonify({"error": "invalid_currency"}), 400
     try:
-        # Use the same cached OWO ledger reader as the global wallet header.
-        # The old direct replica read could return an older balance than /api/me,
-        # causing the client to disable a BET that the visible wallet can cover.
-        if currency == "OWO":
-            score = read_owo_score(
-                user["id"], request_id=getattr(g, "request_id", "-")
-            )
-        else:
-            score = read_score(user["id"])
-
-        # State retrieval is read-only; do not open a write transaction or sync
-        # the Turso replica just to inspect the active round.
-        with db_connection(DATABASE_URL, connect_timeout=5, read_only=True) as connection:
+        # Read the balance from the exact ledger and transaction path used by
+        # /api/mine/start. The cached wallet endpoint can briefly show a newer
+        # replica/cache value than the transaction sees, causing false BET
+        # warnings. Keep the Mines balance authoritative and consistent.
+        with db_connection(DATABASE_URL, connect_timeout=8, read_only=True) as connection:
             with connection.cursor() as cursor:
+                if currency == "OWO":
+                    score = excavation_read_score(cursor, str(user["id"]), currency)
+                else:
+                    score = read_score(user["id"])
                 cursor.execute("""
                     SELECT round_id,board_size,bomb_count,bet,bomb_positions,revealed_positions,status,payout
                     FROM web_mine_rounds WHERE user_id=%s AND currency=%s AND status='active'

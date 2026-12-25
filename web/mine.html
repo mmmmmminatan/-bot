@@ -302,6 +302,8 @@
       transition: transform 0.12s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.15s ease, box-shadow 0.12s ease;
       transform-style: preserve-3d;
       will-change: transform, opacity;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
     }
 
     .tile-inner {
@@ -1224,8 +1226,14 @@
     }
 
     async function revealTile(index) {
-      if (!state.active || state.revealed.has(index) || !serverRoundId) return;
+      if (!state.active || state.revealed.has(index)) return;
+      if (!serverRoundId || !Number.isFinite(serverRoundId)) {
+        els.statusText.textContent = 'ラウンド情報を取得できません。状態を再読み込みしています。';
+        await initializeGame();
+        return;
+      }
       try {
+        els.statusText.textContent = 'マスを開いています…';
         const data = await apiRequest('/api/mine/reveal', { round_id: serverRoundId, index });
         const game = data.game;
         state.balance = Number(data.balance ?? state.balance);
@@ -1260,7 +1268,8 @@
           spawnTileEffects(tileBtn, 'gem', formatMult(mult));
         }
       } catch (error) {
-        els.statusText.textContent = error.message;
+        els.statusText.textContent = error.message || 'マスを開けませんでした。もう一度試してください。';
+        renderUI();
       }
     }
 
@@ -1426,16 +1435,28 @@
         btn.type = 'button';
         btn.dataset.index = String(i);
         btn.setAttribute('aria-label', `Tile ${i + 1}`);
-        btn.addEventListener('click', () => {
-          if (state.mode === 'auto') {
-            toggleAutoTile(i);
-          } else {
-            revealTile(i);
-          }
-        });
+        btn.className = 'tile-btn rounded-xl sm:rounded-2xl border bg-tileIdle border-[#3d5869]';
         frag.appendChild(btn);
       }
       els.gridBoard.appendChild(frag);
+    }
+
+    // Delegate one pointer handler to the board so dynamically rebuilt tiles
+    // remain tappable on iOS Safari and other touch browsers.
+    if (!els.gridBoard.dataset.pointerHandlerBound) {
+      els.gridBoard.dataset.pointerHandlerBound = '1';
+      els.gridBoard.addEventListener('pointerup', (event) => {
+        const btn = event.target.closest('button[data-index]');
+        if (!btn || !els.gridBoard.contains(btn) || btn.disabled) return;
+        event.preventDefault();
+        const index = Number(btn.dataset.index);
+        if (!Number.isInteger(index)) return;
+        if (state.mode === 'auto') {
+          toggleAutoTile(index);
+        } else {
+          revealTile(index);
+        }
+      });
     }
 
     function setGridSize(newSize) {

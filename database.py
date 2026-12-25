@@ -371,6 +371,7 @@ class TursoConnection:
                 busy_timeout_ms = min(busy_timeout_ms, max(0, int(float(connect_timeout) * 1000)))
             self.raw.execute("PRAGMA busy_timeout=%d" % busy_timeout_ms)
             _THREAD_CONNECTION.raw = self.raw
+            _THREAD_CONNECTION.use_lock = threading.Lock()
             sync_ms = 0.0
 
             # Every thread-local embedded-replica connection must sync when it
@@ -400,19 +401,38 @@ class TursoConnection:
             )
 
     def __enter__(self):
-        # Read-only balance lookups avoid opening an interactive transaction.
-        # Hrana can roll back idle interactive transactions under load.
-        if not self.read_only:
-            self.raw.execute("BEGIN")
-        return self
+        # A thread-local embedded-replica connection can still be reached by
+        # overlapping request/stream work on the same worker. Never let two
+        # contexts interleave transactions or cursor operations on that raw
+        # libSQL connection.
+        self._use_lock = getattr(_THREAD_CONNECTION, "use_lock", None)
+        if self._use_lock is None:
+            self._use_lock = threading.Lock()
+            _THREAD_CONNECTION.use_lock = self._use_lock
+        self._use_lock.acquire()
+        self.locked = True
+        try:
+            # Read-only lookups avoid opening an interactive transaction.
+            # Hrana can roll back idle interactive transactions under load.
+            if not self.read_only:
+                self.raw.execute("BEGIN")
+            return self
+        except Exception:
+            self.locked = False
+            self._use_lock.release()
+            raise
 
     def __exit__(self, exc_type, exc, tb):
-        if self.read_only:
-            return False
-        if exc_type is None:
-            self.commit()
-        else:
-            self.rollback()
+        try:
+            if not self.read_only:
+                if exc_type is None:
+                    self.commit()
+                else:
+                    self.rollback()
+        finally:
+            if self.locked:
+                self.locked = False
+                self._use_lock.release()
         return False
 
     def _mark_dirty(self, sql):

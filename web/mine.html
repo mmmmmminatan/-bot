@@ -1242,7 +1242,7 @@
       }
     }
 
-    // Queue fast consecutive taps and send them to the server in order.
+    // Collect rapid taps and resolve them in one server transaction.
     let revealInFlight = false;
     const revealQueue = [];
     const queuedRevealIndexes = new Set();
@@ -1263,55 +1263,56 @@
       revealInFlight = true;
       try {
         while (revealQueue.length && state.active) {
-          const index = revealQueue.shift();
-          if (state.revealed.has(index)) {
-            queuedRevealIndexes.delete(index);
-            continue;
-          }
+          // A short collection window lets near-simultaneous taps share one request.
+          await new Promise(resolve => setTimeout(resolve, 35));
+          const indexes = revealQueue.splice(0).filter(index => !state.revealed.has(index));
+          if (!indexes.length) continue;
           try {
-            els.statusText.textContent = revealQueue.length
-              ? `マスを開いています…（待機 ${revealQueue.length}）`
-              : 'マスを開いています…';
-            const data = await apiRequest('/api/mine/reveal', { round_id: serverRoundId, index });
-            const game = data.game;
-            state.balance = Number(data.balance ?? state.balance);
-            if (Number.isFinite(state.balance) && typeof window.MBOT_SET_BALANCE === 'function') window.MBOT_SET_BALANCE(state.balance);
-            state.revealed = new Set((game.revealed || []).map(Number));
-            state.minePositions = new Set((game.bombs || []).map(Number));
-            state.active = game.status === 'active';
-            state.roundOver = !state.active;
-            state.lastRevealedIndex = index;
-            const tileBtn = els.gridBoard.children[index];
-            if (data.bomb) {
-              state.hitMineIndex = index;
-              state.losses += 1;
-              state.lastProfit = -state.bet;
-              els.statusText.textContent = `💣 Mine! ${formatMoney(state.bet)} points used.`;
-              SoundEngine.playMine();
-              els.gameContainer.classList.remove('animate-shake');
-              void els.gameContainer.offsetWidth;
-              els.gameContainer.classList.add('animate-shake');
-              renderUI();
-              spawnTileEffects(tileBtn, 'mine');
-            } else {
-              const mult = Number(game.multiplier || computeMultiplier(state.revealed.size, state.minesCount));
-              SoundEngine.playGem(state.revealed.size - 1);
-              if (game.status === 'won') {
-                state.wins += 1;
-                state.lastProfit = Number(game.payout || 0) - state.bet;
-                els.statusText.textContent = `Board cleared! +${formatMoney(game.payout || 0)}`;
+            els.statusText.textContent = 'マスを開いています…';
+            const data = await apiRequest('/api/mine/reveal_batch', { round_id: serverRoundId, indices });
+            for (const event of (data.events || [])) {
+              const game = event.game;
+              const index = event.index;
+              state.balance = Number(event.balance ?? data.balance ?? state.balance);
+              if (Number.isFinite(state.balance) && typeof window.MBOT_SET_BALANCE === 'function') window.MBOT_SET_BALANCE(state.balance);
+              state.revealed = new Set((game.revealed || []).map(Number));
+              state.minePositions = new Set((game.bombs || []).map(Number));
+              state.active = game.status === 'active';
+              state.roundOver = !state.active;
+              state.lastRevealedIndex = index;
+              const tileBtn = els.gridBoard.children[index];
+              if (event.bomb) {
+                state.hitMineIndex = index;
+                state.losses += 1;
+                state.lastProfit = -state.bet;
+                els.statusText.textContent = `💣 Mine! ${formatMoney(state.bet)} points used.`;
+                SoundEngine.playMine();
+                els.gameContainer.classList.remove('animate-shake');
+                void els.gameContainer.offsetWidth;
+                els.gameContainer.classList.add('animate-shake');
+                renderUI();
+                spawnTileEffects(tileBtn, 'mine');
+                break;
               } else {
-                els.statusText.textContent = `Gem found! Cashout at ${formatMult(mult)}.`;
+                const mult = Number(game.multiplier || computeMultiplier(state.revealed.size, state.minesCount));
+                SoundEngine.playGem(state.revealed.size - 1);
+                if (game.status === 'won') {
+                  state.wins += 1;
+                  state.lastProfit = Number(game.payout || 0) - state.bet;
+                  els.statusText.textContent = `Board cleared! +${formatMoney(game.payout || 0)}`;
+                } else {
+                  els.statusText.textContent = `Gem found! Cashout at ${formatMult(mult)}.`;
+                }
+                renderUI();
+                spawnTileEffects(tileBtn, 'gem', formatMult(mult));
               }
-              renderUI();
-              spawnTileEffects(tileBtn, 'gem', formatMult(mult));
             }
           } catch (error) {
             els.statusText.textContent = error.message || 'マスを開けられませんでした。もう一度試してください。';
             revealQueue.length = 0;
             await initializeGame();
           } finally {
-            queuedRevealIndexes.delete(index);
+            for (const index of indexes) queuedRevealIndexes.delete(index);
           }
         }
       } finally {

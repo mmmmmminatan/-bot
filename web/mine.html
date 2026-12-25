@@ -1242,13 +1242,16 @@
       }
     }
 
+    // Serialize manual reveals: ignore extra taps while one server reveal is pending.
+    let revealInFlight = false;
     async function revealTile(index) {
-      if (!state.active || state.revealed.has(index)) return;
+      if (revealInFlight || !state.active || state.revealed.has(index)) return;
       if (!serverRoundId || !Number.isFinite(serverRoundId)) {
         els.statusText.textContent = 'ラウンド情報を取得できません。状態を再読み込みしています。';
         await initializeGame();
         return;
       }
+      revealInFlight = true;
       try {
         els.statusText.textContent = 'マスを開いています…';
         const data = await apiRequest('/api/mine/reveal', { round_id: serverRoundId, index });
@@ -1287,6 +1290,9 @@
         }
       } catch (error) {
         els.statusText.textContent = error.message || 'マスを開けませんでした。もう一度試してください。';
+        renderUI();
+      } finally {
+        revealInFlight = false;
         renderUI();
       }
     }

@@ -11302,6 +11302,7 @@ def api_mine_reveal_batch():
                 currency = row[8]
                 bombs = [int(x) for x in (json.loads(row[4]) if isinstance(row[4], str) else row[4])]
                 revealed = list(game["revealed"])
+                original_revealed = list(revealed)
                 total = game["size"] ** 2
                 final_status = "active"
                 for index in indexes:
@@ -11341,7 +11342,7 @@ def api_mine_reveal_batch():
                     game.update({"revealed":list(revealed), "status":"active",
                                  "multiplier":0.97/probability, "estimated":int(game["bet"]*0.97/probability)})
                     events.append({"index":index, "game":dict(game), "bomb":False})
-                if final_status == "active" and revealed != list(game["revealed"]):
+                if final_status == "active" and revealed != original_revealed:
                     cursor.execute("UPDATE web_mine_rounds SET revealed_positions=%s::jsonb WHERE round_id=%s",
                                    (json.dumps(revealed), round_id))
             connection.commit()

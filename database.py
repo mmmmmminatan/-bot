@@ -571,9 +571,32 @@ class TursoConnection:
             self.invalidate_balance_cache = False
 
     def rollback(self):
-        self.raw.rollback()
-        self.dirty = False
-        self.invalidate_balance_cache = False
+        try:
+            self.raw.rollback()
+        except Exception as exc:
+            message = str(exc).lower()
+            recoverable = (
+                "no transaction is active" in message
+                or "rolled back because the stream was idle" in message
+                or "stream not found" in message
+            )
+            if not recoverable:
+                raise
+            _DB_LOGGER.warning(
+                "TURSO_ROLLBACK_RECOVERED request_id=%s reason=%s",
+                _request_id(), str(exc)[:240],
+            )
+            # Hrana may already have discarded the interactive transaction.
+            # Retire this thread-local stream so the next request opens a clean one.
+            try:
+                self.raw.close()
+            except Exception:
+                pass
+            if getattr(_THREAD_CONNECTION, "raw", None) is self.raw:
+                del _THREAD_CONNECTION.raw
+        finally:
+            self.dirty = False
+            self.invalidate_balance_cache = False
 
     def close(self):
         self.raw.close()

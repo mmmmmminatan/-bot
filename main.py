@@ -8683,8 +8683,117 @@ def web_videoslot_settle():
         return jsonify({"error": "videoslot_settlement_unavailable"}), 503
 
 
+_WEB_ME_CACHE = {}
+_WEB_ME_CACHE_LOCK = RLock()
+_WEB_ME_USER_LOCKS = {}
+
+
 @app.route("/api/me")
 def web_api_me():
+    user = session.get("user")
+    if not user:
+        return jsonify({"authenticated": False}), 200
+    if not session.get("web_csrf_token"):
+        session["web_csrf_token"] = secrets.token_urlsafe(32)
+
+    response = {
+        "authenticated": True,
+        "user": user,
+        "csrf_token": session["web_csrf_token"],
+        "is_owner": web_is_owner(user),
+        "is_vip": False,
+        "language": "en",
+        "balance": None,
+        "owo_balance": 0,
+        "error": None,
+        "slot_free_games": 0,
+    }
+    if not DATABASE_URL:
+        response["error"] = "database_unavailable"
+        return jsonify(response), 200
+
+    uid = str(user["id"])
+    now = time.monotonic()
+    with _WEB_ME_CACHE_LOCK:
+        cached = _WEB_ME_CACHE.get(uid)
+        if cached and cached["expires"] > now:
+            response.update(cached["data"])
+            response["balance_cache"] = "hit"
+            return jsonify(response), 200
+        user_lock = _WEB_ME_USER_LOCKS.setdefault(uid, RLock())
+
+    with user_lock:
+        now = time.monotonic()
+        with _WEB_ME_CACHE_LOCK:
+            cached = _WEB_ME_CACHE.get(uid)
+            if cached and cached["expires"] > now:
+                response.update(cached["data"])
+                response["balance_cache"] = "hit_after_wait"
+                return jsonify(response), 200
+
+        try:
+            # One read-only SQL round-trip replaces three sequential SELECTs.
+            # It avoids opening an interactive write transaction for a read.
+            with connect(DATABASE_URL, connect_timeout=5, read_only=True) as connection:
+                with connection.cursor() as cursor:
+                    cursor.execute(
+                        """
+                        SELECT
+                            (SELECT payload ->> %s FROM bot_json_data WHERE data_key = %s),
+                            (SELECT balance FROM web_owo_balances WHERE user_id = %s),
+                            (SELECT language FROM web_user_preferences WHERE user_id = %s),
+                            (SELECT theme FROM web_user_preferences WHERE user_id = %s),
+                            (SELECT currency FROM web_user_preferences WHERE user_id = %s)
+                        """,
+                        (uid, SCORE_DATA_KEY, uid, uid, uid, uid),
+                    )
+                    row = cursor.fetchone()
+
+            try:
+                balance = int(row[0]) if row and row[0] is not None else 0
+            except (TypeError, ValueError):
+                balance = 0
+            try:
+                owo_balance = int(row[1]) if row and row[1] is not None else 0
+            except (TypeError, ValueError):
+                owo_balance = 0
+            language = row[2] if row and row[2] in ("ja", "en") else "en"
+            theme = row[3] if row and row[3] in ("dark", "light") else "dark"
+            currency = row[4] if row and row[4] in ("$", "OWO") else "$"
+            db_data = {
+                "balance": balance,
+                "owo_balance": owo_balance,
+                "language": language,
+                "theme": theme,
+                "currency": currency,
+            }
+            now = time.monotonic()
+            with _WEB_ME_CACHE_LOCK:
+                _WEB_ME_CACHE[uid] = {
+                    "expires": now + 3.0,
+                    "stale_until": now + 30.0,
+                    "data": db_data,
+                }
+                if len(_WEB_ME_CACHE) > 2048:
+                    for key, value in list(_WEB_ME_CACHE.items()):
+                        if value["stale_until"] <= now:
+                            _WEB_ME_CACHE.pop(key, None)
+            response.update(db_data)
+            response["balance_cache"] = "miss"
+            return jsonify(response), 200
+        except Exception:
+            app.logger.exception("Could not read shared balance")
+            with _WEB_ME_CACHE_LOCK:
+                cached = _WEB_ME_CACHE.get(uid)
+            if cached and cached["stale_until"] > time.monotonic():
+                response.update(cached["data"])
+                response["balance_cache"] = "stale"
+                response["stale"] = True
+                return jsonify(response), 200
+            response["error"] = "balance_unavailable"
+            return jsonify(response), 200
+
+
     user = session.get("user")
     if not user:
         return jsonify({"authenticated": False}), 200

@@ -1288,7 +1288,7 @@
           if (!indexes.length) continue;
           try {
             els.statusText.textContent = 'マスを開いています…';
-            const data = await apiRequest('/api/mine/reveal_batch', { round_id: serverRoundId, indices });
+            const data = await apiRequest('/api/mine/reveal_batch', { round_id: serverRoundId, indices: indexes });
             const visualEvents = [];
             let hitBomb = false;
             for (const event of (data.events || [])) {

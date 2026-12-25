@@ -11048,9 +11048,9 @@ def api_mine_state():
     if currency not in ("$", "OWO"):
         return jsonify({"error": "invalid_currency"}), 400
     try:
+        mine_ensure_table()
         with connect(DATABASE_URL, connect_timeout=8) as connection:
             with connection.cursor() as cursor:
-                mine_ensure_table()
                 score = excavation_read_score(cursor, str(user["id"]), currency)
                 cursor.execute("""
                     SELECT round_id,board_size,bomb_count,bet,bomb_positions,revealed_positions,status,payout
@@ -11073,6 +11073,7 @@ def api_mine_start():
     data = request.get_json(silent=True) or {}
     currency = data.get("currency")
     try:
+        mine_ensure_table()
         size, bombs, bet = int(data.get("size")), int(data.get("bombs")), int(data.get("bet"))
     except (TypeError, ValueError):
         return jsonify({"error": "invalid_request"}), 400
@@ -11084,7 +11085,6 @@ def api_mine_start():
     try:
         with connect(DATABASE_URL, connect_timeout=8) as connection:
             with connection.cursor() as cursor:
-                mine_ensure_table()
                 score = excavation_read_score(cursor, user_id, currency, lock=True)
                 if score < bet:
                     connection.rollback()
@@ -11114,13 +11114,13 @@ def api_mine_reveal():
         return jsonify({"error": "login_required"}), 401
     data = request.get_json(silent=True) or {}
     try:
+        mine_ensure_table()
         round_id, index = int(data.get("round_id")), int(data.get("index"))
     except (TypeError, ValueError):
         return jsonify({"error": "invalid_request"}), 400
     try:
         with connect(DATABASE_URL, connect_timeout=8) as connection:
             with connection.cursor() as cursor:
-                mine_ensure_table()
                 cursor.execute("""
                     SELECT round_id,board_size,bomb_count,bet,bomb_positions,revealed_positions,status,payout
                     FROM web_mine_rounds WHERE round_id=%s AND user_id=%s FOR UPDATE
@@ -11206,13 +11206,13 @@ def api_mine_cashout():
         return jsonify({"error": "login_required"}), 401
     data = request.get_json(silent=True) or {}
     try:
+        mine_ensure_table()
         round_id = int(data.get("round_id"))
     except (TypeError, ValueError):
         return jsonify({"error": "invalid_request"}), 400
     try:
         with connect(DATABASE_URL, connect_timeout=8) as connection:
             with connection.cursor() as cursor:
-                mine_ensure_table()
                 cursor.execute("""
                     SELECT round_id,board_size,bomb_count,bet,bomb_positions,revealed_positions,status,payout,currency
                     FROM web_mine_rounds WHERE round_id=%s AND user_id=%s FOR UPDATE

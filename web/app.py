@@ -2373,6 +2373,99 @@ def api_mine_start():
         return jsonify({"error": "start_failed", "message": "開始に失敗しました。状態を再読み込みしてね。"}), 503
 
 
+@app.post("/api/mine/reveal_batch")
+def api_mine_reveal_batch():
+    user = session.get("user")
+    if not user:
+        return jsonify({"error": "login_required"}), 401
+    data = request.get_json(silent=True) or {}
+    try:
+        round_id = int(data.get("round_id"))
+        raw_indexes = data.get("indices") or []
+        if not isinstance(raw_indexes, list) or not raw_indexes or len(raw_indexes) > 25:
+            raise ValueError("invalid indices")
+        indexes = []
+        for value in raw_indexes:
+            index = int(value)
+            if index not in indexes:
+                indexes.append(index)
+    except (TypeError, ValueError):
+        return jsonify({"error": "invalid_request"}), 400
+
+    try:
+        events = []
+        final_score = None
+        with db_connection(DATABASE_URL, connect_timeout=8) as connection:
+            with connection.cursor() as cursor:
+                mine_ensure_table(cursor)
+                cursor.execute("""
+                    SELECT round_id,board_size,bomb_count,bet,bomb_positions,revealed_positions,status,payout,currency
+                    FROM web_mine_rounds WHERE round_id=%s AND user_id=%s FOR UPDATE
+                """, (round_id, str(user["id"])))
+                row = cursor.fetchone()
+                if not row or row[6] != "active":
+                    connection.rollback()
+                    return jsonify({"error": "round_not_active", "message": "進行中のゲームがありません。"}), 409
+
+                game = mine_round_payload(row[:8])
+                bombs = [int(x) for x in (json.loads(row[4]) if isinstance(row[4], str) else row[4])]
+                revealed = list(game["revealed"])
+                currency = row[8]
+                for index in indexes:
+                    if index < 0 or index >= game["size"] ** 2:
+                        connection.rollback()
+                        return jsonify({"error": "invalid_index"}), 400
+                    if game["status"] != "active":
+                        break
+                    if index in revealed:
+                        continue
+                    if index in bombs:
+                        cursor.execute("UPDATE web_mine_rounds SET status='lost',finished_at=NOW() WHERE round_id=%s", (round_id,))
+                        record_web_game_activity(cursor, user, "MINE", currency, game["bet"], 0, -game["bet"])
+                        game["status"] = "lost"
+                        game["bombs"] = bombs
+                        event_game = dict(game)
+                        events.append({"index": index, "bomb": True, "game": event_game})
+                        break
+
+                    revealed.append(index)
+                    status = "won" if len(revealed) == game["size"] ** 2 - game["bomb_count"] else "active"
+                    cursor.execute("""
+                        UPDATE web_mine_rounds SET revealed_positions=%s::jsonb,status=%s,
+                            finished_at=CASE WHEN %s='won' THEN NOW() ELSE NULL END
+                        WHERE round_id=%s
+                    """, (json.dumps(revealed), status, status, round_id))
+                    game["revealed"] = list(revealed)
+                    game["status"] = status
+                    probability = 1.0
+                    total = game["size"] ** 2
+                    for step in range(len(revealed)):
+                        probability *= (total-game["bomb_count"]-step)/(total-step)
+                    if status == "won":
+                        score = excavation_read_score(cursor, str(user["id"]), currency, lock=True)
+                        payout = int(game["bet"] * 0.97 / probability)
+                        excavation_write_score(cursor, str(user["id"]), currency, score + payout)
+                        final_score = score + payout
+                        cursor.execute("UPDATE web_mine_rounds SET payout=%s WHERE round_id=%s", (payout, round_id))
+                        record_web_game_activity(cursor, user, "MINE", currency, game["bet"], payout, payout-game["bet"])
+                        game["payout"] = payout
+                        game["multiplier"] = payout / game["bet"] if game["bet"] else 0
+                        game["estimated"] = payout
+                    else:
+                        game["multiplier"] = 0.97 / probability if probability > 0 else 0
+                        game["estimated"] = int(game["bet"] * game["multiplier"])
+                    events.append({"index": index, "bomb": False, "game": dict(game)})
+
+                connection.commit()
+        result = {"ok": True, "events": events}
+        if final_score is not None:
+            result["balance"] = final_score
+        return jsonify(result)
+    except Exception:
+        app.logger.exception("Mine batch reveal failed")
+        return jsonify({"error": "reveal_failed", "message": "マスを開けられませんでした。"}), 503
+
+
 @app.post("/api/mine/reveal")
 def api_mine_reveal():
     user = session.get("user")

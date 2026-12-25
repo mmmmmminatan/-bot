@@ -381,7 +381,7 @@
           </div>
           <p id="betWarning" class="hidden mt-1.5 text-xs font-medium text-rose-400 flex items-center gap-1">
             <span>!</span>
-            <span>Bet cannot exceed your current balance.</span>
+            <span>BETが現在のOWO残高を超えています。</span>
           </p>
         </div>
 
@@ -519,7 +519,7 @@
       <section class="flex-1 order-1 lg:order-2 bg-[#0f212e] p-4 sm:p-8 flex flex-col items-center justify-center space-y-4">
         <!-- Status Toast / Banner -->
         <div id="statusBanner" class="w-full max-w-[520px] min-h-[38px] px-3.5 py-2 rounded-xl bg-[#1a2c38]/90 border border-cardBorder flex items-center justify-between text-xs sm:text-sm text-slate-300">
-          <span id="statusText">Set your bet &amp; mines count, then press Bet to start.</span>
+          <span id="statusText">OWOスコアのBETと爆弾数を設定して開始。</span>
           <span id="gemsFoundBadge" class="font-bold tabular-nums text-emeraldGem shrink-0 ml-2">0 / 19 Gems</span>
         </div>
 
@@ -739,7 +739,7 @@
       needsCascade: false,
     };
 
-    // Combinatorial multiplier: 0.99 * C(25, k) / C(25 - mines, k)
+    // Combinatorial multiplier: 0.97 * C(25, k) / C(25 - mines, k)
     function computeMultiplier(revealedCount, mines) {
       if (revealedCount <= 0) return 1.0;
       const safeTotal = TOTAL_TILES - mines;
@@ -754,8 +754,8 @@
 
     function formatMoney(val) {
       return Number(val).toLocaleString('en-US', {
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2,
+        minimumFractionDigits: 0,
+        maximumFractionDigits: 0,
       }) + ' OWO';
     }
 
@@ -1394,7 +1394,7 @@
       }
       const rawBet = Math.floor(Number(els.betInput.value));
       if (!Number.isFinite(rawBet) || rawBet < 1) {
-        els.statusText.textContent = 'Enter a valid bet amount greater than $0.00.';
+        els.statusText.textContent = '1 OWO以上を入力してください。';
         SoundEngine.playClick(320);
         return;
       }
@@ -1462,7 +1462,7 @@
     els.modeManualBtn.addEventListener('click', () => {
       if (state.active || state.autoRunning || state.mode === 'manual') return;
       state.mode = 'manual';
-      els.statusText.textContent = 'Set your bet & mines count, then press Bet to start.';
+      els.statusText.textContent = 'OWOスコアのBETと爆弾数を設定して開始。';
       SoundEngine.playClick(520);
       renderUI();
     });
@@ -1513,7 +1513,7 @@
     els.doubleBetBtn.addEventListener('click', () => {
       if (state.active || state.autoRunning) return;
       const cur = Math.max(1, Number(els.betInput.value) || 0);
-      els.betInput.value = Math.min(state.balance || cur * 2, cur * 2).toFixed(2);
+      els.betInput.value = Math.min(state.balance || cur * 2, cur * 2).toFixed(0);
       SoundEngine.playClick(580);
       renderUI();
     });

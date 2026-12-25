@@ -8167,6 +8167,15 @@ def web_discord_link_request():
 
     if not WEB_BOT_LOOP.is_running() or not bot.is_ready():
         return jsonify({"ok": False, "error": "bot_unavailable", "message": "Botが起動していません。時間をおいて再試行してください。"}), 503
+    # Mbotに既存アカウント（残高データ）が登録されているDiscord IDだけを受け付ける。
+    # DB読み込みに失敗した場合は安全側に倒してDMを送らない。
+    if target_id not in scores:
+        return jsonify({
+            "ok": False,
+            "error": "mbot_not_linked",
+            "message": "このDiscord IDはMbotに登録されていません。先にMbotと連携してください。"
+        }), 404
+
     request_token = secrets.token_urlsafe(32)
     with WEB_LINK_REQUESTS_LOCK:
         for key in [k for k,v in WEB_LINK_REQUESTS.items() if v["expires_at"] < time.time() or v["status"] != "pending"]:

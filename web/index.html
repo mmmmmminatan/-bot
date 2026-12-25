@@ -1072,32 +1072,51 @@
 
   <script id="mbot-game-navigation">
     (() => {
-      // Register the page cache without downloading any game pages up front.
+      // Cache game documents in the background so navigation does not wait for the server.
       const swReady = ('serviceWorker' in navigator)
         ? navigator.serviceWorker.register('/mbet-sw.js', {scope:'/'}).then(() => navigator.serviceWorker.ready).catch(() => null)
         : Promise.resolve(null);
       const prefetched = new Set();
-      const prefetchOnIntent = event => {
-        const link = event.target.closest('a.game[href^="/"]');
-        if (!link) return;
-        const url = new URL(link.href, location.origin);
-        if (url.origin !== location.origin || prefetched.has(url.href)) return;
-        prefetched.add(url.href);
+      const warm = async path => {
+        if (!path || prefetched.has(path)) return;
+        prefetched.add(path);
         const hint = document.createElement('link');
         hint.rel = 'prefetch';
         hint.as = 'document';
-        hint.href = url.href;
+        hint.href = path;
         hint.fetchPriority = 'low';
         document.head.appendChild(hint);
-        swReady.then(reg => {
-          const target = reg?.active || navigator.serviceWorker?.controller;
-          if (target) target.postMessage({type:'WARM_PAGE',url:url.pathname});
-        });
+        const reg = await swReady;
+        const target = reg?.active || navigator.serviceWorker?.controller;
+        if (target) target.postMessage({type:'WARM_PAGE',url:path});
+      };
+      const prefetchOnIntent = event => {
+        const link = event.target?.closest?.('a.game[href^="/"]');
+        if (!link) return;
+        const url = new URL(link.href, location.origin);
+        if (url.origin === location.origin) warm(url.pathname);
       };
       document.addEventListener('pointerover', prefetchOnIntent, {passive:true});
+      document.addEventListener('pointerdown', prefetchOnIntent, {passive:true,capture:true});
       document.addEventListener('focusin', prefetchOnIntent);
       document.addEventListener('touchstart', prefetchOnIntent, {passive:true,capture:true});
-      // Only the game the visitor is about to open is prefetched.
+
+      // Warm every lobby game gradually during idle time; taps then use the local cache.
+      const warmLobbyGames = async () => {
+        const paths = [...new Set([...document.querySelectorAll('a.game[href^="/"]')]
+          .map(link => new URL(link.href, location.origin))
+          .filter(url => url.origin === location.origin)
+          .map(url => url.pathname))];
+        for (const path of paths) {
+          await warm(path);
+          await new Promise(resolve => setTimeout(resolve, 180));
+        }
+      };
+      if ('requestIdleCallback' in window) {
+        requestIdleCallback(() => warmLobbyGames(), {timeout:1200});
+      } else {
+        setTimeout(warmLobbyGames, 700);
+      }
     })();
   </script>
 

@@ -1400,7 +1400,7 @@
       }
       if (rawBet > state.balance + 1e-9) {
         els.betWarning.classList.remove('hidden');
-        els.statusText.textContent = 'Bet cannot exceed your current balance.';
+        els.statusText.textContent = 'BETが現在のOWO残高を超えています。';
         SoundEngine.playClick(320);
         return;
       }

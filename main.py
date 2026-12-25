@@ -445,7 +445,7 @@ _JSON_CACHE = {}
 
 
 def load_json_many(items):
-    """Load startup JSON state in one Turso connection and one SELECT."""
+    """Load startup JSON state from the configured database in one SELECT."""
     if not DATABASE_URL:
         raise RuntimeError("DATABASE_URL is required; local JSON storage is disabled.")
 
@@ -464,7 +464,17 @@ def load_json_many(items):
                     f"SELECT data_key, payload FROM bot_json_data WHERE data_key IN ({placeholders})",
                     tuple(keys),
                 )
-                found = {str(row[0]): row[1] for row in cursor.fetchall()}
+                found = {}
+                for row in cursor.fetchall():
+                    key, payload = str(row[0]), row[1]
+                    # D1 REST returns JSON columns as serialized strings.
+                    # Decode them so dict/list/bool defaults keep their types.
+                    if isinstance(payload, str):
+                        try:
+                            payload = json.loads(payload)
+                        except (TypeError, ValueError):
+                            pass
+                    found[key] = payload
 
                 absent = [(key, json.dumps(default, ensure_ascii=False))
                           for key, default in missing.items() if key not in found]
@@ -477,10 +487,10 @@ def load_json_many(items):
                     )
                 for key, default in missing.items():
                     _JSON_CACHE[key] = found.get(key, default)
-                    print(f"[TURSO] Loaded: {key}" if key in found else f"[TURSO] Initialized: {key}")
+                    print(f"[D1] Loaded: {key}" if key in found else f"[D1] Initialized: {key}")
         return {key: _JSON_CACHE[key] for key in normalized}
     except Exception:
-        print("[TURSO LOAD ERROR] startup batch")
+        print("[D1 LOAD ERROR] startup batch")
         traceback.print_exc()
         raise
 
@@ -494,7 +504,7 @@ def load_json(path, default):
 
 
 def save_json(path, data):
-    """Persist application state exclusively to Turso JSONB."""
+    """Persist application state exclusively to the configured database JSON column."""
     if not DATABASE_URL:
         raise RuntimeError("DATABASE_URL is required; local JSON storage is disabled.")
 
@@ -514,9 +524,9 @@ def save_json(path, data):
                     (str(path), json.dumps(data, ensure_ascii=False)),
                 )
         _JSON_CACHE[str(path)] = data
-        print(f"[TURSO] Saved: {path}")
+        print(f"[D1] Saved: {path}")
     except Exception:
-        print(f"[TURSO SAVE ERROR] {path}")
+        print(f"[D1 SAVE ERROR] {path}")
         traceback.print_exc()
         raise
 

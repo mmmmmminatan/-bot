@@ -59,7 +59,20 @@
     .guest-promo-login{position:absolute;left:50%;bottom:-2%;transform:translateX(-50%);display:block;width:min(64%,680px);line-height:0;transition:filter .15s,transform .15s}
     .guest-promo-login:hover{filter:brightness(1.12);transform:translateX(-50%) scale(1.025)}
     .guest-promo-login img{display:block;width:100%;height:auto}
-    @media(max-width:680px){.guest-promo{margin:16px 0 28px;border-radius:16px}.guest-promo-login{width:72%;bottom:-2%}}
+    .guest-promo-info{position:absolute;z-index:4;right:3.5%;top:7%;width:6.5%;aspect-ratio:1;border:0;border-radius:50%;padding:0;background:transparent;color:transparent;cursor:pointer}
+    .bonus-info-dialog{width:min(460px,calc(100% - 32px));max-height:82vh;overflow:auto;border:1px solid #6544c7;border-radius:20px;background:linear-gradient(155deg,#17113b,#101a39 65%,#101b2b);color:#fff;padding:22px;box-shadow:0 0 32px rgba(150,55,255,.3)}
+    .bonus-info-dialog::backdrop{background:rgba(3,4,18,.78);backdrop-filter:blur(5px)}
+    .bonus-info-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}
+    .bonus-info-head h2{margin:0;font-size:20px;font-weight:900}
+    .bonus-info-close{width:38px;height:38px;padding:0;border-radius:50%;font-size:22px;background:#29234a;border:1px solid #55428d}
+    .bonus-info-amount{margin:12px 0 18px;padding:15px;border:1px solid rgba(255,190,40,.55);border-radius:14px;background:rgba(255,170,20,.1);text-align:center}
+    .bonus-info-amount strong{display:block;color:#ffd45a;font-size:clamp(25px,7vw,34px);font-weight:950}
+    .bonus-info-amount span{font-size:12px;color:#d8c9ff;font-weight:800}
+    .bonus-info-list{display:grid;gap:12px;margin:0;padding:0;list-style:none}
+    .bonus-info-list li{padding:13px 14px;border:1px solid rgba(170,150,230,.22);border-radius:12px;background:rgba(255,255,255,.045);line-height:1.65;font-size:14px}
+    .bonus-info-list b{display:block;margin-bottom:3px;color:#e4d4ff}
+    .bonus-info-note{margin:15px 0 0;color:#bcb4d7;font-size:11px;line-height:1.7}
+    @media(max-width:680px){.guest-promo{margin:16px 0 28px;border-radius:16px}.guest-promo-login{width:72%;bottom:-2%}.guest-promo-info{right:3.5%;top:7%;width:7%}}
 
     .account{display:none;margin:0 0 26px;padding:18px;border:1px solid var(--line);border-radius:16px;background:var(--card)}
     .account.visible{display:block}.account-top{display:flex;align-items:center;gap:14px}.avatar{width:46px;height:46px;border-radius:50%;background:var(--surface);object-fit:cover}
@@ -353,10 +366,25 @@
     <main>
       <section class="guest-promo" id="guestPromo" aria-label="初回ログイン特典">
         <img class="guest-promo-art" src="/game-icon-webp/first_login_bonus_transparent.webp?v=20261226-1" alt="初回ログイン限定 10,000,000 OwOプレゼント">
+        <button class="guest-promo-info" id="guestPromoInfo" type="button" aria-label="初回ログイン特典の条件を確認"></button>
         <a class="guest-promo-login" href="/login" aria-label="Discordでログイン">
           <img src="/game-icon-webp/discord_login_button.webp?v=20261226-1" alt="Discordでログイン">
         </a>
       </section>
+      <dialog class="bonus-info-dialog" id="bonusInfoDialog" aria-labelledby="bonusInfoTitle">
+        <div class="bonus-info-head">
+          <h2 id="bonusInfoTitle">初回ログイン特典の条件</h2>
+          <button class="bonus-info-close" id="bonusInfoClose" type="button" aria-label="閉じる">×</button>
+        </div>
+        <div class="bonus-info-amount"><strong>10,000,000 OWO</strong><span>初回ログイン限定プレゼント</span></div>
+        <ul class="bonus-info-list">
+          <li><b>対象者</b>mbetに初めてDiscordログインするアカウント</li>
+          <li><b>受取回数</b>1つのDiscordアカウントにつき1回限り</li>
+          <li><b>特典内容</b>ゲーム内スコア 10,000,000 OWO</li>
+          <li><b>利用条件</b>OWOはmbet内のゲームで使用する仮想スコアです。現金・換金・払い出し・譲渡はできません。</li>
+        </ul>
+        <p class="bonus-info-note">不正な複数アカウント利用などが確認された場合、特典の対象外となることがあります。</p>
+      </dialog>
       <section class="hero welcome-hero" id="welcomeHero" hidden>
         <div class="eyebrow">mbet · GAME LOBBY</div>
         <h1><span id="welcomePrefix">Welcome, </span><span id="username">Guest</span><span id="welcomeSuffix">!</span></h1>
@@ -898,6 +926,11 @@
       if('requestIdleCallback' in window)requestIdleCallback(startSecondaryLobbyData,{timeout:2200});
       else setTimeout(startSecondaryLobbyData,1200);
       applyLanguage();
+      // First-login bonus information popover.
+      const bonusInfoDialog=document.getElementById('bonusInfoDialog');
+      document.getElementById('guestPromoInfo')?.addEventListener('click',()=>bonusInfoDialog?.showModal());
+      document.getElementById('bonusInfoClose')?.addEventListener('click',()=>bonusInfoDialog?.close());
+      bonusInfoDialog?.addEventListener('click',event=>{if(event.target===bonusInfoDialog)bonusInfoDialog.close();});
       // Re-check on OAuth return and when Safari restores the page from its cache.
       loadAccount();
       window.addEventListener('pageshow', event => {

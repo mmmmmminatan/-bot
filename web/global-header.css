@@ -528,3 +528,32 @@ html,body{background:#142b36!important;color:#f5f7fa}
   #mbot-global-header .mbot-header-icon i{top:2px;right:0;width:7px;height:7px}
   #mbot-global-header #mbotProfile svg{width:28px;height:28px}
 }
+
+
+/* 2026-12-26: center the balance capsule in the viewport on desktop and mobile. */
+#mbot-global-header{position:relative!important;justify-content:space-between!important}
+#mbot-global-header .mbot-brand{position:relative!important;z-index:2!important}
+#mbot-global-header .mbot-actions{position:static!important;flex:1 1 auto!important;justify-content:flex-end!important}
+#mbot-global-header #mbotWallet{
+  position:absolute!important;left:50%!important;top:50%!important;
+  transform:translate(-50%,-50%)!important;
+  width:clamp(190px,42vw,400px)!important;min-width:0!important;
+  max-width:400px!important;flex:none!important;margin:0!important;
+}
+#mbot-global-header #mbotNotifications{margin-left:auto!important}
+#mbot-global-header .mbot-header-icon{z-index:2!important}
+@media(max-width:600px){
+  #mbot-global-header{padding:0 9px!important;gap:4px!important}
+  #mbot-global-header .mbot-brand{flex:0 0 clamp(76px,22vw,100px)!important;width:clamp(76px,22vw,100px)!important;max-width:100px!important}
+  #mbot-global-header #mbotWallet{
+    width:clamp(178px,53vw,300px)!important;max-width:300px!important;
+    height:52px!important;padding:4px 5px!important;gap:5px!important;
+  }
+  #mbot-global-header .mbot-header-icon{width:28px!important;flex:0 0 28px!important}
+  #mbot-global-header .mbot-header-icon svg{width:24px!important;height:24px!important}
+}
+@media(max-width:380px){
+  #mbot-global-header #mbotWallet{width:174px!important}
+  #mbot-global-header .mbot-currency-mark.is-owo{width:36px!important;height:36px!important;flex-basis:36px!important}
+  #mbot-global-header .mbot-wallet-action{width:36px!important;height:36px!important;flex-basis:36px!important}
+}

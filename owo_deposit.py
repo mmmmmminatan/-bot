@@ -130,17 +130,20 @@ class AmountModal(discord.ui.Modal):
         if self.kind == "withdraw":
             with db() as conn:
                 with conn.cursor() as cur:
-                    cur.execute("""
-                        SELECT COALESCE(SUM(bet),0)
-                        FROM web_game_activity
-                        WHERE user_id=%s AND currency='OWO'
-                    """, (str(interaction.user.id),))
-                    wager_row = cur.fetchone()
-                    wagered = int(wager_row[0] or 0) if wager_row else 0
+                    cur.execute("SELECT 1 FROM web_welcome_bonus WHERE user_id=%s", (str(interaction.user.id),))
+                    is_welcome_recipient = cur.fetchone() is not None
+                    if is_welcome_recipient:
+                        cur.execute("""
+                            SELECT COALESCE(SUM(bet),0)
+                            FROM web_game_activity
+                            WHERE user_id=%s AND currency='OWO'
+                        """, (str(interaction.user.id),))
+                        wager_row = cur.fetchone()
+                        wagered = int(wager_row[0] or 0) if wager_row else 0
             required_wager = 15_000_000
-            if wagered < required_wager:
+            if is_welcome_recipient and wagered < required_wager:
                 await interaction.response.send_message(
-                    f"出金条件未達成です。累計ベット：{wagered:,} / {required_wager:,} OWO\n"
+                    f"初回ログイン特典の交換条件未達成です。累計ベット：{wagered:,} / {required_wager:,} OWO\n"
                     f"あと **{required_wager-wagered:,} OWO** のベットが必要です。",
                     ephemeral=True,
                 )

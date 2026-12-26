@@ -393,3 +393,7 @@ body.mbot-has-global-nav:has(.table-wrap) .shell{height:calc(100dvh - 76px - env
     width:30px!important;height:30px!important;flex-basis:30px!important;
   }
 }
+
+
+/* Replace legacy page-specific bottom bars with the shared four-tab navigation. */
+.mobile-nav{display:none!important}

@@ -878,7 +878,7 @@ nav>
         bucketIndex: rights,
         currentRow: 0,
         progress: 0, // 0..1 within current segment
-        speed: 4.3,  // rows per second
+        speed: 10.0, // rows per second; faster drop animation
         fromX: startX,
         fromY: layout.startY - layout.spacingY * 0.75,
         toX: layout.centerX + (path[0] === 0 ? -0.5 : 0.5) * layout.spacingX,
@@ -1335,7 +1335,7 @@ nav>
         steps: pendingSteps,
         pocket: pendingSteps.reduce((sum, step) => sum + step, 0)
       });
-      pendingBall.speed = 0.8;
+      pendingBall.speed = 10.0; // keep the preview moving while the server reserves the bet
       pendingBall.pending = true;
 
       playRequestPending = true;

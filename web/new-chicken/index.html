@@ -738,8 +738,8 @@ if (stepIndex === 0) return SIDEWALK_WIDTH * 0.52;
 return SIDEWALK_WIDTH + (stepIndex - 0.5) * LANE_WIDTH;
 }
 // Practice mode: no real balance or external wallet is read or changed.
-onlineCountEl.textContent = 'LIVE';
-liveTickerEl.innerHTML = '<span>🐔 CHICKEN ROAD</span><span class="live-win-amount">OWO SCORE</span>';
+if (onlineCountEl) onlineCountEl.textContent = 'LIVE';
+if (liveTickerEl) liveTickerEl.innerHTML = '<span>🐔 CHICKEN ROAD</span><span class="live-win-amount">OWO SCORE</span>';
 // Controls
 function updateBalanceUI() {
 balanceDisplay.textContent = balance.toLocaleString('en-US', { maximumFractionDigits: 2 });
@@ -1541,14 +1541,14 @@ function loop() {
 try { update(); } catch (error) {
 console.error('Chicken Road update failed:', error);
 if (!renderErrorShown) {
-liveTickerEl.innerHTML = '<span>CHICKEN ROAD</span><span class="live-win-amount">画面を初期化中</span>';
+if (liveTickerEl) liveTickerEl.innerHTML = '<span>CHICKEN ROAD</span><span class="live-win-amount">画面を初期化中</span>';
 renderErrorShown = true;
 }
 }
 try { render(); } catch (error) {
 console.error('Chicken Road render failed:', error);
 if (!renderErrorShown) {
-liveTickerEl.innerHTML = '<span>CHICKEN ROAD</span><span class="live-win-amount">描画エラー</span>';
+if (liveTickerEl) liveTickerEl.innerHTML = '<span>CHICKEN ROAD</span><span class="live-win-amount">描画エラー</span>';
 renderErrorShown = true;
 }
 }

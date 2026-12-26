@@ -6967,23 +6967,19 @@ def vip_plus_role_id():
 
 
 def web_member_has_vip_plus(user_id):
-    """Check the separately configured VIP+ role, without changing ordinary VIP access."""
+    """Use the bot's in-memory Discord member cache; never block a game request on HTTP."""
     role_id = vip_plus_role_id()
-    if not role_id or not TOKEN:
+    if not role_id:
         return False
-    headers = {"Authorization": f"Bot {TOKEN}", "User-Agent": "MBOT-Web/1.0"}
-    member_req = Request(
-        f"https://discord.com/api/guilds/{BLACKJACK_VIP_GUILD_ID}/members/{user_id}",
-        headers=headers,
-    )
     try:
-        with urlopen(member_req, timeout=10) as response:
-            member = json.loads(response.read().decode("utf-8"))
-    except HTTPError as exc:
-        if exc.code == 404:
-            return False
-        raise
-    return role_id in {str(value) for value in member.get("roles", [])}
+        guild = bot.get_guild(int(BLACKJACK_VIP_GUILD_ID))
+        member = guild.get_member(int(user_id)) if guild else None
+    except (TypeError, ValueError):
+        member = None
+    # The Discord bot has members intent enabled. If a member is not cached,
+    # settle without VIP+ extras rather than adding up to a 10-second API wait.
+    return bool(member and any(str(getattr(role, "id", "")) == role_id
+                               for role in getattr(member, "roles", [])))
 
 
 def mbot_is_vip_plus_member(member):

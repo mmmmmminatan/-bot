@@ -1,6 +1,6 @@
 /* Shared desktop + landscape-tablet navigation rail. Mobile portrait is unchanged. */
 .mbot-desktop-nav{display:none}
-@media (min-width:600px) and (orientation:landscape) and (min-height:550px){
+@media (min-width:600px) and (orientation:landscape){
   html,body{min-width:0}
   body{box-sizing:border-box;display:block!important;padding-left:210px!important;padding-right:0!important}
   body.mbot-desktop-has-header{padding-top:72px!important}

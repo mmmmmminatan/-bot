@@ -1073,7 +1073,7 @@
     document.getElementById('closeProfile')?.addEventListener('click',()=>profileDialog?.close());
     profileDialog?.addEventListener('click',event=>{if(event.target===profileDialog)profileDialog.close();});
     document.getElementById('openLanguage').addEventListener('click',()=>{close();document.getElementById('mbotSettings')?.click();});
-    document.getElementById('openSupport').addEventListener('click',()=>{show('info','サポート');document.getElementById('moreInfoText').textContent='サポート窓口の案内は現在準備中です。';});
+    document.getElementById('openSupport').addEventListener('click',()=>{close();document.getElementById('navChat')?.click();});
     document.getElementById('openRules').addEventListener('click',()=>{show('info','ルール');document.getElementById('moreInfoText').textContent='ゲーム内スコアのみを使用します。現金の賭けや払い出しはありません。';});
     document.getElementById('moreLogout').addEventListener('click',()=>{close();document.getElementById('logoutButton')?.click();});
     document.getElementById('navGames').addEventListener('click',e=>{

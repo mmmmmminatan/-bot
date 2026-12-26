@@ -961,7 +961,7 @@
             <span id="soundLabel">Sound On</span>
           </button>
         </div>
-        <span class="font-semibold opacity-70">Mbot • HiLo Free Play</span>
+        <span class="font-semibold opacity-70">Mbot • HiLo OWO</span>
       </footer>
     </main>
   </div>
@@ -970,8 +970,8 @@
     /* ============================================================
        Constants & Card Definitions
        ============================================================ */
-    const INITIAL_BALANCE = 0; // OWO score is loaded from the authenticated account API
-    const HOUSE_EDGE = 0; // Free-play odds only; no score is staked or paid out
+    const INITIAL_BALANCE = 0;
+    const HOUSE_EDGE = 0.05;
     const RANKS = [
       { value: 1, label: 'A' },
       { value: 2, label: '2' },
@@ -1392,131 +1392,133 @@
     /* ============================================================
        Game Actions
        ============================================================ */
-    function startGame() {
-      // HiLo is free-play. OWO is displayed as the linked account score only;
-      // starting a round never reserves, deducts, or risks score.
-      state.betAmount = 0;
-      state.isPlaying = true;
-      state.currentMultiplier = 1.0;
-      state.streak = 0;
-      state.history = [{
-        card: state.currentCard,
-        num: 1,
-        choice: 'start',
-        status: 'start',
-        multLabel: 'Start',
-      }];
+    let csrfToken = "";
+    let serverGame = null;
 
-      el.cashoutOverlay.classList.add('hidden');
+    function cardFromServer(card) {
+      if (!card) return null;
+      const suit = SUITS.find(s => s.symbol === card.suit) || {symbol: card.suit || "♠", color: "#1a2c38"};
+      const rank = RANKS[Math.max(0, Math.min(12, Number(card.value) - 1))];
+      return {rank, suit};
+    }
+
+    async function highlowRequest(path, body = null) {
+      const response = await fetch(path, {
+        method: body ? "POST" : "GET",
+        credentials: "same-origin",
+        cache: "no-store",
+        headers: body ? {"Content-Type": "application/json", "X-CSRF-Token": csrfToken} : {},
+        body: body ? JSON.stringify(body) : undefined
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || data.error || "HiLoの通信に失敗しました。");
+      return data;
+    }
+
+    function applyServerGame(data) {
+      serverGame = data.state;
+      state.balance = Number(data.balance || 0);
+      state.isPlaying = !!(serverGame && !serverGame.finished);
+      if (serverGame) {
+        state.betAmount = Number(serverGame.bet || state.betAmount);
+        state.streak = Number(serverGame.streak || 0);
+        state.currentMultiplier = state.betAmount > 0
+          ? Number(serverGame.prize || state.betAmount) / state.betAmount : 1;
+        const card = cardFromServer(serverGame.current);
+        if (card) state.currentCard = card;
+      }
       updateBalanceUI();
-      renderHistoryRibbon();
+      updateOddsUI();
       updateControlsUI();
+    }
+
+    async function startGame() {
+      if (state.isAnimating) return;
+      const bet = Math.floor(Number(el.betInput.value));
+      if (!Number.isFinite(bet) || bet < 5) {
+        showToast("BETは5以上の整数で入力してね。", "error");
+        return;
+      }
+      try {
+        el.mainActionBtn.disabled = true;
+        const data = await highlowRequest("/api/highlow/start", {bet, currency: "OWO", mode: "normal"});
+        applyServerGame(data);
+        state.history = [{
+          card: state.currentCard, num: 1, choice: "start", status: "start", multLabel: "Start"
+        }];
+        el.cashoutOverlay.classList.add("hidden");
+        renderHistoryRibbon();
+        updateControlsUI();
+      } catch (error) {
+        showToast(error.message, "error");
+        el.mainActionBtn.disabled = false;
+      }
     }
 
     async function makeGuess(type) {
-      if (!state.isPlaying || state.isAnimating) return;
-      const prevCard = state.currentCard;
-      const odds = calcOdds(prevCard.rank.value);
-      const pick = odds[type];
-      if (!pick || pick.count === 0) return;
-
-      const nextCard = drawCard();
-      let won = false;
-      if (type === 'higher') won = nextCard.rank.value > prevCard.rank.value;
-      else if (type === 'equal') won = nextCard.rank.value === prevCard.rank.value;
-      else if (type === 'lower') won = nextCard.rank.value < prevCard.rank.value;
-
-      const nextNum = state.history.length + 1;
-
-      if (won) {
-        state.streak += 1;
-        state.currentMultiplier *= pick.mult;
-        await animateToCard(nextCard, 'win');
-        sfx.win(state.streak);
-
-        state.history.push({
-          card: nextCard,
-          num: nextNum,
-          choice: type,
-          status: 'win',
-          multLabel: `${state.currentMultiplier.toFixed(2)}×`,
-        });
-        renderHistoryRibbon();
+      if (!state.isPlaying || state.isAnimating || !serverGame) return;
+      const action = type === "higher" ? "high" : type === "lower" ? "low" : "same";
+      const previousCard = state.currentCard;
+      try {
+        state.isAnimating = true;
         updateControlsUI();
-      } else {
-        await animateToCard(nextCard, 'lose');
-        sfx.lose();
-
+        const data = await highlowRequest("/api/highlow/action", {action});
+        const nextCard = cardFromServer(data.state && data.state.current);
+        applyServerGame(data);
+        if (nextCard && (nextCard.rank.value !== previousCard.rank.value || nextCard.suit.symbol !== previousCard.suit.symbol)) {
+          await animateToCard(nextCard, data.state.finished ? (Number(data.state.payout || 0) > 0 ? "win" : "lose") : "win");
+        } else {
+          state.isAnimating = false;
+        }
+        const won = Number(data.state.last_won || 0) > 0 || (!data.state.finished && data.state.last_result && data.state.last_result.includes("正解"));
+        if (won) sfx.win(state.streak);
+        else if (data.state.finished) sfx.lose();
         state.history.push({
-          card: nextCard,
-          num: nextNum,
+          card: state.currentCard,
+          num: state.history.length + 1,
           choice: type,
-          status: 'lose',
-          multLabel: '0.00×',
+          status: won ? "win" : (data.state.finished ? "lose" : "skip"),
+          multLabel: state.currentMultiplier.toFixed(2) + "×"
         });
         renderHistoryRibbon();
-
-        state.stats.losses += 1;
-        state.stats.profitHistory.push(state.stats.profit);
+        state.stats.wagered = Number(serverGame.bet || state.betAmount);
+        if (data.state.finished) {
+          if (Number(data.state.payout || 0) > 0) state.stats.wins += 1;
+          else state.stats.losses += 1;
+          el.cashoutMult.textContent = Number(data.state.payout || 0).toLocaleString("en-US") + " OWO";
+          el.cashoutAmount.textContent = data.state.last_result || "Round complete";
+          el.cashoutOverlay.classList.remove("hidden");
+          sfx.cashout();
+        }
         updateStatsUI();
-
-        state.isPlaying = false;
-        state.currentMultiplier = 1.0;
-        state.streak = 0;
         updateControlsUI();
+      } catch (error) {
+        state.isAnimating = false;
+        updateControlsUI();
+        showToast(error.message, "error");
       }
     }
 
-    function cashout() {
+    async function cashout() {
       if (!state.isPlaying || state.streak <= 0 || state.isAnimating) return;
-      // Ending a free-play round does not alter the linked OWO score.
-      const freePlayPoints = state.streak;
-      state.stats.wins += 1;
-      state.stats.profitHistory.push(state.stats.profit);
-
-      el.cashoutMult.textContent = `${freePlayPoints} correct`;
-      el.cashoutAmount.textContent = 'Practice complete';
-      el.cashoutOverlay.classList.remove('hidden');
-      sfx.cashout();
-
-      state.isPlaying = false;
-      state.currentMultiplier = 1.0;
-      state.streak = 0;
-
-      updateBalanceUI();
-      updateStatsUI();
-      updateControlsUI();
-
-      clearTimeout(cashout._t);
-      cashout._t = setTimeout(() => {
-        el.cashoutOverlay.classList.add('hidden');
-      }, 2400);
+      try {
+        el.mainActionBtn.disabled = true;
+        const data = await highlowRequest("/api/highlow/action", {action: "fin"});
+        applyServerGame(data);
+        el.cashoutMult.textContent = Number(data.state.payout || 0).toLocaleString("en-US") + " OWO";
+        el.cashoutAmount.textContent = "スコアを確定しました";
+        el.cashoutOverlay.classList.remove("hidden");
+        sfx.cashout();
+        updateStatsUI();
+        updateControlsUI();
+      } catch (error) {
+        showToast(error.message, "error");
+        updateControlsUI();
+      }
     }
 
     async function skipCard() {
-      if (state.isAnimating) return;
-      sfx.skip();
-      const nextCard = drawCard();
-      await animateToCard(nextCard);
-
-      if (state.isPlaying) {
-        state.history.push({
-          card: nextCard,
-          num: state.history.length + 1,
-          choice: 'skip',
-          status: 'skip',
-          multLabel: 'Skip',
-        });
-      } else {
-        state.history = [{
-          card: nextCard,
-          num: 1,
-          choice: 'start',
-          status: 'start',
-          multLabel: 'Start',
-        }];
-      }
-      renderHistoryRibbon();
+      showToast("スキップは使用できません。HIGH / SAME / LOWを選んでね。", "error");
     }
 
     function refillBalance() {
@@ -1547,9 +1549,9 @@
       btn.addEventListener('click', () => {
         if (state.isPlaying) return;
         let val = parseFloat(el.betInput.value) || 0;
-        if (btn.dataset.action === 'half') val = Math.max(0.01, val / 2);
-        if (btn.dataset.action === 'double') val = Math.min(state.balance, val * 2);
-        el.betInput.value = Number(val.toFixed(2));
+        if (btn.dataset.action === 'half') val = Math.max(5, Math.floor(val / 2));
+        if (btn.dataset.action === 'double') val = Math.min(state.balance, Math.floor(val * 2));
+        el.betInput.value = String(Math.max(5, Math.floor(val)));
         updateOddsUI();
       });
     });
@@ -1575,38 +1577,43 @@
     /* ============================================================
        Init
        ============================================================ */
-    function init() {
+    async function init() {
       state.currentCard = drawCard();
-      state.history = [{
-        card: state.currentCard,
-        num: 1,
-        choice: 'start',
-        status: 'start',
-        multLabel: 'Start',
-      }];
+      state.history = [{card: state.currentCard, num: 1, choice: "start", status: "start", multLabel: "Start"}];
       updateBalanceUI();
-      // Read the real linked OWO score from the server; never use a local HiLo wallet.
-      fetch('/api/plinko/balance', { credentials: 'same-origin', cache: 'no-store' })
-        .then(async (response) => {
-          const data = await response.json();
-          if (!response.ok || !data.authenticated) throw new Error('Discord login required');
-          state.balance = Number(data.owo_balance || 0);
-          updateBalanceUI();
-        })
-        .catch(() => {
-          if (el.balanceDisplay) el.balanceDisplay.textContent = 'ログインが必要';
-        });
-      // Remove stake controls: this page is free-play and does not spend OWO score.
+      try {
+        const me = await fetch("/api/me", {credentials: "same-origin", cache: "no-store"}).then(r => r.json());
+        if (!me.authenticated) throw new Error("Discordログインが必要です。");
+        csrfToken = me.csrf_token || "";
+        if (!csrfToken) throw new Error("CSRFトークンを取得できません。");
+        const data = await highlowRequest("/api/highlow/state?currency=OWO");
+        applyServerGame(data);
+        if (serverGame && !serverGame.finished) {
+          state.history = (serverGame.history || []).map((card, index) => ({
+            card: cardFromServer(card), num: index + 1, choice: "higher", status: "win", multLabel: ""
+          }));
+          state.history.unshift({card: cardFromServer(serverGame.current), num: 1, choice: "start", status: "start", multLabel: "Start"});
+        }
+      } catch (error) {
+        if (el.balanceDisplay) el.balanceDisplay.textContent = error.message;
+        showToast(error.message, "error");
+      }
+      el.betInput.min = "5";
+      el.betInput.step = "1";
+      el.betInput.value = String(Math.max(5, Math.floor(Number(el.betInput.value) || 500)));
       const betRow = el.betInput && el.betInput.parentElement && el.betInput.parentElement.parentElement && el.betInput.parentElement.parentElement.parentElement;
-      if (betRow) betRow.style.display = 'none';
-      document.querySelectorAll('.bet-mod-btn').forEach((button) => button.style.display = 'none');
+      if (betRow) betRow.style.display = "";
+      document.querySelectorAll(".bet-mod-btn").forEach(button => button.style.display = "");
+      document.querySelectorAll("#skipBtnCard, #skipBtnFull").forEach(button => button.style.display = "none");
+      const footerLabel = document.querySelector("footer span.font-semibold");
+      if (footerLabel) footerLabel.textContent = "Mbot • HiLo OWO";
       updateCardFace(state.currentCard);
       renderHistoryRibbon();
       updateControlsUI();
       updateStatsUI();
     }
 
-    init();
+    init();    init();
   </script>
 </body>
 </html>

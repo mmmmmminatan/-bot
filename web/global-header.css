@@ -435,3 +435,14 @@ html,body{background-color:#041225!important}
   border-top:1px solid #14283d!important;
   box-shadow:0 10px 0 0 #041225!important;
 }
+
+/* Shared Stake-inspired navy/blue theme for every game page */
+html,body{background:#142b36!important;color:#f5f7fa}
+#mbot-global-header{background:rgba(16,35,45,.97)!important;border-bottom-color:#304956!important;color:#f5f7fa!important}
+#mbot-global-header button,#mbot-global-header a{background:#203744;color:#f5f7fa;border-color:#304956}
+#mbot-global-header .mbot-login{background:#1475e1!important;color:#fff!important;border-color:#1475e1!important}
+#mbot-global-header .mbot-online{background:transparent!important;color:#5da5f2!important}
+.mbot-wallet-dialog,.mbot-settings-dialog,.mbot-online-dialog,.mbot-more-dialog{background:#203744!important;border-color:#304956!important;color:#f5f7fa!important}
+.mbot-wallet-dialog::backdrop,.mbot-settings-dialog::backdrop,.mbot-online-dialog::backdrop,.mbot-more-dialog::backdrop{background:#071820cc!important}
+.mbot-currency-choices button,.mbot-more-item,.mbot-settings-dialog select,.mbot-scale-setting select{background:#1b303c!important;border-color:#304956!important;color:#f5f7fa!important}
+.mbot-currency-choices button.active{border-color:#1475e1!important;color:#7bb8ff!important;box-shadow:0 0 0 1px #1475e1 inset!important}

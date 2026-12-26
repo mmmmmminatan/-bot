@@ -4611,3 +4611,124 @@ def warm_game_icon_cache():
 
 
 warm_game_icon_cache()
+
+
+# Separate four-colour reel game. The original 0-36 roulette remains unchanged.
+GAME_MAINTENANCE["roulettecolors"] = {
+    "label": "Color Roulette",
+    "message": "Color Rouletteはメンテナンス中です。",
+}
+GAME_PAGE_PATHS["/roulette-colors"] = "roulettecolors"
+GAME_PAGE_PATHS["/roulette-colors.html"] = "roulettecolors"
+GAME_API_PREFIXES["/api/roulette-colors/"] = "roulettecolors"
+
+
+@app.get("/roulette-colors")
+@app.get("/roulette-colors.html")
+def roulette_colors_page():
+    response = send_from_directory(BASE_DIR, "roulette_colors.html")
+    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+    response.headers["Pragma"] = "no-cache"
+    return response
+
+
+@app.post("/api/roulette-colors/play")
+def api_roulette_colors_play():
+    user = session.get("user")
+    if not user or not user.get("id"):
+        return jsonify({"ok": False, "error": "login_required",
+                        "message": "Discord連携が必要です。"}), 401
+    token = session.get("csrf_token")
+    supplied = request.headers.get("X-CSRF-Token", "")
+    if not token or not supplied or not secrets.compare_digest(token, supplied):
+        return jsonify({"ok": False, "error": "csrf_failed",
+                        "message": "ページを再読み込みしてください。"}), 403
+    if not DATABASE_URL:
+        return jsonify({"ok": False, "error": "database_unavailable"}), 503
+
+    data = request.get_json(silent=True) or {}
+    raw_bets = data.get("bets")
+    allowed = {"red": 2, "green": 14, "dark": 2, "star": 7}
+    if not isinstance(raw_bets, dict):
+        return jsonify({"ok": False, "error": "invalid_bets"}), 400
+
+    bets = {}
+    total_stake = 0
+    try:
+        for kind in allowed:
+            raw_amount = raw_bets.get(kind, 0)
+            if isinstance(raw_amount, bool):
+                raise ValueError
+            amount_float = float(raw_amount)
+            if not math.isfinite(amount_float) or not amount_float.is_integer():
+                raise ValueError
+            amount = int(amount_float)
+            if amount < 0 or amount > 1_000_000:
+                raise ValueError
+            bets[kind] = amount
+            total_stake += amount
+    except (TypeError, ValueError, OverflowError):
+        return jsonify({"ok": False, "error": "invalid_bets",
+                        "message": "BET額を確認してください。"}), 400
+
+    if not 1 <= total_stake <= 1_000_000:
+        return jsonify({"ok": False, "error": "bet_limit",
+                        "message": "合計BETは1〜1,000,000 OWOです。"}), 400
+
+    # The server chooses the outcome; the browser only animates the returned result.
+    wheel = (["green"] + ["red"] * 6 + ["dark"] * 7 + ["star"])
+    outcome = secrets.choice(wheel)
+    payout = bets[outcome] * allowed[outcome]
+    user_id = str(user["id"])
+
+    try:
+        with db_connection(DATABASE_URL, connect_timeout=8) as connection:
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    "INSERT INTO web_owo_balances (user_id,balance) VALUES (%s,0) "
+                    "ON CONFLICT (user_id) DO NOTHING",
+                    (user_id,),
+                )
+                cursor.execute(
+                    "SELECT balance FROM web_owo_balances WHERE user_id=%s FOR UPDATE",
+                    (user_id,),
+                )
+                row = cursor.fetchone()
+                current_balance = int(row[0] or 0) if row else 0
+                if current_balance < total_stake:
+                    connection.rollback()
+                    return jsonify({
+                        "ok": False, "error": "insufficient_balance",
+                        "balance": current_balance,
+                        "message": "OWOスコアが足りません。",
+                    }), 400
+
+                new_balance = current_balance - total_stake + payout
+                cursor.execute(
+                    "UPDATE web_owo_balances SET balance=%s WHERE user_id=%s",
+                    (new_balance, user_id),
+                )
+                record_web_game_activity(
+                    cursor, user, "COLOR ROULETTE", "OWO",
+                    total_stake, payout, payout - total_stake,
+                )
+            connection.commit()
+
+        invalidate_owo_balance_cache()
+        if payout > total_stake:
+            queue_web_win_log(user, "COLOR ROULETTE", total_stake, payout, "OWO")
+
+        return jsonify({
+            "ok": True,
+            "outcome": outcome,
+            "multiplier": allowed[outcome],
+            "total_stake": total_stake,
+            "payout": payout,
+            "net_change": payout - total_stake,
+            "balance": new_balance,
+            "currency": "OWO",
+        })
+    except Exception:
+        app.logger.exception("Color Roulette play failed")
+        return jsonify({"ok": False, "error": "spin_failed",
+                        "message": "精算に失敗しました。"}), 503

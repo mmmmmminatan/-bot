@@ -354,11 +354,13 @@ GAME_MAINTENANCE = {
     "crash": {"label": "クラッシュ", "message": "クラッシュはメンテナンス中です。"},
     "royaljewelblast": {"label": "ロイヤルジュエルブラスト", "message": "ロイヤルジュエルブラストはメンテナンス中です。"},
     "crazytime": {"label": "CRAZY TIME", "message": "CRAZY TIMEはメンテナンス中です。"},
+    "roulettecolors": {"label": "COLOR ROULETTE", "message": "COLOR ROULETTEはメンテナンス中です。"},
 }
 GAME_PAGE_PATHS = {
     "/crazy-time": "crazytime", "/crazy-time/": "crazytime", "/crazy-time.html": "crazytime",
     "/plinko": "plinko", "/plinko.html": "plinko",
     "/roulette": "roulette", "/roulette.html": "roulette",
+    "/roulette-colors": "roulettecolors", "/roulette-colors/": "roulettecolors", "/roulette-colors.html": "roulettecolors",
     "/poker": "poker", "/poker.html": "poker",
     "/blackjack": "blackjack", "/blackjack.html": "blackjack",
     "/blackjack_3d_table.html": "blackjack", "/blackjack_tables.html": "blackjack",
@@ -374,6 +376,7 @@ GAME_PAGE_PATHS = {
 GAME_API_PREFIXES = {
     "/api/crazy-time/": "crazytime",
     "/api/plinko/": "plinko", "/api/roulette/": "roulette",
+    "/api/roulette-colors/": "roulettecolors",
     "/api/poker/": "poker",
     "/api/blackjack/": "blackjack", "/api/bj/": "blackjack",
     "/api/highlow/": "highlow", "/api/coinflip/": "coinflip",
@@ -422,10 +425,6 @@ def read_maintenance_config(cursor):
         except (TypeError, ValueError):
             app.logger.exception("Invalid game maintenance configuration")
 
-    # Temporary global maintenance switch: keep every registered web game offline.
-    # Revert this override when maintenance is finished.
-    config["enabled"] = True
-    config["message"] = "全ゲームは一時的にメンテナンス中です。しばらくしてから再度お試しください。"
     return config
 
 
@@ -4702,15 +4701,7 @@ def warm_game_icon_cache():
 warm_game_icon_cache()
 
 
-# Separate four-colour reel game. The original 0-36 roulette remains unchanged.
-GAME_MAINTENANCE["roulettecolors"] = {
-    "label": "Color Roulette",
-    "message": "Color Rouletteはメンテナンス中です。",
-}
-GAME_PAGE_PATHS["/roulette-colors"] = "roulettecolors"
-GAME_PAGE_PATHS["/roulette-colors.html"] = "roulettecolors"
-GAME_API_PREFIXES["/api/roulette-colors/"] = "roulettecolors"
-
+# COLOR ROULETTE routes are registered with the shared game routing table above.
 
 @app.get("/roulette-colors")
 @app.get("/roulette-colors.html")

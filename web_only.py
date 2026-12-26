@@ -31,9 +31,9 @@ def support_ensure_tables(cursor):
 
 
 def support_send_discord_message(content):
-    token = os.environ.get("DISCORD_BOT_TOKEN", "").strip()
+    token = os.environ.get("DISCORD_TOKEN", "").strip()
     if not token or not SUPPORT_DISCORD_CHANNEL_ID:
-        raise RuntimeError("Support Discord channel or bot token is not configured")
+        raise RuntimeError("Support Discord channel or DISCORD_TOKEN is not configured")
     payload = json.dumps({"content": content}, ensure_ascii=False).encode("utf-8")
     req = Request(
         f"https://discord.com/api/v10/channels/{SUPPORT_DISCORD_CHANNEL_ID}/messages",
@@ -53,7 +53,7 @@ def web_only_api_support_messages():
     if not DATABASE_URL:
         return jsonify({"ok": False, "error": "database_unavailable", "message": "データベースに接続できません。"}), 503
     try:
-        with connect(DATABASE_URL, connect_timeout=8) as connection:
+        with connect(connect_timeout=8) as connection:
             with connection.cursor() as cursor:
                 support_ensure_tables(cursor)
                 cursor.execute("SELECT ticket_id FROM web_support_tickets WHERE user_id=%s ORDER BY updated_at DESC LIMIT 1", (str(user["id"]),))

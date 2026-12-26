@@ -286,6 +286,7 @@ async def on_message(message):
 
 TOKEN = os.getenv("DISCORD_TOKEN")
 OWNER_USER_ID = 1325449934236942392
+SUPPORT_DISCORD_CHANNEL_ID = int(os.getenv("SUPPORT_DISCORD_CHANNEL_ID", "1586416217407627304"))
 OWNER_ROLE_NAME = "owner"
 
 STARTING_SCORE = 1000
@@ -1407,6 +1408,34 @@ async def on_message(message):
     # Botのメッセージはここで終了（上の大量メンション検知だけ実施）
     if message.author.bot:
         return
+
+    # Owner replies to a website support post using Discord's native Reply action.
+    if message.channel.id == SUPPORT_DISCORD_CHANNEL_ID and message.author.id == OWNER_USER_ID:
+        reference = message.reference
+        if reference and reference.message_id and (message.content or "").strip():
+            try:
+                with connect(DATABASE_URL, connect_timeout=5) as connection:
+                    with connection.cursor() as cursor:
+                        cursor.execute(
+                            "SELECT ticket_id FROM web_support_messages WHERE discord_message_id=%s AND sender='user' LIMIT 1",
+                            (str(reference.message_id),),
+                        )
+                        support_row = cursor.fetchone()
+                        if support_row:
+                            ticket_id = str(support_row[0])
+                            cursor.execute(
+                                "INSERT INTO web_support_messages(message_id,ticket_id,sender,body) VALUES(%s,%s,'owner',%s)",
+                                (secrets.token_urlsafe(16), ticket_id, (message.content or "").strip()[:4000]),
+                            )
+                            cursor.execute("UPDATE web_support_tickets SET updated_at=NOW() WHERE ticket_id=%s", (ticket_id,))
+                    connection.commit()
+                if support_row:
+                    await message.add_reaction("✅")
+                    print(f"[SUPPORT REPLY] ticket={ticket_id} ref={reference.message_id}")
+                    return
+            except Exception:
+                print("[SUPPORT REPLY ERROR]")
+                traceback.print_exc()
 
     # 複数のBotプロセス／再受信で同じメッセージに二重返信しないよう、
     # Neon上でDiscord message IDを一意に確保する。

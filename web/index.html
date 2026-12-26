@@ -238,7 +238,7 @@
     .reward-inner{width:min(920px,100%);margin:0 auto}
 
     /* Support chat: dock the composer at the bottom of the viewport. */
-    #chatScreen:not([hidden]){display:flex!important;flex-direction:column;overflow:hidden;height:100dvh;min-height:0;box-sizing:border-box;padding:calc(14px + env(safe-area-inset-top)) 16px calc(10px + env(safe-area-inset-bottom))}
+    #chatScreen:not([hidden]){display:flex!important;position:fixed;left:0;right:0;top:var(--chat-viewport-top,0px);bottom:auto;flex-direction:column;overflow:hidden;height:var(--chat-viewport-height,100dvh);min-height:0;box-sizing:border-box;padding:calc(14px + env(safe-area-inset-top)) 16px 8px}
     #chatScreen .reward-inner{width:min(920px,100%);height:100%;min-height:0;display:flex;flex-direction:column;overflow:hidden}
     #chatScreen .reward-head{flex:0 0 auto;margin:4px 0 12px}
     #chatScreen .reward-inner>p{flex:0 0 auto}
@@ -1242,6 +1242,19 @@
     if(!screen||!nav)return;
     const $=id=>document.getElementById(id);
     let csrf='',loggedIn=false,poll=null,loading=false;
+
+    const viewport=window.visualViewport;
+    const syncChatViewport=()=>{
+      const height=viewport?viewport.height:window.innerHeight;
+      const top=viewport?viewport.offsetTop:0;
+      screen.style.setProperty('--chat-viewport-height',Math.max(0,height)+'px');
+      screen.style.setProperty('--chat-viewport-top',Math.max(0,top)+'px');
+    };
+    syncChatViewport();
+    if(viewport){viewport.addEventListener('resize',syncChatViewport);viewport.addEventListener('scroll',syncChatViewport);}
+    window.addEventListener('resize',syncChatViewport);
+    $('supportInput').addEventListener('focus',()=>{syncChatViewport();setTimeout(()=>{syncChatViewport();$('supportForm').scrollIntoView({block:'nearest'});},250);});
+    $('supportInput').addEventListener('blur',()=>setTimeout(syncChatViewport,100));
     const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     function render(messages){
       const box=$('supportMessages');

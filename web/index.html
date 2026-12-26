@@ -57,17 +57,18 @@
     .guest-promo[hidden],.welcome-hero[hidden]{display:none!important}
     .promo-track{display:flex;width:100%;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scroll-behavior:smooth;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;scrollbar-width:none;touch-action:pan-x pan-y}
     .promo-track::-webkit-scrollbar{display:none}
-    .promo-slide{position:relative;flex:0 0 100%;width:100%;scroll-snap-align:start;scroll-snap-stop:always;line-height:0;overflow:hidden}
+    .promo-slide{position:relative;flex:0 0 100%;width:100%;scroll-snap-align:start;scroll-snap-stop:always;line-height:0;overflow:hidden;border-radius:16px}
     .guest-promo-art{display:block;width:100%;height:auto}
     .guest-promo-login{position:absolute;left:50%;bottom:-2%;transform:translateX(-50%);display:block;width:min(64%,680px);line-height:0;transition:filter .15s,transform .15s}
     .guest-promo-login:hover{filter:brightness(1.08);transform:translateX(-50%) scale(1.02)}
     .guest-promo-login img{display:block;width:100%;height:auto}
-    .vip-promo-frame{position:relative;display:block;width:100%;line-height:0}
+    .vip-promo-frame{position:relative;display:block;width:100%;line-height:0;overflow:hidden;border-radius:16px}
     .vip-promo-frame>.guest-promo-art{display:block;width:100%;height:auto}
-    .vip-promo-register{position:absolute;z-index:2;left:50%;bottom:3%;transform:translateX(-50%);display:block;width:min(52%,720px);line-height:0;transition:filter .15s,transform .15s}
+    .vip-promo-register{position:absolute;z-index:2;left:50%;bottom:3%;transform:translateX(-50%);display:block;width:min(44%,720px);line-height:0;transition:filter .15s,transform .15s}
     .vip-promo-register:hover{filter:brightness(1.08);transform:translateX(-50%) scale(1.02)}
     .vip-promo-register img{display:block;width:100%;height:auto}
-    .guest-promo-info{position:absolute;z-index:4;right:3.5%;top:7%;width:6.5%;aspect-ratio:1;border:0;border-radius:50%;padding:0;background:transparent;color:transparent;cursor:pointer}
+    .guest-promo-info{position:absolute;z-index:4;right:3.5%;top:7%;width:6.5%;aspect-ratio:1;border:0;border-radius:50%;padding:0;background:transparent url('/game-icon-webp/info_icon_transparent_outside.webp?v=20261227-1') center/contain no-repeat;cursor:pointer}
+    .vip-promo-info{position:absolute;z-index:4;right:3.5%;top:7%;width:6.5%;aspect-ratio:1;border:0;border-radius:50%;padding:0;background:transparent url('/game-icon-webp/info_icon_transparent_outside.webp?v=20261227-1') center/contain no-repeat;cursor:pointer}
     .promo-pagination{display:flex;justify-content:center;align-items:center;gap:10px;padding:12px 0 0;line-height:1}
     .promo-dot{width:9px;height:9px;min-width:9px;padding:0;border:0;border-radius:50%;background:#64717a;opacity:.65;cursor:pointer}
     .promo-dot[aria-current="true"]{width:24px;border-radius:999px;background:#fff;opacity:1}
@@ -84,7 +85,7 @@
     .bonus-info-list li{padding:13px 14px;border:1px solid rgba(170,150,230,.22);border-radius:12px;background:rgba(255,255,255,.045);line-height:1.65;font-size:14px}
     .bonus-info-list b{display:block;margin-bottom:3px;color:#e4d4ff}
     .bonus-info-note{margin:15px 0 0;color:#bcb4d7;font-size:11px;line-height:1.7}
-    @media(max-width:680px){.guest-promo{margin:16px 0 18px}.guest-promo-login{width:72%;bottom:-2%}.vip-promo-register{width:66%;bottom:3%}.guest-promo-info{right:3.5%;top:7%;width:7%}.promo-pagination{padding-top:10px}}
+    @media(max-width:680px){.guest-promo{margin:16px 0 18px}.promo-slide,.vip-promo-frame{border-radius:12px}.guest-promo-login{width:72%;bottom:-2%}.vip-promo-register{width:56%;bottom:3%}.guest-promo-info,.vip-promo-info{right:3.5%;top:7%;width:7%}.promo-pagination{padding-top:10px}}
 
     .account{display:none;margin:0 0 26px;padding:18px;border:1px solid var(--line);border-radius:16px;background:var(--card)}
     .account.visible{display:block}.account-top{display:flex;align-items:center;gap:14px}.avatar{width:46px;height:46px;border-radius:50%;background:var(--surface);object-fit:cover}
@@ -422,6 +423,7 @@
           <div class="promo-slide" role="group" aria-label="2 / 2 VIP会員限定特典">
             <div class="vip-promo-frame">
               <img class="guest-promo-art" src="/game-icon-webp/vip_membership_200pct_banner.webp?v=20261227-1" alt="VIP会員限定 最大200パーセント還元">
+              <button class="vip-promo-info" id="vipPromoInfo" type="button" aria-label="VIP特典の詳細"></button>
               <a class="vip-promo-register" href="/login" aria-label="今すぐ会員登録">
                 <img src="/game-icon-webp/vip_register_button.webp?v=20261227-1" alt="今すぐ会員登録！">
               </a>
@@ -1005,6 +1007,7 @@
       // First-login bonus information popover.
       const bonusInfoDialog=document.getElementById('bonusInfoDialog');
       document.getElementById('guestPromoInfo')?.addEventListener('click',()=>bonusInfoDialog?.showModal());
+       document.getElementById('vipPromoInfo')?.addEventListener('click',()=>bonusInfoDialog?.showModal());
       document.getElementById('bonusInfoClose')?.addEventListener('click',()=>bonusInfoDialog?.close());
       bonusInfoDialog?.addEventListener('click',event=>{if(event.target===bonusInfoDialog)bonusInfoDialog.close();});
       // Re-check on OAuth return and when Safari restores the page from its cache.

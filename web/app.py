@@ -3367,6 +3367,19 @@ def api_wallet_wagering():
         with connect() as connection:
             with connection.cursor() as cursor:
                 cursor.execute("""
+                    CREATE TABLE IF NOT EXISTS web_game_activity (
+                        activity_id BIGSERIAL PRIMARY KEY,
+                        user_id TEXT NOT NULL DEFAULT '',
+                        display_name TEXT NOT NULL DEFAULT 'Player',
+                        game_name TEXT NOT NULL DEFAULT 'GAME',
+                        currency TEXT NOT NULL DEFAULT 'OWO',
+                        bet BIGINT NOT NULL DEFAULT 0,
+                        win_amount BIGINT NOT NULL DEFAULT 0,
+                        net_result BIGINT NOT NULL DEFAULT 0,
+                        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                    )
+                """)
+                cursor.execute("""
                     SELECT COALESCE(SUM(bet), 0)
                     FROM web_game_activity
                     WHERE user_id=%s AND currency='OWO'

@@ -1522,11 +1522,7 @@
     }
 
     function refillBalance() {
-      if (state.isPlaying) {
-        showToast('Finish current round to refill.', 'error');
-        return;
-      }
-      showToast('Round complete. OWO score is unchanged.', 'success');
+      showToast("OWOスコアはゲーム内の報酬・残高機能から確認してね。", "success");
     }
 
     /* ============================================================

@@ -389,6 +389,25 @@ cursor: not-allowed;
 @media(max-width:360px){.mr-sub{display:none}.mr-mark{font-size:22px}.mr-game{font-size:10px}}
 
 
+/* Mobile: keep the primary game action above the host's fixed bottom navigation. */
+@media (max-width: 767px) {
+  .control-panel {
+    flex: 0 0 auto;
+    min-height: 0;
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
+  }
+  .action-row {
+    order: -1;
+    flex: 0 0 50px;
+    min-height: 50px;
+    height: 50px;
+  }
+  .btn-play, .btn-go, .btn-cashout {
+    min-height: 48px;
+    touch-action: manipulation;
+  }
+}
+ 
 /* Desktop / tablet cabinet layout. Portrait phones keep the original layout. */
 .road-side-info { display:none; }
 .desktop-side-nav { display:none; }

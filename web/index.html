@@ -1006,7 +1006,7 @@
       applyLanguage();
       // First-login bonus information popover.
       const bonusInfoDialog=document.getElementById('bonusInfoDialog');
-      document.getElementById('guestPromoInfo')?.addEventListener('click',()=>bonusInfoDialog?.showModal());
+      document.getElementById('guestPromoInfo')?.addEventListener('click',()=>{window.location.href='/welcome-bonus';});
        document.getElementById('vipPromoInfo')?.addEventListener('click',()=>bonusInfoDialog?.showModal());
       document.getElementById('bonusInfoClose')?.addEventListener('click',()=>bonusInfoDialog?.close());
       bonusInfoDialog?.addEventListener('click',event=>{if(event.target===bonusInfoDialog)bonusInfoDialog.close();});

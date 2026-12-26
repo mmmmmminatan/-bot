@@ -1919,6 +1919,35 @@ def callback():
             "display_name": user.get("global_name") or user.get("username", "Discord User"),
             "avatar": avatar,
         }
+        # Grant the one-time welcome score only to accounts with no existing Web OWO wallet.
+        with connect() as bonus_conn:
+            with bonus_conn.cursor() as bonus_cur:
+                bonus_cur.execute("""
+                    CREATE TABLE IF NOT EXISTS web_welcome_bonus (
+                        user_id TEXT PRIMARY KEY,
+                        amount BIGINT NOT NULL DEFAULT 10000000,
+                        wagered BIGINT NOT NULL DEFAULT 0,
+                        granted_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                    )
+                """)
+                bonus_cur.execute("SELECT 1 FROM web_owo_balances WHERE user_id=%s", (user_id,))
+                existing_wallet = bonus_cur.fetchone()
+                if not existing_wallet:
+                    bonus_cur.execute("""
+                        INSERT INTO web_welcome_bonus (user_id, amount, wagered)
+                        VALUES (%s, 10000000, 0)
+                        ON CONFLICT (user_id) DO NOTHING
+                        RETURNING user_id
+                    """, (user_id,))
+                    if bonus_cur.fetchone():
+                        bonus_cur.execute("""
+                            INSERT INTO web_owo_balances (user_id, balance)
+                            VALUES (%s, 10000000)
+                            ON CONFLICT (user_id) DO UPDATE
+                            SET balance=web_owo_balances.balance+10000000,
+                                updated_at=NOW()
+                        """, (user_id,))
+                        invalidate_owo_balance_cache(user_id)
         return redirect("/")
     except (HTTPError, URLError, KeyError, ValueError, TimeoutError):
         app.logger.exception("Discord OAuth callback failed")
@@ -3325,6 +3354,41 @@ def callback():
     except (HTTPError, URLError, KeyError, ValueError, TimeoutError):
         app.logger.exception("Discord OAuth callback failed")
         return "Discord認証に失敗しました。もう一度ログインしてください。", 502
+
+
+@app.get("/api/wallet/wagering")
+def api_wallet_wagering():
+    user = session.get("user")
+    if not user:
+        return jsonify({"error": "authentication_required"}), 401
+    user_id = str(user.get("id") or "")
+    required = 15000000
+    try:
+        with connect() as connection:
+            with connection.cursor() as cursor:
+                cursor.execute("""
+                    SELECT COALESCE(SUM(bet), 0)
+                    FROM web_game_activity
+                    WHERE user_id=%s AND currency='OWO'
+                """, (user_id,))
+                row = cursor.fetchone()
+                total_bet = int(row[0] or 0) if row else 0
+                cursor.execute("""
+                    SELECT amount, granted_at
+                    FROM web_welcome_bonus WHERE user_id=%s
+                """, (user_id,))
+                bonus = cursor.fetchone()
+        remaining = max(0, required - total_bet)
+        return jsonify({
+            "ok": True, "currency": "OWO",
+            "required_bet": required, "total_bet": total_bet,
+            "remaining_bet": remaining, "eligible": remaining == 0,
+            "welcome_bonus": int(bonus[0]) if bonus else 0,
+            "bonus_granted": bool(bonus),
+        })
+    except Exception:
+        app.logger.exception("Could not load wallet wagering progress")
+        return jsonify({"error": "wagering_progress_unavailable"}), 503
 
 
 @app.get("/api/me/stats")

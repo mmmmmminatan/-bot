@@ -14642,6 +14642,93 @@ async def userinfo_command(interaction: discord.Interaction, user_id: str):
 
 
 # ==================================================
+# 敬語変換（OpenAI API）
+# ==================================================
+
+def _convert_to_keigo_sync(source_text: str) -> str:
+    api_key = os.getenv("OPENAI_API_KEY")
+    if not api_key:
+        raise RuntimeError("OPENAI_API_KEY が設定されていません。")
+    payload = {
+        "model": os.getenv("OPENAI_MODEL", "gpt-4.1-mini"),
+        "instructions": (
+            "あなたは日本語の文章校正アシスタントです。入力文の意味・事実・固有名詞・"
+            "改行・箇条書き・絵文字をできるだけ維持し、自然で丁寧な敬語に直してください。"
+            "過剰に堅苦しくせず、内容を追加・削除せず、変換後の文章だけを返してください。"
+        ),
+        "input": source_text,
+    }
+    request = Request(
+        "https://api.openai.com/v1/responses",
+        data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+        headers={
+            "Authorization": f"Bearer {api_key}",
+            "Content-Type": "application/json",
+        },
+        method="POST",
+    )
+    with urlopen(request, timeout=30) as response:
+        result = json.loads(response.read().decode("utf-8"))
+
+    output_text = result.get("output_text")
+    if not output_text:
+        parts = []
+        for item in result.get("output", []):
+            if item.get("type") == "message":
+                for content in item.get("content", []):
+                    if content.get("type") == "output_text":
+                        parts.append(content.get("text", ""))
+        output_text = "\n".join(part for part in parts if part)
+    output_text = (output_text or "").strip()
+    if not output_text:
+        raise RuntimeError("変換結果を取得できませんでした。")
+    return output_text
+
+
+async def convert_to_keigo(source_text: str) -> str:
+    return await asyncio.to_thread(_convert_to_keigo_sync, source_text)
+
+
+async def send_keigo_result(send, source_text: str):
+    source_text = (source_text or "").strip()
+    if not source_text:
+        await send("変換する文章を入力してください。")
+        return
+    if len(source_text) > 4000:
+        await send("文章は4,000文字以内で入力してください。")
+        return
+    try:
+        converted = await convert_to_keigo(source_text)
+    except Exception as error:
+        print(f"[KEIGO CONVERSION ERROR] {type(error).__name__}: {error}")
+        if isinstance(error, RuntimeError) and str(error).startswith("OPENAI_API_KEY"):
+            await send("敬語変換APIが未設定です。管理者に OPENAI_API_KEY の設定を依頼してください。")
+        else:
+            await send("敬語への変換に失敗しました。時間をおいて再度お試しください。")
+        return
+
+    # Discordのメッセージ上限（2,000文字）に合わせて分割する。
+    chunks = [converted[i:i + 1900] for i in range(0, len(converted), 1900)]
+    for chunk in chunks:
+        await send(chunk)
+
+
+@bot.tree.command(name="keigo", description="入力した文章を自然な敬語に変換する")
+@app_commands.describe(text="敬語に直したい文章")
+async def keigo_slash_command(interaction: discord.Interaction, text: str):
+    await interaction.response.defer(thinking=True)
+    await send_keigo_result(interaction.followup.send, text)
+
+
+@bot.command(name="keigo", help="文章を敬語に変換します。例: .keigo 明日行くね")
+async def keigo_prefix_command(ctx: commands.Context, *, text: str):
+    await send_keigo_result(
+        lambda content: ctx.reply(content, mention_author=False, allowed_mentions=discord.AllowedMentions.none()),
+        text,
+    )
+
+
+# ==================================================
 # /servers Botの参加サーバー数（オーナー専用）
 # ==================================================
 

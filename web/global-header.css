@@ -416,14 +416,8 @@ html{
   background-color:#071c27!important;
   color-scheme:dark;
 }
-@supports (padding: env(safe-area-inset-top)){
-  body{background-color:#071c27}
-}
-
-
 /* Unified deep-navy top and bottom frame, darker than the navy lobby. */
 :root{--mbet-frame-bg:#041225;--mbet-frame-border:#14283d}
-html,body{background-color:#041225!important}
 #mbot-global-header,body>#mbot-global-header{
   background:#041225!important;
   background-color:#041225!important;
@@ -437,7 +431,6 @@ html,body{background-color:#041225!important}
 }
 
 /* Shared Stake-inspired navy/blue theme for every game page */
-html,body{background:#142b36!important;color:#f5f7fa}
 #mbot-global-header{background:rgba(16,35,45,.97)!important;border-bottom-color:#304956!important;color:#f5f7fa!important}
 #mbot-global-header button,#mbot-global-header a{background:#203744;color:#f5f7fa;border-color:#304956}
 #mbot-global-header .mbot-login{background:#1475e1!important;color:#fff!important;border-color:#1475e1!important}

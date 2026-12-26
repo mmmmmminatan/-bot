@@ -3310,6 +3310,73 @@ def callback():
         return "Discord認証に失敗しました。もう一度ログインしてください。", 502
 
 
+@app.get("/api/me/stats")
+def api_me_stats():
+    user = session.get("user")
+    if not user:
+        return jsonify({"error": "authentication_required"}), 401
+    if not DATABASE_URL:
+        return jsonify({"error": "database_unavailable"}), 503
+    try:
+        with db_connection(DATABASE_URL, connect_timeout=8) as connection:
+            with connection.cursor() as cursor:
+                cursor.execute("""
+                    CREATE TABLE IF NOT EXISTS web_game_activity (
+                        activity_id BIGSERIAL PRIMARY KEY,
+                        user_id TEXT NOT NULL DEFAULT '',
+                        display_name TEXT NOT NULL DEFAULT 'Player',
+                        game_name TEXT NOT NULL DEFAULT 'GAME',
+                        currency TEXT NOT NULL DEFAULT 'OWO',
+                        bet BIGINT NOT NULL DEFAULT 0,
+                        win_amount BIGINT NOT NULL DEFAULT 0,
+                        net_result BIGINT NOT NULL DEFAULT 0,
+                        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                    )
+                """)
+                cursor.execute("""
+                    SELECT COUNT(*), COALESCE(SUM(bet), 0),
+                           COALESCE(SUM(win_amount), 0),
+                           COALESCE(SUM(net_result), 0),
+                           COALESCE(MAX(bet), 0),
+                           COALESCE(MAX(win_amount), 0)
+                    FROM web_game_activity
+                    WHERE user_id = %s AND currency = 'OWO'
+                """, (str(user.get("id") or ""),))
+                totals = cursor.fetchone()
+                cursor.execute("""
+                    SELECT game_name, COUNT(*), COALESCE(SUM(bet), 0),
+                           COALESCE(SUM(win_amount), 0),
+                           COALESCE(SUM(net_result), 0)
+                    FROM web_game_activity
+                    WHERE user_id = %s AND currency = 'OWO'
+                    GROUP BY game_name
+                    ORDER BY SUM(bet) DESC, game_name ASC
+                """, (str(user.get("id") or ""),))
+                games = cursor.fetchall()
+        return jsonify({
+            "ok": True,
+            "currency": "OWO",
+            "totals": {
+                "plays": int(totals[0] or 0),
+                "total_bet": int(totals[1] or 0),
+                "total_won": int(totals[2] or 0),
+                "net": int(totals[3] or 0),
+                "max_bet": int(totals[4] or 0),
+                "max_win": int(totals[5] or 0),
+            },
+            "games": [{
+                "game": row[0],
+                "plays": int(row[1] or 0),
+                "total_bet": int(row[2] or 0),
+                "total_won": int(row[3] or 0),
+                "net": int(row[4] or 0),
+            } for row in games],
+        })
+    except Exception:
+        app.logger.exception("Could not load game statistics")
+        return jsonify({"error": "statistics_unavailable"}), 503
+
+
 @app.get("/api/me")
 def api_me():
     total_started = time.perf_counter()

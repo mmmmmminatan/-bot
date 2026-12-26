@@ -593,7 +593,7 @@ def inject_global_game_header(response):
             response.direct_passthrough = False
             html = response.get_data(as_text=True)
             if "</head>" in html and "global-header.js" not in html:
-                assets = '<link rel="stylesheet" href="/global-header.css?v=11"><script defer src="/global-header.js?v=14"></script><script defer src="/mbot-win-overlay.js?v=20261213-3"></script>'
+                assets = '<link rel="stylesheet" href="/global-header.css?v=12"><script defer src="/global-header.js?v=15"></script><script defer src="/mbot-win-overlay.js?v=20261213-3"></script>'
                 html = html.replace("</head>", assets + "</head>", 1)
                 response.set_data(html)
         except Exception:

@@ -269,3 +269,84 @@ body.mbot-has-global-nav:has(.table-wrap) .shell{height:calc(100dvh - 76px - env
   }
   #mbot-global-header .mbot-currency-mark.is-owo>span{font-size:15px!important}
 }
+
+
+/* 2026-12-26: Stake-style compact game header, shared across every game. */
+#mbot-global-header{
+  box-sizing:border-box!important;width:100%!important;min-width:0!important;
+  height:76px!important;min-height:76px!important;padding:0 18px!important;
+  display:flex!important;align-items:center!important;justify-content:space-between!important;
+  gap:12px!important;overflow:hidden!important;
+  background:#071c27!important;border-bottom:1px solid #173744!important;
+  color:#f5fbff!important;
+}
+#mbot-global-header .mbot-brand{
+  flex:0 0 190px!important;width:190px!important;max-width:190px!important;
+  min-width:0!important;height:100%!important;overflow:visible!important;
+}
+#mbot-global-header .mbot-brand .mbot-brand-logo{
+  display:block!important;width:100%!important;max-width:190px!important;
+  height:72px!important;object-fit:contain!important;object-position:left center!important;
+}
+#mbot-global-header .mbot-actions{
+  position:static!important;display:flex!important;align-items:center!important;
+  justify-content:center!important;flex:1 1 auto!important;min-width:0!important;
+}
+#mbot-global-header .mbot-quick-scale,
+#mbot-global-header #mbotOnline,
+#mbot-global-header #mbotBack,
+#mbot-global-header #mbotMore{display:none!important}
+#mbot-global-header #mbotWallet{
+  position:absolute!important;left:50%!important;top:50%!important;
+  transform:translate(-50%,-50%)!important;
+  box-sizing:border-box!important;display:flex!important;align-items:center!important;
+  justify-content:space-between!important;gap:12px!important;
+  width:clamp(190px,34vw,370px)!important;min-width:0!important;max-width:370px!important;
+  height:58px!important;padding:5px 14px!important;flex:0 1 auto!important;
+  border:1px solid #24414b!important;border-radius:22px!important;
+  background:#142a34!important;color:#fff!important;
+  box-shadow:none!important;
+}
+#mbot-global-header #mbotWallet[hidden]{display:none!important}
+#mbot-global-header .mbot-balance-pill strong{
+  display:block!important;flex:1 1 auto!important;min-width:0!important;
+  overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important;
+  text-align:center!important;font-size:clamp(18px,2vw,25px)!important;
+  font-weight:900!important;line-height:1!important;
+}
+#mbot-global-header .mbot-caret{font-size:13px!important;color:#b7c8ce!important}
+#mbot-global-header .mbot-currency-mark.is-owo{
+  width:58px!important;height:48px!important;flex:0 0 58px!important;
+  max-width:58px!important;border-radius:10px!important;
+  background:#62c7dc!important;color:#15566a!important;
+}
+#mbot-global-header .mbot-currency-mark.is-owo>span{
+  width:100%!important;height:100%!important;
+  font-size:15px!important;letter-spacing:1px!important;
+}
+@media(max-width:600px){
+  #mbot-global-header{
+    height:66px!important;min-height:66px!important;padding:0 9px!important;gap:4px!important;
+  }
+  #mbot-global-header .mbot-brand{
+    flex:0 0 clamp(92px,29vw,126px)!important;
+    width:clamp(92px,29vw,126px)!important;max-width:126px!important;
+  }
+  #mbot-global-header .mbot-brand .mbot-brand-logo{
+    width:100%!important;max-width:100%!important;height:62px!important;
+  }
+  #mbot-global-header #mbotWallet{
+    width:clamp(174px,49vw,224px)!important;max-width:224px!important;
+    height:48px!important;padding:4px 7px!important;gap:6px!important;
+    border-radius:17px!important;
+  }
+  #mbot-global-header .mbot-balance-pill strong{
+    font-size:clamp(16px,4.5vw,20px)!important;
+  }
+  #mbot-global-header .mbot-currency-mark.is-owo{
+    width:48px!important;height:40px!important;flex:0 0 48px!important;
+    max-width:48px!important;border-radius:7px!important;
+  }
+  #mbot-global-header .mbot-currency-mark.is-owo>span{font-size:12px!important}
+  #mbot-global-header .mbot-caret{font-size:10px!important}
+}

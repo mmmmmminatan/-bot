@@ -417,10 +417,9 @@ cursor: not-allowed;
   .app-container {
     display:grid;
     grid-template-columns: 176px 214px minmax(0,1fr) 164px;
-    grid-template-rows: 58px 34px minmax(0,1fr);
+    grid-template-rows: 58px minmax(0,1fr);
     grid-template-areas:
       "header header header header"
-      "live live live live"
       "nav controls game stats";
     width:100vw;
     height:100dvh;
@@ -546,10 +545,9 @@ cursor: not-allowed;
   .app-container {
     display:grid;
     grid-template-columns:64px 190px minmax(0,1fr);
-    grid-template-rows:58px 34px minmax(0,1fr);
+    grid-template-rows:58px minmax(0,1fr);
     grid-template-areas:
       "header header header"
-      "live live live"
       "nav controls game";
     width:100vw; height:100dvh; max-width:none; max-height:none; overflow:hidden;
   }
@@ -593,17 +591,6 @@ cursor: not-allowed;
 <div class="header-right">
 <div class="balance-pill"><span class="currency-tag">OWO</span><span id="balanceDisplay">読み込み中</span></div>
 <button class="menu-btn" id="backBtn" type="button">←</button>
-</div>
-</div>
-<!-- Live Ticker -->
-<div class="live-bar">
-<div class="online-badge">
-<span class="online-dot"></span>
-<span>Online: <strong id="onlineCount" style="color:#fff;">LIVE</strong></span>
-</div>
-<div class="live-win-item" id="liveTicker">
-<span>🐔 CHICKEN ROAD</span>
-<span class="live-win-amount">OWO SCORE</span>
 </div>
 </div>
 <nav class="desktop-side-nav" aria-label="MR navigation">

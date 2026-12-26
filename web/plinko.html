@@ -962,9 +962,16 @@ nav>
       const winAmount = Number(ball.serverResult.payout);
 
       totalBets++;
-      totalProfit += Number(ball.serverResult.net);
-      // Session gain/loss from the starting balance: sum each settled ball's net change.
-      profitHistory.push(totalProfit);
+      // The play API returns bet/payout/vip_cashback; it does not return a "net" field.
+      // Derive net profit from those authoritative values to avoid NaN in the graph.
+      const netChange = Number(ball.serverResult.payout || 0)
+        + Number(ball.serverResult.vip_cashback || 0)
+        - Number(ball.serverResult.bet || 0);
+      if (Number.isFinite(netChange)) {
+        totalProfit += netChange;
+        profitHistory.push(totalProfit);
+        if (profitHistory.length > 100) profitHistory.shift();
+      }
       if (profitHistory.length > 100) profitHistory.shift();
       updateBalanceUI();
       if (graphOpen) drawProfitGraph();

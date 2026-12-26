@@ -622,3 +622,11 @@ html,body{background:#142b36!important;color:#f5f7fa}
 @media(max-width:600px){
   #mbot-global-header .mbot-brand .mbot-brand-logo{transform:translateX(-18px)!important}
 }
+
+/* iOS status-bar / safe-area background must match the mbet page canvas. */
+html{background:#041225!important;}
+body{background-color:#041225!important;}
+@supports(padding-top:env(safe-area-inset-top)){
+  html{min-height:100%;}
+  body{min-height:100vh;}
+}

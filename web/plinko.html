@@ -413,7 +413,7 @@
               </div>
               <div class="stake-input-group">
                 <div class="flex-1 flex items-center pl-3 pr-2 py-2 gap-2">
-                  <input id="betInput" type="number" step="1" min="1" value="100" class="w-full bg-transparent text-white font-bold text-sm outline-none tabular-nums" />
+                  <input id="betInput" type="number" step="1" min="1" max="1000000" value="100" class="w-full bg-transparent text-white font-bold text-sm outline-none tabular-nums" />
                   <!-- OWO Cash Icon -->
                   <svg class="w-5 h-3.5 shrink-0 rounded-[2px] shadow-sm" viewBox="0 0 60 40" xmlns="http://www.w3.org/2000/svg" aria-label="OWO">
                     <rect width="60" height="40" rx="5" fill="#73d2ec"/>
@@ -675,6 +675,31 @@ nav>
     const balanceDisplay = document.getElementById('balanceDisplay');
     const betInput = document.getElementById('betInput');
     const betEquiv = document.getElementById('betEquiv');
+    const BET_STORAGE_KEY = 'mbot_plinko_last_bet_v1';
+    const MAX_BET = 1000000;
+
+    // Restore the last valid bet on every visit; use 100 OWO only on first use.
+    try {
+      const savedBet = localStorage.getItem(BET_STORAGE_KEY);
+      if (savedBet !== null) {
+        const parsedBet = Number(savedBet);
+        if (Number.isInteger(parsedBet) && parsedBet >= 1 && parsedBet <= MAX_BET) {
+          betInput.value = String(parsedBet);
+        }
+      }
+    } catch (error) {
+      // Keep the default value if browser storage is unavailable.
+    }
+
+    function persistBetIfValid() {
+      const value = Number(betInput.value);
+      if (!Number.isInteger(value) || value < 1 || value > MAX_BET) return;
+      try {
+        localStorage.setItem(BET_STORAGE_KEY, String(value));
+      } catch (error) {
+        // Betting still works when browser storage is unavailable.
+      }
+    }
     const halfBetBtn = document.getElementById('halfBetBtn');
     const doubleBetBtn = document.getElementById('doubleBetBtn');
     const playBtn = document.getElementById('playBtn');
@@ -1313,7 +1338,7 @@ nav>
 
     function getBetAmount() {
       const val = Number(betInput.value);
-      return Number.isFinite(val) ? Math.floor(val) : 0;
+      return Number.isInteger(val) ? val : 0;
     }
 
     function updateBetEquiv() {
@@ -1429,18 +1454,36 @@ nav>
     });
 
     halfBetBtn.addEventListener('click', () => {
-      const next = Math.max(0.01, getBetAmount() / 2);
-      betInput.value = next.toFixed(2);
+      const next = Math.max(1, Math.floor(getBetAmount() / 2));
+      betInput.value = String(next);
+      persistBetIfValid();
       updateBetEquiv();
     });
 
     doubleBetBtn.addEventListener('click', () => {
-      const next = Math.min(balance > 0 ? balance : 1000, getBetAmount() * 2);
-      betInput.value = next.toFixed(2);
+      const next = Math.min(MAX_BET, getBetAmount() * 2);
+      betInput.value = String(next);
+      persistBetIfValid();
       updateBetEquiv();
     });
 
-    betInput.addEventListener('input', updateBetEquiv);
+    betInput.addEventListener('input', () => {
+      updateBetEquiv();
+      persistBetIfValid();
+    });
+    betInput.addEventListener('change', () => {
+      const value = Number(betInput.value);
+      if (!Number.isInteger(value) || value < 1 || value > MAX_BET) {
+        let restored = 100;
+        try {
+          const saved = Number(localStorage.getItem(BET_STORAGE_KEY));
+          if (Number.isInteger(saved) && saved >= 1 && saved <= MAX_BET) restored = saved;
+        } catch (error) {}
+        betInput.value = String(restored);
+      }
+      persistBetIfValid();
+      updateBetEquiv();
+    });
 
     riskSelect.addEventListener('change', (e) => {
       currentRisk = e.target.value;

@@ -306,6 +306,13 @@
       -webkit-tap-highlight-color: transparent;
     }
 
+    .tile-pending {
+      color: #bfdbfe;
+      font-size: clamp(1.1rem, 4vw, 1.8rem);
+      animation: pendingPulse 0.55s ease-in-out infinite alternate;
+    }
+    @keyframes pendingPulse { from { opacity: .45; transform: scale(.86); } to { opacity: 1; transform: scale(1.08); } }
+
     .tile-inner {
       position: absolute;
       inset: 0;
@@ -977,6 +984,7 @@
         const isHitMine = state.hitMineIndex === i;
         const isFresh = state.lastRevealedIndex === i;
         const isAutoSelected = state.mode === 'auto' && state.autoSelected.has(i);
+        const isPending = pendingRevealIndexes.has(i);
 
         btn.style.removeProperty('--cascade-delay');
         btn.style.removeProperty('--target-opacity');
@@ -1014,6 +1022,10 @@
             btn.className += `bg-emerald-950/35 border-emeraldGem/25${autoRing}${cascadeClass || ' opacity-45'}`;
             btn.innerHTML = `<div class="tile-inner">${GEM_SVG}</div>`;
           }
+        } else if (isPending) {
+          btn.disabled = true;
+          btn.className += 'bg-sky-950/70 border-sky-400 ring-2 ring-sky-300';
+          btn.innerHTML = '<div class="tile-inner tile-pending">…</div>';
         } else {
           // Unopened interactive tile (clean surface, no center dot)
           const canSelectAuto = state.mode === 'auto' && !state.autoRunning;
@@ -1248,6 +1260,7 @@
     let revealInFlight = false;
     const revealQueue = [];
     const queuedRevealIndexes = new Set();
+    const pendingRevealIndexes = new Set();
     async function revealTile(index) {
       if (!state.active || state.revealed.has(index) || queuedRevealIndexes.has(index)) return;
       if (!serverRoundId || !Number.isFinite(serverRoundId)) {
@@ -1263,6 +1276,8 @@
         tileBtn.classList.add('ring-2', 'ring-sky-400');
         tileBtn.style.transform = 'scale(0.96)';
       }
+      pendingRevealIndexes.add(index);
+      renderUI(); // Immediate visual feedback while the server decides the result.
       SoundEngine.playClick(760);
 
       revealQueue.push(index);
@@ -1334,7 +1349,11 @@
             revealQueue.length = 0;
             await initializeGame();
           } finally {
-            for (const index of indexes) queuedRevealIndexes.delete(index);
+            for (const index of indexes) {
+              queuedRevealIndexes.delete(index);
+              pendingRevealIndexes.delete(index);
+            }
+            renderUI();
           }
         }
       } finally {
@@ -1427,15 +1446,18 @@
           bombs: state.minesCount, bet: rawBet
         });
         applyServerGame(started);
+        const result = await apiRequest('/api/mine/reveal_batch', {
+          round_id: serverRoundId, indices: picks
+        });
         let finished = false;
-        for (const idx of picks) {
-          const result = await apiRequest('/api/mine/reveal', { round_id: serverRoundId, index: idx });
-          state.balance = Number(result.balance ?? state.balance);
-          state.revealed = new Set((result.game.revealed || []).map(Number));
-          state.minePositions = new Set((result.game.bombs || []).map(Number));
-          state.active = result.game.status === 'active';
+        for (const event of (result.events || [])) {
+          const game = event.game || {};
+          state.balance = Number(event.balance ?? result.balance ?? state.balance);
+          state.revealed = new Set((game.revealed || []).map(Number));
+          state.minePositions = new Set((game.bombs || []).map(Number));
+          state.active = game.status === 'active';
           state.roundOver = !state.active;
-          if (result.bomb) {
+          if (event.bomb) {
             state.losses += 1;
             state.lastProfit = -state.bet;
             els.statusText.textContent = 'Auto: Mine found.';
@@ -1443,21 +1465,23 @@
             finished = true;
             break;
           }
-          if (result.game.status === 'won') {
+          if (game.status === 'won') {
             state.wins += 1;
-            state.lastProfit = Number(result.game.payout || 0) - state.bet;
+            state.lastProfit = Number(game.payout || 0) - state.bet;
             finished = true;
             break;
           }
         }
+        if (Number.isFinite(state.balance) && typeof window.MBOT_SET_BALANCE === 'function') window.MBOT_SET_BALANCE(state.balance);
         if (!finished && state.active) {
-          const result = await apiRequest('/api/mine/cashout', { round_id: serverRoundId });
-          state.balance = Number(result.balance ?? state.balance);
-          state.minePositions = new Set((result.game.bombs || []).map(Number));
+          const paid = await apiRequest('/api/mine/cashout', { round_id: serverRoundId });
+          state.balance = Number(paid.balance ?? state.balance);
+          state.minePositions = new Set((paid.game.bombs || []).map(Number));
           state.active = false;
           state.roundOver = true;
-          state.lastProfit = Number(result.payout || 0) - state.bet;
+          state.lastProfit = Number(paid.payout || 0) - state.bet;
           state.wins += 1;
+          if (Number.isFinite(state.balance) && typeof window.MBOT_SET_BALANCE === 'function') window.MBOT_SET_BALANCE(state.balance);
         }
         renderUI();
       } catch (error) {
@@ -1472,9 +1496,8 @@
           return;
         }
       }
-      state.autoTimer = setTimeout(runAutoRound, 520);
+      state.autoTimer = setTimeout(runAutoRound, 180);
     }
-
     function startAutoBet() {
       if (state.autoRunning) return;
       if (state.autoSelected.size === 0) {

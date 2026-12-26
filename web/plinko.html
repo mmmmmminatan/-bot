@@ -170,31 +170,12 @@ html,body{width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(
 }
 
 
-/* M ROYAL PLAY loading screen: stays visible until wallet/auth and board are ready. */
-#plinko-loading{position:fixed;inset:0;z-index:99999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;padding:24px;background:#000;opacity:1;visibility:visible;transition:opacity .28s ease,visibility .28s ease}
-#plinko-loading.is-hidden{opacity:0;visibility:hidden;pointer-events:none}
-#plinko-loading .loading-logo{display:flex;align-items:center;justify-content:center;gap:4px;width:min(86vw,390px)}
-#plinko-loading .loading-word{font-size:clamp(27px,8vw,48px);font-weight:1000;letter-spacing:-.055em;color:#050505;-webkit-text-stroke:2px #fff;paint-order:stroke fill;text-shadow:1px 0 #fff,-1px 0 #fff,0 1px #fff,0 -1px #fff;white-space:nowrap}
-#plinko-loading .loading-logo img{display:block;width:min(34vw,150px);max-height:25vh;object-fit:contain;padding:0;border:0;border-radius:0;filter:none}
-#plinko-loading .loading-brand{font-size:clamp(20px,5vw,30px);font-weight:1000;letter-spacing:.24em;color:#f8fafc;text-shadow:0 0 22px rgba(34,211,238,.35)}
-#plinko-loading .loading-sub{margin-top:-14px;font-size:10px;font-weight:800;letter-spacing:.32em;color:#fff}
-#plinko-loading .loading-track{width:min(190px,48vw);height:3px;overflow:hidden;border-radius:99px;background:#26364c}
-#plinko-loading .loading-track:after{content:"";display:block;width:42%;height:100%;border-radius:99px;background:linear-gradient(90deg,#22d3ee,#60a5fa,#c084fc);animation:plinko-loading-run 1.05s ease-in-out infinite}
-#plinko-loading .loading-status{font-size:11px;color:#fff;letter-spacing:.08em}
-@keyframes plinko-loading-run{0%{transform:translateX(-110%)}100%{transform:translateX(250%)}}
-@media(prefers-reduced-motion:reduce){#plinko-loading .loading-track:after{animation:none;width:100%}}
 </style>
 
 <link rel="stylesheet" href="/global-desktop.css?v=4">
 <script defer src="/global-desktop.js?v=3"></script>
 </head>
 <body>
-<div id="plinko-loading" role="status" aria-live="polite">
- <div class="loading-logo"><span class="loading-word">MROYAL</span><img src="/mroyal-play-load-icon.png" alt="PLAY cat logo" fetchpriority="high" decoding="async"></div>
- <div class="loading-sub">PLINKO</div>
- <div class="loading-track"></div>
- <div class="loading-status" id="plinko-loading-status" style="color:#fff">ゲームを準備しています…</div>
-</div>
 <div class="game-shell">
 <header class="top-bar">
  <div class="logo-group"><div class="logo-badge">P</div><div class="logo-text">PLINKO</div></div>
@@ -310,23 +291,6 @@ async function loadWallet(){
  state.csrf=d.csrf_token;
  if(requestRevision===balanceRevision)setBalanceFromServer(d.owo_balance,{stale:!!d.stale,version:d.balance_version||d.updated_at});
 }
-let walletSyncBusy=false;
-async function syncWalletRealtime(){
- if(walletSyncBusy||document.visibilityState!=='visible')return;
- walletSyncBusy=true;const requestRevision=balanceRevision;
- try{
-  const r=await fetch('/api/me',{credentials:'same-origin',cache:'no-store'});
-  const d=await r.json().catch(()=>({}));
-  if(r.ok&&d.authenticated&&Number.isFinite(Number(d.owo_balance))&&requestRevision===balanceRevision){
-   setBalanceFromServer(d.owo_balance,{stale:!!d.stale,version:d.balance_version||d.updated_at});
-  }
- }catch(e){}finally{walletSyncBusy=false}
-}
-const plinkoBalanceEvents=new EventSource('/api/owo/events');
-plinkoBalanceEvents.addEventListener('balance',event=>{try{const payload=JSON.parse(event.data),amount=Number(payload.balance);if(!Number.isFinite(amount)||amount<0)return;balanceRevision++;setBalanceFromServer(amount,{version:payload.version||payload.updated_at})}catch(e){}});
-plinkoBalanceEvents.onerror=()=>syncWalletRealtime();setInterval(syncWalletRealtime,5000);
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syncWalletRealtime()});
-window.addEventListener('focus',syncWalletRealtime);
 function pathFor(steps,slotIdx){
  const nodes=[],topPeg=pegs[0][1],sx=topPeg.x+(Math.random()-.5)*3,sy=Math.max(8,topPeg.y-24);
  nodes.push({x:sx,y:sy,row:-1,col:-1});let col=1;
@@ -439,8 +403,7 @@ document.querySelectorAll('.risk-option').forEach(b=>b.addEventListener('click',
 $('rows-range').addEventListener('input',e=>setRows(Number(e.target.value)));
 $('rows-dec').addEventListener('click',()=>setRows(state.rows-1));$('rows-inc').addEventListener('click',()=>setRows(state.rows+1));
 if(typeof ResizeObserver!=='undefined')new ResizeObserver(size).observe(stage);window.addEventListener('resize',size);
-async function waitForHeaderBalance(){const value=document.getElementById('balance-value');if(state.balance===null||!Number.isFinite(Number(state.balance))||!value||!value.textContent.trim()||value.textContent.trim()==='—')throw Error('OWO残高を読み込めません。通信を確認して再読み込みしてください。');return true}
-async function init(){const loading=$('plinko-loading'),status=$('plinko-loading-status');size();setRows(12);setRisk('med');const cached=readLocalBalance();if(cached!==null){state.balance=cached;state.startBalance=cached;state.chartValues=[cached];renderBalance();updateBalanceChart();$('balance-sync').textContent='暫定';$('balance-sync').style.color='#fbbf24'}requestAnimationFrame(loop);requestAnimationFrame(()=>loading.classList.add('is-hidden'));setTimeout(()=>loading.remove(),220);loadWallet().catch(e=>{if(String(e.message).includes('Discord'))location.href='/login';else{$('balance-sync').textContent='未同期';$('balance-sync').style.color='#fbbf24';console.warn('Wallet sync failed',e)}});}
+async function init(){size();setRows(12);setRisk('med');const cached=readLocalBalance();if(cached!==null){state.balance=cached;state.startBalance=cached;state.chartValues=[cached];renderBalance();updateBalanceChart();$('balance-sync').textContent='暫定';$('balance-sync').style.color='#fbbf24'}requestAnimationFrame(loop);loadWallet().catch(e=>{if(String(e.message).includes('Discord'))location.href='/login';else{$('balance-sync').textContent='未同期';$('balance-sync').style.color='#fbbf24';console.warn('Wallet sync failed',e)}});}
 init();
 })();
 </script>

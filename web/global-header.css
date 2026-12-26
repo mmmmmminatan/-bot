@@ -397,3 +397,15 @@ body.mbot-has-global-nav:has(.table-wrap) .shell{height:calc(100dvh - 76px - env
 
 /* Replace legacy page-specific bottom bars with the shared four-tab navigation. */
 .mobile-nav{display:none!important}
+
+
+/* Unified top-bar color across every game page, matching the approved MBET header. */
+:root{--mbet-header-bg:#071c27;--mbet-header-border:#173744;--mbet-wallet-bg:#142a34}
+#mbot-global-header,body>#mbot-global-header{
+  background:#071c27!important;background-color:#071c27!important;
+  background-image:none!important;border-bottom:1px solid #173744!important;
+  color:#f5fbff!important;isolation:isolate;
+}
+#mbot-global-header #mbotWallet{
+  background:#142a34!important;border-color:#24414b!important;
+}

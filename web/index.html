@@ -236,6 +236,20 @@
     /* Daily rewards */
     .reward-screen{position:fixed;inset:0;z-index:100001;overflow:auto;background:var(--bg);color:var(--text);padding:22px 16px calc(105px + env(safe-area-inset-bottom))}
     .reward-inner{width:min(920px,100%);margin:0 auto}
+
+    /* Support chat: dock the composer at the bottom of the viewport. */
+    #chatScreen:not([hidden]){display:flex!important;flex-direction:column;overflow:hidden;height:100dvh;min-height:0;box-sizing:border-box;padding:calc(14px + env(safe-area-inset-top)) 16px calc(10px + env(safe-area-inset-bottom))}
+    #chatScreen .reward-inner{width:min(920px,100%);height:100%;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+    #chatScreen .reward-head{flex:0 0 auto;margin:4px 0 12px}
+    #chatScreen .reward-inner>p{flex:0 0 auto}
+    #supportLoginNotice{flex:0 0 auto}
+    #supportMessages{flex:1 1 auto;min-height:0!important;max-height:none!important;overflow-y:auto;overscroll-behavior:contain;margin:0 0 10px}
+    #supportForm{flex:0 0 auto;display:flex;flex-direction:row!important;align-items:flex-end;gap:8px!important;margin:0!important;padding:10px 0 0;background:var(--bg)}
+    #supportInput{flex:1 1 auto;width:0;min-width:0;min-height:48px;max-height:120px;height:48px;resize:none!important;padding:13px 16px!important;border-radius:24px!important;box-sizing:border-box;font-size:16px!important;line-height:1.35}
+    #supportForm>div{flex:0 0 auto;display:flex;align-items:center!important;gap:0!important}
+    #supportStatus{display:none}
+    #supportSend{min-height:48px;padding:0 20px;border-radius:24px;white-space:nowrap}
+    @media(min-width:681px){#chatScreen{padding-left:24px;padding-right:24px}#supportForm{max-width:760px;width:100%;margin-left:auto!important;margin-right:auto!important}#supportMessages{width:100%;box-sizing:border-box}}
     .reward-head{display:flex;align-items:center;gap:12px;margin:8px 0 20px}
     .reward-close{width:42px;height:42px;padding:0;border-radius:50%;font-size:22px}
     .reward-title{font-size:25px;font-weight:950;margin:0}

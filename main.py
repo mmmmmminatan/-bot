@@ -11652,20 +11652,7 @@ def web_plinko_play():
         payout, vip_cashback, is_vip = web_vip_adjust_settlement(user_id, bet, gross_payout)
         with pooled_connection() as connection:
             with connection.cursor() as cursor:
-                cursor.execute("""
-                    CREATE TABLE IF NOT EXISTS web_plinko_pending (
-                        settlement_id TEXT PRIMARY KEY,
-                        user_id TEXT NOT NULL,
-                        stake BIGINT NOT NULL,
-                        payout BIGINT NOT NULL,
-                        vip_cashback BIGINT NOT NULL DEFAULT 0,
-                        multiplier DOUBLE PRECISION NOT NULL,
-                        pocket INTEGER NOT NULL,
-                        status TEXT NOT NULL DEFAULT 'pending',
-                        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-                        settled_at TIMESTAMPTZ
-                    )
-                """)
+                # Pending-settlement table is provisioned ahead of play; avoid DDL/locks on every bet.
                 cursor.execute(
                     "INSERT INTO web_owo_balances(user_id,balance) VALUES(%s,0) ON CONFLICT(user_id) DO NOTHING",
                     (user_id,),
@@ -11749,10 +11736,12 @@ def web_plinko_settle():
                     """, (settlement_id, user_id))
                 connection.commit()
         net_change = payout + vip_cashback - stake
-        record_coin({"type": "web_plinko_play", "user_id": user_id, "stake": stake,
-                     "multiplier": multiplier, "payout": payout, "vip_cashback": vip_cashback,
-                     "is_vip": bool(vip_cashback), "before": before - stake,
-                     "after": after, "net_change": net_change, "pocket": pocket, "source": "web"})
+        coin_log = {"type": "web_plinko_play", "user_id": user_id, "stake": stake,
+                    "multiplier": multiplier, "payout": payout, "vip_cashback": vip_cashback,
+                    "is_vip": bool(vip_cashback), "before": before - stake,
+                    "after": after, "net_change": net_change, "pocket": pocket, "source": "web"}
+        # Ledger commit is authoritative; persist the secondary history log off the response path.
+        Thread(target=record_coin, args=(coin_log,), daemon=True).start()
         schedule_web_coin_log(
             user, "プリンコ", "結果", net_change, before - stake, after,
             f"投入: {stake:,} score / 払い戻し: {payout:,} score / 倍率: x{multiplier:g} / 純増減: {net_change:+,} score / ポケット: {pocket}",

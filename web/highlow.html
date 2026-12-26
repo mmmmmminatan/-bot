@@ -701,7 +701,7 @@
             <span id="soundLabel">Sound On</span>
           </button>
         </div>
-        <span class="font-semibold opacity-70">Stake Originals • Hilo</span>
+        <span class="font-semibold opacity-70">Mbot • HiLo Free Play</span>
       </footer>
     </main>
   </div>
@@ -710,8 +710,8 @@
     /* ============================================================
        Constants & Card Definitions
        ============================================================ */
-    const INITIAL_BALANCE = 5000.0;
-    const HOUSE_EDGE = 0.01; // 1% house edge -> 0.99 / probability
+    const INITIAL_BALANCE = 0; // OWO score is loaded from the authenticated account API
+    const HOUSE_EDGE = 0; // Free-play odds only; no score is staked or paid out
     const RANKS = [
       { value: 1, label: 'A' },
       { value: 2, label: '2' },
@@ -738,7 +738,7 @@
        State
        ============================================================ */
     const state = {
-      balance: INITIAL_BALANCE,
+      balance: 0,
       betAmount: 500,
       isPlaying: false,
       isAnimating: false,
@@ -968,18 +968,18 @@
         if (state.streak > 0) {
           el.mainActionBtn.disabled = false;
           el.mainActionBtn.className = 'w-full py-3 rounded-md font-extrabold text-sm transition active:scale-[0.98] shadow bg-winGreen hover:bg-[#00d101] text-bgBase';
-          el.mainActionBtn.textContent = `Cashout`;
+          el.mainActionBtn.textContent = `Finish Free Round`;
         } else {
           el.mainActionBtn.disabled = true;
           el.mainActionBtn.className = 'w-full py-3 rounded-md font-bold text-sm transition bg-borderCol text-textMuted cursor-not-allowed';
-          el.mainActionBtn.textContent = 'Cashout';
+          el.mainActionBtn.textContent = 'Free Play';
         }
       } else {
         el.betInput.disabled = false;
         document.querySelectorAll('.bet-mod-btn').forEach((b) => (b.disabled = false));
         el.mainActionBtn.disabled = false;
         el.mainActionBtn.className = 'w-full py-3 rounded-md font-bold text-sm transition active:scale-[0.98] shadow bg-betBlue hover:bg-betBlueHover text-white';
-        el.mainActionBtn.textContent = 'Bet';
+        el.mainActionBtn.textContent = 'Start Free Round';
       }
       updateOddsUI();
     }
@@ -1133,18 +1133,9 @@
        Game Actions
        ============================================================ */
     function startGame() {
-      const bet = parseFloat(el.betInput.value) || 0;
-      if (bet <= 0) {
-        showToast('Enter a valid bet amount.', 'error');
-        return;
-      }
-      if (bet > state.balance) {
-        showToast('Insufficient balance. Tap wallet to refill.', 'error');
-        return;
-      }
-
-      state.betAmount = bet;
-      state.balance -= bet;
+      // HiLo is free-play. OWO is displayed as the linked account score only;
+      // starting a round never reserves, deducts, or risks score.
+      state.betAmount = 0;
       state.isPlaying = true;
       state.currentMultiplier = 1.0;
       state.streak = 0;
@@ -1205,9 +1196,7 @@
         });
         renderHistoryRibbon();
 
-        state.stats.wagered += state.betAmount;
         state.stats.losses += 1;
-        state.stats.profit -= state.betAmount;
         state.stats.profitHistory.push(state.stats.profit);
         updateStatsUI();
 
@@ -1220,17 +1209,13 @@
 
     function cashout() {
       if (!state.isPlaying || state.streak <= 0 || state.isAnimating) return;
-      const payout = state.betAmount * state.currentMultiplier;
-      const netProfit = payout - state.betAmount;
-
-      state.balance += payout;
-      state.stats.wagered += state.betAmount;
+      // Ending a free-play round does not alter the linked OWO score.
+      const freePlayPoints = state.streak;
       state.stats.wins += 1;
-      state.stats.profit += netProfit;
       state.stats.profitHistory.push(state.stats.profit);
 
-      el.cashoutMult.textContent = `${state.currentMultiplier.toFixed(2)}×`;
-      el.cashoutAmount.textContent = formatMoney(payout);
+      el.cashoutMult.textContent = `${freePlayPoints} correct`;
+      el.cashoutAmount.textContent = 'Free play';
       el.cashoutOverlay.classList.remove('hidden');
       sfx.cashout();
 
@@ -1279,9 +1264,7 @@
         showToast('Finish current round to refill.', 'error');
         return;
       }
-      state.balance = INITIAL_BALANCE;
-      updateBalanceUI();
-      showToast('Balance refilled to 5,000.00', 'success');
+      showToast('HiLo is free play. OWO score is not changed.', 'success');
     }
 
     /* ============================================================
@@ -1342,6 +1325,21 @@
         multLabel: 'Start',
       }];
       updateBalanceUI();
+      // Read the real linked OWO score from the server; never use a local HiLo wallet.
+      fetch('/api/plinko/balance', { credentials: 'same-origin', cache: 'no-store' })
+        .then(async (response) => {
+          const data = await response.json();
+          if (!response.ok || !data.authenticated) throw new Error('Discord login required');
+          state.balance = Number(data.owo_balance || 0);
+          updateBalanceUI();
+        })
+        .catch(() => {
+          if (el.balanceDisplay) el.balanceDisplay.textContent = 'ログインが必要';
+        });
+      // Remove stake controls: this page is free-play and does not spend OWO score.
+      const betRow = el.betInput && el.betInput.parentElement && el.betInput.parentElement.parentElement && el.betInput.parentElement.parentElement.parentElement;
+      if (betRow) betRow.style.display = 'none';
+      document.querySelectorAll('.bet-mod-btn').forEach((button) => button.style.display = 'none');
       updateCardFace(state.currentCard);
       renderHistoryRibbon();
       updateControlsUI();

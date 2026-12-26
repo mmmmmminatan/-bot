@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>mbet Color Roulette</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
+body{font-family:Inter,-apple-system,BlinkMacSystemFont,sans-serif;background:#0f212e;color:#fff;margin:0;height:100dvh;overflow:hidden;display:flex;flex-direction:column}
+.no-scrollbar::-webkit-scrollbar{display:none}.no-scrollbar{-ms-overflow-style:none;scrollbar-width:none}
+.reel-wrapper{position:relative;width:100%;overflow:hidden;height:84px;display:flex;align-items:center}
+.reel-fade-left,.reel-fade-right{position:absolute;top:0;bottom:0;width:52px;z-index:10;pointer-events:none}
+.reel-fade-left{left:0;background:linear-gradient(90deg,#0f212e,transparent)}
+.reel-fade-right{right:0;background:linear-gradient(270deg,#0f212e,transparent)}
+.reel-pointer{position:absolute;left:50%;top:2px;bottom:2px;width:3px;background:#fff;transform:translateX(-50%);z-index:20;border-radius:999px;box-shadow:0 0 10px #ffffffd9}
+.reel-pointer:before{content:"";position:absolute;top:-4px;left:50%;transform:translateX(-50%);border-left:6px solid transparent;border-right:6px solid transparent;border-top:7px solid #fff}
+.reel-pointer:after{content:"";position:absolute;bottom:-4px;left:50%;transform:translateX(-50%);border-left:6px solid transparent;border-right:6px solid transparent;border-bottom:7px solid #fff}
+.reel-track{display:flex;align-items:center;will-change:transform}
+.tile{width:68px;height:68px;margin:0 4px;border-radius:12px;flex-shrink:0;display:flex;align-items:center;justify-content:center;box-shadow:inset 0 -3px #0004;transition:transform .2s,opacity .2s}
+.tile-red{background:#e9113c}.tile-dark{background:#2f4553;border:1px solid #ffffff10}.tile-green{background:#00e701}.tile-star{background:#f5a623}
+.tile.winner{transform:scale(1.08);z-index:15;box-shadow:0 0 20px #ffffffa6,inset 0 -3px #0004}.tile.dimmed{opacity:.4;transform:scale(.94)}
+.play-btn{background:#00e701;color:#013e01;box-shadow:0 2px #00b801;transition:transform .08s,opacity .15s}.play-btn:disabled{opacity:.5;cursor:not-allowed}
+.bet-chip{transition:transform .1s,filter .15s}.bet-chip:active:not(:disabled){transform:scale(.96)}.bet-chip.has-bet{box-shadow:0 0 0 2px #00e701}
+#graph-panel{transition:max-height .25s,opacity .2s,margin .25s;overflow:hidden;max-height:150px;opacity:1}
+#graph-panel.collapsed{max-height:0;opacity:0;margin:0;border-width:0}
+#result-badge{transition:transform .3s cubic-bezier(.34,1.56,.64,1),opacity .25s}
+#toast-container{position:fixed;top:56px;left:50%;transform:translateX(-50%);z-index:60;pointer-events:none;display:flex;flex-direction:column;align-items:center;gap:6px}
+.toast{padding:7px 14px;border-radius:8px;font-weight:700;font-size:.8rem;box-shadow:0 8px 20px #0007;animation:toastIn .2s ease-out}
+@keyframes toastIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:translateY(0)}}
+@media(min-width:700px){body{max-width:460px;margin:0 auto;width:100%;border-left:1px solid #2f4553;border-right:1px solid #2f4553}}
+</style>
+</head>
+<body class="max-w-md mx-auto w-full justify-between">
+<div id="toast-container"></div>
+<header class="w-full bg-[#1a2c38] border-b border-[#2f4553]/60 px-3 py-2 flex items-center justify-between shrink-0 z-30">
+<div class="flex items-center gap-0.5"><span class="text-xl font-black">mbet</span><span class="text-[9px] font-black text-[#00e701] ml-1">COLOR</span></div>
+<div class="flex items-center bg-[#0f212e] border border-[#2f4553] rounded-md overflow-hidden">
+<div class="bg-[#7dd3fc] text-[#0c4a6e] px-1.5 py-1 text-[9px] font-black">OWO</div>
+<div class="px-3 py-1"><span id="balance-display" class="text-sm font-bold tabular-nums">---</span></div>
+</div>
+<button id="mute-btn" aria-label="Toggle sound" class="w-8 h-8 rounded-md bg-[#0f212e] border border-[#2f4553] flex items-center justify-center text-[#b1bad3]">♫</button>
+</header>
+<main class="w-full flex-1 flex flex-col justify-center bg-[#0f212e] px-3 py-2 gap-2 relative min-h-0">
+<div class="flex items-center justify-between gap-2">
+<div class="flex items-center gap-1.5 bg-[#1a2c38] border border-[#2f4553]/70 rounded-md px-2 py-1"><span class="w-1.5 h-1.5 rounded-full bg-[#00e701] animate-pulse"></span><span class="text-[11px] font-semibold text-[#b1bad3]">Next Spin:</span><span id="timer-display" class="text-[11px] font-bold tabular-nums w-8">10.0s</span></div>
+<div id="history-row" class="flex items-center gap-1 overflow-hidden"></div>
+</div>
+<div class="relative w-full bg-[#0b161f] border border-[#2f4553]/60 rounded-xl py-2.5 shadow-inner">
+<div id="reel-wrapper" class="reel-wrapper"><div class="reel-fade-left"></div><div class="reel-pointer"></div><div id="reel-track" class="reel-track"></div><div class="reel-fade-right"></div></div>
+<div id="result-badge" class="absolute right-2.5 top-1/2 -translate-y-1/2 z-30 bg-[#facc15] text-[#1a1a1a] font-black text-xs px-2.5 py-2 rounded-lg shadow-lg opacity-0 scale-75 pointer-events-none">2x</div>
+</div>
+<div class="text-center text-[10px] text-[#8296a5]">結果はサーバー側で抽選されるゲーム内スコア専用ゲーム</div>
+</main>
+<section class="w-full bg-[#1a2c38] border-t border-[#2f4553]/80 rounded-t-2xl px-3 pt-2.5 pb-2.5 flex flex-col gap-2 shrink-0 shadow-[0_-4px_20px_rgba(0,0,0,0.35)]">
+<div class="flex items-center justify-between"><label for="bet-input" class="text-xs font-semibold text-[#b1bad3]">Amount (OWO)</label><button id="toggle-graph-btn" class="flex items-center gap-1 bg-[#0f212e] border border-[#2f4553] rounded px-2 py-0.5 text-[11px] font-bold text-[#b1bad3]"><span>推移</span><span id="graph-chevron">⌃</span></button></div>
+<div class="flex items-stretch bg-[#0f212e] border border-[#2f4553] rounded-md overflow-hidden">
+<div class="flex-1 flex items-center px-2.5 py-1.5"><input id="bet-input" type="number" min="1" step="10" value="100" class="bg-transparent text-white font-bold text-sm w-full outline-none tabular-nums"><span class="bg-[#7dd3fc] text-[#0c4a6e] text-[9px] font-black px-1 py-0.5 rounded-sm">OWO</span></div>
+<button data-mult="0.5" class="quick-bet px-3 bg-[#1a2c38] border-l border-[#2f4553] text-xs font-bold">½</button><button data-mult="2" class="quick-bet px-3 bg-[#1a2c38] border-l border-[#2f4553] text-xs font-bold">2×</button><button data-mult="max" class="quick-bet px-2.5 bg-[#1a2c38] border-l border-[#2f4553] text-[11px] font-bold">Max</button>
+</div>
+<div id="graph-panel" class="bg-[#0f212e] border border-[#2f4553]/80 rounded-lg p-2 flex flex-col gap-1">
+<div class="flex items-center justify-between text-[11px] font-bold"><span class="text-[#b1bad3]">開始時比</span><span id="profit-display" class="text-[#00e701] tabular-nums">+0.00</span></div>
+<div class="w-full h-[76px] relative bg-[#13212c] rounded border border-[#2f4553]/40"><canvas id="profit-canvas" class="w-full h-full block"></canvas></div>
+</div>
+<div class="flex flex-col gap-1">
+<div class="flex items-center justify-between text-[10px] font-semibold text-[#b1bad3]"><span>Place Bets (Tap to add Amount)</span><button id="clear-bets-btn" class="hidden text-[#ed4163] font-bold">Clear</button></div>
+<div class="grid grid-cols-4 gap-1.5">
+<button data-bet="red" id="btn-bet-red" class="bet-chip bg-[#e9113c] rounded-lg py-2 px-1 flex flex-col items-center text-white"><b class="text-[11px]">Red</b><span class="text-[10px]">2x</span><span id="badge-red" class="hidden text-[9px] font-black">0</span></button>
+<button data-bet="green" id="btn-bet-green" class="bet-chip bg-[#00e701] rounded-lg py-2 px-1 flex flex-col items-center text-[#013e01]"><b class="text-[11px]">Green</b><span class="text-[10px]">14x</span><span id="badge-green" class="hidden text-[9px] font-black">0</span></button>
+<button data-bet="dark" id="btn-bet-dark" class="bet-chip bg-[#2f4553] border border-[#3e5a6b] rounded-lg py-2 px-1 flex flex-col items-center text-white"><b class="text-[11px]">Dark</b><span class="text-[10px]">2x</span><span id="badge-dark" class="hidden text-[9px] font-black">0</span></button>
+<button data-bet="star" id="btn-bet-star" class="bet-chip bg-[#f5a623] rounded-lg py-2 px-1 flex flex-col items-center text-[#3a2200]"><b class="text-[11px]">★ Star</b><span class="text-[10px]">7x</span><span id="badge-star" class="hidden text-[9px] font-black">0</span></button>
+</div></div>
+<button id="play-btn" class="play-btn w-full py-3 rounded-lg text-sm font-black tracking-wide">Play</button>
+</section>
+<nav class="w-full bg-[#0b161f] border-t border-[#1a2c38] px-2 py-1.5 grid grid-cols-4 shrink-0">
+<a href="/" class="flex flex-col items-center text-[#b1bad3]"><span>⌂</span><span class="text-[9px] font-bold">Lobby</span></a><a href="/roulette" class="flex flex-col items-center text-[#b1bad3]"><span>◉</span><span class="text-[9px] font-bold">Roulette</span></a><a href="/chat" class="flex flex-col items-center text-[#b1bad3]"><span>▤</span><span class="text-[9px] font-bold">Chat</span></a><a href="/" class="flex flex-col items-center text-[#b1bad3]"><span>✧</span><span class="text-[9px] font-bold">Reward</span></a>
+</nav>
+<script>
+const BASE_SEQUENCE=[
+{type:"green",mult:14,label:"14x"},{type:"red",mult:2,label:"2x"},{type:"dark",mult:2,label:"2x"},{type:"red",mult:2,label:"2x"},{type:"dark",mult:2,label:"2x"},{type:"star",mult:7,label:"7x"},{type:"dark",mult:2,label:"2x"},{type:"red",mult:2,label:"2x"},{type:"dark",mult:2,label:"2x"},{type:"red",mult:2,label:"2x"},{type:"dark",mult:2,label:"2x"},{type:"red",mult:2,label:"2x"},{type:"dark",mult:2,label:"2x"},{type:"red",mult:2,label:"2x"},{type:"dark",mult:2,label:"2x"}];
+const ICONS={red:"◆",dark:"♠",green:"♣",star:"★"},TILE_WIDTH=76,REPEAT_COUNT=8,COUNTDOWN=10;
+let balance=0,startBalance=0,csrfToken="",bets={red:0,green:0,dark:0,star:0},history=[],profitHistory=[0],phase="betting",countdown=COUNTDOWN,lastFrame=performance.now(),currentTranslate=0,lastTick=-1,muted=false,audioCtx=null,fullReel=[],lastResult=null;
+const $=id=>document.getElementById(id),reelWrapper=$("reel-wrapper"),reelTrack=$("reel-track");
+function fmt(n){return Number(n||0).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})}
+function toast(msg,type){const e=document.createElement("div");e.className="toast "+(type==="win"?"bg-[#00e701] text-[#013e01]":type==="loss"?"bg-[#ed4163] text-white":"bg-[#1a2c38] text-white border border-[#2f4553]");e.textContent=msg;$("toast-container").appendChild(e);setTimeout(()=>e.remove(),2100)}
+function sound(freq=580){if(muted)return;try{audioCtx=audioCtx||new(window.AudioContext||window.webkitAudioContext)();if(audioCtx.state==="suspended")audioCtx.resume();const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type="triangle";o.frequency.value=freq;g.gain.value=.045;o.connect(g);g.connect(audioCtx.destination);o.start();g.gain.exponentialRampToValueAtTime(.001,audioCtx.currentTime+.06);o.stop(audioCtx.currentTime+.065)}catch(e){}}
+function centerOnIndex(index,reset=true){if(reset)Array.from(reelTrack.children).forEach(e=>e.classList.remove("winner","dimmed"));const c=reelWrapper.offsetWidth/2;currentTranslate=c-(index*TILE_WIDTH+TILE_WIDTH/2);reelTrack.style.transition="none";reelTrack.style.transform="translate3d("+currentTranslate+"px,0,0)"}
+function buildReel(){reelTrack.innerHTML="";fullReel=[];for(let r=0;r<REPEAT_COUNT;r++)BASE_SEQUENCE.forEach(item=>{fullReel.push(item);const el=document.createElement("div");el.className="tile tile-"+item.type;el.innerHTML="<span style='font-size:30px;font-weight:900'>"+ICONS[item.type]+"</span>";reelTrack.appendChild(el)});centerOnIndex(20,false)}
+function updateUI(){ $("balance-display").textContent=fmt(balance);let total=0;["red","green","dark","star"].forEach(type=>{total+=bets[type];const badge=$("badge-"+type),btn=$("btn-bet-"+type);if(bets[type]>0){badge.textContent=fmt(bets[type]);badge.classList.remove("hidden");btn.classList.add("has-bet")}else{badge.classList.add("hidden");btn.classList.remove("has-bet")}});$("clear-bets-btn").classList.toggle("hidden",total<=0||phase!=="betting");$("play-btn").disabled=phase!=="betting";$("play-btn").textContent=phase==="spinning"?"Rolling...":"Play";document.querySelectorAll(".bet-chip").forEach(b=>b.disabled=phase!=="betting")}
+function renderHistory(){const colors={red:"#e9113c",green:"#00e701",dark:"#2f4553",star:"#f5a623"};$("history-row").innerHTML=history.slice(-10).map(x=>'<span title="'+x.type+'" class="w-3.5 h-3.5 rounded-[4px] shrink-0" style="background:'+colors[x.type]+'"></span>').join("")}
+function drawGraph(){const c=$("profit-canvas"),r=c.parentElement.getBoundingClientRect();if(!r.width||!r.height)return;const d=window.devicePixelRatio||1;c.width=Math.round(r.width*d);c.height=Math.round(r.height*d);const x=c.getContext("2d");x.scale(d,d);const w=r.width,h=r.height,p=10,data=profitHistory,min=Math.min(0,...data),max=Math.max(0,...data),range=max===min?200:max-min;const xx=i=>p+(data.length<=1?0:i/(data.length-1)*(w-p*2)),yy=v=>8+(1-(v-min)/range)*(h-16),zero=yy(0),latest=data[data.length-1],color=latest>=0?"#00e701":"#ed4163";$("profit-display").textContent=(latest>=0?"+":"")+fmt(latest);$("profit-display").style.color=color;x.clearRect(0,0,w,h);x.setLineDash([4,4]);x.strokeStyle="#b1bad355";x.beginPath();x.moveTo(p,zero);x.lineTo(w-p,zero);x.stroke();x.setLineDash([]);x.beginPath();data.forEach((v,i)=>i?x.lineTo(xx(i),yy(v)):x.moveTo(xx(i),yy(v)));if(data.length===1)x.lineTo(w-p,yy(latest));x.strokeStyle=color;x.lineWidth=2;x.stroke();x.beginPath();x.arc(xx(data.length-1),yy(latest),3,0,Math.PI*2);x.fillStyle=color;x.fill()}
+async function loadBalance(){try{const r=await fetch("/api/me",{credentials:"same-origin",cache:"no-store"}),d=await r.json();if(!r.ok||!d.authenticated){toast("Discord連携後にプレイできます。","warn");$("play-btn").disabled=true;return false}balance=Number(d.owo_balance??d.balance??d.score??0);startBalance=balance;csrfToken=d.csrf_token||"";updateUI();return true}catch(e){toast("残高を取得できません。","warn");return false}}
+function totalBet(){return Object.values(bets).reduce((a,b)=>a+b,0)}
+async function startSpin(){if(phase!=="betting")return;const stake=totalBet();if(!stake){toast("先にBETを選んでね。","warn");countdown=COUNTDOWN;return}if(stake>balance){toast("残高が足りません。","warn");return}phase="spinning";$("result-badge").classList.add("opacity-0","scale-75");$("timer-display").textContent="...";updateUI();let result;try{const response=await fetch("/api/roulette-colors/play",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json","X-CSRF-Token":csrfToken},body:JSON.stringify({bets})});result=await response.json();if(!response.ok||!result.ok)throw new Error(result.message||({login_required:"Discord連携が必要です。",csrf_failed:"ページを再読み込みしてください。",insufficient_balance:"残高が足りません。"}[result.error]||"プレイできませんでした。"))}catch(e){phase="betting";updateUI();toast(e.message||"通信エラーです。","warn");return}
+balance=Number(result.balance);lastResult=result;const targetSeq=BASE_SEQUENCE.findIndex(x=>x.type===result.outcome);const targetIndex=5*BASE_SEQUENCE.length+targetSeq;const wrapperCenter=reelWrapper.offsetWidth/2,randomOffset=(Math.random()-.5)*22,targetTranslate=wrapperCenter-(targetIndex*TILE_WIDTH+TILE_WIDTH/2)+randomOffset,startTranslate=currentTranslate,distance=targetTranslate-startTranslate,duration=3700,startTime=performance.now();lastTick=-1;
+function ease(t){return 1-Math.pow(1-t,3.8)}
+function animate(now){const progress=Math.min((now-startTime)/duration,1);currentTranslate=startTranslate+distance*ease(progress);reelTrack.style.transform="translate3d("+currentTranslate+"px,0,0)";const center=Math.floor((wrapperCenter-currentTranslate)/TILE_WIDTH);if(center!==lastTick&&progress<.99){lastTick=center;sound(500)}if(progress<1)requestAnimationFrame(animate);else finishSpin(targetIndex,result)}
+requestAnimationFrame(animate)}
+function finishSpin(targetIndex,result){phase="result";Array.from(reelTrack.children).forEach((el,i)=>el.classList.toggle(i===targetIndex?"winner":"dimmed",true));const item=BASE_SEQUENCE.find(x=>x.type===result.outcome);$("result-badge").textContent=item.label;$("result-badge").classList.remove("opacity-0","scale-75");const net=Number(result.net_change);if(net>0){toast("+"+fmt(net)+" OWO ("+item.label+")","win");sound(880)}else if(net<0){toast(fmt(net)+" OWO","loss")}else toast("±0.00 OWO","info");history.push(item);renderHistory();profitHistory.push(balance-startBalance);if(profitHistory.length>50)profitHistory.shift();drawGraph();bets={red:0,green:0,dark:0,star:0};updateUI();setTimeout(()=>{centerOnIndex(BASE_SEQUENCE.length+BASE_SEQUENCE.findIndex(x=>x.type===result.outcome));countdown=COUNTDOWN;phase="betting";lastFrame=performance.now();updateUI()},1600)}
+function loop(now){const dt=(now-lastFrame)/1000;lastFrame=now;if(phase==="betting"){countdown-=dt;if(countdown<=0){countdown=0;startSpin()}else $("timer-display").textContent=countdown.toFixed(1)+"s"}requestAnimationFrame(loop)}
+$("toggle-graph-btn").addEventListener("click",()=>{$("graph-panel").classList.toggle("collapsed");$("graph-chevron").textContent=$("graph-panel").classList.contains("collapsed")?"⌄":"⌃";if(!$("graph-panel").classList.contains("collapsed"))setTimeout(drawGraph,270)});
+document.querySelectorAll(".quick-bet").forEach(b=>b.addEventListener("click",()=>{let v=Number($("bet-input").value)||0,m=b.dataset.mult;v=m==="max"?Math.floor(balance):Math.max(1,Math.floor(v*Number(m)));$("bet-input").value=v}));
+document.querySelectorAll(".bet-chip").forEach(b=>b.addEventListener("click",()=>{if(phase!=="betting")return;const a=Number($("bet-input").value),t=b.dataset.bet;if(!Number.isSafeInteger(a)||a<1){toast("BET額を入力してください。","warn");return}if(totalBet()+a>1000000){toast("合計BET上限は1,000,000 OWOです。","warn");return}if(totalBet()+a>balance){toast("残高が足りません。","warn");return}bets[t]+=a;sound(650);updateUI()}));
+$("clear-bets-btn").addEventListener("click",()=>{if(phase!=="betting")return;bets={red:0,green:0,dark:0,star:0};updateUI()});
+$("play-btn").addEventListener("click",()=>{if(phase==="betting"){countdown=0;startSpin()}});
+$("mute-btn").addEventListener("click",()=>{muted=!muted;$("mute-btn").textContent=muted?"×♫":"♫"});
+window.addEventListener("resize",()=>{if(!$("graph-panel").classList.contains("collapsed"))drawGraph();if(phase==="betting"){const idx=Math.round((reelWrapper.offsetWidth/2-currentTranslate-TILE_WIDTH/2)/TILE_WIDTH);if(idx>=0&&idx<fullReel.length)centerOnIndex(idx,false)}});
+buildReel();renderHistory();loadBalance().then(ok=>{if(ok)requestAnimationFrame(loop)});drawGraph();
+</script>
+</body></html>

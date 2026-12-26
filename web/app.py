@@ -425,6 +425,8 @@ def read_maintenance_config(cursor):
         except (TypeError, ValueError):
             app.logger.exception("Invalid game maintenance configuration")
 
+    config["enabled"] = True
+    config["message"] = "全ゲームは一時的にメンテナンス中です。しばらくしてから再度お試しください。"
     return config
 
 

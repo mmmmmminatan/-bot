@@ -638,19 +638,7 @@
           document.getElementById('welcomeSuffix').textContent = language==='ja' ? 'さん。' : '!';
           document.getElementById('welcomeText').textContent = translations[language].logged;
           document.getElementById('accountName').textContent = displayName;
-          // Mirror the authenticated Discord profile at the top of the More menu.
-          const moreProfile = document.getElementById('moreProfile');
-          const moreProfileAvatar = document.getElementById('moreProfileAvatar');
-          const moreProfileName = document.getElementById('moreProfileName');
-          const moreProfileTag = document.getElementById('moreProfileTag');
-          moreProfileName.textContent = displayName;
-          moreProfileTag.textContent = data.user.username ? '@' + data.user.username : 'Discordアカウント';
-          if (data.user.avatar) {
-            moreProfileAvatar.src = data.user.avatar;
-          } else {
-            moreProfileAvatar.src = 'https://cdn.discordapp.com/embed/avatars/0.png';
-          }
-          moreProfile.hidden = false;
+          // The top-right profile button is the authenticated account entry point.
           const profileAvatarUrl=data.user.avatar||'https://cdn.discordapp.com/embed/avatars/0.png';
           document.getElementById('headerProfileAvatar').src=profileAvatarUrl;
           document.getElementById('profileButton').hidden=false;

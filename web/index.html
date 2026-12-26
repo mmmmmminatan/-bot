@@ -450,6 +450,7 @@
           <div class="more-group">
             <button class="more-row" type="button" id="openBonus"><span class="more-icon">🎁</span><span>ボーナス</span><span class="more-arrow">›</span></button>
             <button class="more-row" type="button" id="openVip"><span class="more-icon">👑</span><span>VIPプログラム</span><span class="more-arrow">›</span></button>
+            <button class="more-row" type="button" id="openStats"><span class="more-icon">📊</span><span>プレイ統計</span><span class="more-arrow">›</span></button>
             <button class="more-row" type="button" id="openLanguage"><span class="more-icon">🌐</span><span>言語・設定</span><span class="more-arrow">›</span></button>
           </div>
           <div class="more-group">
@@ -474,7 +475,14 @@
             <button class="more-row" data-more-filter="megaways"><span class="more-icon">⭐</span><span>メガウェイズ</span></button>
           </div>
         </div>
-        <div id="moreInfoView" hidden><div class="more-group"><div class="more-row" id="moreInfoText">この項目は現在利用できません。</div><section id="moreDiscordLinkPanel" hidden style="padding:20px;background:#242424"><label for="moreDiscordId" style="display:block;font-weight:800;margin-bottom:10px">Discord ID</label><input id="moreDiscordId" inputmode="numeric" autocomplete="off" placeholder="Discord IDを入力" maxlength="20" style="width:100%;box-sizing:border-box;padding:14px;border-radius:12px;border:1px solid #555;background:#111;color:#fff;font-size:16px"><button id="moreDiscordSend" type="button" style="margin-top:12px;padding:14px 18px;border:0;border-radius:12px;background:#f0b429;color:#171717;font-weight:900;width:100%">連携確認DMを送信</button><p id="moreDiscordStatus" role="status" aria-live="polite" style="margin:12px 0 0;color:#ddd">Mbotに登録済みのDiscord IDにのみ確認DMを送信します。</p></section><section id="moreRedeemPanel" style="display:none;padding:20px;background:#242424"><label for="moreRedeemInput" style="display:block;font-weight:800;margin-bottom:10px">🎁 コードを入力</label><div style="display:flex;gap:10px;flex-wrap:wrap"><input id="moreRedeemInput" type="text" maxlength="32" autocomplete="off" placeholder="コードを入力" style="flex:1;min-width:0;padding:14px;border-radius:12px;border:1px solid #555;background:#111;color:#fff;font-size:16px"><button id="moreRedeemButton" type="button" style="padding:14px 18px;border:0;border-radius:12px;background:#f0b429;color:#171717;font-weight:900">引き換え</button></div><p id="moreRedeemStatus" role="status" aria-live="polite" style="margin:12px 0 0;color:#ddd"></p></section></div></div>
+        <div id="moreInfoView" hidden><div class="more-group"><div class="more-row" id="moreInfoText">この項目は現在利用できません。</div><section id="moreDiscordLinkPanel" hidden style="padding:20px;background:#242424"><label for="moreDiscordId" style="display:block;font-weight:800;margin-bottom:10px">Discord ID</label><input id="moreDiscordId" inputmode="numeric" autocomplete="off" placeholder="Discord IDを入力" maxlength="20" style="width:100%;box-sizing:border-box;padding:14px;border-radius:12px;border:1px solid #555;background:#111;color:#fff;font-size:16px"><button id="moreDiscordSend" type="button" style="margin-top:12px;padding:14px 18px;border:0;border-radius:12px;background:#f0b429;color:#171717;font-weight:900;width:100%">連携確認DMを送信</button><p id="moreDiscordStatus" role="status" aria-live="polite" style="margin:12px 0 0;color:#ddd">Mbotに登録済みのDiscord IDにのみ確認DMを送信します。</p></section><section id="moreRedeemPanel" style="display:none;padding:20px;background:#242424"><label for="moreRedeemInput" style="display:block;font-weight:800;margin-bottom:10px">🎁 コードを入力</label><div style="display:flex;gap:10px;flex-wrap:wrap"><input id="moreRedeemInput" type="text" maxlength="32" autocomplete="off" placeholder="コードを入力" style="flex:1;min-width:0;padding:14px;border-radius:12px;border:1px solid #555;background:#111;color:#fff;font-size:16px"><button id="moreRedeemButton" type="button" style="padding:14px 18px;border:0;border-radius:12px;background:#f0b429;color:#171717;font-weight:900">引き換え</button></div><p id="moreRedeemStatus" role="status" aria-live="polite" style="margin:12px 0 0;color:#ddd"></p></section></div>
+          <section id="moreStatsPanel" hidden style="padding:16px 4px;color:#fff">
+            <p id="moreStatsStatus" style="color:#aaa;margin:0 0 14px">統計を読み込み中…</p>
+            <div id="moreStatsTotals" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px"></div>
+            <h3 style="margin:22px 0 10px;font-size:16px">ゲーム別</h3>
+            <div id="moreStatsGames" style="display:grid;gap:9px"></div>
+            <p style="font-size:12px;color:#999;line-height:1.6;margin-top:16px">※ 記録済みのOWOスコアのプレイ履歴を集計しています。記録機能導入前の履歴や、記録対象外のゲームは含まれません。</p>
+          </section></div>
       </div>
     </section>
     
@@ -943,7 +951,7 @@
   (()=>{
     const screen=document.getElementById('moreScreen');if(!screen)return;
     const home=document.getElementById('moreHomeView'),casino=document.getElementById('moreCasinoView'),info=document.getElementById('moreInfoView'),heading=document.getElementById('moreHeading'),nav=document.getElementById('navMore');
-    const show=(view,title)=>{home.hidden=view!=='home';casino.hidden=view!=='casino';info.hidden=view!=='info';heading.textContent=title;};
+    const show=(view,title)=>{home.hidden=view!=='home';casino.hidden=view!=='casino';info.hidden=view!=='info';heading.textContent=title;const stats=document.getElementById('moreStatsPanel');if(stats)stats.hidden=title!=='統計';const infoText=document.getElementById('moreInfoText');if(infoText)infoText.hidden=title==='統計';};
     const open=async()=>{screen.hidden=false;document.body.style.overflow='hidden';nav?.setAttribute('aria-expanded','true');show('home','More');
       // Refresh the Discord profile when More opens, independently of lobby initialization.
       try {
@@ -1038,6 +1046,28 @@
     }));
     document.getElementById('openBonus').addEventListener('click',()=>{show('info','ボーナス');document.getElementById('moreInfoText').hidden=true;document.getElementById('moreRedeemPanel').style.display='block';document.getElementById('moreRedeemInput').focus();});
     document.getElementById('openVip').addEventListener('click',()=>{show('info','VIPプログラム');document.getElementById('moreInfoText').textContent='VIPプログラムは現在準備中です。';});
+    document.getElementById('openStats').addEventListener('click',async()=>{
+      show('info','統計');
+      const status=document.getElementById('moreStatsStatus');
+      const totalsBox=document.getElementById('moreStatsTotals');
+      const gamesBox=document.getElementById('moreStatsGames');
+      status.textContent='統計を読み込み中…';totalsBox.innerHTML='';gamesBox.innerHTML='';
+      try{
+        const response=await fetch('/api/me/stats',{credentials:'same-origin',cache:'no-store',headers:{'Accept':'application/json'}});
+        const data=await response.json();
+        if(!response.ok)throw new Error(data.error||'統計を取得できませんでした。');
+        const t=data.totals||{},fmt=value=>Number(value||0).toLocaleString('ja-JP');
+        const cards=[
+          ['累計ベット',fmt(t.total_bet)],['累計獲得',fmt(t.total_won)],
+          ['累計収支',(Number(t.net||0)>0?'+':'')+fmt(t.net)],['プレイ回数',fmt(t.plays)+' 回'],
+          ['最大ベット',fmt(t.max_bet)],['最大獲得',fmt(t.max_win)]
+        ];
+        totalsBox.innerHTML=cards.map(([label,value])=>'<div style="background:#242424;border:1px solid #383838;border-radius:14px;padding:14px;min-width:0"><div style="font-size:12px;color:#aaa;margin-bottom:7px">'+label+'</div><strong style="font-size:clamp(17px,4vw,22px);overflow-wrap:anywhere">'+value+'</strong><span style="font-size:11px;color:#aaa;margin-left:4px">OWO</span></div>').join('');
+        const games=Array.isArray(data.games)?data.games:[];
+        gamesBox.innerHTML=games.length?games.map(g=>'<div style="background:#242424;border:1px solid #383838;border-radius:12px;padding:13px"><strong>'+String(g.game||'GAME').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))+'</strong><div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:9px;font-size:12px;color:#bbb"><span>回数 '+fmt(g.plays)+'</span><span>ベット '+fmt(g.total_bet)+'</span><span>獲得 '+fmt(g.total_won)+'</span><span>収支 '+(Number(g.net||0)>0?'+':'')+fmt(g.net)+'</span></div></div>').join(''):'<div style="color:#aaa;padding:14px">まだ記録がありません。</div>';
+        status.textContent='記録済みのプレイ統計 · OWO';
+      }catch(error){status.textContent=error.message||'統計を取得できませんでした。';}
+    });
     document.getElementById('openLanguage').addEventListener('click',()=>{close();document.getElementById('mbotSettings')?.click();});
     document.getElementById('openSupport').addEventListener('click',()=>{show('info','サポート');document.getElementById('moreInfoText').textContent='サポート窓口の案内は現在準備中です。';});
     document.getElementById('openRules').addEventListener('click',()=>{show('info','ルール');document.getElementById('moreInfoText').textContent='ゲーム内スコアのみを使用します。現金の賭けや払い出しはありません。';});

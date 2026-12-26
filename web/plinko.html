@@ -905,10 +905,6 @@ nav>
 
     function updateBall(ball, dt) {
       ball.progress += dt * ball.speed;
-      // Hold the preview just above the first peg until the server confirms
-      // the authoritative path; never let a preview result reach settlement.
-      if (ball.pending && ball.progress >= 0.95) ball.progress = 0.95;
-
       // Save short trail for subtle glow
       ball.trail.push({ x: ball.x, y: ball.y });
       if (ball.trail.length > 6) ball.trail.shift();

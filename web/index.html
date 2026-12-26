@@ -1089,6 +1089,7 @@
       setTimeout(()=>input?.focus(),300);
     });
     document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!screen.hidden)close();});
+    if(location.pathname==='/chat')open();
   })();
   </script>
 

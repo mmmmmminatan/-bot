@@ -197,6 +197,24 @@
       }
     }
   
+    /* Match slot poster spacing and tile width to MBET ORIGINAL. */
+    .game-category[aria-labelledby="slotsTitle"] .games{
+      display:flex!important;
+      flex-wrap:wrap!important;
+      justify-content:flex-start!important;
+      align-items:flex-start!important;
+      gap:10px!important;
+      column-gap:10px!important;
+      row-gap:14px!important;
+      overflow:visible!important;
+      padding:2px 0 12px!important;
+    }
+    .game-category[aria-labelledby="slotsTitle"] .game{
+      flex:0 0 calc(clamp(104px,28vw,220px)*.90)!important;
+      width:calc(clamp(104px,28vw,220px)*.90)!important;
+      justify-self:initial!important;
+    }
+
     /* Hide thin edge seams on every lobby poster with a subtle, uniform crop. */
     .game .game-icon{overflow:hidden!important}
     .game .game-icon img{

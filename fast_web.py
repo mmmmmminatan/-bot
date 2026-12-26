@@ -34,6 +34,14 @@ def fast_lobby_dispatch(asset_path):
         response.headers["Cache-Control"] = "public, max-age=60, stale-while-revalidate=300"
         return response
 
+    # The support chat is a lobby overlay, not a standalone file or full-app route.
+    # Serve the lobby for /chat so the page script can open the chat panel.
+    if asset_path.strip("/") == "chat":
+        response = send_from_directory(str(WEB_DIR), "index.html", max_age=0)
+        response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+        response.headers["Pragma"] = "no-cache"
+        return response
+
     # CSS, JS, fonts and local images are served directly from the web folder.
     if _is_web_file(asset_path):
         response = send_from_directory(str(WEB_DIR), asset_path, conditional=True, max_age=3600)

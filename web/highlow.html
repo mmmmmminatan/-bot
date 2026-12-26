@@ -269,7 +269,17 @@
     }
     body {
       padding-top: 0 !important;
+      padding-left: 0 !important;
+      padding-right: 0 !important;
+      margin-left: 0 !important;
+      transform: none !important;
       overflow-x: hidden !important;
+    }
+    /* The shared desktop rail is injected globally. Hilo must remain full-width
+       on touch devices even when iOS reports a desktop/landscape viewport. */
+    .mbot-desktop-nav {
+      display: none !important;
+      width: 0 !important;
     }
     body > div.w-full {
       width: 100% !important;

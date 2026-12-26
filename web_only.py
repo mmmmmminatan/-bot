@@ -24,6 +24,54 @@ app.add_url_rule(
     view_func=web_discord_link_request,
     methods=["POST"],
 )
+
+@app.get("/api/me/stats")
+def web_only_api_me_stats():
+    user = session.get("user")
+    if not isinstance(user, dict) or not user.get("id"):
+        return jsonify({"error": "authentication_required"}), 401
+    try:
+        with turso_compat_connect() as connection:
+            with connection.cursor() as cursor:
+                cursor.execute("""
+                    CREATE TABLE IF NOT EXISTS web_game_activity (
+                        activity_id BIGSERIAL PRIMARY KEY,
+                        user_id TEXT NOT NULL DEFAULT '',
+                        display_name TEXT NOT NULL DEFAULT 'Player',
+                        game_name TEXT NOT NULL DEFAULT 'GAME',
+                        currency TEXT NOT NULL DEFAULT 'OWO',
+                        bet BIGINT NOT NULL DEFAULT 0,
+                        win_amount BIGINT NOT NULL DEFAULT 0,
+                        net_result BIGINT NOT NULL DEFAULT 0,
+                        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                    )
+                """)
+                cursor.execute("""
+                    SELECT COUNT(*)
+                    FROM web_game_activity
+                    WHERE user_id = %s AND UPPER(currency) = 'OWO'
+                """, (str(user["id"]),))
+                row = cursor.fetchone()
+                plays = int(row[0] or 0) if row else 0
+                cursor.execute("""
+                    SELECT game_name, COUNT(*)
+                    FROM web_game_activity
+                    WHERE user_id = %s AND UPPER(currency) = 'OWO'
+                    GROUP BY game_name
+                    ORDER BY COUNT(*) DESC, game_name ASC
+                """, (str(user["id"]),))
+                games = cursor.fetchall()
+            connection.commit()
+        return jsonify({
+            "ok": True,
+            "currency": "OWO",
+            "totals": {"plays": plays},
+            "games": [{"game": row[0], "plays": int(row[1] or 0)} for row in games],
+        })
+    except Exception:
+        app.logger.exception("Could not load profile play statistics")
+        return jsonify({"error": "statistics_unavailable"}), 503
+
 from flask import send_from_directory, Response
 
 

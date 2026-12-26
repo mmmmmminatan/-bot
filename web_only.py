@@ -7,6 +7,122 @@ from main import (
 )
 from database import connect
 
+import json
+import os
+import secrets
+from urllib.request import Request, urlopen
+from urllib.error import HTTPError, URLError
+from main import DATABASE_URL
+
+SUPPORT_DISCORD_CHANNEL_ID = os.environ.get("SUPPORT_DISCORD_CHANNEL_ID", "1586416217407627304")
+SUPPORT_MAX_MESSAGE_LENGTH = 1500
+
+
+def support_ensure_tables(cursor):
+    cursor.execute("""CREATE TABLE IF NOT EXISTS web_support_tickets (
+        ticket_id TEXT PRIMARY KEY, user_id TEXT NOT NULL, display_name TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'open', created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP)""")
+    cursor.execute("""CREATE TABLE IF NOT EXISTS web_support_messages (
+        message_id TEXT PRIMARY KEY, ticket_id TEXT NOT NULL, sender TEXT NOT NULL,
+        body TEXT NOT NULL, discord_message_id TEXT, created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP)""")
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_web_support_user_ticket ON web_support_tickets(user_id, updated_at)")
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_web_support_messages_ticket ON web_support_messages(ticket_id, created_at)")
+
+
+def support_send_discord_message(content):
+    token = os.environ.get("DISCORD_BOT_TOKEN", "").strip()
+    if not token or not SUPPORT_DISCORD_CHANNEL_ID:
+        raise RuntimeError("Support Discord channel or bot token is not configured")
+    payload = json.dumps({"content": content}, ensure_ascii=False).encode("utf-8")
+    req = Request(
+        f"https://discord.com/api/v10/channels/{SUPPORT_DISCORD_CHANNEL_ID}/messages",
+        data=payload,
+        headers={"Authorization": f"Bot {token}", "Content-Type": "application/json", "User-Agent": "MBOT-Web/1.0"},
+        method="POST",
+    )
+    with urlopen(req, timeout=12) as response:
+        return json.loads(response.read().decode("utf-8"))
+
+
+@app.get("/api/support/messages")
+def web_only_api_support_messages():
+    user = session.get("user")
+    if not isinstance(user, dict) or not user.get("id"):
+        return jsonify({"ok": False, "error": "login_required", "message": "Discordログイン後に利用できます。"}), 401
+    if not DATABASE_URL:
+        return jsonify({"ok": False, "error": "database_unavailable", "message": "データベースに接続できません。"}), 503
+    try:
+        with connect(DATABASE_URL, connect_timeout=8) as connection:
+            with connection.cursor() as cursor:
+                support_ensure_tables(cursor)
+                cursor.execute("SELECT ticket_id FROM web_support_tickets WHERE user_id=%s ORDER BY updated_at DESC LIMIT 1", (str(user["id"]),))
+                row = cursor.fetchone()
+                if not row:
+                    connection.commit()
+                    return jsonify({"ok": True, "ticket_id": None, "messages": []})
+                ticket_id = str(row[0])
+                cursor.execute("SELECT sender, body, created_at FROM web_support_messages WHERE ticket_id=%s ORDER BY created_at ASC, message_id ASC", (ticket_id,))
+                rows = cursor.fetchall()
+            connection.commit()
+        return jsonify({"ok": True, "ticket_id": ticket_id, "messages": [
+            {"sender": row[0], "body": row[1], "created_at": row[2]} for row in rows
+        ]})
+    except Exception:
+        app.logger.exception("Could not load support conversation")
+        return jsonify({"ok": False, "error": "support_unavailable", "message": "問い合わせ履歴を読み込めませんでした。"}), 503
+
+
+@app.post("/api/support/messages")
+def web_only_api_support_send_message():
+    user = session.get("user")
+    if not isinstance(user, dict) or not user.get("id"):
+        return jsonify({"ok": False, "error": "login_required", "message": "Discordログイン後に利用できます。"}), 401
+    csrf = session.get("web_csrf_token")
+    if not csrf or request.headers.get("X-CSRF-Token") != csrf:
+        return jsonify({"ok": False, "error": "csrf_failed", "message": "ページを再読み込みしてください。"}), 403
+    if not DATABASE_URL:
+        return jsonify({"ok": False, "error": "database_unavailable", "message": "データベースに接続できません。"}), 503
+    data = request.get_json(silent=True) or {}
+    body = str(data.get("message") or "").strip()
+    if not body or len(body) > SUPPORT_MAX_MESSAGE_LENGTH:
+        return jsonify({"ok": False, "error": "invalid_message", "message": "メッセージは1〜1500文字で入力してください。"}), 400
+    user_id = str(user["id"])
+    display_name = str(user.get("display_name") or user.get("username") or "Discord User")[:80]
+    ticket_id = secrets.token_urlsafe(12)
+    message_id = secrets.token_urlsafe(16)
+    try:
+        with connect(DATABASE_URL, connect_timeout=8) as connection:
+            with connection.cursor() as cursor:
+                support_ensure_tables(cursor)
+                cursor.execute("SELECT ticket_id FROM web_support_tickets WHERE user_id=%s AND status='open' ORDER BY updated_at DESC LIMIT 1", (user_id,))
+                row = cursor.fetchone()
+                if row:
+                    ticket_id = str(row[0])
+                    cursor.execute("UPDATE web_support_tickets SET updated_at=CURRENT_TIMESTAMP, display_name=%s WHERE ticket_id=%s AND user_id=%s", (display_name, ticket_id, user_id))
+                else:
+                    cursor.execute("INSERT INTO web_support_tickets(ticket_id,user_id,display_name) VALUES(%s,%s,%s)", (ticket_id, user_id, display_name))
+                cursor.execute("INSERT INTO web_support_messages(message_id,ticket_id,sender,body) VALUES(%s,%s,'user',%s)", (message_id, ticket_id, body))
+            connection.commit()
+        discord_content = (
+            "📩 **MBOT WEB サポート問い合わせ**\\n"
+            f"Ticket: {ticket_id}\\nUser: {display_name} (<@{user_id}>)\\nDiscord ID: {user_id}\\n\\n{body}"
+        )
+        sent = support_send_discord_message(discord_content)
+        discord_id = str(sent.get("id") or "")
+        if not discord_id:
+            raise RuntimeError("Discord did not return a message ID")
+        with connect(DATABASE_URL, connect_timeout=8) as connection:
+            with connection.cursor() as cursor:
+                cursor.execute("UPDATE web_support_messages SET discord_message_id=%s WHERE message_id=%s", (discord_id, message_id))
+                cursor.execute("UPDATE web_support_tickets SET updated_at=CURRENT_TIMESTAMP WHERE ticket_id=%s", (ticket_id,))
+            connection.commit()
+        return jsonify({"ok": True, "ticket_id": ticket_id})
+    except Exception:
+        app.logger.exception("Could not send support message")
+        return jsonify({"ok": False, "error": "support_send_failed", "message": "送信できませんでした。時間をおいて再度お試しください。"}), 503
+
+
 
 def turso_compat_connect(*args, **kwargs):
     """Use the single shared Turso connection/SQL compatibility layer."""

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Stake風 Plinko - Demo</title>
+  <title>MBOT PLINKO - OWO Score</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -386,14 +386,14 @@
         <!-- Landscape Stake wordmark -->
         <div class="logo-landscape items-center gap-2">
           <span style="font-family: 'Georgia', serif; font-style: italic; font-weight: 900; font-size: 26px; letter-spacing: -0.5px; color: #fff;">Stake</span>
-          <span class="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-[#213743] text-[#b1bad3]">Demo</span>
+          <span class="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-[#213743] text-[#b1bad3]">OWO</span>
         </div>
       </div>
 
       <!-- Center: Balance & Wallet -->
       <div class="flex items-center bg-[#0f212e] rounded-md overflow-hidden border border-[#213743] shadow-inner">
         <button id="balanceQuickBtn" class="flex items-center gap-2 px-3 py-2 text-sm font-bold text-white hover:bg-[#1a2c38] transition tabular-nums">
-          <span id="balanceDisplay">979.95</span>
+          <span id="balanceDisplay">---</span>
           <!-- OWO Cash Icon -->
           <svg class="w-5 h-3.5 shrink-0 rounded-[2px] shadow-sm" viewBox="0 0 60 40" xmlns="http://www.w3.org/2000/svg" aria-label="OWO">
             <rect width="60" height="40" rx="5" fill="#73d2ec"/>
@@ -452,7 +452,7 @@
               <div class="flex items-center justify-between text-xs font-semibold text-[#b1bad3]">
                 <label for="betInput">Amount</label>
                 <div class="flex items-center gap-2">
-                  <span class="bet-equiv tabular-nums" id="betEquiv">$0.10 Demo</span>
+                  <span class="bet-equiv tabular-nums" id="betEquiv">100 OWO</span>
                   <button id="toggleGraphBtn" type="button" title="損益グラフを表示/非表示" class="flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#0f212e] hover:bg-[#2f4553] text-[#b1bad3] hover:text-white border border-[#2f4553] transition cursor-pointer">
                     <span class="text-[10px] font-bold">推移</span>
                     <svg id="toggleGraphIcon" class="w-3 h-3 transition-transform duration-200" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
@@ -461,7 +461,7 @@
               </div>
               <div class="stake-input-group">
                 <div class="flex-1 flex items-center pl-3 pr-2 py-2 gap-2">
-                  <input id="betInput" type="number" step="0.10" min="0" value="0.10" class="w-full bg-transparent text-white font-bold text-sm outline-none tabular-nums" />
+                  <input id="betInput" type="number" step="1" min="1" value="100" class="w-full bg-transparent text-white font-bold text-sm outline-none tabular-nums" />
                   <!-- OWO Cash Icon -->
                   <svg class="w-5 h-3.5 shrink-0 rounded-[2px] shadow-sm" viewBox="0 0 60 40" xmlns="http://www.w3.org/2000/svg" aria-label="OWO">
                     <rect width="60" height="40" rx="5" fill="#73d2ec"/>
@@ -578,20 +578,17 @@
             <rect x="23" width="14" height="40" fill="#a7b4bf"/>
             <text x="11.5" y="20" fill="#2c6375" font-family="Inter, Arial, sans-serif" font-weight="800" font-size="13" text-anchor="middle" dominant-baseline="central" transform="rotate(-90 11.5 20)">OWO</text>
           </svg>
-          Demo Wallet
+          OWO Wallet
         </h2>
         <button id="closeWalletBtn" class="text-[#b1bad3] hover:text-white text-xl leading-none">&times;</button>
       </div>
       <p class="text-xs text-[#b1bad3] mb-4 leading-relaxed">
-        これはシミュレーション用の仮想残高（デモ通貨）です。いつでも残高をチャージまたはリセットできます。
+        OWOは現金価値のないゲーム内スコアです。このプリンコではログイン中のOWOスコア残高を使用します。
       </p>
-      <div class="grid grid-cols-2 gap-2 mb-4">
-        <button data-topup="100" class="topup-btn bg-[#213743] hover:bg-[#2f4553] text-white font-bold text-sm py-2.5 rounded-lg transition">+100.00</button>
-        <button data-topup="1000" class="topup-btn bg-[#213743] hover:bg-[#2f4553] text-white font-bold text-sm py-2.5 rounded-lg transition">+1,000.00</button>
+      <div class="rounded-lg bg-[#0f212e] border border-[#2f4553] p-3 text-center">
+        <div class="text-xs text-[#b1bad3] mb-1">利用可能なOWOスコア</div>
+        <div id="walletOwoBalance" class="text-xl font-bold text-white tabular-nums">---</div>
       </div>
-      <button id="resetBalanceBtn" class="w-full btn-stake-green py-3 text-sm cursor-pointer">
-        残高を 1,000.00 にリセット
-      </button>
     </div>
   </div>
 
@@ -710,7 +707,11 @@
     // =========================================================================
     // State
     // =========================================================================
-    let balance = 979.95;
+    let balance = 0;
+    let balanceReady = false;
+    let csrfToken = "";
+    let initialBalance = 0;
+    let playRequestPending = false;
     let currentRisk = 'high';
     let currentRows = 16;
     let currentMode = 'manual'; // 'manual' | 'auto'
@@ -722,7 +723,6 @@
 
     let totalBets = 0;
     let totalProfit = 0;
-    const initialBalance = 979.95;
     const profitHistory = [0]; // balance diff from initialBalance
     let graphOpen = false;
     const balls = [];
@@ -766,7 +766,7 @@
     const openWalletBtn = document.getElementById('openWalletBtn');
     const balanceQuickBtn = document.getElementById('balanceQuickBtn');
     const closeWalletBtn = document.getElementById('closeWalletBtn');
-    const resetBalanceBtn = document.getElementById('resetBalanceBtn');
+    const walletOwoBalance = document.getElementById('walletOwoBalance');
 
     const infoModal = document.getElementById('infoModal');
     const infoModalTitle = document.getElementById('infoModalTitle');
@@ -930,16 +930,10 @@
     // =========================================================================
     // Ball Drop & Smooth Deterministic-Path Physics
     // =========================================================================
-    function dropBall(betAmount) {
-      const rows = currentRows;
-      // Generate unbiased binary path (0 = left, 1 = right) at each row
-      const path = [];
-      let rights = 0;
-      for (let i = 0; i < rows; i++) {
-        const step = Math.random() < 0.5 ? 0 : 1;
-        path.push(step);
-        rights += step;
-      }
+    function dropBall(betAmount, serverResult) {
+      const rows = Number(serverResult.rows);
+      const path = serverResult.steps.map(step => Number(step));
+      const rights = Number(serverResult.pocket);
 
       const startX = layout.centerX + (Math.random() - 0.5) * (layout.spacingX * 0.35);
       const ball = {
@@ -960,10 +954,12 @@
         arcHeight: layout.spacingY * 0.42,
         finished: false,
         color: currentRisk === 'high' ? '#ff2a55' : currentRisk === 'medium' ? '#ff7b00' : '#ffbb00',
+        serverResult,
         trail: []
       };
 
       balls.push(ball);
+      return ball;
     }
 
     function getPegAt(row, colIndex) {
@@ -975,6 +971,9 @@
 
     function updateBall(ball, dt) {
       ball.progress += dt * ball.speed;
+      // Hold the preview just above the first peg until the server confirms
+      // the authoritative path; never let a preview result reach settlement.
+      if (ball.pending && ball.progress >= 0.95) ball.progress = 0.95;
 
       // Save short trail for subtle glow
       ball.trail.push({ x: ball.x, y: ball.y });
@@ -1029,13 +1028,12 @@
 
     function onBallLanded(ball) {
       const multList = MULTIPLIERS[ball.risk][ball.rows];
-      const multiplier = multList[ball.bucketIndex];
-      const winAmount = ball.betAmount * multiplier;
+      const multiplier = Number(ball.serverResult.multiplier);
+      const winAmount = Number(ball.serverResult.payout);
 
-      balance += winAmount;
       totalBets++;
-      totalProfit += (winAmount - ball.betAmount);
-      profitHistory.push(Number((balance - initialBalance).toFixed(2)));
+      totalProfit += Number(ball.serverResult.net);
+      profitHistory.push(balance - initialBalance);
       if (profitHistory.length > 100) profitHistory.shift();
       updateBalanceUI();
       if (graphOpen) drawProfitGraph();
@@ -1300,33 +1298,123 @@
     });
 
     function updateBalanceUI() {
-      balanceDisplay.textContent = balance.toLocaleString('en-US', {
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2
-      });
+      const formatted = balanceReady ? balance.toLocaleString('en-US', { maximumFractionDigits: 0 }) : '---';
+      balanceDisplay.textContent = formatted;
+      if (walletOwoBalance) walletOwoBalance.textContent = formatted;
+    }
+
+    async function loadOwoBalance() {
+      try {
+        const response = await fetch('/api/me', { credentials: 'same-origin', cache: 'no-store' });
+        const data = await response.json();
+        if (!response.ok || !data.authenticated || data.balance === undefined || !data.csrf_token) {
+          balanceReady = false;
+          updateBalanceUI();
+          openInfoModal('Discord Login Required', 'OWOスコアで遊ぶにはDiscordログインが必要です。');
+          return false;
+        }
+        balance = Number(data.balance);
+        initialBalance = balance;
+        csrfToken = data.csrf_token;
+        balanceReady = Number.isFinite(balance);
+        updateBalanceUI();
+        return balanceReady;
+      } catch (error) {
+        balanceReady = false;
+        updateBalanceUI();
+        openInfoModal('Balance Unavailable', 'OWO残高を読み込めませんでした。ページを再読み込みしてください。');
+        return false;
+      }
     }
 
     function getBetAmount() {
-      const val = parseFloat(betInput.value);
-      return isNaN(val) || val < 0 ? 0 : val;
+      const val = Number(betInput.value);
+      return Number.isFinite(val) ? Math.floor(val) : 0;
     }
 
     function updateBetEquiv() {
       const val = getBetAmount();
-      betEquiv.textContent = `$${val.toFixed(2)} Demo`;
+      betEquiv.textContent = val.toLocaleString('en-US') + ' OWO';
     }
 
-    function triggerSingleBet() {
+    async function triggerSingleBet() {
       const amount = getBetAmount();
-      if (amount > balance) {
-        if (autoRunning) stopAutoBet();
-        openInfoModal('Insufficient Balance', '残高が不足しています。右上の「Wallet」ボタンからデモ残高をチャージまたはリセットしてください。');
+      if (!balanceReady) {
+        openInfoModal('Loading OWO', 'OWO残高を読み込み中です。少し待ってから再度お試しください。');
         return false;
       }
-      balance -= amount;
-      updateBalanceUI();
-      dropBall(amount);
-      return true;
+      if (playRequestPending) return false;
+      if (amount < 1 || amount > 1000000) {
+        openInfoModal('Invalid BET', 'BETは1〜1,000,000 OWOの整数で入力してください。');
+        return false;
+      }
+      if (amount > balance) {
+        if (autoRunning) stopAutoBet();
+        openInfoModal('Insufficient OWO', 'OWOスコア残高が不足しています。');
+        return false;
+      }
+
+      // Start the visual drop immediately. The ball moves slowly until the
+      // authoritative server path arrives, then continues on that exact path.
+      const pendingSteps = Array.from({ length: currentRows }, () => Math.random() < 0.5 ? 0 : 1);
+      const pendingBall = dropBall(amount, {
+        rows: currentRows,
+        steps: pendingSteps,
+        pocket: pendingSteps.reduce((sum, step) => sum + step, 0)
+      });
+      pendingBall.speed = 0.8;
+      pendingBall.pending = true;
+
+      playRequestPending = true;
+      playBtn.disabled = true;
+      try {
+        const response = await fetch('/api/plinko/play', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+          body: JSON.stringify({ bet: amount, rows: currentRows, risk: currentRisk })
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok || !result.ok) {
+          const pendingIndex = balls.indexOf(pendingBall);
+          if (pendingIndex !== -1) balls.splice(pendingIndex, 1);
+          if (result.balance !== undefined) {
+            balance = Number(result.balance);
+            updateBalanceUI();
+          }
+          if (autoRunning) stopAutoBet();
+          openInfoModal('PLINKO', result.message || 'プリンコのプレイに失敗しました。残高を確認してください。');
+          return false;
+        }
+
+        // The server owns the outcome and payout. Replace the preview path
+        // before allowing the ball to accelerate through the board.
+        pendingBall.rows = Number(result.rows);
+        pendingBall.path = result.steps.map(step => Number(step));
+        pendingBall.bucketIndex = Number(result.pocket);
+        pendingBall.serverResult = result;
+        pendingBall.pending = false;
+        pendingBall.currentRow = 0;
+        pendingBall.progress = 0;
+        pendingBall.fromX = pendingBall.x = pendingBall.fromX;
+        pendingBall.fromY = pendingBall.y = layout.startY - layout.spacingY * 0.75;
+        pendingBall.toX = layout.centerX + (pendingBall.path[0] === 0 ? -0.5 : 0.5) * layout.spacingX;
+        pendingBall.toY = layout.startY;
+        pendingBall.arcHeight = layout.spacingY * 0.42;
+        pendingBall.speed = 4.3;
+        balance = Number(result.balance);
+        updateBalanceUI();
+        return true;
+      } catch (error) {
+        const pendingIndex = balls.indexOf(pendingBall);
+        if (pendingIndex !== -1) balls.splice(pendingIndex, 1);
+        if (autoRunning) stopAutoBet();
+        openInfoModal('Connection Error', 'サーバーに接続できませんでした。OWO残高を再確認してください。');
+        return false;
+      } finally {
+        playRequestPending = false;
+        playBtn.disabled = false;
+      }
     }
 
     function startAutoBet() {
@@ -1341,10 +1429,10 @@
       autoRunning = true;
       playBtnText.textContent = 'Stop Autobet';
 
-      const step = () => {
+      const step = async () => {
         if (!autoRunning) return;
-        const ok = triggerSingleBet();
-        if (!ok) return;
+        const ok = await triggerSingleBet();
+        if (!ok || !autoRunning) return;
         if (!infinite) {
           autoRemaining--;
           autoCountInput.value = autoRemaining;
@@ -1432,19 +1520,7 @@
     closeWalletBtn.addEventListener('click', closeWallet);
     walletModal.addEventListener('click', (e) => { if (e.target === walletModal) closeWallet(); });
 
-    document.querySelectorAll('.topup-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        balance += parseFloat(btn.dataset.topup);
-        updateBalanceUI();
-        closeWallet();
-      });
-    });
-
-    resetBalanceBtn.addEventListener('click', () => {
-      balance = 1000.00;
-      updateBalanceUI();
-      closeWallet();
-    });
+    // OWO score is read and settled only by the authenticated server API.
 
     // Info Modal
     function openInfoModal(title, html) {
@@ -1510,11 +1586,12 @@
       if (graphOpen) drawProfitGraph();
     }, 120));
 
-    window.onload = function () {
+    window.onload = async function () {
       updateBalanceUI();
       updateBetEquiv();
       resizeCanvas();
       requestAnimationFrame(render);
+      await loadOwoBalance();
     };
   </script>
 </body>

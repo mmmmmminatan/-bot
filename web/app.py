@@ -20,7 +20,7 @@ from functools import lru_cache
 import re
 from PIL import Image, ImageOps
 
-from database import connect, get_cached_owo_balance, set_request_id
+from database import connect, get_cached_owo_balance, invalidate_owo_balance_cache, set_request_id
 from flask import Flask, Response, jsonify, redirect, request, session, send_from_directory, send_file, stream_with_context
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -1740,6 +1740,7 @@ def api_plinko_play():
                     cursor, user, "PLINKO", "OWO", bet, payout, payout - bet
                 )
             connection.commit()
+        invalidate_owo_balance_cache()
         if payout > bet:
             queue_web_win_log(user, "PLINKO", bet, payout, "OWO")
         return jsonify({

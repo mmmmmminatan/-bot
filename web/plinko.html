@@ -983,6 +983,48 @@ nav>
       renderHistory();
 
       playWinSound(multiplier);
+      settlePlinkoBall(ball);
+    }
+
+    async function refreshPlinkoBalance() {
+      try {
+        const response = await fetch('/api/plinko/balance', {
+          credentials: 'same-origin',
+          cache: 'no-store'
+        });
+        const data = await response.json().catch(() => ({}));
+        if (response.ok && data.authenticated && Number.isFinite(Number(data.owo_balance))) {
+          balance = Number(data.owo_balance);
+          balanceReady = true;
+          updateBalanceUI();
+          if (window.MBOT_SET_BALANCE) window.MBOT_SET_BALANCE(balance);
+        }
+      } catch (_) {}
+    }
+
+    async function settlePlinkoBall(ball) {
+      const settlementId = ball.serverResult && ball.serverResult.settlement_id;
+      if (!settlementId || ball.settlementStarted) return;
+      ball.settlementStarted = true;
+      try {
+        const response = await fetch('/api/plinko/settle', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRF-Token': csrfToken
+          },
+          body: JSON.stringify({ settlement_id: settlementId })
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok || !result.ok) {
+          openInfoModal('Settlement Pending', result.message || '精算を確認できませんでした。残高を再読み込みしてください。');
+          return;
+        }
+        await refreshPlinkoBalance();
+      } catch (_) {
+        openInfoModal('Settlement Pending', '精算結果の確認に失敗しました。残高を再読み込みしてください。');
+      }
     }
 
     function renderHistory() {
@@ -1277,7 +1319,7 @@ nav>
         openInfoModal('Loading OWO', 'OWO残高を読み込み中です。少し待ってから再度お試しください。');
         return false;
       }
-      if (playRequestPending) return false;
+      // Allow multiple balls to be reserved and animated concurrently.
       if (amount < 1 || amount > 1000000) {
         openInfoModal('Invalid BET', 'BETは1〜1,000,000 OWOの整数で入力してください。');
         return false;
@@ -1297,7 +1339,7 @@ nav>
       pendingBall.pending = true;
 
       playRequestPending = true;
-      playBtn.disabled = true;
+      playBtn.disabled = false;
       try {
         const response = await fetch('/api/plinko/play', {
           method: 'POST',
@@ -1340,6 +1382,9 @@ nav>
         pendingBall.speed = 4.3;
         balance = Number(result.balance);
         updateBalanceUI();
+        // Refresh from the authoritative ledger so concurrent responses cannot
+        // overwrite a newer balance with an older snapshot.
+        refreshPlinkoBalance();
         return true;
       } catch (error) {
         const pendingIndex = balls.indexOf(pendingBall);
@@ -1348,6 +1393,7 @@ nav>
         openInfoModal('Connection Error', 'サーバーに接続できませんでした。OWO残高を再確認してください。');
         return false;
       } finally {
+        // A completed request must not lock out the next ball.
         playRequestPending = false;
         playBtn.disabled = false;
       }

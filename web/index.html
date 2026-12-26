@@ -493,10 +493,25 @@
       </div>
     </section>
 
+
+    <section class="reward-screen" id="chatScreen" hidden aria-label="Support chat">
+      <div class="reward-inner" style="max-width:760px">
+        <div class="reward-head"><button class="reward-close" id="chatClose" type="button" aria-label="Close">×</button><h1 class="reward-title">💬 SUPPORT CHAT</h1></div>
+        <p style="color:var(--muted);font-size:13px;line-height:1.6;margin:0 0 14px">ゲームに関する問い合わせを送信できます。返信はこのCHATに届きます。</p>
+        <div id="supportLoginNotice" class="reward-empty" hidden>利用するにはDiscordログインが必要です。</div>
+        <div id="supportMessages" style="display:flex;flex-direction:column;gap:10px;min-height:220px;max-height:52vh;overflow:auto;padding:12px;border:1px solid var(--line);border-radius:16px;background:var(--surface)"><div class="reward-empty">読み込み中…</div></div>
+        <form id="supportForm" style="display:flex;flex-direction:column;gap:10px;margin-top:12px">
+          <textarea id="supportInput" maxlength="1500" rows="4" placeholder="問い合わせ内容を入力…" style="width:100%;resize:vertical;padding:14px;border:1px solid var(--line);border-radius:13px;background:var(--surface);color:var(--text);font:inherit" required></textarea>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><small id="supportStatus" role="status" aria-live="polite" style="color:var(--muted)">最大1500文字</small><button id="supportSend" class="primary" type="submit">送信</button></div>
+        </form>
+      </div>
+    </section>
+
     <nav class="mobile-nav" aria-label="メインメニュー">
       <a href="/" class="active"><span>⌂</span><span>Lobby</span></a>
       <a href="#gameSearch" id="navGames"><span>🎰</span><span>Games</span></a>
       <a href="#rewards" id="navReward"><span>🎁</span><span>Reward</span></a>
+      <a href="#chat" id="navChat"><span>✉</span><span>CHAT</span></a>
       <a href="#gameSearch" id="navSearch"><span>⌕</span><span>Search</span></a>
       <a href="#more" id="navMore" aria-expanded="false"><span>▤</span><span>More</span></a>
     </nav>
@@ -1203,6 +1218,50 @@
         setTimeout(warmLobbyGames, 700);
       }
     })();
+  </script>
+
+
+  <script id="mbot-support-chat">
+  (()=> {
+    const screen=document.getElementById('chatScreen'),nav=document.getElementById('navChat');
+    if(!screen||!nav)return;
+    const $=id=>document.getElementById(id);
+    let csrf='',loggedIn=false,poll=null,loading=false;
+    const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    function render(messages){
+      const box=$('supportMessages');
+      if(!messages.length){box.innerHTML='<div class="reward-empty">まだ問い合わせはありません。下の欄から送信できます。</div>';return;}
+      box.innerHTML=messages.map(m=>{
+        const mine=m.sender==='user',date=m.created_at?new Date(String(m.created_at).replace(' ','T')+'Z').toLocaleString():'送信済み';
+        return '<div style="align-self:'+(mine?'flex-end':'flex-start')+';max-width:88%;padding:11px 13px;border-radius:14px;background:'+(mine?'var(--accent)':'var(--card)')+';color:'+(mine?'#fff':'var(--text)')+';overflow-wrap:anywhere"><div style="font-size:10px;opacity:.75;margin-bottom:5px">'+(mine?'あなた':'サポート')+' · '+esc(date)+'</div><div style="white-space:pre-wrap;line-height:1.55">'+esc(m.body)+'</div></div>';
+      }).join('');box.scrollTop=box.scrollHeight;
+    }
+    async function load(){
+      if(loading||!loggedIn)return;loading=true;
+      try{const r=await fetch('/api/support/messages',{credentials:'same-origin',cache:'no-store'}),d=await r.json();if(!r.ok)throw Error(d.message||'取得できませんでした');render(Array.isArray(d.messages)?d.messages:[]);}
+      catch(e){$('supportStatus').textContent=e.message||'読み込みエラー';}finally{loading=false;}
+    }
+    async function open(){
+      screen.hidden=false;document.body.style.overflow='hidden';nav.classList.add('active');$('supportStatus').textContent='ログイン情報を確認中…';
+      try{
+        const me=await fetch('/api/me',{credentials:'same-origin',cache:'no-store'}).then(r=>r.json());
+        loggedIn=!!me.authenticated;csrf=me.csrf_token||'';$('supportLoginNotice').hidden=loggedIn;$('supportForm').hidden=!loggedIn;
+        if(!loggedIn){$('supportStatus').textContent='Discordログイン後に利用できます。';return;}
+        await load();if(poll)clearInterval(poll);poll=setInterval(load,8000);
+      }catch(e){$('supportStatus').textContent='接続できませんでした。';}
+    }
+    function close(){screen.hidden=true;document.body.style.overflow='';nav.classList.remove('active');if(poll){clearInterval(poll);poll=null;}}
+    nav.addEventListener('click',e=>{e.preventDefault();open();});$('chatClose').addEventListener('click',close);
+    $('supportForm').addEventListener('submit',async e=>{
+      e.preventDefault();const input=$('supportInput'),button=$('supportSend'),message=input.value.trim();if(!message)return;
+      button.disabled=true;$('supportStatus').textContent='送信中…';
+      try{
+        const r=await fetch('/api/support/messages',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':csrf},body:JSON.stringify({message})}),d=await r.json();
+        if(!r.ok)throw Error(d.message||'送信できませんでした');input.value='';$('supportStatus').textContent='送信しました。返信を待っています。';await load();
+      }catch(err){$('supportStatus').textContent=err.message||'送信に失敗しました。';}finally{button.disabled=false;}
+    });
+    document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!screen.hidden)close();});
+  })();
   </script>
 
 </body>

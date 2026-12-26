@@ -878,7 +878,7 @@ nav>
         bucketIndex: rights,
         currentRow: 0,
         progress: 0, // 0..1 within current segment
-        speed: 10.0, // rows per second; faster drop animation
+        speed: 4.3,  // rows per second
         fromX: startX,
         fromY: layout.startY - layout.spacingY * 0.75,
         toX: layout.centerX + (path[0] === 0 ? -0.5 : 0.5) * layout.spacingX,
@@ -1327,16 +1327,10 @@ nav>
       // The browser balance can be stale after another game updates OWO.
       // The server performs the authoritative balance check.
 
-      // Start the visual drop immediately. The ball moves slowly until the
-      // authoritative server path arrives, then continues on that exact path.
-      const pendingSteps = Array.from({ length: currentRows }, () => Math.random() < 0.5 ? 0 : 1);
-      const pendingBall = dropBall(amount, {
-        rows: currentRows,
-        steps: pendingSteps,
-        pocket: pendingSteps.reduce((sum, step) => sum + step, 0)
-      });
-      pendingBall.speed = 4.3; // keep the preview moving while the server reserves the bet
-      pendingBall.pending = true;
+      // Request the authoritative result first; do not show a fake preview ball.
+      // The real ball starts immediately when the server returns its verified path.
+      const requestedRows = currentRows;
+      const requestedRisk = currentRisk;
 
       playRequestPending = true;
       playBtn.disabled = false;
@@ -1345,12 +1339,10 @@ nav>
           method: 'POST',
           credentials: 'same-origin',
           headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
-          body: JSON.stringify({ bet: amount, rows: currentRows, risk: currentRisk })
+          body: JSON.stringify({ bet: amount, rows: requestedRows, risk: requestedRisk })
         });
         const result = await response.json().catch(() => ({}));
         if (!response.ok || !result.ok) {
-          const pendingIndex = balls.indexOf(pendingBall);
-          if (pendingIndex !== -1) balls.splice(pendingIndex, 1);
           if (result.balance !== undefined && Number.isFinite(Number(result.balance))) {
             balance = Number(result.balance);
             balanceReady = true;
@@ -1365,21 +1357,8 @@ nav>
           return false;
         }
 
-        // The server owns the outcome and payout. Replace the preview path
-        // before allowing the ball to accelerate through the board.
-        pendingBall.rows = Number(result.rows);
-        pendingBall.path = result.steps.map(step => Number(step));
-        pendingBall.bucketIndex = Number(result.pocket);
-        pendingBall.serverResult = result;
-        pendingBall.pending = false;
-        pendingBall.currentRow = 0;
-        pendingBall.progress = 0;
-        pendingBall.fromX = pendingBall.x = pendingBall.fromX;
-        pendingBall.fromY = pendingBall.y = layout.startY - layout.spacingY * 0.75;
-        pendingBall.toX = layout.centerX + (pendingBall.path[0] === 0 ? -0.5 : 0.5) * layout.spacingX;
-        pendingBall.toY = layout.startY;
-        pendingBall.arcHeight = layout.spacingY * 0.42;
-        pendingBall.speed = 10.0;
+        // Animate only the verified server outcome, at the original speed.
+        dropBall(amount, result);
         balance = Number(result.balance);
         updateBalanceUI();
         // Refresh from the authoritative ledger so concurrent responses cannot
@@ -1387,8 +1366,6 @@ nav>
         refreshPlinkoBalance();
         return true;
       } catch (error) {
-        const pendingIndex = balls.indexOf(pendingBall);
-        if (pendingIndex !== -1) balls.splice(pendingIndex, 1);
         if (autoRunning) stopAutoBet();
         openInfoModal('Connection Error', 'サーバーに接続できませんでした。OWO残高を再確認してください。');
         return false;

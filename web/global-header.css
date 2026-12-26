@@ -419,3 +419,19 @@ html{
 @supports (padding: env(safe-area-inset-top)){
   body{background-color:#071c27}
 }
+
+
+/* Unified top and bottom frame: slightly darker than the lobby canvas (#09090c). */
+:root{--mbet-frame-bg:#050609;--mbet-frame-border:#1d1d23}
+html,body{background-color:#050609!important}
+#mbot-global-header,body>#mbot-global-header{
+  background:#050609!important;
+  background-color:#050609!important;
+  border-bottom:1px solid #1d1d23!important;
+}
+.mbot-global-nav{
+  background:#050609!important;
+  background-color:#050609!important;
+  border-top:1px solid #1d1d23!important;
+  box-shadow:0 10px 0 0 #050609!important;
+}

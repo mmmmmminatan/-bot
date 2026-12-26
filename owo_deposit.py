@@ -47,6 +47,19 @@ def ensure_tables():
                 )
             """)
             cur.execute("""
+                CREATE TABLE IF NOT EXISTS web_game_activity (
+                    activity_id BIGSERIAL PRIMARY KEY,
+                    user_id TEXT NOT NULL DEFAULT '',
+                    display_name TEXT NOT NULL DEFAULT 'Player',
+                    game_name TEXT NOT NULL DEFAULT 'GAME',
+                    currency TEXT NOT NULL DEFAULT 'OWO',
+                    bet BIGINT NOT NULL DEFAULT 0,
+                    win_amount BIGINT NOT NULL DEFAULT 0,
+                    net_result BIGINT NOT NULL DEFAULT 0,
+                    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                )
+            """)
+            cur.execute("""
                 CREATE TABLE IF NOT EXISTS web_owo_transactions (
                     external_message_id TEXT PRIMARY KEY,
                     user_id TEXT NOT NULL,

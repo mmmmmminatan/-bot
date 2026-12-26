@@ -105,8 +105,8 @@ def web_only_api_support_send_message():
                 cursor.execute("INSERT INTO web_support_messages(message_id,ticket_id,sender,body) VALUES(%s,%s,'user',%s)", (message_id, ticket_id, body))
             connection.commit()
         discord_content = (
-            "📩 **MBOT WEB サポート問い合わせ**\\n"
-            f"Ticket: {ticket_id}\\nUser: {display_name} (<@{user_id}>)\\nDiscord ID: {user_id}\\n\\n{body}"
+            "📩 **MBOT WEB サポート問い合わせ**\n"
+            f"Ticket: {ticket_id}\nUser: {display_name} (<@{user_id}>)\nDiscord ID: {user_id}\n\n{body}"
         )
         sent = support_send_discord_message(discord_content)
         discord_id = str(sent.get("id") or "")

@@ -429,6 +429,139 @@
   </style>
 <link rel="stylesheet" href="/global-desktop.css?v=6">
 <script defer src="/global-desktop.js?v=3"></script>
+<style>
+/* PC/tablet landscape: second reference (Live Stats + betting) on the left,
+   first reference (balance + card + Higher/Equal/Lower) on the right. */
+@media (orientation: landscape) and (min-width: 700px) {
+  html, body {
+    width:100% !important;
+    max-width:100% !important;
+    min-width:0 !important;
+    height:100% !important;
+    min-height:0 !important;
+    overflow:hidden !important;
+  }
+  body.page-highlow,
+  body.page-highlow.mbot-desktop-has-header {
+    display:block !important;
+    width:100% !important;
+    height:100dvh !important;
+    min-height:0 !important;
+    margin:0 !important;
+    padding:72px 0 0 210px !important;
+    overflow:hidden !important;
+    box-sizing:border-box !important;
+  }
+  body.page-highlow > #mbot-global-header {
+    position:fixed !important;
+    inset:0 0 auto 0 !important;
+    width:100% !important;
+    height:72px !important;
+    z-index:100001 !important;
+  }
+  body.page-highlow > .mbot-desktop-nav {
+    display:flex !important;
+    width:210px !important;
+    left:0 !important;
+    right:auto !important;
+    top:72px !important;
+    bottom:0 !important;
+  }
+  body.page-highlow > div.w-full {
+    display:block !important;
+    width:100% !important;
+    max-width:none !important;
+    height:calc(100dvh - 72px) !important;
+    min-height:0 !important;
+    margin:0 !important;
+    border:0 !important;
+    border-radius:0 !important;
+    overflow:hidden !important;
+    box-shadow:none !important;
+  }
+  body.page-highlow > div.w-full > main {
+    display:grid !important;
+    grid-template-columns:minmax(230px, 0.82fr) minmax(0, 1.18fr) !important;
+    grid-template-rows:minmax(0, 1fr) minmax(74px, auto) minmax(0, 1.8fr) auto !important;
+    grid-template-areas:
+      "stats balance"
+      "stats history"
+      "betting game"
+      "footer preview" !important;
+    align-items:stretch !important;
+    gap:10px !important;
+    width:100% !important;
+    height:100% !important;
+    min-height:0 !important;
+    padding:12px !important;
+    overflow:hidden !important;
+    box-sizing:border-box !important;
+  }
+  body.page-highlow > div.w-full > main > section:nth-child(1) {
+    grid-area:balance !important;
+    min-width:0 !important;
+  }
+  body.page-highlow > div.w-full > main > section:nth-child(2) {
+    grid-area:history !important;
+    min-width:0 !important;
+    min-height:0 !important;
+  }
+  body.page-highlow > div.w-full > main > section:nth-child(3) {
+    grid-area:game !important;
+    min-width:0 !important;
+    min-height:0 !important;
+    display:flex !important;
+    align-items:center !important;
+    justify-content:center !important;
+    padding:10px 14px !important;
+  }
+  body.page-highlow > div.w-full > main > section:nth-child(3) > div {
+    width:100% !important;
+    max-width:900px !important;
+    flex-direction:row !important;
+    align-items:center !important;
+    justify-content:space-between !important;
+    gap:clamp(8px, 1.5vw, 24px) !important;
+  }
+  body.page-highlow > div.w-full > main > section:nth-child(3) > div > div:last-child {
+    flex:0 1 155px !important;
+    min-width:110px !important;
+    max-width:155px !important;
+  }
+  body.page-highlow > div.w-full > main > section:nth-child(3) > div > div:nth-child(2) {
+    flex:0 0 auto !important;
+  }
+  body.page-highlow > div.w-full > main > section:nth-child(3) > div > div:first-child {
+    flex:0 0 24px !important;
+  }
+  body.page-highlow > div.w-full > main > section:nth-child(4) {
+    grid-area:preview !important;
+    min-width:0 !important;
+  }
+  body.page-highlow > div.w-full > main > section:nth-child(5) {
+    grid-area:stats !important;
+    grid-row:1 / span 2 !important;
+    min-width:0 !important;
+    min-height:0 !important;
+    overflow:auto !important;
+  }
+  body.page-highlow > div.w-full > main > section:nth-child(5) #statsBody {
+    max-height:none !important;
+    overflow:auto !important;
+  }
+  body.page-highlow > div.w-full > main > section:nth-child(6) {
+    grid-area:betting !important;
+    min-width:0 !important;
+    min-height:0 !important;
+    align-self:stretch !important;
+    overflow:auto !important;
+  }
+  body.page-highlow > div.w-full > main > footer {
+    grid-area:footer !important;
+    min-width:0 !important;
+  }
+}
+</style>
 </head>
 <body class="page-highlow min-h-screen flex justify-center items-start sm:py-4">
 

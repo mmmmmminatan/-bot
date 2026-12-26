@@ -971,6 +971,9 @@
 
     function updateBall(ball, dt) {
       ball.progress += dt * ball.speed;
+      // Hold the preview just above the first peg until the server confirms
+      // the authoritative path; never let a preview result reach settlement.
+      if (ball.pending && ball.progress >= 0.95) ball.progress = 0.95;
 
       // Save short trail for subtle glow
       ball.trail.push({ x: ball.x, y: ball.y });
@@ -1391,6 +1394,13 @@
         pendingBall.bucketIndex = Number(result.pocket);
         pendingBall.serverResult = result;
         pendingBall.pending = false;
+        pendingBall.currentRow = 0;
+        pendingBall.progress = 0;
+        pendingBall.fromX = pendingBall.x = pendingBall.fromX;
+        pendingBall.fromY = pendingBall.y = layout.startY - layout.spacingY * 0.75;
+        pendingBall.toX = layout.centerX + (pendingBall.path[0] === 0 ? -0.5 : 0.5) * layout.spacingX;
+        pendingBall.toY = layout.startY;
+        pendingBall.arcHeight = layout.spacingY * 0.42;
         pendingBall.speed = 4.3;
         balance = Number(result.balance);
         updateBalanceUI();

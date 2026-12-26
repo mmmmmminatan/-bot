@@ -409,3 +409,13 @@ body.mbot-has-global-nav:has(.table-wrap) .shell{height:calc(100dvh - 76px - env
 #mbot-global-header #mbotWallet{
   background:#142a34!important;border-color:#24414b!important;
 }
+
+
+/* Match the iOS safe-area/status-bar strip above the shared MBET header. */
+html{
+  background-color:#071c27!important;
+  color-scheme:dark;
+}
+@supports (padding: env(safe-area-inset-top)){
+  body{background-color:#071c27}
+}

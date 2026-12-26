@@ -255,6 +255,28 @@
     input[type='number'] {
       -moz-appearance: textfield;
     }
+
+    /* Hilo is a standalone full-width game page. Do not inherit the
+       desktop navigation rail's left offset, including iOS desktop-mode viewports. */
+    html, body {
+      width: 100% !important;
+      max-width: 100% !important;
+      min-width: 0 !important;
+      margin: 0 !important;
+      padding-left: 0 !important;
+      padding-right: 0 !important;
+      box-sizing: border-box !important;
+    }
+    body {
+      padding-top: 0 !important;
+      overflow-x: hidden !important;
+    }
+    body > div.w-full {
+      width: 100% !important;
+      max-width: 480px !important;
+      margin-left: auto !important;
+      margin-right: auto !important;
+    }
   </style>
 </head>
 <body class="min-h-screen flex justify-center items-start sm:py-4">

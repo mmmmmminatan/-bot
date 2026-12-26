@@ -615,3 +615,10 @@ html,body{background:#142b36!important;color:#f5f7fa}
     transform:translateX(-9px)!important;
   }
 }
+
+
+/* Additional 9px left shift requested. */
+#mbot-global-header .mbot-brand .mbot-brand-logo{transform:translateX(-19px)!important}
+@media(max-width:600px){
+  #mbot-global-header .mbot-brand .mbot-brand-logo{transform:translateX(-18px)!important}
+}

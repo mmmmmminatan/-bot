@@ -364,3 +364,32 @@ body.mbot-has-global-nav:has(.table-wrap) .shell{height:calc(100dvh - 76px - env
   letter-spacing:.35px!important;
 }
 .mbot-global-nav .mbot-nav-icon{font-size:27px!important}
+
+
+/* Monochrome WebP icons for the four shared bottom navigation tabs. */
+.mbot-global-nav{
+  grid-template-columns:repeat(4,minmax(0,1fr))!important;
+}
+.mbot-global-nav .mbot-nav-icon-img{
+  display:block!important;
+  width:34px!important;height:34px!important;
+  flex:0 0 34px!important;
+  object-fit:contain!important;
+  opacity:.62;
+  filter:grayscale(1) brightness(1.35);
+}
+.mbot-global-nav a.active .mbot-nav-icon-img{
+  opacity:1;
+  filter:brightness(0) saturate(100%) invert(77%) sepia(82%) saturate(1325%) hue-rotate(88deg) brightness(104%) contrast(104%);
+}
+.mbot-global-nav a span:not(.mbot-nav-icon){
+  text-transform:uppercase!important;
+  font-size:12px!important;
+  font-weight:900!important;
+  letter-spacing:.35px!important;
+}
+@media(max-width:600px){
+  .mbot-global-nav .mbot-nav-icon-img{
+    width:30px!important;height:30px!important;flex-basis:30px!important;
+  }
+}

@@ -287,9 +287,50 @@
       margin-left: auto !important;
       margin-right: auto !important;
     }
+
+    /* High & Low uses a single-column mobile layout. The desktop rail must
+       never reserve a left column or push the game to the right. */
+    body.page-highlow,
+    body.page-highlow.mbot-desktop-has-header {
+      display: block !important;
+      width: 100% !important;
+      max-width: 100% !important;
+      min-width: 0 !important;
+      margin: 0 !important;
+      padding: 0 0 100px !important;
+      transform: none !important;
+      overflow-x: hidden !important;
+    }
+    body.page-highlow > #mbot-global-header {
+      position: sticky !important;
+      top: 0 !important;
+      left: auto !important;
+      right: auto !important;
+      width: 100% !important;
+      max-width: 100% !important;
+      margin: 0 !important;
+    }
+    body.page-highlow > .mbot-desktop-nav,
+    body.page-highlow .mbot-desktop-nav {
+      display: none !important;
+      width: 0 !important;
+    }
+    body.page-highlow > div.w-full {
+      display: flex !important;
+      flex-direction: column !important;
+      width: 100% !important;
+      max-width: 480px !important;
+      min-width: 0 !important;
+      margin: 0 auto !important;
+    }
+    body.page-highlow main {
+      width: 100% !important;
+      min-width: 0 !important;
+      box-sizing: border-box !important;
+    }
   </style>
 </head>
-<body class="min-h-screen flex justify-center items-start sm:py-4">
+<body class="page-highlow min-h-screen flex justify-center items-start sm:py-4">
 
   <!-- Mobile-first centered Stake app container -->
   <div class="w-full max-w-[480px] min-h-screen sm:min-h-0 bg-bgBase sm:rounded-2xl sm:border sm:border-borderCol shadow-2xl flex flex-col overflow-hidden relative">

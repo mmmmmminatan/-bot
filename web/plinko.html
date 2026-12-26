@@ -963,7 +963,8 @@ nav>
 
       totalBets++;
       totalProfit += Number(ball.serverResult.net);
-      profitHistory.push(balance - initialBalance);
+      // Session gain/loss from the starting balance: sum each settled ball's net change.
+      profitHistory.push(totalProfit);
       if (profitHistory.length > 100) profitHistory.shift();
       updateBalanceUI();
       if (graphOpen) drawProfitGraph();

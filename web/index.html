@@ -1233,15 +1233,32 @@
       const track=document.getElementById('promoTrack');
       const dots=[...document.querySelectorAll('[data-promo-index]')];
       if(!track||dots.length!==2)return;
-      let active=0,raf=0;
+      let active=0,raf=0,timer=0,resumeTimer=0;
       const setActive=index=>{
-        active=Math.max(0,Math.min(dots.length-1,index));
+        active=((index%dots.length)+dots.length)%dots.length;
         dots.forEach((dot,i)=>dot.setAttribute('aria-current',i===active?'true':'false'));
       };
-      dots.forEach(dot=>dot.addEventListener('click',()=>{
-        const index=Number(dot.dataset.promoIndex);
-        track.scrollTo({left:index*track.clientWidth,behavior:'smooth'});
+      const goTo=index=>{
         setActive(index);
+        track.scrollTo({left:active*track.clientWidth,behavior:'smooth'});
+      };
+      const stopAuto=()=>{
+        if(timer)clearInterval(timer);
+        timer=0;
+      };
+      const startAuto=()=>{
+        stopAuto();
+        if(document.hidden)return;
+        timer=setInterval(()=>goTo(active+1),3000);
+      };
+      const restartAuto=()=>{
+        stopAuto();
+        if(resumeTimer)clearTimeout(resumeTimer);
+        resumeTimer=setTimeout(startAuto,3000);
+      };
+      dots.forEach(dot=>dot.addEventListener('click',()=>{
+        goTo(Number(dot.dataset.promoIndex));
+        restartAuto();
       }));
       track.addEventListener('scroll',()=>{
         if(raf)cancelAnimationFrame(raf);
@@ -1250,9 +1267,18 @@
           setActive(index);
         });
       },{passive:true});
+      track.addEventListener('pointerdown',stopAuto,{passive:true});
+      track.addEventListener('pointerup',restartAuto,{passive:true});
+      track.addEventListener('pointercancel',restartAuto,{passive:true});
+      track.addEventListener('mouseenter',stopAuto);
+      track.addEventListener('mouseleave',startAuto);
+      track.addEventListener('focusin',stopAuto);
+      track.addEventListener('focusout',restartAuto);
+      document.addEventListener('visibilitychange',()=>document.hidden?stopAuto():startAuto());
       window.addEventListener('resize',()=>{
         track.scrollTo({left:active*track.clientWidth,behavior:'instant'});
       });
+      startAuto();
     })();
   </script>
 

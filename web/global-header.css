@@ -137,6 +137,15 @@ body.mbot-has-global-nav{padding-bottom:calc(76px + env(safe-area-inset-bottom))
 body.mbot-has-global-nav:has(.table-wrap) .shell{height:calc(100dvh - 76px - env(safe-area-inset-bottom))}
 
 /* Reward-code redemption in the More menu */
+.mbot-wager-progress{margin:16px 0;padding:15px;border:1px solid rgba(255,255,255,.13);border-radius:14px;background:rgba(255,255,255,.045);color:#f7f7f8}
+.mbot-wager-title{font-size:14px;font-weight:850;margin-bottom:12px}
+.mbot-wager-line{display:flex;justify-content:space-between;gap:12px;padding:7px 0;font-size:12px;color:#bdc5d0}
+.mbot-wager-line strong{color:#fff;text-align:right;font-variant-numeric:tabular-nums}
+.mbot-wager-remaining strong{color:#f7c75c}
+.mbot-wager-track{height:8px;margin:9px 0 7px;border-radius:99px;background:#30343b;overflow:hidden}
+.mbot-wager-track i{display:block;width:0;height:100%;border-radius:inherit;background:linear-gradient(90deg,#f2b84b,#6be0a1);transition:width .25s}
+#mbotWagerStatus{margin:8px 0 0;font-size:11px;line-height:1.55;color:#bfc7d1}
+#mbotWagerStatus[data-eligible="true"]{color:#77e6a2}
 .mbot-redeem{margin:14px 0;padding:14px;border:1px solid rgba(255,255,255,.12);border-radius:14px;background:rgba(255,255,255,.035)}
 .mbot-redeem h3{margin:0 0 10px;font-size:14px;font-weight:800}
 .mbot-redeem-row{display:flex;gap:8px;align-items:center}

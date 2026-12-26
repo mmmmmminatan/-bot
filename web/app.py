@@ -1947,7 +1947,7 @@ def callback():
                             SET balance=web_owo_balances.balance+10000000,
                                 updated_at=NOW()
                         """, (user_id,))
-                        invalidate_owo_balance_cache(user_id)
+                        invalidate_owo_balance_cache()
         return redirect("/")
     except (HTTPError, URLError, KeyError, ValueError, TimeoutError):
         app.logger.exception("Discord OAuth callback failed")

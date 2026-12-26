@@ -604,3 +604,14 @@ html,body{background:#142b36!important;color:#f5f7fa}
     flex-basis:136px!important;width:136px!important;
   }
 }
+
+
+/* 2026-12-26: nudge the MBET logo left to clear the centered balance capsule. */
+#mbot-global-header .mbot-brand .mbot-brand-logo{
+  transform:translateX(-10px)!important;
+}
+@media(max-width:600px){
+  #mbot-global-header .mbot-brand .mbot-brand-logo{
+    transform:translateX(-9px)!important;
+  }
+}

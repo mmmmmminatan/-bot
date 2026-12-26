@@ -1712,8 +1712,12 @@ def api_plinko_play():
                 current = int(cursor.fetchone()[0] or 0)
                 if current < bet:
                     connection.rollback()
-                    return jsonify({"error": "insufficient_balance",
-                                    "message": "OWO残高が足りません。"}), 400
+                    return jsonify({
+                        "ok": False,
+                        "error": "insufficient_balance",
+                        "balance": current,
+                        "message": f"OWOスコア残高が不足しています。現在の残高: {current:,} OWO"
+                    }), 400
 
                 new_score = current - bet + payout
                 cursor.execute(

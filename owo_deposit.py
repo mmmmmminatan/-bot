@@ -114,6 +114,24 @@ class AmountModal(discord.ui.Modal):
 
     async def on_submit(self, interaction: discord.Interaction):
         raw = str(self.amount.value).replace(",", "").strip().lower()
+        if self.kind == "withdraw":
+            with db() as conn:
+                with conn.cursor() as cur:
+                    cur.execute("""
+                        SELECT COALESCE(SUM(bet),0)
+                        FROM web_game_activity
+                        WHERE user_id=%s AND currency='OWO'
+                    """, (str(interaction.user.id),))
+                    wager_row = cur.fetchone()
+                    wagered = int(wager_row[0] or 0) if wager_row else 0
+            required_wager = 15_000_000
+            if wagered < required_wager:
+                await interaction.response.send_message(
+                    f"出金条件未達成です。累計ベット：{wagered:,} / {required_wager:,} OWO\n"
+                    f"あと **{required_wager-wagered:,} OWO** のベットが必要です。",
+                    ephemeral=True,
+                )
+                return
         if self.kind == "withdraw" and raw == "all":
             amount = get_web_owo_score(interaction.user.id)
             if amount <= 0:
@@ -443,6 +461,21 @@ class OwoDeposit(commands.Cog):
                 """, (str(message.id), user_id, kind, amount))
                 if cur.fetchone() is None:
                     return
+                if kind == "withdraw":
+                    cur.execute("""
+                        SELECT COALESCE(SUM(bet),0)
+                        FROM web_game_activity
+                        WHERE user_id=%s AND currency='OWO'
+                    """, (user_id,))
+                    wager_row = cur.fetchone()
+                    wagered = int(wager_row[0] or 0) if wager_row else 0
+                    if wagered < 15_000_000:
+                        cur.execute("DELETE FROM web_owo_transactions WHERE external_message_id=%s", (str(message.id),))
+                        await message.channel.send(
+                            f"❌ 出金条件未達成：累計ベット {wagered:,} / 15,000,000 OWO。"
+                            f"あと {15_000_000-wagered:,} OWO のベットが必要です。"
+                        )
+                        return
                 if kind == "deposit":
                     cur.execute("""
                         INSERT INTO web_owo_balances (user_id,balance)

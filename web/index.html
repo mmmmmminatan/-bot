@@ -18,7 +18,7 @@
   <meta property="og:url" content="https://mbot-web-production.up.railway.app/">
   <meta name="twitter:card" content="summary">
   <style>
-    :root{color-scheme:dark;--bg:#071a2d;--surface:#0a2037;--card:#0d243b;--text:#f7f5fa;--muted:#a2b2c3;--line:#20364d;--accent:#13ef82;--accent-text:#06150d}
+    :root{color-scheme:dark;--bg:#142b36;--surface:#1b303c;--card:#203744;--text:#f5f7fa;--muted:#a7b6bf;--line:#304956;--accent:#1475e1;--accent-text:#ffffff}
     :root[data-theme="light"]{color-scheme:light;--bg:#f4f5f7;--surface:#fff;--card:#fff;--text:#17151b;--muted:#6d6874;--line:#ddd9e2;--accent:#087b4a;--accent-text:#fff}
     :root[data-theme="light"] body{background:var(--bg);color:var(--text)}
     :root[data-theme="light"] .search-wrap input{background:#fff;color:var(--text)}
@@ -250,6 +250,21 @@
     .horizontal-games .game-icon,.game-category[aria-labelledby="newGamesTitle"] .game-icon{height:clamp(145px,42vw,210px)}
     @media(min-width:700px){.horizontal-games{grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}.horizontal-games .game-icon,.game-category[aria-labelledby="newGamesTitle"] .game-icon{height:220px}}
     @media(min-width:1100px){.horizontal-games{grid-template-columns:repeat(4,minmax(0,1fr))}}
+  
+    /* Stake-inspired navy/blue palette */
+    body{background:#142b36!important;color:#f5f7fa}
+    .hero{background:linear-gradient(115deg,#203744,#1b303c 60%,#142b36)!important;border-color:#304956!important}
+    .hero:after{color:rgba(20,117,225,.13)!important}
+    .eyebrow,.online-count{color:#5da5f2!important}
+    .hero .hero-cta,.primary{background:#1475e1!important;border-color:#1475e1!important;color:#fff!important}
+    .search-wrap input{background:#10232d!important;border-color:#304956!important;color:#f5f7fa!important}
+    .category-tab{background:#1b303c!important;color:#a7b6bf!important}
+    .category-tab.active{background:#304956!important;color:#fff!important;border-color:#456273!important}
+    .game{background:#203744!important;border-color:#304956!important}
+    .mobile-nav{background:#10232d!important;border-color:#203744!important;box-shadow:0 10px 0 0 #10232d!important}
+    .mobile-nav a.active{color:#5da5f2!important}
+    .section-head:after,footer{border-color:#304956!important}
+
   </style>
 <link rel="stylesheet" href="/global-header.css?v=8"><script defer src="/global-header.js?v=12"></script>
 

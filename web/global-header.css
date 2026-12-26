@@ -201,3 +201,71 @@ body.mbot-has-global-nav:has(.table-wrap) .shell{height:calc(100dvh - 76px - env
   opacity: .38;
   cursor: default;
 }
+
+
+/* 2026-12-26: unified game header — large MBET logo and centered balance only. */
+#mbot-global-header{
+  position:sticky!important;top:0!important;z-index:99999!important;
+  display:flex!important;align-items:center!important;justify-content:space-between!important;
+  height:88px!important;min-height:88px!important;padding:0 24px!important;
+  overflow:visible!important;
+}
+#mbot-global-header .mbot-brand{
+  flex:0 0 190px!important;width:190px!important;max-width:190px!important;
+  height:100%!important;overflow:visible!important;
+}
+#mbot-global-header .mbot-brand .mbot-brand-logo{
+  width:100%!important;max-width:190px!important;height:76px!important;
+  object-fit:contain!important;object-position:left center!important;
+}
+#mbot-global-header .mbot-actions{
+  position:static!important;display:flex!important;align-items:center!important;
+  justify-content:flex-end!important;flex:1 1 auto!important;min-width:0!important;
+}
+#mbot-global-header .mbot-quick-scale,
+#mbot-global-header #mbotOnline,
+#mbot-global-header #mbotBack,
+#mbot-global-header #mbotMore{display:none!important}
+#mbot-global-header #mbotWallet{
+  position:absolute!important;left:50%!important;top:50%!important;
+  transform:translate(-50%,-50%)!important;
+  display:flex;align-items:center;justify-content:center;
+  width:clamp(190px,34vw,400px)!important;min-width:0!important;max-width:400px!important;
+  height:70px!important;flex:0 1 auto!important;
+  padding:8px 18px!important;gap:18px!important;
+  border:1px solid #302d35!important;border-radius:28px!important;
+  background:#242424!important;color:#fff!important;
+}
+#mbot-global-header #mbotWallet[hidden]{display:none!important}
+#mbot-global-header .mbot-balance-pill strong{
+  flex:1 1 auto!important;min-width:0!important;text-align:center!important;
+  font-size:clamp(20px,2.4vw,30px)!important;font-weight:900!important;
+}
+#mbot-global-header .mbot-currency-mark.is-owo{
+  width:76px!important;height:70px!important;flex:0 0 76px!important;
+  max-width:76px!important;border-radius:12px!important;
+}
+#mbot-global-header .mbot-currency-mark.is-owo>span{font-size:20px!important}
+@media(max-width:600px){
+  #mbot-global-header{
+    height:76px!important;min-height:76px!important;padding:0 10px!important;
+  }
+  #mbot-global-header .mbot-brand{
+    flex:0 0 112px!important;width:112px!important;max-width:112px!important;
+  }
+  #mbot-global-header .mbot-brand .mbot-brand-logo{
+    width:112px!important;max-width:112px!important;height:58px!important;
+  }
+  #mbot-global-header #mbotWallet{
+    width:clamp(172px,52vw,220px)!important;max-width:220px!important;
+    height:54px!important;padding:5px 9px!important;gap:8px!important;
+    border-radius:22px!important;
+  }
+  #mbot-global-header #mbotWallet .mbot-balance-pill strong,
+  #mbot-global-header .mbot-balance-pill strong{font-size:clamp(17px,5vw,22px)!important}
+  #mbot-global-header .mbot-currency-mark.is-owo{
+    width:58px!important;height:54px!important;flex:0 0 58px!important;
+    max-width:58px!important;border-radius:9px!important;
+  }
+  #mbot-global-header .mbot-currency-mark.is-owo>span{font-size:15px!important}
+}

@@ -422,7 +422,7 @@ def parse_money_text(value):
 # JSON / Turso 共通保存
 # ==================================================
 
-DATABASE_URL = os.getenv("TURSO_DATABASE_URL")
+DATABASE_URL = os.getenv("TURSO_DATABASE_URL") or ("d1" if os.getenv("DATABASE_BACKEND", "").strip().lower() == "d1" else None)
 DATABASE_JSON_TABLE = "bot_json_data"
 
 # Shared Turso connection factory.

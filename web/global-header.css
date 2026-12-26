@@ -557,3 +557,24 @@ html,body{background:#142b36!important;color:#f5f7fa}
   #mbot-global-header .mbot-currency-mark.is-owo{width:36px!important;height:36px!important;flex-basis:36px!important}
   #mbot-global-header .mbot-wallet-action{width:36px!important;height:36px!important;flex-basis:36px!important}
 }
+
+
+/* 2026-12-26: increase MBET wordmark size without shifting centered balance. */
+#mbot-global-header .mbot-brand{
+  flex:0 0 clamp(150px,19vw,220px)!important;
+  width:clamp(150px,19vw,220px)!important;
+  max-width:220px!important;
+}
+#mbot-global-header .mbot-brand .mbot-brand-logo{
+  width:100%!important;max-width:100%!important;height:66px!important;
+}
+@media(max-width:600px){
+  #mbot-global-header .mbot-brand{
+    flex:0 0 clamp(108px,29vw,130px)!important;
+    width:clamp(108px,29vw,130px)!important;
+    max-width:130px!important;
+  }
+  #mbot-global-header .mbot-brand .mbot-brand-logo{
+    height:64px!important;
+  }
+}

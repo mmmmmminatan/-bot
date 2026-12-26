@@ -1017,7 +1017,11 @@ nav>
           openInfoModal('Settlement Pending', result.message || '精算を確認できませんでした。残高を再読み込みしてください。');
           return;
         }
-        await refreshPlinkoBalance();
+        // The settlement response already contains the committed credit.
+        // Update the display immediately instead of waiting for a second DB request.
+        balance += Number(result.payout || 0) + Number(result.vip_cashback || 0);
+        updateBalanceUI();
+        if (window.MBOT_SET_BALANCE) window.MBOT_SET_BALANCE(balance);
       } catch (_) {
         openInfoModal('Settlement Pending', '精算結果の確認に失敗しました。残高を再読み込みしてください。');
       }

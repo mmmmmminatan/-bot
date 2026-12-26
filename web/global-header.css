@@ -578,3 +578,29 @@ html,body{background:#142b36!important;color:#f5f7fa}
     height:64px!important;
   }
 }
+
+
+/* 2026-12-26: make the MBET wordmark substantially larger. */
+#mbot-global-header .mbot-brand{
+  flex:0 0 clamp(190px,24vw,270px)!important;
+  width:clamp(190px,24vw,270px)!important;
+  max-width:270px!important;
+}
+#mbot-global-header .mbot-brand .mbot-brand-logo{
+  height:72px!important;
+}
+@media(max-width:600px){
+  #mbot-global-header .mbot-brand{
+    flex:0 0 clamp(142px,36vw,165px)!important;
+    width:clamp(142px,36vw,165px)!important;
+    max-width:165px!important;
+  }
+  #mbot-global-header .mbot-brand .mbot-brand-logo{
+    height:68px!important;
+  }
+}
+@media(max-width:380px){
+  #mbot-global-header .mbot-brand{
+    flex-basis:136px!important;width:136px!important;
+  }
+}

@@ -88,3 +88,31 @@
     display: none !important;
   }
 }
+
+
+/* Touch-device override: iOS webviews can report a desktop-sized,
+   landscape CSS viewport while the physical device is portrait. */
+@media (pointer: coarse) {
+  html, body {
+    box-sizing: border-box !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    margin-left: 0 !important;
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+  }
+  body {
+    display: block !important;
+    padding-top: 0 !important;
+    transform: none !important;
+    overflow-x: hidden !important;
+  }
+  body.mbot-desktop-has-header {
+    padding-top: 0 !important;
+  }
+  .mbot-desktop-nav {
+    display: none !important;
+    width: 0 !important;
+  }
+}

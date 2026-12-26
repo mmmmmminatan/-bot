@@ -897,6 +897,15 @@ def home():
 
 
 
+@app.get("/chat")
+def support_chat_page():
+    """Serve the lobby and open its support chat on the dedicated /chat URL."""
+    response = send_from_directory(BASE_DIR, "index.html")
+    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+    response.headers["Pragma"] = "no-cache"
+    return response
+
+
 @app.get("/plinko")
 @app.get("/plinko.html")
 def plinko_page():

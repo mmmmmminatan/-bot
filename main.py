@@ -14655,6 +14655,7 @@ def _convert_to_keigo_sync(source_text: str) -> str:
     api_key = os.getenv("OPENAI_API_KEY")
     if not api_key:
         raise RuntimeError("OPENAI_API_KEY が設定されていません。")
+
     payload = {
         "model": os.getenv("OPENAI_MODEL", "gpt-4.1-mini"),
         "instructions": (
@@ -14664,17 +14665,60 @@ def _convert_to_keigo_sync(source_text: str) -> str:
         ),
         "input": source_text,
     }
-    request = Request(
-        "https://api.openai.com/v1/responses",
-        data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
-        headers={
-            "Authorization": f"Bearer {api_key}",
-            "Content-Type": "application/json",
-        },
-        method="POST",
-    )
-    with urlopen(request, timeout=30) as response:
-        result = json.loads(response.read().decode("utf-8"))
+    request_data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+    headers = {
+        "Authorization": f"Bearer {api_key}",
+        "Content-Type": "application/json",
+    }
+
+    # 一時的なレート制限・サーバー障害だけ最大3回まで再試行する。
+    for attempt in range(3):
+        req = Request(
+            "https://api.openai.com/v1/responses",
+            data=request_data,
+            headers=headers,
+            method="POST",
+        )
+        try:
+            with urlopen(req, timeout=45) as response:
+                result = json.loads(response.read().decode("utf-8"))
+            break
+        except HTTPError as error:
+            error_body = error.read().decode("utf-8", errors="replace")
+            try:
+                error_data = json.loads(error_body)
+                detail = error_data.get("error", {}).get("message") or error_body
+                error_code = error_data.get("error", {}).get("code")
+            except (TypeError, ValueError):
+                detail = error_body or str(error)
+                error_code = None
+
+            retryable = error.code == 429 or error.code in (500, 502, 503, 504)
+            if retryable and attempt < 2:
+                retry_after = error.headers.get("Retry-After", "")
+                try:
+                    delay = min(8, max(1, float(retry_after)))
+                except (TypeError, ValueError):
+                    delay = 2 ** attempt
+                time.sleep(delay)
+                continue
+
+            # APIキーやモデルなど、原因が分かる情報をログに残す（キー自体は出さない）。
+            print(
+                f"[KEIGO OPENAI HTTP ERROR] status={error.code} "
+                f"code={error_code} detail={str(detail)[:1000]}"
+            )
+            raise RuntimeError(
+                f"OpenAI API error (HTTP {error.code}): {str(detail)[:500]}"
+            ) from error
+        except (URLError, TimeoutError) as error:
+            if attempt < 2:
+                time.sleep(2 ** attempt)
+                continue
+            print(f"[KEIGO OPENAI NETWORK ERROR] {type(error).__name__}: {error}")
+            raise RuntimeError(f"OpenAI API connection failed: {error}") from error
+    else:
+        raise RuntimeError("OpenAI APIへの接続に失敗しました。")
 
     output_text = result.get("output_text")
     if not output_text:
@@ -14687,9 +14731,11 @@ def _convert_to_keigo_sync(source_text: str) -> str:
         output_text = "\n".join(part for part in parts if part)
     output_text = (output_text or "").strip()
     if not output_text:
-        raise RuntimeError("変換結果を取得できませんでした。")
+        raise RuntimeError(
+            f"OpenAI API returned no text (status={result.get('status')}, "
+            f"incomplete_details={result.get('incomplete_details')})"
+        )
     return output_text
-
 
 async def convert_to_keigo(source_text: str) -> str:
     return await asyncio.to_thread(_convert_to_keigo_sync, source_text)

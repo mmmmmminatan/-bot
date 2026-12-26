@@ -9,7 +9,7 @@ if(!document.querySelector('.mobile-nav')){
   const onTables=path.startsWith('/blackjack/tables')||path==='/blackjack_tables.html';
   const onSearch=new URLSearchParams(location.search).get('focus')==='search';
   const onGames=!onTables&&!onSearch;
-  nav.innerHTML='<a href="/" aria-label="Lobby"><span class="mbot-nav-icon mbot-nav-home">⌂</span><span>Lobby</span></a><a href="/#gameSearch" aria-label="Games" class="'+(onGames?'active':'')+'"><span class="mbot-nav-icon">🎰</span><span>Games</span></a><a href="/blackjack/tables" aria-label="Tables" class="'+(onTables?'active':'')+'"><span class="mbot-nav-icon mbot-nav-spade">♠</span><span>Tables</span></a><a href="/?focus=search" aria-label="Search" class="'+(onSearch?'active':'')+'"><span class="mbot-nav-icon mbot-nav-search">⌕</span><span>Search</span></a><button type="button" aria-label="More" id="mbotGlobalNavMore"><span class="mbot-nav-icon mbot-nav-more">▤</span><span>More</span></button>';
+  nav.innerHTML='<a href="/" aria-label="Lobby" class="'+(location.pathname==='/'?'active':'')+'"><span class="mbot-nav-icon mbot-nav-home">⌂</span><span>LOBBY</span></a><a href="/#gameSearch" aria-label="Casino" class="'+(location.pathname!=='/'?'active':'')+'"><span class="mbot-nav-icon">🎰</span><span>CASINO</span></a><a href="/chat" aria-label="Chat"><span class="mbot-nav-icon">💬</span><span>CHAT</span></a><a href="/rewards" aria-label="Reward"><span class="mbot-nav-icon">🎁</span><span>REWARD</span></a>';
   document.body.append(nav);
   document.body.classList.add('mbot-has-global-nav');
   nav.querySelector('#mbotGlobalNavMore').addEventListener('click',()=>more.showModal());

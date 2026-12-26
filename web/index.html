@@ -53,6 +53,14 @@
     h1{position:relative;z-index:1;margin:14px 0 8px;font-size:clamp(30px,6vw,48px);line-height:1.08;letter-spacing:-.05em}
     .sub{position:relative;z-index:1;color:#b8b2bf;font-size:14px;line-height:1.7;max-width:440px}
     .hero .hero-cta{position:relative;z-index:1;margin-top:22px;width:max-content;background:var(--accent);color:#06150d;border-radius:13px;padding:13px 22px;font-weight:900;text-decoration:none}
+    .guest-promo{margin:22px 0 36px;position:relative;width:100%;line-height:0;overflow:hidden;border-radius:22px}
+    .guest-promo[hidden],.welcome-hero[hidden]{display:none!important}
+    .guest-promo-art{display:block;width:100%;height:auto}
+    .guest-promo-login{position:absolute;left:50%;bottom:6.5%;transform:translateX(-50%);display:block;width:min(64%,680px);line-height:0;transition:filter .15s,transform .15s}
+    .guest-promo-login:hover{filter:brightness(1.12);transform:translateX(-50%) scale(1.025)}
+    .guest-promo-login img{display:block;width:100%;height:auto}
+    @media(max-width:680px){.guest-promo{margin:16px 0 28px;border-radius:16px}.guest-promo-login{width:72%;bottom:6%}}
+
     .account{display:none;margin:0 0 26px;padding:18px;border:1px solid var(--line);border-radius:16px;background:var(--card)}
     .account.visible{display:block}.account-top{display:flex;align-items:center;gap:14px}.avatar{width:46px;height:46px;border-radius:50%;background:var(--surface);object-fit:cover}
     .username{font-weight:800}.muted{color:var(--muted);font-size:12px;margin-top:4px}
@@ -343,7 +351,13 @@
       </div>
     </dialog>
     <main>
-      <section class="hero">
+      <section class="guest-promo" id="guestPromo" aria-label="初回ログイン特典">
+        <img class="guest-promo-art" src="/game-icon-webp/first_login_bonus_transparent.webp?v=20261226-1" alt="初回ログイン限定 10,000,000 OwOプレゼント">
+        <a class="guest-promo-login" href="/login" aria-label="Discordでログイン">
+          <img src="/game-icon-webp/discord_login_button.webp?v=20261226-1" alt="Discordでログイン">
+        </a>
+      </section>
+      <section class="hero welcome-hero" id="welcomeHero" hidden>
         <div class="eyebrow">mbet · GAME LOBBY</div>
         <h1><span id="welcomePrefix">Welcome, </span><span id="username">Guest</span><span id="welcomeSuffix">!</span></h1>
         <div class="sub" id="welcomeText">Discordアカウントでログインして、ゲームロビーに参加しよう。</div>
@@ -571,6 +585,8 @@
             await new Promise(resolve => setTimeout(resolve, 350));
           }
           if (!data.authenticated) {
+            document.getElementById('guestPromo').hidden = false;
+            document.getElementById('welcomeHero').hidden = true;
             document.querySelector('.hero-cta').href = '/login';
             document.getElementById('languageSelect').disabled = true;
             document.querySelectorAll('.game').forEach(link => {
@@ -581,6 +597,8 @@
             });
             return;
           }
+          document.getElementById('guestPromo').hidden = true;
+          document.getElementById('welcomeHero').hidden = false;
           document.querySelector('.hero-cta').href = '/highlow';
           document.getElementById('plinkoStatus').textContent = translations[language].linked;
           const displayName = data.user.display_name || data.user.global_name || data.user.username || 'Discord User';

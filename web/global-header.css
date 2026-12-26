@@ -350,3 +350,17 @@ body.mbot-has-global-nav:has(.table-wrap) .shell{height:calc(100dvh - 76px - env
   #mbot-global-header .mbot-currency-mark.is-owo>span{font-size:12px!important}
   #mbot-global-header .mbot-caret{font-size:10px!important}
 }
+
+
+/* Four-item bottom navigation: LOBBY / CASINO / CHAT / REWARD. */
+.mbot-global-nav{
+  grid-template-columns:repeat(4,minmax(0,1fr))!important;
+  background:#121117!important;
+}
+.mbot-global-nav a,.mbot-global-nav button{
+  text-transform:uppercase!important;
+  font-size:12px!important;
+  font-weight:900!important;
+  letter-spacing:.35px!important;
+}
+.mbot-global-nav .mbot-nav-icon{font-size:27px!important}

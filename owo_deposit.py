@@ -47,6 +47,14 @@ def ensure_tables():
                 )
             """)
             cur.execute("""
+                CREATE TABLE IF NOT EXISTS web_welcome_bonus (
+                    user_id TEXT PRIMARY KEY,
+                    amount BIGINT NOT NULL DEFAULT 10000000,
+                    wagered BIGINT NOT NULL DEFAULT 0,
+                    granted_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                )
+            """)
+            cur.execute("""
                 CREATE TABLE IF NOT EXISTS web_game_activity (
                     activity_id BIGSERIAL PRIMARY KEY,
                     user_id TEXT NOT NULL DEFAULT '',

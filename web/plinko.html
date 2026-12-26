@@ -378,7 +378,6 @@
     <!-- Hidden balance target required by OWO game logic; visible balance is in shared header. -->
     <span id="balanceDisplay" class="hidden" aria-hidden="true">---</span>
     <!-- Legacy Plinko header removed: use shared MBET header. -->
-der>
 
     <!-- Main Content -->
     <main class="main-container">
@@ -1283,11 +1282,8 @@ nav>
         openInfoModal('Invalid BET', 'BETは1〜1,000,000 OWOの整数で入力してください。');
         return false;
       }
-      if (amount > balance) {
-        if (autoRunning) stopAutoBet();
-        openInfoModal('Insufficient OWO', 'OWOスコア残高が不足しています。');
-        return false;
-      }
+      // The browser balance can be stale after another game updates OWO.
+      // The server performs the authoritative balance check.
 
       // Start the visual drop immediately. The ball moves slowly until the
       // authoritative server path arrives, then continues on that exact path.
@@ -1313,12 +1309,17 @@ nav>
         if (!response.ok || !result.ok) {
           const pendingIndex = balls.indexOf(pendingBall);
           if (pendingIndex !== -1) balls.splice(pendingIndex, 1);
-          if (result.balance !== undefined) {
+          if (result.balance !== undefined && Number.isFinite(Number(result.balance))) {
             balance = Number(result.balance);
+            balanceReady = true;
             updateBalanceUI();
+            if (window.MBOT_SET_BALANCE) window.MBOT_SET_BALANCE(balance);
+          } else if (result.error === 'insufficient_balance') {
+            await loadOwoBalance();
           }
           if (autoRunning) stopAutoBet();
-          openInfoModal('PLINKO', result.message || 'プリンコのプレイに失敗しました。残高を確認してください。');
+          const title = result.error === 'insufficient_balance' ? 'Insufficient OWO' : 'PLINKO';
+          openInfoModal(title, result.message || 'プリンコのプレイに失敗しました。残高を確認してください。');
           return false;
         }
 

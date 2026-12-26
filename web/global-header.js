@@ -9,8 +9,7 @@ if(!document.querySelector('.mobile-nav')){
   const onTables=path.startsWith('/blackjack/tables')||path==='/blackjack_tables.html';
   const onSearch=new URLSearchParams(location.search).get('focus')==='search';
   const onGames=!onTables&&!onSearch;
-  nav.innerHTML='<a href="/" aria-label="Lobby" class="'+(location.pathname==='/'?'active':'')+'"><span class="mbot-nav-icon mbot-nav-home">⌂</span><span>LOBBY</span></a><a href="/#gameSearch" aria-label="Casino" class="'+(location.pathname!=='/'?'active':'')+'"><span class="mbot-nav-icon">🎰</span><span>CASINO</span></a><a href="/chat" aria-label="Chat"><span class="mbot-nav-icon">💬</span><span>CHAT</span></a><a href="/rewards" aria-label="Reward"><span class="mbot-nav-icon">🎁</span><span>REWARD</span></a>';
+  nav.innerHTML='<a href="/" aria-label="LOBBY" class="'+(location.pathname==='/'?'active':'')+'"><img class="mbot-nav-icon-img" src="/game-icon-webp/lobby.webp" alt=""><span>LOBBY</span></a><a href="/#gameSearch" aria-label="CASINO" class="'+(location.pathname!=='/'?'active':'')+'"><img class="mbot-nav-icon-img" src="/game-icon-webp/casino.webp" alt=""><span>CASINO</span></a><a href="/chat" aria-label="CHAT"><img class="mbot-nav-icon-img" src="/game-icon-webp/chat.webp" alt=""><span>CHAT</span></a><a href="/rewards" aria-label="REWARD"><img class="mbot-nav-icon-img" src="/game-icon-webp/reward.webp" alt=""><span>REWARD</span></a>';
   document.body.append(nav);
   document.body.classList.add('mbot-has-global-nav');
-  nav.querySelector('#mbotGlobalNavMore').addEventListener('click',()=>more.showModal());
 }})();

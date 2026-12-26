@@ -1667,7 +1667,10 @@ def api_plinko_play():
     if isinstance(raw_bet, str):
         raw_bet = raw_bet.replace(",", "").replace("OWO", "").strip()
     try:
-        bet = int(float(raw_bet))
+        numeric_bet = float(raw_bet)
+        if not math.isfinite(numeric_bet) or not numeric_bet.is_integer():
+            raise ValueError("bet must be an integer")
+        bet = int(numeric_bet)
     except (TypeError, ValueError, OverflowError):
         app.logger.warning("PLINKO invalid bet payload: %r", data)
         return jsonify({"error": "invalid_bet", "message": "BETは1〜1,000,000の整数で入力してください。"}), 400

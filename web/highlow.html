@@ -506,6 +506,28 @@
     min-width:0 !important;
     min-height:0 !important;
   }
+  /* Keep the card's 3D front/back faces intact in landscape.
+     Ancestor overflow clipping flattens preserve-3d and can expose the back face. */
+  body.page-highlow > div.w-full,
+  body.page-highlow > div.w-full > main,
+  body.page-highlow > div.w-full > main > section:nth-child(3) {
+    overflow:visible !important;
+  }
+  body.page-highlow .card-scene,
+  body.page-highlow .card-flipper {
+    transform-style:preserve-3d !important;
+    -webkit-transform-style:preserve-3d !important;
+  }
+  body.page-highlow .card-face {
+    backface-visibility:hidden !important;
+    -webkit-backface-visibility:hidden !important;
+  }
+  body.page-highlow .card-front {
+    transform:rotateY(0deg) translateZ(1px) !important;
+  }
+  body.page-highlow .card-back {
+    transform:rotateY(180deg) !important;
+  }
   body.page-highlow > div.w-full > main > section:nth-child(3) {
     grid-area:game !important;
     min-width:0 !important;

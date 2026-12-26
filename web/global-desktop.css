@@ -125,3 +125,9 @@
     width: 0 !important;
   }
 }
+
+/* Landscape desktop/tablet: the shared bottom tab bar is redundant with the left rail. */
+@media (min-width:600px) and (orientation:landscape) {
+  .mbot-global-nav { display:none!important; }
+  body.mbot-has-global-nav { padding-bottom:0!important; }
+}

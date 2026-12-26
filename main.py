@@ -1437,11 +1437,6 @@ async def on_message(message):
                 print("[SUPPORT REPLY ERROR]")
                 traceback.print_exc()
 
-        # Replyではなく通常送信された文章は、元メッセージを残したまま
-        # 敬語に変換して同じチャンネルへ新しい通常メッセージとして送信する。
-        if not reference and (message.content or "").strip():
-            await send_keigo_result(message.channel.send, message.content)
-            return
 
     # 複数のBotプロセス／再受信で同じメッセージに二重返信しないよう、
     # Neon上でDiscord message IDを一意に確保する。

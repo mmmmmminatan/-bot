@@ -1,6 +1,6 @@
 /* Shared desktop + landscape-tablet navigation rail. Mobile portrait is unchanged. */
 .mbot-desktop-nav{display:none}
-@media (min-width:600px) and (orientation:landscape){
+@media (min-width:600px) and (orientation:landscape) and (min-height:550px){
   html,body{min-width:0}
   body{box-sizing:border-box;display:block!important;padding-left:210px!important;padding-right:0!important}
   body.mbot-desktop-has-header{padding-top:72px!important}
@@ -26,6 +26,15 @@
   body > main,body > .stage,body > .app-container,body > #app{
     box-sizing:border-box!important;width:100%!important;max-width:none!important;margin-left:0!important;margin-right:0!important;
   }
+
+  /* HiLo's page-local mobile reset must not suppress the shared rail on tablets. */
+  body.page-highlow { padding-left:210px!important; padding-right:0!important; padding-top:0!important; }
+  body.page-highlow > .mbot-desktop-nav { display:flex!important; width:210px!important; left:0!important; right:auto!important; }
+  @media (min-width:1051px) and (orientation:landscape) {
+    body.page-highlow { padding-left:184px!important; }
+    body.page-highlow > .mbot-desktop-nav { width:184px!important; }
+  }
+
   body > .game-shell{height:calc(100dvh - 72px)!important;min-height:0}
   body:not(.mbot-desktop-has-header) > .game-shell{height:100dvh!important}
   body > .app{min-height:calc(100dvh - 72px);margin:0!important}
@@ -50,7 +59,7 @@
    Some embedded iOS webviews report a landscape media query even while the
    visible device is portrait. Never reserve the desktop navigation rail on
    a narrow viewport. */
-@media (max-width: 900px), (orientation: portrait) {
+@media (max-width: 599px), (orientation: portrait) {
   html, body {
     min-width: 0 !important;
     width: 100% !important;
@@ -92,7 +101,7 @@
 
 /* Touch-device override: iOS webviews can report a desktop-sized,
    landscape CSS viewport while the physical device is portrait. */
-@media (pointer: coarse) {
+@media (pointer: coarse) and (max-width: 900px) and (max-height: 500px), (pointer: coarse) and (orientation: portrait) {
   html, body {
     box-sizing: border-box !important;
     width: 100% !important;

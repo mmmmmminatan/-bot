@@ -7831,6 +7831,15 @@ def web_hl_set_score(cursor, uid, value, currency="$"):
         cursor.execute("UPDATE bot_json_data SET payload=json_set(payload, '$.' || %s, %s),updated_at=NOW() WHERE data_key=%s",
                        (str(uid),int(value),str(SCORES_FILE)))
 
+def web_hl_decode_state(value):
+    """Normalize JSON game state returned as either a dict or serialized text."""
+    if isinstance(value, str):
+        try:
+            value = json.loads(value)
+        except (TypeError, ValueError):
+            return None
+    return value if isinstance(value, dict) else None
+
 def web_hl_public(state, score):
     return {"ok":True,"state":state,"balance":int(score)}
 
@@ -7845,7 +7854,7 @@ def web_api_highlow_state():
                 cursor.execute("CREATE TABLE IF NOT EXISTS web_highlow_games (user_id TEXT PRIMARY KEY,state JSONB NOT NULL,updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())")
                 cursor.execute("SELECT state FROM web_highlow_games WHERE user_id=%s",(str(user["id"]),))
                 row=cursor.fetchone()
-                game_state=row[0] if row else None
+                game_state=web_hl_decode_state(row[0]) if row else None
                 requested_currency=str(request.args.get("currency","$")).upper()
                 if requested_currency not in ("$","OWO"):
                     requested_currency="$"
@@ -7888,7 +7897,7 @@ def web_api_highlow_start():
                 cursor.execute("CREATE TABLE IF NOT EXISTS web_highlow_games (user_id TEXT PRIMARY KEY,state JSONB NOT NULL,updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())")
                 cursor.execute("INSERT INTO web_highlow_games(user_id,state) VALUES(%s,'{}'::jsonb) ON CONFLICT(user_id) DO NOTHING",(uid,))
                 cursor.execute("SELECT state FROM web_highlow_games WHERE user_id=%s FOR UPDATE",(uid,))
-                old=cursor.fetchone()[0]
+                old=web_hl_decode_state(cursor.fetchone()[0])
                 if old and not old.get("finished"):
                     return jsonify({"error":"game_active","message":"進行中のゲームがあるよ。"}),409
                 before=web_hl_score(cursor,uid,currency)
@@ -7927,7 +7936,7 @@ def web_api_highlow_action():
                 cursor.execute("SELECT state FROM web_highlow_games WHERE user_id=%s FOR UPDATE",(uid,))
                 row=cursor.fetchone()
                 if not row:return jsonify({"error":"no_game"}),404
-                state=row[0]
+                state=web_hl_decode_state(row[0])
                 if not state or state.get("finished"):
                     return jsonify({"error":"game_finished"}),409
                 currency=state.get("currency","$")

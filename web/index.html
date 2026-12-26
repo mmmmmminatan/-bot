@@ -438,6 +438,7 @@
         <div class="section-head"><h2 id="newGamesTitle">◆ MBET ORIGINAL</h2></div>
         <div class="games horizontal-games mbet-original-games" aria-label="MBET ORIGINAL">
           <a class="game" href="/roulette" aria-label="ROULETTEをプレイ"><img class="game-icon" src="/game-icon-webp/roulette.webp" alt="ROULETTE" loading="lazy"><div class="game-name">ROULETTE</div></a>
+          <a class="game" href="/roulette-colors" aria-label="COLOR ROULETTEをプレイ"><div class="game-icon icon-roulette" aria-hidden="true">🎯</div><div class="game-name">COLOR ROULETTE</div></a>
           <a class="game" href="/plinko" aria-label="PLINKOをプレイ"><img class="game-icon" src="/game-icon-webp/plinko.webp" alt="PLINKO" loading="lazy"><div class="game-name">PLINKO</div></a>
           <a class="game" href="/mine" aria-label="MINEをプレイ"><img class="game-icon" src="/game-icon-webp/mine.webp" alt="MINE" loading="lazy"><div class="game-name">MINE</div></a>
           <a class="game" href="/highlow" aria-label="HIGHLOWをプレイ"><img class="game-icon" src="/game-icon-webp/highlow.webp" alt="HIGHLOW" loading="lazy"><div class="game-name">HIGHLOW</div></a>
@@ -713,7 +714,7 @@
       }
       const maintenanceDialog=document.getElementById('maintenanceDialog');
       const maintenanceGames=[
-        ['plinko','プリンコ'],['roulette','ルーレット'],['poker','ポーカー'],['blackjack','ブラックジャック'],
+        ['plinko','プリンコ'],['roulette','ルーレット'],['roulettecolors','COLOR ROULETTE'],['poker','ポーカー'],['blackjack','ブラックジャック'],
         ['highlow','ハイ＆ロー'],['coinflip','コインフリップ'],['treasurehunt','トレジャーハント'],
         ['excavation','発掘スロット'],['chicken','チキンロード'],['crash','クラッシュ'],['royaljewelblast','ロイヤルジュエルブラスト'],
         ['crazytime','CRAZY TIME']
@@ -1186,7 +1187,7 @@
   <script id="mbet-original-allowlist">
     (() => {
       const allowed = new Set([
-        '/chicken-road', '/chicken-classic-road', '/roulette',
+        '/chicken-road', '/chicken-classic-road', '/roulette', '/roulette-colors',
         '/plinko', '/mine', '/highlow', '/th', '/coinflip', '/clash'
       ]);
       const apply = () => {

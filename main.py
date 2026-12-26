@@ -11643,13 +11643,9 @@ def web_plinko_play():
     if rows < 8 or rows > 16:
         return jsonify({"error": "invalid_rows", "message": "ROWSは8〜16にしてください。"}), 400
 
-    raw_steps = payload.get("steps")
-    if not isinstance(raw_steps, list) or len(raw_steps) != rows:
-        return jsonify({"error": "invalid_steps", "message": "球の経路が不正です。"}), 400
-    if any(type(step) is not int or step not in (0, 1) for step in raw_steps):
-        return jsonify({"error": "invalid_steps", "message": "球の経路が不正です。"}), 400
-
-    steps = raw_steps
+    # The browser never chooses or submits the result path. Generate every
+    # bounce on the server so the animation and settlement share one trusted outcome.
+    steps = [secrets.randbelow(2) for _ in range(rows)]
     pocket = sum(steps)
     multiplier = _plinko_multipliers(rows, risk)[pocket]
     gross_payout = int(math.floor(bet * multiplier + 0.5))

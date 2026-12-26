@@ -1924,33 +1924,33 @@ def callback():
         # Grant the one-time welcome score only after login started from the welcome campaign page.
         if welcome_campaign:
             with connect() as bonus_conn:
-            with bonus_conn.cursor() as bonus_cur:
-                bonus_cur.execute("""
-                    CREATE TABLE IF NOT EXISTS web_welcome_bonus (
-                        user_id TEXT PRIMARY KEY,
-                        amount BIGINT NOT NULL DEFAULT 10000000,
-                        wagered BIGINT NOT NULL DEFAULT 0,
-                        granted_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-                    )
-                """)
-                bonus_cur.execute("SELECT 1 FROM web_owo_balances WHERE user_id=%s", (user_id,))
-                existing_wallet = bonus_cur.fetchone()
-                if not existing_wallet:
+                with bonus_conn.cursor() as bonus_cur:
                     bonus_cur.execute("""
-                        INSERT INTO web_welcome_bonus (user_id, amount, wagered)
-                        VALUES (%s, 10000000, 0)
-                        ON CONFLICT (user_id) DO NOTHING
-                        RETURNING user_id
-                    """, (user_id,))
-                    if bonus_cur.fetchone():
+                        CREATE TABLE IF NOT EXISTS web_welcome_bonus (
+                            user_id TEXT PRIMARY KEY,
+                            amount BIGINT NOT NULL DEFAULT 10000000,
+                            wagered BIGINT NOT NULL DEFAULT 0,
+                            granted_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                        )
+                    """)
+                    bonus_cur.execute("SELECT 1 FROM web_owo_balances WHERE user_id=%s", (user_id,))
+                    existing_wallet = bonus_cur.fetchone()
+                    if not existing_wallet:
                         bonus_cur.execute("""
-                            INSERT INTO web_owo_balances (user_id, balance)
-                            VALUES (%s, 10000000)
-                            ON CONFLICT (user_id) DO UPDATE
-                            SET balance=web_owo_balances.balance+10000000,
-                                updated_at=NOW()
+                            INSERT INTO web_welcome_bonus (user_id, amount, wagered)
+                            VALUES (%s, 10000000, 0)
+                            ON CONFLICT (user_id) DO NOTHING
+                            RETURNING user_id
                         """, (user_id,))
-                        invalidate_owo_balance_cache()
+                        if bonus_cur.fetchone():
+                            bonus_cur.execute("""
+                                INSERT INTO web_owo_balances (user_id, balance)
+                                VALUES (%s, 10000000)
+                                ON CONFLICT (user_id) DO UPDATE
+                                SET balance=web_owo_balances.balance+10000000,
+                                    updated_at=NOW()
+                            """, (user_id,))
+                            invalidate_owo_balance_cache()
         return redirect("/")
     except (HTTPError, URLError, KeyError, ValueError, TimeoutError):
         app.logger.exception("Discord OAuth callback failed")

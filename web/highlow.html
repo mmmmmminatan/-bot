@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Stake Originals - Hilo</title>
+  <title>Mbot HiLo</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -1228,18 +1228,18 @@
         if (state.streak > 0) {
           el.mainActionBtn.disabled = false;
           el.mainActionBtn.className = 'w-full py-3 rounded-md font-extrabold text-sm transition active:scale-[0.98] shadow bg-winGreen hover:bg-[#00d101] text-bgBase';
-          el.mainActionBtn.textContent = `Finish Free Round`;
+          el.mainActionBtn.textContent = `Finish Round`;
         } else {
           el.mainActionBtn.disabled = true;
           el.mainActionBtn.className = 'w-full py-3 rounded-md font-bold text-sm transition bg-borderCol text-textMuted cursor-not-allowed';
-          el.mainActionBtn.textContent = 'Free Play';
+          el.mainActionBtn.textContent = 'Make a Guess';
         }
       } else {
         el.betInput.disabled = false;
         document.querySelectorAll('.bet-mod-btn').forEach((b) => (b.disabled = false));
         el.mainActionBtn.disabled = false;
         el.mainActionBtn.className = 'w-full py-3 rounded-md font-bold text-sm transition active:scale-[0.98] shadow bg-betBlue hover:bg-betBlueHover text-white';
-        el.mainActionBtn.textContent = 'Start Free Round';
+        el.mainActionBtn.textContent = 'Start HiLo';
       }
       updateOddsUI();
     }
@@ -1475,7 +1475,7 @@
       state.stats.profitHistory.push(state.stats.profit);
 
       el.cashoutMult.textContent = `${freePlayPoints} correct`;
-      el.cashoutAmount.textContent = 'Free play';
+      el.cashoutAmount.textContent = 'Practice complete';
       el.cashoutOverlay.classList.remove('hidden');
       sfx.cashout();
 
@@ -1524,7 +1524,7 @@
         showToast('Finish current round to refill.', 'error');
         return;
       }
-      showToast('HiLo is free play. OWO score is not changed.', 'success');
+      showToast('Round complete. OWO score is unchanged.', 'success');
     }
 
     /* ============================================================

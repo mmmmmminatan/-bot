@@ -1869,6 +1869,7 @@ def login():
         return "Discordログインの環境変数が未設定です。RenderのEnvironmentを確認してください。", 503
     state = secrets.token_urlsafe(32)
     session["oauth_state"] = state
+    session["welcome_bonus_campaign"] = request.args.get("campaign") == "welcome2026"
     params = {
         "client_id": DISCORD_CLIENT_ID,
         "redirect_uri": DISCORD_REDIRECT_URI,
@@ -1911,6 +1912,7 @@ def callback():
             f"https://cdn.discordapp.com/avatars/{user_id}/{user['avatar']}.png?size=128"
             if user.get("avatar") else None
         )
+        welcome_campaign = bool(session.get("welcome_bonus_campaign"))
         session.clear()
         session.permanent = True
         session["user"] = {
@@ -1919,8 +1921,9 @@ def callback():
             "display_name": user.get("global_name") or user.get("username", "Discord User"),
             "avatar": avatar,
         }
-        # Grant the one-time welcome score only to accounts with no existing Web OWO wallet.
-        with connect() as bonus_conn:
+        # Grant the one-time welcome score only after login started from the welcome campaign page.
+        if welcome_campaign:
+            with connect() as bonus_conn:
             with bonus_conn.cursor() as bonus_cur:
                 bonus_cur.execute("""
                     CREATE TABLE IF NOT EXISTS web_welcome_bonus (
@@ -3380,24 +3383,25 @@ def api_wallet_wagering():
                     )
                 """)
                 cursor.execute("""
+                    SELECT amount, granted_at
+                    FROM web_welcome_bonus WHERE user_id=%s
+                """, (user_id,))
+                bonus = cursor.fetchone()
+                if not bonus:
+                    return jsonify({"ok": True, "bonus_granted": False})
+                cursor.execute("""
                     SELECT COALESCE(SUM(bet), 0)
                     FROM web_game_activity
                     WHERE user_id=%s AND currency='OWO'
                 """, (user_id,))
                 row = cursor.fetchone()
                 total_bet = int(row[0] or 0) if row else 0
-                cursor.execute("""
-                    SELECT amount, granted_at
-                    FROM web_welcome_bonus WHERE user_id=%s
-                """, (user_id,))
-                bonus = cursor.fetchone()
         remaining = max(0, required - total_bet)
         return jsonify({
             "ok": True, "currency": "OWO",
             "required_bet": required, "total_bet": total_bet,
             "remaining_bet": remaining, "eligible": remaining == 0,
-            "welcome_bonus": int(bonus[0]) if bonus else 0,
-            "bonus_granted": bool(bonus),
+            "welcome_bonus": int(bonus[0]), "bonus_granted": True,
         })
     except Exception:
         app.logger.exception("Could not load wallet wagering progress")

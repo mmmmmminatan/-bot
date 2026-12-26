@@ -1335,7 +1335,7 @@ nav>
         steps: pendingSteps,
         pocket: pendingSteps.reduce((sum, step) => sum + step, 0)
       });
-      pendingBall.speed = 10.0; // keep the preview moving while the server reserves the bet
+      pendingBall.speed = 4.3; // keep the preview moving while the server reserves the bet
       pendingBall.pending = true;
 
       playRequestPending = true;
@@ -1379,7 +1379,7 @@ nav>
         pendingBall.toX = layout.centerX + (pendingBall.path[0] === 0 ? -0.5 : 0.5) * layout.spacingX;
         pendingBall.toY = layout.startY;
         pendingBall.arcHeight = layout.spacingY * 0.42;
-        pendingBall.speed = 4.3;
+        pendingBall.speed = 10.0;
         balance = Number(result.balance);
         updateBalanceUI();
         // Refresh from the authoritative ledger so concurrent responses cannot

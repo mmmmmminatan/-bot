@@ -328,6 +328,104 @@
       min-width: 0 !important;
       box-sizing: border-box !important;
     }
+
+    /* Landscape only: preserve the existing HiLo components and styling;
+       place controls in the left column and the card/game board on the right. */
+    @media (orientation: landscape) and (min-width: 700px) and (max-height: 650px) {
+      html, body {
+        width: 100% !important;
+        height: 100% !important;
+        min-height: 0 !important;
+        overflow: hidden !important;
+      }
+      body.page-highlow,
+      body.page-highlow.mbot-desktop-has-header {
+        display: block !important;
+        width: 100% !important;
+        height: 100dvh !important;
+        min-height: 0 !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        overflow: hidden !important;
+      }
+      body.page-highlow > div.w-full {
+        display: block !important;
+        width: 100% !important;
+        max-width: none !important;
+        height: 100dvh !important;
+        min-height: 0 !important;
+        margin: 0 !important;
+        border: 0 !important;
+        border-radius: 0 !important;
+      }
+      body.page-highlow > div.w-full > main {
+        display: grid !important;
+        grid-template-columns: minmax(245px, 36%) minmax(0, 64%) !important;
+        grid-template-rows: auto auto minmax(0, 1fr) auto !important;
+        grid-template-areas:
+          "balance history"
+          "preview game"
+          "stats game"
+          "betting game"
+          "footer game" !important;
+        align-items: stretch !important;
+        gap: 8px !important;
+        width: 100% !important;
+        height: 100% !important;
+        min-height: 0 !important;
+        padding: 8px !important;
+        overflow: hidden !important;
+      }
+      body.page-highlow > div.w-full > main > section:nth-child(1) { grid-area: balance; }
+      body.page-highlow > div.w-full > main > section:nth-child(2) { grid-area: history; min-width: 0; }
+      body.page-highlow > div.w-full > main > section:nth-child(3) {
+        grid-area: game;
+        min-width: 0;
+        min-height: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 10px 14px !important;
+      }
+      body.page-highlow > div.w-full > main > section:nth-child(4) { grid-area: preview; min-width: 0; }
+      body.page-highlow > div.w-full > main > section:nth-child(5) {
+        grid-area: stats;
+        min-width: 0;
+        min-height: 0;
+        overflow: auto;
+      }
+      body.page-highlow > div.w-full > main > section:nth-child(6) {
+        grid-area: betting;
+        min-width: 0;
+        align-self: start;
+      }
+      body.page-highlow > div.w-full > main > footer { grid-area: footer; min-width: 0; }
+      /* Move the existing Higher / Equal / Lower buttons to the left of the
+         existing card without changing their colors, typography, or shape. */
+      body.page-highlow > div.w-full > main > section:nth-child(3) > div {
+        width: 100%;
+        max-width: 760px;
+        flex-direction: row-reverse !important;
+        align-items: center !important;
+        justify-content: space-between !important;
+        gap: clamp(12px, 3vw, 36px) !important;
+      }
+      body.page-highlow > div.w-full > main > section:nth-child(3) > div > div:last-child {
+        flex: 0 1 155px;
+        min-width: 116px;
+        max-width: 155px;
+      }
+      body.page-highlow > div.w-full > main > section:nth-child(3) > div > div:nth-child(2) {
+        flex: 0 0 auto;
+      }
+      body.page-highlow > div.w-full > main > section:nth-child(3) > div > div:first-child {
+        flex: 0 0 24px;
+      }
+      body.page-highlow > div.w-full > main > section:nth-child(5) #statsBody {
+        max-height: 22vh;
+        overflow: auto;
+      }
+    }
   </style>
 </head>
 <body class="page-highlow min-h-screen flex justify-center items-start sm:py-4">

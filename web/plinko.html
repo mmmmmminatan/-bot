@@ -956,12 +956,30 @@ nav>
           rightsAtRow.push(rights);
         }
         const leftEdge = layout.centerX - (ball.rows * layout.spacingX) / 2;
-        ball.motionPlan = rightsAtRow.map((count, row) => ({
-          x: leftEdge + count * layout.spacingX,
-          y: layout.startY + (row + 1) * layout.spacingY
-        }));
+        const centerPocket = ball.rows / 2;
+        const edgeDistance = Math.abs(Number(ball.bucketIndex) - centerPocket) / Math.max(1, centerPocket);
+        // Ordinary multipliers keep the full peg-by-peg route. Extreme edge
+        // multipliers may use longer airborne arcs, skipping visual peg rows
+        // just like the reference: 125x/1000x need not hit every single peg.
+        const skipStride = edgeDistance >= 0.92 ? 3 : edgeDistance >= 0.68 ? 2 : 1;
+        const lastNormalRow = Math.min(ball.rows - 1, Math.max(3, Math.floor(ball.rows * 0.38)));
+        ball.motionPlan = [];
+        for (let row = 0; row < ball.rows; row++) {
+          if (row > lastNormalRow && skipStride > 1 && (row - lastNormalRow) % skipStride !== 0 && row !== ball.rows - 1) continue;
+          ball.motionPlan.push({
+            x: leftEdge + rightsAtRow[row] * layout.spacingX,
+            y: layout.startY + (row + 1) * layout.spacingY,
+            row,
+            isPocket: false
+          });
+        }
         const finalX = leftEdge + Number(ball.bucketIndex) * layout.spacingX;
-        ball.motionPlan.push({ x: finalX, y: layout.bucketY - layout.spacingY * 0.18 });
+        ball.motionPlan.push({
+          x: finalX,
+          y: layout.bucketY - layout.spacingY * 0.18,
+          row: ball.rows,
+          isPocket: true
+        });
         ball.motionIndex = 0;
         ball.bouncePhase = 0;
       }
@@ -986,7 +1004,7 @@ nav>
         const dx = target.x - ball.x;
         const dy = target.y - ball.y;
         const distance = Math.hypot(dx, dy);
-        const style = getBounceStyle(ball, Math.min(ball.motionIndex, ball.rows - 1));
+        const style = getBounceStyle(ball, Math.min(target.row, ball.rows - 1));
 
         // A damped physical steering force guides the ball through the
         // server-selected gap. It accelerates and decelerates naturally.
@@ -1002,14 +1020,14 @@ nav>
 
         // Add one visible rebound arc per peg interval. This changes velocity
         // only; position remains continuous from the previous frame.
-        if (ball.motionIndex >= ball.rows && distance < layout.spacingY * 0.22) {
+        if (target.isPocket && distance < layout.spacingY * 0.22) {
           ball.finished = true;
           onBallLanded(ball);
           break;
         }
 
-        if (distance < layout.spacingY * 0.23 && ball.motionIndex < ball.rows) {
-          const pegRow = ball.motionIndex;
+        if (!target.isPocket && distance < layout.spacingY * 0.23) {
+          const pegRow = target.row;
           const routeBit = Number(ball.path[pegRow] || 0);
           const direction = routeBit === 0 ? -1 : 1;
           const arc = style.arc * layout.spacingX * 1.7;

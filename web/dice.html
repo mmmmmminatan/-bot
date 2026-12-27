@@ -668,11 +668,13 @@
       }
 
       function computeWinChance(target, isRollOver) {
-        return isRollOver ? (100 - target) : target;
+        // Server rolls 0.00–99.99 and OVER wins only when roll > target.
+        // Therefore the exact count is 9999 - target_hundredths.
+        return isRollOver ? (99.99 - target) : target;
       }
 
       function computeMultiplier(winChance) {
-        const safeChance = clamp(winChance, 2, 98);
+        const safeChance = clamp(winChance, 1.99, 98);
         return Number((RTP_PERCENT / safeChance).toFixed(4));
       }
 

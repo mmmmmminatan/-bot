@@ -906,7 +906,7 @@ nav>
         bucketIndex: rights,
         currentRow: 0,
         progress: 0, // 0..1 within current segment
-        speed: 4.3,  // rows per second
+        speed: 2.4,  // rows per second; slower fall prevents apparent teleporting on mobile
         fromX: startX,
         fromY: layout.startY - layout.spacingY * 0.75,
         toX: layout.centerX + (path[0] === 0 ? -0.5 : 0.5) * layout.spacingX,

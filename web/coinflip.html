@@ -222,14 +222,7 @@
       <div class="flex items-center gap-1.5">
         <div class="flex items-center bg-[#0f212e] rounded-full pl-2.5 pr-1 py-1 border border-[#2f4553]">
           <svg class="w-5 h-3.5 mr-1.5 shrink-0" viewBox="0 0 36 22" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="OWO通貨"><rect width="36" height="22" rx="3.5" fill="#70cde8"/><rect x="13" width="9" height="22" fill="#9eb0b8"/><text x="6.5" y="11" fill="#2d677a" font-size="7.5" font-weight="800" font-family="Inter,sans-serif" text-anchor="middle" dominant-baseline="central" transform="rotate(-90 6.5 11)">OWO</text></svg>
-          <span id="balanceDisplay" class="font-bold text-sm tabular-nums text-white mr-2">1000.00</span>
-          <button
-            id="resetBalanceBtn"
-            title="残高を1000.00にリセット"
-            class="bg-[#1475e1] hover:bg-[#1a83f8] active:scale-95 transition text-white text-[11px] font-bold px-2.5 py-1 rounded-full"
-          >
-            リセット
-          </button>
+          <span id="balanceDisplay" class="font-bold text-sm tabular-nums text-white mr-2">---</span><span class="bg-[#1475e1] text-white text-[11px] font-bold px-2.5 py-1 rounded-full">OWO</span>
         </div>
 
         <button
@@ -601,7 +594,7 @@
      */
     const MAX_HISTORY = 15;
     const state = {
-      balance: 1000.00,
+      balance: 0,
       betAmount: 10.00,
       activeRound: false, // ベットしてプレイ中か
       isFlipping: false,  // アニメーション中か
@@ -885,100 +878,118 @@
       winModal.classList.remove('hidden');
     }
 
-    /**
-     * ラウンド開始（ベット）
-     */
-    function startBet() {
+    let csrfToken = "";
+
+    async function coinflipRequest(path, body = null) {
+      const response = await fetch(path, {
+        method: body ? "POST" : "GET",
+        credentials: "same-origin",
+        cache: "no-store",
+        headers: body ? {"Content-Type": "application/json", "X-CSRF-Token": csrfToken} : {},
+        body: body ? JSON.stringify(body) : undefined
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || data.ok === false) throw new Error(data.message || data.error || "Coin Flipの通信に失敗しました。");
+      return data;
+    }
+
+    async function startBet() {
       hideWinModal();
-      const val = parseFloat(betInput.value);
-      if (isNaN(val) || val <= 0) {
-        showToast('有効なベット額を入力してください');
+      const val = Number(betInput.value);
+      if (!Number.isSafeInteger(val) || val < 1) {
+        showToast("BETは1以上の整数で入力してください。");
         return;
       }
       if (val > state.balance) {
-        showToast('残高が不足しています');
+        showToast("OWOスコアが不足しています。");
         return;
       }
       Sound.click();
-      state.betAmount = Math.round(val * 100) / 100;
-      state.balance = Math.round((state.balance - state.betAmount) * 100) / 100;
-      state.activeRound = true;
-      state.streak = 0;
-      state.history = [];
-      renderHistory(false);
-      liveStats.wagered = Math.round((liveStats.wagered + state.betAmount) * 100) / 100;
-      updateLiveStatsUI();
+      mainActionBtn.disabled = true;
+      mainBtnSpinner.classList.remove("hidden");
+      try {
+        const data = await coinflipRequest("/api/coinflip/start", {bet: val});
+        state.balance = Number(data.balance);
+        state.betAmount = Number(data.bet);
+        state.activeRound = true;
+        state.streak = 0;
+        state.history = [];
+        renderHistory(false);
+        liveStats.wagered = Math.round(liveStats.wagered + state.betAmount);
+        updateLiveStatsUI();
+      } catch (error) {
+        showToast(error.message);
+      }
       updateUI();
     }
 
-    /**
-     * キャッシュアウト
-     */
-    function cashout() {
+    async function cashout() {
       if (!state.activeRound || state.streak <= 0 || state.isFlipping) return;
-      const mult = getMultiplier(state.streak);
-      const payout = Math.round(state.betAmount * mult * 100) / 100;
-      const netProfit = Math.round((payout - state.betAmount) * 100) / 100;
-      state.balance = Math.round((state.balance + payout) * 100) / 100;
-      state.activeRound = false;
-      state.streak = 0;
-      recordRoundResult(netProfit);
-      Sound.cashout();
-      showWinModal(mult, payout);
+      mainActionBtn.disabled = true;
+      mainBtnSpinner.classList.remove("hidden");
+      try {
+        const data = await coinflipRequest("/api/coinflip/cashout", {});
+        state.balance = Number(data.balance);
+        state.activeRound = false;
+        recordRoundResult(Number(data.net));
+        Sound.cashout();
+        showWinModal(Number(data.multiplier), Number(data.payout));
+      } catch (error) {
+        showToast(error.message);
+      }
       updateUI();
     }
 
-    /**
-     * コインフリップ実行
-     * @param {'heads'|'tails'} choice プレイヤーの選択
-     */
-    function flipCoin(choice) {
+    async function flipCoin(choice) {
       if (!state.activeRound || state.isFlipping) return;
       hideWinModal();
       state.isFlipping = true;
       updateUI();
       Sound.flipStart();
 
-      // 結果抽選（50/50）
-      const result = Math.random() < 0.5 ? 'heads' : 'tails';
+      let resultData;
+      try {
+        resultData = await coinflipRequest("/api/coinflip/action", {choice});
+      } catch (error) {
+        state.isFlipping = false;
+        updateUI();
+        showToast(error.message);
+        return;
+      }
 
-      // 現在の角度から数回転させて目標の面（heads: 0deg mod 360, tails: 180deg mod 360）に停止させる
-      const extraSpins = 4 * 360; // 4回転
-      const targetMod = result === 'heads' ? 0 : 180;
+      const result = resultData.outcome;
+      const extraSpins = 4 * 360;
+      const targetMod = result === "heads" ? 0 : 180;
       const currentMod = ((state.currentDeg % 360) + 360) % 360;
       let delta = targetMod - currentMod;
       if (delta <= 0) delta += 360;
       const nextDeg = state.currentDeg + extraSpins + delta;
-
-      const duration = 900; // ms
+      const duration = 900;
       coinEl.style.transition = `transform ${duration}ms cubic-bezier(0.22, 0.9, 0.3, 1)`;
       coinEl.style.transform = `rotateY(${nextDeg}deg)`;
       state.currentDeg = nextDeg;
 
       setTimeout(() => {
-        // 履歴の先頭に追加
         state.history.unshift(result);
         if (state.history.length > MAX_HISTORY) state.history.pop();
         renderHistory(true);
-
-        const isWin = choice === result;
-        coinEl.classList.remove('glow-win', 'glow-lose');
-        void coinEl.offsetWidth; // glowアニメーション再トリガー用
-
+        const isWin = !!resultData.won;
+        coinEl.classList.remove("glow-win", "glow-lose");
+        void coinEl.offsetWidth;
         if (isWin) {
-          state.streak += 1;
-          coinEl.classList.add('glow-win');
+          state.streak = Number(resultData.streak);
+          coinEl.classList.add("glow-win");
           Sound.win(state.streak);
         } else {
           state.activeRound = false;
           state.streak = 0;
           recordRoundResult(-state.betAmount);
-          coinEl.classList.add('glow-lose');
+          coinEl.classList.add("glow-lose");
           Sound.lose();
         }
-
         state.isFlipping = false;
         updateUI();
+        if (!isWin) showToast("残念！今回は負けです。");
       }, duration + 40);
     }
 
@@ -1015,17 +1026,6 @@
 
     betInput.addEventListener('input', updateUI);
 
-    resetBalanceBtn.addEventListener('click', () => {
-      if (state.isFlipping) return;
-      Sound.click();
-      state.balance = 1000.00;
-      state.activeRound = false;
-      state.streak = 0;
-      hideWinModal();
-      showToast('残高を 1000.00 にリセットしました');
-      updateUI();
-    });
-
     muteBtn.addEventListener('click', () => {
       const m = Sound.toggleMute();
       soundOnIcon.classList.toggle('hidden', m);
@@ -1054,11 +1054,37 @@
       showToast('ライブ統計をリセットしました');
     });
 
-    // 初期化
-    buildCoinThickness();
-    renderHistory(false);
-    updateLiveStatsUI();
-    updateUI();
+    async function initCoinFlip() {
+      buildCoinThickness();
+      renderHistory(false);
+      updateLiveStatsUI();
+      updateUI();
+      try {
+        const meResponse = await fetch("/api/me", {credentials: "same-origin", cache: "no-store"});
+        const me = await meResponse.json().catch(() => ({}));
+        if (!meResponse.ok || !me.authenticated) throw new Error("Discordログインが必要です。");
+        csrfToken = me.csrf_token || "";
+        if (!csrfToken) throw new Error("認証情報を取得できません。ページを再読み込みしてください。");
+        const data = await coinflipRequest("/api/coinflip/state");
+        state.balance = Number(data.balance || 0);
+        if (data.active_round) {
+          state.activeRound = true;
+          state.betAmount = Number(data.active_round.bet);
+          state.streak = Number(data.active_round.streak);
+          showToast("進行中のラウンドを復元しました。");
+        }
+        betInput.min = "1";
+        betInput.step = "1";
+        betInput.value = String(Math.max(1, Math.floor(Number(betInput.value) || 10)));
+        updateUI();
+      } catch (error) {
+        balanceDisplay.textContent = "ログイン必要";
+        showToast(error.message);
+        mainActionBtn.disabled = true;
+        mainBtnText.textContent = "Discordでログイン";
+      }
+    }
+    initCoinFlip();
   </script>
 </body>
 </html>

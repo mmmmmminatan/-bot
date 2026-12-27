@@ -793,3 +793,34 @@ body::before{
     height:calc(100dvh - var(--mbot-header-height))!important;
   }
 }
+
+
+/* Responsive balance: always show the complete OWO score, even on narrow phones. */
+#mbot-global-header .mbot-balance-pill{
+  width:auto!important;min-width:0!important;max-width:none!important;flex:0 1 auto!important;
+  overflow:visible!important;gap:5px!important;padding:4px 7px!important;
+}
+#mbot-global-header .mbot-balance-pill strong{
+  display:block;flex:0 1 auto!important;min-width:0;max-width:none!important;
+  overflow:visible!important;text-overflow:clip!important;white-space:nowrap!important;
+  font-variant-numeric:tabular-nums;letter-spacing:-.35px;font-size:13px!important;
+}
+@media(max-width:600px){
+  #mbot-global-header{gap:3px!important;padding-left:7px!important;padding-right:7px!important}
+  #mbot-global-header .mbot-brand{flex:0 1 clamp(72px,25vw,105px)!important;width:clamp(72px,25vw,105px)!important}
+  #mbot-global-header .mbot-brand .mbot-brand-logo{height:42px!important}
+  #mbot-global-header .mbot-actions{gap:3px!important}
+  #mbot-global-header .mbot-balance-pill{
+    flex:0 1 auto!important;max-width:none!important;min-width:0!important;
+    height:36px!important;padding:3px 5px!important;gap:4px!important;
+  }
+  #mbot-global-header .mbot-balance-pill strong{
+    font-size:clamp(10px,3.1vw,12px)!important;letter-spacing:-.45px!important;
+  }
+  #mbot-global-header .mbot-currency-mark.is-owo{
+    width:34px!important;min-width:34px!important;max-width:34px!important;
+    height:25px!important;flex:0 0 34px!important;
+  }
+  #mbot-global-header .mbot-wallet-action{width:25px!important;height:25px!important;flex:0 0 25px!important}
+  #mbot-global-header .mbot-header-icon{width:30px!important;min-width:30px!important;padding:5px!important}
+}

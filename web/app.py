@@ -2663,116 +2663,225 @@ def api_coinflip_state():
     user = session.get("user")
     if not user:
         return jsonify({"error": "login_required"}), 401
-    currency = request.args.get("currency", "$")
-    if currency not in ("$", "OWO"):
-        return jsonify({"error": "invalid_currency"}), 400
+    if not DATABASE_URL:
+        return jsonify({"error": "database_unavailable"}), 503
     try:
-        score = read_owo_score(user["id"]) if currency == "OWO" else read_score(user["id"])
+        balance = read_owo_score(user["id"])
         with db_connection(DATABASE_URL, connect_timeout=8) as connection:
             with connection.cursor() as cursor:
                 cursor.execute("""
-                    CREATE TABLE IF NOT EXISTS web_coinflip_stakes (
-                        user_id TEXT NOT NULL, currency TEXT NOT NULL,
-                        fixed_bet BIGINT NOT NULL, locked_until TIMESTAMPTZ NOT NULL,
-                        PRIMARY KEY (user_id, currency))
+                    CREATE TABLE IF NOT EXISTS web_coinflip_active_rounds (
+                        user_id TEXT PRIMARY KEY,
+                        bet BIGINT NOT NULL,
+                        streak INTEGER NOT NULL DEFAULT 0,
+                        status TEXT NOT NULL DEFAULT 'active',
+                        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                    )
                 """)
-                cursor.execute("SELECT fixed_bet, locked_until > NOW() FROM web_coinflip_stakes WHERE user_id=%s AND currency=%s",
-                               (str(user["id"]), currency))
+                cursor.execute(
+                    "SELECT bet, streak, status FROM web_coinflip_active_rounds WHERE user_id=%s",
+                    (str(user["id"]),),
+                )
                 row = cursor.fetchone()
-        return jsonify({"balance": score, "fixed_bet": int(row[0]) if row and row[1] else None,
-                        "locked": bool(row and row[1]), "payout_multiplier": 1.95, "max_bet": 1000000})
+        active = None
+        if row and row[2] == "active":
+            active = {"bet": int(row[0]), "streak": int(row[1])}
+        return jsonify({"ok": True, "currency": "OWO", "balance": balance,
+                        "active_round": active, "max_bet": 1000000})
     except Exception:
         app.logger.exception("Coinflip state failed")
         return jsonify({"error": "database_unavailable"}), 503
 
 
-@app.post("/api/coinflip/play")
-def api_coinflip_play():
+def coinflip_require_csrf():
+    token = session.get("csrf_token")
+    supplied = request.headers.get("X-CSRF-Token", "")
+    return bool(token and supplied and secrets.compare_digest(token, supplied))
+
+
+@app.post("/api/coinflip/start")
+def api_coinflip_start():
     user = session.get("user")
     if not user:
-        return jsonify({"error": "login_required"}), 401
-    data = request.get_json(silent=True) or {}
-    currency, choice = data.get("currency"), data.get("choice")
-    try:
-        bet = int(data.get("bet"))
-    except (TypeError, ValueError):
-        return jsonify({"error": "invalid_bet"}), 400
-    if currency not in ("$", "OWO") or choice not in ("heads", "tails"):
-        return jsonify({"error": "invalid_request"}), 400
-    if bet < 1 or bet > 1000000:
-        return jsonify({"error": "bet_limit", "message": "BETは1〜1,000,000の範囲で指定してね。"}), 400
+        return jsonify({"ok": False, "error": "login_required", "message": "Discordログインが必要です。"}), 401
+    if not coinflip_require_csrf():
+        return jsonify({"ok": False, "error": "csrf_failed", "message": "ページを再読み込みしてください。"}), 403
     if not DATABASE_URL:
-        return jsonify({"error": "database_unavailable"}), 503
+        return jsonify({"ok": False, "error": "database_unavailable"}), 503
+    data = request.get_json(silent=True) or {}
+    try:
+        raw_bet = data.get("bet")
+        if isinstance(raw_bet, bool):
+            raise ValueError
+        bet_float = float(raw_bet)
+        if not math.isfinite(bet_float) or not bet_float.is_integer():
+            raise ValueError
+        bet = int(bet_float)
+    except (TypeError, ValueError, OverflowError):
+        return jsonify({"ok": False, "error": "invalid_bet", "message": "BETは整数で入力してください。"}), 400
+    if bet < 1 or bet > 1000000:
+        return jsonify({"ok": False, "error": "bet_limit", "message": "BETは1〜1,000,000 OWOです。"}), 400
 
-    outcome = secrets.choice(("heads", "tails"))
-    won = outcome == choice
-    payout = int(bet * 1.95) if won else 0
     user_id = str(user["id"])
     try:
         with db_connection(DATABASE_URL, connect_timeout=8) as connection:
             with connection.cursor() as cursor:
                 cursor.execute("""
-                    CREATE TABLE IF NOT EXISTS web_coinflip_stakes (
-                        user_id TEXT NOT NULL, currency TEXT NOT NULL,
-                        fixed_bet BIGINT NOT NULL, locked_until TIMESTAMPTZ NOT NULL,
-                        PRIMARY KEY (user_id, currency))
+                    CREATE TABLE IF NOT EXISTS web_coinflip_active_rounds (
+                        user_id TEXT PRIMARY KEY, bet BIGINT NOT NULL,
+                        streak INTEGER NOT NULL DEFAULT 0,
+                        status TEXT NOT NULL DEFAULT 'active',
+                        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                    )
                 """)
-                cursor.execute("""
-                    CREATE TABLE IF NOT EXISTS web_coinflip_rounds (
-                        round_id BIGSERIAL PRIMARY KEY, user_id TEXT NOT NULL,
-                        currency TEXT NOT NULL, bet BIGINT NOT NULL,
-                        choice TEXT NOT NULL, outcome TEXT NOT NULL,
-                        payout BIGINT NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())
-                """)
-                cursor.execute("SELECT fixed_bet, locked_until > NOW() FROM web_coinflip_stakes WHERE user_id=%s AND currency=%s FOR UPDATE",
-                               (user_id, currency))
-                lock_row = cursor.fetchone()
-                if lock_row and lock_row[1] and int(lock_row[0]) != bet:
+                cursor.execute(
+                    "INSERT INTO web_owo_balances (user_id,balance) VALUES (%s,0) ON CONFLICT (user_id) DO NOTHING",
+                    (user_id,),
+                )
+                cursor.execute("SELECT balance FROM web_owo_balances WHERE user_id=%s FOR UPDATE", (user_id,))
+                balance = int(cursor.fetchone()[0] or 0)
+                cursor.execute(
+                    "SELECT bet, streak, status FROM web_coinflip_active_rounds WHERE user_id=%s FOR UPDATE",
+                    (user_id,),
+                )
+                active = cursor.fetchone()
+                if active and active[2] == "active":
                     connection.rollback()
-                    return jsonify({"error": "stake_locked", "message": f"マーチンゲール対策でBETは24時間固定中。固定BET: {int(lock_row[0]):,}"}), 409
-
-                if currency == "$":
-                    cursor.execute("INSERT INTO bot_json_data (data_key,payload) VALUES (%s,'{}'::jsonb) ON CONFLICT (data_key) DO NOTHING",
-                                   (SCORE_DATA_KEY,))
-                    cursor.execute("SELECT COALESCE((payload ->> %s)::bigint,0) FROM bot_json_data WHERE data_key=%s FOR UPDATE",
-                                   (user_id, SCORE_DATA_KEY))
-                    current = int(cursor.fetchone()[0] or 0)
-                else:
-                    cursor.execute("INSERT INTO web_owo_balances (user_id,balance) VALUES (%s,0) ON CONFLICT (user_id) DO NOTHING",
-                                   (user_id,))
-                    cursor.execute("SELECT balance FROM web_owo_balances WHERE user_id=%s FOR UPDATE", (user_id,))
-                    current = int(cursor.fetchone()[0])
-
-                if current < bet:
+                    return jsonify({"ok": False, "error": "round_active",
+                                    "message": "進行中のラウンドがあります。続きからプレイしてください。",
+                                    "balance": balance, "bet": int(active[0]), "streak": int(active[1])}), 409
+                if balance < bet:
                     connection.rollback()
-                    return jsonify({"error": "insufficient_balance", "message": "残高が足りないよ。"}), 400
-                if not lock_row or not lock_row[1]:
-                    cursor.execute("""
-                        INSERT INTO web_coinflip_stakes (user_id,currency,fixed_bet,locked_until)
-                        VALUES (%s,%s,%s,NOW()+INTERVAL '24 hours')
-                        ON CONFLICT (user_id,currency) DO UPDATE
-                        SET fixed_bet=EXCLUDED.fixed_bet, locked_until=EXCLUDED.locked_until
-                    """, (user_id, currency, bet))
-                new_score = current - bet + payout
-                if currency == "$":
-                    cursor.execute("""
-                        UPDATE bot_json_data SET payload=jsonb_set(COALESCE(payload,'{}'::jsonb),
-                            ARRAY[%s],to_jsonb(%s::bigint),TRUE) WHERE data_key=%s
-                    """, (user_id, new_score, SCORE_DATA_KEY))
-                else:
-                    cursor.execute("UPDATE web_owo_balances SET balance=%s WHERE user_id=%s", (new_score, user_id))
+                    return jsonify({"ok": False, "error": "insufficient_balance",
+                                    "message": "OWOスコアが足りません。", "balance": balance}), 400
+                balance -= bet
+                cursor.execute("UPDATE web_owo_balances SET balance=%s WHERE user_id=%s", (balance, user_id))
                 cursor.execute("""
-                    INSERT INTO web_coinflip_rounds (user_id,currency,bet,choice,outcome,payout)
-                    VALUES (%s,%s,%s,%s,%s,%s)
-                """, (user_id, currency, bet, choice, outcome, payout))
-                record_web_game_activity(cursor, user, 'COIN FLIP', currency, bet, payout, payout-bet)
+                    INSERT INTO web_coinflip_active_rounds(user_id,bet,streak,status,created_at,updated_at)
+                    VALUES(%s,%s,0,'active',NOW(),NOW())
+                    ON CONFLICT(user_id) DO UPDATE SET bet=EXCLUDED.bet,streak=0,status='active',
+                    created_at=NOW(),updated_at=NOW()
+                """, (user_id, bet))
             connection.commit()
-        return jsonify({"ok": True, "outcome": outcome, "won": won, "bet": bet,
-                        "payout": payout, "net": payout-bet, "balance": new_score, "multiplier": 1.95})
+        invalidate_owo_balance_cache()
+        return jsonify({"ok": True, "balance": balance, "bet": bet, "streak": 0, "currency": "OWO"})
     except Exception:
-        app.logger.exception("Coinflip play failed")
-        return jsonify({"error": "play_failed", "message": "プレイ処理に失敗したよ。残高を確認してね。"}), 503
+        app.logger.exception("Coinflip start failed")
+        return jsonify({"ok": False, "error": "start_failed", "message": "ベットを開始できませんでした。"}), 503
 
+
+@app.post("/api/coinflip/action")
+def api_coinflip_action():
+    user = session.get("user")
+    if not user:
+        return jsonify({"ok": False, "error": "login_required", "message": "Discordログインが必要です。"}), 401
+    if not coinflip_require_csrf():
+        return jsonify({"ok": False, "error": "csrf_failed", "message": "ページを再読み込みしてください。"}), 403
+    if not DATABASE_URL:
+        return jsonify({"ok": False, "error": "database_unavailable"}), 503
+    data = request.get_json(silent=True) or {}
+    choice = data.get("choice")
+    if choice not in ("heads", "tails"):
+        return jsonify({"ok": False, "error": "invalid_choice"}), 400
+    user_id = str(user["id"])
+    outcome = secrets.choice(("heads", "tails"))
+    won = outcome == choice
+    try:
+        with db_connection(DATABASE_URL, connect_timeout=8) as connection:
+            with connection.cursor() as cursor:
+                cursor.execute("""
+                    CREATE TABLE IF NOT EXISTS web_coinflip_active_rounds (
+                        user_id TEXT PRIMARY KEY, bet BIGINT NOT NULL,
+                        streak INTEGER NOT NULL DEFAULT 0,
+                        status TEXT NOT NULL DEFAULT 'active',
+                        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                    )
+                """)
+                cursor.execute(
+                    "SELECT bet,streak,status FROM web_coinflip_active_rounds WHERE user_id=%s FOR UPDATE",
+                    (user_id,),
+                )
+                row = cursor.fetchone()
+                if not row or row[2] != "active":
+                    connection.rollback()
+                    return jsonify({"ok": False, "error": "no_active_round",
+                                    "message": "進行中のラウンドがありません。"}), 409
+                bet, streak = int(row[0]), int(row[1])
+                if won:
+                    streak += 1
+                    cursor.execute(
+                        "UPDATE web_coinflip_active_rounds SET streak=%s,updated_at=NOW() WHERE user_id=%s",
+                        (streak, user_id),
+                    )
+                else:
+                    cursor.execute(
+                        "UPDATE web_coinflip_active_rounds SET status='lost',updated_at=NOW() WHERE user_id=%s",
+                        (user_id,),
+                    )
+                    record_web_game_activity(cursor, user, "COIN FLIP", "OWO", bet, 0, -bet)
+                cursor.execute("SELECT balance FROM web_owo_balances WHERE user_id=%s", (user_id,))
+                balance_row = cursor.fetchone()
+                balance = int(balance_row[0] or 0) if balance_row else 0
+            connection.commit()
+        multiplier = (0.98 * (2 ** streak)) if streak else 0.0
+        return jsonify({"ok": True, "outcome": outcome, "won": won, "streak": streak,
+                        "bet": bet, "multiplier": multiplier,
+                        "payout_preview": int(bet * multiplier) if won else 0,
+                        "balance": balance, "finished": not won})
+    except Exception:
+        app.logger.exception("Coinflip action failed")
+        return jsonify({"ok": False, "error": "action_failed", "message": "フリップに失敗しました。"}), 503
+
+
+@app.post("/api/coinflip/cashout")
+def api_coinflip_cashout():
+    user = session.get("user")
+    if not user:
+        return jsonify({"ok": False, "error": "login_required", "message": "Discordログインが必要です。"}), 401
+    if not coinflip_require_csrf():
+        return jsonify({"ok": False, "error": "csrf_failed", "message": "ページを再読み込みしてください。"}), 403
+    if not DATABASE_URL:
+        return jsonify({"ok": False, "error": "database_unavailable"}), 503
+    user_id = str(user["id"])
+    try:
+        with db_connection(DATABASE_URL, connect_timeout=8) as connection:
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    "SELECT bet,streak,status FROM web_coinflip_active_rounds WHERE user_id=%s FOR UPDATE",
+                    (user_id,),
+                )
+                row = cursor.fetchone()
+                if not row or row[2] != "active" or int(row[1]) < 1:
+                    connection.rollback()
+                    return jsonify({"ok": False, "error": "cashout_unavailable",
+                                    "message": "キャッシュアウトできるラウンドがありません。"}), 409
+                bet, streak = int(row[0]), int(row[1])
+                multiplier = 0.98 * (2 ** streak)
+                payout = int(bet * multiplier)
+                cursor.execute(
+                    "INSERT INTO web_owo_balances(user_id,balance) VALUES(%s,0) ON CONFLICT(user_id) DO NOTHING",
+                    (user_id,),
+                )
+                cursor.execute("SELECT balance FROM web_owo_balances WHERE user_id=%s FOR UPDATE", (user_id,))
+                balance = int(cursor.fetchone()[0] or 0) + payout
+                cursor.execute("UPDATE web_owo_balances SET balance=%s WHERE user_id=%s", (balance, user_id))
+                cursor.execute(
+                    "UPDATE web_coinflip_active_rounds SET status='cashed_out',updated_at=NOW() WHERE user_id=%s",
+                    (user_id,),
+                )
+                record_web_game_activity(cursor, user, "COIN FLIP", "OWO", bet, payout, payout - bet)
+            connection.commit()
+        invalidate_owo_balance_cache()
+        if payout > bet:
+            queue_web_win_log(user, "COIN FLIP", bet, payout, "OWO")
+        return jsonify({"ok": True, "balance": balance, "bet": bet, "payout": payout,
+                        "net": payout - bet, "multiplier": multiplier, "currency": "OWO"})
+    except Exception:
+        app.logger.exception("Coinflip cashout failed")
+        return jsonify({"ok": False, "error": "cashout_failed", "message": "精算に失敗しました。"}), 503
 
 
 

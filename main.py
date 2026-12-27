@@ -10864,8 +10864,18 @@ def record_web_game_activity(cursor, user, game, currency, bet, win_amount, net_
 # ==================================================
 # CRASH GAME — routes registered on Railway's live Flask app (main.py)
 # ==================================================
+# Avoid repeated D1 HTTP schema round trips on every game action.
+_CRASH_SCHEMA_READY = False
+_CRASH_SCHEMA_LOCK = RLock()
+
 def crash_ensure_table(cursor):
-    cursor.execute("""
+    global _CRASH_SCHEMA_READY
+    if _CRASH_SCHEMA_READY:
+        return
+    with _CRASH_SCHEMA_LOCK:
+        if _CRASH_SCHEMA_READY:
+            return
+        cursor.execute("""
         CREATE TABLE IF NOT EXISTS web_crash_rounds (
             round_id BIGSERIAL PRIMARY KEY,
             user_id TEXT NOT NULL,
@@ -10917,6 +10927,7 @@ def crash_ensure_table(cursor):
             WHERE round_id=NEW.round_id AND finished=FALSE;
         END
     """)
+        _CRASH_SCHEMA_READY = True
 
 
 def crash_currency(data):
@@ -11095,7 +11106,9 @@ def api_crash_cashout():
                 """, (user_id, currency))
                 row = cursor.fetchone()
                 if not row:
-                    score = excavation_read_score(cursor, user_id, "OWO")
+                    cursor.execute("SELECT balance FROM web_owo_balances WHERE user_id=%s", (user_id,))
+                    balance_row = cursor.fetchone()
+                    score = int(balance_row[0] or 0) if balance_row else 0
                     return jsonify({"error": "no_round", "balance": score,
                                     "message": "利確できるラウンドがありません。"}), 409
                 rid, bet, currency, crash_after, elapsed = row
@@ -11108,7 +11121,9 @@ def api_crash_cashout():
                     """, (rid,))
                     if cursor.rowcount == 1:
                         record_web_game_activity(cursor, user, "CRASH", currency, bet, 0, -bet)
-                    score = excavation_read_score(cursor, user_id, currency)
+                    cursor.execute("SELECT balance FROM web_owo_balances WHERE user_id=%s", (user_id,))
+                    balance_row = cursor.fetchone()
+                    score = int(balance_row[0] or 0) if balance_row else 0
                     connection.commit()
                     return jsonify({"error": "crashed", "balance": score}), 409
 
@@ -11148,7 +11163,9 @@ def api_crash_cashout():
                         record_web_game_activity(cursor, user, "CRASH", currency, bet, 0, -bet)
                     score = excavation_read_score(cursor, user_id, currency)
                     return jsonify({"error": "crashed", "balance": score}), 409
-                score_after = excavation_read_score(cursor, user_id, currency)
+                cursor.execute("SELECT balance FROM web_owo_balances WHERE user_id=%s", (user_id,))
+                balance_row = cursor.fetchone()
+                score_after = int(balance_row[0] or 0) if balance_row else 0
                 record_web_game_activity(cursor, user, "CRASH", currency, bet, payout, payout - int(bet))
             connection.commit()
         invalidate_owo_balance_cache()

@@ -1782,6 +1782,16 @@ async def send_coin_log(guild, embed):
 WIN_LOG_SETTING_KEY = "casino_win_log_channel_id"
 BIG_WIN_LOG_CHANNEL_ID = 1579623047365791804
 BIG_WIN_PAYOUT_THRESHOLD = 1000000
+WIN_LOG_EMOJIS = [
+    "<:emoji_9:1586732844716138498>",
+    "<:emoji_8:1586732818308923422>",
+    "<:emoji_7:1586732772712648755>",
+    "<:emoji_14:1586733165450363071>",
+    "<:emoji_13:1586733053118513262>",
+    "<:emoji_12:1586732986852974665>",
+    "<:emoji_11:1586732941705347172>",
+    "<:emoji_10:1586732884797161704>",
+]
 
 def get_win_log_channel_id():
     """Discord版とWeb版で共有する勝利ログ送信先をNeonから取得する。"""
@@ -1866,7 +1876,7 @@ async def send_win_log(guild, user, game, profit, payout, bet=None, details=""):
         print("[WIN LOG ERROR] WIN_LOG_CHANNEL_ID is not configured.")
         return
 
-    win_emoji = "<:emoji_39:1579939165854896288>"
+    win_emoji = random.choice(WIN_LOG_EMOJIS)
     embed = discord.Embed(
         description=f"**{str(game).upper()}**\\nユーザー：{getattr(user, 'mention', str(user))}\\n{win_emoji} +{profit:,} OWO",
         color=discord.Color.gold() if profit >= BIG_WIN_PAYOUT_THRESHOLD else discord.Color.green(),
@@ -1969,7 +1979,7 @@ def send_web_coin_log_sync(user, game, event, change, before, after, details="",
                 continue
 
         if is_win:
-            win_emoji = "<:emoji_39:1579939165854896288>" if currency == "OWO" else "<:emoji_38:1579605247867752558>"
+            win_emoji = random.choice(WIN_LOG_EMOJIS)
             currency_suffix = "owo" if currency == "OWO" else "MTC"
             # 勝利ログにもDiscordユーザー名（メンション）を表示する。
             win_description = (

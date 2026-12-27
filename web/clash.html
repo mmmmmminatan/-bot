@@ -655,7 +655,7 @@
   const manualModeBtn=$("manualModeBtn"), autoModeBtn=$("autoModeBtn");
   const state={phase:"countdown",balance:0,sessionProfit:0,totalWagered:0,wins:0,losses:0,mode:"manual",
     activeBet:0,cashedOutAt:null,multiplier:1,roundStart:0,elapsed:0,points:[],history:[],burstAlpha:0,burstPos:null,ready:false,busy:false,lastBalance:0};
-  let csrfToken="", pollTimer=null, crashShown=false, pnlHistory=[0], statePollBusy=false;
+  let csrfToken="", pollTimer=null, crashShown=false, pnlHistory=[0], statePollBusy=false, autoNextTimer=null;
 
   function updateUI(){
     balanceText.textContent=state.ready?Math.floor(state.balance).toLocaleString("en-US"):"---";
@@ -766,6 +766,13 @@
   async function startAutoCashout(){
     autoCashTriggered=false;
   }
+  function scheduleAutoBet(){
+    if(autoNextTimer)clearTimeout(autoNextTimer);
+    autoNextTimer=setTimeout(()=>{
+      autoNextTimer=null;
+      if(state.mode==="auto"&&state.ready&&(state.phase==="crashed"||state.phase==="cashed"))startBet();
+    },2400);
+  }
   async function cashOut(){
     if(state.phase!=="running"||state.activeBet<=0||state.cashedOutAt!==null||state.busy)return;
     state.busy=true;updateUI();
@@ -778,6 +785,7 @@
       state.history.push(state.multiplier);renderHistory();
       multiplierText.textContent=state.multiplier.toFixed(2)+"x";multiplierText.className="multiplier cashed";
       statusBadge.textContent="キャッシュアウト "+state.multiplier.toFixed(2)+"x";statusBadge.className="status-badge cash";
+      if(state.mode==="auto")scheduleAutoBet();
     }catch(e){
       if(e.data?.error==="crashed"){finishCrash();}
       else statusBadge.textContent=e.data?.message||"キャッシュアウトに失敗しました";
@@ -794,6 +802,7 @@
     multiplierText.textContent=point.toFixed(2)+"x";multiplierText.className="multiplier crashed";
     statusBadge.textContent="クラッシュしました";statusBadge.className="status-badge crash";
     state.burstAlpha=1;updateUI();
+    if(state.mode==="auto")scheduleAutoBet();
   }
   function draw(now){
     const r=chartCanvas.getBoundingClientRect(),w=r.width,h=r.height;chartCtx.clearRect(0,0,w,h);

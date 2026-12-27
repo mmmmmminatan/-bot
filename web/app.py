@@ -1774,15 +1774,13 @@ def api_plinko_play():
                     "ON CONFLICT (user_id) DO NOTHING", (user_id,))
                 cursor.execute("SELECT balance FROM web_owo_balances WHERE user_id=%s FOR UPDATE", (user_id,))
                 current = int(cursor.fetchone()[0] or 0)
-                # A browser that closed or lost its network can leave a round
-                # pending forever. Its BET was never deducted from the wallet,
-                # so expire abandoned reservations after 3 minutes before
-                # calculating available balance.
+                # Purge abandoned pending rows after 60 seconds. The BET was
+                # only reserved (never deducted), so removing these rows releases
+                # the reservation without changing the wallet balance.
                 cursor.execute("""
-                    UPDATE web_plinko_pending_rounds
-                    SET status='expired', settled_at=NOW()
+                    DELETE FROM web_plinko_pending_rounds
                     WHERE user_id=%s AND status='pending'
-                      AND created_at < NOW() - INTERVAL '3 minutes'
+                      AND created_at < NOW() - INTERVAL '60 seconds'
                 """, (user_id,))
                 cursor.execute("""
                     SELECT COALESCE(SUM(bet),0) FROM web_plinko_pending_rounds
@@ -1810,6 +1808,40 @@ def api_plinko_play():
         app.logger.exception("Plinko round reservation failed")
         return jsonify({"ok": False, "error": "play_failed",
                         "message": "ラウンド予約に失敗しました。BETは確定していません。"}), 503
+
+
+@app.post("/api/plinko/cancel")
+def api_plinko_cancel():
+    """Cancel in-flight Plinko rounds on page refresh/close and release reservations."""
+    user = session.get("user")
+    if not user:
+        return jsonify({"ok": False, "error": "login_required"}), 401
+    data = request.get_json(silent=True) or {}
+    token = session.get("csrf_token")
+    supplied_token = request.headers.get("X-CSRF-Token") or data.get("csrf_token")
+    if not token or supplied_token != token:
+        return jsonify({"ok": False, "error": "csrf_failed"}), 403
+    round_ids = data.get("round_ids") or []
+    if not isinstance(round_ids, list):
+        return jsonify({"ok": False, "error": "invalid_round_ids"}), 400
+    round_ids = [str(value)[:128] for value in round_ids[:50] if value]
+    if not round_ids or not DATABASE_URL:
+        return jsonify({"ok": True, "cancelled": 0})
+    user_id = str(user.get("id") or "")
+    try:
+        with db_connection(DATABASE_URL, connect_timeout=3) as connection:
+            with connection.cursor() as cursor:
+                cursor.execute("""
+                    UPDATE web_plinko_pending_rounds
+                    SET status='cancelled', settled_at=NOW()
+                    WHERE user_id=%s AND round_id = ANY(%s) AND status='pending'
+                """, (user_id, round_ids))
+                cancelled = cursor.rowcount
+            connection.commit()
+        return jsonify({"ok": True, "cancelled": int(cancelled or 0)})
+    except Exception:
+        app.logger.exception("Plinko cancellation failed")
+        return jsonify({"ok": False, "error": "cancel_failed"}), 503
 
 
 @app.post("/api/plinko/settle")

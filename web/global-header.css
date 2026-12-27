@@ -736,3 +736,48 @@ body::before{
   }
   #mbot-global-header .mbot-currency-mark.is-owo>span{font-size:9px!important}
 }
+
+
+/* Responsive shared MBET header: keep the wallet fully inside short landscape screens. */
+:root{--mbot-header-height:clamp(50px,8dvh,72px)}
+#mbot-global-header{
+  height:var(--mbot-header-height)!important;
+  min-height:0!important;
+  box-sizing:border-box!important;
+  gap:clamp(4px,1vw,10px)!important;
+  padding-left:clamp(6px,1.5vw,24px)!important;
+  padding-right:clamp(6px,1.5vw,24px)!important;
+}
+#mbot-global-header .mbot-brand{
+  flex:0 1 clamp(88px,18vw,190px)!important;
+  width:clamp(88px,18vw,190px)!important;
+  min-width:0!important;
+}
+#mbot-global-header .mbot-brand .mbot-brand-logo{
+  max-width:100%!important;
+  height:calc(var(--mbot-header-height) - 10px)!important;
+}
+#mbot-global-header .mbot-actions{gap:clamp(3px,.8vw,8px)!important;min-width:0!important}
+#mbot-global-header .mbot-balance-pill{
+  box-sizing:border-box!important;
+  min-width:0!important;
+  width:clamp(112px,20vw,190px)!important;
+  height:clamp(38px,7dvh,58px)!important;
+  padding:5px clamp(6px,1vw,14px)!important;
+  gap:clamp(4px,.8vw,10px)!important;
+  font-size:clamp(14px,2.8vh,23px)!important;
+}
+#mbot-global-header .mbot-balance-pill strong{font-size:clamp(14px,2.8vh,24px)!important;white-space:nowrap!important}
+#mbot-global-header .mbot-currency-mark.is-owo{flex-shrink:0!important}
+#mbot-global-header button,#mbot-global-header a{max-width:100%;min-width:0}
+@media (orientation:landscape) and (max-height:560px){
+  :root{--mbot-header-height:50px}
+  #mbot-global-header .mbot-brand{flex-basis:clamp(78px,13vw,130px)!important;width:clamp(78px,13vw,130px)!important}
+  #mbot-global-header .mbot-brand .mbot-brand-logo{height:42px!important}
+  #mbot-global-header .mbot-actions{gap:3px!important}
+  #mbot-global-header .mbot-balance-pill{width:clamp(105px,17vw,150px)!important;height:38px!important;padding:4px 6px!important}
+  #mbot-global-header .mbot-currency-mark.is-owo{width:34px!important;height:23px!important;flex-basis:34px!important}
+  #mbot-global-header .mbot-balance-pill strong{font-size:15px!important}
+  #mbot-global-header .mbot-quick-scale,#mbot-global-header .mbot-online,#mbot-global-header #mbotNotifications{display:none!important}
+  #mbot-global-header button,#mbot-global-header a{padding:6px 7px!important;font-size:10px!important;border-radius:8px!important}
+}

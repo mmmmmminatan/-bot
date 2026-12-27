@@ -4994,6 +4994,10 @@ def support_ensure_tables(cursor):
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_web_support_user_ticket ON web_support_tickets(user_id, updated_at)")
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_web_support_messages_ticket ON web_support_messages(ticket_id, created_at)")
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_web_support_discord_message ON web_support_messages(discord_message_id)")
+    cursor.execute("""CREATE TABLE IF NOT EXISTS web_direct_notifications (
+        notification_id TEXT PRIMARY KEY, user_id TEXT NOT NULL, title TEXT NOT NULL,
+        body TEXT NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())""")
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_web_direct_notifications_user_created ON web_direct_notifications(user_id, created_at)")
 
 def support_send_discord_message(content):
     if not DISCORD_BOT_TOKEN or not SUPPORT_DISCORD_CHANNEL_ID:
@@ -5049,12 +5053,47 @@ def api_notifications():
                 """, (user_id,))
                 for row in cursor.fetchall():
                     notifications.append({"id":"support:"+str(row[0]),"type":"support","message":str(row[1]),"created_at":row[2].isoformat() if row[2] else None})
+                cursor.execute("""
+                    SELECT notification_id, title, body, created_at FROM web_direct_notifications
+                    WHERE user_id=%s ORDER BY created_at DESC LIMIT 30
+                """, (user_id,))
+                for row in cursor.fetchall():
+                    notifications.append({"id":"direct:"+str(row[0]),"type":"direct","title":str(row[1]),"message":str(row[2]),"created_at":row[3].isoformat() if row[3] else None})
             connection.commit()
         notifications.sort(key=lambda item: item.get("created_at") or "", reverse=True)
         return jsonify({"ok":True,"notifications":notifications[:30]})
     except Exception:
         app.logger.exception("Could not load notifications")
         return jsonify({"ok":False,"error":"notifications_unavailable"}),503
+
+
+@app.post("/api/admin/notifications")
+def api_admin_create_notification():
+    auth = request.headers.get("Authorization", "")
+    expected = f"Bot {DISCORD_BOT_TOKEN}" if DISCORD_BOT_TOKEN else ""
+    if not expected or not secrets.compare_digest(auth, expected):
+        return jsonify({"ok":False,"error":"forbidden"}), 403
+    if not DATABASE_URL:
+        return jsonify({"ok":False,"error":"database_unavailable"}), 503
+    data = request.get_json(silent=True) or {}
+    user_id = str(data.get("user_id") or "").strip()
+    title = str(data.get("title") or "").strip()
+    body = str(data.get("body") or "").strip()
+    if not user_id.isdigit() or not (17 <= len(user_id) <= 20):
+        return jsonify({"ok":False,"error":"invalid_user_id"}), 400
+    if not title or len(title) > 100 or not body or len(body) > 1800:
+        return jsonify({"ok":False,"error":"invalid_notification"}), 400
+    notification_id = secrets.token_urlsafe(18)
+    try:
+        with db_connection(DATABASE_URL, connect_timeout=8) as connection:
+            with connection.cursor() as cursor:
+                support_ensure_tables(cursor)
+                cursor.execute("INSERT INTO web_direct_notifications(notification_id,user_id,title,body) VALUES(%s,%s,%s,%s)",(notification_id,user_id,title,body))
+            connection.commit()
+        return jsonify({"ok":True,"notification_id":notification_id})
+    except Exception:
+        app.logger.exception("Could not create direct Web notification")
+        return jsonify({"ok":False,"error":"notification_create_failed"}), 503
 
 
 @app.post("/api/support/messages")

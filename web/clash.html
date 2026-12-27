@@ -841,7 +841,8 @@
   liveStatsToggle.addEventListener("click",e=>{if(e.target.closest("#resetStatsBtn"))return;const open=liveStatsPanel.classList.toggle("open");liveStatsToggle.setAttribute("aria-expanded",String(open));if(open){resizePnlCanvas();drawPnlChart();}});
   liveStatsToggle.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();liveStatsToggle.click();}});
   resetStatsBtn.addEventListener("click",e=>{e.stopPropagation();state.sessionProfit=0;state.totalWagered=0;state.wins=0;state.losses=0;pnlHistory=[0];updateUI();drawPnlChart();});
-  betInput.addEventListener("input",()=>{saveLastBet();updateUI();});\n  autoCashInput.addEventListener("input",updateUI);
+  betInput.addEventListener("input",()=>{saveLastBet();updateUI();});
+  autoCashInput.addEventListener("input",updateUI);
   window.addEventListener("resize",()=>{resizeChartCanvas();resizePnlCanvas();drawPnlChart();});
   async function init(){
     resizeChartCanvas();renderHistory();updateUI();

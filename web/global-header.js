@@ -39,4 +39,40 @@ window.MBOT_NOTIFY=(title,message='',kind='info')=>{
  while(mbotToastStack.children.length>3)mbotToastStack.firstElementChild.remove();
  const timer=setTimeout(()=>toast.remove(),5000);close.addEventListener('click',()=>clearTimeout(timer),{once:true});
 };
+
+// Watch the existing support-notification feed and announce only newly arrived staff replies.
+let mbotKnownSupportReplies=null;
+const mbotPollSupportReplies=async()=>{
+ if(!mbotBalanceUserId||document.hidden)return;
+ try{
+  const response=await fetch('/api/notifications',{credentials:'same-origin',cache:'no-store'});
+  if(!response.ok)return;
+  const data=await response.json();
+  const replies=(Array.isArray(data.notifications)?data.notifications:[]).filter(n=>n.type==='support');
+  const ids=new Set(replies.map(n=>String(n.id)));
+  if(mbotKnownSupportReplies!==null){
+   const fresh=replies.filter(n=>!mbotKnownSupportReplies.has(String(n.id))).sort((a,b)=>String(a.created_at||'').localeCompare(String(b.created_at||'')));
+   fresh.forEach(n=>window.MBOT_NOTIFY('CHATに返信が届きました',n.message||'お問い合わせへの返信を確認してください。','info'));
+  }
+  mbotKnownSupportReplies=ids;
+ }catch(e){}
+};
+setTimeout(mbotPollSupportReplies,1800);
+setInterval(mbotPollSupportReplies,5000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)mbotPollSupportReplies()});
+// Convert insufficient-score API responses into the same shared toast.
+const mbotNativeFetch=window.fetch.bind(window);
+window.fetch=(...args)=>mbotNativeFetch(...args).then(response=>{
+ try{
+  const url=typeof args[0]==='string'?args[0]:(args[0]?.url||'');
+  if(url.includes('/api/')&&!response.ok){
+   response.clone().json().then(data=>{
+    const raw=[data?.error,data?.message,data?.detail,data?.reason].filter(Boolean).join(' ').toLowerCase();
+    const insufficient=/(insufficient|not enough|low balance|balance too low|残高不足|残高が足り|スコア不足|ポイント不足)/i.test(raw);
+    if(insufficient)window.MBOT_NOTIFY('残高が足りません',data?.message||'必要なOWOスコアが不足しています。','warning');
+   }).catch(()=>{});
+  }
+ }catch(e){}
+ return response;
+});
 })();

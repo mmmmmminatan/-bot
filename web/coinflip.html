@@ -31,8 +31,11 @@
     html, body {
       margin: 0;
       padding: 0;
-      height: 100dvh;
-      overflow: hidden;
+      min-height: 100%;
+      height: auto;
+      overflow-x: hidden;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
       background-color: #07121a;
       color: #ffffff;
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -40,7 +43,8 @@
 
     /* スマホ幅中央配置コンテナ */
     .app-shell {
-      height: 100dvh;
+      min-height: 100dvh;
+      height: auto;
       max-width: 440px;
       margin: 0 auto;
       background-color: var(--bg-main);
@@ -48,7 +52,7 @@
       flex-direction: column;
       position: relative;
       box-shadow: 0 0 40px rgba(0, 0, 0, 0.6);
-      overflow: hidden;
+      overflow: visible;
     }
 
     /* 数値入力のスピンボタン非表示 */
@@ -205,49 +209,7 @@
 </head>
 <body>
   <div class="app-shell">
-    <!-- 上部ヘッダー -->
-    <header class="flex items-center justify-between px-4 py-2.5 bg-[#1a2c38] border-b border-[#213743] shrink-0">
-      <!-- タイトル -->
-      <div class="flex items-center gap-2">
-        <div class="w-7 h-7 rounded-lg bg-[#1475e1] flex items-center justify-center shadow-inner">
-          <svg class="w-4 h-4 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-            <circle cx="12" cy="12" r="8" />
-            <circle cx="12" cy="12" r="3" fill="currentColor" />
-          </svg>
-        </div>
-        <span class="font-extrabold tracking-tight text-base text-white">Coin Flip</span>
-      </div>
-
-      <!-- 残高・リセット・ミュート -->
-      <div class="flex items-center gap-1.5">
-        <div class="flex items-center bg-[#0f212e] rounded-full pl-2.5 pr-1 py-1 border border-[#2f4553]">
-          <svg class="w-5 h-3.5 mr-1.5 shrink-0" viewBox="0 0 36 22" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="OWO通貨"><rect width="36" height="22" rx="3.5" fill="#70cde8"/><rect x="13" width="9" height="22" fill="#9eb0b8"/><text x="6.5" y="11" fill="#2d677a" font-size="7.5" font-weight="800" font-family="Inter,sans-serif" text-anchor="middle" dominant-baseline="central" transform="rotate(-90 6.5 11)">OWO</text></svg>
-          <span id="balanceDisplay" class="font-bold text-sm tabular-nums text-white mr-2">---</span><span class="bg-[#1475e1] text-white text-[11px] font-bold px-2.5 py-1 rounded-full">OWO</span>
-        </div>
-
-        <button
-          id="muteBtn"
-          title="サウンド切替"
-          class="w-8 h-8 rounded-lg bg-[#213743] hover:bg-[#2f4553] active:scale-95 transition flex items-center justify-center text-[#b1bad3]"
-        >
-          <!-- ONアイコン -->
-          <svg id="soundOnIcon" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M11 5L6 9H2v6h4l5 4V5z" />
-            <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
-            <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
-          </svg>
-          <!-- OFFアイコン -->
-          <svg id="soundOffIcon" class="w-4 h-4 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M11 5L6 9H2v6h4l5 4V5z" />
-            <line x1="23" y1="9" x2="17" y2="15" />
-            <line x1="17" y1="9" x2="23" y2="15" />
-          </svg>
-        </button>
-      </div>
-    </header>
-
-    <!-- メインコンテンツ（1画面に収まるようにflex配分） -->
-    <main class="flex-1 flex flex-col justify-between p-3 gap-2.5 overflow-hidden">
+    <main class="flex-1 flex flex-col justify-start p-3 gap-2.5 overflow-visible">
       <!-- 1. コインステージ＋履歴バーのカードエリア -->
       <section class="flex-1 min-h-[210px] bg-[#0f212e] rounded-xl flex flex-col justify-between items-center relative pt-3 pb-1">
         <!-- コインの3Dステージ -->
@@ -809,7 +771,7 @@
      * UI全体の状態更新
      */
     function updateUI() {
-      balanceDisplay.textContent = formatMoney(state.balance);
+      if (balanceDisplay) balanceDisplay.textContent = formatMoney(state.balance);
       if (window.MBOT_SET_BALANCE) window.MBOT_SET_BALANCE(state.balance);
       const mult = getMultiplier(state.streak);
       multiplierLabel.textContent = `${mult.toFixed(2)}×`;
@@ -1080,7 +1042,7 @@
         betInput.value = String(Math.max(1, Math.floor(Number(betInput.value) || 10)));
         updateUI();
       } catch (error) {
-        balanceDisplay.textContent = "ログイン必要";
+        if (balanceDisplay) balanceDisplay.textContent = "ログイン必要";
         showToast(error.message);
         mainActionBtn.disabled = true;
         mainBtnText.textContent = "Discordでログイン";

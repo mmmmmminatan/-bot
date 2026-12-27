@@ -14960,10 +14960,11 @@ def _load_web_authenticated_users():
     description="Mbot WebでDiscord認証したユーザー一覧を表示（Botオーナー専用）",
 )
 async def web_users_command(interaction: discord.Interaction):
+    # 先に応答を確保してUnknown interactionを防ぐ
+    await interaction.response.defer(ephemeral=True, thinking=True)
     if not await require_owner(interaction):
         return
 
-    await interaction.response.defer(ephemeral=True, thinking=True)
     try:
         rows = await asyncio.to_thread(_load_web_authenticated_users)
     except Exception:

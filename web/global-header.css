@@ -702,3 +702,37 @@ body::before{
   }
   #mbot-global-header .mbot-currency-mark.is-owo>span{font-size:9px!important}
 }
+
+
+/* OWO mark: use the original horizontal rectangular flag, not a circle. */
+#mbot-global-header .mbot-currency-mark.is-owo{
+  width:42px!important;height:28px!important;flex:0 0 42px!important;
+  box-sizing:border-box!important;position:relative!important;
+  display:flex!important;align-items:stretch!important;justify-content:flex-start!important;
+  padding:0!important;overflow:hidden!important;border-radius:5px!important;
+  border:0!important;box-shadow:none!important;
+  background:linear-gradient(to right,
+    #64c9dc 0%,#64c9dc 33.333%,
+    #9aabb8 33.333%,#9aabb8 66.666%,
+    #64c9dc 66.666%,#64c9dc 100%)!important;
+  color:#246477!important;font-size:0!important;line-height:1!important;
+  writing-mode:horizontal-tb!important;transform:none!important;
+}
+#mbot-global-header .mbot-currency-mark.is-owo>span{
+  display:flex!important;position:absolute!important;z-index:1!important;
+  left:0!important;top:0!important;width:33.333%!important;height:100%!important;
+  align-items:center!important;justify-content:center!important;
+  writing-mode:vertical-rl!important;text-orientation:mixed!important;
+  transform:rotate(180deg)!important;
+  color:#246477!important;font-family:Arial,Helvetica,sans-serif!important;
+  font-size:10px!important;font-weight:800!important;letter-spacing:0!important;
+  line-height:1!important;
+}
+#mbot-global-header .mbot-currency-mark.is-owo::after{content:none!important;display:none!important}
+@media(max-width:600px){
+  #mbot-global-header .mbot-currency-mark.is-owo{
+    width:38px!important;height:26px!important;flex-basis:38px!important;
+    border-radius:4px!important;
+  }
+  #mbot-global-header .mbot-currency-mark.is-owo>span{font-size:9px!important}
+}

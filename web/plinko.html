@@ -988,10 +988,10 @@ nav>
               const routeDirection = Number(ball.path[row]) === 0 ? -1 : 1;
               // The route direction is fixed by the server, while the eight
               // styles vary the contact side, rebound height and arc.
-              const launchDirection = routeDirection * style.side;
-              ball.vx = launchDirection * layout.spacingX * style.kick;
+              const launchDirection = routeDirection;
+              ball.vx = launchDirection * layout.spacingX * (0.48 + style.kick * 0.28);
               ball.vy = -layout.spacingY * style.lift;
-              ball.vx += style.arc * layout.spacingX;
+              ball.vx += style.side * style.arc * layout.spacingX;
               ball.hitPegRows.add(row);
               peg.pulse = 1;
               playPegSound(row);

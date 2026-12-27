@@ -222,6 +222,13 @@ async def on_ready():
     try:
         synced = await bot.tree.sync()
         print(f"スラッシュコマンド同期: {len(synced)}個")
+
+        # Mbotのメインサーバーにはギルドコマンドとしても即時同期する
+        notify_guild = discord.Object(id=1553043298023637122)
+        bot.tree.copy_global_to(guild=notify_guild)
+        guild_synced = await bot.tree.sync(guild=notify_guild)
+        print(f"[MBOT MAIN GUILD] 1553043298023637122: {len(guild_synced)} commands synced")
+
         for bj_guild_id in (1573260159403294793, 1573260415474073660):
             try:
                 guild_synced = await bot.tree.sync(guild=discord.Object(id=bj_guild_id))

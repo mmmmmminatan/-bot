@@ -14932,6 +14932,80 @@ async def keigo_prefix_command(ctx: commands.Context, *, text: str):
 
 
 # ==================================================
+# /web-users Mbot Web Discord認証ユーザー一覧（オーナー専用）
+# ==================================================
+
+def _load_web_authenticated_users():
+    if not DATABASE_URL:
+        raise RuntimeError("DATABASE_URL is not configured")
+    with connect(DATABASE_URL, connect_timeout=8) as connection:
+        with connection.cursor() as cursor:
+            cursor.execute("""
+                SELECT s.user_id,
+                       (SELECT display_name FROM web_visit_sessions v
+                        WHERE v.user_id=s.user_id ORDER BY v.last_seen DESC LIMIT 1),
+                       (SELECT username FROM web_visit_sessions v
+                        WHERE v.user_id=s.user_id ORDER BY v.last_seen DESC LIMIT 1),
+                       COUNT(*), MIN(s.first_seen), MAX(s.last_seen)
+                FROM web_visit_sessions s
+                GROUP BY s.user_id
+                ORDER BY MAX(s.last_seen) DESC
+                LIMIT 20
+            """)
+            return cursor.fetchall()
+
+
+@bot.tree.command(
+    name="web-users",
+    description="Mbot WebでDiscord認証したユーザー一覧を表示（Botオーナー専用）",
+)
+async def web_users_command(interaction: discord.Interaction):
+    if not await require_owner(interaction):
+        return
+
+    await interaction.response.defer(ephemeral=True, thinking=True)
+    try:
+        rows = await asyncio.to_thread(_load_web_authenticated_users)
+    except Exception:
+        app.logger.exception("Could not load Mbot Web authenticated users")
+        await interaction.followup.send(
+            "認証ユーザー一覧を取得できませんでした。データベース接続を確認してください。",
+            ephemeral=True,
+        )
+        return
+
+    if not rows:
+        await interaction.followup.send(
+            "Mbot WebでDiscord認証したユーザーはまだいません。",
+            ephemeral=True,
+        )
+        return
+
+    embed = discord.Embed(
+        title="🌐 Mbot Web 認証ユーザー一覧",
+        description=f"直近の認証ユーザー **{len(rows)}人**（最大20人）",
+        color=discord.Color.blurple(),
+    )
+    for user_id, display_name, username, visits, first_seen, last_seen in rows:
+        name = str(display_name or username or "Discord User")[:80]
+        handle = f"@{username}" if username else "ユーザー名不明"
+        first_text = first_seen.strftime("%Y-%m-%d %H:%M UTC") if first_seen else "不明"
+        last_text = last_seen.strftime("%Y-%m-%d %H:%M UTC") if last_seen else "不明"
+        embed.add_field(
+            name=name,
+            value=(
+                f"{handle} • <@{user_id}>\n"
+                f"ID: `{user_id}`\n"
+                f"アクセス回数: **{visits}回**\n"
+                f"初回: {first_text}\n最終: {last_text}"
+            ),
+            inline=False,
+        )
+    embed.set_footer(text="Botオーナー専用 • 時刻はUTC")
+    await interaction.followup.send(embed=embed, ephemeral=True)
+
+
+# ==================================================
 # /servers Botの参加サーバー数（オーナー専用）
 # ==================================================
 

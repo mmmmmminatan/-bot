@@ -1041,6 +1041,8 @@ nav>
       } catch (_) {}
     }
 
+    const pendingPlinkoRoundIds = new Set();
+
     async function settlePlinkoBall(ball) {
       const roundId = ball.serverResult && ball.serverResult.round_id;
       if (!roundId || ball.settlementStarted) return;
@@ -1061,10 +1063,12 @@ nav>
         });
         const result = await response.json().catch(() => ({}));
         if (!response.ok || !result.ok) {
+          pendingPlinkoRoundIds.delete(roundId);
           await refreshPlinkoBalance();
           openInfoModal('Settlement Error', result.message || '精算結果を確認できませんでした。残高を再同期しました。');
           return;
         }
+        pendingPlinkoRoundIds.delete(roundId);
         // Server balance is the final source of truth. A pocket mismatch
         // returns the reserved BET and removes the optimistic WIN.
         balance = Number(result.balance);
@@ -1075,9 +1079,22 @@ nav>
           openInfoModal('Result Mismatch', 'サーバーの出目と一致しなかったため、WINは無効になりBETを返却しました。');
         }
       } catch (_) {
-        openInfoModal('Settlement Pending', '精算結果の確認に失敗しました。残高を再読み込みしてください。');
+        // Keep the round ID registered: pagehide or the next refresh can
+        // still cancel an unsettled round and release its BET reservation.
+        openInfoModal('Settlement Pending', '精算結果の確認に失敗しました。ページを更新すると未精算BETは返却されます。');
       }
     }
+
+    // A refresh, tab close, or navigation during the fall cancels every
+    // round that has not reached a confirmed landing.
+    window.addEventListener('pagehide', () => {
+      if (!pendingPlinkoRoundIds.size || !navigator.sendBeacon) return;
+      const payload = JSON.stringify({
+        csrf_token: csrfToken,
+        round_ids: Array.from(pendingPlinkoRoundIds)
+      });
+      navigator.sendBeacon('/api/plinko/cancel', new Blob([payload], { type: 'application/json' }));
+    });
 
     function renderHistory() {
       historyStack.innerHTML = history.map(item => `
@@ -1431,6 +1448,7 @@ nav>
         ball.bucketIndex = Number(result.pocket);
         ball.serverResult = result;
         ball.serverConfirmed = true;
+        pendingPlinkoRoundIds.add(String(result.round_id));
         // Recalculate the next segment from the current position using the
         // server-authoritative route; the ball never waits for this response.
         if (ball.currentRow < ball.rows) {

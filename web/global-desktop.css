@@ -131,3 +131,77 @@
   .mbot-global-nav { display:none!important; }
   body.mbot-has-global-nav { padding-bottom:0!important; }
 }
+
+
+/* Landscape game workspace: keep the shared game rail at the far left,
+   then place each game's selection/controls panel before the play area. */
+@media (min-width:600px) and (orientation:landscape) {
+  .game-layout {
+    grid-template-columns:minmax(280px,.85fr) minmax(0,1.25fr)!important;
+  }
+  .game-layout > .bet-column,
+  .game-layout > .controls,
+  .game-layout > .control-panel {
+    grid-column:1!important;
+    grid-row:1!important;
+  }
+  .game-layout > .wheel-column,
+  .game-layout > .board-stage,
+  .game-layout > .game-stage {
+    grid-column:2!important;
+    grid-row:1!important;
+  }
+  .layout {
+    grid-template-columns:minmax(280px,.85fr) minmax(0,1.25fr)!important;
+  }
+  .layout > :last-child { grid-column:1; grid-row:1; }
+  .layout > :first-child { grid-column:2; grid-row:1; }
+}
+
+/* Color Roulette uses a stacked portrait layout; turn it into the same
+   two-column workspace in landscape without affecting portrait play. */
+@media (min-width:600px) and (orientation:landscape) {
+  body.mbet-color-roulette {
+    display:grid!important;
+    grid-template-columns:minmax(280px,.85fr) minmax(0,1.15fr)!important;
+    grid-template-rows:minmax(0,1fr)!important;
+    gap:12px!important;
+    width:100%!important;
+    max-width:none!important;
+    height:calc(100dvh - 72px)!important;
+    min-height:0!important;
+    margin:0!important;
+    padding:12px 16px 12px 0!important;
+    overflow:hidden!important;
+    align-items:stretch!important;
+  }
+  body.mbet-color-roulette > header:not(#mbot-global-header) { display:none!important; }
+  body.mbet-color-roulette > #toast-container { position:fixed!important; }
+  body.mbet-color-roulette > main {
+    grid-column:2!important;
+    grid-row:1!important;
+    width:100%!important;
+    min-width:0!important;
+    min-height:0!important;
+    height:100%!important;
+    padding:12px!important;
+    justify-content:center!important;
+    overflow:hidden!important;
+  }
+  body.mbet-color-roulette > section {
+    grid-column:1!important;
+    grid-row:1!important;
+    width:100%!important;
+    min-width:0!important;
+    min-height:0!important;
+    height:100%!important;
+    overflow-y:auto!important;
+    border:1px solid #2f4553!important;
+    border-radius:14px!important;
+    padding:12px!important;
+    align-self:stretch!important;
+  }
+  body.mbet-color-roulette .reel-wrapper { height:clamp(84px,16vh,150px)!important; }
+  body.mbet-color-roulette .tile { width:clamp(58px,7vw,84px)!important;height:clamp(58px,7vw,84px)!important; }
+  body.mbet-color-roulette #graph-panel { max-height:130px; }
+}

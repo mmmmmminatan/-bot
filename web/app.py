@@ -2666,32 +2666,39 @@ def api_coinflip_state():
     if not DATABASE_URL:
         return jsonify({"error": "database_unavailable"}), 503
     try:
-        balance = read_owo_score(user["id"])
-        with db_connection(DATABASE_URL, connect_timeout=8) as connection:
+        user_id = str(user["id"])
+        # Coin Flip balance is read directly from the canonical OWO wallet.
+        # Do not use the shared stale-while-revalidate cache here: a transient
+        # cache miss or stale fallback must never render a false zero balance.
+        with db_connection(DATABASE_URL, connect_timeout=8, read_only=True) as connection:
             with connection.cursor() as cursor:
-                cursor.execute("""
-                    CREATE TABLE IF NOT EXISTS web_coinflip_active_rounds (
-                        user_id TEXT PRIMARY KEY,
-                        bet BIGINT NOT NULL,
-                        streak INTEGER NOT NULL DEFAULT 0,
-                        status TEXT NOT NULL DEFAULT 'active',
-                        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-                        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-                    )
-                """)
                 cursor.execute(
-                    "SELECT bet, streak, status FROM web_coinflip_active_rounds WHERE user_id=%s",
-                    (str(user["id"]),),
+                    "SELECT balance FROM web_owo_balances WHERE user_id=%s",
+                    (user_id,),
                 )
+                balance_row = cursor.fetchone()
+                if balance_row is None:
+                    balance = 0
+                else:
+                    balance = int(balance_row[0] or 0)
+                cursor.execute("""
+                    SELECT bet, streak, status
+                    FROM web_coinflip_active_rounds
+                    WHERE user_id=%s
+                """, (user_id,))
                 row = cursor.fetchone()
         active = None
         if row and row[2] == "active":
             active = {"bet": int(row[0]), "streak": int(row[1])}
-        return jsonify({"ok": True, "currency": "OWO", "balance": balance,
-                        "active_round": active, "max_bet": 1000000})
+        return jsonify({
+            "ok": True, "currency": "OWO", "balance": balance,
+            "active_round": active, "max_bet": 1000000
+        })
     except Exception:
         app.logger.exception("Coinflip state failed")
-        return jsonify({"error": "database_unavailable"}), 503
+        return jsonify({"ok": False, "error": "balance_read_failed",
+                        "message": "OWO残高を取得できませんでした。再読み込みしてください。"}), 503
+
 
 
 def coinflip_require_csrf():

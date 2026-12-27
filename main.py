@@ -10880,7 +10880,7 @@ def crash_ensure_table(cursor):
     """)
     cursor.execute("""
         CREATE UNIQUE INDEX IF NOT EXISTS web_crash_one_active_round
-        ON web_crash_rounds(user_id) WHERE finished=FALSE
+        ON web_crash_rounds(user_id,currency) WHERE finished=FALSE
     """)
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS web_crash_settlements (
@@ -10962,9 +10962,9 @@ def api_crash_state():
                     SELECT round_id, bet, currency, crash_after_seconds,
                            {elapsed_sql}, cashed_out, payout
                     FROM web_crash_rounds
-                    WHERE user_id=%s AND finished=FALSE
+                    WHERE user_id=%s AND currency=%s AND finished=FALSE
                     ORDER BY round_id DESC LIMIT 1
-                """, (user_id,))
+                """, (user_id, currency))
                 row = cursor.fetchone()
                 active = None
                 if row:
@@ -11033,16 +11033,16 @@ def api_crash_start():
                     )
                     AND NOT EXISTS (
                         SELECT 1 FROM web_crash_rounds
-                        WHERE user_id=%s AND finished=FALSE
+                        WHERE user_id=%s AND currency=%s AND finished=FALSE
                     )
                     RETURNING round_id
-                """, (user_id, currency, bet, crash_mult, crash_after, user_id, bet, user_id))
+                """, (user_id, currency, bet, crash_mult, crash_after, user_id, bet, user_id, currency))
                 created = cursor.fetchone()
                 if not created:
                     cursor.execute("""
                         SELECT round_id FROM web_crash_rounds
-                        WHERE user_id=%s AND finished=FALSE LIMIT 1
-                    """, (user_id,))
+                        WHERE user_id=%s AND currency=%s AND finished=FALSE LIMIT 1
+                    """, (user_id, currency))
                     if cursor.fetchone():
                         return jsonify({"error": "active_round", "message": "進行中のラウンドがあります。"}), 409
                     return jsonify({"error": "insufficient_balance", "balance": score,
@@ -11076,9 +11076,9 @@ def api_crash_cashout():
                 cursor.execute(f"""
                     SELECT round_id, bet, currency, crash_after_seconds, {elapsed_sql}
                     FROM web_crash_rounds
-                    WHERE user_id=%s AND finished=FALSE
+                    WHERE user_id=%s AND currency=%s AND finished=FALSE
                     ORDER BY round_id DESC LIMIT 1
-                """, (user_id,))
+                """, (user_id, currency))
                 row = cursor.fetchone()
                 if not row:
                     score = excavation_read_score(cursor, user_id, "OWO")
@@ -11113,6 +11113,25 @@ def api_crash_cashout():
                 """, (payout, multiplier, rid, user_id))
                 settled = cursor.fetchone()
                 if not settled:
+                    cursor.execute("""
+                        SELECT payout,multiplier FROM web_crash_settlements
+                        WHERE round_id=%s
+                    """, (rid,))
+                    prior_settlement = cursor.fetchone()
+                    if prior_settlement:
+                        prior_payout, prior_multiplier = prior_settlement
+                        score = excavation_read_score(cursor, user_id, currency)
+                        return jsonify({"ok": True, "balance": score,
+                                        "payout": int(prior_payout),
+                                        "multiplier": float(prior_multiplier),
+                                        "currency": currency, "already_settled": True})
+                    cursor.execute("""
+                        UPDATE web_crash_rounds SET finished=TRUE
+                        WHERE round_id=%s AND finished=FALSE
+                          AND ((julianday('now')-julianday(started_at))*86400.0) >= crash_after_seconds
+                    """, (rid,))
+                    if cursor.rowcount == 1:
+                        record_web_game_activity(cursor, user, "CRASH", currency, bet, 0, -bet)
                     score = excavation_read_score(cursor, user_id, currency)
                     return jsonify({"error": "crashed", "balance": score}), 409
                 score_after = excavation_read_score(cursor, user_id, currency)

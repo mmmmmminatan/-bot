@@ -1371,8 +1371,21 @@ nav>
         openInfoModal('Loading OWO', 'OWO残高を読み込み中です。少し待ってから再度お試しください。');
         return false;
       }
-      if (amount < 1 || amount > 1000000 || balance < amount) {
-        openInfoModal('Invalid BET', 'BET額またはOWO残高を確認してください。');
+      if (!Number.isInteger(amount) || amount < 1) {
+        openInfoModal('Invalid BET', 'BETは1以上の整数で入力してください。');
+        return false;
+      }
+      if (amount > 1000000) {
+        openInfoModal('BET Limit', '1回のBET上限は1,000,000 OWOです。');
+        return false;
+      }
+      // The global wallet/header may have a newer balance than this game's
+      // in-memory copy. Refresh once before rejecting a seemingly valid bet.
+      if (!Number.isFinite(balance) || balance < amount) {
+        await loadOwoBalance();
+      }
+      if (!balanceReady || !Number.isFinite(balance) || balance < amount) {
+        openInfoModal('Insufficient OWO', 'OWO残高を再取得しましたが、BET額に足りません。残高を確認してください。');
         return false;
       }
 

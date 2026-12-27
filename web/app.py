@@ -1638,31 +1638,71 @@ def api_excavation_reset():
 
 
 def plinko_multiplier_row(rows, risk):
-    configs = {
-        "low":  {"base": 0.52, "spread8": 8.5, "spread16": 42.0, "curve": 2.3},
-        "med":  {"base": 0.26, "spread8": 22.0, "spread16": 260.0, "curve": 3.4},
-        "high": {"base": 0.12, "spread8": 55.0, "spread16": 1200.0, "curve": 4.5},
+    """Match the exact 8-16 row payout tables and 95.5% calibration shown in plinko.html."""
+    import math
+
+    base_multipliers = {
+        "low": {
+            8: [5.6, 2.1, 1.1, 1, 0.5, 1, 1.1, 2.1, 5.6],
+            9: [5.6, 2, 1.6, 1, 0.7, 0.7, 1, 1.6, 2, 5.6],
+            10: [8.9, 3, 1.4, 1.1, 1, 0.5, 1, 1.1, 1.4, 3, 8.9],
+            11: [8.4, 3, 1.9, 1.3, 1, 0.7, 0.7, 1, 1.3, 1.9, 3, 8.4],
+            12: [10, 3, 1.6, 1.4, 1.1, 1, 0.5, 1, 1.1, 1.4, 1.6, 3, 10],
+            13: [8.1, 4, 3, 1.9, 1.2, 0.9, 0.7, 0.7, 0.9, 1.2, 1.9, 3, 4, 8.1],
+            14: [7.1, 4, 1.9, 1.4, 1.3, 1.1, 1, 0.5, 1, 1.1, 1.3, 1.4, 1.9, 4, 7.1],
+            15: [15, 8, 3, 2, 1.5, 1.1, 1, 0.7, 0.7, 1, 1.1, 1.5, 2, 3, 8, 15],
+            16: [16, 9, 2, 1.4, 1.4, 1.2, 1.1, 1, 0.5, 1, 1.1, 1.2, 1.4, 1.4, 2, 9, 16],
+        },
+        "medium": {
+            8: [13, 3, 1.3, 0.7, 0.4, 0.7, 1.3, 3, 13],
+            9: [18, 4, 1.7, 0.9, 0.5, 0.5, 0.9, 1.7, 4, 18],
+            10: [22, 5, 2, 1.4, 0.6, 0.4, 0.6, 1.4, 2, 5, 22],
+            11: [24, 6, 3, 1.8, 0.7, 0.5, 0.5, 0.7, 1.8, 3, 6, 24],
+            12: [33, 11, 4, 2, 1.1, 0.6, 0.3, 0.6, 1.1, 2, 4, 11, 33],
+            13: [43, 13, 6, 3, 1.3, 0.7, 0.4, 0.4, 0.7, 1.3, 3, 6, 13, 43],
+            14: [58, 15, 7, 4, 1.9, 1, 0.5, 0.2, 0.5, 1, 1.9, 4, 7, 15, 58],
+            15: [88, 18, 11, 5, 3, 1.3, 0.5, 0.3, 0.3, 0.5, 1.3, 3, 5, 11, 18, 88],
+            16: [110, 41, 10, 5, 3, 1.5, 1, 0.5, 0.3, 0.5, 1, 1.5, 3, 5, 10, 41, 110],
+        },
+        "high": {
+            8: [29, 4, 1.5, 0.3, 0.2, 0.3, 1.5, 4, 29],
+            9: [43, 7, 2, 0.6, 0.2, 0.2, 0.6, 2, 7, 43],
+            10: [76, 10, 3, 0.9, 0.3, 0.2, 0.3, 0.9, 3, 10, 76],
+            11: [120, 14, 5.2, 1.4, 0.4, 0.2, 0.2, 0.4, 1.4, 5.2, 14, 120],
+            12: [170, 24, 8.1, 2, 0.7, 0.2, 0.2, 0.2, 0.7, 2, 8.1, 24, 170],
+            13: [260, 37, 11, 4, 1, 0.2, 0.2, 0.2, 0.2, 1, 4, 11, 37, 260],
+            14: [420, 56, 18, 5, 1.9, 0.3, 0.2, 0.2, 0.2, 0.3, 1.9, 5, 18, 56, 420],
+            15: [620, 83, 27, 8, 3, 0.5, 0.2, 0.2, 0.2, 0.2, 0.5, 3, 8, 27, 83, 620],
+            16: [1000, 130, 26, 9, 4, 2, 0.2, 0.2, 0.2, 0.2, 0.2, 2, 4, 9, 26, 130, 1000],
+        },
     }
-    cfg = configs[risk]
-    probs = [math.comb(rows, k) / (2 ** rows) for k in range(rows + 1)]
-    progress = (rows - 8) / 8
-    spread = cfg["spread8"] * ((cfg["spread16"] / cfg["spread8"]) ** progress)
-    half_span = rows / 2
-    raw = []
-    for k in range(rows + 1):
-        edge_ratio = abs(k - half_span) / half_span
-        raw.append(cfg["base"] + spread * (edge_ratio ** cfg["curve"]))
-    scale = 0.95 / sum(p * w for p, w in zip(probs, raw))
+
+    risk = str(risk).lower()
+    risk = {"med": "medium", "mid": "medium", "normal": "medium"}.get(risk, risk)
+    if risk not in base_multipliers:
+        risk = "medium"
+    rows = max(8, min(16, int(rows)))
+    base = base_multipliers[risk][rows]
+
+    # Keep this calibration identical to the browser's calculateRTP()/MULTIPLIERS.
+    target_rtp = 0.955
+    denom = 2 ** rows
+    edge_ev = 0.0
+    inner_ev = 0.0
+    for index, value in enumerate(base):
+        probability = math.comb(rows, index) / denom
+        if index == 0 or index == rows:
+            edge_ev += probability * value
+        else:
+            inner_ev += probability * value
+
+    scale = max(0.5, (target_rtp - edge_ev) / inner_ev) if inner_ev > 0 else 1.0
+    # JavaScript Math.round behavior (positive values), not Python's bankers' rounding.
     values = []
-    for weight in raw:
-        value = max(0.05, weight * scale)
-        digits = 1 if value >= 100 else 2
-        values.append(math.floor(value * (10 ** digits) + 0.5) / (10 ** digits))
-    center = rows // 2
-    other_ev = sum(probs[k] * values[k] for k in range(rows + 1) if k != center)
-    exact_center = (0.95 - other_ev) / probs[center]
-    if exact_center >= 0.02:
-        values[center] = math.floor(exact_center * 10000 + 0.5) / 10000
+    for value in base:
+        scaled = value * scale
+        rounded = (math.floor(scaled * 10 + 0.5) / 10) if scaled >= 10 else (math.floor(scaled * 100 + 0.5) / 100)
+        values.append(rounded)
     return values
 
 

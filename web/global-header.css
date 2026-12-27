@@ -781,3 +781,15 @@ body::before{
   #mbot-global-header .mbot-quick-scale,#mbot-global-header .mbot-online,#mbot-global-header #mbotNotifications{display:none!important}
   #mbot-global-header button,#mbot-global-header a{padding:6px 7px!important;font-size:10px!important;border-radius:8px!important}
 }
+
+
+/* Keep the shared MBET bar visible above fixed game canvases in portrait too. */
+@media (max-width:599px),(orientation:portrait){
+  :root{--mbot-header-height:64px}
+  body.mbot-desktop-has-header{padding-top:var(--mbot-header-height)!important}
+  #mbot-global-header{position:fixed!important;top:0!important;left:0!important;right:0!important;z-index:100001!important}
+  body.mbot-desktop-has-header > .app-container{
+    top:var(--mbot-header-height)!important;
+    height:calc(100dvh - var(--mbot-header-height))!important;
+  }
+}

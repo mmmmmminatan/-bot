@@ -42,6 +42,26 @@ bot = commands.Bot(
     case_insensitive=True,
 )
 
+@bot.tree.command(name="notify", description="ユーザーへ個別通知を送るパネル（オーナー専用）")
+async def notify_panel(interaction: discord.Interaction):
+    if not await require_owner(interaction):
+        return
+
+    embed = discord.Embed(
+        title="🔔 個別通知パネル",
+        description=(
+            "下のボタンから通知を作成してね。\\n"
+            "宛先ユーザーID・題名・内容を入力すると、指定したユーザーへDMで送信するよ。\\n\\n"
+            "🔒 このパネルと送信操作はオーナー本人のみ利用できます。"
+        ),
+        color=discord.Color.blurple(),
+    )
+    await interaction.response.send_message(
+        embed=embed,
+        view=DirectNotificationPanel(),
+        ephemeral=True,
+    )
+
 # 特定サーバーではゲーム・カジノ系コマンドを無効化
 CASINO_DISABLED_GUILD_IDS = {1558869713529086052}
 CASINO_DISABLED_COMMANDS = {
@@ -1271,26 +1291,6 @@ class DirectNotificationPanel(discord.ui.View):
             return
         await interaction.response.send_modal(DirectNotificationModal())
 
-
-@bot.tree.command(name="notify", description="ユーザーへ個別通知を送るパネル（オーナー専用）")
-async def notify_panel(interaction: discord.Interaction):
-    if not await require_owner(interaction):
-        return
-
-    embed = discord.Embed(
-        title="🔔 個別通知パネル",
-        description=(
-            "下のボタンから通知を作成してね。\\n"
-            "宛先ユーザーID・題名・内容を入力すると、指定したユーザーへDMで送信するよ。\\n\\n"
-            "🔒 このパネルと送信操作はオーナー本人のみ利用できます。"
-        ),
-        color=discord.Color.blurple(),
-    )
-    await interaction.response.send_message(
-        embed=embed,
-        view=DirectNotificationPanel(),
-        ephemeral=True,
-    )
 
 # ==================================================
 # 絵柄の表示処理

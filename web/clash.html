@@ -721,13 +721,25 @@
       const d=await api("/api/crash/state");
       state.balance=Number(d.balance)||0;state.ready=true;
       if(d.active){
-        if(state.phase!=="running" || state.activeBet!==Number(d.active.bet))setRunning(d.active);
-        else{
+        if(d.active.cashed_out){
+          if(state.phase!=="cashed" || state.cashedOutAt===null){
+            if(state.phase!=="running" && state.phase!=="cashed")setRunning(d.active);
+            state.cashedOutAt=Number(d.active.bet)>0 ? Number(d.active.payout)/Number(d.active.bet) : (state.cashedOutAt||state.multiplier);
+            state.activeBet=0;state.phase="cashed";
+            statusBadge.textContent="キャッシュアウトされました "+Number(state.cashedOutAt).toFixed(2)+"x";
+            statusBadge.className="status-badge cash";
+          }
+          state.elapsed=Number(d.active.elapsed)||0;
+          state.serverMultiplier=Number(d.active.multiplier)||1;
+          state.multiplier=Math.max(state.multiplier,state.serverMultiplier);
+          state.roundStart=performance.now()-state.elapsed*1000;
+        }else if(state.phase!=="running" || state.activeBet!==Number(d.active.bet)){
+          setRunning(d.active);
+        }else{
           state.elapsed=Number(d.active.elapsed)||0;state.multiplier=Number(d.active.multiplier)||1;state.serverMultiplier=state.multiplier;
           state.roundStart=performance.now()-state.elapsed*1000;
-          if(d.active.cashed_out){state.cashedOutAt=state.multiplier;state.activeBet=0;}
         }
-      }else if(state.phase==="running"&&!crashShown){
+      }else if((state.phase==="running"||state.phase==="cashed")&&!crashShown){
         const finalCrash=Number(d.crashed_multiplier);
         if(Number.isFinite(finalCrash)&&finalCrash>=1)state.multiplier=finalCrash;
         finishCrash();
@@ -776,11 +788,11 @@
       const d=await api("/api/crash/cashout",{});
       const payout=Number(d.payout)||0,bet=state.activeBet;
       state.balance=Number(d.balance)||state.balance;state.cashedOutAt=Number(d.multiplier)||state.multiplier;
-      state.multiplier=state.cashedOutAt;state.activeBet=0;state.phase="cashed";
+      state.activeBet=0;state.phase="cashed";
       state.wins++;setProfit(payout-bet);
-      state.history.push(state.multiplier);renderHistory();
-      multiplierText.textContent=state.multiplier.toFixed(2)+"x";multiplierText.className="multiplier cashed";
-      statusBadge.textContent="キャッシュアウト済み "+state.multiplier.toFixed(2)+"x";statusBadge.className="status-badge cash";
+      state.history.push(state.cashedOutAt);renderHistory();
+      multiplierText.className="multiplier";
+      statusBadge.textContent="キャッシュアウトされました "+state.cashedOutAt.toFixed(2)+"x";statusBadge.className="status-badge cash";
       if(state.mode==="auto")scheduleAutoBet();
     }catch(e){
       if(e.data?.error==="crashed"){finishCrash();}
@@ -804,7 +816,7 @@
     const r=chartCanvas.getBoundingClientRect(),w=r.width,h=r.height;chartCtx.clearRect(0,0,w,h);
     chartCtx.strokeStyle="rgba(255,255,255,.045)";chartCtx.lineWidth=1;
     for(let i=1;i<5;i++){const y=h/5*i;chartCtx.beginPath();chartCtx.moveTo(0,y);chartCtx.lineTo(w,y);chartCtx.stroke();}
-    if(state.phase==="running"){
+    if(state.phase==="running" || state.phase==="cashed"){
       const elapsed=Math.max(0,(now-state.roundStart)/1000);
       const predicted=Math.exp(.085*elapsed+.0042*Math.pow(elapsed,1.65));
       state.multiplier=Math.max(state.multiplier,predicted);
@@ -813,6 +825,9 @@
       multiplierText.textContent=state.multiplier.toFixed(2)+"x";
       if(state.activeBet>0&&state.cashedOutAt===null){
         statusBadge.textContent="ペイアウト "+Math.floor(state.activeBet*state.multiplier).toLocaleString("en-US")+" OWO";
+      }else if(state.phase==="cashed"&&state.cashedOutAt!==null){
+        statusBadge.textContent="キャッシュアウトされました "+Number(state.cashedOutAt).toFixed(2)+"x";
+        statusBadge.className="status-badge cash";
       }
     }else if(state.phase==="countdown"){
       statusBadge.textContent=state.ready?"BETを入力してラウンド開始":"OWO残高を確認中";

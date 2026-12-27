@@ -11068,6 +11068,7 @@ def api_crash_cashout():
     if not web_th_csrf_ok():
         return jsonify({"error": "csrf_failed", "message": "ページを再読み込みしてください。"}), 403
     user_id = str(user["id"])
+    currency = crash_currency({})
     try:
         with connect(DATABASE_URL, connect_timeout=8) as connection:
             with connection.cursor() as cursor:

@@ -408,53 +408,48 @@ cursor: not-allowed;
   }
 }
  
-/* Desktop / tablet cabinet layout. Portrait phones keep the original layout. */
+/* Desktop / landscape tablet: use the same global navigation rail as every other game. */
 .road-side-info { display:none; }
 .desktop-side-nav { display:none!important; }
-.control-panel {
-    grid-area:controls;
-    min-width:0;
-    min-height:0;
-    overflow-y:auto;
-    justify-content:center;
-    padding:12px 10px;
-    gap:10px;
-    border-top:0;
-    border-right:1px solid #30394d;
-  }
-  .game-wrapper {
-    grid-area:game;
-    width:100%;
-    height:100%;
-    min-width:0;
-    min-height:0;
-    flex:none;
+
+@media (min-width:768px) and (orientation:landscape) {
+  .app-container {
+    position:fixed;
+    inset:0 auto 0 210px;
+    display:grid;
+    grid-template-columns:178px minmax(0,1fr) 122px;
+    grid-template-rows:58px minmax(0,1fr);
+    grid-template-areas:
+      "header header header"
+      "controls game stats";
+    width:calc(100vw - 210px);
+    height:100dvh;
+    max-width:none;
+    max-height:none;
     overflow:hidden;
   }
+  .top-header { grid-area:header; min-width:0; padding:7px 12px; }
+  .control-panel {
+    grid-area:controls; min-width:0; min-height:0; overflow-y:auto;
+    justify-content:center; padding:10px 8px; gap:9px;
+    border-top:0; border-right:1px solid #30394d;
+  }
+  .game-wrapper {
+    grid-area:game; width:100%; height:100%; min-width:0; min-height:0;
+    flex:none; overflow:hidden;
+  }
   .road-side-info {
-    grid-area:stats;
-    display:flex;
-    flex-direction:column;
-    gap:9px;
-    min-width:0;
-    min-height:0;
-    overflow-y:auto;
-    padding:12px 9px;
-    background:#181c28;
-    border-left:1px solid #30394d;
+    grid-area:stats; display:flex; flex-direction:column; gap:6px;
+    min-width:0; min-height:0; overflow-y:auto; padding:8px 6px;
+    background:#181c28; border-left:1px solid #30394d;
   }
-  .road-stat-card {
-    background:#212636;
-    border:1px solid #323a52;
-    border-radius:10px;
-    padding:10px 9px;
-  }
-  .road-stat-label { color:#91a0b6; font-size:10px; font-weight:800; letter-spacing:.7px; }
+  .road-stat-card { background:#212636; border:1px solid #323a52; border-radius:10px; padding:8px 6px; }
+  .road-stat-label { color:#91a0b6; font-size:9px; font-weight:800; letter-spacing:.7px; }
   .road-stat-value { color:#fff; font-size:clamp(15px,1.5vw,22px); font-weight:900; margin-top:5px; overflow-wrap:anywhere; }
   .road-stat-value.accent { color:#2ed573; }
-  .bet-input-box { min-width:0; padding:4px 5px; }
+  .bet-input-box { min-width:0; padding:4px; }
   .bet-value-wrap { font-size:12px; }
-  .bet-value-wrap input { width:48px; font-size:13px; }
+  .bet-value-wrap input { width:52px; font-size:13px; }
   .bet-btn-small { font-size:10px; padding:5px 6px; }
   .quick-bets { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .quick-btn { font-size:11px; padding:8px 2px; }
@@ -464,16 +459,13 @@ cursor: not-allowed;
   .btn-play, .btn-go { min-height:46px; font-size:16px; }
   .btn-cashout { min-height:46px; }
 }
-@media (min-width: 768px) and (orientation: landscape) and (max-width: 1050px) {
-  .app-container { left:210px; width:calc(100vw - 210px); grid-template-columns:178px minmax(0,1fr) 122px; }
-  .road-side-info { padding:8px 6px; gap:6px; }
-  .road-stat-card { padding:8px 6px; }
-  .road-stat-label { font-size:9px; }
+@media (min-width:1051px) and (orientation:landscape) {
+  .app-container {
+    left:184px;
+    width:calc(100vw - 184px);
+    grid-template-columns:214px minmax(0,1fr) 164px;
+  }
 }
-@media (min-width: 1051px) and (orientation: landscape) {
-  .app-container { left:184px; width:calc(100vw - 184px); }
-}
-
 /* iPad portrait: tablet dashboard, with the game kept wide and controls compact. */
 @media (min-width: 768px) and (orientation: portrait) {
   html, body { width:100%; height:100%; overflow:hidden; }
@@ -517,7 +509,7 @@ cursor: not-allowed;
   .action-row { min-height:48px; }
 }
 </style>
-<script defer src="/global-desktop.js?v=5"></script>
+<link rel="stylesheet" href="/global-desktop.css?v=8">\n<script defer src="/global-desktop.js?v=5"></script>
 </head>
 <body>
 <div class="app-container">

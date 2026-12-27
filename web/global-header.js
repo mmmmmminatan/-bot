@@ -12,4 +12,31 @@ if(!document.querySelector('.mbot-global-nav')){
   nav.innerHTML='<a href="/" aria-label="LOBBY" class="'+(location.pathname==='/'?'active':'')+'"><img class="mbot-nav-icon-img" src="/game-icon-webp/lobby.webp" alt=""><span>LOBBY</span></a><a href="/#gameSearch" aria-label="CASINO" class="'+(location.pathname!=='/'?'active':'')+'"><img class="mbot-nav-icon-img" src="/game-icon-webp/casino.webp" alt=""><span>CASINO</span></a><a href="/chat" aria-label="CHAT"><img class="mbot-nav-icon-img" src="/game-icon-webp/chat.webp" alt=""><span>CHAT</span></a><a href="/rewards" aria-label="REWARD"><img class="mbot-nav-icon-img" src="/game-icon-webp/reward.webp" alt=""><span>REWARD</span></a>';
   document.body.append(nav);
   document.body.classList.add('mbot-has-global-nav');
-}})();
+}
+// Shared toast notifications (same UI on every game page).
+const mbotToastStyle=document.createElement('style');
+mbotToastStyle.textContent=`
+#mbot-toast-stack{position:fixed;z-index:2147483000;top:calc(env(safe-area-inset-top,0px) + 76px);left:50%;transform:translateX(-50%);width:min( min(460px,calc(100vw - 28px)),460px);display:grid;gap:9px;pointer-events:none;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+.mbot-toast{position:relative;display:grid;grid-template-columns:52px minmax(0,1fr) 28px;align-items:center;gap:12px;min-height:72px;padding:10px 12px;background:#20252b;border:1px solid #303943;border-radius:12px;box-shadow:0 8px 28px #0008;color:#f5f7fa;overflow:hidden;pointer-events:auto;animation:mbot-toast-in .22s ease-out}
+.mbot-toast-icon{width:48px;height:48px;display:grid;place-items:center;color:#13d6b0;font-size:23px;background:#111a20;border-radius:8px}
+.mbot-toast-title{font-size:14px;font-weight:850;line-height:1.35}
+.mbot-toast-message{margin-top:4px;color:#aebbc5;font-size:12px;line-height:1.4;overflow-wrap:anywhere}
+.mbot-toast-close{width:28px;height:32px;padding:0;border:0;background:transparent;color:#9ba9b5;font-size:22px;cursor:pointer}
+.mbot-toast-progress{position:absolute;left:0;bottom:0;height:2px;background:#91a5b4;opacity:.9;animation:mbot-toast-life 5s linear forwards}
+.mbot-toast.error .mbot-toast-icon{color:#ff7777}.mbot-toast.warning .mbot-toast-icon{color:#ffbd4a}.mbot-toast.info .mbot-toast-icon{color:#13d6b0}
+@keyframes mbot-toast-in{from{opacity:0;transform:translateY(-10px)}to{opacity:1;transform:translateY(0)}}
+@keyframes mbot-toast-life{from{width:100%}to{width:0}}
+@media(max-width:600px){#mbot-toast-stack{top:calc(env(safe-area-inset-top,0px) + 72px)}.mbot-toast{min-height:68px;grid-template-columns:44px minmax(0,1fr) 26px;gap:10px;padding:9px 10px}.mbot-toast-icon{width:42px;height:42px}}
+`;
+document.head.append(mbotToastStyle);
+const mbotToastStack=document.createElement('div');mbotToastStack.id='mbot-toast-stack';mbotToastStack.setAttribute('aria-live','polite');mbotToastStack.setAttribute('aria-atomic','false');document.body.append(mbotToastStack);
+window.MBOT_NOTIFY=(title,message='',kind='info')=>{
+ const toast=document.createElement('div');toast.className='mbot-toast '+(kind==='error'?'error':kind==='warning'?'warning':'info');
+ const icon=document.createElement('div');icon.className='mbot-toast-icon';icon.textContent=kind==='error'?'!':kind==='warning'?'⚠':'↗';
+ const content=document.createElement('div');const heading=document.createElement('div');heading.className='mbot-toast-title';heading.textContent=String(title||'通知');const body=document.createElement('div');body.className='mbot-toast-message';body.textContent=String(message||'');content.append(heading,body);
+ const close=document.createElement('button');close.className='mbot-toast-close';close.type='button';close.setAttribute('aria-label','閉じる');close.textContent='×';close.onclick=()=>toast.remove();
+ const progress=document.createElement('div');progress.className='mbot-toast-progress';toast.append(icon,content,close,progress);mbotToastStack.append(toast);
+ while(mbotToastStack.children.length>3)mbotToastStack.firstElementChild.remove();
+ const timer=setTimeout(()=>toast.remove(),5000);close.addEventListener('click',()=>clearTimeout(timer),{once:true});
+};
+})();

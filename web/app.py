@@ -1778,6 +1778,16 @@ def api_plinko_play():
 
 
 
+
+@app.get('/dice')
+@app.get('/dice.html')
+def dice_page():
+    response = send_from_directory(BASE_DIR, 'dice.html')
+    response.headers['Cache-Control'] = 'no-store, no-cache, must-revalidate, max-age=0'
+    response.headers['Pragma'] = 'no-cache'
+    response.headers['Expires'] = '0'
+    return response
+
 @app.post('/api/dice/play')
 def api_dice_play():
     """Settle a Dice round against the authenticated user's OWO score."""

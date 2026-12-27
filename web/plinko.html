@@ -899,10 +899,10 @@ nav>
         betAmount, rows, risk: preview.risk || currentRisk,
         path: null, bucketIndex: null, currentRow: 0,
         x: startX, y: layout.startY - layout.spacingY * 0.9,
-        vx: 0, vy: 0, gravity: layout.spacingY * 9.5,
+        vx: (Math.random() < 0.5 ? -1 : 1) * layout.spacingX * (1.15 + Math.random() * 0.35), vy: 0, gravity: layout.spacingY * 9.5,
         finished: false, serverConfirmed: false, serverResult: null,
         color: preview.risk === 'high' ? '#ff2a55' : preview.risk === 'medium' ? '#ff7b00' : '#ffbb00',
-        trail: [], hitPegRows: new Set(), elapsed: 0, bounceSeed: Math.floor(Math.random() * 8), previewDrift: (Math.random() < 0.5 ? -1 : 1) * layout.spacingX * (0.45 + Math.random() * 0.45), previewTurnAt: 0.12 + Math.random() * 0.18
+        trail: [], hitPegRows: new Set(), elapsed: 0, bounceSeed: Math.floor(Math.random() * 8), previewDrift: (Math.random() < 0.5 ? -1 : 1) * layout.spacingX * (1.25 + Math.random() * 0.45), previewTurnAt: 0.10 + Math.random() * 0.10
       };
       balls.push(ball);
       return ball;
@@ -1005,7 +1005,7 @@ nav>
             ball.previewDrift *= -1;
             ball.previewTurnAt += 0.16 + Math.random() * 0.22;
           }
-          const driftResponse = Math.min(1, h * 3.8);
+          const driftResponse = Math.min(1, h * 7.5);
           ball.vx += (ball.previewDrift - ball.vx) * driftResponse;
           ball.vy += ball.gravity * h;
           ball.x += ball.vx * h;

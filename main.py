@@ -14990,8 +14990,16 @@ async def web_users_command(interaction: discord.Interaction):
     for user_id, display_name, username, visits, first_seen, last_seen in rows:
         name = str(display_name or username or "Discord User")[:80]
         handle = f"@{username}" if username else "ユーザー名不明"
-        first_text = first_seen.strftime("%Y-%m-%d %H:%M UTC") if first_seen else "不明"
-        last_text = last_seen.strftime("%Y-%m-%d %H:%M UTC") if last_seen else "不明"
+        def _format_web_user_time(value):
+            if not value:
+                return "不明"
+            if hasattr(value, "strftime"):
+                return value.strftime("%Y-%m-%d %H:%M UTC")
+            # DBドライバーによって日時が文字列で返る場合に対応
+            return str(value).replace("T", " ")[:16] + " UTC"
+
+        first_text = _format_web_user_time(first_seen)
+        last_text = _format_web_user_time(last_seen)
         embed.add_field(
             name=name,
             value=(

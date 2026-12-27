@@ -11726,37 +11726,73 @@ def _simulate_plinko_2d(rows=16):
 
 
 def _plinko_multipliers(rows=16, risk="medium"):
-    """Return symmetric multipliers calibrated to about 95% RTP where the base RTP exceeds 100%."""
-    curves = {
-        "low":    [3.0, 2.2, 1.8, 1.5, 1.3, 1.15, 1.05, 0.95, 0.85, 0.95, 1.05, 1.15, 1.3, 1.5, 1.8, 2.2, 3.0],
-        "medium": [16, 9, 4, 2, 1.5, 1.2, 1, 0.75, 0.5, 0.75, 1, 1.2, 1.5, 2, 4, 9, 16],
-        "high":   [100, 40, 15, 6, 3, 1.5, 0.8, 0.4, 0.2, 0.4, 0.8, 1.5, 3, 6, 15, 40, 100],
+    """Match the exact 8-16 row payout tables and 95.5% calibration shown in plinko.html."""
+    import math
+
+    base_multipliers = {
+        "low": {
+            8: [5.6, 2.1, 1.1, 1, 0.5, 1, 1.1, 2.1, 5.6],
+            9: [5.6, 2, 1.6, 1, 0.7, 0.7, 1, 1.6, 2, 5.6],
+            10: [8.9, 3, 1.4, 1.1, 1, 0.5, 1, 1.1, 1.4, 3, 8.9],
+            11: [8.4, 3, 1.9, 1.3, 1, 0.7, 0.7, 1, 1.3, 1.9, 3, 8.4],
+            12: [10, 3, 1.6, 1.4, 1.1, 1, 0.5, 1, 1.1, 1.4, 1.6, 3, 10],
+            13: [8.1, 4, 3, 1.9, 1.2, 0.9, 0.7, 0.7, 0.9, 1.2, 1.9, 3, 4, 8.1],
+            14: [7.1, 4, 1.9, 1.4, 1.3, 1.1, 1, 0.5, 1, 1.1, 1.3, 1.4, 1.9, 4, 7.1],
+            15: [15, 8, 3, 2, 1.5, 1.1, 1, 0.7, 0.7, 1, 1.1, 1.5, 2, 3, 8, 15],
+            16: [16, 9, 2, 1.4, 1.4, 1.2, 1.1, 1, 0.5, 1, 1.1, 1.2, 1.4, 1.4, 2, 9, 16],
+        },
+        "medium": {
+            8: [13, 3, 1.3, 0.7, 0.4, 0.7, 1.3, 3, 13],
+            9: [18, 4, 1.7, 0.9, 0.5, 0.5, 0.9, 1.7, 4, 18],
+            10: [22, 5, 2, 1.4, 0.6, 0.4, 0.6, 1.4, 2, 5, 22],
+            11: [24, 6, 3, 1.8, 0.7, 0.5, 0.5, 0.7, 1.8, 3, 6, 24],
+            12: [33, 11, 4, 2, 1.1, 0.6, 0.3, 0.6, 1.1, 2, 4, 11, 33],
+            13: [43, 13, 6, 3, 1.3, 0.7, 0.4, 0.4, 0.7, 1.3, 3, 6, 13, 43],
+            14: [58, 15, 7, 4, 1.9, 1, 0.5, 0.2, 0.5, 1, 1.9, 4, 7, 15, 58],
+            15: [88, 18, 11, 5, 3, 1.3, 0.5, 0.3, 0.3, 0.5, 1.3, 3, 5, 11, 18, 88],
+            16: [110, 41, 10, 5, 3, 1.5, 1, 0.5, 0.3, 0.5, 1, 1.5, 3, 5, 10, 41, 110],
+        },
+        "high": {
+            8: [29, 4, 1.5, 0.3, 0.2, 0.3, 1.5, 4, 29],
+            9: [43, 7, 2, 0.6, 0.2, 0.2, 0.6, 2, 7, 43],
+            10: [76, 10, 3, 0.9, 0.3, 0.2, 0.3, 0.9, 3, 10, 76],
+            11: [120, 14, 5.2, 1.4, 0.4, 0.2, 0.2, 0.4, 1.4, 5.2, 14, 120],
+            12: [170, 24, 8.1, 2, 0.7, 0.2, 0.2, 0.2, 0.7, 2, 8.1, 24, 170],
+            13: [260, 37, 11, 4, 1, 0.2, 0.2, 0.2, 0.2, 1, 4, 11, 37, 260],
+            14: [420, 56, 18, 5, 1.9, 0.3, 0.2, 0.2, 0.2, 0.3, 1.9, 5, 18, 56, 420],
+            15: [620, 83, 27, 8, 3, 0.5, 0.2, 0.2, 0.2, 0.2, 0.5, 3, 8, 27, 83, 620],
+            16: [1000, 130, 26, 9, 4, 2, 0.2, 0.2, 0.2, 0.2, 0.2, 2, 4, 9, 26, 130, 1000],
+        },
     }
-    # Per-row/risk scaling factors; only configurations whose original RTP exceeded 100% are adjusted.
-    rtp_scales = {
-        "low": {8: 0.854233, 9: 0.860672, 10: 0.885813, 11: 0.889409, 12: 0.908013, 13: 0.912262, 14: 0.924642, 15: 0.925679, 16: 0.936805},
-        "medium": {9: 0.785657, 10: 0.861342, 11: 0.887073, 12: 0.945434},
-        "high": {9: 0.408410, 10: 0.502168, 11: 0.584970, 12: 0.676766, 13: 0.752328, 14: 0.834635, 15: 0.908002},
-    }
+
     risk = str(risk).lower()
     risk = {"med": "medium", "mid": "medium", "normal": "medium"}.get(risk, risk)
-    rows = max(8, min(24, int(rows)))
-    if rows == 8 and risk == "medium":
-        values = [3.8, 2.4, 1.4, 0.75, 0.45, 0.75, 1.4, 2.4, 3.8]
-    elif rows == 8 and risk == "high":
-        values = [5.2, 2.6, 1.1, 0.5, 0.25, 0.5, 1.1, 2.6, 5.2]
-    else:
-        base = curves.get(risk, curves["medium"])
-        count = rows + 1
-        values = []
-        for index in range(count):
-            position = index * 16 / (count - 1)
-            low = int(position)
-            high = min(16, low + 1)
-            fraction = position - low
-            values.append(base[low] * (1 - fraction) + base[high] * fraction)
-    scale = rtp_scales.get(risk, {}).get(rows, 1.0)
-    return [round(value * scale, 2) for value in values]
+    if risk not in base_multipliers:
+        risk = "medium"
+    rows = max(8, min(16, int(rows)))
+    base = base_multipliers[risk][rows]
+
+    # Keep this calibration identical to the browser's calculateRTP()/MULTIPLIERS.
+    target_rtp = 0.955
+    denom = 2 ** rows
+    edge_ev = 0.0
+    inner_ev = 0.0
+    for index, value in enumerate(base):
+        probability = math.comb(rows, index) / denom
+        if index == 0 or index == rows:
+            edge_ev += probability * value
+        else:
+            inner_ev += probability * value
+
+    scale = max(0.5, (target_rtp - edge_ev) / inner_ev) if inner_ev > 0 else 1.0
+    # JavaScript Math.round behavior (positive values), not Python's bankers' rounding.
+    return [
+        (math.floor(value * 10 * scale + 0.5) / 10)
+        if value * scale >= 10
+        else (math.floor(value * 100 * scale + 0.5) / 100)
+        for index, value in enumerate(base)
+        if True
+    ]
 
 
 @app.route("/api/owo/events", methods=["GET"])

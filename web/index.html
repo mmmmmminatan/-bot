@@ -97,6 +97,7 @@
     .wallet-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:18px 0;border-top:1px solid var(--line)}.wallet-row strong{font-size:24px}
     .search-wrap{margin:0 0 24px;position:relative}.search-wrap input{width:100%;height:58px;border:1px solid var(--line);border-radius:16px;background:#111015;color:var(--text);padding:0 20px 0 52px;font-size:16px;outline:none}.search-wrap input:focus{border-color:#5a5261}.search-wrap:before{content:"⌕";position:absolute;left:19px;top:7px;font-size:32px;color:var(--muted)}
     .category-tabs{display:flex;gap:10px;overflow-x:auto;scrollbar-width:none;padding:0 0 6px;margin:0 0 42px}.category-tabs::-webkit-scrollbar{display:none}.category-tab{white-space:nowrap;border:1px solid transparent;background:#151319;color:var(--muted);border-radius:14px;padding:15px 20px;font-size:14px;font-weight:850}.category-tab.active{background:#24212a;color:#fff;border-color:#302b37}
+.online-casino-mark{display:inline-block;color:currentColor;font-size:.9em;font-weight:900;line-height:1;vertical-align:.04em;margin-right:3px;filter:grayscale(1)}
     .section-head{display:flex;align-items:center;gap:12px;margin:0 0 20px}.section-head h2{margin:0;font-size:23px;font-weight:900;letter-spacing:-.03em}.section-head:after{content:"";height:1px;background:var(--line);flex:1}
     .games{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
     .game-category{margin:0 0 42px}.section-more{margin-left:auto;color:var(--muted);font-size:11px;white-space:nowrap}
@@ -484,6 +485,10 @@
           <a class="game" href="/royaljewelblast" aria-label="JEWEL BLASTをプレイ"><img class="game-icon" src="/game-icon-webp/a_bright_glossy_colorful_game_poster_in_the_same.webp" alt="JEWEL BLAST" loading="lazy"><div class="game-name">JEWEL BLAST</div></a>
           <a class="game" href="/excavation" aria-label="発掘スロットをプレイ"><img class="game-icon" src="/game-icon-webp/a_polished_game_style_icon_like_the_previous_one_b.webp" alt="EXCAVATION SLOT" loading="lazy"><div class="game-name">EXCAVATION SLOT</div></a>
         </div>
+      </section>
+      <section class="game-category online-casino-category" aria-labelledby="onlineCasinoTitle">
+        <div class="section-head"><h2 id="onlineCasinoTitle"><span aria-hidden="true" class="online-casino-mark">◎</span> ONLINE CASINO</h2></div>
+        <div class="games horizontal-games" id="onlineCasinoGames" aria-label="ONLINE CASINO"></div>
       </section>
       <section class="win-feed" aria-labelledby="winFeedTitle">
         <h2 id="winFeedTitle">🏆 WIN FEED <small class="win-feed-sub" id="winFeedSubtitle">LATEST GAME RESULTS</small></h2>

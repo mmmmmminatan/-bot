@@ -373,6 +373,61 @@
       .mbet-original-games::-webkit-scrollbar{display:none}
       .mbet-original-games .game-name{font-size:15px;font-weight:800;white-space:nowrap}
     </style>
+
+<style id="landscape-unified-category-icon-size">
+/* In landscape, every category uses the exact MBET ORIGINAL poster tile dimensions. */
+@media (min-width:681px) and (orientation:landscape) {
+  .game-category:not([aria-labelledby="newGamesTitle"]) .games {
+    display:flex!important;
+    flex-wrap:nowrap!important;
+    align-items:flex-start!important;
+    justify-content:flex-start!important;
+    gap:4px!important;
+    overflow-x:auto!important;
+    overflow-y:hidden!important;
+    scroll-snap-type:x mandatory!important;
+    scrollbar-width:none!important;
+    padding:8px 2px 12px!important;
+  }
+  .game-category:not([aria-labelledby="newGamesTitle"]) .games::-webkit-scrollbar {
+    display:none!important;
+  }
+  .game-category:not([aria-labelledby="newGamesTitle"]) .game {
+    display:flex!important;
+    flex:0 0 100px!important;
+    width:100px!important;
+    min-width:100px!important;
+    max-width:100px!important;
+    height:auto!important;
+    align-self:flex-start!important;
+    scroll-snap-align:start!important;
+    margin:0!important;
+    padding:2px!important;
+  }
+  .game-category:not([aria-labelledby="newGamesTitle"]) .game-icon {
+    display:block!important;
+    flex:0 0 142.86px!important;
+    width:100px!important;
+    min-width:100px!important;
+    max-width:100px!important;
+    height:142.86px!important;
+    min-height:142.86px!important;
+    max-height:142.86px!important;
+    aspect-ratio:auto!important;
+    object-fit:cover!important;
+    overflow:hidden!important;
+    border-radius:0!important;
+  }
+  .game-category:not([aria-labelledby="newGamesTitle"]) .game-icon img {
+    display:block!important;
+    width:100%!important;
+    height:100%!important;
+    object-fit:cover!important;
+    object-position:center!important;
+    transform:none!important;
+  }
+}
+</style>
 </head>
 <body>
   <div class="shell">

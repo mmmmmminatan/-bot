@@ -14940,6 +14940,8 @@ def _load_web_authenticated_users():
         raise RuntimeError("DATABASE_URL is not configured")
     with connect(DATABASE_URL, connect_timeout=8) as connection:
         with connection.cursor() as cursor:
+            cursor.execute("SELECT COUNT(DISTINCT user_id) FROM web_visit_sessions")
+            total = int(cursor.fetchone()[0] or 0)
             cursor.execute("""
                 SELECT s.user_id,
                        (SELECT display_name FROM web_visit_sessions v
@@ -14952,7 +14954,7 @@ def _load_web_authenticated_users():
                 ORDER BY MAX(s.last_seen) DESC
                 LIMIT 20
             """)
-            return cursor.fetchall()
+            return total, cursor.fetchall()
 
 
 @bot.tree.command(
@@ -14966,7 +14968,7 @@ async def web_users_command(interaction: discord.Interaction):
         return
 
     try:
-        rows = await asyncio.to_thread(_load_web_authenticated_users)
+        total, rows = await asyncio.to_thread(_load_web_authenticated_users)
     except Exception:
         app.logger.exception("Could not load Mbot Web authenticated users")
         await interaction.followup.send(
@@ -14975,7 +14977,7 @@ async def web_users_command(interaction: discord.Interaction):
         )
         return
 
-    if not rows:
+    if total == 0:
         await interaction.followup.send(
             "Mbot WebでDiscord認証したユーザーはまだいません。",
             ephemeral=True,
@@ -14984,7 +14986,7 @@ async def web_users_command(interaction: discord.Interaction):
 
     embed = discord.Embed(
         title="🌐 Mbot Web 認証ユーザー一覧",
-        description=f"直近の認証ユーザー **{len(rows)}人**（最大20人）",
+        description=f"**認証済みユーザー総数：{total:,}人**\\n直近のユーザーを最大20人表示",
         color=discord.Color.blurple(),
     )
     for user_id, display_name, username, visits, first_seen, last_seen in rows:

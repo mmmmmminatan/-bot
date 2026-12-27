@@ -1514,11 +1514,6 @@ async def on_ready():
         synced = await bot.tree.sync()
         print(f"グローバルスラッシュコマンド同期: {len(synced)}個")
 
-        # Mbotの指定サーバーへギルドコマンドとして即時同期
-        notify_guild = discord.Object(id=1553043298023637122)
-        bot.tree.copy_global_to(guild=notify_guild)
-        guild_synced = await bot.tree.sync(guild=notify_guild)
-        print(f"[MBOT MAIN GUILD] 1553043298023637122: {len(guild_synced)} commands synced")
     except Exception:
         print("[SLASH SYNC ERROR]")
         traceback.print_exc()

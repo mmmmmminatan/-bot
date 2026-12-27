@@ -844,7 +844,7 @@ nav>
       const spacingY = availH / currentRows;
 
       const pegRadius = Math.max(2.3, Math.min(4.8, spacingX * 0.145));
-      const ballRadius = Math.max(4.5, Math.min(9.5, spacingX * 0.29));
+      const ballRadius = Math.max(4.2, Math.min(8.5, spacingX * 0.235));
 
       layout = {
         width: w,
@@ -902,7 +902,7 @@ nav>
         vx: 0, vy: 0, gravity: layout.spacingY * 9.5,
         finished: false, serverConfirmed: false, serverResult: null,
         color: preview.risk === 'high' ? '#ff2a55' : preview.risk === 'medium' ? '#ff7b00' : '#ffbb00',
-        trail: [], hitPegRows: new Set(), elapsed: 0, bounceSeed: Math.floor(Math.random() * 8)
+        trail: [], hitPegRows: new Set(), elapsed: 0, bounceSeed: Math.floor(Math.random() * 8), previewDrift: (Math.random() < 0.5 ? -1 : 1) * layout.spacingX * (0.45 + Math.random() * 0.45), previewTurnAt: 0.12 + Math.random() * 0.18
       };
       balls.push(ball);
       return ball;
@@ -976,11 +976,11 @@ nav>
           const diagonalSide = routeBit === 0 ? -1 : 1;
           const style = getBounceStyle(ball, row);
           const diagonalReach = (layout.pegRadius + layout.ballRadius) *
-            (0.72 + (style.kick - 0.82) * 0.12);
+            (1.02 + (style.kick - 0.82) * 0.08);
           ball.motionPlan.push({
             x: (peg ? peg.x : leftEdge + rightsAtRow[row] * layout.spacingX) + diagonalSide * diagonalReach,
             y: (peg ? peg.y : layout.startY + row * layout.spacingY) +
-              (layout.pegRadius + layout.ballRadius) * (0.28 + style.lift * 0.08),
+              (layout.pegRadius + layout.ballRadius) * (0.48 + style.lift * 0.06),
             row,
             isPocket: false
           });
@@ -1000,13 +1000,24 @@ nav>
         ball.elapsed += h;
 
         if (!ball.serverConfirmed) {
-          // Start falling immediately while the server chooses the outcome.
+          // Provisional motion is random-looking until the authoritative route arrives.
+          if (ball.elapsed >= ball.previewTurnAt) {
+            ball.previewDrift *= -1;
+            ball.previewTurnAt += 0.16 + Math.random() * 0.22;
+          }
+          const driftResponse = Math.min(1, h * 3.8);
+          ball.vx += (ball.previewDrift - ball.vx) * driftResponse;
           ball.vy += ball.gravity * h;
           ball.x += ball.vx * h;
           ball.y += ball.vy * h;
-          if (ball.y > layout.bucketY + layout.spacingY) {
-            ball.y = layout.bucketY + layout.spacingY;
-            ball.vy = Math.min(ball.vy, layout.spacingY * 2.2);
+          const leftLimit = layout.centerX - layout.spacingX * 1.2;
+          const rightLimit = layout.centerX + layout.spacingX * 1.2;
+          if (ball.x < leftLimit) { ball.x = leftLimit; ball.vx = Math.abs(ball.vx) * 0.45; ball.previewDrift = Math.abs(ball.previewDrift); }
+          if (ball.x > rightLimit) { ball.x = rightLimit; ball.vx = -Math.abs(ball.vx) * 0.45; ball.previewDrift = -Math.abs(ball.previewDrift); }
+          if (ball.y > layout.bucketY - layout.spacingY * 0.12) {
+            ball.y = layout.bucketY - layout.spacingY * 0.12;
+            ball.vy = 0;
+            ball.vx *= 0.94;
           }
           continue;
         }

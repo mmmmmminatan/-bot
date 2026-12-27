@@ -761,6 +761,31 @@
           document.getElementById('welcomeText').textContent = translations[language].accountError;
         }
       }
+      let balanceRefreshBusy=false;
+      async function refreshDisplayedBalance(){
+        if(balanceRefreshBusy || document.visibilityState==='hidden') return;
+        balanceRefreshBusy=true;
+        try{
+          const response=await fetch('/api/me?fresh=1&_='+Date.now(),{
+            credentials:'same-origin',cache:'no-store',headers:{'Accept':'application/json'}
+          });
+          if(!response.ok) return;
+          const data=await response.json();
+          if(!data.authenticated) return;
+          const balance=Number(data.balance);
+          const owo=Number(data.owo_balance);
+          if(Number.isFinite(balance)) document.getElementById('balanceValue').textContent=balance.toLocaleString('en-US');
+          if(Number.isFinite(owo)){
+            document.getElementById('owoBalanceValue').textContent=owo.toLocaleString('en-US');
+            document.getElementById('profileDialogBalance').textContent=owo.toLocaleString('ja-JP')+' OWO';
+          }
+        }catch(error){console.warn('[BALANCE REFRESH]',error);}
+        finally{balanceRefreshBusy=false;}
+      }
+      window.addEventListener('mbot:balance-updated',refreshDisplayedBalance);
+      window.addEventListener('focus',refreshDisplayedBalance);
+      document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')refreshDisplayedBalance();});
+      setInterval(refreshDisplayedBalance,5000);
       const maintenanceDialog=document.getElementById('maintenanceDialog');
       const maintenanceGames=[
         ['plinko','プリンコ'],['roulette','ルーレット'],['roulettecolors','COLOR ROULETTE'],['poker','ポーカー'],['blackjack','ブラックジャック'],
@@ -1030,9 +1055,10 @@
       document.getElementById('bonusInfoClose')?.addEventListener('click',()=>bonusInfoDialog?.close());
       bonusInfoDialog?.addEventListener('click',event=>{if(event.target===bonusInfoDialog)bonusInfoDialog.close();});
       // Re-check on OAuth return and when Safari restores the page from its cache.
-      loadAccount();
+      loadAccount().then(()=>refreshDisplayedBalance());
       window.addEventListener('pageshow', event => {
-        if (event.persisted || new URLSearchParams(location.search).has('login')) loadAccount();
+        if (event.persisted || new URLSearchParams(location.search).has('login')) loadAccount().then(()=>refreshDisplayedBalance());
+        else refreshDisplayedBalance();
       });
     })();
   </script>

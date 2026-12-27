@@ -2672,20 +2672,10 @@ def api_coinflip_state():
         return jsonify({"error": "database_unavailable"}), 503
     try:
         user_id = str(user["id"])
-        # Coin Flip balance is read directly from the canonical OWO wallet.
-        # Do not use the shared stale-while-revalidate cache here: a transient
-        # cache miss or stale fallback must never render a false zero balance.
+        # Match the exact OWO balance source used by the global site header (/api/me).
+        balance = int(read_owo_score(user_id))
         with db_connection(DATABASE_URL, connect_timeout=8, read_only=True) as connection:
             with connection.cursor() as cursor:
-                cursor.execute(
-                    "SELECT balance FROM web_owo_balances WHERE user_id=%s",
-                    (user_id,),
-                )
-                balance_row = cursor.fetchone()
-                if balance_row is None:
-                    balance = 0
-                else:
-                    balance = int(balance_row[0] or 0)
                 cursor.execute("""
                     SELECT bet, streak, status
                     FROM web_coinflip_active_rounds
@@ -3293,27 +3283,24 @@ def api_coinflip_state():
     user = session.get("user")
     if not user:
         return jsonify({"error": "login_required"}), 401
-    currency = request.args.get("currency", "$")
-    if currency not in ("$", "OWO"):
-        return jsonify({"error": "invalid_currency"}), 400
     try:
-        balance = read_owo_balance(user["id"]) if currency == "OWO" else read_balance(user["id"])
-        with db_connection(DATABASE_URL, connect_timeout=8) as connection:
+        user_id = str(user["id"])
+        balance = int(read_owo_score(user_id))
+        with db_connection(DATABASE_URL, connect_timeout=8, read_only=True) as connection:
             with connection.cursor() as cursor:
                 cursor.execute("""
-                    CREATE TABLE IF NOT EXISTS web_coinflip_stakes (
-                        user_id TEXT NOT NULL, currency TEXT NOT NULL,
-                        fixed_bet BIGINT NOT NULL, locked_until TIMESTAMPTZ NOT NULL,
-                        PRIMARY KEY (user_id, currency))
-                """)
-                cursor.execute("SELECT fixed_bet, locked_until > NOW() FROM web_coinflip_stakes WHERE user_id=%s AND currency=%s",
-                               (str(user["id"]), currency))
+                    SELECT bet, streak, status
+                    FROM web_coinflip_active_rounds
+                    WHERE user_id=%s
+                """, (user_id,))
                 row = cursor.fetchone()
-        return jsonify({"balance": balance, "fixed_bet": int(row[0]) if row and row[1] else None,
-                        "locked": bool(row and row[1]), "payout_multiplier": 1.95, "max_bet": 1000000})
+        active = {"bet": int(row[0]), "streak": int(row[1])} if row and row[2] == "active" else None
+        return jsonify({"ok": True, "currency": "OWO", "balance": balance,
+                        "active_round": active, "max_bet": 1000000})
     except Exception:
         app.logger.exception("Coinflip state failed")
-        return jsonify({"error": "database_unavailable"}), 503
+        return jsonify({"ok": False, "error": "balance_read_failed",
+                        "message": "OWO残高を取得できませんでした。再読み込みしてください。"}), 503
 
 
 @app.post("/api/coinflip/play")
@@ -3796,27 +3783,24 @@ def api_coinflip_state():
     user = session.get("user")
     if not user:
         return jsonify({"error": "login_required"}), 401
-    currency = request.args.get("currency", "$")
-    if currency not in ("$", "OWO"):
-        return jsonify({"error": "invalid_currency"}), 400
     try:
-        balance = read_owo_balance(user["id"]) if currency == "OWO" else read_balance(user["id"])
-        with db_connection(DATABASE_URL, connect_timeout=8) as connection:
+        user_id = str(user["id"])
+        balance = int(read_owo_score(user_id))
+        with db_connection(DATABASE_URL, connect_timeout=8, read_only=True) as connection:
             with connection.cursor() as cursor:
                 cursor.execute("""
-                    CREATE TABLE IF NOT EXISTS web_coinflip_stakes (
-                        user_id TEXT NOT NULL, currency TEXT NOT NULL,
-                        fixed_bet BIGINT NOT NULL, locked_until TIMESTAMPTZ NOT NULL,
-                        PRIMARY KEY (user_id, currency))
-                """)
-                cursor.execute("SELECT fixed_bet, locked_until > NOW() FROM web_coinflip_stakes WHERE user_id=%s AND currency=%s",
-                               (str(user["id"]), currency))
+                    SELECT bet, streak, status
+                    FROM web_coinflip_active_rounds
+                    WHERE user_id=%s
+                """, (user_id,))
                 row = cursor.fetchone()
-        return jsonify({"balance": balance, "fixed_bet": int(row[0]) if row and row[1] else None,
-                        "locked": bool(row and row[1]), "payout_multiplier": 1.95, "max_bet": 1000000})
+        active = {"bet": int(row[0]), "streak": int(row[1])} if row and row[2] == "active" else None
+        return jsonify({"ok": True, "currency": "OWO", "balance": balance,
+                        "active_round": active, "max_bet": 1000000})
     except Exception:
         app.logger.exception("Coinflip state failed")
-        return jsonify({"error": "database_unavailable"}), 503
+        return jsonify({"ok": False, "error": "balance_read_failed",
+                        "message": "OWO残高を取得できませんでした。再読み込みしてください。"}), 503
 
 
 @app.post("/api/coinflip/play")

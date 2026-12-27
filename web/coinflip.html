@@ -1,70 +1,1064 @@
-<!doctype html>
-<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover"><meta name="theme-color" content="#041225"><title>COIN FLIP | MBOT ROYAL</title>
-<style>
-*{box-sizing:border-box}body{margin:0;overflow-x:hidden;background:#101720;color:#f5f6f8;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}.wrap{width:100%;max-width:980px;margin:auto;padding:18px 14px 40px}.top{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:#aebbc5}.top a{color:inherit;text-decoration:none}.heading{margin:24px 0 14px}.heading h1{font-size:28px;margin:0;font-weight:900}.heading p{color:#aebbc5;font-size:13px}.panel{background:#192631;border:1px solid #30414e;border-radius:17px;padding:16px;margin-top:14px}.currencies{display:flex;gap:8px}.currencies button,.choice button{background:#263844;border:1px solid #405563;color:#fff;border-radius:10px;padding:10px 16px;font-weight:900}.currencies button.active,.choice button.active{border-color:#edc75b;color:#edc75b}.balance{margin-top:14px;color:#aebbc5;font-size:12px}.balance strong{display:block;color:white;font-size:24px;margin-top:4px}.stage{height:72vh;min-height:560px;max-height:900px;display:grid;place-items:center;overflow:hidden;position:relative;background:radial-gradient(ellipse at center,#304754 0%,#1a2a35 48%,#0d151e 100%);border-radius:18px;margin-top:14px;box-shadow:inset 0 0 90px #050b12,0 12px 38px #050b1266}#coinScene{width:100%;height:100%;display:block}.status{text-align:center;min-height:25px;margin-top:10px;color:#edcf70;font-weight:850}.choice{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}.choice button{min-height:50px;font-size:16px}.betrow{display:flex;align-items:center;gap:10px;margin-top:15px}.betrow label{font-size:13px;color:#aebbc5;white-space:nowrap}.bet-control{display:flex;align-items:stretch;gap:8px;flex:1;min-width:0;padding:6px;border:2px solid #40565e;border-radius:15px;background:#101b24}.betrow input{min-width:0;width:100%;flex:1;padding:10px 14px;border:0;border-radius:9px;background:transparent;color:white;font-size:clamp(26px,5vw,38px);font-weight:900;outline:none}.bet-adjust{display:flex;gap:8px}.bet-adjust button{min-width:74px;min-height:66px;padding:0 14px;border:0;border-radius:12px;background:#293b45;color:#f3f6f7;font-size:clamp(23px,4vw,32px);font-weight:850;touch-action:manipulation}.bet-adjust button:active{filter:brightness(1.2)}@media(max-width:600px){.bet-control{min-height:78px}.bet-adjust button{min-width:62px;min-height:62px}}.lock{font-size:12px;color:#e6c86d;margin-top:8px;min-height:18px}.play{width:100%;border:0;border-radius:12px;background:#edc75b;color:#191919;font-size:18px;font-weight:1000;min-height:58px;margin-top:14px}.play:disabled{opacity:.45}.payout{text-align:center;color:#aebbc5;font-size:13px;margin-top:12px}.payout strong{color:#edcf70}.note{font-size:11px;color:#8fa0ac;line-height:1.6;margin-top:14px}.history{display:grid;gap:7px;margin-top:12px}.history div{display:flex;justify-content:space-between;background:#14212b;padding:10px 12px;border-radius:9px;font-size:12px}@media(max-width:600px){.wrap{padding:12px 10px 28px}.panel{padding:12px}.stage{height:58svh;min-height:320px;max-height:560px;margin-left:-2px;margin-right:-2px;border-radius:15px}.heading{margin:18px 0 12px}.heading h1{font-size:25px}}
-</style><link rel="stylesheet" href="/global-header.css?v=8"><script defer src="/global-header.js?v=9"></script>
-<link rel="stylesheet" href="/global-desktop.css?v=6">
-<script defer src="/global-desktop.js?v=3"></script>
-</head><body><div class="wrap">
-<header class="top"><a href="/">← MBOT WEB</a><span>ARCADE GAME</span></header>
-<section class="heading"><h1>🪙 COIN FLIP</h1><p>コインを投げて、表か裏を当てよう。</p></section>
-<section class="panel">
-<div class="currencies"><button data-currency="OWO" class="active">OWO</button></div>
-<div class="balance">YOUR BALANCE<strong id="balance">読み込み中…</strong></div>
-<div class="stage"><canvas id="coinScene"></canvas></div>
-<div class="status" id="status">表か裏を選んでね</div>
-<div class="choice"><button data-choice="heads" class="active">表 · HEADS</button><button data-choice="tails">裏 · TAILS</button></div>
-<div class="betrow"><label for="bet">BET</label><div class="bet-control"><input id="bet" type="number" min="1" max="1000000" step="1" value="100" inputmode="numeric"><div class="bet-adjust"><button type="button" id="betHalf" aria-label="BETを半分にする">½</button><button type="button" id="betDouble" aria-label="BETを2倍にする">2×</button></div></div></div>
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Coin Flip - Stake Style</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-main: #0f212e;
+      --bg-panel: #1a2c38;
+      --bg-input: #213743;
+      --bg-sub: #2f4553;
+      --accent-blue: #1475e1;
+      --accent-blue-hover: #1a83f8;
+      --win-green: #00e701;
+      --heads-orange: #ff9800;
+      --tails-blue: #4d6bfe;
+      --text-muted: #b1bad3;
+    }
 
-<button class="play" id="play">FLIP COIN</button>
-<div class="payout">的中時の受取総額 <strong>1.95× BET</strong></div>
-<div class="note">BETは毎回自由に変更できます。ゲーム内スコアのみを使用します。</div>
-<div class="history" id="history"></div>
-</section></div>
-<script type="module">
-import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
-const $=id=>document.getElementById(id);const savedBet=Number(localStorage.getItem('mbot-bet-coinflip'))||100;$('bet').value=savedBet;$('bet').addEventListener('input',()=>{const n=Number($('bet').value);if(Number.isSafeInteger(n)&&n>=1&&n<=1000000)localStorage.setItem('mbot-bet-coinflip',String(n))});function adjustBet(factor){const current=Math.max(1,Math.min(1000000,Math.floor(Number($('bet').value)||1)));const next=Math.max(1,Math.min(1000000,Math.floor(current*factor)));$('bet').value=next;localStorage.setItem('mbot-bet-coinflip',String(next))}
-$('betHalf').addEventListener('click',()=>adjustBet(.5));$('betDouble').addEventListener('click',()=>adjustBet(2));
-let currency='OWO',choice='heads',balance=0,previousBet=null,previousWon=null,busy=false,renderer,scene,camera,coin;
-const mat=(color,metalness=0.75,roughness=0.25)=>new THREE.MeshStandardMaterial({color,metalness,roughness});
-function faceTexture(label,bg,fg){
- const c=document.createElement('canvas');c.width=512;c.height=512;const x=c.getContext('2d');
- x.fillStyle=bg;x.fillRect(0,0,512,512);
- x.strokeStyle='#f7d36b';x.lineWidth=18;x.beginPath();x.arc(256,256,222,0,Math.PI*2);x.stroke();
- x.strokeStyle='#fff0a8';x.lineWidth=5;x.beginPath();x.arc(256,256,194,0,Math.PI*2);x.stroke();
- x.fillStyle=fg;x.textAlign='center';x.textBaseline='middle';
- x.font='900 118px Arial';x.fillText('MR',256,225);
- x.font='900 48px Arial';x.fillText(label,256,330);
- return new THREE.CanvasTexture(c);
-}
-function setupScene(){const canvas=$('coinScene');renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(canvas.clientWidth,canvas.clientHeight,false);renderer.shadowMap.enabled=true;scene=new THREE.Scene();camera=new THREE.PerspectiveCamera(40,canvas.clientWidth/canvas.clientHeight,.1,100);camera.position.set(0,12,0.01);camera.up.set(0,0,-1);camera.lookAt(0,0,0);scene.add(new THREE.HemisphereLight(0xffffff,0x26313d,2));const light=new THREE.DirectionalLight(0xffdf9b,3);light.position.set(3,5,4);light.castShadow=true;scene.add(light);const floor=new THREE.Mesh(new THREE.CylinderGeometry(4.8,4.8,.16,96),mat(0x24333d,.35,.65));floor.position.y=-.35;floor.receiveShadow=true;scene.add(floor);const gold=mat(0xd9a62e,.88,.2),edge=mat(0x8e5b13,.9,.24);coin=new THREE.Group();const disk=new THREE.Mesh(new THREE.CylinderGeometry(1.12,1.12,.16,96),[gold,edge,gold]);disk.castShadow=true;coin.add(disk);const top=new THREE.Mesh(new THREE.CircleGeometry(1.02,96),new THREE.MeshStandardMaterial({map:faceTexture('HEADS','#8b1721','#fff1bd'),metalness:.35,roughness:.3}));top.rotation.x=-Math.PI/2;top.position.y=.082;coin.add(top);const bottom=new THREE.Mesh(new THREE.CircleGeometry(1.02,96),new THREE.MeshStandardMaterial({map:faceTexture('TAILS','#172b53','#fff1bd'),metalness:.35,roughness:.3}));bottom.rotation.x=Math.PI/2;bottom.position.y=-.082;coin.add(bottom);coin.position.y=.18;coin.rotation.set(0,0,0);scene.add(coin);const resize=()=>{const w=canvas.clientWidth,h=canvas.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()};new ResizeObserver(resize).observe(canvas);renderer.setAnimationLoop(()=>renderer.render(scene,camera))}
-async function animateFlip(result){
- // A plain toss: launch once, let gravity bring the unchanged coin back to the table.
- const start=performance.now();
- const gravity=9.81, initialY=.18, launchSpeed=7.0;
- const flight=2*launchSpeed/gravity;
- const drift=.65;
- const fullTurns=3;
- const startAngle=0;
- const endAngle=result==='heads'?0:Math.PI;
- return new Promise(resolve=>{
-  function frame(now){
-   const t=Math.min(flight,(now-start)/1000);
-   const y=initialY+launchSpeed*t-.5*gravity*t*t;
-   const progress=t/flight;
-   coin.position.set(-drift/2+drift*progress,Math.max(initialY,y),0);
-   coin.rotation.set(startAngle+(fullTurns*Math.PI*2+endAngle)*progress,0,0);
-   if(t<flight){requestAnimationFrame(frame);return}
-   coin.position.set(drift/2,initialY,0);
-   coin.rotation.set(endAngle,0,0);
-   resolve();
-  }
-  requestAnimationFrame(frame);
- });
-}
-async function refresh(){const r=await fetch('/api/coinflip/state?currency='+encodeURIComponent(currency),{credentials:'same-origin'});if(r.status===401){location.href='/login';return}const d=await r.json();if(!r.ok)throw Error(d.error||'残高を読み込めません');balance=Number(d.balance);$('balance').textContent=('OWO ')+balance.toLocaleString('ja-JP');$('bet').disabled=false}
-document.querySelectorAll('[data-currency]').forEach(b=>b.addEventListener('click',async()=>{if(busy)return;currency='OWO';document.querySelectorAll('[data-currency]').forEach(x=>x.classList.toggle('active',x===b));try{await refresh()}catch(e){$('status').textContent=e.message}}));
-document.querySelectorAll('[data-choice]').forEach(b=>b.addEventListener('click',()=>{if(busy)return;choice=b.dataset.choice;document.querySelectorAll('[data-choice]').forEach(x=>x.classList.toggle('active',x===b))}));
-$('play').addEventListener('click',async()=>{if(busy)return;const bet=Number($('bet').value);if(!Number.isSafeInteger(bet)||bet<1||bet>1000000){$('status').textContent='BETは1〜1,000,000で指定してね';return}localStorage.setItem('mbot-bet-coinflip',String(bet));busy=true;$('play').disabled=true;$('status').textContent='コインを投げています…';try{const r=await fetch('/api/coinflip/play',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({currency,choice,bet})});const d=await r.json();if(!r.ok)throw Error(d.message||'プレイできません');await animateFlip(d.outcome);balance=Number(d.balance);$('balance').textContent=(currency==='OWO'?'OWO ':'OWO ')+balance.toLocaleString('ja-JP');$('status').textContent=(d.won?'🎉 的中！ ':'残念！ ')+(d.outcome==='heads'?'表':'裏')+' · '+(d.won?'+'+(d.net).toLocaleString('ja-JP'):'-'+bet.toLocaleString('ja-JP'));const row=document.createElement('div');row.innerHTML='<span>'+(d.outcome==='heads'?'表 HEADS':'裏 TAILS')+' · '+bet.toLocaleString('ja-JP')+'</span><strong>'+(d.won?'+'+d.net.toLocaleString('ja-JP'):'-'+bet.toLocaleString('ja-JP'))+'</strong>';$('history').prepend(row);await refresh()}catch(e){$('status').textContent=e.message}finally{busy=false;$('play').disabled=false}});
-setupScene();refresh().catch(e=>{$('status').textContent=e.message});
-</script><script src="/mbot-win-overlay.js" defer></script>\n</body></html>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100dvh;
+      overflow: hidden;
+      background-color: #07121a;
+      color: #ffffff;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    /* スマホ幅中央配置コンテナ */
+    .app-shell {
+      height: 100dvh;
+      max-width: 440px;
+      margin: 0 auto;
+      background-color: var(--bg-main);
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      box-shadow: 0 0 40px rgba(0, 0, 0, 0.6);
+      overflow: hidden;
+    }
+
+    /* 数値入力のスピンボタン非表示 */
+    input[type="number"]::-webkit-outer-spin-button,
+    input[type="number"]::-webkit-inner-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type="number"] {
+      -moz-appearance: textfield;
+      user-select: text;
+    }
+
+    /* ===== 3Dコインステージ ===== */
+    .coin-stage {
+      perspective: 900px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+
+    .coin-3d {
+      width: 132px;
+      height: 132px;
+      position: relative;
+      transform-style: preserve-3d;
+      /* 初期は表（0deg） */
+      transform: rotateY(0deg);
+      will-change: transform;
+    }
+
+    /* 厚みのあるコインの面 */
+    .coin-face {
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.12);
+    }
+
+    /* 表（オレンジ・ドーナツ型） */
+    .coin-face-heads {
+      background: radial-gradient(circle at 35% 30%, #ffb74d, #ff9800 60%, #e67e00);
+      transform: translateZ(10px);
+    }
+    .coin-face-heads::after {
+      content: '';
+      width: 62px;
+      height: 62px;
+      border-radius: 50%;
+      background-color: var(--bg-main);
+      box-shadow: inset 0 4px 10px rgba(0, 0, 0, 0.55);
+    }
+
+    /* 裏（ブルー/パープル・中央に暗いひし形） */
+    .coin-face-tails {
+      background: radial-gradient(circle at 35% 30%, #738aff, #4d6bfe 60%, #344fd9);
+      transform: rotateY(180deg) translateZ(10px);
+    }
+    .coin-face-tails::after {
+      content: '';
+      width: 52px;
+      height: 52px;
+      background-color: var(--bg-main);
+      transform: rotate(45deg);
+      border-radius: 3px;
+      box-shadow: inset 0 4px 10px rgba(0, 0, 0, 0.55);
+    }
+
+    /* コインの厚み表現（複数レイヤー） */
+    .coin-edge {
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      background: #c97200;
+      pointer-events: none;
+    }
+
+    /* バウンド＆グロー */
+    @keyframes coinGlowWin {
+      0% { filter: drop-shadow(0 0 0px rgba(0, 231, 1, 0)); }
+      50% { filter: drop-shadow(0 0 22px rgba(0, 231, 1, 0.55)); }
+      100% { filter: drop-shadow(0 0 0px rgba(0, 231, 1, 0)); }
+    }
+    @keyframes coinGlowLose {
+      0% { filter: drop-shadow(0 0 0px rgba(233, 17, 60, 0)); }
+      40% { filter: drop-shadow(0 0 22px rgba(233, 17, 60, 0.65)); }
+      100% { filter: drop-shadow(0 0 0px rgba(233, 17, 60, 0)); }
+    }
+    .glow-win {
+      animation: coinGlowWin 0.6s ease-out;
+    }
+    .glow-lose {
+      animation: coinGlowLose 0.55s ease-out;
+    }
+
+    /* 勝利ポップアップアニメーション */
+    @keyframes popIn {
+      0% { opacity: 0; transform: scale(0.82) translateY(10px); }
+      70% { opacity: 1; transform: scale(1.04) translateY(0); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .win-modal-anim {
+      animation: popIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* 履歴アイテムの追加アニメーション */
+    @keyframes slotPop {
+      0% { transform: scale(0); opacity: 0; }
+      70% { transform: scale(1.25); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .history-pop {
+      animation: slotPop 0.25s ease-out forwards;
+    }
+
+    /* ローディングスピナー */
+    .spinner {
+      width: 18px;
+      height: 18px;
+      border: 2.5px solid rgba(255, 255, 255, 0.3);
+      border-top-color: #ffffff;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    /* ライブ統計パネルの開閉アニメーション */
+    .live-stats-body {
+      max-height: 0;
+      opacity: 0;
+      overflow: hidden;
+      transition: max-height 0.25s ease, opacity 0.2s ease, margin 0.2s ease;
+    }
+    .live-stats-body.open {
+      max-height: 360px;
+      opacity: 1;
+      margin-top: 8px;
+    }
+    .live-stats-chevron {
+      transition: transform 0.2s ease;
+    }
+    .live-stats-chevron.open {
+      transform: rotate(180deg);
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- 上部ヘッダー -->
+    <header class="flex items-center justify-between px-4 py-2.5 bg-[#1a2c38] border-b border-[#213743] shrink-0">
+      <!-- タイトル -->
+      <div class="flex items-center gap-2">
+        <div class="w-7 h-7 rounded-lg bg-[#1475e1] flex items-center justify-center shadow-inner">
+          <svg class="w-4 h-4 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+            <circle cx="12" cy="12" r="8" />
+            <circle cx="12" cy="12" r="3" fill="currentColor" />
+          </svg>
+        </div>
+        <span class="font-extrabold tracking-tight text-base text-white">Coin Flip</span>
+      </div>
+
+      <!-- 残高・リセット・ミュート -->
+      <div class="flex items-center gap-1.5">
+        <div class="flex items-center bg-[#0f212e] rounded-full pl-2.5 pr-1 py-1 border border-[#2f4553]">
+          <svg class="w-5 h-3.5 mr-1.5 shrink-0" viewBox="0 0 36 22" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="OWO通貨"><rect width="36" height="22" rx="3.5" fill="#70cde8"/><rect x="13" width="9" height="22" fill="#9eb0b8"/><text x="6.5" y="11" fill="#2d677a" font-size="7.5" font-weight="800" font-family="Inter,sans-serif" text-anchor="middle" dominant-baseline="central" transform="rotate(-90 6.5 11)">OWO</text></svg>
+          <span id="balanceDisplay" class="font-bold text-sm tabular-nums text-white mr-2">1000.00</span>
+          <button
+            id="resetBalanceBtn"
+            title="残高を1000.00にリセット"
+            class="bg-[#1475e1] hover:bg-[#1a83f8] active:scale-95 transition text-white text-[11px] font-bold px-2.5 py-1 rounded-full"
+          >
+            リセット
+          </button>
+        </div>
+
+        <button
+          id="muteBtn"
+          title="サウンド切替"
+          class="w-8 h-8 rounded-lg bg-[#213743] hover:bg-[#2f4553] active:scale-95 transition flex items-center justify-center text-[#b1bad3]"
+        >
+          <!-- ONアイコン -->
+          <svg id="soundOnIcon" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M11 5L6 9H2v6h4l5 4V5z" />
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+          </svg>
+          <!-- OFFアイコン -->
+          <svg id="soundOffIcon" class="w-4 h-4 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M11 5L6 9H2v6h4l5 4V5z" />
+            <line x1="23" y1="9" x2="17" y2="15" />
+            <line x1="17" y1="9" x2="23" y2="15" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- メインコンテンツ（1画面に収まるようにflex配分） -->
+    <main class="flex-1 flex flex-col justify-between p-3 gap-2.5 overflow-hidden">
+      <!-- 1. コインステージ＋履歴バーのカードエリア -->
+      <section class="flex-1 min-h-[210px] bg-[#0f212e] rounded-xl flex flex-col justify-between items-center relative pt-3 pb-1">
+        <!-- コインの3Dステージ -->
+        <div class="coin-stage flex-1 w-full">
+          <div id="coin" class="coin-3d">
+            <!-- 厚みを構成する中間リング（JavaScriptで生成） -->
+            <div class="coin-face coin-face-heads"></div>
+            <div class="coin-face coin-face-tails"></div>
+          </div>
+
+          <!-- 勝利ポップアップ（コインエリア中央） -->
+          <div
+            id="winModal"
+            class="hidden absolute inset-0 flex items-center justify-center z-20 cursor-pointer"
+          >
+            <div class="win-modal-anim bg-[#1a2c38]/95 border-[3px] border-[#00e701] rounded-2xl px-7 py-4 shadow-[0_12px_32px_rgba(0,0,0,0.65)] text-center min-w-[180px]">
+              <div id="winMultiplierText" class="text-[#00e701] text-2xl font-extrabold tracking-tight tabular-nums">
+                1.96×
+              </div>
+              <div class="h-px bg-[#2f4553] my-2.5"></div>
+              <div class="flex items-center justify-center gap-1.5">
+                <span id="winAmountText" class="text-[#00e701] text-base font-bold tabular-nums">
+                  19.60
+                </span>
+                <svg class="w-5 h-3.5 shrink-0" viewBox="0 0 36 22" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="OWO通貨"><rect width="36" height="22" rx="3.5" fill="#70cde8"/><rect x="13" width="9" height="22" fill="#9eb0b8"/><text x="6.5" y="11" fill="#2d677a" font-size="7.5" font-weight="800" font-family="Inter,sans-serif" text-anchor="middle" dominant-baseline="central" transform="rotate(-90 6.5 11)">OWO</text></svg>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 履歴バー（最大15個） -->
+        <div class="w-full bg-[#1a2c38] rounded-xl px-3 py-2 border border-[#213743]">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-[11px] font-semibold text-[#b1bad3]">履歴</span>
+            <span id="statusBadge" class="text-[11px] font-bold text-[#b1bad3]">ベットしてください</span>
+          </div>
+          <div
+            id="historyBar"
+            class="grid grid-cols-15 gap-1 items-center h-6 bg-[#0f212e] rounded-lg px-2"
+            style="grid-template-columns: repeat(15, minmax(0, 1fr));"
+          >
+            <!-- JSで15スロット生成 -->
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. 操作パネル（Stake風 #1a2c38） -->
+      <section class="bg-[#1a2c38] rounded-xl p-3 flex flex-col gap-2.5 border border-[#213743] shrink-0">
+        <!-- ライブ統計バー＆展開パネル -->
+        <div class="bg-[#0f212e] rounded-lg border border-[#213743] px-3 py-2">
+          <!-- ヘッダーバー -->
+          <div class="flex items-center justify-between">
+            <button
+              id="liveStatsToggleBtn"
+              type="button"
+              class="flex items-center gap-2 text-left flex-1 active:opacity-80 transition"
+              aria-expanded="false"
+            >
+              <!-- 3本の角丸棒グラフアイコン -->
+              <svg class="w-4 h-4 text-[#b1bad3] shrink-0" viewBox="0 0 24 24" fill="currentColor">
+                <rect x="3" y="13" width="4.5" height="8" rx="1.8" />
+                <rect x="9.75" y="4" width="4.5" height="17" rx="1.8" />
+                <rect x="16.5" y="9" width="4.5" height="12" rx="1.8" />
+              </svg>
+              <span class="text-xs font-bold text-white tracking-wide">ライブ統計</span>
+            </button>
+
+            <div class="flex items-center gap-2.5 ml-2">
+              <!-- 開閉矢印アイコン（^ / ▼） -->
+              <button
+                id="liveStatsChevronBtn"
+                type="button"
+                title="ライブ統計を開閉"
+                class="text-[#b1bad3] hover:text-white active:scale-90 transition p-0.5"
+              >
+                <svg id="liveStatsChevron" class="w-4 h-4 live-stats-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="6 9 12 15 18 9" />
+                </svg>
+              </button>
+
+              <!-- リセット＆閉じる（×）ボタン -->
+              <button
+                id="liveStatsCloseBtn"
+                type="button"
+                title="統計をリセットして閉じる"
+                class="text-[#b1bad3] hover:text-white active:scale-90 transition p-0.5"
+              >
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+                  <line x1="18" y1="6" x2="6" y2="18" />
+                  <line x1="6" y1="6" x2="18" y2="18" />
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <!-- 展開パネル本体 -->
+          <div id="liveStatsBody" class="live-stats-body">
+            <div class="pt-2 border-t border-[#213743] flex flex-col gap-2">
+              <!-- 利益・賭けた額・勝利・敗北 -->
+              <div class="grid grid-cols-2 gap-2">
+                <div class="bg-[#1a2c38] rounded-md px-2.5 py-1.5">
+                  <div class="text-[10px] font-semibold text-[#b1bad3]">利益</div>
+                  <div class="flex items-center gap-1 mt-0.5">
+                    <span id="statProfit" class="text-xs font-bold tabular-nums text-white">0.00</span>
+                    <svg class="w-4 h-3 shrink-0" viewBox="0 0 36 22" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="OWO通貨"><rect width="36" height="22" rx="3.5" fill="#70cde8"/><rect x="13" width="9" height="22" fill="#9eb0b8"/><text x="6.5" y="11" fill="#2d677a" font-size="7.5" font-weight="800" font-family="Inter,sans-serif" text-anchor="middle" dominant-baseline="central" transform="rotate(-90 6.5 11)">OWO</text></svg>
+                  </div>
+                </div>
+
+                <div class="bg-[#1a2c38] rounded-md px-2.5 py-1.5">
+                  <div class="text-[10px] font-semibold text-[#b1bad3]">賭けた額</div>
+                  <div class="flex items-center gap-1 mt-0.5">
+                    <span id="statWagered" class="text-xs font-bold tabular-nums text-white">0.00</span>
+                    <svg class="w-4 h-3 shrink-0" viewBox="0 0 36 22" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="OWO通貨"><rect width="36" height="22" rx="3.5" fill="#70cde8"/><rect x="13" width="9" height="22" fill="#9eb0b8"/><text x="6.5" y="11" fill="#2d677a" font-size="7.5" font-weight="800" font-family="Inter,sans-serif" text-anchor="middle" dominant-baseline="central" transform="rotate(-90 6.5 11)">OWO</text></svg>
+                  </div>
+                </div>
+
+                <div class="bg-[#1a2c38] rounded-md px-2.5 py-1.5 flex items-center justify-between">
+                  <span class="text-[10px] font-semibold text-[#b1bad3]">勝利</span>
+                  <span id="statWins" class="text-xs font-bold tabular-nums text-[#00e701]">0</span>
+                </div>
+
+                <div class="bg-[#1a2c38] rounded-md px-2.5 py-1.5 flex items-center justify-between">
+                  <span class="text-[10px] font-semibold text-[#b1bad3]">敗北</span>
+                  <span id="statLosses" class="text-xs font-bold tabular-nums text-[#ed4163]">0</span>
+                </div>
+              </div>
+
+              <!-- 損益推移グラフ（SVG） -->
+              <div class="bg-[#1a2c38] rounded-md p-2">
+                <div class="flex items-center justify-between mb-1">
+                  <span class="text-[10px] font-semibold text-[#b1bad3]">損益推移</span>
+                  <span id="statGraphValue" class="text-[10px] font-bold tabular-nums text-white">0.00</span>
+                </div>
+                <svg id="profitChart" viewBox="0 0 260 64" class="w-full h-14 overflow-visible">
+                  <defs>
+                    <clipPath id="clipAboveZero">
+                      <rect id="clipAboveRect" x="0" y="0" width="260" height="32" />
+                    </clipPath>
+                    <clipPath id="clipBelowZero">
+                      <rect id="clipBelowRect" x="0" y="32" width="260" height="32" />
+                    </clipPath>
+                  </defs>
+                  <!-- 0基準ライン -->
+                  <line id="chartZeroLine" x1="0" y1="32" x2="260" y2="32" stroke="#2f4553" stroke-width="1" stroke-dasharray="3 3" />
+                  <!-- プラス領域（緑） -->
+                  <g clip-path="url(#clipAboveZero)">
+                    <path id="chartAreaPos" d="" fill="rgba(0, 231, 1, 0.22)" />
+                    <path id="chartLinePos" d="" fill="none" stroke="#00e701" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                  </g>
+                  <!-- マイナス領域（赤） -->
+                  <g clip-path="url(#clipBelowZero)">
+                    <path id="chartAreaNeg" d="" fill="rgba(237, 65, 99, 0.22)" />
+                    <path id="chartLineNeg" d="" fill="none" stroke="#ed4163" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                  </g>
+                </svg>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- メインアクションボタン（ベット / キャッシュアウト） -->
+        <button
+          id="mainActionBtn"
+          class="w-full py-3 rounded-lg bg-[#1475e1] hover:bg-[#1a83f8] active:scale-[0.985] transition font-bold text-[15px] text-white shadow-[0_4px_0_#0e56a8] flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed disabled:active:scale-100"
+        >
+          <span id="mainBtnText">ベット</span>
+          <div id="mainBtnSpinner" class="spinner hidden"></div>
+        </button>
+
+        <!-- ベット額入力 -->
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <label for="betInput" class="text-xs font-semibold text-[#b1bad3]">ベット額</label>
+            <span id="betDollarHint" class="text-xs font-semibold text-[#b1bad3] tabular-nums">10.00</span>
+          </div>
+          <div class="flex items-center bg-[#0f212e] rounded-lg p-1 border border-[#2f4553] focus-within:border-[#557086] transition">
+            <div class="flex items-center flex-1 pl-2">
+              <input
+                id="betInput"
+                type="number"
+                min="0"
+                step="1"
+                value="10.00"
+                class="w-full bg-transparent text-white font-bold text-sm tabular-nums outline-none"
+                placeholder="0.00"
+              />
+              <svg class="w-5 h-3.5 ml-2 shrink-0" viewBox="0 0 36 22" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="OWO通貨"><rect width="36" height="22" rx="3.5" fill="#70cde8"/><rect x="13" width="9" height="22" fill="#9eb0b8"/><text x="6.5" y="11" fill="#2d677a" font-size="7.5" font-weight="800" font-family="Inter,sans-serif" text-anchor="middle" dominant-baseline="central" transform="rotate(-90 6.5 11)">OWO</text></svg>
+            </div>
+            <div class="flex items-center gap-1 ml-2">
+              <button
+                id="halfBtn"
+                type="button"
+                class="px-3 py-1.5 rounded bg-[#2f4553] hover:bg-[#3d5565] active:scale-95 transition text-xs font-bold text-white"
+              >
+                1/2
+              </button>
+              <button
+                id="doubleBtn"
+                type="button"
+                class="px-3 py-1.5 rounded bg-[#2f4553] hover:bg-[#3d5565] active:scale-95 transition text-xs font-bold text-white"
+              >
+                2×
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 選択ボタン群 -->
+        <div class="flex flex-col gap-2">
+          <!-- ランダム選択 -->
+          <button
+            id="randomBtn"
+            disabled
+            class="w-full py-2.5 rounded-lg bg-[#2f4553] hover:bg-[#3d5565] active:scale-[0.985] transition text-xs font-bold text-white disabled:opacity-45 disabled:cursor-not-allowed disabled:active:scale-100"
+          >
+            ランダム選択
+          </button>
+
+          <!-- 表 / 裏 -->
+          <div class="grid grid-cols-2 gap-2">
+            <button
+              id="headsBtn"
+              disabled
+              class="py-2.5 rounded-lg bg-[#2f4553] hover:bg-[#3d5565] active:scale-[0.985] transition text-xs font-bold text-white flex items-center justify-center gap-2 disabled:opacity-45 disabled:cursor-not-allowed disabled:active:scale-100"
+            >
+              <span>表</span>
+              <span class="w-3.5 h-3.5 rounded-full bg-[#ff9800] inline-block shadow-[0_0_8px_rgba(255,152,0,0.4)]"></span>
+            </button>
+
+            <button
+              id="tailsBtn"
+              disabled
+              class="py-2.5 rounded-lg bg-[#2f4553] hover:bg-[#3d5565] active:scale-[0.985] transition text-xs font-bold text-white flex items-center justify-center gap-2 disabled:opacity-45 disabled:cursor-not-allowed disabled:active:scale-100"
+            >
+              <span>裏</span>
+              <span class="w-3 h-3 bg-[#4d6bfe] inline-block rotate-45 rounded-[1px] shadow-[0_0_8px_rgba(77,107,254,0.45)]"></span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 総利益表示 -->
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-xs font-semibold text-[#b1bad3]">
+              総利益 (<span id="multiplierLabel" class="text-white tabular-nums">1.00×</span>)
+            </span>
+            <span id="streakLabel" class="text-[11px] font-semibold text-[#b1bad3]">連勝: 0</span>
+          </div>
+          <div class="flex items-center justify-between bg-[#213743] rounded-lg px-3 py-2 border border-[#2f4553]">
+            <span id="profitDisplay" class="font-bold text-sm tabular-nums text-white">0.00</span>
+            <svg class="w-5 h-3.5 shrink-0" viewBox="0 0 36 22" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="OWO通貨"><rect width="36" height="22" rx="3.5" fill="#70cde8"/><rect x="13" width="9" height="22" fill="#9eb0b8"/><text x="6.5" y="11" fill="#2d677a" font-size="7.5" font-weight="800" font-family="Inter,sans-serif" text-anchor="middle" dominant-baseline="central" transform="rotate(-90 6.5 11)">OWO</text></svg>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- トースト通知（alert代替） -->
+  <div
+    id="toast"
+    class="fixed top-16 left-1/2 -translate-x-1/2 bg-[#213743] border border-[#2f4553] text-white text-xs font-bold px-4 py-2 rounded-full shadow-xl opacity-0 pointer-events-none transition-opacity duration-200 z-50"
+  ></div>
+
+  <script>
+    /**
+     * Web Audio API によるサウンド合成マネージャー
+     */
+    const Sound = (() => {
+      let ctx = null;
+      let muted = false;
+
+      function ensureContext() {
+        if (!ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) ctx = new AudioCtx();
+        }
+        if (ctx && ctx.state === 'suspended') {
+          ctx.resume();
+        }
+        return ctx;
+      }
+
+      function playTone({ freq = 440, endFreq = null, type = 'sine', duration = 0.08, gain = 0.12, delay = 0 }) {
+        if (muted) return;
+        const c = ensureContext();
+        if (!c) return;
+        const now = c.currentTime + delay;
+        const osc = c.createOscillator();
+        const g = c.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        if (endFreq !== null) {
+          osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + duration);
+        }
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.linearRampToValueAtTime(gain, now + 0.01);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+        osc.connect(g);
+        g.connect(c.destination);
+        osc.start(now);
+        osc.stop(now + duration + 0.02);
+      }
+
+      return {
+        isMuted: () => muted,
+        toggleMute: () => {
+          muted = !muted;
+          return muted;
+        },
+        click: () => {
+          playTone({ freq: 520, endFreq: 380, type: 'triangle', duration: 0.055, gain: 0.08 });
+        },
+        flipStart: () => {
+          // シャキーン＋回転チキチキ音
+          playTone({ freq: 900, endFreq: 1600, type: 'sine', duration: 0.12, gain: 0.07 });
+          for (let i = 0; i < 6; i++) {
+            playTone({ freq: 650 + i * 45, endFreq: 420, type: 'square', duration: 0.025, gain: 0.025, delay: 0.08 + i * 0.1 });
+          }
+        },
+        win: (streak = 1) => {
+          // 的中時の上昇チャイム
+          const base = 440 * Math.pow(1.06, Math.min(streak, 8));
+          playTone({ freq: base, type: 'triangle', duration: 0.14, gain: 0.11, delay: 0 });
+          playTone({ freq: base * 1.25, type: 'triangle', duration: 0.18, gain: 0.11, delay: 0.07 });
+          playTone({ freq: base * 1.5, type: 'sine', duration: 0.25, gain: 0.12, delay: 0.14 });
+        },
+        lose: () => {
+          // 外れた時の低いブザー音
+          playTone({ freq: 190, endFreq: 110, type: 'sawtooth', duration: 0.28, gain: 0.09, delay: 0 });
+          playTone({ freq: 140, endFreq: 85, type: 'triangle', duration: 0.32, gain: 0.09, delay: 0.08 });
+        },
+        cashout: () => {
+          // キャッシュアウト時のファンファーレ
+          const notes = [523.25, 659.25, 783.99, 1046.5];
+          notes.forEach((n, i) => {
+            playTone({ freq: n, type: 'triangle', duration: 0.26, gain: 0.12, delay: i * 0.075 });
+          });
+        }
+      };
+    })();
+
+    /**
+     * ゲーム状態
+     */
+    const MAX_HISTORY = 15;
+    const state = {
+      balance: 1000.00,
+      betAmount: 10.00,
+      activeRound: false, // ベットしてプレイ中か
+      isFlipping: false,  // アニメーション中か
+      streak: 0,          // 連勝数
+      currentDeg: 0,      // コインの現在のY回転角度
+      history: []         // 'heads' | 'tails' の配列（最新が先頭）
+    };
+
+    // ライブ統計データ
+    const liveStats = {
+      open: false,
+      profit: 0,
+      wagered: 0,
+      wins: 0,
+      losses: 0,
+      history: [0] // 損益推移（0スタート）
+    };
+
+    // DOM要素
+    const coinEl = document.getElementById('coin');
+    const balanceDisplay = document.getElementById('balanceDisplay');
+    const resetBalanceBtn = document.getElementById('resetBalanceBtn');
+    const muteBtn = document.getElementById('muteBtn');
+    const soundOnIcon = document.getElementById('soundOnIcon');
+    const soundOffIcon = document.getElementById('soundOffIcon');
+    const historyBar = document.getElementById('historyBar');
+    const statusBadge = document.getElementById('statusBadge');
+    const mainActionBtn = document.getElementById('mainActionBtn');
+    const mainBtnText = document.getElementById('mainBtnText');
+    const mainBtnSpinner = document.getElementById('mainBtnSpinner');
+    const betInput = document.getElementById('betInput');
+    const betDollarHint = document.getElementById('betDollarHint');
+    const halfBtn = document.getElementById('halfBtn');
+    const doubleBtn = document.getElementById('doubleBtn');
+    const randomBtn = document.getElementById('randomBtn');
+    const headsBtn = document.getElementById('headsBtn');
+    const tailsBtn = document.getElementById('tailsBtn');
+    const multiplierLabel = document.getElementById('multiplierLabel');
+    const streakLabel = document.getElementById('streakLabel');
+    const profitDisplay = document.getElementById('profitDisplay');
+    const winModal = document.getElementById('winModal');
+    const winMultiplierText = document.getElementById('winMultiplierText');
+    const winAmountText = document.getElementById('winAmountText');
+    const toastEl = document.getElementById('toast');
+
+    // ライブ統計 DOM要素
+    const liveStatsToggleBtn = document.getElementById('liveStatsToggleBtn');
+    const liveStatsChevronBtn = document.getElementById('liveStatsChevronBtn');
+    const liveStatsCloseBtn = document.getElementById('liveStatsCloseBtn');
+    const liveStatsChevron = document.getElementById('liveStatsChevron');
+    const liveStatsBody = document.getElementById('liveStatsBody');
+    const statProfit = document.getElementById('statProfit');
+    const statWagered = document.getElementById('statWagered');
+    const statWins = document.getElementById('statWins');
+    const statLosses = document.getElementById('statLosses');
+    const statGraphValue = document.getElementById('statGraphValue');
+    const clipAboveRect = document.getElementById('clipAboveRect');
+    const clipBelowRect = document.getElementById('clipBelowRect');
+    const chartZeroLine = document.getElementById('chartZeroLine');
+    const chartAreaPos = document.getElementById('chartAreaPos');
+    const chartLinePos = document.getElementById('chartLinePos');
+    const chartAreaNeg = document.getElementById('chartAreaNeg');
+    const chartLineNeg = document.getElementById('chartLineNeg');
+
+    let toastTimer = null;
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.remove('opacity-0');
+      toastEl.classList.add('opacity-100');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toastEl.classList.remove('opacity-100');
+        toastEl.classList.add('opacity-0');
+      }, 1800);
+    }
+
+    /**
+     * コインの厚みエッジを複数枚のレイヤーで生成
+     */
+    function buildCoinThickness() {
+      const headsFace = coinEl.querySelector('.coin-face-heads');
+      const count = 9;
+      for (let i = -count; i <= count; i += 2) {
+        const edge = document.createElement('div');
+        edge.className = 'coin-edge';
+        edge.style.transform = `translateZ(${i}px)`;
+        // 中央付近は少し暗くして立体感を強調
+        edge.style.background = i === 0 ? '#a85d00' : '#d97c00';
+        coinEl.insertBefore(edge, headsFace);
+      }
+    }
+
+    /**
+     * 倍率計算：0回=1.00×、n回=0.98 * 2^n
+     */
+    function getMultiplier(streak) {
+      if (streak <= 0) return 1.00;
+      return 0.98 * Math.pow(2, streak);
+    }
+
+    function formatMoney(num) {
+      return Number(num).toFixed(2);
+    }
+
+    /**
+     * 履歴バー描画（最新を左端に表示）
+     */
+    function renderHistory(animateFirst = false) {
+      historyBar.innerHTML = '';
+      for (let i = 0; i < MAX_HISTORY; i++) {
+        const slot = document.createElement('div');
+        slot.className = 'flex items-center justify-center h-full';
+        const item = state.history[i];
+        if (item === 'heads') {
+          const dot = document.createElement('span');
+          dot.className = `w-2.5 h-2.5 rounded-full bg-[#ff9800] ${animateFirst && i === 0 ? 'history-pop' : ''}`;
+          slot.appendChild(dot);
+        } else if (item === 'tails') {
+          const dia = document.createElement('span');
+          dia.className = `w-2 h-2 bg-[#4d6bfe] rotate-45 rounded-[1px] ${animateFirst && i === 0 ? 'history-pop' : ''}`;
+          slot.appendChild(dia);
+        } else {
+          const empty = document.createElement('span');
+          empty.className = 'w-1.5 h-1.5 rounded-full bg-[#213743]';
+          slot.appendChild(empty);
+        }
+        historyBar.appendChild(slot);
+      }
+    }
+
+    /**
+     * ライブ統計の更新・SVG損益推移グラフ描画
+     */
+    function updateLiveStatsUI() {
+      const p = Math.round(liveStats.profit * 100) / 100;
+      const sign = p > 0 ? '+' : '';
+      statProfit.textContent = `${sign}${formatMoney(p)}`;
+      statGraphValue.textContent = `${sign}${formatMoney(p)}`;
+
+      const colorClass = p > 0 ? 'text-[#00e701]' : p < 0 ? 'text-[#ed4163]' : 'text-white';
+      statProfit.className = `text-xs font-bold tabular-nums ${colorClass}`;
+      statGraphValue.className = `text-[10px] font-bold tabular-nums ${colorClass}`;
+
+      statWagered.textContent = formatMoney(liveStats.wagered);
+      statWins.textContent = String(liveStats.wins);
+      statLosses.textContent = String(liveStats.losses);
+
+      // SVGグラフ描画
+      const W = 260;
+      const H = 64;
+      const PAD = 6;
+      const data = liveStats.history.length >= 2 ? liveStats.history : [0, 0];
+      const minVal = Math.min(0, ...data);
+      const maxVal = Math.max(0, ...data);
+      const range = maxVal - minVal || 1;
+
+      const toY = (v) => PAD + ((maxVal - v) / range) * (H - PAD * 2);
+      const zeroY = toY(0);
+
+      chartZeroLine.setAttribute('y1', zeroY);
+      chartZeroLine.setAttribute('y2', zeroY);
+      clipAboveRect.setAttribute('height', Math.max(0, zeroY));
+      clipBelowRect.setAttribute('y', zeroY);
+      clipBelowRect.setAttribute('height', Math.max(0, H - zeroY));
+
+      const pts = data.map((v, i) => {
+        const x = (i / (data.length - 1)) * W;
+        const y = toY(v);
+        return { x, y };
+      });
+
+      const lineD = pts.map((pt, i) => `${i === 0 ? 'M' : 'L'} ${pt.x.toFixed(1)} ${pt.y.toFixed(1)}`).join(' ');
+      const areaD = `${lineD} L ${W} ${zeroY.toFixed(1)} L 0 ${zeroY.toFixed(1)} Z`;
+
+      chartLinePos.setAttribute('d', lineD);
+      chartAreaPos.setAttribute('d', areaD);
+      chartLineNeg.setAttribute('d', lineD);
+      chartAreaNeg.setAttribute('d', areaD);
+    }
+
+    function recordRoundResult(netDelta) {
+      liveStats.profit = Math.round((liveStats.profit + netDelta) * 100) / 100;
+      if (netDelta > 0) {
+        liveStats.wins += 1;
+      } else {
+        liveStats.losses += 1;
+      }
+      liveStats.history.push(liveStats.profit);
+      if (liveStats.history.length > 40) {
+        liveStats.history.shift();
+      }
+      updateLiveStatsUI();
+    }
+
+    function toggleLiveStats(forceState) {
+      liveStats.open = typeof forceState === 'boolean' ? forceState : !liveStats.open;
+      liveStatsBody.classList.toggle('open', liveStats.open);
+      liveStatsChevron.classList.toggle('open', liveStats.open);
+      liveStatsToggleBtn.setAttribute('aria-expanded', String(liveStats.open));
+    }
+
+    function resetLiveStats() {
+      liveStats.profit = 0;
+      liveStats.wagered = 0;
+      liveStats.wins = 0;
+      liveStats.losses = 0;
+      liveStats.history = [0];
+      updateLiveStatsUI();
+    }
+
+    /**
+     * UI全体の状態更新
+     */
+    function updateUI() {
+      balanceDisplay.textContent = formatMoney(state.balance);
+      const mult = getMultiplier(state.streak);
+      multiplierLabel.textContent = `${mult.toFixed(2)}×`;
+      streakLabel.textContent = `連勝: ${state.streak}`;
+
+      const currentPayout = state.activeRound ? state.betAmount * mult : 0;
+      profitDisplay.textContent = state.activeRound && state.streak > 0
+        ? formatMoney(currentPayout)
+        : '0.00';
+
+      if (state.streak > 0 && state.activeRound) {
+        profitDisplay.classList.add('text-[#00e701]');
+        profitDisplay.classList.remove('text-white');
+      } else {
+        profitDisplay.classList.remove('text-[#00e701]');
+        profitDisplay.classList.add('text-white');
+      }
+
+      // ボタン状態の制御
+      const inputVal = parseFloat(betInput.value);
+      betDollarHint.textContent = isNaN(inputVal) ? '0.00' : formatMoney(Math.max(0, inputVal));
+
+      betInput.disabled = state.activeRound || state.isFlipping;
+      halfBtn.disabled = state.activeRound || state.isFlipping;
+      doubleBtn.disabled = state.activeRound || state.isFlipping;
+
+      const canPick = state.activeRound && !state.isFlipping;
+      randomBtn.disabled = !canPick;
+      headsBtn.disabled = !canPick;
+      tailsBtn.disabled = !canPick;
+
+      if (state.isFlipping) {
+        mainActionBtn.disabled = true;
+        mainBtnText.textContent = 'フリップ中...';
+        mainBtnSpinner.classList.remove('hidden');
+        statusBadge.textContent = '回転中...';
+        statusBadge.className = 'text-[11px] font-bold text-[#ff9800]';
+      } else if (state.activeRound) {
+        mainBtnSpinner.classList.add('hidden');
+        if (state.streak > 0) {
+          mainActionBtn.disabled = false;
+          mainBtnText.textContent = `キャッシュアウト (${formatMoney(currentPayout)})`;
+          statusBadge.textContent = '続けるかキャッシュアウト';
+          statusBadge.className = 'text-[11px] font-bold text-[#00e701]';
+        } else {
+          mainActionBtn.disabled = true;
+          mainBtnText.textContent = '面を選択してください';
+          statusBadge.textContent = '表か裏を選択';
+          statusBadge.className = 'text-[11px] font-bold text-[#4d6bfe]';
+        }
+      } else {
+        mainBtnSpinner.classList.add('hidden');
+        mainActionBtn.disabled = false;
+        mainBtnText.textContent = 'ベット';
+        statusBadge.textContent = 'ベットしてください';
+        statusBadge.className = 'text-[11px] font-bold text-[#b1bad3]';
+      }
+    }
+
+    function hideWinModal() {
+      winModal.classList.add('hidden');
+    }
+
+    function showWinModal(mult, amount) {
+      winMultiplierText.textContent = `${mult.toFixed(2)}×`;
+      winAmountText.textContent = formatMoney(amount);
+      winModal.classList.remove('hidden');
+    }
+
+    /**
+     * ラウンド開始（ベット）
+     */
+    function startBet() {
+      hideWinModal();
+      const val = parseFloat(betInput.value);
+      if (isNaN(val) || val <= 0) {
+        showToast('有効なベット額を入力してください');
+        return;
+      }
+      if (val > state.balance) {
+        showToast('残高が不足しています');
+        return;
+      }
+      Sound.click();
+      state.betAmount = Math.round(val * 100) / 100;
+      state.balance = Math.round((state.balance - state.betAmount) * 100) / 100;
+      state.activeRound = true;
+      state.streak = 0;
+      state.history = [];
+      renderHistory(false);
+      liveStats.wagered = Math.round((liveStats.wagered + state.betAmount) * 100) / 100;
+      updateLiveStatsUI();
+      updateUI();
+    }
+
+    /**
+     * キャッシュアウト
+     */
+    function cashout() {
+      if (!state.activeRound || state.streak <= 0 || state.isFlipping) return;
+      const mult = getMultiplier(state.streak);
+      const payout = Math.round(state.betAmount * mult * 100) / 100;
+      const netProfit = Math.round((payout - state.betAmount) * 100) / 100;
+      state.balance = Math.round((state.balance + payout) * 100) / 100;
+      state.activeRound = false;
+      state.streak = 0;
+      recordRoundResult(netProfit);
+      Sound.cashout();
+      showWinModal(mult, payout);
+      updateUI();
+    }
+
+    /**
+     * コインフリップ実行
+     * @param {'heads'|'tails'} choice プレイヤーの選択
+     */
+    function flipCoin(choice) {
+      if (!state.activeRound || state.isFlipping) return;
+      hideWinModal();
+      state.isFlipping = true;
+      updateUI();
+      Sound.flipStart();
+
+      // 結果抽選（50/50）
+      const result = Math.random() < 0.5 ? 'heads' : 'tails';
+
+      // 現在の角度から数回転させて目標の面（heads: 0deg mod 360, tails: 180deg mod 360）に停止させる
+      const extraSpins = 4 * 360; // 4回転
+      const targetMod = result === 'heads' ? 0 : 180;
+      const currentMod = ((state.currentDeg % 360) + 360) % 360;
+      let delta = targetMod - currentMod;
+      if (delta <= 0) delta += 360;
+      const nextDeg = state.currentDeg + extraSpins + delta;
+
+      const duration = 900; // ms
+      coinEl.style.transition = `transform ${duration}ms cubic-bezier(0.22, 0.9, 0.3, 1)`;
+      coinEl.style.transform = `rotateY(${nextDeg}deg)`;
+      state.currentDeg = nextDeg;
+
+      setTimeout(() => {
+        // 履歴の先頭に追加
+        state.history.unshift(result);
+        if (state.history.length > MAX_HISTORY) state.history.pop();
+        renderHistory(true);
+
+        const isWin = choice === result;
+        coinEl.classList.remove('glow-win', 'glow-lose');
+        void coinEl.offsetWidth; // glowアニメーション再トリガー用
+
+        if (isWin) {
+          state.streak += 1;
+          coinEl.classList.add('glow-win');
+          Sound.win(state.streak);
+        } else {
+          state.activeRound = false;
+          state.streak = 0;
+          recordRoundResult(-state.betAmount);
+          coinEl.classList.add('glow-lose');
+          Sound.lose();
+        }
+
+        state.isFlipping = false;
+        updateUI();
+      }, duration + 40);
+    }
+
+    // ===== イベントリスナー =====
+    mainActionBtn.addEventListener('click', () => {
+      if (state.isFlipping) return;
+      if (!state.activeRound) {
+        startBet();
+      } else if (state.streak > 0) {
+        cashout();
+      }
+    });
+
+    randomBtn.addEventListener('click', () => {
+      const choice = Math.random() < 0.5 ? 'heads' : 'tails';
+      flipCoin(choice);
+    });
+    headsBtn.addEventListener('click', () => flipCoin('heads'));
+    tailsBtn.addEventListener('click', () => flipCoin('tails'));
+
+    halfBtn.addEventListener('click', () => {
+      Sound.click();
+      const val = Math.max(0.01, (parseFloat(betInput.value) || 0) / 2);
+      betInput.value = formatMoney(val);
+      updateUI();
+    });
+
+    doubleBtn.addEventListener('click', () => {
+      Sound.click();
+      const val = Math.min(state.balance, (parseFloat(betInput.value) || 1) * 2);
+      betInput.value = formatMoney(Math.max(0, val));
+      updateUI();
+    });
+
+    betInput.addEventListener('input', updateUI);
+
+    resetBalanceBtn.addEventListener('click', () => {
+      if (state.isFlipping) return;
+      Sound.click();
+      state.balance = 1000.00;
+      state.activeRound = false;
+      state.streak = 0;
+      hideWinModal();
+      showToast('残高を 1000.00 にリセットしました');
+      updateUI();
+    });
+
+    muteBtn.addEventListener('click', () => {
+      const m = Sound.toggleMute();
+      soundOnIcon.classList.toggle('hidden', m);
+      soundOffIcon.classList.toggle('hidden', !m);
+      if (!m) Sound.click();
+    });
+
+    winModal.addEventListener('click', () => {
+      Sound.click();
+      hideWinModal();
+    });
+
+    // ライブ統計イベント
+    liveStatsToggleBtn.addEventListener('click', () => {
+      Sound.click();
+      toggleLiveStats();
+    });
+    liveStatsChevronBtn.addEventListener('click', () => {
+      Sound.click();
+      toggleLiveStats();
+    });
+    liveStatsCloseBtn.addEventListener('click', () => {
+      Sound.click();
+      resetLiveStats();
+      toggleLiveStats(false);
+      showToast('ライブ統計をリセットしました');
+    });
+
+    // 初期化
+    buildCoinThickness();
+    renderHistory(false);
+    updateLiveStatsUI();
+    updateUI();
+  </script>
+</body>
+</html>

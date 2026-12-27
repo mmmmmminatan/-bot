@@ -8794,10 +8794,11 @@ def web_api_me():
         return jsonify(response), 200
 
     uid = str(user["id"])
+    force_fresh = request.args.get("fresh") == "1"
     now = time.monotonic()
     with _WEB_ME_CACHE_LOCK:
         cached = _WEB_ME_CACHE.get(uid)
-        if cached and cached["expires"] > now:
+        if not force_fresh and cached and cached["expires"] > now:
             response.update(cached["data"])
             response["balance_cache"] = "hit"
             return jsonify(response), 200
@@ -8807,7 +8808,7 @@ def web_api_me():
         now = time.monotonic()
         with _WEB_ME_CACHE_LOCK:
             cached = _WEB_ME_CACHE.get(uid)
-            if cached and cached["expires"] > now:
+            if not force_fresh and cached and cached["expires"] > now:
                 response.update(cached["data"])
                 response["balance_cache"] = "hit_after_wait"
                 return jsonify(response), 200

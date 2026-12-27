@@ -10878,15 +10878,55 @@ def crash_ensure_table(cursor):
             payout BIGINT NOT NULL DEFAULT 0
         )
     """)
-    cursor.execute("CREATE INDEX IF NOT EXISTS web_crash_active_idx ON web_crash_rounds(user_id) WHERE finished=FALSE")
+    cursor.execute("""
+        CREATE UNIQUE INDEX IF NOT EXISTS web_crash_one_active_round
+        ON web_crash_rounds(user_id) WHERE finished=FALSE
+    """)
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS web_crash_settlements (
+            round_id BIGINT PRIMARY KEY,
+            user_id TEXT NOT NULL,
+            bet BIGINT NOT NULL,
+            payout BIGINT NOT NULL,
+            multiplier NUMERIC(10,2) NOT NULL,
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+    """)
+    # D1 commits each statement independently. Triggers keep the score change
+    # and the round transition atomic and make repeated cashout requests idempotent.
+    cursor.execute("""
+        CREATE TRIGGER IF NOT EXISTS web_crash_debit_after_insert
+        AFTER INSERT ON web_crash_rounds
+        WHEN NEW.currency='OWO'
+        BEGIN
+            UPDATE web_owo_balances
+            SET balance=balance-NEW.bet
+            WHERE user_id=NEW.user_id AND balance>=NEW.bet;
+        END
+    """)
+    cursor.execute("""
+        CREATE TRIGGER IF NOT EXISTS web_crash_credit_after_settlement
+        AFTER INSERT ON web_crash_settlements
+        BEGIN
+            UPDATE web_owo_balances
+            SET balance=balance+NEW.payout
+            WHERE user_id=NEW.user_id;
+            UPDATE web_crash_rounds
+            SET finished=TRUE, cashed_out=TRUE, payout=NEW.payout
+            WHERE round_id=NEW.round_id AND finished=FALSE;
+        END
+    """)
+
 
 def crash_currency(data):
-    currency = data.get("currency", "OWO")
-    return currency if currency in ("MTC", "OWO") else None
+    # The web Crash game is connected to the user's OWO virtual-score balance.
+    return "OWO"
+
 
 def crash_multiplier_at(elapsed):
     elapsed = max(0.0, float(elapsed))
     return math.exp(min(12.0, .085 * elapsed + .0042 * (elapsed ** 1.65)))
+
 
 def crash_seconds_for_multiplier(multiplier):
     lo, hi = 0.0, 180.0
@@ -10898,41 +10938,51 @@ def crash_seconds_for_multiplier(multiplier):
             hi = mid
     return hi
 
+
+def crash_elapsed_sql():
+    # SQLite/D1-compatible fractional elapsed seconds (EXTRACT and NOW()-date
+    # arithmetic are PostgreSQL-only and fail on the production D1 adapter).
+    return "((julianday('now') - julianday(started_at)) * 86400.0)"
+
+
 @app.get("/api/crash/state")
 def api_crash_state():
     user = session.get("user")
     if not user:
         return jsonify({"error": "login_required"}), 401
     currency = crash_currency(request.args)
-    if not currency:
-        return jsonify({"error": "invalid_currency"}), 400
+    user_id = str(user["id"])
     try:
         with connect(DATABASE_URL, connect_timeout=8) as connection:
             with connection.cursor() as cursor:
                 crash_ensure_table(cursor)
-                cursor.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (str(user["id"]),))
-                score = excavation_read_score(cursor, str(user["id"]), currency)
-                cursor.execute("""
+                score = excavation_read_score(cursor, user_id, currency)
+                elapsed_sql = crash_elapsed_sql()
+                cursor.execute(f"""
                     SELECT round_id, bet, currency, crash_after_seconds,
-                           EXTRACT(EPOCH FROM (NOW()-started_at)), cashed_out, payout
+                           {elapsed_sql}, cashed_out, payout
                     FROM web_crash_rounds
                     WHERE user_id=%s AND finished=FALSE
-                    ORDER BY round_id DESC LIMIT 1 FOR UPDATE
-                """, (str(user["id"]),))
+                    ORDER BY round_id DESC LIMIT 1
+                """, (user_id,))
                 row = cursor.fetchone()
                 active = None
                 if row:
                     rid, bet, round_currency, crash_after, elapsed, cashed, payout = row
-                    elapsed = float(elapsed or 0)
+                    elapsed = max(0.0, float(elapsed or 0))
                     crash_after = float(crash_after)
                     if elapsed >= crash_after:
-                        cursor.execute("UPDATE web_crash_rounds SET finished=TRUE WHERE round_id=%s", (rid,))
-                        if not cashed:
+                        cursor.execute("""
+                            UPDATE web_crash_rounds SET finished=TRUE
+                            WHERE round_id=%s AND finished=FALSE
+                        """, (rid,))
+                        if cursor.rowcount == 1 and not cashed:
                             record_web_game_activity(cursor, user, "CRASH", round_currency, bet, 0, -bet)
                     else:
                         active = {
                             "round_id": int(rid), "bet": int(bet), "currency": round_currency,
-                            "elapsed": elapsed, "multiplier": round(float(crash_multiplier_at(elapsed)), 2),
+                            "elapsed": elapsed,
+                            "multiplier": round(float(crash_multiplier_at(elapsed)), 2),
                             "cashed_out": bool(cashed), "payout": int(payout or 0)
                         }
             connection.commit()
@@ -10941,36 +10991,34 @@ def api_crash_state():
         app.logger.exception("Crash state failed")
         return jsonify({"error": "state_unavailable"}), 503
 
+
 @app.post("/api/crash/start")
 def api_crash_start():
     user = session.get("user")
     if not user:
         return jsonify({"error": "login_required"}), 401
+    if not web_th_csrf_ok():
+        return jsonify({"error": "csrf_failed", "message": "ページを再読み込みしてください。"}), 403
     data = request.get_json(silent=True) or {}
     currency = crash_currency(data)
-    if not currency:
-        return jsonify({"error": "invalid_currency"}), 400
     try:
         bet = int(data.get("bet"))
     except (TypeError, ValueError):
         return jsonify({"error": "invalid_bet"}), 400
     if bet < 10 or bet > 1000000:
-        return jsonify({"error": "invalid_bet", "message": "BETは10〜1,000,000で指定してね。"}), 400
+        return jsonify({"error": "invalid_bet", "message": "BETは10〜1,000,000 OWOで指定してね。"}), 400
+
+    user_id = str(user["id"])
     try:
         with connect(DATABASE_URL, connect_timeout=8) as connection:
             with connection.cursor() as cursor:
                 crash_ensure_table(cursor)
-                cursor.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (str(user["id"]),))
-                cursor.execute("SELECT round_id FROM web_crash_rounds WHERE user_id=%s AND finished=FALSE LIMIT 1 FOR UPDATE", (str(user["id"]),))
-                if cursor.fetchone():
-                    connection.rollback()
-                    return jsonify({"error": "active_round", "message": "進行中のラウンドがあるよ。"}), 409
-                score = excavation_read_score(cursor, str(user["id"]), currency, lock=True)
+                # Ensure the OWO ledger row exists before the trigger debits it.
+                score = excavation_read_score(cursor, user_id, currency)
                 if score < bet:
-                    connection.rollback()
                     return jsonify({"error": "insufficient_balance", "balance": score,
-                                    "message": "選択中のスコア残高が足りないよ。"}), 400
-                excavation_write_score(cursor, str(user["id"]), currency, score - bet)
+                                    "message": "OWOスコア残高が足りません。"}), 400
+
                 crash_mult = 1.00 if secrets.randbelow(1000) < 30 else min(
                     120.0, max(1.01, .97 / max(.0001, 1 - secrets.randbelow(999900) / 1000000)))
                 crash_mult = math.floor(crash_mult * 100) / 100
@@ -10978,59 +11026,105 @@ def api_crash_start():
                 cursor.execute("""
                     INSERT INTO web_crash_rounds
                     (user_id,currency,bet,crash_multiplier,crash_after_seconds)
-                    VALUES(%s,%s,%s,%s,%s) RETURNING round_id
-                """, (str(user["id"]), currency, bet, crash_mult, crash_after))
-                round_id = int(cursor.fetchone()[0])
+                    SELECT %s,%s,%s,%s,%s
+                    WHERE EXISTS (
+                        SELECT 1 FROM web_owo_balances
+                        WHERE user_id=%s AND balance>=%s
+                    )
+                    AND NOT EXISTS (
+                        SELECT 1 FROM web_crash_rounds
+                        WHERE user_id=%s AND finished=FALSE
+                    )
+                    RETURNING round_id
+                """, (user_id, currency, bet, crash_mult, crash_after, user_id, bet, user_id))
+                created = cursor.fetchone()
+                if not created:
+                    cursor.execute("""
+                        SELECT round_id FROM web_crash_rounds
+                        WHERE user_id=%s AND finished=FALSE LIMIT 1
+                    """, (user_id,))
+                    if cursor.fetchone():
+                        return jsonify({"error": "active_round", "message": "進行中のラウンドがあります。"}), 409
+                    return jsonify({"error": "insufficient_balance", "balance": score,
+                                    "message": "OWOスコア残高が足りません。"}), 400
+                round_id = int(created[0])
+                score_after = excavation_read_score(cursor, user_id, currency)
             connection.commit()
-        return jsonify({"ok": True, "round_id": round_id, "balance": score - bet,
+        invalidate_owo_balance_cache()
+        return jsonify({"ok": True, "round_id": round_id, "balance": score_after,
                         "bet": bet, "currency": currency})
+    except sqlite3.IntegrityError:
+        return jsonify({"error": "active_round", "message": "進行中のラウンドがあります。"}), 409
     except Exception:
         app.logger.exception("Crash start failed")
         return jsonify({"error": "start_failed"}), 503
+
 
 @app.post("/api/crash/cashout")
 def api_crash_cashout():
     user = session.get("user")
     if not user:
         return jsonify({"error": "login_required"}), 401
+    if not web_th_csrf_ok():
+        return jsonify({"error": "csrf_failed", "message": "ページを再読み込みしてください。"}), 403
+    user_id = str(user["id"])
     try:
         with connect(DATABASE_URL, connect_timeout=8) as connection:
             with connection.cursor() as cursor:
                 crash_ensure_table(cursor)
-                cursor.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (str(user["id"]),))
-                cursor.execute("""
-                    SELECT round_id, bet, currency, crash_after_seconds,
-                           EXTRACT(EPOCH FROM (NOW()-started_at))
+                elapsed_sql = crash_elapsed_sql()
+                cursor.execute(f"""
+                    SELECT round_id, bet, currency, crash_after_seconds, {elapsed_sql}
                     FROM web_crash_rounds
                     WHERE user_id=%s AND finished=FALSE
-                    ORDER BY round_id DESC LIMIT 1 FOR UPDATE
-                """, (str(user["id"]),))
+                    ORDER BY round_id DESC LIMIT 1
+                """, (user_id,))
                 row = cursor.fetchone()
                 if not row:
-                    connection.rollback()
-                    return jsonify({"error": "no_round", "message": "利確できるラウンドがないよ。"}), 409
+                    score = excavation_read_score(cursor, user_id, "OWO")
+                    return jsonify({"error": "no_round", "balance": score,
+                                    "message": "利確できるラウンドがありません。"}), 409
                 rid, bet, currency, crash_after, elapsed = row
-                if float(elapsed or 0) >= float(crash_after):
-                    cursor.execute("UPDATE web_crash_rounds SET finished=TRUE WHERE round_id=%s", (rid,))
-                    record_web_game_activity(cursor, user, "CRASH", currency, bet, 0, -bet)
+                elapsed = max(0.0, float(elapsed or 0))
+                crash_after = float(crash_after)
+                if elapsed >= crash_after:
+                    cursor.execute("""
+                        UPDATE web_crash_rounds SET finished=TRUE
+                        WHERE round_id=%s AND finished=FALSE
+                    """, (rid,))
+                    if cursor.rowcount == 1:
+                        record_web_game_activity(cursor, user, "CRASH", currency, bet, 0, -bet)
+                    score = excavation_read_score(cursor, user_id, currency)
                     connection.commit()
-                    score = excavation_read_score(cursor, str(user["id"]), currency)
                     return jsonify({"error": "crashed", "balance": score}), 409
-                multiplier = round(crash_multiplier_at(float(elapsed or 0)), 2)
+
+                multiplier = round(float(crash_multiplier_at(elapsed)), 2)
                 payout = int(int(bet) * multiplier)
-                score = excavation_read_score(cursor, str(user["id"]), currency, lock=True)
-                excavation_write_score(cursor, str(user["id"]), currency, score + payout)
+                # A unique settlement row plus its trigger credits OWO and
+                # closes the round exactly once, even on duplicate/tap races.
                 cursor.execute("""
-                    UPDATE web_crash_rounds SET finished=TRUE, cashed_out=TRUE, payout=%s
-                    WHERE round_id=%s
-                """, (payout, rid))
+                    INSERT INTO web_crash_settlements(round_id,user_id,bet,payout,multiplier)
+                    SELECT round_id,user_id,bet,%s,%s
+                    FROM web_crash_rounds
+                    WHERE round_id=%s AND user_id=%s AND finished=FALSE
+                      AND ((julianday('now')-julianday(started_at))*86400.0) < crash_after_seconds
+                    ON CONFLICT(round_id) DO NOTHING
+                    RETURNING round_id
+                """, (payout, multiplier, rid, user_id))
+                settled = cursor.fetchone()
+                if not settled:
+                    score = excavation_read_score(cursor, user_id, currency)
+                    return jsonify({"error": "crashed", "balance": score}), 409
+                score_after = excavation_read_score(cursor, user_id, currency)
                 record_web_game_activity(cursor, user, "CRASH", currency, bet, payout, payout - int(bet))
             connection.commit()
-        return jsonify({"ok": True, "balance": score + payout, "payout": payout,
+        invalidate_owo_balance_cache()
+        return jsonify({"ok": True, "balance": score_after, "payout": payout,
                         "multiplier": multiplier, "currency": currency})
     except Exception:
         app.logger.exception("Crash cashout failed")
         return jsonify({"error": "cashout_failed"}), 503
+
 
 @app.get("/chicken")
 @app.get("/chicken.html")

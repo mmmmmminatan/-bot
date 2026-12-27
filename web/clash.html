@@ -1,253 +1,1233 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="theme-color" content="#041225">
-<title>CRASH — MBOT WEB</title>
-<style>
-:root{--bg:#000000;--panel:#080808;--card:#151c33;--line:rgba(255,255,255,.09);--text:#f8fafc;--muted:#94a3b8;--cyan:#22d3ee;--green:#34d399;--red:#fb7185;--amber:#fbbf24;--mono:ui-monospace,SFMono-Regular,Menlo,monospace}
-*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
-html,body{width:100%;min-height:100%;background:#000000!important;color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif}
-body{min-height:100dvh;display:flex;justify-content:center;padding-bottom:76px!important}
-.app{width:min(980px,100%);min-height:calc(100dvh - 76px);padding:max(8px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom));display:grid;grid-template-rows:auto minmax(0,1fr);gap:8px}
-header,.history,.stage,.controls{background:#080808;border:1px solid var(--line);border-radius:15px}
-.app>header{display:none!important}header{display:flex;align-items:center;justify-content:space-between;padding:8px 12px;gap:8px;min-height:50px}
-.brand{display:flex;align-items:center;gap:9px;font-size:19px;font-weight:950;letter-spacing:.1em}.badge{display:grid;place-items:center;width:42px;height:42px;flex:0 0 42px;border-radius:11px;overflow:hidden;background:#ff287f;box-shadow:0 0 15px #fb277955}.badge img{display:block;width:100%;height:100%;object-fit:cover}
-.balance{font:800 15px var(--mono);color:var(--amber);background:#0a0e1b;border:1px solid #fbbf243d;border-radius:99px;padding:7px 11px;white-space:nowrap}.balance small{font:700 10px sans-serif;color:var(--muted);margin-right:5px}
-.icon{height:35px;width:35px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:white;font-size:16px}
-.right{display:flex;align-items:center;gap:7px}
-.history{display:flex;align-items:center;gap:8px;padding:6px 10px;min-height:36px;overflow:hidden}.history b{font-size:10px;color:var(--muted);white-space:nowrap}.history-list{display:flex;gap:5px;overflow:auto;scrollbar-width:none}.history-list::-webkit-scrollbar{display:none}.pill{font:800 11px var(--mono);padding:3px 8px;border-radius:99px;white-space:nowrap}.low{color:#fb7185;background:#f43f5e20}.mid{color:#34d399;background:#10b98120}.high{color:#d8b4fe;background:#a855f720}.mega{color:#fde047;background:#fbbf2420}
-.layout{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(260px,1fr);gap:8px;min-height:0}
-.stage{position:relative;overflow:hidden;background:#050505;min-height:300px}
-canvas{display:block;width:100%;height:100%;min-height:300px}
-.hud{position:absolute;inset:0;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;padding:12px 14px}
-.top{display:flex;justify-content:space-between;align-items:center}.status{font-size:11px;font-weight:900;letter-spacing:.07em;padding:5px 10px;border-radius:99px;background:#0f172acc;border:1px solid #ffffff22}.status i{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--cyan);margin-right:6px}.status.fly i{background:var(--green);box-shadow:0 0 8px var(--green)}.status.crash i{background:var(--red);box-shadow:0 0 8px var(--red)}
-.round{font:11px var(--mono);color:var(--muted);background:#0f172aaa;padding:4px 8px;border-radius:8px}
-.readout{position:absolute;left:50%;top:47%;transform:translate(-50%,-50%);width:92%;text-align:center}
-.mult{font:900 clamp(42px,8.5vw,74px)/1.05 var(--mono);letter-spacing:-.04em;text-shadow:0 0 28px #22d3ee55}.mult.fly{color:#ecfeff;text-shadow:0 0 32px #34d39977}.mult.win{color:var(--green)}.mult.crash{color:var(--red);text-shadow:0 0 34px #f43f5e99}
-.sub{font-size:13px;font-weight:750;color:var(--muted);margin-top:8px;min-height:20px}.sub.win{color:var(--green)}.sub.bad{color:#fda4af}.sub.calm{color:#bae6fd}
-.banner{font:11px var(--mono);background:#0f172acc;border:1px solid #ffffff1c;border-radius:9px;padding:7px 10px;align-self:flex-start}
-.controls{padding:12px;display:flex;flex-direction:column;justify-content:space-between;gap:12px;min-height:0}
-.field{display:flex;flex-direction:column;gap:6px}.field-head{display:flex;justify-content:space-between;color:var(--muted);font-size:11px;font-weight:800}.field-head em{font-style:normal;color:var(--cyan);font-family:var(--mono)}
-.input-row{display:flex;align-items:center;gap:5px;background:#0a0e1b;border:1px solid var(--line);border-radius:11px;padding:4px 6px}.input-row:focus-within{border-color:var(--cyan)}
-input[type=number]{min-width:0;width:100%;flex:1;background:transparent;border:0;outline:0;color:white;font:800 16px var(--mono);padding:6px}
-.chip{border:1px solid #ffffff1a;background:var(--card);color:#cbd5e1;border-radius:7px;padding:6px 8px;font:700 11px var(--mono);white-space:nowrap}
-.auto{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:8px}.toggle{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:800;white-space:nowrap}.toggle input{accent-color:var(--green);width:16px;height:16px}
-.est{display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border:1px dashed #ffffff22;border-radius:10px;color:var(--muted);font-size:12px}.est strong{color:var(--green);font:800 14px var(--mono)}
-.action{width:100%;min-height:55px;border:0;border-radius:13px;color:white;font-size:16px;font-weight:950;letter-spacing:.04em;background:linear-gradient(135deg,#06b6d4,#3b82f6);box-shadow:0 6px 22px #3b82f661}
-.action.cash{background:linear-gradient(135deg,#10b981,#059669);box-shadow:0 6px 26px #10b98180;animation:pulse .9s infinite alternate}.action.done{background:#1e293b;color:var(--green);border:1px solid #34d39955;box-shadow:none}
-.action:disabled{opacity:.45;box-shadow:none}.action small{display:block;font:700 11px var(--mono);margin-top:3px}
-.refill{display:none;border:1px solid #fbbf2477;background:#fbbf2422;color:var(--amber);border-radius:99px;padding:5px 9px;font-size:11px;font-weight:800}.refill.show{display:inline-block}
-footer{display:flex;justify-content:space-between;gap:8px;color:var(--muted);font-size:10px;padding:3px 5px}.stats{display:flex;gap:12px;font-family:var(--mono)}.stats strong{color:#e2e8f0}
-@keyframes pulse{to{box-shadow:0 8px 30px #34d399b8}}
-@media(max-width:760px){body{min-height:100dvh}.app{height:calc(100dvh - 88px - env(safe-area-inset-bottom));min-height:0;padding:6px 10px 4px;gap:6px;grid-template-rows:auto minmax(130px,.8fr)}.layout{grid-template-columns:1fr;grid-template-rows:minmax(130px,.8fr) auto;gap:6px;min-height:0}.stage,canvas{min-height:130px}.hud{padding:8px 10px}.readout{top:46%}.controls{padding:8px 10px;gap:7px}.field{gap:3px}.input-row{padding:3px 5px}.action{min-height:43px}.est{padding:6px 9px}footer{display:none}}
-@media(max-height:680px) and (min-width:761px){.app{gap:5px}.controls{padding:8px;gap:6px}.stage,canvas{min-height:240px}}
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Crash Demo - デモ用クラッシュゲーム</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@600;700;800;900&family=Noto+Sans+JP:wght@500;700;900&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #0f212e;
+      --panel: #1a2c38;
+      --panel-2: #213743;
+      --border: #2f4553;
+      --text: #f2f7fa;
+      --muted: #8fa6b5;
+      --green: #00e701;
+      --green-bg: rgba(0, 231, 1, 0.16);
+      --blue: #1475e1;
+      --blue-bright: #3b9eff;
+      --red: #ff3b5c;
+      --red-bg: rgba(255, 59, 92, 0.2);
+    }
 
-/* Responsive full-width crash layout */
-@media (max-width: 900px) {
-  html, body {
-    width: 100%;
-    max-width: 100%;
-    overflow-x: hidden;
-  }
-  body {
-    display: block;
-    min-height: 100dvh;
-    padding: 0 0 76px !important;
-  }
-  .app {
-    display: grid;
-    width: 100%;
-    max-width: none;
-    min-height: calc(100dvh - 76px);
-    height: auto;
-    margin: 0;
-    padding: max(8px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) 10px max(10px, env(safe-area-inset-left));
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto minmax(0, 1fr);
-    gap: 8px;
-  }
-  .history {
-    width: 100%;
-    min-width: 0;
-  }
-  .layout {
-    display: grid;
-    width: 100%;
-    min-width: 0;
-    grid-template-columns: minmax(0, 1fr) !important;
-    grid-template-rows: minmax(230px, 36dvh) auto !important;
-    gap: 8px;
-    align-content: start;
-  }
-  .stage {
-    width: 100%;
-    min-width: 0;
-    min-height: 230px;
-  }
-  canvas {
-    width: 100%;
-    height: 100%;
-    min-height: 230px;
-  }
-  .controls {
-    width: 100%;
-    min-width: 0;
-    min-height: 0;
-    padding: 12px;
-    gap: 10px;
-  }
-  .action { min-height: 52px; }
-}
-@media (min-width: 901px) {
-  .app { width: min(1200px, 100%); margin-inline: auto; }
-  .layout { grid-template-columns: minmax(0, 1.45fr) minmax(300px, .9fr); }
-}
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
 
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: radial-gradient(circle at 50% 0%, #162e3e 0%, var(--bg) 70%);
+      color: var(--text);
+      font-family: "Inter", "Noto Sans JP", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      display: flex;
+      justify-content: center;
+      padding: 12px 10px 28px;
+      overflow-x: hidden;
+    }
 
-/* Force the game canvas and all surrounding page gutters to true black. */
-html, body { background: #000 !important; color: #f8fafc; }
-body { background-color: #000 !important; }
-.app { background: #000; }
-.history, .stage, .controls { background-color: #080808; }
-@media (max-width: 900px) {
-  body { padding-bottom: 76px !important; }
-  .app { background:#000; }
-}
+    .app {
+      width: 100%;
+      max-width: 440px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
 
+    /* 1. トップバー */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 9px 12px;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.22);
+    }
 
+    .brand {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.1;
+      user-select: none;
+    }
 
-/* CRASH: landscape viewport must use the full area left of the right navigation rail. */
-@media (min-width:901px) and (orientation:landscape) {
-  body { padding-left:210px!important; padding-right:0!important; }
-  .mbot-desktop-nav { left:0!important; right:auto!important; }
-}
-@media (min-width:1051px) and (orientation:landscape) {
-  body { padding-left:184px!important; padding-right:0!important; }
-  .mbot-desktop-nav { width:184px!important; left:0!important; right:auto!important; }
-}
-@media (min-width:901px) and (orientation:landscape) {
-  html, body { width:100%!important; max-width:none!important; margin:0!important; }
-  body {
-    display:block!important;
-    box-sizing:border-box!important;
-    padding-left:0!important;
-    padding-right:210px!important;
-    justify-content:initial!important;
-  }
-  .app {
-    display:grid!important;
-    box-sizing:border-box!important;
-    width:100%!important;
-    max-width:none!important;
-    min-width:0!important;
-    margin:0!important;
-    justify-self:stretch!important;
-    transform:none!important;
-  }
-  .layout {
-    width:100%!important;
-    min-width:0!important;
-    grid-template-columns:minmax(0,1.45fr) minmax(300px,.9fr)!important;
-    justify-self:stretch!important;
-  }
-}
-@media (min-width:1051px) and (orientation:landscape) {
-  body { padding-right:184px!important; }
-}
-</style>
-<link rel="stylesheet" href="/global-header.css?v=8"><script defer src="/global-header.js?v=9"></script>
+    .brand-main {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-weight: 900;
+      font-size: 15px;
+      letter-spacing: 0.04em;
+    }
 
-<link rel="stylesheet" href="/global-desktop.css?v=6">
-<script defer src="/global-desktop.js?v=1"></script>
-<script defer src="/global-desktop.js?v=3"></script>
+    .brand-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 10px var(--green);
+    }
+
+    .brand-sub {
+      font-size: 10px;
+      color: var(--muted);
+      font-weight: 700;
+      margin-top: 2px;
+      margin-left: 16px;
+    }
+
+    .balance-box {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 4px 5px 4px 9px;
+      font-variant-numeric: tabular-nums;
+      font-weight: 800;
+      font-size: 13px;
+    }
+
+    .coin {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #2ce6c1, #00a88f);
+      color: #06221d;
+      font-size: 11px;
+      font-weight: 900;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    .btn-mini {
+      background: var(--blue);
+      color: #fff;
+      border: none;
+      border-radius: 999px;
+      padding: 5px 11px;
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: filter 0.12s ease, transform 0.08s ease;
+    }
+    .btn-mini:hover { filter: brightness(1.1); }
+    .btn-mini:active { transform: scale(0.95); }
+
+    /* 2. 履歴バー */
+    .history {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      scrollbar-width: none;
+      padding: 2px 1px;
+    }
+    .history::-webkit-scrollbar { display: none; }
+
+    .chip {
+      flex: 0 0 auto;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      animation: chipIn 0.2s ease-out;
+    }
+
+    .chip.high {
+      background: var(--green);
+      color: #042407;
+      border-color: #00c401;
+    }
+
+    @keyframes chipIn {
+      from { transform: scale(0.82); opacity: 0; }
+      to { transform: scale(1); opacity: 1; }
+    }
+
+    /* 3. メインステージ */
+    .stage-card {
+      position: relative;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+      height: 255px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
+    }
+
+    canvas#chart {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .hud {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 12px;
+      padding-bottom: 28px;
+    }
+
+    /* 立体的な白文字＋青い影の倍率 */
+    .multiplier {
+      font-size: 56px;
+      font-weight: 900;
+      line-height: 1;
+      letter-spacing: -0.02em;
+      font-variant-numeric: tabular-nums;
+      color: #ffffff;
+      text-shadow:
+        0 3px 0 #1475e1,
+        0 6px 0 #0c4d99,
+        0 10px 24px rgba(20, 117, 225, 0.45);
+      transition: color 0.12s ease, text-shadow 0.12s ease, transform 0.12s ease;
+    }
+
+    .multiplier.crashed {
+      color: var(--red);
+      text-shadow:
+        0 3px 0 #8a162b,
+        0 6px 0 #570c1a,
+        0 10px 24px rgba(255, 59, 92, 0.45);
+      transform: scale(1.03);
+    }
+
+    .multiplier.cashed {
+      color: #ffffff;
+      text-shadow:
+        0 3px 0 #00a801,
+        0 6px 0 #006b01,
+        0 10px 24px rgba(0, 231, 1, 0.35);
+    }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 800;
+      background: rgba(15, 33, 46, 0.9);
+      border: 1px solid var(--border);
+      font-variant-numeric: tabular-nums;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+    }
+
+    .status-badge .time-green {
+      color: var(--green);
+    }
+
+    .status-badge.cash {
+      background: #0d4a26;
+      border-color: var(--green);
+      color: var(--green);
+    }
+
+    .status-badge.crash {
+      background: var(--red);
+      border-color: #ff6b85;
+      color: #ffffff;
+      box-shadow: 0 4px 18px rgba(255, 59, 92, 0.45);
+    }
+
+    /* 4. ライブ統計（折りたたみパネル） */
+    .live-stats {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.2);
+    }
+
+    .live-stats-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 12px;
+      cursor: pointer;
+      user-select: none;
+      background: var(--panel);
+      transition: background 0.15s ease;
+    }
+
+    .live-stats-header:hover {
+      background: #1f3340;
+    }
+
+    .live-stats-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--text);
+    }
+
+    .live-stats-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .icon-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--muted);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 800;
+      transition: background 0.12s ease, color 0.12s ease;
+    }
+
+    .icon-btn:hover {
+      background: #2b4554;
+      color: var(--text);
+    }
+
+    .chevron {
+      display: inline-block;
+      transition: transform 0.2s ease;
+      font-size: 11px;
+    }
+
+    .live-stats.open .chevron {
+      transform: rotate(180deg);
+    }
+
+    .live-stats-body {
+      display: none;
+      padding: 0 12px 12px;
+      border-top: 1px solid var(--border);
+      background: var(--panel);
+    }
+
+    .live-stats.open .live-stats-body {
+      display: block;
+    }
+
+    .pnl-chart-wrap {
+      margin-top: 10px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px;
+      position: relative;
+      height: 120px;
+    }
+
+    canvas#pnlCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .pnl-meta {
+      position: absolute;
+      top: 6px;
+      right: 9px;
+      font-size: 10px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      color: var(--muted);
+      pointer-events: none;
+    }
+
+    .stats-grid {
+      margin-top: 10px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px 12px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .stat-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      padding: 4px 2px;
+    }
+
+    .stat-label {
+      color: var(--muted);
+      font-weight: 700;
+    }
+
+    .stat-value {
+      font-weight: 800;
+      color: var(--text);
+    }
+
+    .pos { color: var(--green) !important; }
+    .neg { color: var(--red) !important; }
+
+    /* 5. 操作パネル */
+    .controls {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+    }
+
+    .main-btn {
+      width: 100%;
+      height: 50px;
+      border: none;
+      border-radius: 10px;
+      font-size: 15px;
+      font-weight: 900;
+      cursor: pointer;
+      font-family: inherit;
+      transition: transform 0.06s ease, filter 0.12s ease, background 0.12s ease;
+    }
+
+    .main-btn:active { transform: scale(0.985); }
+    .main-btn:disabled { opacity: 0.7; cursor: not-allowed; }
+
+    .main-btn.bet {
+      background: var(--blue);
+      color: #ffffff;
+      box-shadow: 0 4px 14px rgba(20, 117, 225, 0.35);
+    }
+    .main-btn.bet:hover { filter: brightness(1.08); }
+
+    .main-btn.queued {
+      background: #274254;
+      color: var(--text);
+      border: 1px solid #3c6078;
+    }
+
+    .main-btn.cashout {
+      background: var(--blue-bright);
+      color: #ffffff;
+      box-shadow: 0 0 22px rgba(59, 158, 255, 0.5);
+    }
+
+    .main-btn.starting {
+      background: #1b4f85;
+      color: #cfe6ff;
+    }
+
+    .field-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 5px;
+      font-weight: 700;
+    }
+
+    .input-wrap {
+      display: flex;
+      align-items: center;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 3px;
+      gap: 3px;
+    }
+
+    .input-wrap:focus-within {
+      border-color: var(--blue-bright);
+    }
+
+    .input-wrap input {
+      flex: 1;
+      min-width: 0;
+      background: transparent;
+      border: none;
+      color: var(--text);
+      font-size: 14px;
+      font-weight: 800;
+      padding: 8px 9px;
+      font-variant-numeric: tabular-nums;
+      outline: none;
+      font-family: inherit;
+    }
+
+    .step-btn {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 7px 11px;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .step-btn:hover { background: #2c4758; }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+    }
+
+    .mode-switch {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 3px;
+      gap: 3px;
+      min-height: 44px;
+    }
+
+    .mode-btn {
+      border: none;
+      border-radius: 7px;
+      font-size: 13px;
+      font-weight: 800;
+      padding: 9px 12px;
+      white-space: nowrap;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      font-family: inherit;
+    }
+
+    .mode-btn.active {
+      background: var(--panel-2);
+      color: var(--text);
+    }
+  </style>
 </head>
 <body>
-<div class="app">
-<header><div class="brand"><span class="badge"><img src="./36B129DE-89C4-40B7-A23E-49A913450940.png" alt="CRASH icon"></span>CRASH</div><div class="right"><div class="balance"><small>残高</small><span id="balance">10,000</span></div><button id="refill" class="refill" type="button">+10,000 補充</button><button id="sound" class="icon" type="button" aria-label="サウンド切替">🔊</button></div></header>
-<section class="history"><b>履歴</b><div id="history" class="history-list"></div></section>
-<main class="layout">
-<section class="stage"><canvas id="chart"></canvas><div class="hud"><div class="top"><div id="status" class="status"><i></i><span id="statusText">READY</span></div><div id="round" class="round">ROUND #1</div></div><div class="readout"><div id="mult" class="mult">1.00x</div><div id="sub" class="sub calm">ベット額を設定してスタート</div></div><div id="banner" class="banner">待機中 — ベットしてスタート</div></div></section>
-<section class="controls">
-<div class="field"><div class="field-head"><label for="bet">ベット額</label><span>最小 10</span></div><div class="input-row"><input id="bet" type="number" min="10" step="10" value="100" inputmode="numeric"><button class="chip" data-op="half">1/2</button><button class="chip" data-op="double">2x</button><button class="chip" data-op="max">MAX</button></div></div>
-<div class="field"><div class="auto"><label class="toggle"><input id="auto" type="checkbox">オート利確</label><div class="input-row"><input id="target" type="number" min="1.05" max="100" step=".05" value="2.00" inputmode="decimal"><span style="font:12px var(--mono);color:var(--muted);padding-right:5px">x</span></div></div></div>
-<div class="est"><span>想定配当</span><strong id="estimate">200</strong></div>
-<button id="action" class="action" type="button">ベットしてスタート<small id="actionSub">100 でフライト開始</small></button>
-</section>
-</main>
-<footer><span>※ 仮想スコア専用・手動スタート方式</span><div class="stats"><span>勝率 <strong id="rate">0%</strong></span><span>最大倍率 <strong id="best">-</strong></span></div></footer>
-</div>
-<script>
-(()=>{
-const $=id=>document.getElementById(id),MIN=10;
-const s={phase:"IDLE",balance:0,round:1,mult:1,bet:0,cashed:false,payout:0,auto:false,target:2,currency:"OWO",active:false,elapsed:0,lastSync:performance.now(),trail:[],particles:[],polling:false,finishing:false,authenticated:false,sound:true};
-const canvas=$("chart"),ctx=canvas.getContext("2d");let dpr=1,audio=null,lastPoll=0;
-function fmt(n){return Math.floor(Number(n)||0).toLocaleString("ja-JP")}
-function selectedCurrency(){const v=localStorage.getItem("mbot-default-currency");return v==="¥"||v==="OWO"?"OWO":"OWO"}
-function bet(){const n=parseInt($("bet").value,10);return Math.max(MIN,Number.isFinite(n)?n:MIN)}
-function target(){const n=parseFloat($("target").value);return Math.min(100,Math.max(1.05,Number.isFinite(n)?n:2))}
-function tone(f,d,type="sine",g=.07,end=null){if(!s.sound)return;try{const AC=window.AudioContext||window.webkitAudioContext;if(!audio)audio=new AC();if(audio.state==="suspended")audio.resume();const o=audio.createOscillator(),v=audio.createGain(),t=audio.currentTime;o.type=type;o.frequency.setValueAtTime(f,t);if(end)o.frequency.exponentialRampToValueAtTime(Math.max(20,end),t+d);v.gain.setValueAtTime(g,t);v.gain.exponentialRampToValueAtTime(.0008,t+d);o.connect(v);v.connect(audio.destination);o.start();o.stop(t+d)}catch(e){}}
-async function api(path,body){const opt={method:body?"POST":"GET",credentials:"same-origin",cache:"no-store",headers:{}};if(body){opt.headers["Content-Type"]="application/json";opt.body=JSON.stringify(body)}const r=await fetch(path,opt);let d={};try{d=await r.json()}catch(e){}if(!r.ok){const err=new Error(d.message||(r.status===401?"Discordログインが必要です。":r.status===409?"ラウンドの状態を確認してね。":"通信に失敗しました。"));err.status=r.status;err.data=d;throw err}return d}
-function setBalance(n){s.balance=Number(n)||0;$("balance").textContent=fmt(s.balance);window.dispatchEvent(new Event("mbot:balance-updated"))}
-function history(){/* Crash history is server-fed; recent results are added after each completed round. */}
-function sync(){
-$("round").textContent="ROUND #"+s.round;
-const fly=s.phase==="FLYING",dead=s.phase==="CRASHED";
-$("bet").disabled=fly;$("auto").disabled=fly;$("target").disabled=fly;document.querySelectorAll(".chip").forEach(b=>b.disabled=fly);
-$("status").className="status"+(fly?" fly":dead?" crash":"");$("statusText").textContent=fly?"IN FLIGHT":dead?(s.cashed?"CASHED OUT":"CRASHED"):"READY";
-$("mult").className="mult"+(fly?(s.cashed?" win":" fly"):dead?(s.cashed?" win":" crash"):"");
-if(s.phase==="IDLE"){$("mult").textContent="1.00x";$("sub").className="sub calm";$("sub").textContent=s.authenticated?"ベット額を設定してスタート":"Discordログインして遊ぼう";$("banner").textContent="待機中 — ベットしてスタート";$("action").className="action";$("action").disabled=!s.authenticated||s.balance<MIN;$("action").childNodes[0].textContent=s.authenticated?"ベットしてスタート":"Discordログイン";$("actionSub").textContent=s.balance<MIN?"残高不足":fmt(Math.min(bet(),s.balance))+" でフライト開始"}
-if(fly){$("mult").textContent=s.mult.toFixed(2)+"x";$("sub").className="sub"+(s.cashed?" win":"");$("banner").textContent=s.cashed?"獲得配当 "+fmt(s.payout):"BET "+fmt(s.bet)+" → 現在配当 "+fmt(s.bet*s.mult);$("action").className="action"+(s.cashed?" done":" cash");$("action").disabled=s.cashed||s.finishing;$("action").childNodes[0].textContent=s.cashed?fmt(s.payout)+" 利確済み":"キャッシュアウト";$("actionSub").textContent=s.cashed?s.mult.toFixed(2)+"x で確定":fmt(s.bet*s.mult)+" を獲得 ("+s.mult.toFixed(2)+"x)";$("sub").textContent=s.cashed?"利確済み — ラウンド終了待ち":s.auto?"オート利確 "+s.target.toFixed(2)+"x 設定中":"クラッシュ前にキャッシュアウト！"}
-if(dead){$("mult").textContent=s.mult.toFixed(2)+"x";$("sub").className="sub "+(s.cashed?"win":"bad");$("sub").textContent=s.cashed?" "+s.mult.toFixed(2)+"x で利確！":"💥 クラッシュ！";$("banner").textContent=s.cashed?"獲得スコア "+fmt(s.payout):"次のラウンドの準備ができました";$("action").className="action";$("action").disabled=!s.authenticated||s.balance<MIN;$("action").childNodes[0].textContent="次のベットでスタート";$("actionSub").textContent=s.balance<MIN?"残高不足":fmt(Math.min(bet(),s.balance))+" でフライト開始"}
-$("estimate").textContent=fmt((fly?s.bet:bet())*(s.auto?target():2));
-}
-function particles(x,y,color,n){for(let i=0;i<n;i++){const a=Math.random()*Math.PI*2,v=.8+Math.random()*3.5;s.particles.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:1,decay:.02+Math.random()*.025,color,size:2+Math.random()*3})}}
-async function refreshState(initial=false){
-if(s.polling)return;s.polling=true;
-try{const d=await api("/api/crash/state?currency="+s.currency);s.authenticated=true;setBalance(d.balance);
-if(d.active){s.active=true;s.phase="FLYING";s.bet=d.active.bet;s.elapsed=d.active.elapsed;s.mult=d.active.multiplier;s.cashed=!!d.active.cashed_out;s.payout=d.active.payout||0;s.lastSync=performance.now();s.round=Math.max(s.round,Number(d.active.round_id)||1)}
-else if(s.phase==="FLYING"){s.active=false;s.phase="CRASHED";s.cashed=false;s.mult=Math.max(1,s.mult);s.round++;tone(190,.35,"sawtooth",.13,45);particles(canvas.clientWidth*.7,canvas.clientHeight*.35,"#fb7185",38)}
-else{s.active=false;if(initial)s.phase="IDLE"}
-sync()
-}catch(e){if(e.status===401){s.authenticated=false;if(initial){$("sub").textContent="Discordログイン後に遊べます";$("action").disabled=false;$("action").childNodes[0].textContent="Discordログイン";$("actionSub").textContent="ログイン画面へ移動"}}else{$("sub").textContent=e.message}}
-finally{s.polling=false}
-}
-async function start(){
-if(s.phase==="FLYING")return;
-if(!s.authenticated){location.href="/login";return}
-const n=Math.min(bet(),s.balance);if(n<MIN)return;$("action").disabled=true;
-try{const d=await api("/api/crash/start",{bet:n,currency:s.currency});setBalance(d.balance);s.bet=n;s.phase="FLYING";s.active=true;s.cashed=false;s.payout=0;s.mult=1;s.elapsed=0;s.lastSync=performance.now();s.trail=[];s.particles=[];tone(260,.18,"triangle",.09,580);sync()}
-catch(e){$("sub").textContent=e.message;await refreshState()}
-}
-async function cash(){
-if(s.phase!=="FLYING"||s.cashed||s.finishing)return;s.finishing=true;$("action").disabled=true;
-try{const d=await api("/api/crash/cashout",{});setBalance(d.balance);s.cashed=true;s.payout=d.payout;s.mult=d.multiplier;s.phase="CRASHED";s.active=false;s.round++;tone(587,.11,"triangle",.1);setTimeout(()=>tone(880,.18),70);particles(canvas.clientWidth*.5,canvas.clientHeight*.45,"#34d399",25);sync()}
-catch(e){if(e.status===409&&e.data?.error==="crashed"){s.phase="CRASHED";s.active=false;s.cashed=false;s.round++;await refreshState()}else{$("sub").textContent=e.message;await refreshState()}}
-finally{s.finishing=false;sync()}
-}
-$("action").addEventListener("click",()=>s.phase==="FLYING"?cash():start());
-document.querySelectorAll(".chip").forEach(b=>b.addEventListener("click",()=>{const n=bet(),op=b.dataset.op;const v=op==="half"?Math.max(MIN,Math.floor(n/2)):op==="double"?Math.min(s.balance,n*2):Math.max(MIN,s.balance);$("bet").value=v;sync()}));
-$("bet").addEventListener("input",sync);$("auto").addEventListener("change",()=>{s.auto=$("auto").checked;sync()});$("target").addEventListener("input",sync);
-$("sound").addEventListener("click",()=>{s.sound=!s.sound;$("sound").textContent=s.sound?"🔊":"🔇";if(s.sound)tone(520,.045)});
-function resize(){const r=canvas.getBoundingClientRect();dpr=Math.min(devicePixelRatio||1,2);canvas.width=Math.max(1,Math.floor(r.width*dpr));canvas.height=Math.max(1,Math.floor(r.height*dpr))}
-addEventListener("resize",resize);resize();
-function frame(now){
-const w=canvas.width/dpr,h=canvas.height/dpr;ctx.save();ctx.scale(dpr,dpr);ctx.clearRect(0,0,w,h);
-const axisX=66,plotLeft=axisX+12,plotTop=34,plotBottom=h-26,plotHeight=Math.max(40,plotBottom-plotTop),plotRight=w-18,plotWidth=Math.max(40,plotRight-plotLeft);
-const scaleMarks=[10,5,3,2,1.5,1.2,1.1,1];
-const markY=v=>plotTop+(1-Math.log10(v))*plotHeight;
-ctx.font="700 10px system-ui,-apple-system,sans-serif";ctx.textAlign="right";ctx.textBaseline="middle";ctx.fillStyle="#aeb8ca";
-scaleMarks.forEach(v=>{const y=markY(v);ctx.strokeStyle="rgba(148,163,184,.12)";ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(plotLeft,y);ctx.lineTo(plotRight,y);ctx.stroke();ctx.fillStyle="#aeb8ca";ctx.fillText(v.toFixed(2)+"x",axisX-8,y);ctx.strokeStyle="rgba(226,232,240,.72)";ctx.beginPath();ctx.moveTo(axisX-4,y);ctx.lineTo(axisX+5,y);ctx.stroke()});
-ctx.strokeStyle="rgba(226,232,240,.55)";ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(axisX,plotTop);ctx.lineTo(axisX,plotBottom);ctx.stroke();
-for(let c=1;c<6;c++){const x=plotLeft+plotWidth*c/6;ctx.strokeStyle="rgba(148,163,184,.06)";ctx.beginPath();ctx.moveTo(x,plotTop);ctx.lineTo(x,plotBottom);ctx.stroke()}
-if(s.phase==="FLYING"&&!s.cashed){const elapsed=s.elapsed+Math.max(0,(now-s.lastSync)/1000);s.mult=Math.max(s.mult,Math.floor(Math.exp(.085*elapsed+.0042*Math.pow(elapsed,1.65))*100)/100);$("mult").textContent=s.mult.toFixed(2)+"x";$("banner").textContent="BET "+fmt(s.bet)+" → 現在配当 "+fmt(s.bet*s.mult);$("actionSub").textContent=fmt(s.bet*s.mult)+" を獲得 ("+s.mult.toFixed(2)+"x)";if(s.auto&&s.mult>=s.target)cash()}
-if(s.phase==="FLYING"||s.phase==="CRASHED"){const l=plotLeft,t=plotTop,pw=plotWidth,ph=plotHeight,sy=t+ph,sx=l;const elapsed=s.elapsed+(s.phase==="FLYING"?Math.max(0,(now-s.lastSync)/1000):0);const progress=Math.min(1,elapsed/30);const x=l+pw*progress;const y=Math.max(t,Math.min(sy,markY(Math.max(1,Math.min(10,s.mult)))));s.trail.push({x,y});if(s.trail.length>140)s.trail.shift();const grad=ctx.createLinearGradient(0,t,0,sy);grad.addColorStop(0,s.cashed?"#34d39942":"#22d3ee47");grad.addColorStop(1,"transparent");ctx.beginPath();ctx.moveTo(sx,sy);ctx.quadraticCurveTo(sx+(x-sx)*.55,sy,x,y);ctx.lineTo(x,sy);ctx.closePath();ctx.fillStyle=grad;ctx.fill();ctx.beginPath();ctx.moveTo(sx,sy);ctx.quadraticCurveTo(sx+(x-sx)*.55,sy,x,y);ctx.strokeStyle=s.phase==="CRASHED"?(s.cashed?"#34d399":"#fb7185"):s.cashed?"#34d399":"#22d3ee";ctx.lineWidth=3.5;ctx.lineCap="round";ctx.stroke();if(s.phase==="FLYING"){ctx.save();ctx.translate(x,y);ctx.rotate(-.55);ctx.font="22px sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText("🚀",0,0);ctx.restore()}}
-for(let i=s.particles.length-1;i>=0;i--){const p=s.particles[i];p.x+=p.vx;p.y+=p.vy;p.vy+=.04;p.life-=p.decay;if(p.life<=0){s.particles.splice(i,1);continue}ctx.globalAlpha=Math.max(0,p.life);ctx.fillStyle=p.color;ctx.beginPath();ctx.arc(p.x,p.y,p.size,0,Math.PI*2);ctx.fill()}
-ctx.globalAlpha=1;ctx.restore();if(s.phase==="FLYING"&&now-lastPoll>220){lastPoll=now;refreshState()}requestAnimationFrame(frame)}
-s.currency=selectedCurrency();s.auto=$("auto").checked;s.target=target();sync();refreshState(true);requestAnimationFrame(frame);
-})();
-</script>
-<script src="/mbot-win-overlay.js" defer></script>\n
+  <div class="app">
+    <!-- 1. トップバー -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-main">
+          <span class="brand-dot"></span>
+          CRASH DEMO
+        </div>
+        <div class="brand-sub">仮想残高デモ版</div>
+      </div>
+      <div class="balance-box">
+        <span class="coin">T</span>
+        <span id="balanceText">1000.00</span>
+        <button class="btn-mini" id="resetBalBtn" type="button">補充</button>
+      </div>
+    </header>
+
+    <!-- 2. 履歴バー -->
+    <div class="history" id="historyBar" aria-label="過去のクラッシュ倍率履歴"></div>
+
+    <!-- 3. メインステージ -->
+    <section class="stage-card">
+      <canvas id="chart"></canvas>
+      <div class="hud">
+        <div class="multiplier" id="multiplierText">1.00x</div>
+        <div class="status-badge" id="statusBadge">開始まであと <span class="time-green">5.00s</span></div>
+      </div>
+    </section>
+
+    <!-- 4. ライブ統計（折りたたみパネル） -->
+    <section class="live-stats" id="liveStatsPanel">
+      <div class="live-stats-header" id="liveStatsToggle" role="button" tabindex="0" aria-expanded="false">
+        <div class="live-stats-title">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="20" x2="18" y2="10"></line>
+            <line x1="12" y1="20" x2="12" y2="4"></line>
+            <line x1="6" y1="20" x2="6" y2="14"></line>
+          </svg>
+          <span>ライブ統計</span>
+        </div>
+        <div class="live-stats-actions">
+          <button class="icon-btn" id="resetStatsBtn" type="button" title="統計をリセット">↺</button>
+          <button class="icon-btn" id="chevronBtn" type="button" aria-label="ライブ統計を開閉">
+            <span class="chevron">▼</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="live-stats-body">
+        <div class="pnl-chart-wrap">
+          <canvas id="pnlCanvas"></canvas>
+          <div class="pnl-meta" id="pnlRangeText">最大 0.00 / 最小 0.00</div>
+        </div>
+        <div class="stats-grid">
+          <div class="stat-row">
+            <span class="stat-label">利益</span>
+            <span class="stat-value" id="statProfit">0.00</span>
+          </div>
+          <div class="stat-row">
+            <span class="stat-label">勝ち</span>
+            <span class="stat-value pos" id="statWins">0</span>
+          </div>
+          <div class="stat-row">
+            <span class="stat-label">ベット額</span>
+            <span class="stat-value" id="statWagered">0.00</span>
+          </div>
+          <div class="stat-row">
+            <span class="stat-label">負け回数</span>
+            <span class="stat-value neg" id="statLosses">0</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. 操作パネル -->
+    <section class="controls">
+      <button class="main-btn bet" id="actionBtn" type="button">ベット</button>
+
+      <div>
+        <div class="field-label">
+          <span>ベット額</span>
+          <span id="profitPreview">予想利益: 10.00</span>
+        </div>
+        <div class="input-wrap">
+          <input id="betInput" type="number" min="0.01" step="0.1" value="10" inputmode="decimal" />
+          <button class="step-btn" id="halfBtn" type="button">1/2</button>
+          <button class="step-btn" id="doubleBtn" type="button">2×</button>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div>
+          <div class="field-label"><span>キャッシュアウト</span></div>
+          <div class="input-wrap">
+            <input id="autoCashInput" type="number" min="1.01" step="0.1" value="2.00" inputmode="decimal" />
+            <button class="step-btn" id="autoDecBtn" type="button">−</button>
+            <button class="step-btn" id="autoIncBtn" type="button">+</button>
+          </div>
+        </div>
+
+        <div>
+          <div class="field-label"><span>モード</span></div>
+          <div class="mode-switch">
+            <button class="mode-btn active" id="manualModeBtn" type="button">手動</button>
+            <button class="mode-btn" id="autoModeBtn" type="button">自動</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    // DOM取得
+    const chartCanvas = document.getElementById("chart");
+    const chartCtx = chartCanvas.getContext("2d");
+
+    const pnlCanvas = document.getElementById("pnlCanvas");
+    const pnlCtx = pnlCanvas.getContext("2d");
+
+    const balanceText = document.getElementById("balanceText");
+    const historyBar = document.getElementById("historyBar");
+    const multiplierText = document.getElementById("multiplierText");
+    const statusBadge = document.getElementById("statusBadge");
+
+    const liveStatsPanel = document.getElementById("liveStatsPanel");
+    const liveStatsToggle = document.getElementById("liveStatsToggle");
+    const resetStatsBtn = document.getElementById("resetStatsBtn");
+    const pnlRangeText = document.getElementById("pnlRangeText");
+
+    const statProfit = document.getElementById("statProfit");
+    const statWagered = document.getElementById("statWagered");
+    const statWins = document.getElementById("statWins");
+    const statLosses = document.getElementById("statLosses");
+
+    const actionBtn = document.getElementById("actionBtn");
+    const betInput = document.getElementById("betInput");
+    const autoCashInput = document.getElementById("autoCashInput");
+    const profitPreview = document.getElementById("profitPreview");
+
+    // 状態管理
+    const INITIAL_BALANCE = 1000.0;
+
+    const state = {
+      phase: "countdown", // countdown | starting | running | crashed
+      countdownEnd: 0,
+      startingEnd: 0,
+      roundStart: 0,
+      crashPoint: 1.61,
+      multiplier: 1.0,
+
+      balance: INITIAL_BALANCE,
+      sessionProfit: 0.0,
+      totalWagered: 0.0,
+      wins: 0,
+      losses: 0,
+      pnlHistory: [0], // 開始金額からの累計損益
+
+      mode: "manual", // manual | auto
+      queuedBet: 0,
+      activeBet: 0,
+      cashedOutAt: null,
+
+      history: [2.91, 1.00, 9.96, 1.07, 1.61],
+      points: [],
+      burstAlpha: 0,
+      burstPos: null,
+    };
+
+    // クラッシュ倍率サンプリング
+    function sampleCrashPoint() {
+      const r = Math.random();
+      if (r < 0.08) return 1.00;
+      const val = 0.98 / Math.max(0.01, 1 - Math.random());
+      return Math.min(25, Math.max(1.01, Number(val.toFixed(2))));
+    }
+
+    // 履歴チップ描画
+    function renderHistory() {
+      historyBar.innerHTML = "";
+      state.history.slice(-12).reverse().forEach((v) => {
+        const el = document.createElement("div");
+        el.className = "chip" + (v >= 2.0 ? " high" : "");
+        el.textContent = v.toFixed(2) + "x";
+        historyBar.appendChild(el);
+      });
+    }
+
+    // UI更新
+    function updateUI() {
+      balanceText.textContent = state.balance.toFixed(2);
+
+      const bet = Math.max(0, parseFloat(betInput.value) || 0);
+      const target = Math.max(1.01, parseFloat(autoCashInput.value) || 2.0);
+      profitPreview.textContent = `予想利益: ${(bet * (target - 1)).toFixed(2)}`;
+
+      // 統計値
+      statProfit.textContent = (state.sessionProfit > 0 ? "+" : "") + state.sessionProfit.toFixed(2);
+      statProfit.className = "stat-value " + (state.sessionProfit > 0 ? "pos" : state.sessionProfit < 0 ? "neg" : "");
+      statWagered.textContent = state.totalWagered.toFixed(2);
+      statWins.textContent = state.wins;
+      statLosses.textContent = state.losses;
+
+      // メインボタン
+      actionBtn.className = "main-btn";
+      actionBtn.disabled = false;
+
+      if (state.phase === "countdown") {
+        if (state.queuedBet > 0) {
+          actionBtn.textContent = `ベット予約済み (${state.queuedBet.toFixed(2)})`;
+          actionBtn.classList.add("queued");
+        } else {
+          actionBtn.textContent = "ベット";
+          actionBtn.classList.add("bet");
+        }
+      } else if (state.phase === "starting") {
+        actionBtn.textContent = "開始中...";
+        actionBtn.classList.add("starting");
+        actionBtn.disabled = true;
+      } else if (state.phase === "running") {
+        if (state.activeBet > 0 && state.cashedOutAt === null) {
+          const payout = state.activeBet * state.multiplier;
+          actionBtn.textContent = `キャッシュアウト (${payout.toFixed(2)})`;
+          actionBtn.classList.add("cashout");
+        } else if (state.queuedBet > 0) {
+          actionBtn.textContent = "次のラウンド予約済み";
+          actionBtn.classList.add("queued");
+        } else {
+          actionBtn.textContent = "次のラウンドにベットする";
+          actionBtn.classList.add("bet");
+        }
+      } else {
+        if (state.queuedBet > 0) {
+          actionBtn.textContent = "次のラウンド予約済み";
+          actionBtn.classList.add("queued");
+        } else {
+          actionBtn.textContent = "次のラウンドにベットする";
+          actionBtn.classList.add("bet");
+        }
+      }
+    }
+
+    // 損益推移グラフのリサイズ＆描画
+    function resizePnlCanvas() {
+      if (!liveStatsPanel.classList.contains("open")) return;
+      const rect = pnlCanvas.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return;
+      const dpr = window.devicePixelRatio || 1;
+      pnlCanvas.width = rect.width * dpr;
+      pnlCanvas.height = rect.height * dpr;
+      pnlCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function drawPnlChart() {
+      if (!liveStatsPanel.classList.contains("open")) return;
+      const rect = pnlCanvas.getBoundingClientRect();
+      const w = rect.width;
+      const h = rect.height;
+      if (w <= 0 || h <= 0) return;
+
+      pnlCtx.clearRect(0, 0, w, h);
+
+      const data = state.pnlHistory;
+      const minVal = Math.min(0, ...data);
+      const maxVal = Math.max(0, ...data);
+      pnlRangeText.textContent = `最大 ${maxVal.toFixed(2)} / 最小 ${minVal.toFixed(2)}`;
+
+      const padX = 8;
+      const padY = 18;
+      const range = Math.max(10, maxVal - minVal);
+      const toY = (v) => padY + ((maxVal - v) / range) * (h - padY * 2);
+      const zeroY = toY(0);
+
+      // 0の基準破線
+      pnlCtx.save();
+      pnlCtx.setLineDash([4, 4]);
+      pnlCtx.strokeStyle = "rgba(143, 166, 181, 0.45)";
+      pnlCtx.lineWidth = 1;
+      pnlCtx.beginPath();
+      pnlCtx.moveTo(padX, zeroY);
+      pnlCtx.lineTo(w - padX, zeroY);
+      pnlCtx.stroke();
+      pnlCtx.restore();
+
+      if (data.length === 1) {
+        pnlCtx.beginPath();
+        pnlCtx.arc(padX, zeroY, 4, 0, Math.PI * 2);
+        pnlCtx.fillStyle = "#8fa6b5";
+        pnlCtx.fill();
+        return;
+      }
+
+      const stepX = (w - padX * 2) / Math.max(1, data.length - 1);
+      const latest = data[data.length - 1];
+      const isPos = latest >= 0;
+      const lineColor = isPos ? "#00e701" : "#ff3b5c";
+      const fillColor = isPos ? "rgba(0, 231, 1, 0.18)" : "rgba(255, 59, 92, 0.18)";
+
+      // 塗りつぶし
+      pnlCtx.beginPath();
+      pnlCtx.moveTo(padX, zeroY);
+      data.forEach((v, i) => {
+        pnlCtx.lineTo(padX + i * stepX, toY(v));
+      });
+      pnlCtx.lineTo(padX + (data.length - 1) * stepX, zeroY);
+      pnlCtx.closePath();
+      pnlCtx.fillStyle = fillColor;
+      pnlCtx.fill();
+
+      // 折れ線
+      pnlCtx.beginPath();
+      data.forEach((v, i) => {
+        const x = padX + i * stepX;
+        const y = toY(v);
+        if (i === 0) pnlCtx.moveTo(x, y);
+        else pnlCtx.lineTo(x, y);
+      });
+      pnlCtx.strokeStyle = lineColor;
+      pnlCtx.lineWidth = 2.2;
+      pnlCtx.lineJoin = "round";
+      pnlCtx.lineCap = "round";
+      pnlCtx.stroke();
+
+      // 最新ポイントのドット
+      const lastX = padX + (data.length - 1) * stepX;
+      const lastY = toY(latest);
+      pnlCtx.beginPath();
+      pnlCtx.arc(lastX, lastY, 4, 0, Math.PI * 2);
+      pnlCtx.fillStyle = lineColor;
+      pnlCtx.fill();
+    }
+
+    // ライブ統計の開閉トグル
+    function toggleLiveStats() {
+      const isOpen = liveStatsPanel.classList.toggle("open");
+      liveStatsToggle.setAttribute("aria-expanded", String(isOpen));
+      if (isOpen) {
+        // レイアウト確定後に即座にCanvasサイズ再計算＆描画
+        requestAnimationFrame(() => {
+          resizePnlCanvas();
+          drawPnlChart();
+        });
+      }
+    }
+
+    liveStatsToggle.addEventListener("click", (e) => {
+      if (e.target.closest("#resetStatsBtn")) return;
+      toggleLiveStats();
+    });
+
+    liveStatsToggle.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        toggleLiveStats();
+      }
+    });
+
+    // 統計リセット
+    resetStatsBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      state.sessionProfit = 0;
+      state.totalWagered = 0;
+      state.wins = 0;
+      state.losses = 0;
+      state.pnlHistory = [0];
+      updateUI();
+      drawPnlChart();
+    });
+
+    // キャッシュアウト
+    function cashOut(atMultiplier) {
+      if (state.activeBet <= 0 || state.cashedOutAt !== null) return;
+      state.cashedOutAt = atMultiplier;
+      const payout = state.activeBet * atMultiplier;
+      const profit = payout - state.activeBet;
+
+      state.balance += payout;
+      state.sessionProfit += profit;
+      state.wins += 1;
+      state.pnlHistory.push(Number(state.sessionProfit.toFixed(2)));
+
+      statusBadge.textContent = `キャッシュアウトされました ${atMultiplier.toFixed(2)}x`;
+      statusBadge.className = "status-badge cash";
+      multiplierText.className = "multiplier cashed";
+
+      updateUI();
+      drawPnlChart();
+    }
+
+    // メインボタン操作
+    actionBtn.addEventListener("click", () => {
+      if (state.phase === "running" && state.activeBet > 0 && state.cashedOutAt === null) {
+        cashOut(state.multiplier);
+        return;
+      }
+
+      if (state.queuedBet > 0) {
+        state.balance += state.queuedBet;
+        state.queuedBet = 0;
+        updateUI();
+        return;
+      }
+
+      const bet = Number((parseFloat(betInput.value) || 0).toFixed(2));
+      if (bet <= 0 || bet > state.balance) return;
+      state.balance -= bet;
+      state.queuedBet = bet;
+      updateUI();
+    });
+
+    // 金額・倍率コントロール
+    document.getElementById("halfBtn").addEventListener("click", () => {
+      betInput.value = Math.max(0.01, (parseFloat(betInput.value) || 0) / 2).toFixed(2);
+      updateUI();
+    });
+
+    document.getElementById("doubleBtn").addEventListener("click", () => {
+      betInput.value = Math.min(state.balance || INITIAL_BALANCE, Math.max(0.01, (parseFloat(betInput.value) || 0) * 2)).toFixed(2);
+      updateUI();
+    });
+
+    document.getElementById("autoDecBtn").addEventListener("click", () => {
+      autoCashInput.value = Math.max(1.01, (parseFloat(autoCashInput.value) || 2) - 0.1).toFixed(2);
+      updateUI();
+    });
+
+    document.getElementById("autoIncBtn").addEventListener("click", () => {
+      autoCashInput.value = ((parseFloat(autoCashInput.value) || 2) + 0.1).toFixed(2);
+      updateUI();
+    });
+
+    const manualModeBtn = document.getElementById("manualModeBtn");
+    const autoModeBtn = document.getElementById("autoModeBtn");
+
+    manualModeBtn.addEventListener("click", () => {
+      state.mode = "manual";
+      manualModeBtn.classList.add("active");
+      autoModeBtn.classList.remove("active");
+    });
+
+    autoModeBtn.addEventListener("click", () => {
+      state.mode = "auto";
+      autoModeBtn.classList.add("active");
+      manualModeBtn.classList.remove("active");
+    });
+
+    document.getElementById("resetBalBtn").addEventListener("click", () => {
+      state.balance = INITIAL_BALANCE;
+      updateUI();
+    });
+
+    [betInput, autoCashInput].forEach((el) => el.addEventListener("input", updateUI));
+
+    // メインCanvasリサイズ
+    function resizeChartCanvas() {
+      const rect = chartCanvas.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      chartCanvas.width = Math.max(1, rect.width * dpr);
+      chartCanvas.height = Math.max(1, rect.height * dpr);
+      chartCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    // ラウンド開始処理
+    function startRound(now) {
+      state.phase = "running";
+      state.roundStart = now;
+      state.crashPoint = sampleCrashPoint();
+      state.multiplier = 1.0;
+      state.points = [{ t: 0, m: 1.0 }];
+      state.burstAlpha = 0;
+      state.burstPos = null;
+      state.activeBet = state.queuedBet;
+      state.queuedBet = 0;
+      state.cashedOutAt = null;
+
+      if (state.activeBet > 0) {
+        state.totalWagered += state.activeBet;
+      }
+
+      multiplierText.className = "multiplier";
+      statusBadge.className = "status-badge";
+      statusBadge.textContent =
+        state.activeBet > 0
+          ? `ペイアウト T ${state.activeBet.toFixed(2)}`
+          : "ラウンド進行中";
+      updateUI();
+    }
+
+    // クラッシュ処理
+    function crashRound() {
+      state.phase = "crashed";
+      state.multiplier = state.crashPoint;
+      state.history.push(state.crashPoint);
+      renderHistory();
+
+      if (state.activeBet > 0 && state.cashedOutAt === null) {
+        state.sessionProfit -= state.activeBet;
+        state.losses += 1;
+        state.pnlHistory.push(Number(state.sessionProfit.toFixed(2)));
+        drawPnlChart();
+      }
+
+      multiplierText.textContent = state.crashPoint.toFixed(2) + "x";
+      multiplierText.className = "multiplier crashed";
+      statusBadge.textContent = "クラッシュしました";
+      statusBadge.className = "status-badge crash";
+      state.burstAlpha = 1;
+      updateUI();
+
+      // 次のカウントダウンへ
+      setTimeout(() => {
+        state.phase = "countdown";
+        state.countdownEnd = performance.now() + 5000;
+        multiplierText.textContent = "1.00x";
+        multiplierText.className = "multiplier";
+        statusBadge.className = "status-badge";
+
+        // 自動モードなら自動予約
+        if (state.mode === "auto" && state.queuedBet === 0) {
+          const bet = Number((parseFloat(betInput.value) || 0).toFixed(2));
+          if (bet > 0 && bet <= state.balance) {
+            state.balance -= bet;
+            state.queuedBet = bet;
+          }
+        }
+        updateUI();
+      }, 2400);
+    }
+
+    // 描画ループ
+    function draw(now) {
+      const rect = chartCanvas.getBoundingClientRect();
+      const w = rect.width;
+      const h = rect.height;
+      chartCtx.clearRect(0, 0, w, h);
+
+      // グリッド線
+      chartCtx.strokeStyle = "rgba(255, 255, 255, 0.045)";
+      chartCtx.lineWidth = 1;
+      for (let i = 1; i < 5; i++) {
+        const y = (h / 5) * i;
+        chartCtx.beginPath();
+        chartCtx.moveTo(0, y);
+        chartCtx.lineTo(w, y);
+        chartCtx.stroke();
+      }
+
+      if (state.phase === "countdown") {
+        const rem = Math.max(0, (state.countdownEnd - now) / 1000);
+        statusBadge.innerHTML = `開始まであと <span class="time-green">${rem.toFixed(2)}s</span>`;
+
+        // 左下で待機する白いボール
+        chartCtx.beginPath();
+        chartCtx.arc(28, h - 38, 7, 0, Math.PI * 2);
+        chartCtx.fillStyle = "#ffffff";
+        chartCtx.fill();
+
+        if (rem <= 0) {
+          state.phase = "starting";
+          state.startingEnd = now + 700;
+          updateUI();
+        }
+      } else if (state.phase === "starting") {
+        statusBadge.innerHTML = `開始まであと <span class="time-green">0.00s</span>`;
+
+        chartCtx.beginPath();
+        chartCtx.arc(28, h - 38, 7, 0, Math.PI * 2);
+        chartCtx.fillStyle = "#ffffff";
+        chartCtx.fill();
+
+        if (now >= state.startingEnd) {
+          startRound(now);
+        }
+      } else if (state.phase === "running") {
+        const elapsed = (now - state.roundStart) / 1000;
+        // 最初はゆっくり横へ進み、徐々に加速しながら上がっていく滑らかなカーブ
+        const m = Math.exp(0.065 * elapsed + 0.014 * Math.pow(elapsed, 1.8));
+        state.multiplier = m;
+        state.points.push({ t: elapsed, m });
+
+        multiplierText.textContent = m.toFixed(2) + "x";
+
+        if (state.activeBet > 0 && state.cashedOutAt === null) {
+          statusBadge.textContent = `ペイアウト T ${(state.activeBet * m).toFixed(2)}`;
+          const target = parseFloat(autoCashInput.value) || 0;
+          if (state.mode === "auto" && target >= 1.01 && m >= target) {
+            cashOut(target);
+          }
+        }
+
+        if (m >= state.crashPoint) {
+          crashRound();
+        }
+        updateUI();
+      }
+
+      // 曲線描画
+      if (state.points.length > 1) {
+        const lastPt = state.points[state.points.length - 1];
+        // 横軸・縦軸ともに少し先まで余裕を持たせることで、左から右へ徐々に伸びる動きにする
+        const maxT = Math.max(6, lastPt.t * 1.15);
+        const maxM = Math.max(2.0, lastPt.m * 1.18);
+        const padX = 28;
+        const padTop = 32;
+        const padBot = 38;
+
+        const toXY = (pt) => {
+          const x = padX + (pt.t / maxT) * (w - padX * 2);
+          const norm = Math.min(1, (pt.m - 1) / (maxM - 1));
+          const y = h - padBot - norm * (h - padTop - padBot);
+          return { x, y };
+        };
+
+        const isCrashed = state.phase === "crashed";
+        const strokeColor = isCrashed ? "#ff3b5c" : "#3b9eff";
+
+        // 下の淡いグラデーション
+        chartCtx.beginPath();
+        const first = toXY(state.points[0]);
+        chartCtx.moveTo(first.x, h - padBot);
+        state.points.forEach((p) => {
+          const xy = toXY(p);
+          chartCtx.lineTo(xy.x, xy.y);
+        });
+        const last = toXY(state.points[state.points.length - 1]);
+        chartCtx.lineTo(last.x, h - padBot);
+        chartCtx.closePath();
+
+        const grad = chartCtx.createLinearGradient(0, padTop, 0, h - padBot);
+        grad.addColorStop(0, isCrashed ? "rgba(255, 59, 92, 0.28)" : "rgba(59, 158, 255, 0.3)");
+        grad.addColorStop(1, "rgba(15, 33, 46, 0)");
+        chartCtx.fillStyle = grad;
+        chartCtx.fill();
+
+        // 太線
+        chartCtx.beginPath();
+        state.points.forEach((p, idx) => {
+          const xy = toXY(p);
+          if (idx === 0) chartCtx.moveTo(xy.x, xy.y);
+          else chartCtx.lineTo(xy.x, xy.y);
+        });
+        chartCtx.strokeStyle = strokeColor;
+        chartCtx.lineWidth = 4.5;
+        chartCtx.lineCap = "round";
+        chartCtx.lineJoin = "round";
+        chartCtx.stroke();
+
+        // 先端の白く光るオーブ / クラッシュ座標記録
+        if (!isCrashed) {
+          chartCtx.beginPath();
+          chartCtx.arc(last.x, last.y, 13, 0, Math.PI * 2);
+          chartCtx.fillStyle = "rgba(59, 158, 255, 0.35)";
+          chartCtx.fill();
+
+          chartCtx.beginPath();
+          chartCtx.arc(last.x, last.y, 6.5, 0, Math.PI * 2);
+          chartCtx.fillStyle = "#ffffff";
+          chartCtx.fill();
+        } else {
+          state.burstPos = last;
+        }
+      }
+
+      // クラッシュ時に先端で弾ける白い「×」
+      if (state.burstAlpha > 0.02 && state.burstPos) {
+        const { x, y } = state.burstPos;
+        chartCtx.save();
+        chartCtx.translate(x, y);
+        chartCtx.strokeStyle = `rgba(255, 255, 255, ${state.burstAlpha})`;
+        chartCtx.lineWidth = 5;
+        chartCtx.lineCap = "round";
+        const s = 12 + (1 - state.burstAlpha) * 16;
+        chartCtx.beginPath();
+        chartCtx.moveTo(-s, -s); chartCtx.lineTo(s, s);
+        chartCtx.moveTo(s, -s); chartCtx.lineTo(-s, s);
+        chartCtx.stroke();
+        chartCtx.restore();
+        state.burstAlpha *= 0.93;
+      }
+
+      requestAnimationFrame(draw);
+    }
+
+    // 初期化
+    window.addEventListener("resize", () => {
+      resizeChartCanvas();
+      resizePnlCanvas();
+      drawPnlChart();
+    });
+
+    window.onload = function () {
+      state.countdownEnd = performance.now() + 5000;
+      resizeChartCanvas();
+      renderHistory();
+      updateUI();
+      requestAnimationFrame(draw);
+    };
+  </script>
 </body>
 </html>

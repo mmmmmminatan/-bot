@@ -437,6 +437,20 @@
               </div>
             </div>
 
+            <!-- Simultaneous Ball Count -->
+            <div class="flex flex-col gap-1.5">
+              <label for="ballCountSelect" class="text-xs font-semibold text-[#b1bad3]">Balls per Play</label>
+              <select id="ballCountSelect" class="stake-select">
+                <option value="1">1 Ball</option>
+                <option value="2">2 Balls</option>
+                <option value="3">3 Balls</option>
+                <option value="4">4 Balls</option>
+                <option value="5" selected>5 Balls</option>
+                <option value="10">10 Balls</option>
+                <option value="20">20 Balls</option>
+              </select>
+            </div>
+
             <!-- Play / Bet Button -->
             <div class="play-btn-wrap">
               <button id="playBtn" class="btn-stake-green w-full py-3.5 text-base flex items-center justify-center gap-2 cursor-pointer">
@@ -706,6 +720,7 @@ nav>
     const halfBetBtn = document.getElementById('halfBetBtn');
     const doubleBetBtn = document.getElementById('doubleBetBtn');
     const playBtn = document.getElementById('playBtn');
+    const ballCountSelect = document.getElementById('ballCountSelect');
     const playBtnText = document.getElementById('playBtnText');
     const riskSelect = document.getElementById('riskSelect');
     const toggleGraphBtn = document.getElementById('toggleGraphBtn');
@@ -901,7 +916,7 @@ nav>
       const ball = {
         betAmount,
         rows,
-        risk: currentRisk,
+        risk: serverResult.risk || currentRisk,
         path,
         bucketIndex: rights,
         currentRow: 0,
@@ -1375,7 +1390,7 @@ nav>
           method: 'POST',
           credentials: 'same-origin',
           headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
-          body: JSON.stringify({ bet: amount, rows: requestedRows, risk: requestedRisk })
+          body: JSON.stringify({ bet: amount, count: Number(ballCountSelect.value || 1), rows: requestedRows, risk: requestedRisk })
         });
         const result = await response.json().catch(() => ({}));
         if (!response.ok || !result.ok) {
@@ -1393,8 +1408,9 @@ nav>
           return false;
         }
 
-        // Animate only the verified server outcome, at the original speed.
-        dropBall(amount, result);
+        // Start every server-verified ball in the same animation frame.
+        const simultaneousBalls = Array.isArray(result.balls) ? result.balls : [result];
+        simultaneousBalls.forEach(ballResult => dropBall(amount, ballResult));
         balance = Number(result.balance);
         updateBalanceUI();
         // Refresh from the authoritative ledger so concurrent responses cannot

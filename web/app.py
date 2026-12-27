@@ -2655,7 +2655,12 @@ def api_mine_cashout():
 @app.get("/coinflip")
 @app.get("/coinflip.html")
 def coinflip_page():
-    return send_from_directory(BASE_DIR, "coinflip.html")
+    # Coin Flip HTML must always be fetched fresh; the service worker no longer caches it.
+    response = send_from_directory(BASE_DIR, "coinflip.html")
+    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+    response.headers["Pragma"] = "no-cache"
+    response.headers["Expires"] = "0"
+    return response
 
 
 @app.get("/api/coinflip/state")

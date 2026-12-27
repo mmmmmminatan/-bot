@@ -1781,7 +1781,7 @@ async def send_coin_log(guild, embed):
 
 WIN_LOG_SETTING_KEY = "casino_win_log_channel_id"
 BIG_WIN_LOG_CHANNEL_ID = 1579623047365791804
-BIG_WIN_PAYOUT_THRESHOLD = 100000
+BIG_WIN_PAYOUT_THRESHOLD = 1000000
 
 def get_win_log_channel_id():
     """Discord版とWeb版で共有する勝利ログ送信先をNeonから取得する。"""

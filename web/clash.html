@@ -663,9 +663,6 @@
     if(state.phase==="running" && state.activeBet>0 && state.cashedOutAt===null){
       actionBtn.textContent="キャッシュアウト ("+Math.floor(state.activeBet*state.multiplier).toLocaleString("en-US")+")";
       actionBtn.classList.add("cashout");
-    }else if(state.phase==="cashed" && state.cashedOutAt!==null){
-      actionBtn.textContent="キャッシュアウト済み "+Number(state.cashedOutAt).toFixed(2)+"x";
-      actionBtn.classList.add("cashout");
     }else{
       actionBtn.textContent=state.busy?"処理中...":(state.ready?"ベット":"残高読込中...");
       actionBtn.classList.add("bet");

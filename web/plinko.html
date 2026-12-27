@@ -1396,15 +1396,11 @@ nav>
         openInfoModal('BET Limit', '1回のBET上限は1,000,000 OWOです。');
         return false;
       }
-      // The global wallet/header may have a newer balance than this game's
-      // in-memory copy. Refresh once before rejecting a seemingly valid bet.
-      if (!Number.isFinite(balance) || balance < amount) {
-        await loadOwoBalance();
-      }
-      if (!balanceReady || !Number.isFinite(balance) || balance < amount) {
-        openInfoModal('Insufficient OWO', 'OWO残高を再取得しましたが、BET額に足りません。残高を確認してください。');
-        return false;
-      }
+      // Do not reject from this page's possibly stale balance snapshot.
+      // The server checks the authoritative wallet and returns its balance
+      // if the BET cannot be reserved; this avoids false insufficient-balance
+      // errors when the global header has already refreshed.
+      if (!Number.isFinite(balance)) balance = 0;
 
       const requestedRows = currentRows;
       const requestedRisk = currentRisk;

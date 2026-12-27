@@ -11148,7 +11148,9 @@ def api_crash_cashout():
                     prior_settlement = cursor.fetchone()
                     if prior_settlement:
                         prior_payout, prior_multiplier = prior_settlement
-                        score = excavation_read_score(cursor, user_id, currency)
+                        cursor.execute("SELECT balance FROM web_owo_balances WHERE user_id=%s", (user_id,))
+                        balance_row = cursor.fetchone()
+                        score = int(balance_row[0] or 0) if balance_row else 0
                         return jsonify({"ok": True, "balance": score,
                                         "payout": int(prior_payout),
                                         "multiplier": float(prior_multiplier),

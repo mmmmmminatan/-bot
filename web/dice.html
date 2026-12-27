@@ -853,10 +853,11 @@
           result = await response.json().catch(() => ({}));
           if (!response.ok || !result.ok) {
             if (Number.isFinite(Number(result.balance))) { state.balance = Number(result.balance); state.balanceReady = true; window.MBOT_SET_BALANCE?.(state.balance); }
+            isRolling = false; if (el.betActionBtn) el.betActionBtn.disabled = false;
             showToast(result.error === 'insufficient_balance' ? 'OWOスコアが不足しています' : (result.message || 'ダイスのプレイに失敗しました'), 'error');
             return false;
           }
-        } catch (error) { showToast('サーバーに接続できませんでした。残高を再確認してください', 'error'); return false; }
+        } catch (error) { isRolling = false; if (el.betActionBtn) el.betActionBtn.disabled = false; showToast('サーバーに接続できませんでした。残高を再確認してください', 'error'); return false; }
         state.balance = Number(result.balance); state.balanceReady = true; window.MBOT_SET_BALANCE?.(state.balance);
         const finalRoll = Number(result.roll); const payout = Number(result.payout); const win = Boolean(result.win);
         const netProfit = payout - bet; const startVal = currentMarkerValue; const duration = 420; const startTime = performance.now(); let lastTickTime = 0;

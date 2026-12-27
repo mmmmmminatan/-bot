@@ -673,3 +673,32 @@ body::before{
     width:13px;height:13px;flex-basis:13px;
   }
 }
+
+
+/* Exact OWO emblem requested: cyan circular badge, dark OWO wordmark,
+   and a full-width muted gray center stripe. */
+#mbot-global-header .mbot-currency-mark.is-owo{
+  width:36px!important;height:36px!important;flex:0 0 36px!important;
+  box-sizing:border-box!important;position:relative!important;
+  display:flex!important;align-items:flex-start!important;justify-content:center!important;
+  padding:5px 0 0!important;overflow:hidden!important;border-radius:50%!important;
+  border:0!important;
+  background:linear-gradient(to bottom,#4bd7ef 0%,#4bd7ef 39.5%,#9aabb8 39.5%,#9aabb8 60.5%,#4bd7ef 60.5%,#4bd7ef 100%)!important;
+  box-shadow:none!important;color:#07586b!important;
+  font-family:Arial,Helvetica,sans-serif!important;font-size:10px!important;
+  font-weight:900!important;line-height:1!important;letter-spacing:.25px!important;
+  writing-mode:horizontal-tb!important;transform:none!important;
+}
+#mbot-global-header .mbot-currency-mark.is-owo>span{
+  display:block!important;position:relative!important;z-index:1!important;
+  color:#07586b!important;font-size:10px!important;font-weight:900!important;
+  line-height:1!important;letter-spacing:.25px!important;
+}
+#mbot-global-header .mbot-currency-mark.is-owo::after{content:none!important;display:none!important}
+@media(max-width:600px){
+  #mbot-global-header .mbot-currency-mark.is-owo{
+    width:32px!important;height:32px!important;flex-basis:32px!important;
+    padding-top:4px!important;font-size:9px!important;
+  }
+  #mbot-global-header .mbot-currency-mark.is-owo>span{font-size:9px!important}
+}

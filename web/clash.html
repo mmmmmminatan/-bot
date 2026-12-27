@@ -726,7 +726,7 @@
             if(state.phase!=="running" && state.phase!=="cashed")setRunning(d.active);
             state.cashedOutAt=Number(d.active.bet)>0 ? Number(d.active.payout)/Number(d.active.bet) : (state.cashedOutAt||state.multiplier);
             state.activeBet=0;state.phase="cashed";
-            statusBadge.textContent="キャッシュアウトされました "+Number(state.cashedOutAt).toFixed(2)+"x";
+            statusBadge.textContent="キャッシュアウトしました！ "+Number(state.cashedOutAt).toFixed(2)+"x";
             statusBadge.className="status-badge cash";
           }
           state.elapsed=Number(d.active.elapsed)||0;
@@ -792,7 +792,7 @@
       state.wins++;setProfit(payout-bet);
       state.history.push(state.cashedOutAt);renderHistory();
       multiplierText.className="multiplier";
-      statusBadge.textContent="キャッシュアウトされました "+state.cashedOutAt.toFixed(2)+"x";statusBadge.className="status-badge cash";
+      statusBadge.textContent="キャッシュアウトしました！ "+state.cashedOutAt.toFixed(2)+"x";statusBadge.className="status-badge cash";
       if(state.mode==="auto")scheduleAutoBet();
     }catch(e){
       if(e.data?.error==="crashed"){finishCrash();}
@@ -826,7 +826,7 @@
       if(state.activeBet>0&&state.cashedOutAt===null){
         statusBadge.textContent="ペイアウト "+Math.floor(state.activeBet*state.multiplier).toLocaleString("en-US")+" OWO";
       }else if(state.phase==="cashed"&&state.cashedOutAt!==null){
-        statusBadge.textContent="キャッシュアウトされました "+Number(state.cashedOutAt).toFixed(2)+"x";
+        statusBadge.textContent="キャッシュアウトしました！ "+Number(state.cashedOutAt).toFixed(2)+"x";
         statusBadge.className="status-badge cash";
       }
     }else if(state.phase==="countdown"){

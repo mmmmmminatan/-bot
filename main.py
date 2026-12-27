@@ -10961,18 +10961,20 @@ def api_crash_state():
                 elapsed_sql = crash_elapsed_sql()
                 cursor.execute(f"""
                     SELECT round_id, bet, currency, crash_after_seconds,
-                           {elapsed_sql}, cashed_out, payout
+                           {elapsed_sql}, cashed_out, payout, crash_multiplier
                     FROM web_crash_rounds
                     WHERE user_id=%s AND currency=%s AND finished=FALSE
                     ORDER BY round_id DESC LIMIT 1
                 """, (user_id, currency))
                 row = cursor.fetchone()
                 active = None
+                crashed_multiplier = None
                 if row:
                     rid, bet, round_currency, crash_after, elapsed, cashed, payout = row
                     elapsed = max(0.0, float(elapsed or 0))
                     crash_after = float(crash_after)
                     if elapsed >= crash_after:
+                        crashed_multiplier = float(row[7]) if row[7] is not None else None
                         cursor.execute("""
                             UPDATE web_crash_rounds SET finished=TRUE
                             WHERE round_id=%s AND finished=FALSE
@@ -10987,7 +10989,17 @@ def api_crash_state():
                             "cashed_out": bool(cashed), "payout": int(payout or 0)
                         }
             connection.commit()
-        return jsonify({"ok": True, "balance": score, "currency": currency, "active": active})
+        if crashed_multiplier is None and active is None:
+                    cursor.execute("""
+                        SELECT crash_multiplier FROM web_crash_rounds
+                        WHERE user_id=%s AND currency=%s AND finished=TRUE
+                        ORDER BY round_id DESC LIMIT 1
+                    """, (user_id, currency))
+                    last_row = cursor.fetchone()
+                    if last_row and last_row[0] is not None:
+                        crashed_multiplier = float(last_row[0])
+        return jsonify({"ok": True, "balance": score, "currency": currency,
+                        "active": active, "crashed_multiplier": crashed_multiplier})
     except Exception:
         app.logger.exception("Crash state failed")
         return jsonify({"error": "state_unavailable"}), 503

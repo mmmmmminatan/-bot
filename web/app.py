@@ -1780,7 +1780,7 @@ def api_plinko_play():
                 cursor.execute("""
                     DELETE FROM web_plinko_pending_rounds
                     WHERE user_id=%s AND status='pending'
-                      AND created_at < NOW() - INTERVAL '60 seconds'
+                      AND created_at < NOW() - INTERVAL '10 seconds'
                 """, (user_id,))
                 cursor.execute("""
                     SELECT COALESCE(SUM(bet),0) FROM web_plinko_pending_rounds

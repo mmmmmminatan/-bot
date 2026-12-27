@@ -1708,6 +1708,7 @@ def plinko_multiplier_row(rows, risk):
 
 @app.post("/api/plinko/play")
 def api_plinko_play():
+    """Reserve a Plinko bet and return a server-authoritative path; do not settle yet."""
     user = session.get("user")
     if not user:
         return jsonify({"error": "login_required"}), 401
@@ -1718,102 +1719,167 @@ def api_plinko_play():
         return jsonify({"error": "database_unavailable"}), 503
 
     data = request.get_json(silent=True) or {}
-    raw_bet = data.get("bet", data.get("stake", data.get("amount", 100)))
-    if isinstance(raw_bet, str):
-        raw_bet = raw_bet.replace(",", "").replace("OWO", "").strip()
     try:
+        raw_bet = data.get("bet", 100)
+        if isinstance(raw_bet, str):
+            raw_bet = raw_bet.replace(",", "").replace("OWO", "").strip()
         numeric_bet = float(raw_bet)
         if not math.isfinite(numeric_bet) or not numeric_bet.is_integer():
-            raise ValueError("bet must be an integer")
+            raise ValueError
         bet = int(numeric_bet)
     except (TypeError, ValueError, OverflowError):
-        app.logger.warning("PLINKO invalid bet payload: %r", data)
         return jsonify({"error": "invalid_bet", "message": "BETは1〜1,000,000の整数で入力してください。"}), 400
+    if bet < 1 or bet > 1000000:
+        return jsonify({"error": "invalid_bet", "message": "BETは1〜1,000,000の範囲で入力してください。"}), 400
 
-    raw_rows = data.get("rows", data.get("row", data.get("levels", 12)))
     try:
-        rows = int(float(raw_rows))
+        rows = max(8, min(16, int(float(data.get("rows", 12)))))
     except (TypeError, ValueError, OverflowError):
         rows = 12
-    rows = max(8, min(16, rows))
-
-    risk = str(data.get("risk", data.get("difficulty", "med")) or "med").strip().lower()
+    risk = str(data.get("risk", "med") or "med").strip().lower()
     risk = {"medium": "med", "mid": "med", "normal": "med", "": "med"}.get(risk, risk)
     if risk not in ("low", "med", "high"):
         risk = "med"
 
-    if bet < 1 or bet > 1000000:
-        return jsonify({"error": "invalid_bet", "message": "BETは1〜1,000,000の範囲で入力してください。"}), 400
-
     user_id = str(user.get("id") or "")
     if not user_id:
         return jsonify({"error": "login_required"}), 401
-
-    # Exactly one server-authoritative ball per request/click.
     steps = [1 if secrets.randbelow(2) else 0 for _ in range(rows)]
     pocket = sum(steps)
     multiplier = plinko_multiplier_row(rows, risk)[pocket]
     payout = int(math.floor(bet * multiplier + 0.5))
+    round_id = secrets.token_urlsafe(24)
 
     try:
         with db_connection(DATABASE_URL, connect_timeout=8) as connection:
             with connection.cursor() as cursor:
-                cursor.execute(
-                    "INSERT INTO web_owo_balances (user_id,balance) VALUES (%s,0) "
-                    "ON CONFLICT (user_id) DO NOTHING",
-                    (user_id,),
-                )
-                cursor.execute(
-                    "SELECT balance FROM web_owo_balances WHERE user_id=%s FOR UPDATE",
-                    (user_id,),
-                )
-                current = int(cursor.fetchone()[0] or 0)
-                if current < bet:
-                    connection.rollback()
-                    return jsonify({
-                        "ok": False, "error": "insufficient_balance",
-                        "balance": current,
-                        "message": f"OWOスコア残高が不足しています。現在の残高: {current:,} OWO"
-                    }), 400
-
-                new_score = current - bet + payout
-                cursor.execute(
-                    "UPDATE web_owo_balances SET balance=%s WHERE user_id=%s",
-                    (new_score, user_id),
-                )
                 cursor.execute("""
-                    CREATE TABLE IF NOT EXISTS web_plinko_rounds (
-                        round_id BIGSERIAL PRIMARY KEY,
+                    CREATE TABLE IF NOT EXISTS web_plinko_pending_rounds (
+                        round_id TEXT PRIMARY KEY,
                         user_id TEXT NOT NULL,
                         bet BIGINT NOT NULL,
+                        rows INTEGER NOT NULL,
+                        risk TEXT NOT NULL,
+                        steps JSONB NOT NULL,
                         pocket INTEGER NOT NULL,
                         multiplier NUMERIC(12,4) NOT NULL,
                         payout BIGINT NOT NULL,
-                        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                        status TEXT NOT NULL DEFAULT 'pending',
+                        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                        settled_at TIMESTAMPTZ
                     )
                 """)
                 cursor.execute(
-                    "INSERT INTO web_plinko_rounds "
-                    "(user_id,bet,pocket,multiplier,payout) VALUES (%s,%s,%s,%s,%s)",
-                    (user_id, bet, pocket, multiplier, payout),
-                )
-                record_web_game_activity(
-                    cursor, user, "PLINKO", "OWO", bet, payout, payout - bet
-                )
+                    "INSERT INTO web_owo_balances (user_id,balance) VALUES (%s,0) "
+                    "ON CONFLICT (user_id) DO NOTHING", (user_id,))
+                cursor.execute("SELECT balance FROM web_owo_balances WHERE user_id=%s FOR UPDATE", (user_id,))
+                current = int(cursor.fetchone()[0] or 0)
+                cursor.execute("""
+                    SELECT COALESCE(SUM(bet),0) FROM web_plinko_pending_rounds
+                    WHERE user_id=%s AND status='pending'
+                """, (user_id,))
+                reserved = int(cursor.fetchone()[0] or 0)
+                available = current - reserved
+                if available < bet:
+                    connection.rollback()
+                    return jsonify({"ok": False, "error": "insufficient_balance",
+                                    "balance": current, "available_balance": available,
+                                    "message": f"使用可能なOWOスコアが不足しています。現在の利用可能残高: {max(0, available):,} OWO"}), 400
+                cursor.execute("""
+                    INSERT INTO web_plinko_pending_rounds
+                    (round_id,user_id,bet,rows,risk,steps,pocket,multiplier,payout)
+                    VALUES (%s,%s,%s,%s,%s,%s::jsonb,%s,%s,%s)
+                """, (round_id, user_id, bet, rows, risk, json.dumps(steps), pocket, multiplier, payout))
             connection.commit()
-        invalidate_owo_balance_cache()
-        if payout > bet:
-            queue_web_win_log(user, "PLINKO", bet, payout, "OWO")
         return jsonify({
-            "ok": True, "bet": bet, "rows": rows, "risk": risk,
-            "steps": steps, "pocket": pocket, "multiplier": multiplier,
-            "payout": payout, "net": payout - bet, "balance": new_score,
+            "ok": True, "round_id": round_id, "bet": bet, "rows": rows, "risk": risk,
+            "steps": steps, "pocket": pocket, "multiplier": multiplier, "payout": payout,
+            "serverConfirmed": True
         })
     except Exception:
-        app.logger.exception("Plinko play failed")
-        return jsonify({"error": "play_failed",
-                        "message": "プリンコの精算に失敗しました。OWO残高を再確認してください。"}), 503
+        app.logger.exception("Plinko round reservation failed")
+        return jsonify({"ok": False, "error": "play_failed",
+                        "message": "ラウンド予約に失敗しました。BETは確定していません。"}), 503
 
+
+@app.post("/api/plinko/settle")
+def api_plinko_settle():
+    """Compare the landed pocket with the server result and settle exactly once."""
+    user = session.get("user")
+    if not user:
+        return jsonify({"ok": False, "error": "login_required"}), 401
+    token = session.get("csrf_token")
+    if not token or request.headers.get("X-CSRF-Token") != token:
+        return jsonify({"ok": False, "error": "csrf_failed"}), 403
+    if not DATABASE_URL:
+        return jsonify({"ok": False, "error": "database_unavailable"}), 503
+
+    data = request.get_json(silent=True) or {}
+    round_id = str(data.get("round_id") or "")
+    try:
+        landed_pocket = int(data.get("pocket"))
+    except (TypeError, ValueError, OverflowError):
+        return jsonify({"ok": False, "error": "invalid_pocket"}), 400
+    if not round_id or len(round_id) > 128:
+        return jsonify({"ok": False, "error": "invalid_round"}), 400
+
+    user_id = str(user.get("id") or "")
+    try:
+        with db_connection(DATABASE_URL, connect_timeout=8) as connection:
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT balance FROM web_owo_balances WHERE user_id=%s FOR UPDATE", (user_id,))
+                balance_row = cursor.fetchone()
+                current = int(balance_row[0] or 0) if balance_row else 0
+                cursor.execute("""
+                    SELECT bet,pocket,multiplier,payout,status
+                    FROM web_plinko_pending_rounds
+                    WHERE round_id=%s AND user_id=%s FOR UPDATE
+                """, (round_id, user_id))
+                row = cursor.fetchone()
+                if not row:
+                    connection.rollback()
+                    return jsonify({"ok": False, "error": "round_not_found"}), 404
+                bet, server_pocket, multiplier, payout, status = row
+                bet, server_pocket, payout = int(bet), int(server_pocket), int(payout)
+                if status != "pending":
+                    connection.commit()
+                    return jsonify({"ok": True, "matched": status == "settled",
+                                    "status": status, "balance": current,
+                                    "payout": payout if status == "settled" else 0,
+                                    "refund_bet": status == "mismatch"})
+                matched = landed_pocket == server_pocket
+                if matched:
+                    new_balance = current - bet + payout
+                    if new_balance < 0:
+                        connection.rollback()
+                        return jsonify({"ok": False, "error": "balance_changed",
+                                        "message": "残高が変化したため精算を中断しました。"}), 409
+                    cursor.execute("UPDATE web_owo_balances SET balance=%s,updated_at=NOW() WHERE user_id=%s",
+                                   (new_balance, user_id))
+                    record_web_game_activity(cursor, user, "PLINKO", "OWO", bet, payout, payout - bet)
+                    final_status = "settled"
+                else:
+                    # The BET was only reserved, not deducted from the DB.
+                    # Releasing this reservation is the full BET refund.
+                    new_balance = current
+                    final_status = "mismatch"
+                cursor.execute("""
+                    UPDATE web_plinko_pending_rounds
+                    SET status=%s,settled_at=NOW()
+                    WHERE round_id=%s AND user_id=%s AND status='pending'
+                """, (final_status, round_id, user_id))
+            connection.commit()
+        invalidate_owo_balance_cache()
+        if matched and payout > bet:
+            queue_web_win_log(user, "PLINKO", bet, payout, "OWO")
+        return jsonify({"ok": True, "matched": matched, "status": final_status,
+                        "bet": bet, "payout": payout if matched else 0,
+                        "refund_bet": not matched, "balance": new_balance,
+                        "server_pocket": server_pocket})
+    except Exception:
+        app.logger.exception("Plinko settlement failed")
+        return jsonify({"ok": False, "error": "settlement_failed",
+                        "message": "精算に失敗しました。残高を再同期してください。"}), 503
 
 
 @app.get('/dice')

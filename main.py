@@ -20,7 +20,7 @@ from discord import app_commands
 from flask import Flask, jsonify, redirect, request, session, send_from_directory, send_file, Response
 from itsdangerous import URLSafeTimedSerializer, BadSignature, SignatureExpired
 import sqlite3
-from database import connect
+from database import connect, invalidate_owo_balance_cache
 import secrets
 from urllib.parse import urlencode, urlparse
 from urllib.request import Request, urlopen, build_opener, ProxyHandler

@@ -5049,14 +5049,6 @@ def api_notifications():
                 """, (user_id,))
                 for row in cursor.fetchall():
                     notifications.append({"id":"support:"+str(row[0]),"type":"support","message":str(row[1]),"created_at":row[2].isoformat() if row[2] else None})
-                cursor.execute("""
-                    SELECT activity_id, game_name, win_amount, created_at
-                    FROM web_game_activity
-                    WHERE user_id=%s AND currency='OWO' AND COALESCE(win_amount,0)>0
-                    ORDER BY created_at DESC LIMIT 20
-                """, (user_id,))
-                for row in cursor.fetchall():
-                    notifications.append({"id":"win:"+str(row[0]),"type":"win","game":str(row[1] or "ゲーム"),"message":str(row[1] or "ゲーム")+"で "+format(int(row[2] or 0),",")+" OWOを獲得しました。","created_at":row[3].isoformat() if row[3] else None})
             connection.commit()
         notifications.sort(key=lambda item: item.get("created_at") or "", reverse=True)
         return jsonify({"ok":True,"notifications":notifications[:30]})

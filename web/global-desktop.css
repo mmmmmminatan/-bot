@@ -3,7 +3,7 @@
 @media (min-width:600px) and (orientation:landscape){
   html,body{min-width:0}
   body{box-sizing:border-box;display:block!important;padding-left:210px!important;padding-right:0!important}
-  body.mbot-desktop-has-header{padding-top:72px!important}
+  body.mbot-desktop-has-header{padding-top:var(--mbot-header-height,72px)!important}
   #mbot-global-header{position:fixed!important;top:0!important;left:0!important;right:0!important;width:100%!important;z-index:100001!important}
   .mbot-desktop-nav{
     position:fixed!important;z-index:2147483000!important;left:0!important;right:auto!important;top:0!important;bottom:0!important;
@@ -11,7 +11,7 @@
     overflow-y:auto!important;overflow-x:hidden!important;background:#151a27!important;border-left:0!important;border-right:1px solid #30394d!important;
     border-right:0!important;color:#e7edf7!important;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif!important;
   }
-  body.mbot-desktop-has-header .mbot-desktop-nav{top:72px!important}
+  body.mbot-desktop-has-header .mbot-desktop-nav{top:var(--mbot-header-height,72px)!important}
   .mbot-desktop-nav .mbot-dnav-heading{display:block!important;padding:10px 9px 5px!important;color:#8492a8!important;font-size:10px!important;font-weight:900!important;letter-spacing:1.3px!important}
   .mbot-desktop-nav .mbot-dnav-more-heading{margin-top:12px!important;padding-top:16px!important;border-top:1px solid #30394d!important}
   .mbot-desktop-nav a{
@@ -35,9 +35,9 @@
     body.page-highlow > .mbot-desktop-nav { width:184px!important; }
   }
 
-  body > .game-shell{height:calc(100dvh - 72px)!important;min-height:0}
+  body > .game-shell{height:calc(100dvh - var(--mbot-header-height,72px))!important;min-height:0}
   body:not(.mbot-desktop-has-header) > .game-shell{height:100dvh!important}
-  body > .app{min-height:calc(100dvh - 72px);margin:0!important}
+  body > .app{min-height:calc(100dvh - var(--mbot-header-height,72px));margin:0!important}
   body > .app-frame{min-height:calc(100dvh - 72px);box-shadow:none}
   body > .wrap{padding-left:clamp(16px,2vw,30px)!important;padding-right:clamp(16px,2vw,30px)!important}
   .game-layout{grid-template-columns:minmax(0,1.25fr) minmax(300px,.85fr)!important;gap:clamp(14px,2vw,28px)!important;align-items:start}
@@ -204,4 +204,10 @@
   body.mbet-color-roulette .reel-wrapper { height:clamp(84px,16vh,150px)!important; }
   body.mbet-color-roulette .tile { width:clamp(58px,7vw,84px)!important;height:clamp(58px,7vw,84px)!important; }
   body.mbet-color-roulette #graph-panel { max-height:130px; }
+}
+
+@media (min-width:600px) and (orientation:landscape) and (max-height:560px){
+  body.mbot-desktop-has-header{padding-top:var(--mbot-header-height,50px)!important}
+  body.mbot-desktop-has-header .mbot-desktop-nav{top:var(--mbot-header-height,50px)!important}
+  body > .app-container{top:var(--mbot-header-height,50px)!important;height:calc(100dvh - var(--mbot-header-height,50px))!important}
 }

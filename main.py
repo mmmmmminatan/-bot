@@ -51,7 +51,7 @@ async def notify_panel(interaction: discord.Interaction):
         title="🔔 個別通知パネル",
         description=(
             "下のボタンから通知を作成してね。\\n"
-            "宛先ユーザーID・題名・内容を入力すると、指定したユーザーへDMで送信するよ。\\n\\n"
+            "宛先ユーザーID・題名・内容を入力すると、指定したユーザーのMBET Web通知へ送信するよ。\\n\\n"
             "🔒 このパネルと送信操作はオーナー本人のみ利用できます。"
         ),
         color=discord.Color.blurple(),
@@ -1244,30 +1244,32 @@ class DirectNotificationModal(discord.ui.Modal, title="ユーザーへ通知を�
 
         await interaction.response.defer(ephemeral=True, thinking=True)
         try:
-            target = await bot.fetch_user(target_id)
-            embed = discord.Embed(
-                title=title,
-                description=body,
-                color=discord.Color.blurple(),
-                timestamp=datetime.now(timezone.utc),
+            token = os.environ.get("DISCORD_TOKEN", "").strip()
+            if not token:
+                raise RuntimeError("DISCORD_TOKEN is not configured")
+            payload = json.dumps({"user_id": str(target_id), "title": title, "body": body}, ensure_ascii=False).encode("utf-8")
+            req = Request(
+                "https://mbot-web-production.up.railway.app/api/admin/notifications",
+                data=payload,
+                headers={"Authorization": f"Bot {token}", "Content-Type": "application/json", "User-Agent": "MBOT/1.0"},
+                method="POST",
             )
-            embed.set_footer(text="MBOT 通知")
-            await target.send(
-                embed=embed,
-                allowed_mentions=discord.AllowedMentions.none(),
-            )
-        except discord.NotFound:
-            await interaction.followup.send("❌ 指定したユーザーが見つからなかったよ。IDを確認してね。", ephemeral=True)
+            def send_web_notification():
+                with urlopen(req, timeout=15) as response:
+                    return json.loads(response.read().decode("utf-8"))
+            result = await asyncio.to_thread(send_web_notification)
+            if not result.get("ok"):
+                raise RuntimeError("Web notification API rejected the request")
+        except HTTPError as exc:
+            detail = exc.read().decode("utf-8", "replace")[:250]
+            await interaction.followup.send(f"❌ Web通知への送信に失敗したよ。（HTTP {exc.code}）\\n{detail}", ephemeral=True)
             return
-        except discord.Forbidden:
-            await interaction.followup.send("❌ 相手がDMを受け取れない設定のため送信できなかったよ。", ephemeral=True)
-            return
-        except discord.HTTPException as exc:
-            await interaction.followup.send(f"❌ Discord側で送信に失敗したよ。（HTTP {exc.status}）", ephemeral=True)
+        except (URLError, TimeoutError, RuntimeError, ValueError) as exc:
+            await interaction.followup.send(f"❌ Web通知への送信に失敗したよ。\\n{str(exc)[:250]}", ephemeral=True)
             return
 
         await interaction.followup.send(
-            f"✅ **通知を送信したよ。**\\n宛先：<@{target_id}>（\`{target_id}\`）\\n題名：**{discord.utils.escape_markdown(title)}**",
+            f"✅ **Web通知を送信したよ。**\\n宛先ID：`{target_id}`\\n題名：**{discord.utils.escape_markdown(title)}**",
             ephemeral=True,
             allowed_mentions=discord.AllowedMentions.none(),
         )
@@ -1458,7 +1460,7 @@ async def notify_panel(interaction: discord.Interaction):
         title="🔔 個別通知パネル",
         description=(
             "下のボタンから通知を作成してね。\\n"
-            "宛先ユーザーID・題名・内容を入力すると、指定したユーザーへDMで送信するよ。\\n\\n"
+            "宛先ユーザーID・題名・内容を入力すると、指定したユーザーのMBET Web通知へ送信するよ。\\n\\n"
             "🔒 このパネルと送信操作はオーナー本人のみ利用できます。"
         ),
         color=discord.Color.blurple(),

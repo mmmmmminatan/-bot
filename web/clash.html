@@ -661,7 +661,7 @@
     balanceText.textContent=state.ready?Math.floor(state.balance).toLocaleString("en-US"):"---";
     const bet=Math.max(0,Number(betInput.value)||0), target=Math.max(1.01,Number(autoCashInput.value)||2);
     profitPreview.textContent="予想利益: "+Math.floor(bet*(target-1)).toLocaleString("en-US");
-    statProfit.textContent=(state.sessionProfit>0?"+":"")+Math.floor(state.sessionProfit).toLocaleString("en-US);
+    statProfit.textContent=(state.sessionProfit>0?"+":"")+Math.floor(state.sessionProfit).toLocaleString("en-US");
     statProfit.className="stat-value "+(state.sessionProfit>0?"pos":state.sessionProfit<0?"neg":"");
     statWagered.textContent=Math.floor(state.totalWagered).toLocaleString("en-US");
     statWins.textContent=state.wins; statLosses.textContent=state.losses;
@@ -707,7 +707,7 @@
   }
   function setRunning(active){
     state.phase="running";state.activeBet=Number(active.bet)||0;state.cashedOutAt=null;
-    state.elapsed=Number(active.elapsed)||0;state.multiplier=Number(active.multiplier)||1;
+    state.elapsed=Number(active.elapsed)||0;state.multiplier=Number(active.multiplier)||1;state.serverMultiplier=state.multiplier;autoCashTriggered=false;
     state.roundStart=performance.now()-state.elapsed*1000;state.points=[{t:0,m:1}];
     state.totalWagered+=state.activeBet;crashShown=false;
     multiplierText.className="multiplier";statusBadge.className="status-badge";
@@ -727,13 +727,14 @@
       if(d.active){
         if(state.phase!=="running" || state.activeBet!==Number(d.active.bet))setRunning(d.active);
         else{
-          state.elapsed=Number(d.active.elapsed)||0;state.multiplier=Number(d.active.multiplier)||1;
+          state.elapsed=Number(d.active.elapsed)||0;state.multiplier=Number(d.active.multiplier)||1;state.serverMultiplier=state.multiplier;
           state.roundStart=performance.now()-state.elapsed*1000;
           if(d.active.cashed_out){state.cashedOutAt=state.multiplier;state.activeBet=0;}
         }
       }else if(state.phase==="running"&&!crashShown){
         finishCrash();
       }
+      if(state.phase==="running" && state.mode==="auto" && state.activeBet>0 && state.cashedOutAt===null && !autoCashTriggered && state.serverMultiplier >= Math.max(1.01,Number(autoCashInput.value)||2)){autoCashTriggered=true;cashOut();}
       updateUI();
     }catch(e){
       if(e.status===401){statusBadge.textContent="Discordログインが必要です";state.ready=false;}
@@ -803,8 +804,6 @@
       multiplierText.textContent=state.multiplier.toFixed(2)+"x";
       if(state.activeBet>0&&state.cashedOutAt===null){
         statusBadge.textContent="ペイアウト "+Math.floor(state.activeBet*state.multiplier).toLocaleString("en-US")+" OWO";
-        const target=Number(autoCashInput.value)||0;
-        if(state.mode==="auto"&&target>=1.01&&state.multiplier>=target&&!autoCashTriggered){autoCashTriggered=true;cashOut();}
       }
     }else if(state.phase==="countdown"){
       statusBadge.textContent=state.ready?"BETを入力してラウンド開始":"OWO残高を確認中";

@@ -969,7 +969,14 @@ nav>
             ball.arcHeight = layout.spacingY * 0.18;
           }
         } else {
-          // Landed!
+          // Do not settle a preview path. Wait at the pocket until the server
+          // confirms the route, then complete immediately.
+          if (!ball.serverConfirmed) {
+            ball.progress = 0.999;
+            return;
+          }
+          ball.toX = layout.centerX - (ball.rows * layout.spacingX) / 2 + ball.bucketIndex * layout.spacingX;
+          ball.toY = layout.bucketY;
           ball.finished = true;
           onBallLanded(ball);
           return;
@@ -1035,9 +1042,13 @@ nav>
     }
 
     async function settlePlinkoBall(ball) {
-      const settlementId = ball.serverResult && ball.serverResult.settlement_id;
-      if (!settlementId || ball.settlementStarted) return;
+      const roundId = ball.serverResult && ball.serverResult.round_id;
+      if (!roundId || ball.settlementStarted) return;
       ball.settlementStarted = true;
+      // Reflect the payout on screen at the instant of landing.
+      balance += Number(ball.serverResult.payout || 0);
+      updateBalanceUI();
+      if (window.MBOT_SET_BALANCE) window.MBOT_SET_BALANCE(balance);
       try {
         const response = await fetch('/api/plinko/settle', {
           method: 'POST',
@@ -1046,18 +1057,23 @@ nav>
             'Content-Type': 'application/json',
             'X-CSRF-Token': csrfToken
           },
-          body: JSON.stringify({ settlement_id: settlementId })
+          body: JSON.stringify({ round_id: roundId, pocket: ball.bucketIndex })
         });
         const result = await response.json().catch(() => ({}));
         if (!response.ok || !result.ok) {
-          openInfoModal('Settlement Pending', result.message || '精算を確認できませんでした。残高を再読み込みしてください。');
+          await refreshPlinkoBalance();
+          openInfoModal('Settlement Error', result.message || '精算結果を確認できませんでした。残高を再同期しました。');
           return;
         }
-        // The settlement response already contains the committed credit.
-        // Update the display immediately instead of waiting for a second DB request.
-        balance += Number(result.payout || 0) + Number(result.vip_cashback || 0);
+        // Server balance is the final source of truth. A pocket mismatch
+        // returns the reserved BET and removes the optimistic WIN.
+        balance = Number(result.balance);
+        balanceReady = true;
         updateBalanceUI();
         if (window.MBOT_SET_BALANCE) window.MBOT_SET_BALANCE(balance);
+        if (result.matched === false) {
+          openInfoModal('Result Mismatch', 'サーバーの出目と一致しなかったため、WINは無効になりBETを返却しました。');
+        }
       } catch (_) {
         openInfoModal('Settlement Pending', '精算結果の確認に失敗しました。残高を再読み込みしてください。');
       }
@@ -1355,21 +1371,27 @@ nav>
         openInfoModal('Loading OWO', 'OWO残高を読み込み中です。少し待ってから再度お試しください。');
         return false;
       }
-      // Allow multiple balls to be reserved and animated concurrently.
-      if (amount < 1 || amount > 1000000) {
-        openInfoModal('Invalid BET', 'BETは1〜1,000,000 OWOの整数で入力してください。');
+      if (amount < 1 || amount > 1000000 || balance < amount) {
+        openInfoModal('Invalid BET', 'BET額またはOWO残高を確認してください。');
         return false;
       }
-      // The browser balance can be stale after another game updates OWO.
-      // The server performs the authoritative balance check.
 
-      // Request the authoritative result first; do not show a fake preview ball.
-      // The real ball starts immediately when the server returns its verified path.
       const requestedRows = currentRows;
       const requestedRisk = currentRisk;
+      // Optimistic UI: deduct immediately and animate a provisional ball without
+      // waiting for the network. The server path replaces the preview path.
+      balance -= amount;
+      updateBalanceUI();
+      if (window.MBOT_SET_BALANCE) window.MBOT_SET_BALANCE(balance);
+      const preview = {
+        rows: requestedRows, risk: requestedRisk,
+        steps: Array.from({length: requestedRows}, () => Math.random() < 0.5 ? 0 : 1),
+        pocket: 0, multiplier: 0, payout: 0, bet: amount,
+        serverConfirmed: false
+      };
+      preview.pocket = preview.steps.reduce((sum, step) => sum + step, 0);
+      const ball = dropBall(amount, preview);
 
-      playRequestPending = true;
-      playBtn.disabled = false;
       try {
         const response = await fetch('/api/plinko/play', {
           method: 'POST',
@@ -1379,36 +1401,43 @@ nav>
         });
         const result = await response.json().catch(() => ({}));
         if (!response.ok || !result.ok) {
-          if (result.balance !== undefined && Number.isFinite(Number(result.balance))) {
-            balance = Number(result.balance);
-            balanceReady = true;
-            updateBalanceUI();
-            if (window.MBOT_SET_BALANCE) window.MBOT_SET_BALANCE(balance);
-          } else if (result.error === 'insufficient_balance') {
-            await loadOwoBalance();
-          }
+          ball.cancelled = true;
+          balls = balls.filter(item => item !== ball);
+          balance += amount;
+          if (Number.isFinite(Number(result.balance))) balance = Number(result.balance);
+          balanceReady = true;
+          updateBalanceUI();
+          if (window.MBOT_SET_BALANCE) window.MBOT_SET_BALANCE(balance);
           if (autoRunning) stopAutoBet();
-          const title = result.error === 'insufficient_balance' ? 'Insufficient OWO' : 'PLINKO';
-          openInfoModal(title, result.message || 'プリンコのプレイに失敗しました。残高を確認してください。');
+          openInfoModal(result.error === 'insufficient_balance' ? 'Insufficient OWO' : 'PLINKO',
+            result.message || 'ラウンドを開始できませんでした。BETを返却しました。');
           return false;
         }
 
-        // One click creates exactly one ball. Separate clicks stay in flight concurrently.
-        dropBall(amount, result);
-        balance = Number(result.balance);
-        updateBalanceUI();
-        // Refresh from the authoritative ledger so concurrent responses cannot
-        // overwrite a newer balance with an older snapshot.
-        refreshPlinkoBalance();
+        ball.path = result.steps.map(Number);
+        ball.bucketIndex = Number(result.pocket);
+        ball.serverResult = result;
+        ball.serverConfirmed = true;
+        // Recalculate the next segment from the current position using the
+        // server-authoritative route; the ball never waits for this response.
+        if (ball.currentRow < ball.rows) {
+          const rights = ball.path.slice(0, ball.currentRow).reduce((sum, step) => sum + step, 0);
+          const baseX = layout.centerX + (rights - ball.currentRow / 2) * layout.spacingX;
+          ball.fromX = ball.x;
+          ball.toX = baseX + (ball.path[ball.currentRow] === 0 ? -0.5 : 0.5) * layout.spacingX;
+        }
         return true;
       } catch (error) {
+        ball.cancelled = true;
+        balls = balls.filter(item => item !== ball);
+        balance += amount;
+        balanceReady = true;
+        updateBalanceUI();
+        if (window.MBOT_SET_BALANCE) window.MBOT_SET_BALANCE(balance);
         if (autoRunning) stopAutoBet();
-        openInfoModal('Connection Error', 'サーバーに接続できませんでした。OWO残高を再確認してください。');
+        openInfoModal('Connection Error', 'ラウンドを確認できなかったためBETを返却しました。残高を再読み込みしてください。');
+        refreshPlinkoBalance();
         return false;
-      } finally {
-        // A completed request must not lock out the next ball.
-        playRequestPending = false;
-        playBtn.disabled = false;
       }
     }
 

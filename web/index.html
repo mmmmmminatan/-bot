@@ -1350,12 +1350,6 @@
       const warm = async path => {
         if (!path || prefetched.has(path)) return;
         prefetched.add(path);
-        const hint = document.createElement('link');
-        hint.rel = 'prefetch';
-        hint.as = 'document';
-        hint.href = path;
-        hint.fetchPriority = 'low';
-        document.head.appendChild(hint);
         const reg = await swReady;
         const target = reg?.active || navigator.serviceWorker?.controller;
         if (target) target.postMessage({type:'WARM_PAGE',url:path});

@@ -7828,21 +7828,10 @@ def web_excavation_page():
 HL_WEB_SUITS = ["♠", "♣", "♦", "♥"]
 
 def web_hl_deck():
-    # Web HIGH & LOW uses all 52 unique cards. Shuffle the full deck, then
-    # reject orders with adjacent equal ranks so repeated rank pairs do not
-    # dominate the visible sequence. No cards are removed or duplicated.
+    # Shuffle a standard 52-card deck without filtering adjacent ranks.
+    # Equal-rank pairs must remain possible so the NORMAL SAME choice works.
     cards=[{"suit":s,"value":v} for s in HL_WEB_SUITS for v in range(1,14)]
-    for _ in range(500):
-        random.shuffle(cards)
-        if all(cards[i]["value"] != cards[i-1]["value"] for i in range(1,len(cards))):
-            return cards
-    # Extremely defensive fallback: swap any adjacent duplicate with a later
-    # card of a different rank while preserving the complete 52-card deck.
-    for i in range(1,len(cards)):
-        if cards[i]["value"] == cards[i-1]["value"]:
-            j=next((j for j in range(i+1,len(cards)) if cards[j]["value"] != cards[i-1]["value"] and (j+1==len(cards) or cards[j+1]["value"] != cards[i]["value"])),None)
-            if j is not None:
-                cards[i],cards[j]=cards[j],cards[i]
+    random.shuffle(cards)
     return cards
 
 def web_hl_score(cursor, uid, currency="$"):
@@ -7874,7 +7863,13 @@ def web_hl_decode_state(value):
     return value if isinstance(value, dict) else None
 
 def web_hl_public(state, score):
-    return {"ok":True,"state":state,"balance":int(score)}
+    # Never expose upcoming cards or the remaining deck to the browser.
+    # The client only needs the current card and public round information.
+    public_state = dict(state) if isinstance(state, dict) else state
+    if isinstance(public_state, dict):
+        for secret_key in ("deck", "next", "right"):
+            public_state.pop(secret_key, None)
+    return {"ok":True,"state":public_state,"balance":int(score)}
 
 @app.route("/api/highlow/state")
 def web_api_highlow_state():

@@ -203,6 +203,34 @@ BIG_WIN_LOG_CHANNEL_ID = 1579623047365791804
 BIG_WIN_PAYOUT_THRESHOLD = 100000
 DISCORD_BOT_TOKEN = os.environ.get("DISCORD_TOKEN", "")
 
+def queue_plinko_integrity_alert(user, round_id, reason, bet=0, landed_pocket=None, server_pocket=None):
+    """Queue owner notification for Plinko integrity errors."""
+    try:
+        _WEB_LOG_EXECUTOR.submit(send_plinko_integrity_alert, dict(user or {}), str(round_id or "unknown"), str(reason or "unknown"), int(bet or 0), landed_pocket, server_pocket)
+    except Exception:
+        app.logger.exception("Could not queue Plinko integrity alert")
+
+def send_plinko_integrity_alert(user, round_id, reason, bet=0, landed_pocket=None, server_pocket=None):
+    if not DISCORD_BOT_TOKEN or not OWNER_DISCORD_ID:
+        app.logger.error("Plinko integrity alert unavailable: DISCORD_TOKEN or OWNER_DISCORD_ID missing")
+        return
+    try:
+        headers = {"Authorization": f"Bot {DISCORD_BOT_TOKEN}", "Content-Type": "application/json", "User-Agent": "MBOT-Web/1.0"}
+        dm_req = Request("https://discord.com/api/v10/users/@me/channels", data=json.dumps({"recipient_id": str(OWNER_DISCORD_ID)}).encode("utf-8"), headers=headers, method="POST")
+        with urlopen(dm_req, timeout=8) as response:
+            dm = json.loads(response.read().decode("utf-8"))
+        channel_id = str(dm.get("id") or "")
+        if not channel_id:
+            raise RuntimeError("Discord did not return an owner DM channel")
+        player_id = str(user.get("id") or "unknown")
+        player_name = str(user.get("display_name") or user.get("username") or player_id)[:80]
+        details = ["🚨 PLINKO 整合性エラー", f"理由: {reason[:300]}", f"ユーザー: {player_name} ({player_id})", f"Round ID: {round_id[:128]}", f"BET: {int(bet):,} OWO", f"画面のポケット: {landed_pocket if landed_pocket is not None else 'N/A'}", f"サーバーのポケット: {server_pocket if server_pocket is not None else 'N/A'}", "残高・ラウンド状態を確認してください。"]
+        msg_req = Request(f"https://discord.com/api/v10/channels/{channel_id}/messages", data=json.dumps({"content": "\\n".join(details)}, ensure_ascii=False).encode("utf-8"), headers=headers, method="POST")
+        with urlopen(msg_req, timeout=8) as response:
+            response.read()
+    except Exception:
+        app.logger.exception("Could not deliver Plinko integrity alert")
+
 def send_th_final_win_log(user, profit, currency="OWO"):
     profit = int(profit)
     if profit <= 0 or not DISCORD_BOT_TOKEN:
@@ -1914,12 +1942,15 @@ def api_plinko_settle():
         invalidate_owo_balance_cache()
         if matched and payout > bet:
             queue_web_win_log(user, "PLINKO", bet, payout, "OWO")
+        if not matched:
+            queue_plinko_integrity_alert(user, round_id, "landing pocket did not match server result", bet=bet, landed_pocket=landed_pocket, server_pocket=server_pocket)
         return jsonify({"ok": True, "matched": matched, "status": final_status,
                         "bet": bet, "payout": payout if matched else 0,
                         "refund_bet": not matched, "balance": new_balance,
                         "server_pocket": server_pocket})
     except Exception:
         app.logger.exception("Plinko settlement failed")
+        queue_plinko_integrity_alert(user, round_id, "settlement API exception; balance reconciliation required", landed_pocket=landed_pocket)
         return jsonify({"ok": False, "error": "settlement_failed",
                         "message": "精算に失敗しました。残高を再同期してください。"}), 503
 

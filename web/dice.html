@@ -1,11 +1,1133 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="ja">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>DICE</title>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Stake風 ダイスゲーム (Dice)</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+  
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            stake: {
+              bg: '#0f212e',
+              panel: '#1a2c38',
+              input: '#0f212e',
+              hover: '#213743',
+              border: '#2f4553',
+              text: '#ffffff',
+              muted: '#b1bad3',
+              blue: '#1475e1',
+              blueHover: '#1062be',
+              green: '#00e701',
+              red: '#e9113c',
+            }
+          },
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          boxShadow: {
+            'stake': '0 4px 6px -1px rgba(0, 0, 0, 0.3), 0 2px 4px -1px rgba(0, 0, 0, 0.2)',
+            'blue-glow': '0 0 15px rgba(20, 117, 225, 0.4)',
+            'green-glow': '0 0 15px rgba(0, 231, 1, 0.4)',
+            'red-glow': '0 0 15px rgba(233, 17, 60, 0.4)',
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+    html, body {
+      background-color: #0f212e;
+      color: #ffffff;
+      font-family: 'Inter', sans-serif;
+      margin: 0;
+      padding: 0;
+      overflow-x: hidden;
+      max-width: 100vw;
+      user-select: none;
+    }
+
+    /* カスタムスクロールバー */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0f212e;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #2f4553;
+      border-radius: 3px;
+    }
+
+    /* 数値入力の矢印を非表示 */
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type="number"] {
+      -moz-appearance: textfield;
+    }
+
+    /* スライダートラックのシャドウと立体感 */
+    .slider-outer-shell {
+      background: #0f212e;
+      border: 6px solid #213743;
+      box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.6), 0 4px 12px rgba(0, 0, 0, 0.3);
+    }
+
+    /* スライダーつまみのドラッグスタイル */
+    .slider-thumb {
+      touch-action: none;
+      cursor: grab;
+      transition: transform 0.1s ease, background-color 0.15s ease;
+      box-shadow: 0 3px 8px rgba(0, 0, 0, 0.5), inset 0 1px 1px rgba(255, 255, 255, 0.3);
+    }
+    .slider-thumb:hover {
+      background-color: #2684f0;
+      transform: translate(-50%, -50%) scale(1.05);
+    }
+    .slider-thumb:active, .slider-thumb.dragging {
+      cursor: grabbing;
+      background-color: #1062be;
+      transform: translate(-50%, -50%) scale(0.98);
+    }
+
+    /* 六角形（キューブ風）結果マーカーのアニメーション */
+    .dice-result-marker {
+      transition: left 0.36s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease;
+      filter: none;
+      will-change: left, transform;
+    }
+    .dice-result-marker.rolling {
+      transition: none !important;
+      animation: none !important;
+      filter: none !important;
+    }
+    .dice-result-marker.rolling {
+      transition: none !important;
+      animation: none !important;
+    }
+
+    @keyframes popBounce {
+      0% { transform: translate(-50%, 10px) scale(0.7); opacity: 0; }
+      60% { transform: translate(-50%, -3px) scale(1.08); opacity: 1; }
+      100% { transform: translate(-50%, 0) scale(1); opacity: 1; }
+    }
+
+    .animate-pop {
+      animation: popBounce 0.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* 履歴バッジのスライドインアニメーション */
+    @keyframes badgeIn {
+      0% { transform: scale(0.6) translateX(15px); opacity: 0; }
+      100% { transform: scale(1) translateX(0); opacity: 1; }
+    }
+    .badge-enter {
+      animation: badgeIn 0.25s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* ベットボタンの押し込み感 */
+    .bet-btn {
+      transition: all 0.12s ease;
+    }
+    .bet-btn:active:not(:disabled) {
+      transform: translateY(2px);
+    }
+  </style>
 </head>
-<body>
-  <!-- DICEゲームのHTMLをここに追加 -->
+<body class="min-h-screen flex flex-col bg-stake-bg text-white">
+
+  <!-- トースト通知（alert代替） -->
+  <div id="toast-container" class="fixed top-6 left-1/2 -translate-x-1/2 z-50 pointer-events-none flex flex-col items-center gap-2 w-11/12 max-w-sm"></div>
+
+  <!-- ==================== メインコンテンツ ==================== -->
+  <main class="flex-1 w-full max-w-5xl mx-auto px-3 sm:px-6 py-3 sm:py-6 flex flex-col lg:flex-row gap-4 sm:gap-6 overflow-x-hidden">
+    
+    <!-- 左/上：ゲームボードエリア（履歴 ＋ スライダー ＋ 3カラムステータス） -->
+    <section class="flex-1 min-w-0 flex flex-col justify-between bg-stake-panel rounded-xl border border-stake-border p-3.5 sm:p-6 shadow-stake order-1 lg:order-2">
+      
+      <!-- 2. 履歴バー（直近ロール結果バッジ） -->
+      <div class="w-full h-9 flex items-center justify-end overflow-hidden mb-4">
+        <div id="history-bar" class="flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar py-1">
+          <span class="text-xs text-stake-muted italic px-2">ベットしてロールを開始...</span>
+        </div>
+      </div>
+
+      <!-- 3. メインダイススライダーエリア -->
+      <div class="relative w-full my-auto py-8 sm:py-12 px-2 sm:px-6">
+        
+        <!-- 結果表示用 六角形（キューブ風）マーカー -->
+        <div id="result-marker" class="dice-result-marker absolute -top-9 sm:-top-11 opacity-0 pointer-events-none z-20" style="left: 50%; transform: translateX(-50%);">
+          <div class="relative w-14 h-16 sm:w-16 sm:h-[72px] flex items-center justify-center bg-transparent">
+            <!-- 六角形キューブSVG（くぼみなし・3面シェーディング） -->
+            <svg viewBox="4 2 92 108" class="w-full h-full block">
+              <defs>
+                <linearGradient id="diceTopFace" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#ffffff"/>
+                  <stop offset="100%" stop-color="#eef4f8"/>
+                </linearGradient>
+                <linearGradient id="diceLeftFace" x1="0%" y1="0%" x2="0%" y2="100%">
+                  <stop offset="0%" stop-color="#dce6ee"/>
+                  <stop offset="100%" stop-color="#c3d1dc"/>
+                </linearGradient>
+                <linearGradient id="diceRightFace" x1="0%" y1="0%" x2="0%" y2="100%">
+                  <stop offset="0%" stop-color="#c7d5e0"/>
+                  <stop offset="100%" stop-color="#9fb1c0"/>
+                </linearGradient>
+              </defs>
+              <!-- 左側面（影） -->
+              <polygon points="4,28 50,54 50,110 4,84" fill="url(#diceLeftFace)"/>
+              <!-- 右側面（より深い影） -->
+              <polygon points="96,28 50,54 50,110 96,84" fill="url(#diceRightFace)"/>
+              <!-- 上面（ハイライト） -->
+              <polygon points="50,2 96,28 50,54 4,28" fill="url(#diceTopFace)"/>
+              <!-- 外枠エッジ -->
+              <polygon points="50,2 96,28 96,84 50,110 4,84 4,28" fill="none" stroke="#dbe5ed" stroke-width="2.5" stroke-linejoin="round"/>
+              <!-- 稜線ハイライト -->
+              <polyline points="4,28 50,54 96,28" fill="none" stroke="#ffffff" stroke-width="1.5" stroke-opacity="0.85"/>
+              <line x1="50" y1="54" x2="50" y2="110" stroke="#94a6b5" stroke-width="1.2" stroke-opacity="0.65"/>
+            </svg>
+            <!-- 結果数値 -->
+            <span id="result-value-text" class="absolute font-mono font-extrabold text-xs sm:text-sm tracking-tight text-stake-green drop-shadow-[0_1px_1px_rgba(255,255,255,0.9)]">50.00</span>
+          </div>
+        </div>
+
+        <!-- 目盛りラベル (0, 25, 50, 75, 100) -->
+        <div class="relative w-full flex justify-between text-xs sm:text-sm font-bold text-white mb-3 px-1">
+          <span class="w-6 text-center">0</span>
+          <span class="w-6 text-center">25</span>
+          <span class="w-6 text-center">50</span>
+          <span class="w-6 text-center">75</span>
+          <span class="w-6 text-center">100</span>
+        </div>
+
+        <!-- スライダー外枠カプセル -->
+        <div class="slider-outer-shell w-full h-11 sm:h-12 rounded-full p-2.5 sm:p-3 flex items-center relative">
+          <!-- トラック本体（0〜100の基準領域） -->
+          <div id="slider-track" class="relative w-full h-2.5 sm:h-3 rounded-full cursor-pointer flex items-center">
+            <!-- 左側ゾーン -->
+            <div id="zone-left" class="h-full rounded-l-full bg-stake-red transition-colors duration-150" style="width: 50.5%;"></div>
+            <!-- 右側ゾーン -->
+            <div id="zone-right" class="h-full rounded-r-full bg-stake-green transition-colors duration-150" style="width: 49.5%;"></div>
+
+            <!-- ドラッグ可能な青いスライダーつまみ -->
+            <div id="slider-thumb" role="slider" aria-valuemin="2" aria-valuemax="98" aria-valuenow="50.50" tabindex="0"
+              class="slider-thumb absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-9 h-9 sm:w-10 sm:h-10 rounded-lg bg-stake-blue flex items-center justify-center gap-[3px] z-10"
+              style="left: 50.5%;">
+              <span class="w-[2px] h-3.5 sm:h-4 bg-white/85 rounded-full"></span>
+              <span class="w-[2px] h-3.5 sm:h-4 bg-white/85 rounded-full"></span>
+              <span class="w-[2px] h-3.5 sm:h-4 bg-white/85 rounded-full"></span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4. ステータス入力パネル（3カラム：倍率 / ロールオーバー・アンダー / 勝利チャンス） -->
+      <div class="bg-stake-bg/80 rounded-xl p-3 sm:p-4 border border-stake-border mt-2">
+        <div class="grid grid-cols-3 gap-2 sm:gap-3">
+          
+          <!-- カラム1：倍率 (Multiplier) -->
+          <div class="flex flex-col">
+            <label for="input-multiplier" class="text-[11px] sm:text-xs font-semibold text-stake-muted mb-1.5 truncate">倍率</label>
+            <div class="relative flex items-center bg-stake-input border border-stake-border focus-within:border-stake-blue rounded-lg overflow-hidden transition">
+              <input id="input-multiplier" type="number" step="0.0001" min="1.0000" max="49.0000" value="1.9600"
+                class="w-full bg-transparent text-white font-mono font-bold text-xs sm:text-sm py-2.5 pl-2.5 pr-6 focus:outline-none" />
+              <span class="absolute right-2.5 text-stake-muted font-bold text-xs sm:text-sm pointer-events-none">×</span>
+            </div>
+          </div>
+
+          <!-- カラム2：ロールオーバー / ロールアンダー -->
+          <div class="flex flex-col">
+            <label id="label-roll-mode" for="input-target" class="text-[11px] sm:text-xs font-semibold text-stake-muted mb-1.5 truncate">ロールオーバー</label>
+            <div id="roll-target-box" class="relative flex items-center bg-stake-input border border-stake-border focus-within:border-stake-blue rounded-lg overflow-hidden transition">
+              <input id="input-target" type="number" step="0.01" min="2.00" max="98.00" value="50.50"
+                class="w-full bg-transparent text-white font-mono font-bold text-xs sm:text-sm py-2.5 pl-2.5 pr-8 focus:outline-none" />
+              <!-- モード反転ボタン -->
+              <button id="toggle-roll-mode-btn" type="button" title="ロールオーバー / ロールアンダー切り替え"
+                class="absolute right-1.5 p-1 rounded hover:bg-stake-hover text-stake-muted hover:text-white transition cursor-pointer">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <!-- カラム3：勝利チャンス (Win Chance) -->
+          <div class="flex flex-col">
+            <label for="input-chance" class="text-[11px] sm:text-xs font-semibold text-stake-muted mb-1.5 truncate">勝利チャンス</label>
+            <div class="relative flex items-center bg-stake-input border border-stake-border focus-within:border-stake-blue rounded-lg overflow-hidden transition">
+              <input id="input-chance" type="number" step="0.01" min="2.0000" max="98.0000" value="49.5000"
+                class="w-full bg-transparent text-white font-mono font-bold text-xs sm:text-sm py-2.5 pl-2.5 pr-6 focus:outline-none" />
+              <span class="absolute right-2.5 text-stake-muted font-bold text-xs sm:text-sm pointer-events-none">%</span>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+    </section>
+
+    <!-- 右/下：5. アクション・ベット設定コントロールパネル -->
+    <aside class="w-full min-w-0 lg:w-80 xl:w-96 bg-stake-panel rounded-xl border border-stake-border p-3.5 sm:p-5 shadow-stake flex flex-col gap-3.5 order-2 lg:order-1 shrink-0">
+      
+      <!-- ベットボタン直上：画像風「ライブ統計」アコーディオンパネル -->
+      <div id="inline-live-stats" class="w-full bg-stake-bg rounded-lg border border-stake-border overflow-hidden order-1">
+        <div class="flex items-center justify-between px-3 py-2.5 bg-[#162632] select-none">
+          <button id="inline-stats-toggle-body" type="button" class="flex items-center gap-2 text-xs sm:text-sm font-bold text-[#c3cfd9] hover:text-white transition cursor-pointer flex-1 text-left">
+            <!-- 3本バーアイコン（画像風） -->
+            <svg class="w-4 h-4 text-[#9fb3c8] shrink-0" viewBox="0 0 24 24" fill="currentColor">
+              <rect x="3" y="13" width="4" height="8" rx="1.2"/>
+              <rect x="10" y="4" width="4" height="17" rx="1.2"/>
+              <rect x="17" y="9" width="4" height="12" rx="1.2"/>
+            </svg>
+            <span>ライブ統計</span>
+          </button>
+          <div class="flex items-center gap-1">
+            <button id="inline-stats-arrow-btn" type="button" title="グラフを開閉" class="p-1 text-[#9fb3c8] hover:text-white rounded transition cursor-pointer">
+              <svg id="inline-stats-chevron" class="w-4 h-4 transition-transform duration-200 rotate-180" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M5 15l7-7 7 7"/>
+              </svg>
+            </button>
+            <button id="inline-stats-close-btn" type="button" title="非表示" class="p-1 text-[#9fb3c8] hover:text-white rounded transition cursor-pointer">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- 展開時：損益グラフ＆戦績 -->
+        <div id="inline-stats-body" class="hidden p-3 border-t border-stake-border/80 flex flex-col gap-2.5">
+          <div class="w-full h-24 bg-[#0b1822] rounded-lg border border-stake-border/70 p-2 relative overflow-hidden">
+            <svg id="inline-stats-chart" viewBox="0 0 260 70" class="w-full h-full overflow-visible">
+              <defs>
+                <linearGradient id="profitAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#00e701" stop-opacity="0.28"/>
+                  <stop offset="50%" stop-color="#00e701" stop-opacity="0.03"/>
+                  <stop offset="50%" stop-color="#e9113c" stop-opacity="0.03"/>
+                  <stop offset="100%" stop-color="#e9113c" stop-opacity="0.28"/>
+                </linearGradient>
+              </defs>
+              <line x1="0" y1="35" x2="260" y2="35" stroke="#2f4553" stroke-width="1" stroke-dasharray="3 3"/>
+              <g id="inline-stats-segments"></g>
+              <polygon id="inline-stats-area" fill="url(#profitAreaGrad)" points="0,35 260,35"/>
+              <polyline id="inline-stats-polyline" fill="none" stroke="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" points="0,35"/>
+            </svg>
+          </div>
+          <div class="grid grid-cols-3 gap-1.5 text-[11px]">
+            <div class="bg-[#162632] px-2 py-1.5 rounded border border-stake-border/60">
+              <div class="text-stake-muted">損益</div>
+              <div id="inline-stat-profit" class="font-mono font-bold text-stake-green truncate">+0.0000</div>
+            </div>
+            <div class="bg-[#162632] px-2 py-1.5 rounded border border-stake-border/60">
+              <div class="text-stake-muted">勝 / 負</div>
+              <div class="font-mono font-bold truncate">
+                <span id="inline-stat-wins" class="text-stake-green">0</span>/<span id="inline-stat-losses" class="text-stake-red">0</span>
+              </div>
+            </div>
+            <div class="bg-[#162632] px-2 py-1.5 rounded border border-stake-border/60 flex flex-col justify-between">
+              <div class="flex items-center justify-between">
+                <span class="text-stake-muted">賭け金</span>
+                <button id="inline-stats-reset-btn" type="button" class="text-[10px] text-stake-blue hover:underline cursor-pointer">リセット</button>
+              </div>
+              <div id="inline-stat-wagered" class="font-mono font-bold text-white truncate">0.0000</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- モバイルではベットボタンを上部に配置して親指で押しやすくする（デスクトップでは下部に配置） -->
+      <button id="bet-action-btn" type="button"
+        class="bet-btn w-full py-3.5 sm:py-4 rounded-lg bg-stake-blue hover:bg-stake-blueHover text-white font-bold text-sm sm:text-base shadow-blue-glow cursor-pointer flex items-center justify-center gap-2 order-2">
+        <span id="bet-btn-text">ベット</span>
+      </button>
+
+      <!-- ベット額入力セクション -->
+      <div class="flex flex-col order-3">
+        <div class="flex items-center justify-between text-xs font-semibold text-stake-muted mb-1.5">
+          <span>ベット額</span>
+          <span id="bet-usd-equiv" class="font-mono">$1.00</span>
+        </div>
+        <div class="flex items-center bg-stake-bg border border-stake-border focus-within:border-stake-blue rounded-lg p-1 transition">
+          <div class="relative flex-1 flex items-center">
+            <input id="input-bet-amount" type="number" step="0.01" min="0" value="1.00000000"
+              class="w-full bg-transparent text-white font-mono font-semibold text-xs sm:text-sm py-2 pl-2.5 pr-9 focus:outline-none" />
+            <svg class="w-5 h-3.5 shrink-0 rounded-[2px] absolute right-2 pointer-events-none" viewBox="0 0 36 24" aria-label="OwO">
+              <rect x="0" y="0" width="36" height="24" rx="3" fill="#63d2f2"/>
+              <rect x="13" y="0" width="7" height="24" fill="#9aa8b2"/>
+              <text x="7.5" y="12" fill="#3a6b7c" font-size="8.5" font-weight="900" font-family="Inter, sans-serif" text-anchor="middle" dominant-baseline="central" transform="rotate(-90 7.5 12)">OwO</text>
+            </svg>
+          </div>
+          <div class="flex items-center gap-1 pl-1">
+            <button id="btn-half" type="button" class="px-2.5 py-1.5 rounded bg-stake-panel hover:bg-stake-hover text-xs font-bold text-white transition cursor-pointer">1/2</button>
+            <button id="btn-double" type="button" class="px-2.5 py-1.5 rounded bg-stake-panel hover:bg-stake-hover text-xs font-bold text-white transition cursor-pointer">2×</button>
+            <button id="btn-max" type="button" class="px-2.5 py-1.5 rounded bg-stake-panel hover:bg-stake-hover text-[11px] font-bold text-stake-muted hover:text-white transition cursor-pointer">最高</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 手動モード時：勝ちによる利益 -->
+      <div id="manual-profit-box" class="flex flex-col order-4">
+        <div class="flex items-center justify-between text-xs font-semibold text-stake-muted mb-1.5">
+          <span>勝ちによる利益</span>
+          <span id="profit-usd-equiv" class="font-mono">$1.00</span>
+        </div>
+        <div class="relative flex items-center bg-stake-bg/70 border border-stake-border rounded-lg py-2.5 px-3">
+          <span id="profit-on-win" class="font-mono font-semibold text-xs sm:text-sm text-white">1.00000000</span>
+          <svg class="w-5 h-3.5 shrink-0 rounded-[2px] ml-auto" viewBox="0 0 36 24" aria-label="OwO">
+            <rect x="0" y="0" width="36" height="24" rx="3" fill="#63d2f2"/>
+            <rect x="13" y="0" width="7" height="24" fill="#9aa8b2"/>
+            <text x="7.5" y="12" fill="#3a6b7c" font-size="8.5" font-weight="900" font-family="Inter, sans-serif" text-anchor="middle" dominant-baseline="central" transform="rotate(-90 7.5 12)">OwO</text>
+          </svg>
+        </div>
+      </div>
+
+      <!-- 自動ベット設定エリア（自動タブ選択時に表示） -->
+      <div id="auto-settings-panel" class="hidden flex-col gap-3 order-4 bg-stake-bg/50 p-3 rounded-lg border border-stake-border">
+        <!-- ベット回数 -->
+        <div>
+          <div class="flex items-center justify-between text-xs font-semibold text-stake-muted mb-1">
+            <span>ベット回数 (0 = 無制限)</span>
+            <span id="auto-remaining-label" class="text-stake-blue font-mono hidden">残り: 0</span>
+          </div>
+          <div class="relative flex items-center bg-stake-bg border border-stake-border rounded-lg">
+            <input id="input-auto-count" type="number" min="0" step="1" value="10"
+              class="w-full bg-transparent text-white font-mono font-semibold text-xs sm:text-sm py-2 px-3 focus:outline-none" />
+            <span class="text-stake-muted text-xs pr-3">∞</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 手動 / 自動 モード切り替えタブ -->
+      <div class="bg-stake-bg p-1 rounded-full border border-stake-border grid grid-cols-2 gap-1 order-5">
+        <button id="tab-manual" type="button" class="py-2 rounded-full text-xs sm:text-sm font-bold bg-stake-hover text-white transition cursor-pointer">手動</button>
+        <button id="tab-auto" type="button" class="py-2 rounded-full text-xs sm:text-sm font-bold text-stake-muted hover:text-white transition cursor-pointer">自動</button>
+      </div>
+    </aside>
+
+  </main>
+
+  <!-- ==================== ライブ統計フローティングモーダル（スクショ風） ==================== -->
+  <div id="live-stats-modal" class="hidden fixed bottom-4 right-4 z-40 w-80 bg-stake-panel border border-stake-border rounded-xl shadow-2xl overflow-hidden">
+    <div class="flex items-center justify-between px-3.5 py-2.5 bg-stake-bg border-b border-stake-border">
+      <div class="flex items-center gap-2 text-xs font-bold text-white">
+        <svg class="w-4 h-4 text-stake-blue" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/>
+        </svg>
+        <span>ライブ統計</span>
+      </div>
+      <div class="flex items-center gap-1">
+        <button id="reset-stats-btn" title="統計をリセット" class="p-1 text-stake-muted hover:text-white rounded transition cursor-pointer">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+          </svg>
+        </button>
+        <button id="close-stats-btn" title="閉じる" class="p-1 text-stake-muted hover:text-white rounded transition cursor-pointer">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+    <div class="p-3.5 flex flex-col gap-3">
+      <!-- 損益推移スパークラインSVG -->
+      <div class="w-full h-24 bg-stake-bg rounded-lg border border-stake-border p-2 relative">
+        <svg id="stats-chart" viewBox="0 0 260 70" class="w-full h-full overflow-visible">
+          <line x1="0" y1="35" x2="260" y2="35" stroke="#2f4553" stroke-width="1" stroke-dasharray="3 3"/>
+          <g id="stats-segments"></g>
+          <polyline id="stats-polyline" fill="none" stroke="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="0,35"/>
+        </svg>
+      </div>
+      <!-- 数値サマリー -->
+      <div class="grid grid-cols-2 gap-2 text-xs">
+        <div class="bg-stake-bg p-2 rounded-lg border border-stake-border">
+          <div class="text-stake-muted text-[11px]">利益</div>
+          <div id="stat-profit" class="font-mono font-bold text-stake-green mt-0.5">0.00000000</div>
+        </div>
+        <div class="bg-stake-bg p-2 rounded-lg border border-stake-border">
+          <div class="text-stake-muted text-[11px]">勝ち / 負け</div>
+          <div class="font-mono font-bold mt-0.5">
+            <span id="stat-wins" class="text-stake-green">0</span> / <span id="stat-losses" class="text-stake-red">0</span>
+          </div>
+        </div>
+        <div class="bg-stake-bg p-2 rounded-lg border border-stake-border col-span-2 flex justify-between items-center">
+          <span class="text-stake-muted text-[11px]">総ベット額</span>
+          <span id="stat-wagered" class="font-mono font-bold text-white">0.00000000</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== JavaScript ロジック ==================== -->
+  <script>
+    (() => {
+      // ==========================================
+      // 1. ゲーム状態管理 (State)
+      // ==========================================
+      const HOUSE_EDGE = 0.02; // 2% ハウスエッジ (RTP 98% -> 50%で1.96倍)
+      const RTP_PERCENT = (1 - HOUSE_EDGE) * 100; // 98
+      const MIN_TARGET = 2.00;
+      const MAX_TARGET = 98.00;
+
+      const state = {
+        balance: 1000.0,
+        betAmount: 1.0,
+        target: 50.00,        // スライダーの閾値 (2.00 ~ 98.00)
+        isRollOver: true,     // true: ロールオーバー (右側が緑), false: ロールアンダー (左側が緑)
+        winChance: 50.0000,   // %
+        multiplier: 1.9600,   // ×
+        soundEnabled: true,
+        mode: 'manual',       // 'manual' | 'auto'
+        isAutoRunning: false,
+        autoTimer: null,
+        autoTotalCount: 10,
+        autoRemaining: 0,
+        baseBetAmount: 1.0,
+        onWinReset: true,
+        onWinInc: 0,
+        onLossReset: true,
+        onLossInc: 0,
+        history: [],          // { value: number, win: boolean }
+        stats: {
+          profit: 0,
+          wagered: 0,
+          wins: 0,
+          losses: 0,
+          profitHistory: [0]
+        }
+      };
+
+      // ==========================================
+      // 2. DOM要素の参照
+      // ==========================================
+      const el = {
+        resetBalanceBtn: document.getElementById('reset-balance-btn'),
+        soundToggleBtn: document.getElementById('sound-toggle-btn'),
+        soundOnIcon: document.getElementById('sound-on-icon'),
+        soundOffIcon: document.getElementById('sound-off-icon'),
+        statsToggleBtn: document.getElementById('stats-toggle-btn'),
+        historyBar: document.getElementById('history-bar'),
+        resultMarker: document.getElementById('result-marker'),
+        resultValueText: document.getElementById('result-value-text'),
+        sliderTrack: document.getElementById('slider-track'),
+        zoneLeft: document.getElementById('zone-left'),
+        zoneRight: document.getElementById('zone-right'),
+        sliderThumb: document.getElementById('slider-thumb'),
+        inputMultiplier: document.getElementById('input-multiplier'),
+        labelRollMode: document.getElementById('label-roll-mode'),
+        rollTargetBox: document.getElementById('roll-target-box'),
+        inputTarget: document.getElementById('input-target'),
+        toggleRollModeBtn: document.getElementById('toggle-roll-mode-btn'),
+        inputChance: document.getElementById('input-chance'),
+        betActionBtn: document.getElementById('bet-action-btn'),
+        betBtnText: document.getElementById('bet-btn-text'),
+        inputBetAmount: document.getElementById('input-bet-amount'),
+        betUsdEquiv: document.getElementById('bet-usd-equiv'),
+        btnHalf: document.getElementById('btn-half'),
+        btnDouble: document.getElementById('btn-double'),
+        btnMax: document.getElementById('btn-max'),
+        manualProfitBox: document.getElementById('manual-profit-box'),
+        profitOnWin: document.getElementById('profit-on-win'),
+        profitUsdEquiv: document.getElementById('profit-usd-equiv'),
+        tabManual: document.getElementById('tab-manual'),
+        tabAuto: document.getElementById('tab-auto'),
+        autoSettingsPanel: document.getElementById('auto-settings-panel'),
+        inputAutoCount: document.getElementById('input-auto-count'),
+        autoRemainingLabel: document.getElementById('auto-remaining-label'),
+        liveStatsModal: document.getElementById('live-stats-modal'),
+        closeStatsBtn: document.getElementById('close-stats-btn'),
+        resetStatsBtn: document.getElementById('reset-stats-btn'),
+        statsPolyline: document.getElementById('stats-polyline'),
+        statProfit: document.getElementById('stat-profit'),
+        statWins: document.getElementById('stat-wins'),
+        statLosses: document.getElementById('stat-losses'),
+        statWagered: document.getElementById('stat-wagered'),
+        inlineLiveStats: document.getElementById('inline-live-stats'),
+        inlineStatsToggleBody: document.getElementById('inline-stats-toggle-body'),
+        inlineStatsArrowBtn: document.getElementById('inline-stats-arrow-btn'),
+        inlineStatsChevron: document.getElementById('inline-stats-chevron'),
+        inlineStatsCloseBtn: document.getElementById('inline-stats-close-btn'),
+        inlineStatsResetBtn: document.getElementById('inline-stats-reset-btn'),
+        inlineStatsBody: document.getElementById('inline-stats-body'),
+        inlineStatsArea: document.getElementById('inline-stats-area'),
+        inlineStatsSegments: document.getElementById('inline-stats-segments'),
+        inlineStatsPolyline: document.getElementById('inline-stats-polyline'),
+        statsSegments: document.getElementById('stats-segments'),
+        inlineStatProfit: document.getElementById('inline-stat-profit'),
+        inlineStatWins: document.getElementById('inline-stat-wins'),
+        inlineStatLosses: document.getElementById('inline-stat-losses'),
+        inlineStatWagered: document.getElementById('inline-stat-wagered'),
+        toastContainer: document.getElementById('toast-container')
+      };
+
+      // ==========================================
+      // 3. Web Audio API サウンド生成
+      // ==========================================
+      let audioCtx = null;
+      function getAudioContext() {
+        if (!audioCtx) {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (Ctx) audioCtx = new Ctx();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(() => {});
+        }
+        return audioCtx;
+      }
+
+      function playSound(type) {
+        if (!state.soundEnabled) return;
+        try {
+          const ctx = getAudioContext();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+
+          if (type === 'diceTick') {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(2200 + Math.random() * 600, now);
+            osc.frequency.exponentialRampToValueAtTime(1400, now + 0.025);
+            gain.gain.setValueAtTime(0.04, now);
+            gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.03);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.035);
+          } else if (type === 'win') {
+            [2093.0, 2637.0, 3136.0].forEach((freq, i) => {
+              const osc = ctx.createOscillator();
+              const gain = ctx.createGain();
+              osc.type = 'sine';
+              const start = now + i * 0.04;
+              osc.frequency.setValueAtTime(freq, start);
+              gain.gain.setValueAtTime(0.0001, start);
+              gain.gain.linearRampToValueAtTime(0.08 / (i + 1), start + 0.015);
+              gain.gain.exponentialRampToValueAtTime(0.0005, start + 0.85);
+              osc.connect(gain);
+              gain.connect(ctx.destination);
+              osc.start(start);
+              osc.stop(start + 0.9);
+            });
+          } else if (type === 'loss') {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(320, now);
+            osc.frequency.exponentialRampToValueAtTime(150, now + 0.18);
+            gain.gain.setValueAtTime(0.07, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.22);
+          }
+        } catch (_) {}
+      }
+
+      // ==========================================
+      // 4. ユーティリティ & 計算ロジック
+      // ==========================================
+      function clamp(val, min, max) {
+        return Math.min(max, Math.max(min, val));
+      }
+
+      function showToast(msg, type = 'info') {
+        if (!el.toastContainer) return;
+        const div = document.createElement('div');
+        const colorClass = type === 'error'
+          ? 'bg-stake-red/95 border-red-400/40'
+          : 'bg-stake-panel/95 border-stake-blue/50';
+        div.className = `${colorClass} border text-white text-xs sm:text-sm font-semibold px-4 py-2.5 rounded-lg shadow-xl pointer-events-auto`;
+        div.textContent = msg;
+        el.toastContainer.appendChild(div);
+        setTimeout(() => {
+          div.style.opacity = '0';
+          div.style.transition = 'opacity 0.25s ease';
+          setTimeout(() => div.remove(), 260);
+        }, 2000);
+      }
+
+      function computeWinChance(target, isRollOver) {
+        return isRollOver ? (100 - target) : target;
+      }
+
+      function computeMultiplier(winChance) {
+        const safeChance = clamp(winChance, 2, 98);
+        return Number((RTP_PERCENT / safeChance).toFixed(4));
+      }
+
+      function isWinningValue(value) {
+        return state.isRollOver ? (value > state.target) : (value < state.target);
+      }
+
+      function getMarkerLeftPercent(value) {
+        const v = clamp(value, 0, 100);
+        const trackWidth = el.sliderTrack ? el.sliderTrack.clientWidth : 0;
+        const shellWidth = el.sliderTrack && el.sliderTrack.parentElement
+          ? el.sliderTrack.parentElement.clientWidth
+          : trackWidth;
+        if (!shellWidth || !trackWidth) return `${v}%`;
+        const pad = (shellWidth - trackWidth) / 2;
+        return `calc(${pad}px + ${(v / 100) * trackWidth}px)`;
+      }
+
+      function syncFromTarget(target) {
+        state.target = Number(clamp(target, MIN_TARGET, MAX_TARGET).toFixed(2));
+        state.winChance = Number(computeWinChance(state.target, state.isRollOver).toFixed(4));
+        state.multiplier = computeMultiplier(state.winChance);
+        renderAll();
+      }
+
+      function renderAll() {
+        const pct = state.target;
+        if (el.zoneLeft && el.zoneRight && el.sliderThumb) {
+          if (state.isRollOver) {
+            el.zoneLeft.className = 'h-full rounded-l-full bg-stake-red transition-colors duration-150';
+            el.zoneRight.className = 'h-full rounded-r-full bg-stake-green transition-colors duration-150';
+          } else {
+            el.zoneLeft.className = 'h-full rounded-l-full bg-stake-green transition-colors duration-150';
+            el.zoneRight.className = 'h-full rounded-r-full bg-stake-red transition-colors duration-150';
+          }
+          el.zoneLeft.style.width = `${pct}%`;
+          el.zoneRight.style.width = `${100 - pct}%`;
+          el.sliderThumb.style.left = `${pct}%`;
+          el.sliderThumb.setAttribute('aria-valuenow', state.target.toFixed(2));
+        }
+
+        if (el.labelRollMode) {
+          el.labelRollMode.textContent = state.isRollOver ? 'ロールオーバー' : 'ロールアンダー';
+        }
+        if (el.inputTarget && document.activeElement !== el.inputTarget) {
+          el.inputTarget.value = state.target.toFixed(2);
+        }
+        if (el.inputChance && document.activeElement !== el.inputChance) {
+          el.inputChance.value = state.winChance.toFixed(4);
+        }
+        if (el.inputMultiplier && document.activeElement !== el.inputMultiplier) {
+          el.inputMultiplier.value = state.multiplier.toFixed(4);
+        }
+
+        if (el.betUsdEquiv) el.betUsdEquiv.textContent = `$${state.betAmount.toFixed(2)}`;
+        const profit = Math.max(0, state.betAmount * (state.multiplier - 1));
+        if (el.profitOnWin) el.profitOnWin.textContent = profit.toFixed(8);
+        if (el.profitUsdEquiv) el.profitUsdEquiv.textContent = `$${profit.toFixed(2)}`;
+      }
+
+      // ==========================================
+      // 5. ダイスロール実行（滑らかな移動 + カチカチ音）
+      // ==========================================
+      let isRolling = false;
+      let currentMarkerValue = 50.0;
+
+      function generateFairRoll() {
+        const arr = new Uint32Array(1);
+        crypto.getRandomValues(arr);
+        return Number(((arr[0] % 10000) / 100).toFixed(2));
+      }
+
+      function renderHistory() {
+        if (!el.historyBar) return;
+        if (!state.history.length) {
+          el.historyBar.innerHTML = '<span class="text-xs text-stake-muted italic px-2">ベットしてロールを開始...</span>';
+          return;
+        }
+        el.historyBar.innerHTML = state.history.slice(-8).map((item) => {
+          const cls = item.win
+            ? 'bg-stake-green text-[#06240c]'
+            : 'bg-stake-panel border border-stake-border text-white';
+          return `<span class="badge-enter shrink-0 px-2.5 py-1 rounded-full font-mono font-bold text-xs ${cls}">${item.value.toFixed(2)}</span>`;
+        }).join('');
+      }
+
+      function renderStats() {
+        const { profit, wagered, wins, losses, profitHistory } = state.stats;
+        const sign = profit >= 0 ? '+' : '';
+        if (el.inlineStatProfit) {
+          el.inlineStatProfit.textContent = `${sign}${profit.toFixed(4)}`;
+          el.inlineStatProfit.className = `font-mono font-bold truncate ${profit >= 0 ? 'text-stake-green' : 'text-stake-red'}`;
+        }
+        if (el.inlineStatWins) el.inlineStatWins.textContent = String(wins);
+        if (el.inlineStatLosses) el.inlineStatLosses.textContent = String(losses);
+        if (el.inlineStatWagered) el.inlineStatWagered.textContent = wagered.toFixed(4);
+
+        if (el.statProfit) el.statProfit.textContent = `${sign}${profit.toFixed(8)}`;
+        if (el.statWins) el.statWins.textContent = String(wins);
+        if (el.statLosses) el.statLosses.textContent = String(losses);
+        if (el.statWagered) el.statWagered.textContent = wagered.toFixed(8);
+
+        const pts = profitHistory.length > 1 ? profitHistory : [0, profit];
+        const maxAbs = Math.max(1, ...pts.map((v) => Math.abs(v)));
+        const baselineY = 35;
+        const points = pts.map((val, idx) => ({
+          x: (idx / Math.max(1, pts.length - 1)) * 260,
+          y: baselineY - (val / maxAbs) * 28,
+          val
+        }));
+
+        const buildSegmentedSvg = (container, strokeWidth) => {
+          if (!container) return;
+          const parts = [];
+          const areaParts = [];
+
+          for (let i = 0; i < points.length - 1; i++) {
+            const p1 = points[i];
+            const p2 = points[i + 1];
+
+            // 基準線(y = 35)をまたぐ場合は交点で分割して上=緑・下=赤にする
+            if ((p1.y - baselineY) * (p2.y - baselineY) < 0) {
+              const t = (baselineY - p1.y) / (p2.y - p1.y);
+              const mid = { x: p1.x + (p2.x - p1.x) * t, y: baselineY };
+              const segs = [
+                [p1, mid],
+                [mid, p2]
+              ];
+              segs.forEach(([a, b]) => {
+                const avgY = (a.y + b.y) / 2;
+                const color = avgY <= baselineY ? '#00e701' : '#e9113c';
+                parts.push(`<line x1="${a.x.toFixed(1)}" y1="${a.y.toFixed(1)}" x2="${b.x.toFixed(1)}" y2="${b.y.toFixed(1)}" stroke="${color}" stroke-width="${strokeWidth}" stroke-linecap="round"/>`);
+                const fill = avgY <= baselineY ? 'rgba(0,231,1,0.16)' : 'rgba(233,17,60,0.16)';
+                areaParts.push(`<polygon points="${a.x.toFixed(1)},${baselineY} ${a.x.toFixed(1)},${a.y.toFixed(1)} ${b.x.toFixed(1)},${b.y.toFixed(1)} ${b.x.toFixed(1)},${baselineY}" fill="${fill}"/>`);
+              });
+            } else {
+              const avgY = (p1.y + p2.y) / 2;
+              const isAbove = avgY <= baselineY;
+              const color = isAbove ? '#00e701' : '#e9113c';
+              parts.push(`<line x1="${p1.x.toFixed(1)}" y1="${p1.y.toFixed(1)}" x2="${p2.x.toFixed(1)}" y2="${p2.y.toFixed(1)}" stroke="${color}" stroke-width="${strokeWidth}" stroke-linecap="round"/>`);
+              const fill = isAbove ? 'rgba(0,231,1,0.16)' : 'rgba(233,17,60,0.16)';
+              areaParts.push(`<polygon points="${p1.x.toFixed(1)},${baselineY} ${p1.x.toFixed(1)},${p1.y.toFixed(1)} ${p2.x.toFixed(1)},${p2.y.toFixed(1)} ${p2.x.toFixed(1)},${baselineY}" fill="${fill}"/>`);
+            }
+          }
+
+          container.innerHTML = areaParts.join('') + parts.join('');
+        };
+
+        buildSegmentedSvg(el.inlineStatsSegments, 2.2);
+        buildSegmentedSvg(el.statsSegments, 2.0);
+
+        const coords = points.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`);
+        const polyStr = coords.join(' ');
+        if (el.inlineStatsPolyline) {
+          el.inlineStatsPolyline.setAttribute('points', polyStr);
+          el.inlineStatsPolyline.setAttribute('stroke', 'none');
+        }
+        if (el.inlineStatsArea) {
+          el.inlineStatsArea.setAttribute('points', `0,35 ${polyStr} 260,35`);
+          el.inlineStatsArea.setAttribute('opacity', '0');
+        }
+        if (el.statsPolyline) {
+          el.statsPolyline.setAttribute('points', polyStr);
+          el.statsPolyline.setAttribute('stroke', 'none');
+        }
+      }
+
+      function executeRoll() {
+        if (isRolling) return;
+        const bet = Number(el.inputBetAmount ? el.inputBetAmount.value : state.betAmount);
+        if (!Number.isFinite(bet) || bet <= 0) {
+          showToast('ベット額を入力してください', 'error');
+          return;
+        }
+        if (bet > state.balance) {
+          showToast('残高が不足しています', 'error');
+          return;
+        }
+
+        isRolling = true;
+        state.betAmount = bet;
+        state.balance = Number((state.balance - bet).toFixed(8));
+        if (el.betActionBtn) el.betActionBtn.disabled = true;
+
+        const finalRoll = generateFairRoll();
+        const startVal = currentMarkerValue;
+        const duration = 420;
+        const startTime = performance.now();
+        let lastTickTime = 0;
+
+        if (el.resultMarker) {
+          el.resultMarker.classList.remove('opacity-0', 'animate-pop');
+          el.resultMarker.classList.add('rolling');
+        }
+
+        function step(now) {
+          const elapsed = now - startTime;
+          const t = clamp(elapsed / duration, 0, 1);
+          const eased = 1 - Math.pow(1 - t, 3);
+          const val = startVal + (finalRoll - startVal) * eased;
+
+          if (el.resultMarker) {
+            el.resultMarker.style.left = getMarkerLeftPercent(val);
+          }
+          if (el.resultValueText) {
+            el.resultValueText.textContent = val.toFixed(2);
+            const winNow = isWinningValue(val);
+            el.resultValueText.className = `absolute font-mono font-extrabold text-xs sm:text-sm tracking-tight drop-shadow-[0_1px_1px_rgba(255,255,255,0.9)] ${winNow ? 'text-stake-green' : 'text-stake-red'}`;
+          }
+
+          if (now - lastTickTime > 55) {
+            playSound('diceTick');
+            lastTickTime = now;
+          }
+
+          if (t < 1) {
+            requestAnimationFrame(step);
+          } else {
+            currentMarkerValue = finalRoll;
+            const win = isWinningValue(finalRoll);
+            const payout = win ? bet * state.multiplier : 0;
+            const netProfit = payout - bet;
+
+            state.balance = Number((state.balance + payout).toFixed(8));
+            state.stats.wagered = Number((state.stats.wagered + bet).toFixed(8));
+            state.stats.profit = Number((state.stats.profit + netProfit).toFixed(8));
+            state.stats.profitHistory.push(state.stats.profit);
+            if (state.stats.profitHistory.length > 60) state.stats.profitHistory.shift();
+            if (win) state.stats.wins += 1;
+            else state.stats.losses += 1;
+
+            state.history.push({ value: finalRoll, win });
+            if (state.history.length > 30) state.history.shift();
+
+            if (el.resultMarker) {
+              el.resultMarker.classList.remove('rolling');
+              el.resultMarker.style.left = getMarkerLeftPercent(finalRoll);
+              void el.resultMarker.offsetWidth;
+              el.resultMarker.classList.add('animate-pop');
+            }
+            if (el.resultValueText) {
+              el.resultValueText.textContent = finalRoll.toFixed(2);
+              el.resultValueText.className = `absolute font-mono font-extrabold text-xs sm:text-sm tracking-tight drop-shadow-[0_1px_1px_rgba(255,255,255,0.9)] ${win ? 'text-stake-green' : 'text-stake-red'}`;
+            }
+
+            playSound(win ? 'win' : 'loss');
+            renderHistory();
+            renderStats();
+            isRolling = false;
+            if (el.betActionBtn) el.betActionBtn.disabled = false;
+
+            if (state.isAutoRunning) {
+              state.autoRemaining -= 1;
+              if (el.autoRemainingLabel) {
+                el.autoRemainingLabel.textContent = `残り: ${Math.max(0, state.autoRemaining)}`;
+              }
+              if (state.autoRemaining <= 0) {
+                stopAutoBet();
+              } else {
+                state.autoTimer = setTimeout(executeRoll, 380);
+              }
+            }
+          }
+        }
+
+        requestAnimationFrame(step);
+      }
+
+      function stopAutoBet() {
+        state.isAutoRunning = false;
+        if (state.autoTimer) clearTimeout(state.autoTimer);
+        state.autoTimer = null;
+        if (el.betBtnText) el.betBtnText.textContent = 'ベット';
+        if (el.autoRemainingLabel) el.autoRemainingLabel.classList.add('hidden');
+      }
+
+      // ==========================================
+      // 6. イベント登録
+      // ==========================================
+      if (el.betActionBtn) {
+        el.betActionBtn.addEventListener('click', () => {
+          if (state.mode === 'auto') {
+            if (state.isAutoRunning) {
+              stopAutoBet();
+              return;
+            }
+            const count = Math.max(0, parseInt(el.inputAutoCount ? el.inputAutoCount.value : '10', 10) || 0);
+            state.autoRemaining = count > 0 ? count : 999999;
+            state.isAutoRunning = true;
+            if (el.betBtnText) el.betBtnText.textContent = '自動ベット停止';
+            if (el.autoRemainingLabel) {
+              el.autoRemainingLabel.classList.remove('hidden');
+              el.autoRemainingLabel.textContent = `残り: ${state.autoRemaining}`;
+            }
+            executeRoll();
+          } else {
+            executeRoll();
+          }
+        });
+      }
+
+      if (el.btnHalf) {
+        el.btnHalf.addEventListener('click', () => {
+          state.betAmount = Math.max(0.00000001, Number((state.betAmount / 2).toFixed(8)));
+          if (el.inputBetAmount) el.inputBetAmount.value = state.betAmount.toFixed(8);
+          renderAll();
+        });
+      }
+      if (el.btnDouble) {
+        el.btnDouble.addEventListener('click', () => {
+          state.betAmount = Math.min(state.balance, Number((state.betAmount * 2).toFixed(8)));
+          if (el.inputBetAmount) el.inputBetAmount.value = state.betAmount.toFixed(8);
+          renderAll();
+        });
+      }
+      if (el.btnMax) {
+        el.btnMax.addEventListener('click', () => {
+          state.betAmount = Number(state.balance.toFixed(8));
+          if (el.inputBetAmount) el.inputBetAmount.value = state.betAmount.toFixed(8);
+          renderAll();
+        });
+      }
+      if (el.inputBetAmount) {
+        el.inputBetAmount.addEventListener('input', () => {
+          const v = parseFloat(el.inputBetAmount.value);
+          state.betAmount = Number.isFinite(v) && v >= 0 ? v : 0;
+          renderAll();
+        });
+      }
+
+      if (el.toggleRollModeBtn) {
+        el.toggleRollModeBtn.addEventListener('click', () => {
+          state.isRollOver = !state.isRollOver;
+          syncFromTarget(100 - state.target);
+        });
+      }
+      if (el.inputTarget) {
+        el.inputTarget.addEventListener('change', () => {
+          syncFromTarget(parseFloat(el.inputTarget.value) || 50);
+        });
+      }
+      if (el.inputChance) {
+        el.inputChance.addEventListener('change', () => {
+          const c = clamp(parseFloat(el.inputChance.value) || 50, 2, 98);
+          syncFromTarget(state.isRollOver ? (100 - c) : c);
+        });
+      }
+      if (el.inputMultiplier) {
+        el.inputMultiplier.addEventListener('change', () => {
+          const m = clamp(parseFloat(el.inputMultiplier.value) || 1.96, 1.0, 49.0);
+          const c = clamp(RTP_PERCENT / m, 2, 98);
+          syncFromTarget(state.isRollOver ? (100 - c) : c);
+        });
+      }
+
+      // スライダー操作（マウス＆タッチ）
+      let isDraggingThumb = false;
+      function updateTargetFromPointer(clientX) {
+        if (!el.sliderTrack) return;
+        const rect = el.sliderTrack.getBoundingClientRect();
+        const ratio = clamp((clientX - rect.left) / rect.width, 0, 1);
+        syncFromTarget(ratio * 100);
+      }
+      if (el.sliderTrack) {
+        el.sliderTrack.addEventListener('pointerdown', (e) => {
+          if (isRolling) return;
+          isDraggingThumb = true;
+          el.sliderThumb?.classList.add('dragging');
+          updateTargetFromPointer(e.clientX);
+        });
+        window.addEventListener('pointermove', (e) => {
+          if (!isDraggingThumb) return;
+          updateTargetFromPointer(e.clientX);
+        });
+        window.addEventListener('pointerup', () => {
+          if (!isDraggingThumb) return;
+          isDraggingThumb = false;
+          el.sliderThumb?.classList.remove('dragging');
+        });
+      }
+
+      // 手動 / 自動タブ切り替え
+      if (el.tabManual && el.tabAuto) {
+        el.tabManual.addEventListener('click', () => {
+          stopAutoBet();
+          state.mode = 'manual';
+          el.tabManual.className = 'py-2 rounded-full text-xs sm:text-sm font-bold bg-stake-hover text-white transition cursor-pointer';
+          el.tabAuto.className = 'py-2 rounded-full text-xs sm:text-sm font-bold text-stake-muted hover:text-white transition cursor-pointer';
+          el.manualProfitBox?.classList.remove('hidden');
+          el.autoSettingsPanel?.classList.add('hidden');
+          el.autoSettingsPanel?.classList.remove('flex');
+        });
+        el.tabAuto.addEventListener('click', () => {
+          state.mode = 'auto';
+          el.tabAuto.className = 'py-2 rounded-full text-xs sm:text-sm font-bold bg-stake-hover text-white transition cursor-pointer';
+          el.tabManual.className = 'py-2 rounded-full text-xs sm:text-sm font-bold text-stake-muted hover:text-white transition cursor-pointer';
+          el.manualProfitBox?.classList.add('hidden');
+          el.autoSettingsPanel?.classList.remove('hidden');
+          el.autoSettingsPanel?.classList.add('flex');
+        });
+      }
+
+      // 残高リセット
+      if (el.resetBalanceBtn) {
+        el.resetBalanceBtn.addEventListener('click', () => {
+          if (state.isAutoRunning) stopAutoBet();
+          state.balance = 1000.0;
+          showToast('デモ残高を 1,000.00000000 に補充しました');
+        });
+      }
+
+      // サウンド切り替え
+      if (el.soundToggleBtn) {
+        el.soundToggleBtn.addEventListener('click', () => {
+          state.soundEnabled = !state.soundEnabled;
+          el.soundOnIcon?.classList.toggle('hidden', !state.soundEnabled);
+          el.soundOffIcon?.classList.toggle('hidden', state.soundEnabled);
+        });
+      }
+
+      // ライブ統計モーダル開閉・リセット
+      if (el.statsToggleBtn) {
+        el.statsToggleBtn.addEventListener('click', () => {
+          el.inlineLiveStats?.classList.remove('hidden');
+          el.liveStatsModal?.classList.toggle('hidden');
+        });
+      }
+      el.closeStatsBtn?.addEventListener('click', () => {
+        el.liveStatsModal?.classList.add('hidden');
+      });
+
+      // インラインライブ統計の開閉・非表示・リセット
+      function toggleInlineStatsBody() {
+        if (!el.inlineStatsBody) return;
+        const isHidden = el.inlineStatsBody.classList.toggle('hidden');
+        el.inlineStatsChevron?.classList.toggle('rotate-180', isHidden);
+      }
+      el.inlineStatsToggleBody?.addEventListener('click', toggleInlineStatsBody);
+      el.inlineStatsArrowBtn?.addEventListener('click', toggleInlineStatsBody);
+      el.inlineStatsCloseBtn?.addEventListener('click', () => {
+        el.inlineLiveStats?.classList.add('hidden');
+      });
+      el.inlineStatsResetBtn?.addEventListener('click', () => {
+        el.resetStatsBtn?.click();
+      });
+
+      el.resetStatsBtn?.addEventListener('click', () => {
+        state.stats = { profit: 0, wagered: 0, wins: 0, losses: 0, profitHistory: [0] };
+        renderStats();
+        showToast('ライブ統計をリセットしました');
+      });
+
+      // 初期描画
+      syncFromTarget(state.target);
+      renderHistory();
+      renderStats();
+    })();
+  </script>
 </body>
 </html>

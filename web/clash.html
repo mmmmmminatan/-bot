@@ -655,7 +655,7 @@
   const manualModeBtn=$("manualModeBtn"), autoModeBtn=$("autoModeBtn");
   const state={phase:"countdown",balance:0,sessionProfit:0,totalWagered:0,wins:0,losses:0,mode:"manual",
     activeBet:0,cashedOutAt:null,multiplier:1,roundStart:0,elapsed:0,points:[],history:[],burstAlpha:0,burstPos:null,ready:false,busy:false,lastBalance:0};
-  let csrfToken="", pollTimer=null, crashShown=false, pnlHistory=[0];
+  let csrfToken="", pollTimer=null, crashShown=false, pnlHistory=[0], statePollBusy=false;
 
   function updateUI(){
     balanceText.textContent=state.ready?Math.floor(state.balance).toLocaleString("en-US"):"---";
@@ -721,6 +721,8 @@
     return data;
   }
   async function refreshState(){
+    if(statePollBusy||state.busy)return;
+    statePollBusy=true;
     try{
       const d=await api("/api/crash/state");
       state.balance=Number(d.balance)||0;state.ready=true;
@@ -740,6 +742,8 @@
       if(e.status===401){statusBadge.textContent="Discordログインが必要です";state.ready=false;}
       else statusBadge.textContent="残高を読み込めません。再読み込みしてください";
       updateUI();
+    }finally{
+      statePollBusy=false;
     }
   }
   async function startBet(){

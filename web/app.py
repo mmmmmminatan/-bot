@@ -3978,6 +3978,34 @@ def api_chicken_cashout():
 # ==================================================
 # CRASH — server-authoritative virtual-score game
 # ==================================================
+def excavation_read_balance(cursor, user_id, currency="OWO", lock=False):
+    # CRASH uses the shared OWO virtual-score ledger.
+    if str(currency).upper() != "OWO":
+        raise ValueError("unsupported_currency")
+    if lock:
+        cursor.execute(
+            "INSERT INTO web_owo_balances (user_id,balance) VALUES (%s,0) "
+            "ON CONFLICT (user_id) DO NOTHING",
+            (str(user_id),),
+        )
+    query = "SELECT balance FROM web_owo_balances WHERE user_id=%s"
+    if lock:
+        query += " FOR UPDATE"
+    cursor.execute(query, (str(user_id),))
+    row = cursor.fetchone()
+    return int(row[0] or 0) if row else 0
+
+
+def excavation_write_balance(cursor, user_id, currency, balance):
+    if str(currency).upper() != "OWO":
+        raise ValueError("unsupported_currency")
+    cursor.execute(
+        "INSERT INTO web_owo_balances (user_id,balance) VALUES (%s,%s) "
+        "ON CONFLICT (user_id) DO UPDATE SET balance=EXCLUDED.balance",
+        (str(user_id), int(balance)),
+    )
+
+
 def crash_ensure_table(cursor):
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS web_crash_rounds (
@@ -4060,6 +4088,9 @@ def api_crash_start():
     user = session.get("user")
     if not user:
         return jsonify({"error": "login_required"}), 401
+    token = session.get("csrf_token")
+    if not token or request.headers.get("X-CSRF-Token") != token:
+        return jsonify({"error": "csrf_failed", "message": "ページを再読み込みしてください。"}), 403
     data = request.get_json(silent=True) or {}
     currency = crash_currency(data)
     if not currency:
@@ -4095,6 +4126,7 @@ def api_crash_start():
                 """, (str(user["id"]), currency, bet, crash_mult, crash_after))
                 round_id = int(cursor.fetchone()[0])
             connection.commit()
+        invalidate_owo_balance_cache()
         return jsonify({"ok": True, "round_id": round_id, "balance": balance - bet,
                         "bet": bet, "currency": currency})
     except Exception:
@@ -4106,6 +4138,9 @@ def api_crash_cashout():
     user = session.get("user")
     if not user:
         return jsonify({"error": "login_required"}), 401
+    token = session.get("csrf_token")
+    if not token or request.headers.get("X-CSRF-Token") != token:
+        return jsonify({"error": "csrf_failed", "message": "ページを再読み込みしてください。"}), 403
     try:
         with db_connection(DATABASE_URL, connect_timeout=8) as connection:
             with connection.cursor() as cursor:
@@ -4139,6 +4174,7 @@ def api_crash_cashout():
                 """, (payout, rid))
                 record_web_game_activity(cursor, user, "CRASH", currency, bet, payout, payout - int(bet))
             connection.commit()
+        invalidate_owo_balance_cache()
         return jsonify({"ok": True, "balance": balance + payout, "payout": payout,
                         "multiplier": multiplier, "currency": currency})
     except Exception:

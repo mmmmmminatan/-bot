@@ -211,3 +211,13 @@
   body.mbot-desktop-has-header .mbot-desktop-nav{top:var(--mbot-header-height,50px)!important}
   body > .app-container{top:var(--mbot-header-height,50px)!important;height:calc(100dvh - var(--mbot-header-height,50px))!important}
 }
+
+/* Lobby: show welcome bonus and VIP registration side by side instead of a large carousel. */
+#guestPromo .promo-track{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:12px!important;overflow:visible!important;scroll-snap-type:none!important;}
+#guestPromo .promo-slide{width:100%!important;min-width:0!important;max-width:none!important;flex:none!important;overflow:hidden!important;border-radius:12px!important;}
+#guestPromo .guest-promo-art{width:100%!important;height:auto!important;object-fit:contain!important;}
+#guestPromo .promo-pagination{display:none!important;}
+#guestPromo .guest-promo-login{width:min(58%,360px)!important;bottom:1%!important;}
+#guestPromo .vip-promo-register{width:min(40%,300px)!important;bottom:2%!important;}
+#guestPromo .guest-promo-info,#guestPromo .vip-promo-info{width:7%!important;}
+@media(max-width:680px){#guestPromo .promo-track{gap:6px!important}#guestPromo .promo-slide,.vip-promo-frame{border-radius:8px!important}#guestPromo .guest-promo-login{width:68%!important}#guestPromo .vip-promo-register{width:50%!important}}

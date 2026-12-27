@@ -809,7 +809,7 @@
      * UI全体の状態更新
      */
     function updateUI() {
-      balanceDisplay.textContent = formatMoney(state.balance);
+      balanceDisplay.textContent = formatMoney(state.balance);\n      if (window.MBOT_SET_BALANCE) window.MBOT_SET_BALANCE(state.balance);
       const mult = getMultiplier(state.streak);
       multiplierLabel.textContent = `${mult.toFixed(2)}×`;
       streakLabel.textContent = `連勝: ${state.streak}`;
@@ -1012,14 +1012,14 @@
 
     halfBtn.addEventListener('click', () => {
       Sound.click();
-      const val = Math.max(0.01, (parseFloat(betInput.value) || 0) / 2);
+      const val = Math.max(1, Math.floor((parseFloat(betInput.value) || 0) / 2));
       betInput.value = formatMoney(val);
       updateUI();
     });
 
     doubleBtn.addEventListener('click', () => {
       Sound.click();
-      const val = Math.min(state.balance, (parseFloat(betInput.value) || 1) * 2);
+      const val = Math.min(state.balance, Math.floor((parseFloat(betInput.value) || 1) * 2));
       betInput.value = formatMoney(Math.max(0, val));
       updateUI();
     });
@@ -1074,7 +1074,7 @@
           showToast("進行中のラウンドを復元しました。");
         }
         betInput.min = "1";
-        betInput.step = "1";
+        betInput.step = "1";\n        betInput.max = "1000000";
         betInput.value = String(Math.max(1, Math.floor(Number(betInput.value) || 10)));
         updateUI();
       } catch (error) {

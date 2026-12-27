@@ -67,7 +67,8 @@ def api_dice_play():
     won = roll_hundredths > target_hundredths if is_roll_over else roll_hundredths < target_hundredths
     roll = roll_hundredths / 100.0
     win_chance = ((9999 - target_hundredths) if is_roll_over else target_hundredths) / 10_000.0
-    multiplier = 0.98 / win_chance
+    # Match the four-decimal multiplier shown in the DICE browser UI.
+    multiplier = round(0.98 / win_chance, 4)
     payout = int(math.floor(bet * multiplier)) if won else 0
 
     try:

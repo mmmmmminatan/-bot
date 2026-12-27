@@ -916,7 +916,7 @@ nav>
       const ball = {
         betAmount,
         rows,
-        risk: serverResult.risk || currentRisk,
+        risk: serverResult.risk === 'med' ? 'medium' : (serverResult.risk || currentRisk),
         path,
         bucketIndex: rights,
         currentRow: 0,
@@ -930,7 +930,7 @@ nav>
         y: layout.startY - layout.spacingY * 0.75,
         arcHeight: layout.spacingY * 0.42,
         finished: false,
-        color: currentRisk === 'high' ? '#ff2a55' : currentRisk === 'medium' ? '#ff7b00' : '#ffbb00',
+        color: (serverResult.risk === 'high' || currentRisk === 'high') ? '#ff2a55' : (serverResult.risk === 'med' || serverResult.risk === 'medium' || currentRisk === 'medium') ? '#ff7b00' : '#ffbb00',
         serverResult,
         trail: []
       };

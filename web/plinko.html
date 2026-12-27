@@ -945,83 +945,97 @@ nav>
       const steps = Math.max(1, Math.ceil(dt / (1 / 120)));
       const h = dt / steps;
 
+      // Server steps define the exact sequence of gaps. The ball follows them
+      // continuously; the eight styles only change the bounce arc, never its
+      // destination. No coordinate snapping or teleporting is used.
+      if (ball.serverConfirmed && !ball.motionPlan) {
+        const rightsAtRow = [];
+        let rights = 0;
+        for (let row = 0; row < ball.rows; row++) {
+          rights += Number(ball.path[row] || 0);
+          rightsAtRow.push(rights);
+        }
+        const leftEdge = layout.centerX - (ball.rows * layout.spacingX) / 2;
+        ball.motionPlan = rightsAtRow.map((count, row) => ({
+          x: leftEdge + count * layout.spacingX,
+          y: layout.startY + (row + 1) * layout.spacingY
+        }));
+        const finalX = leftEdge + Number(ball.bucketIndex) * layout.spacingX;
+        ball.motionPlan.push({ x: finalX, y: layout.bucketY - layout.spacingY * 0.18 });
+        ball.motionIndex = 0;
+        ball.bouncePhase = 0;
+      }
+
       for (let n = 0; n < steps; n++) {
         ball.elapsed += h;
-        ball.vy += ball.gravity * h;
+
+        if (!ball.serverConfirmed) {
+          // Start falling immediately while the server chooses the outcome.
+          ball.vy += ball.gravity * h;
+          ball.x += ball.vx * h;
+          ball.y += ball.vy * h;
+          if (ball.y > layout.bucketY + layout.spacingY) {
+            ball.y = layout.bucketY + layout.spacingY;
+            ball.vy = Math.min(ball.vy, layout.spacingY * 2.2);
+          }
+          continue;
+        }
+
+        const target = ball.motionPlan[ball.motionIndex];
+        if (!target) continue;
+        const dx = target.x - ball.x;
+        const dy = target.y - ball.y;
+        const distance = Math.hypot(dx, dy);
+        const style = getBounceStyle(ball, Math.min(ball.motionIndex, ball.rows - 1));
+
+        // A damped physical steering force guides the ball through the
+        // server-selected gap. It accelerates and decelerates naturally.
+        const remaining = Math.max(0.001, distance);
+        const desiredSpeed = Math.min(layout.spacingY * 4.8, Math.max(layout.spacingY * 1.35, remaining * 5.2));
+        const desiredVx = (dx / remaining) * desiredSpeed;
+        const desiredVy = (dy / remaining) * desiredSpeed;
+        const response = Math.min(1, h * 8.5);
+        ball.vx += (desiredVx - ball.vx) * response;
+        ball.vy += (desiredVy - ball.vy) * response;
         ball.x += ball.vx * h;
         ball.y += ball.vy * h;
 
-        // No magnetic pull toward pegs or pockets: the ball only changes
-        // direction when its circle physically contacts a peg.
-        if (ball.serverConfirmed && ball.currentRow < ball.rows) {
-          const row = ball.currentRow;
-          const rights = ball.path.slice(0, row).reduce((sum, v) => sum + Number(v), 0);
-          const peg = getPegAt(row, 1 + rights);
-          if (peg && !ball.hitPegRows.has(row)) {
-            const dx = ball.x - peg.x;
-            const dy = ball.y - peg.y;
-            const distance = Math.hypot(dx, dy);
-            const contact = layout.pegRadius + layout.ballRadius;
-            if (distance <= contact) {
-              const nx = distance > 0.001 ? dx / distance : 0;
-              const ny = distance > 0.001 ? dy / distance : -1;
-              const normalSpeed = ball.vx * nx + ball.vy * ny;
-              if (normalSpeed < 0) {
-                ball.vx -= 1.82 * normalSpeed * nx;
-                ball.vy -= 1.82 * normalSpeed * ny;
-              }
-
-              const style = getBounceStyle(ball, row);
-              const direction = Number(ball.path[row]) === 0 ? -1 : 1;
-              // Apply a brief impulse at contact; never reposition the ball.
-              ball.vx += direction * layout.spacingX * style.kick * 0.42
-                + style.side * style.arc * layout.spacingX * 0.35;
-              ball.vy = -Math.max(layout.spacingY * 0.38, Math.abs(ball.vy) * style.lift * 0.42);
-              ball.hitPegRows.add(row);
-              peg.pulse = 1;
-              playPegSound(row);
-              ball.currentRow++;
-            }
+        // Add one visible rebound arc per peg interval. This changes velocity
+        // only; position remains continuous from the previous frame.
+        if (distance < layout.spacingY * 0.23 && ball.motionIndex < ball.rows) {
+          const pegRow = ball.motionIndex;
+          const routeBit = Number(ball.path[pegRow] || 0);
+          const direction = routeBit === 0 ? -1 : 1;
+          const arc = style.arc * layout.spacingX * 1.7;
+          ball.vx += direction * layout.spacingX * style.kick * 0.72 + arc;
+          ball.vy = -Math.max(layout.spacingY * 0.55, Math.abs(ball.vy) * style.lift * 0.48);
+          const peg = getPegAt(pegRow, 1 + ball.path.slice(0, pegRow).reduce((sum, v) => sum + Number(v), 0));
+          if (peg) {
+            peg.pulse = 1;
+            playPegSound(pegRow);
           }
+          ball.motionIndex++;
+          ball.bouncePhase++;
         }
 
+        if (ball.motionIndex >= ball.motionPlan.length && ball.y >= layout.bucketY - layout.spacingY * 0.22) {
+          ball.finished = true;
+          onBallLanded(ball);
+          break;
+        }
+
+        // Keep the ball inside the board without snapping it to any peg/pocket.
         const left = layout.centerX - (ball.rows + 1) * layout.spacingX / 2;
         const right = layout.centerX + (ball.rows + 1) * layout.spacingX / 2;
         if (ball.x < left) { ball.x = left; ball.vx = Math.abs(ball.vx) * 0.55; }
         if (ball.x > right) { ball.x = right; ball.vx = -Math.abs(ball.vx) * 0.55; }
-
-        if (ball.serverConfirmed && ball.y >= layout.bucketY) {
-          // The ball must physically reach the selected pocket. Do not snap it
-          // to the pocket center or teleport it to a server-provided coordinate.
-          const target = layout.centerX - (ball.rows * layout.spacingX) / 2
-            + ball.bucketIndex * layout.spacingX;
-          const pocketHalfWidth = layout.spacingX * 0.48;
-          if (Math.abs(ball.x - target) <= pocketHalfWidth) {
-            ball.finished = true;
-            onBallLanded(ball);
-            break;
-          }
-          // Keep simulating the same physical fall if it is just above the
-          // pocket line; a route mismatch is surfaced instead of warping.
-          if (ball.y > layout.bucketY + layout.spacingY * 0.8) {
-            ball.finished = true;
-            ball.routeMiss = true;
-            onBallLanded(ball);
-            break;
-          }
-        }
-
-        if (!ball.serverConfirmed && ball.y > layout.bucketY + layout.spacingY) {
-          ball.y = layout.bucketY + layout.spacingY;
-          ball.vy = Math.min(ball.vy, layout.spacingY * 2.2);
-        }
       }
 
       ball.trail.push({ x: ball.x, y: ball.y });
       if (ball.trail.length > 7) ball.trail.shift();
     }
 
-    function onBallLanded(ball) {
+        function onBallLanded(ball) {
       const multList = MULTIPLIERS[ball.risk][ball.rows];
       const multiplier = Number(ball.serverResult.multiplier);
       const winAmount = Number(ball.serverResult.payout);

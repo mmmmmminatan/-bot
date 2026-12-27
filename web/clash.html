@@ -644,590 +644,208 @@
   </div>
 
   <script>
-    // DOM取得
-    const chartCanvas = document.getElementById("chart");
-    const chartCtx = chartCanvas.getContext("2d");
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const chartCanvas=$("chart"), chartCtx=chartCanvas.getContext("2d");
+  const pnlCanvas=$("pnlCanvas"), pnlCtx=pnlCanvas.getContext("2d");
+  const balanceText=$("balanceText"), historyBar=$("historyBar"), multiplierText=$("multiplierText"), statusBadge=$("statusBadge");
+  const liveStatsPanel=$("liveStatsPanel"), liveStatsToggle=$("liveStatsToggle"), resetStatsBtn=$("resetStatsBtn"), pnlRangeText=$("pnlRangeText");
+  const statProfit=$("statProfit"), statWagered=$("statWagered"), statWins=$("statWins"), statLosses=$("statLosses");
+  const actionBtn=$("actionBtn"), betInput=$("betInput"), autoCashInput=$("autoCashInput"), profitPreview=$("profitPreview");
+  const manualModeBtn=$("manualModeBtn"), autoModeBtn=$("autoModeBtn");
+  const state={phase:"countdown",balance:0,sessionProfit:0,totalWagered:0,wins:0,losses:0,mode:"manual",
+    activeBet:0,cashedOutAt:null,multiplier:1,roundStart:0,elapsed:0,points:[],history:[],burstAlpha:0,burstPos:null,ready:false,busy:false,lastBalance:0};
+  let csrfToken="", pollTimer=null, crashShown=false, pnlHistory=[0];
 
-    const pnlCanvas = document.getElementById("pnlCanvas");
-    const pnlCtx = pnlCanvas.getContext("2d");
-
-    const balanceText = document.getElementById("balanceText");
-    const historyBar = document.getElementById("historyBar");
-    const multiplierText = document.getElementById("multiplierText");
-    const statusBadge = document.getElementById("statusBadge");
-
-    const liveStatsPanel = document.getElementById("liveStatsPanel");
-    const liveStatsToggle = document.getElementById("liveStatsToggle");
-    const resetStatsBtn = document.getElementById("resetStatsBtn");
-    const pnlRangeText = document.getElementById("pnlRangeText");
-
-    const statProfit = document.getElementById("statProfit");
-    const statWagered = document.getElementById("statWagered");
-    const statWins = document.getElementById("statWins");
-    const statLosses = document.getElementById("statLosses");
-
-    const actionBtn = document.getElementById("actionBtn");
-    const betInput = document.getElementById("betInput");
-    const autoCashInput = document.getElementById("autoCashInput");
-    const profitPreview = document.getElementById("profitPreview");
-
-    // 状態管理
-    const INITIAL_BALANCE = 1000.0;
-
-    const state = {
-      phase: "countdown", // countdown | starting | running | crashed
-      countdownEnd: 0,
-      startingEnd: 0,
-      roundStart: 0,
-      crashPoint: 1.61,
-      multiplier: 1.0,
-
-      balance: INITIAL_BALANCE,
-      sessionProfit: 0.0,
-      totalWagered: 0.0,
-      wins: 0,
-      losses: 0,
-      pnlHistory: [0], // 開始金額からの累計損益
-
-      mode: "manual", // manual | auto
-      queuedBet: 0,
-      activeBet: 0,
-      cashedOutAt: null,
-
-      history: [2.91, 1.00, 9.96, 1.07, 1.61],
-      points: [],
-      burstAlpha: 0,
-      burstPos: null,
-    };
-
-    // クラッシュ倍率サンプリング
-    function sampleCrashPoint() {
-      const r = Math.random();
-      if (r < 0.08) return 1.00;
-      const val = 0.98 / Math.max(0.01, 1 - Math.random());
-      return Math.min(25, Math.max(1.01, Number(val.toFixed(2))));
+  function updateUI(){
+    balanceText.textContent=state.ready?Math.floor(state.balance).toLocaleString("en-US"):"---";
+    const bet=Math.max(0,Number(betInput.value)||0), target=Math.max(1.01,Number(autoCashInput.value)||2);
+    profitPreview.textContent="予想利益: "+Math.floor(bet*(target-1)).toLocaleString("en-US");
+    statProfit.textContent=(state.sessionProfit>0?"+":"")+Math.floor(state.sessionProfit).toLocaleString("en-US);
+    statProfit.className="stat-value "+(state.sessionProfit>0?"pos":state.sessionProfit<0?"neg":"");
+    statWagered.textContent=Math.floor(state.totalWagered).toLocaleString("en-US");
+    statWins.textContent=state.wins; statLosses.textContent=state.losses;
+    actionBtn.className="main-btn"; actionBtn.disabled=state.busy||!state.ready;
+    if(state.phase==="running" && state.activeBet>0 && state.cashedOutAt===null){
+      actionBtn.textContent="キャッシュアウト ("+Math.floor(state.activeBet*state.multiplier).toLocaleString("en-US")+")";
+      actionBtn.classList.add("cashout");
+    }else{
+      actionBtn.textContent=state.busy?"処理中...":(state.ready?"ベット":"残高読込中...");
+      actionBtn.classList.add("bet");
     }
-
-    // 履歴チップ描画
-    function renderHistory() {
-      historyBar.innerHTML = "";
-      state.history.slice(-12).reverse().forEach((v) => {
-        const el = document.createElement("div");
-        el.className = "chip" + (v >= 2.0 ? " high" : "");
-        el.textContent = v.toFixed(2) + "x";
-        historyBar.appendChild(el);
-      });
-    }
-
-    // UI更新
-    function updateUI() {
-      balanceText.textContent = state.balance.toFixed(2);
-
-      const bet = Math.max(0, parseFloat(betInput.value) || 0);
-      const target = Math.max(1.01, parseFloat(autoCashInput.value) || 2.0);
-      profitPreview.textContent = `予想利益: ${(bet * (target - 1)).toFixed(2)}`;
-
-      // 統計値
-      statProfit.textContent = (state.sessionProfit > 0 ? "+" : "") + state.sessionProfit.toFixed(2);
-      statProfit.className = "stat-value " + (state.sessionProfit > 0 ? "pos" : state.sessionProfit < 0 ? "neg" : "");
-      statWagered.textContent = state.totalWagered.toFixed(2);
-      statWins.textContent = state.wins;
-      statLosses.textContent = state.losses;
-
-      // メインボタン
-      actionBtn.className = "main-btn";
-      actionBtn.disabled = false;
-
-      if (state.phase === "countdown") {
-        if (state.queuedBet > 0) {
-          actionBtn.textContent = `ベット予約済み (${state.queuedBet.toFixed(2)})`;
-          actionBtn.classList.add("queued");
-        } else {
-          actionBtn.textContent = "ベット";
-          actionBtn.classList.add("bet");
+  }
+  function renderHistory(){
+    historyBar.innerHTML="";
+    state.history.slice(-12).reverse().forEach(v=>{
+      const el=document.createElement("div"); el.className="chip"+(v>=2?" high":""); el.textContent=Number(v).toFixed(2)+"x"; historyBar.appendChild(el);
+    });
+  }
+  function resizeChartCanvas(){
+    const r=chartCanvas.getBoundingClientRect(),d=window.devicePixelRatio||1;
+    chartCanvas.width=Math.max(1,r.width*d);chartCanvas.height=Math.max(1,r.height*d);chartCtx.setTransform(d,0,0,d,0,0);
+  }
+  function resizePnlCanvas(){
+    if(!liveStatsPanel.classList.contains("open"))return;
+    const r=pnlCanvas.getBoundingClientRect(),d=window.devicePixelRatio||1;
+    if(!r.width||!r.height)return;
+    pnlCanvas.width=r.width*d;pnlCanvas.height=r.height*d;pnlCtx.setTransform(d,0,0,d,0,0);
+  }
+  function drawPnlChart(){
+    if(!liveStatsPanel.classList.contains("open"))return;
+    const r=pnlCanvas.getBoundingClientRect(),w=r.width,h=r.height;if(!w||!h)return;
+    pnlCtx.clearRect(0,0,w,h);
+    const min=Math.min(0,...pnlHistory),max=Math.max(0,...pnlHistory),range=Math.max(10,max-min);
+    pnlRangeText.textContent="最大 "+Math.floor(max)+" / 最小 "+Math.floor(min);
+    const x=i=>8+i*(w-16)/Math.max(1,pnlHistory.length-1),y=v=>16+(max-v)/range*(h-32),zero=y(0);
+    pnlCtx.setLineDash([4,4]);pnlCtx.strokeStyle="rgba(143,166,181,.45)";pnlCtx.beginPath();pnlCtx.moveTo(8,zero);pnlCtx.lineTo(w-8,zero);pnlCtx.stroke();pnlCtx.setLineDash([]);
+    if(pnlHistory.length===1){pnlCtx.beginPath();pnlCtx.arc(8,zero,4,0,Math.PI*2);pnlCtx.fill();return;}
+    pnlCtx.beginPath();pnlHistory.forEach((v,i)=>i?pnlCtx.lineTo(x(i),y(v)):pnlCtx.moveTo(x(i),y(v)));
+    pnlCtx.strokeStyle=pnlHistory[pnlHistory.length-1]>=0?"#00e701":"#ff3b5c";pnlCtx.lineWidth=2.2;pnlCtx.stroke();
+  }
+  function setProfit(delta){
+    state.sessionProfit+=delta;pnlHistory.push(state.sessionProfit);drawPnlChart();updateUI();
+  }
+  function setRunning(active){
+    state.phase="running";state.activeBet=Number(active.bet)||0;state.cashedOutAt=null;
+    state.elapsed=Number(active.elapsed)||0;state.multiplier=Number(active.multiplier)||1;
+    state.roundStart=performance.now()-state.elapsed*1000;state.points=[{t:0,m:1}];
+    state.totalWagered+=state.activeBet;crashShown=false;
+    multiplierText.className="multiplier";statusBadge.className="status-badge";
+    updateUI();
+  }
+  async function api(url,body){
+    const opts={credentials:"same-origin",cache:"no-store"};
+    if(body!==undefined){opts.method="POST";opts.headers={"Content-Type":"application/json","X-CSRF-Token":csrfToken};opts.body=JSON.stringify(body);}
+    const res=await fetch(url,opts);const data=await res.json().catch(()=>({}));
+    if(!res.ok)throw Object.assign(new Error(data.message||data.error||"API error"),{data,status:res.status});
+    return data;
+  }
+  async function refreshState(){
+    try{
+      const d=await api("/api/crash/state");
+      state.balance=Number(d.balance)||0;state.ready=true;
+      if(d.active){
+        if(state.phase!=="running" || state.activeBet!==Number(d.active.bet))setRunning(d.active);
+        else{
+          state.elapsed=Number(d.active.elapsed)||0;state.multiplier=Number(d.active.multiplier)||1;
+          state.roundStart=performance.now()-state.elapsed*1000;
+          if(d.active.cashed_out){state.cashedOutAt=state.multiplier;state.activeBet=0;}
         }
-      } else if (state.phase === "starting") {
-        actionBtn.textContent = "開始中...";
-        actionBtn.classList.add("starting");
-        actionBtn.disabled = true;
-      } else if (state.phase === "running") {
-        if (state.activeBet > 0 && state.cashedOutAt === null) {
-          const payout = state.activeBet * state.multiplier;
-          actionBtn.textContent = `キャッシュアウト (${payout.toFixed(2)})`;
-          actionBtn.classList.add("cashout");
-        } else if (state.queuedBet > 0) {
-          actionBtn.textContent = "次のラウンド予約済み";
-          actionBtn.classList.add("queued");
-        } else {
-          actionBtn.textContent = "次のラウンドにベットする";
-          actionBtn.classList.add("bet");
-        }
-      } else {
-        if (state.queuedBet > 0) {
-          actionBtn.textContent = "次のラウンド予約済み";
-          actionBtn.classList.add("queued");
-        } else {
-          actionBtn.textContent = "次のラウンドにベットする";
-          actionBtn.classList.add("bet");
-        }
+      }else if(state.phase==="running"&&!crashShown){
+        finishCrash();
       }
-    }
-
-    // 損益推移グラフのリサイズ＆描画
-    function resizePnlCanvas() {
-      if (!liveStatsPanel.classList.contains("open")) return;
-      const rect = pnlCanvas.getBoundingClientRect();
-      if (rect.width === 0 || rect.height === 0) return;
-      const dpr = window.devicePixelRatio || 1;
-      pnlCanvas.width = rect.width * dpr;
-      pnlCanvas.height = rect.height * dpr;
-      pnlCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    }
-
-    function drawPnlChart() {
-      if (!liveStatsPanel.classList.contains("open")) return;
-      const rect = pnlCanvas.getBoundingClientRect();
-      const w = rect.width;
-      const h = rect.height;
-      if (w <= 0 || h <= 0) return;
-
-      pnlCtx.clearRect(0, 0, w, h);
-
-      const data = state.pnlHistory;
-      const minVal = Math.min(0, ...data);
-      const maxVal = Math.max(0, ...data);
-      pnlRangeText.textContent = `最大 ${maxVal.toFixed(2)} / 最小 ${minVal.toFixed(2)}`;
-
-      const padX = 8;
-      const padY = 18;
-      const range = Math.max(10, maxVal - minVal);
-      const toY = (v) => padY + ((maxVal - v) / range) * (h - padY * 2);
-      const zeroY = toY(0);
-
-      // 0の基準破線
-      pnlCtx.save();
-      pnlCtx.setLineDash([4, 4]);
-      pnlCtx.strokeStyle = "rgba(143, 166, 181, 0.45)";
-      pnlCtx.lineWidth = 1;
-      pnlCtx.beginPath();
-      pnlCtx.moveTo(padX, zeroY);
-      pnlCtx.lineTo(w - padX, zeroY);
-      pnlCtx.stroke();
-      pnlCtx.restore();
-
-      if (data.length === 1) {
-        pnlCtx.beginPath();
-        pnlCtx.arc(padX, zeroY, 4, 0, Math.PI * 2);
-        pnlCtx.fillStyle = "#8fa6b5";
-        pnlCtx.fill();
-        return;
-      }
-
-      const stepX = (w - padX * 2) / Math.max(1, data.length - 1);
-      const latest = data[data.length - 1];
-      const isPos = latest >= 0;
-      const lineColor = isPos ? "#00e701" : "#ff3b5c";
-      const fillColor = isPos ? "rgba(0, 231, 1, 0.18)" : "rgba(255, 59, 92, 0.18)";
-
-      // 塗りつぶし
-      pnlCtx.beginPath();
-      pnlCtx.moveTo(padX, zeroY);
-      data.forEach((v, i) => {
-        pnlCtx.lineTo(padX + i * stepX, toY(v));
-      });
-      pnlCtx.lineTo(padX + (data.length - 1) * stepX, zeroY);
-      pnlCtx.closePath();
-      pnlCtx.fillStyle = fillColor;
-      pnlCtx.fill();
-
-      // 折れ線
-      pnlCtx.beginPath();
-      data.forEach((v, i) => {
-        const x = padX + i * stepX;
-        const y = toY(v);
-        if (i === 0) pnlCtx.moveTo(x, y);
-        else pnlCtx.lineTo(x, y);
-      });
-      pnlCtx.strokeStyle = lineColor;
-      pnlCtx.lineWidth = 2.2;
-      pnlCtx.lineJoin = "round";
-      pnlCtx.lineCap = "round";
-      pnlCtx.stroke();
-
-      // 最新ポイントのドット
-      const lastX = padX + (data.length - 1) * stepX;
-      const lastY = toY(latest);
-      pnlCtx.beginPath();
-      pnlCtx.arc(lastX, lastY, 4, 0, Math.PI * 2);
-      pnlCtx.fillStyle = lineColor;
-      pnlCtx.fill();
-    }
-
-    // ライブ統計の開閉トグル
-    function toggleLiveStats() {
-      const isOpen = liveStatsPanel.classList.toggle("open");
-      liveStatsToggle.setAttribute("aria-expanded", String(isOpen));
-      if (isOpen) {
-        // レイアウト確定後に即座にCanvasサイズ再計算＆描画
-        requestAnimationFrame(() => {
-          resizePnlCanvas();
-          drawPnlChart();
-        });
-      }
-    }
-
-    liveStatsToggle.addEventListener("click", (e) => {
-      if (e.target.closest("#resetStatsBtn")) return;
-      toggleLiveStats();
-    });
-
-    liveStatsToggle.addEventListener("keydown", (e) => {
-      if (e.key === "Enter" || e.key === " ") {
-        e.preventDefault();
-        toggleLiveStats();
-      }
-    });
-
-    // 統計リセット
-    resetStatsBtn.addEventListener("click", (e) => {
-      e.stopPropagation();
-      state.sessionProfit = 0;
-      state.totalWagered = 0;
-      state.wins = 0;
-      state.losses = 0;
-      state.pnlHistory = [0];
       updateUI();
-      drawPnlChart();
-    });
-
-    // キャッシュアウト
-    function cashOut(atMultiplier) {
-      if (state.activeBet <= 0 || state.cashedOutAt !== null) return;
-      state.cashedOutAt = atMultiplier;
-      const payout = state.activeBet * atMultiplier;
-      const profit = payout - state.activeBet;
-
-      state.balance += payout;
-      state.sessionProfit += profit;
-      state.wins += 1;
-      state.pnlHistory.push(Number(state.sessionProfit.toFixed(2)));
-
-      statusBadge.textContent = `キャッシュアウトされました ${atMultiplier.toFixed(2)}x`;
-      statusBadge.className = "status-badge cash";
-      multiplierText.className = "multiplier cashed";
-
-      updateUI();
-      drawPnlChart();
-    }
-
-    // メインボタン操作
-    actionBtn.addEventListener("click", () => {
-      if (state.phase === "running" && state.activeBet > 0 && state.cashedOutAt === null) {
-        cashOut(state.multiplier);
-        return;
-      }
-
-      if (state.queuedBet > 0) {
-        state.balance += state.queuedBet;
-        state.queuedBet = 0;
-        updateUI();
-        return;
-      }
-
-      const bet = Number((parseFloat(betInput.value) || 0).toFixed(2));
-      if (bet <= 0 || bet > state.balance) return;
-      state.balance -= bet;
-      state.queuedBet = bet;
-      updateUI();
-    });
-
-    // 金額・倍率コントロール
-    document.getElementById("halfBtn").addEventListener("click", () => {
-      betInput.value = Math.max(0.01, (parseFloat(betInput.value) || 0) / 2).toFixed(2);
-      updateUI();
-    });
-
-    document.getElementById("doubleBtn").addEventListener("click", () => {
-      betInput.value = Math.min(state.balance || INITIAL_BALANCE, Math.max(0.01, (parseFloat(betInput.value) || 0) * 2)).toFixed(2);
-      updateUI();
-    });
-
-    document.getElementById("autoDecBtn").addEventListener("click", () => {
-      autoCashInput.value = Math.max(1.01, (parseFloat(autoCashInput.value) || 2) - 0.1).toFixed(2);
-      updateUI();
-    });
-
-    document.getElementById("autoIncBtn").addEventListener("click", () => {
-      autoCashInput.value = ((parseFloat(autoCashInput.value) || 2) + 0.1).toFixed(2);
-      updateUI();
-    });
-
-    const manualModeBtn = document.getElementById("manualModeBtn");
-    const autoModeBtn = document.getElementById("autoModeBtn");
-
-    manualModeBtn.addEventListener("click", () => {
-      state.mode = "manual";
-      manualModeBtn.classList.add("active");
-      autoModeBtn.classList.remove("active");
-    });
-
-    autoModeBtn.addEventListener("click", () => {
-      state.mode = "auto";
-      autoModeBtn.classList.add("active");
-      manualModeBtn.classList.remove("active");
-    });
-
-    document.getElementById("resetBalBtn").addEventListener("click", () => {
-      state.balance = INITIAL_BALANCE;
-      updateUI();
-    });
-
-    [betInput, autoCashInput].forEach((el) => el.addEventListener("input", updateUI));
-
-    // メインCanvasリサイズ
-    function resizeChartCanvas() {
-      const rect = chartCanvas.getBoundingClientRect();
-      const dpr = window.devicePixelRatio || 1;
-      chartCanvas.width = Math.max(1, rect.width * dpr);
-      chartCanvas.height = Math.max(1, rect.height * dpr);
-      chartCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    }
-
-    // ラウンド開始処理
-    function startRound(now) {
-      state.phase = "running";
-      state.roundStart = now;
-      state.crashPoint = sampleCrashPoint();
-      state.multiplier = 1.0;
-      state.points = [{ t: 0, m: 1.0 }];
-      state.burstAlpha = 0;
-      state.burstPos = null;
-      state.activeBet = state.queuedBet;
-      state.queuedBet = 0;
-      state.cashedOutAt = null;
-
-      if (state.activeBet > 0) {
-        state.totalWagered += state.activeBet;
-      }
-
-      multiplierText.className = "multiplier";
-      statusBadge.className = "status-badge";
-      statusBadge.textContent =
-        state.activeBet > 0
-          ? `ペイアウト T ${state.activeBet.toFixed(2)}`
-          : "ラウンド進行中";
+    }catch(e){
+      if(e.status===401){statusBadge.textContent="Discordログインが必要です";state.ready=false;}
+      else statusBadge.textContent="残高を読み込めません。再読み込みしてください";
       updateUI();
     }
-
-    // クラッシュ処理
-    function crashRound() {
-      state.phase = "crashed";
-      state.multiplier = state.crashPoint;
-      state.history.push(state.crashPoint);
-      renderHistory();
-
-      if (state.activeBet > 0 && state.cashedOutAt === null) {
-        state.sessionProfit -= state.activeBet;
-        state.losses += 1;
-        state.pnlHistory.push(Number(state.sessionProfit.toFixed(2)));
-        drawPnlChart();
+  }
+  async function startBet(){
+    const bet=Number(betInput.value);
+    if(!Number.isInteger(bet)||bet<10||bet>1000000){statusBadge.textContent="BETは10〜1,000,000 OWO";return;}
+    if(state.phase==="running"){await cashOut();return;}
+    state.busy=true;updateUI();
+    try{
+      const d=await api("/api/crash/start",{bet});
+      state.balance=Number(d.balance)||0;state.ready=true;state.totalWagered+=bet;
+      setRunning({bet,elapsed:0,multiplier:1});
+      statusBadge.textContent="ラウンド進行中";
+      if(state.mode==="auto")startAutoCashout();
+    }catch(e){
+      statusBadge.textContent=e.data?.message|| (e.data?.error==="insufficient_balance"?"OWOスコア残高が不足しています": "開始できませんでした: "+e.message);
+      await refreshState();
+    }finally{state.busy=false;updateUI();}
+  }
+  let autoCashTriggered=false;
+  async function startAutoCashout(){
+    autoCashTriggered=false;
+  }
+  async function cashOut(){
+    if(state.phase!=="running"||state.activeBet<=0||state.cashedOutAt!==null||state.busy)return;
+    state.busy=true;updateUI();
+    try{
+      const d=await api("/api/crash/cashout",{});
+      const payout=Number(d.payout)||0,bet=state.activeBet;
+      state.balance=Number(d.balance)||state.balance;state.cashedOutAt=Number(d.multiplier)||state.multiplier;
+      state.multiplier=state.cashedOutAt;state.activeBet=0;state.phase="cashed";
+      state.wins++;setProfit(payout-bet);
+      state.history.push(state.multiplier);renderHistory();
+      multiplierText.textContent=state.multiplier.toFixed(2)+"x";multiplierText.className="multiplier cashed";
+      statusBadge.textContent="キャッシュアウト "+state.multiplier.toFixed(2)+"x";statusBadge.className="status-badge cash";
+    }catch(e){
+      if(e.data?.error==="crashed"){finishCrash();}
+      else statusBadge.textContent=e.data?.message||"キャッシュアウトに失敗しました";
+      await refreshState();
+    }finally{state.busy=false;updateUI();}
+  }
+  function finishCrash(){
+    if(crashShown)return;crashShown=true;
+    const lost=state.activeBet;
+    state.phase="crashed";state.activeBet=0;state.losses+=lost>0?1:0;
+    if(lost>0)setProfit(-lost);
+    const point=Math.max(1,state.multiplier||1);
+    state.history.push(point);renderHistory();
+    multiplierText.textContent=point.toFixed(2)+"x";multiplierText.className="multiplier crashed";
+    statusBadge.textContent="クラッシュしました";statusBadge.className="status-badge crash";
+    state.burstAlpha=1;updateUI();
+  }
+  function draw(now){
+    const r=chartCanvas.getBoundingClientRect(),w=r.width,h=r.height;chartCtx.clearRect(0,0,w,h);
+    chartCtx.strokeStyle="rgba(255,255,255,.045)";chartCtx.lineWidth=1;
+    for(let i=1;i<5;i++){const y=h/5*i;chartCtx.beginPath();chartCtx.moveTo(0,y);chartCtx.lineTo(w,y);chartCtx.stroke();}
+    if(state.phase==="running"){
+      const elapsed=Math.max(0,(now-state.roundStart)/1000);
+      const predicted=Math.exp(.085*elapsed+.0042*Math.pow(elapsed,1.65));
+      state.multiplier=Math.max(state.multiplier,predicted);
+      const last=state.points[state.points.length-1];
+      if(!last||elapsed-last.t>.06)state.points.push({t:elapsed,m:state.multiplier});
+      multiplierText.textContent=state.multiplier.toFixed(2)+"x";
+      if(state.activeBet>0&&state.cashedOutAt===null){
+        statusBadge.textContent="ペイアウト "+Math.floor(state.activeBet*state.multiplier).toLocaleString("en-US")+" OWO";
+        const target=Number(autoCashInput.value)||0;
+        if(state.mode==="auto"&&target>=1.01&&state.multiplier>=target&&!autoCashTriggered){autoCashTriggered=true;cashOut();}
       }
-
-      multiplierText.textContent = state.crashPoint.toFixed(2) + "x";
-      multiplierText.className = "multiplier crashed";
-      statusBadge.textContent = "クラッシュしました";
-      statusBadge.className = "status-badge crash";
-      state.burstAlpha = 1;
-      updateUI();
-
-      // 次のカウントダウンへ
-      setTimeout(() => {
-        state.phase = "countdown";
-        state.countdownEnd = performance.now() + 5000;
-        multiplierText.textContent = "1.00x";
-        multiplierText.className = "multiplier";
-        statusBadge.className = "status-badge";
-
-        // 自動モードなら自動予約
-        if (state.mode === "auto" && state.queuedBet === 0) {
-          const bet = Number((parseFloat(betInput.value) || 0).toFixed(2));
-          if (bet > 0 && bet <= state.balance) {
-            state.balance -= bet;
-            state.queuedBet = bet;
-          }
-        }
-        updateUI();
-      }, 2400);
+    }else if(state.phase==="countdown"){
+      statusBadge.textContent=state.ready?"BETを入力してラウンド開始":"OWO残高を確認中";
     }
-
-    // 描画ループ
-    function draw(now) {
-      const rect = chartCanvas.getBoundingClientRect();
-      const w = rect.width;
-      const h = rect.height;
-      chartCtx.clearRect(0, 0, w, h);
-
-      // グリッド線
-      chartCtx.strokeStyle = "rgba(255, 255, 255, 0.045)";
-      chartCtx.lineWidth = 1;
-      for (let i = 1; i < 5; i++) {
-        const y = (h / 5) * i;
-        chartCtx.beginPath();
-        chartCtx.moveTo(0, y);
-        chartCtx.lineTo(w, y);
-        chartCtx.stroke();
-      }
-
-      if (state.phase === "countdown") {
-        const rem = Math.max(0, (state.countdownEnd - now) / 1000);
-        statusBadge.innerHTML = `開始まであと <span class="time-green">${rem.toFixed(2)}s</span>`;
-
-        // 左下で待機する白いボール
-        chartCtx.beginPath();
-        chartCtx.arc(28, h - 38, 7, 0, Math.PI * 2);
-        chartCtx.fillStyle = "#ffffff";
-        chartCtx.fill();
-
-        if (rem <= 0) {
-          state.phase = "starting";
-          state.startingEnd = now + 700;
-          updateUI();
-        }
-      } else if (state.phase === "starting") {
-        statusBadge.innerHTML = `開始まであと <span class="time-green">0.00s</span>`;
-
-        chartCtx.beginPath();
-        chartCtx.arc(28, h - 38, 7, 0, Math.PI * 2);
-        chartCtx.fillStyle = "#ffffff";
-        chartCtx.fill();
-
-        if (now >= state.startingEnd) {
-          startRound(now);
-        }
-      } else if (state.phase === "running") {
-        const elapsed = (now - state.roundStart) / 1000;
-        // 最初はゆっくり横へ進み、徐々に加速しながら上がっていく滑らかなカーブ
-        const m = Math.exp(0.065 * elapsed + 0.014 * Math.pow(elapsed, 1.8));
-        state.multiplier = m;
-        state.points.push({ t: elapsed, m });
-
-        multiplierText.textContent = m.toFixed(2) + "x";
-
-        if (state.activeBet > 0 && state.cashedOutAt === null) {
-          statusBadge.textContent = `ペイアウト T ${(state.activeBet * m).toFixed(2)}`;
-          const target = parseFloat(autoCashInput.value) || 0;
-          if (state.mode === "auto" && target >= 1.01 && m >= target) {
-            cashOut(target);
-          }
-        }
-
-        if (m >= state.crashPoint) {
-          crashRound();
-        }
-        updateUI();
-      }
-
-      // 曲線描画
-      if (state.points.length > 1) {
-        const lastPt = state.points[state.points.length - 1];
-        // 横軸・縦軸ともに少し先まで余裕を持たせることで、左から右へ徐々に伸びる動きにする
-        const maxT = Math.max(6, lastPt.t * 1.15);
-        const maxM = Math.max(2.0, lastPt.m * 1.18);
-        const padX = 28;
-        const padTop = 32;
-        const padBot = 38;
-
-        const toXY = (pt) => {
-          const x = padX + (pt.t / maxT) * (w - padX * 2);
-          const norm = Math.min(1, (pt.m - 1) / (maxM - 1));
-          const y = h - padBot - norm * (h - padTop - padBot);
-          return { x, y };
-        };
-
-        const isCrashed = state.phase === "crashed";
-        const strokeColor = isCrashed ? "#ff3b5c" : "#3b9eff";
-
-        // 下の淡いグラデーション
-        chartCtx.beginPath();
-        const first = toXY(state.points[0]);
-        chartCtx.moveTo(first.x, h - padBot);
-        state.points.forEach((p) => {
-          const xy = toXY(p);
-          chartCtx.lineTo(xy.x, xy.y);
-        });
-        const last = toXY(state.points[state.points.length - 1]);
-        chartCtx.lineTo(last.x, h - padBot);
-        chartCtx.closePath();
-
-        const grad = chartCtx.createLinearGradient(0, padTop, 0, h - padBot);
-        grad.addColorStop(0, isCrashed ? "rgba(255, 59, 92, 0.28)" : "rgba(59, 158, 255, 0.3)");
-        grad.addColorStop(1, "rgba(15, 33, 46, 0)");
-        chartCtx.fillStyle = grad;
-        chartCtx.fill();
-
-        // 太線
-        chartCtx.beginPath();
-        state.points.forEach((p, idx) => {
-          const xy = toXY(p);
-          if (idx === 0) chartCtx.moveTo(xy.x, xy.y);
-          else chartCtx.lineTo(xy.x, xy.y);
-        });
-        chartCtx.strokeStyle = strokeColor;
-        chartCtx.lineWidth = 4.5;
-        chartCtx.lineCap = "round";
-        chartCtx.lineJoin = "round";
-        chartCtx.stroke();
-
-        // 先端の白く光るオーブ / クラッシュ座標記録
-        if (!isCrashed) {
-          chartCtx.beginPath();
-          chartCtx.arc(last.x, last.y, 13, 0, Math.PI * 2);
-          chartCtx.fillStyle = "rgba(59, 158, 255, 0.35)";
-          chartCtx.fill();
-
-          chartCtx.beginPath();
-          chartCtx.arc(last.x, last.y, 6.5, 0, Math.PI * 2);
-          chartCtx.fillStyle = "#ffffff";
-          chartCtx.fill();
-        } else {
-          state.burstPos = last;
-        }
-      }
-
-      // クラッシュ時に先端で弾ける白い「×」
-      if (state.burstAlpha > 0.02 && state.burstPos) {
-        const { x, y } = state.burstPos;
-        chartCtx.save();
-        chartCtx.translate(x, y);
-        chartCtx.strokeStyle = `rgba(255, 255, 255, ${state.burstAlpha})`;
-        chartCtx.lineWidth = 5;
-        chartCtx.lineCap = "round";
-        const s = 12 + (1 - state.burstAlpha) * 16;
-        chartCtx.beginPath();
-        chartCtx.moveTo(-s, -s); chartCtx.lineTo(s, s);
-        chartCtx.moveTo(s, -s); chartCtx.lineTo(-s, s);
-        chartCtx.stroke();
-        chartCtx.restore();
-        state.burstAlpha *= 0.93;
-      }
-
-      requestAnimationFrame(draw);
+    if(state.points.length>1){
+      const last=state.points[state.points.length-1],maxT=Math.max(6,last.t*1.15),maxM=Math.max(2,last.m*1.18),px=28,top=32,bot=38;
+      const xy=p=>({x:px+p.t/maxT*(w-px*2),y:h-bot-Math.min(1,(p.m-1)/(maxM-1))*(h-top-bot)});
+      const crashed=state.phase==="crashed",color=crashed?"#ff3b5c":"#3b9eff";
+      chartCtx.beginPath();const first=xy(state.points[0]);chartCtx.moveTo(first.x,h-bot);
+      state.points.forEach(p=>{const q=xy(p);chartCtx.lineTo(q.x,q.y);});
+      const end=xy(last);chartCtx.lineTo(end.x,h-bot);chartCtx.closePath();
+      const grad=chartCtx.createLinearGradient(0,top,0,h-bot);grad.addColorStop(0,crashed?"rgba(255,59,92,.28)":"rgba(59,158,255,.3)");grad.addColorStop(1,"rgba(15,33,46,0)");chartCtx.fillStyle=grad;chartCtx.fill();
+      chartCtx.beginPath();state.points.forEach((p,i)=>{const q=xy(p);i?chartCtx.lineTo(q.x,q.y):chartCtx.moveTo(q.x,q.y);});
+      chartCtx.strokeStyle=color;chartCtx.lineWidth=4.5;chartCtx.lineCap="round";chartCtx.lineJoin="round";chartCtx.stroke();
+      if(!crashed){chartCtx.beginPath();chartCtx.arc(end.x,end.y,13,0,Math.PI*2);chartCtx.fillStyle="rgba(59,158,255,.35)";chartCtx.fill();chartCtx.beginPath();chartCtx.arc(end.x,end.y,6.5,0,Math.PI*2);chartCtx.fillStyle="#fff";chartCtx.fill();}
+      else state.burstPos=end;
     }
-
-    // 初期化
-    window.addEventListener("resize", () => {
-      resizeChartCanvas();
-      resizePnlCanvas();
-      drawPnlChart();
-    });
-
-    window.onload = function () {
-      state.countdownEnd = performance.now() + 5000;
-      resizeChartCanvas();
-      renderHistory();
-      updateUI();
-      requestAnimationFrame(draw);
-    };
-  </script>
+    if(state.burstAlpha>.02&&state.burstPos){const q=state.burstPos;chartCtx.save();chartCtx.translate(q.x,q.y);chartCtx.strokeStyle="rgba(255,255,255,"+state.burstAlpha+")";chartCtx.lineWidth=5;const z=12+(1-state.burstAlpha)*16;chartCtx.beginPath();chartCtx.moveTo(-z,-z);chartCtx.lineTo(z,z);chartCtx.moveTo(z,-z);chartCtx.lineTo(-z,z);chartCtx.stroke();chartCtx.restore();state.burstAlpha*=.93;}
+    requestAnimationFrame(draw);
+  }
+  actionBtn.addEventListener("click",()=>state.phase==="running"?cashOut():startBet());
+  $("halfBtn").addEventListener("click",()=>{betInput.value=Math.max(10,Math.floor((Number(betInput.value)||10)/2));updateUI();});
+  $("doubleBtn").addEventListener("click",()=>{betInput.value=Math.min(1000000,Math.max(10,(Number(betInput.value)||10)*2));updateUI();});
+  $("autoDecBtn").addEventListener("click",()=>{autoCashInput.value=Math.max(1.01,(Number(autoCashInput.value)||2)-.1).toFixed(2);updateUI();});
+  $("autoIncBtn").addEventListener("click",()=>{autoCashInput.value=((Number(autoCashInput.value)||2)+.1).toFixed(2);updateUI();});
+  manualModeBtn.addEventListener("click",()=>{state.mode="manual";manualModeBtn.classList.add("active");autoModeBtn.classList.remove("active");});
+  autoModeBtn.addEventListener("click",()=>{state.mode="auto";autoModeBtn.classList.add("active");manualModeBtn.classList.remove("active");});
+  liveStatsToggle.addEventListener("click",e=>{if(e.target.closest("#resetStatsBtn"))return;const open=liveStatsPanel.classList.toggle("open");liveStatsToggle.setAttribute("aria-expanded",String(open));if(open){resizePnlCanvas();drawPnlChart();}});
+  liveStatsToggle.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();liveStatsToggle.click();}});
+  resetStatsBtn.addEventListener("click",e=>{e.stopPropagation();state.sessionProfit=0;state.totalWagered=0;state.wins=0;state.losses=0;pnlHistory=[0];updateUI();drawPnlChart();});
+  [betInput,autoCashInput].forEach(el=>el.addEventListener("input",updateUI));
+  window.addEventListener("resize",()=>{resizeChartCanvas();resizePnlCanvas();drawPnlChart();});
+  async function init(){
+    resizeChartCanvas();renderHistory();updateUI();
+    try{const me=await api("/api/me");csrfToken=me.csrf_token||"";}catch(e){}
+    await refreshState();
+    pollTimer=setInterval(refreshState,650);
+    requestAnimationFrame(draw);
+  }
+  init();
+})();
+</script>
 </body>
 </html>

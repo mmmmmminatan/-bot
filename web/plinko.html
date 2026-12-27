@@ -966,9 +966,21 @@ nav>
         ball.motionPlan = [];
         for (let row = 0; row < ball.rows; row++) {
           if (row > lastNormalRow && skipStride > 1 && (row - lastNormalRow) % skipStride !== 0 && row !== ball.rows - 1) continue;
+          // Aim for the lower diagonal shoulder of the server-selected peg,
+          // not the gap directly beneath it. The ball passes beside the peg,
+          // then rebounds across the next gap like the reference animation.
+          const rightsBefore = row === 0 ? 0 : rightsAtRow[row - 1];
+          const pegCol = 1 + rightsBefore;
+          const peg = getPegAt(row, pegCol);
+          const routeBit = Number(ball.path[row] || 0);
+          const diagonalSide = routeBit === 0 ? -1 : 1;
+          const style = getBounceStyle(ball, row);
+          const diagonalReach = (layout.pegRadius + layout.ballRadius) *
+            (0.72 + (style.kick - 0.82) * 0.12);
           ball.motionPlan.push({
-            x: leftEdge + rightsAtRow[row] * layout.spacingX,
-            y: layout.startY + (row + 1) * layout.spacingY,
+            x: (peg ? peg.x : leftEdge + rightsAtRow[row] * layout.spacingX) + diagonalSide * diagonalReach,
+            y: (peg ? peg.y : layout.startY + row * layout.spacingY) +
+              (layout.pegRadius + layout.ballRadius) * (0.28 + style.lift * 0.08),
             row,
             isPocket: false
           });

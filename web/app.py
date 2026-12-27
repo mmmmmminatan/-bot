@@ -1774,6 +1774,16 @@ def api_plinko_play():
                     "ON CONFLICT (user_id) DO NOTHING", (user_id,))
                 cursor.execute("SELECT balance FROM web_owo_balances WHERE user_id=%s FOR UPDATE", (user_id,))
                 current = int(cursor.fetchone()[0] or 0)
+                # A browser that closed or lost its network can leave a round
+                # pending forever. Its BET was never deducted from the wallet,
+                # so expire abandoned reservations after 3 minutes before
+                # calculating available balance.
+                cursor.execute("""
+                    UPDATE web_plinko_pending_rounds
+                    SET status='expired', settled_at=NOW()
+                    WHERE user_id=%s AND status='pending'
+                      AND created_at < NOW() - INTERVAL '3 minutes'
+                """, (user_id,))
                 cursor.execute("""
                     SELECT COALESCE(SUM(bet),0) FROM web_plinko_pending_rounds
                     WHERE user_id=%s AND status='pending'

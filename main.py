@@ -1793,6 +1793,26 @@ WIN_LOG_EMOJIS = [
     "<:emoji_10:1586732884797161704>",
 ]
 
+# WIN LOG用ゲーム別アイコン（ユーザー指定の左上から右、次の段の順）
+WIN_GAME_EMOJIS = {
+    "roulette": "<:emoji_9:1586732844716138498>",
+    "blackjack": "<:emoji_8:1586732818308923422>",
+    "slot": "<:emoji_7:1586732772712648755>",
+    "hilo": "<:emoji_14:1586733165450363071>",
+    "highlow": "<:emoji_14:1586733165450363071>",
+    "treasure": "<:emoji_13:1586733053118513262>",
+    "coinflip": "<:emoji_12:1586732986852974665>",
+    "plinko": "<:emoji_11:1586732941705347172>",
+    "dice": "<:emoji_10:1586732884797161704>",
+}
+
+def get_win_game_emoji(game):
+    name = str(game or "").lower().replace("-", "").replace("_", "").replace(" ", "")
+    for key, emoji in WIN_GAME_EMOJIS.items():
+        if key in name:
+            return emoji
+    return random.choice(WIN_LOG_EMOJIS)
+
 def get_win_log_channel_id():
     """Discord版とWeb版で共有する勝利ログ送信先をNeonから取得する。"""
     try:
@@ -1876,7 +1896,7 @@ async def send_win_log(guild, user, game, profit, payout, bet=None, details=""):
         print("[WIN LOG ERROR] WIN_LOG_CHANNEL_ID is not configured.")
         return
 
-    win_emoji = random.choice(WIN_LOG_EMOJIS)
+    win_emoji = get_win_game_emoji(game)
     embed = discord.Embed(
         description=f"**{str(game).upper()}**\\nユーザー：{getattr(user, 'mention', str(user))}\\n{win_emoji} +{profit:,} OWO",
         color=discord.Color.gold() if profit >= BIG_WIN_PAYOUT_THRESHOLD else discord.Color.green(),

@@ -1726,15 +1726,9 @@ def api_plinko_play():
         if not math.isfinite(numeric_bet) or not numeric_bet.is_integer():
             raise ValueError("bet must be an integer")
         bet = int(numeric_bet)
-        raw_count = data.get("count", 1)
-        if isinstance(raw_count, bool):
-            raise ValueError("invalid ball count")
-        count_value = float(raw_count)
-        if not math.isfinite(count_value) or not count_value.is_integer():
-            raise ValueError("ball count must be an integer")
-        count = int(count_value)
     except (TypeError, ValueError, OverflowError):
-        return jsonify({"error": "invalid_bet", "message": "BETと球数を確認してください。"}), 400
+        app.logger.warning("PLINKO invalid bet payload: %r", data)
+        return jsonify({"error": "invalid_bet", "message": "BETは1〜1,000,000の整数で入力してください。"}), 400
 
     raw_rows = data.get("rows", data.get("row", data.get("levels", 12)))
     try:
@@ -1748,29 +1742,18 @@ def api_plinko_play():
     if risk not in ("low", "med", "high"):
         risk = "med"
 
-    if bet < 1 or bet > 1000000 or count < 1 or count > 20:
-        return jsonify({"error": "invalid_bet", "message": "BETは1〜1,000,000、球数は1〜20で指定してください。"}), 400
+    if bet < 1 or bet > 1000000:
+        return jsonify({"error": "invalid_bet", "message": "BETは1〜1,000,000の範囲で入力してください。"}), 400
 
-    total_bet = bet * count
     user_id = str(user.get("id") or "")
     if not user_id:
         return jsonify({"error": "login_required"}), 401
 
-    # Generate every authoritative path before the single atomic score update.
-    multiplier_row = plinko_multiplier_row(rows, risk)
-    balls = []
-    total_payout = 0
-    for _ in range(count):
-        steps = [1 if secrets.randbelow(2) else 0 for _ in range(rows)]
-        pocket = sum(steps)
-        multiplier = multiplier_row[pocket]
-        payout = int(math.floor(bet * multiplier + 0.5))
-        total_payout += payout
-        balls.append({
-            "bet": bet, "rows": rows, "risk": risk, "steps": steps,
-            "pocket": pocket, "multiplier": multiplier, "payout": payout,
-            "net": payout - bet,
-        })
+    # Exactly one server-authoritative ball per request/click.
+    steps = [1 if secrets.randbelow(2) else 0 for _ in range(rows)]
+    pocket = sum(steps)
+    multiplier = plinko_multiplier_row(rows, risk)[pocket]
+    payout = int(math.floor(bet * multiplier + 0.5))
 
     try:
         with db_connection(DATABASE_URL, connect_timeout=8) as connection:
@@ -1785,15 +1768,15 @@ def api_plinko_play():
                     (user_id,),
                 )
                 current = int(cursor.fetchone()[0] or 0)
-                if current < total_bet:
+                if current < bet:
                     connection.rollback()
                     return jsonify({
                         "ok": False, "error": "insufficient_balance",
                         "balance": current,
-                        "message": f"OWOスコアが不足しています。{count}球分で {total_bet:,} OWO必要です。現在: {current:,} OWO"
+                        "message": f"OWOスコア残高が不足しています。現在の残高: {current:,} OWO"
                     }), 400
 
-                new_score = current - total_bet + total_payout
+                new_score = current - bet + payout
                 cursor.execute(
                     "UPDATE web_owo_balances SET balance=%s WHERE user_id=%s",
                     (new_score, user_id),
@@ -1809,31 +1792,27 @@ def api_plinko_play():
                         created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
                     )
                 """)
-                for ball in balls:
-                    cursor.execute(
-                        "INSERT INTO web_plinko_rounds "
-                        "(user_id,bet,pocket,multiplier,payout) VALUES (%s,%s,%s,%s,%s)",
-                        (user_id, bet, ball["pocket"], ball["multiplier"], ball["payout"]),
-                    )
+                cursor.execute(
+                    "INSERT INTO web_plinko_rounds "
+                    "(user_id,bet,pocket,multiplier,payout) VALUES (%s,%s,%s,%s,%s)",
+                    (user_id, bet, pocket, multiplier, payout),
+                )
                 record_web_game_activity(
-                    cursor, user, "PLINKO", "OWO",
-                    total_bet, total_payout, total_payout - total_bet
+                    cursor, user, "PLINKO", "OWO", bet, payout, payout - bet
                 )
             connection.commit()
-
         invalidate_owo_balance_cache()
-        if total_payout > total_bet:
-            queue_web_win_log(user, "PLINKO", total_bet, total_payout, "OWO")
+        if payout > bet:
+            queue_web_win_log(user, "PLINKO", bet, payout, "OWO")
         return jsonify({
-            "ok": True, "count": count, "bet": bet,
-            "total_bet": total_bet, "total_payout": total_payout,
-            "net": total_payout - total_bet, "balance": new_score,
-            "rows": rows, "risk": risk, "balls": balls,
+            "ok": True, "bet": bet, "rows": rows, "risk": risk,
+            "steps": steps, "pocket": pocket, "multiplier": multiplier,
+            "payout": payout, "net": payout - bet, "balance": new_score,
         })
     except Exception:
         app.logger.exception("Plinko play failed")
         return jsonify({"error": "play_failed",
-                        "message": "プリンコの精算に失敗しました。残高を再確認してください。"}), 503
+                        "message": "プリンコの精算に失敗しました。OWO残高を再確認してください。"}), 503
 
 
 

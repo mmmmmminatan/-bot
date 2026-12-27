@@ -631,7 +631,7 @@
   const $ = (id) => document.getElementById(id);
   const chartCanvas=$("chart"), chartCtx=chartCanvas.getContext("2d");
   const pnlCanvas=$("pnlCanvas"), pnlCtx=pnlCanvas.getContext("2d");
-  const balanceText=$("balanceText"), historyBar=$("historyBar"), multiplierText=$("multiplierText"), statusBadge=$("statusBadge");
+  const balanceText=$("balanceText") || {textContent:""}, historyBar=$("historyBar"), multiplierText=$("multiplierText"), statusBadge=$("statusBadge");
   const liveStatsPanel=$("liveStatsPanel"), liveStatsToggle=$("liveStatsToggle"), resetStatsBtn=$("resetStatsBtn"), pnlRangeText=$("pnlRangeText");
   const statProfit=$("statProfit"), statWagered=$("statWagered"), statWins=$("statWins"), statLosses=$("statLosses");
   const actionBtn=$("actionBtn"), betInput=$("betInput"), autoCashInput=$("autoCashInput"), profitPreview=$("profitPreview");

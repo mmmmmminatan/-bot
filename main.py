@@ -1175,6 +1175,123 @@ async def require_owner(interaction):
 
     return False
 
+
+class DirectNotificationModal(discord.ui.Modal, title="ユーザーへ通知を送信"):
+    target_id = discord.ui.TextInput(
+        label="宛先ユーザーID",
+        placeholder="DiscordのユーザーIDを入力",
+        min_length=17,
+        max_length=20,
+        required=True,
+    )
+    notification_title = discord.ui.TextInput(
+        label="通知の題名",
+        placeholder="例：メンテナンスのお知らせ",
+        min_length=1,
+        max_length=100,
+        required=True,
+    )
+    notification_body = discord.ui.TextInput(
+        label="通知内容",
+        placeholder="送信する内容を入力",
+        style=discord.TextStyle.paragraph,
+        min_length=1,
+        max_length=1800,
+        required=True,
+    )
+
+    async def on_submit(self, interaction: discord.Interaction):
+        if not is_owner_user(interaction.user):
+            await interaction.response.send_message("🚫 オーナーのみ使用できます。", ephemeral=True)
+            return
+
+        raw_id = str(self.target_id.value).strip()
+        if not raw_id.isdigit():
+            await interaction.response.send_message("ユーザーIDは数字のみで入力してね。", ephemeral=True)
+            return
+
+        target_id = int(raw_id)
+        if target_id <= 0:
+            await interaction.response.send_message("有効なユーザーIDを入力してね。", ephemeral=True)
+            return
+
+        title = str(self.notification_title.value).strip()
+        body = str(self.notification_body.value).strip()
+        if not title or not body:
+            await interaction.response.send_message("題名と内容を入力してね。", ephemeral=True)
+            return
+
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        try:
+            target = await bot.fetch_user(target_id)
+            embed = discord.Embed(
+                title=title,
+                description=body,
+                color=discord.Color.blurple(),
+                timestamp=datetime.now(timezone.utc),
+            )
+            embed.set_footer(text="MBOT 通知")
+            await target.send(
+                embed=embed,
+                allowed_mentions=discord.AllowedMentions.none(),
+            )
+        except discord.NotFound:
+            await interaction.followup.send("❌ 指定したユーザーが見つからなかったよ。IDを確認してね。", ephemeral=True)
+            return
+        except discord.Forbidden:
+            await interaction.followup.send("❌ 相手がDMを受け取れない設定のため送信できなかったよ。", ephemeral=True)
+            return
+        except discord.HTTPException as exc:
+            await interaction.followup.send(f"❌ Discord側で送信に失敗したよ。（HTTP {exc.status}）", ephemeral=True)
+            return
+
+        await interaction.followup.send(
+            f"✅ **通知を送信したよ。**\\n宛先：<@{target_id}>（\`{target_id}\`）\\n題名：**{discord.utils.escape_markdown(title)}**",
+            ephemeral=True,
+            allowed_mentions=discord.AllowedMentions.none(),
+        )
+
+
+class DirectNotificationPanel(discord.ui.View):
+    def __init__(self):
+        super().__init__(timeout=300)
+
+    @discord.ui.button(
+        label="通知を作成・送信",
+        style=discord.ButtonStyle.primary,
+        emoji="🔔",
+    )
+    async def open_notification_modal(
+        self,
+        interaction: discord.Interaction,
+        button: discord.ui.Button,
+    ):
+        if not is_owner_user(interaction.user):
+            await interaction.response.send_message("🚫 オーナーのみ使用できます。", ephemeral=True)
+            return
+        await interaction.response.send_modal(DirectNotificationModal())
+
+
+@bot.tree.command(name="notify", description="ユーザーへ個別通知を送るパネル（オーナー専用）")
+async def notify_panel(interaction: discord.Interaction):
+    if not await require_owner(interaction):
+        return
+
+    embed = discord.Embed(
+        title="🔔 個別通知パネル",
+        description=(
+            "下のボタンから通知を作成してね。\\n"
+            "宛先ユーザーID・題名・内容を入力すると、指定したユーザーへDMで送信するよ。\\n\\n"
+            "🔒 このパネルと送信操作はオーナー本人のみ利用できます。"
+        ),
+        color=discord.Color.blurple(),
+    )
+    await interaction.response.send_message(
+        embed=embed,
+        view=DirectNotificationPanel(),
+        ephemeral=True,
+    )
+
 # ==================================================
 # 絵柄の表示処理
 # ==================================================

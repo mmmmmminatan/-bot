@@ -1780,8 +1780,9 @@ async def send_coin_log(guild, embed):
         traceback.print_exc()
 
 WIN_LOG_SETTING_KEY = "casino_win_log_channel_id"
+WIN_LOG_CHANNEL_ID = 1579516084393082970
 BIG_WIN_LOG_CHANNEL_ID = 1579623047365791804
-BIG_WIN_PAYOUT_THRESHOLD = 1000000
+BIG_WIN_PAYOUT_THRESHOLD = 100000
 WIN_LOG_EMOJIS = [
     "<:emoji_9:1586732844716138498>",
     "<:emoji_8:1586732818308923422>",
@@ -1866,7 +1867,7 @@ def record_shared_win_feed(user, game, currency, bet, win_amount, net_result):
 
 
 async def send_win_log(guild, user, game, profit, payout, bet=None, details=""):
-    """OWOゲームの純利益が1 OWO以上ならDiscordと共通WIN FEEDへ記録する。"""
+    """OWO純利益1以上を通常ログへ、10万以上は大勝利ログにも送る。"""
     try:
         profit = int(profit or 0)
         payout = int(payout or 0)
@@ -1883,18 +1884,9 @@ async def send_win_log(guild, user, game, profit, payout, bet=None, details=""):
     }
     record_shared_win_feed(user_data, game, "OWO", bet, payout, profit)
 
-    channel_id = get_win_log_channel_id()
-    channel = bot.get_channel(channel_id) if channel_id else None
-    if channel is None and channel_id:
-        try:
-            channel = await bot.fetch_channel(channel_id)
-        except Exception:
-            print(f"[WIN LOG ERROR] Cannot fetch configured channel: {channel_id}")
-            traceback.print_exc()
-            return
-    if channel is None:
-        print("[WIN LOG ERROR] WIN_LOG_CHANNEL_ID is not configured.")
-        return
+    channel_ids = [WIN_LOG_CHANNEL_ID]
+    if profit >= BIG_WIN_PAYOUT_THRESHOLD:
+        channel_ids.append(BIG_WIN_LOG_CHANNEL_ID)
 
     win_emoji = get_win_game_emoji(game)
     embed = discord.Embed(
@@ -1909,12 +1901,15 @@ async def send_win_log(guild, user, game, profit, payout, bet=None, details=""):
         embed.add_field(name="払い戻し", value=f"{payout:,} OWO", inline=True)
     if details:
         embed.add_field(name="詳細", value=str(details)[:1000], inline=False)
-    try:
-        await channel.send(embed=embed)
-        print(f"[WIN LOG] sent game={game} channel={channel_id} user={user_data['id']} net={profit}")
-    except Exception:
-        print("[WIN LOG SEND ERROR]")
-        traceback.print_exc()
+
+    for channel_id in channel_ids:
+        try:
+            channel = bot.get_channel(channel_id) or await bot.fetch_channel(channel_id)
+            await channel.send(embed=embed)
+            print(f"[WIN LOG] sent game={game} channel={channel_id} user={user_data['id']} net={profit}")
+        except Exception:
+            print(f"[WIN LOG SEND ERROR] channel={channel_id}")
+            traceback.print_exc()
 
 def send_web_coin_log_sync(user, game, event, change, before, after, details="", payout=None):
     """勝利だけをCasino Win Logへ、それ以外のWebゲーム記録はMbot logsへ送る。"""
@@ -1976,7 +1971,7 @@ def send_web_coin_log_sync(user, game, event, change, before, after, details="",
             print("[WEB WIN HISTORY SAVE ERROR]")
             traceback.print_exc()
     is_big_win = is_win and change >= BIG_WIN_PAYOUT_THRESHOLD
-    channel_ids = ([get_win_log_channel_id(), BIG_WIN_LOG_CHANNEL_ID] if is_big_win else ([get_win_log_channel_id()] if is_win else [LOG_CHANNEL_ID]))
+    channel_ids = ([WIN_LOG_CHANNEL_ID, BIG_WIN_LOG_CHANNEL_ID] if is_big_win else ([WIN_LOG_CHANNEL_ID] if is_win else [LOG_CHANNEL_ID]))
 
     try:
         headers = {

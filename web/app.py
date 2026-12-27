@@ -2736,17 +2736,18 @@ def api_coinflip_start():
                         updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
                     )
                 """)
+                cursor.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", ("coinflip:" + user_id,))
+                cursor.execute(
+                    "SELECT bet, streak, status FROM web_coinflip_active_rounds WHERE user_id=%s FOR UPDATE",
+                    (user_id,),
+                )
+                active = cursor.fetchone()
                 cursor.execute(
                     "INSERT INTO web_owo_balances (user_id,balance) VALUES (%s,0) ON CONFLICT (user_id) DO NOTHING",
                     (user_id,),
                 )
                 cursor.execute("SELECT balance FROM web_owo_balances WHERE user_id=%s FOR UPDATE", (user_id,))
                 balance = int(cursor.fetchone()[0] or 0)
-                cursor.execute(
-                    "SELECT bet, streak, status FROM web_coinflip_active_rounds WHERE user_id=%s FOR UPDATE",
-                    (user_id,),
-                )
-                active = cursor.fetchone()
                 if active and active[2] == "active":
                     connection.rollback()
                     return jsonify({"ok": False, "error": "round_active",

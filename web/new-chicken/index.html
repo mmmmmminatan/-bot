@@ -410,66 +410,8 @@ cursor: not-allowed;
  
 /* Desktop / tablet cabinet layout. Portrait phones keep the original layout. */
 .road-side-info { display:none; }
-.desktop-side-nav { display:none; }
-
-@media (min-width: 768px) and (orientation: landscape) {
-  html, body { width:100%; height:100%; overflow:hidden; }
-  .app-container {
-    display:grid;
-    grid-template-columns: 176px 214px minmax(0,1fr) 164px;
-    grid-template-rows: 58px minmax(0,1fr);
-    grid-template-areas:
-      "header header header header"
-      "nav controls game stats";
-    width:100vw;
-    height:100dvh;
-    max-width:none;
-    max-height:none;
-    overflow:hidden;
-  }
-  .top-header { grid-area:header; min-width:0; padding:7px 16px; }
-  .live-bar { grid-area:live; min-width:0; padding:5px 12px; }
-  .desktop-side-nav {
-    grid-area:nav;
-    display:flex;
-    flex-direction:column;
-    gap:7px;
-    min-width:0;
-    min-height:0;
-    overflow-y:auto;
-    padding:12px 9px;
-    background:#171c29;
-    border-right:1px solid #30394d;
-  }
-  .side-nav-caption {
-    color:#8492a8;
-    font-size:10px;
-    font-weight:900;
-    letter-spacing:1px;
-    padding:7px 8px 3px;
-  }
-  .side-nav-link {
-    display:flex;
-    align-items:center;
-    gap:9px;
-    min-height:39px;
-    padding:8px 10px;
-    color:#dce4ef;
-    background:#242c3c;
-    border:1px solid #313b50;
-    border-radius:9px;
-    text-decoration:none;
-    font-size:12px;
-    font-weight:800;
-    white-space:nowrap;
-  }
-  .side-nav-link.active {
-    color:#fff;
-    background:#31405a;
-    border-color:#61718c;
-  }
-  .side-nav-link .nav-icon { width:20px; text-align:center; font-size:16px; }
-  .control-panel {
+.desktop-side-nav { display:none!important; }
+.control-panel {
     grid-area:controls;
     min-width:0;
     min-height:0;
@@ -523,20 +465,13 @@ cursor: not-allowed;
   .btn-cashout { min-height:46px; }
 }
 @media (min-width: 768px) and (orientation: landscape) and (max-width: 1050px) {
-  .app-container {
-    grid-template-columns:58px 178px minmax(0,1fr) 122px;
-  }
-  .desktop-side-nav { padding:10px 5px; }
-  .side-nav-link { justify-content:center; padding:8px 3px; font-size:0; }
-  .side-nav-link .nav-icon { font-size:18px; }
-  .side-nav-caption { display:none; }
+  .app-container { left:210px; width:calc(100vw - 210px); grid-template-columns:178px minmax(0,1fr) 122px; }
   .road-side-info { padding:8px 6px; gap:6px; }
   .road-stat-card { padding:8px 6px; }
   .road-stat-label { font-size:9px; }
 }
 @media (min-width: 1051px) and (orientation: landscape) {
-  .desktop-side-nav { padding:16px 12px; gap:9px; }
-  .side-nav-link { min-height:42px; font-size:13px; }
+  .app-container { left:184px; width:calc(100vw - 184px); }
 }
 
 /* iPad portrait: tablet dashboard, with the game kept wide and controls compact. */
@@ -582,6 +517,7 @@ cursor: not-allowed;
   .action-row { min-height:48px; }
 }
 </style>
+<script defer src="/global-desktop.js?v=5"></script>
 </head>
 <body>
 <div class="app-container">
@@ -593,14 +529,6 @@ cursor: not-allowed;
 <button class="menu-btn" id="backBtn" type="button">←</button>
 </div>
 </div>
-<nav class="desktop-side-nav" aria-label="MR navigation">
-  <div class="side-nav-caption">MENU</div>
-  <a class="side-nav-link" href="/"><span class="nav-icon">⌂</span><span>Lobby</span></a>
-  <a class="side-nav-link active" href="/chicken-road"><span class="nav-icon">🐔</span><span>Chicken Road</span></a>
-  <a class="side-nav-link" href="/royal-jewel-blast"><span class="nav-icon">💎</span><span>Jewel Blast</span></a>
-  <a class="side-nav-link" href="/clash"><span class="nav-icon">⚔️</span><span>Clash</span></a>
-  <div class="side-nav-caption">MR GAMES</div>
-</nav>
 <!-- Canvas Game Area -->
 <div class="game-wrapper" id="gameWrapper">
 <canvas id="gameCanvas"></canvas>

@@ -11786,13 +11786,12 @@ def _plinko_multipliers(rows=16, risk="medium"):
 
     scale = max(0.5, (target_rtp - edge_ev) / inner_ev) if inner_ev > 0 else 1.0
     # JavaScript Math.round behavior (positive values), not Python's bankers' rounding.
-    return [
-        (math.floor(value * 10 * scale + 0.5) / 10)
-        if value * scale >= 10
-        else (math.floor(value * 100 * scale + 0.5) / 100)
-        for index, value in enumerate(base)
-        if True
-    ]
+    values = []
+    for value in base:
+        scaled = value * scale
+        rounded = (math.floor(scaled * 10 + 0.5) / 10) if scaled >= 10 else (math.floor(scaled * 100 + 0.5) / 100)
+        values.append(rounded)
+    return values
 
 
 @app.route("/api/owo/events", methods=["GET"])

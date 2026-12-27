@@ -1029,16 +1029,22 @@ nav>
       try {
         const response = await fetch('/api/plinko/balance', {
           credentials: 'same-origin',
-          cache: 'no-store'
+          cache: 'no-store',
+          headers: { 'Cache-Control': 'no-cache' }
         });
         const data = await response.json().catch(() => ({}));
-        if (response.ok && data.authenticated && Number.isFinite(Number(data.owo_balance))) {
-          balance = Number(data.owo_balance);
+        const authoritativeBalance = Number(data.owo_balance);
+        if (response.ok && data.authenticated && Number.isSafeInteger(authoritativeBalance) && authoritativeBalance >= 0) {
+          balance = authoritativeBalance;
           balanceReady = true;
           updateBalanceUI();
-          if (window.MBOT_SET_BALANCE) window.MBOT_SET_BALANCE(balance);
+          if (window.MBOT_SET_BALANCE) window.MBOT_SET_BALANCE(authoritativeBalance);
+          return true;
         }
       } catch (_) {}
+      balanceReady = false;
+      updateBalanceUI();
+      return false;
     }
 
     const pendingPlinkoRoundIds = new Set();
@@ -1350,20 +1356,25 @@ nav>
 
     async function loadOwoBalance() {
       try {
+        // /api/me supplies authentication + CSRF only. Plinko must use its OWO wallet endpoint.
         const response = await fetch('/api/me', { credentials: 'same-origin', cache: 'no-store' });
         const data = await response.json();
-        if (!response.ok || !data.authenticated || data.balance === undefined || !data.csrf_token) {
+        if (!response.ok || !data.authenticated || !data.csrf_token) {
           balanceReady = false;
           updateBalanceUI();
           openInfoModal('Discord Login Required', 'OWOスコアで遊ぶにはDiscordログインが必要です。');
           return false;
         }
-        balance = Number(data.balance);
-        initialBalance = balance;
         csrfToken = data.csrf_token;
-        balanceReady = Number.isFinite(balance);
+        balanceReady = false;
         updateBalanceUI();
-        return balanceReady;
+        const loaded = await refreshPlinkoBalance();
+        if (!loaded) {
+          openInfoModal('Balance Unavailable', 'OWO残高を取得できませんでした。少し待ってから再読み込みしてください。');
+          return false;
+        }
+        initialBalance = balance;
+        return true;
       } catch (error) {
         balanceReady = false;
         updateBalanceUI();

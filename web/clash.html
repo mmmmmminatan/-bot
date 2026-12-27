@@ -728,6 +728,8 @@
           if(d.active.cashed_out){state.cashedOutAt=state.multiplier;state.activeBet=0;}
         }
       }else if(state.phase==="running"&&!crashShown){
+        const finalCrash=Number(d.crashed_multiplier);
+        if(Number.isFinite(finalCrash)&&finalCrash>=1)state.multiplier=finalCrash;
         finishCrash();
       }
       if(state.phase==="running" && state.mode==="auto" && state.activeBet>0 && state.cashedOutAt===null && !autoCashTriggered && state.serverMultiplier >= Math.max(1.01,Number(autoCashInput.value)||2)){autoCashTriggered=true;cashOut();}
@@ -778,7 +780,7 @@
       state.wins++;setProfit(payout-bet);
       state.history.push(state.multiplier);renderHistory();
       multiplierText.textContent=state.multiplier.toFixed(2)+"x";multiplierText.className="multiplier cashed";
-      statusBadge.textContent="キャッシュアウト "+state.multiplier.toFixed(2)+"x";statusBadge.className="status-badge cash";
+      statusBadge.textContent="キャッシュアウト済み "+state.multiplier.toFixed(2)+"x";statusBadge.className="status-badge cash";
       if(state.mode==="auto")scheduleAutoBet();
     }catch(e){
       if(e.data?.error==="crashed"){finishCrash();}

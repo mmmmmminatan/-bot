@@ -1836,44 +1836,52 @@ def record_shared_win_feed(user, game, currency, bet, win_amount, net_result):
 
 
 async def send_win_log(guild, user, game, profit, payout, bet=None, details=""):
-    """OWO以外のDiscordゲーム勝利ログは送信しない。"""
-    # このDiscordコマンド経由のログはMTC専用のため、OWO ONLY設定では表示しない。
-    return
-    if int(profit) <= 0:
-        return
-    record_shared_win_feed(
-        {"id": getattr(user, "id", None), "display_name": str(user)},
-        game, "MTC", bet or 0, profit, profit
-    )
-    is_big_win = int(profit) >= BIG_WIN_PAYOUT_THRESHOLD
-    channel_ids = [get_win_log_channel_id(), BIG_WIN_LOG_CHANNEL_ID] if is_big_win else [get_win_log_channel_id()]
-    channels = []
-    for channel_id in dict.fromkeys(channel_ids):
-        channel = bot.get_channel(channel_id)
-        if channel is None:
-            try:
-                channel = await bot.fetch_channel(channel_id)
-            except Exception:
-                print(f"[WIN LOG ERROR] Cannot fetch configured channel: {channel_id}")
-                traceback.print_exc()
-                continue
-        channels.append((channel_id, channel))
-    if not channels:
-        return
-    # コンパクトな緑色Embed。勝利時の純利益だけを表示する。
-    win_emoji = "<:emoji_38:1579605247867752558>"
+    """OWOゲームの純利益が1 OWO以上ならDiscordと共通WIN FEEDへ記録する。"""
     try:
-        embed = discord.Embed(
-            description=f"**{game}**　+{int(profit):,}{win_emoji}",
-            color=discord.Color.green(),
-        )
-        embed.set_author(
-            name=str(user),
-            icon_url=user.display_avatar.url if getattr(user, "display_avatar", None) else None,
-        )
-        for channel_id, channel in channels:
-            await channel.send(embed=embed)
-            print(f"[WIN LOG] sent game={game} channel={channel_id} user={user.id}")
+        profit = int(profit or 0)
+        payout = int(payout or 0)
+        bet = max(0, int(bet or 0))
+    except (TypeError, ValueError):
+        return
+    if profit < 1:
+        return
+
+    user_data = {
+        "id": str(getattr(user, "id", "") or ""),
+        "display_name": str(getattr(user, "display_name", None) or getattr(user, "global_name", None) or user),
+        "username": str(getattr(user, "name", None) or user),
+    }
+    record_shared_win_feed(user_data, game, "OWO", bet, payout, profit)
+
+    channel_id = get_win_log_channel_id()
+    channel = bot.get_channel(channel_id) if channel_id else None
+    if channel is None and channel_id:
+        try:
+            channel = await bot.fetch_channel(channel_id)
+        except Exception:
+            print(f"[WIN LOG ERROR] Cannot fetch configured channel: {channel_id}")
+            traceback.print_exc()
+            return
+    if channel is None:
+        print("[WIN LOG ERROR] WIN_LOG_CHANNEL_ID is not configured.")
+        return
+
+    win_emoji = "<:emoji_39:1579939165854896288>"
+    embed = discord.Embed(
+        description=f"**{str(game).upper()}**\\nユーザー：{getattr(user, 'mention', str(user))}\\n{win_emoji} +{profit:,} OWO",
+        color=discord.Color.gold() if profit >= BIG_WIN_PAYOUT_THRESHOLD else discord.Color.green(),
+    )
+    avatar = getattr(getattr(user, "display_avatar", None), "url", None)
+    embed.set_author(name=user_data["display_name"], icon_url=avatar)
+    if bet:
+        embed.add_field(name="BET", value=f"{bet:,} OWO", inline=True)
+    if payout:
+        embed.add_field(name="払い戻し", value=f"{payout:,} OWO", inline=True)
+    if details:
+        embed.add_field(name="詳細", value=str(details)[:1000], inline=False)
+    try:
+        await channel.send(embed=embed)
+        print(f"[WIN LOG] sent game={game} channel={channel_id} user={user_data['id']} net={profit}")
     except Exception:
         print("[WIN LOG SEND ERROR]")
         traceback.print_exc()

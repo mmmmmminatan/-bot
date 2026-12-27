@@ -188,6 +188,7 @@ def register_minatann_features(bot):
                 bot.add_view(TicketChannelView())
                 bot.add_view(VerifyPanelView())
                 bot.add_view(AchievementPanelView())
+                bot.add_view(OwoChargePanelView())
                 bot._ticket_views_registered = True
         except Exception:
             logger.exception("スラッシュコマンド同期エラー")
@@ -4215,7 +4216,172 @@ def register_minatann_features(bot):
         )
     
     
+
     bot.tree.add_command(achievement_group)
+
+
+    # ==================================================
+    # OWOチャージ申請フォーム（PayPayリンク受付・確認待ち）
+    # ==================================================
+    class OwoChargeModal(discord.ui.Modal, title="OWOチャージ申請"):
+        amount = discord.ui.TextInput(label="送金金額（円）", placeholder="例：1000", required=True, max_length=8)
+        payment_link = discord.ui.TextInput(
+            label="PayPay送金リンク",
+            placeholder="https://pay.paypay.ne.jp/...",
+            required=True,
+            max_length=400,
+        )
+
+        def __init__(self, forum_id: int):
+            super().__init__(timeout=300)
+            self.forum_id = int(forum_id)
+
+        async def on_submit(self, interaction: discord.Interaction):
+            if interaction.guild is None:
+                await interaction.response.send_message("サーバー内で使ってね。", ephemeral=True)
+                return
+
+            raw_amount = str(self.amount.value).strip().replace(",", "")
+            if not raw_amount.isdigit() or not 1 <= int(raw_amount) <= 1_000_000:
+                await interaction.response.send_message("送金金額は1〜1,000,000円の半角数字で入力してね。", ephemeral=True)
+                return
+
+            link = str(self.payment_link.value).strip()
+            if not re.match(r"^https://(?:[a-z0-9-]+\.)*paypay\.ne\.jp/[^\s<>]+$", link, re.IGNORECASE):
+                await interaction.response.send_message(
+                    "PayPayの送金リンク形式を確認してね。https://pay.paypay.ne.jp/... の形式で入力してね。",
+                    ephemeral=True,
+                )
+                return
+
+            forum = interaction.guild.get_channel(self.forum_id)
+            if not isinstance(forum, discord.ForumChannel):
+                await interaction.response.send_message("申請先フォーラムが見つからないよ。管理者に再設定をお願いしてね。", ephemeral=True)
+                return
+
+            amount_value = int(raw_amount)
+            embed = discord.Embed(
+                title="🪙 OWOチャージ申請",
+                description="**状態：確認待ち**\n入金確認が完了するまでOWOは付与されません。",
+                color=discord.Color.orange(),
+                timestamp=datetime.now(timezone.utc),
+            )
+            embed.add_field(name="申請者", value=f"{interaction.user.mention}\n{interaction.user.id}", inline=False)
+            embed.add_field(name="申請金額", value=f"¥{amount_value:,}", inline=True)
+            embed.add_field(name="PayPay送金リンク", value=f"[送金リンクを開く]({link})", inline=False)
+            embed.set_footer(text=f"owo_charge_pending:user={interaction.user.id}")
+
+            await interaction.response.defer(ephemeral=True, thinking=True)
+            try:
+                thread, message = await forum.create_thread(
+                    name=f"OWO申請-{interaction.user.display_name}"[:100],
+                    content=f"{interaction.user.mention} のOWOチャージ申請です。",
+                    embed=embed,
+                    allowed_mentions=discord.AllowedMentions(users=True, roles=False, everyone=False),
+                )
+            except discord.Forbidden:
+                await interaction.followup.send("申請を投稿できなかったよ。Botのフォーラム権限を確認してね。", ephemeral=True)
+                return
+            except discord.HTTPException:
+                logger.exception("OWOチャージ申請の投稿に失敗: guild=%s user=%s", interaction.guild.id, interaction.user.id)
+                await interaction.followup.send("申請の投稿に失敗したよ。少し待ってからもう一度試してね。", ephemeral=True)
+                return
+
+            await interaction.followup.send(
+                f"申請を受け付けたよ：{thread.mention}\n現在は確認待ちで、OWOはまだ付与されていないよ。",
+                ephemeral=True,
+            )
+
+
+    class OwoChargePanelView(discord.ui.View):
+        def __init__(self):
+            super().__init__(timeout=None)
+
+        @discord.ui.button(
+            label="OWOチャージを申請",
+            style=discord.ButtonStyle.success,
+            custom_id="minatann_owo_charge:open",
+            emoji="🪙",
+        )
+        async def open_owo_charge(self, interaction: discord.Interaction, button: discord.ui.Button):
+            if interaction.guild is None or interaction.message is None:
+                await interaction.response.send_message("サーバー内のパネルから開いてね。", ephemeral=True)
+                return
+            forum_id = None
+            for embed in interaction.message.embeds:
+                match = re.fullmatch(r"owo_charge_forum:(\d+)", embed.footer.text or "")
+                if match:
+                    forum_id = int(match.group(1))
+                    break
+            if forum_id is None:
+                await interaction.response.send_message("申請先の設定が見つからないよ。管理者にパネルを再設置してもらってね。", ephemeral=True)
+                return
+            await interaction.response.send_modal(OwoChargeModal(forum_id))
+
+
+    owo_charge_group = app_commands.Group(name="owocharge", description="OWOチャージ申請フォームの設置")
+
+    @owo_charge_group.command(name="setup", description="OWOチャージ申請フォームを設置")
+    @app_commands.describe(
+        panel_channel="申請ボタンを設置するテキストチャンネル",
+        output_forum="申請内容を投稿する専用フォーラム",
+    )
+    async def owo_charge_setup(
+        interaction: discord.Interaction,
+        panel_channel: discord.TextChannel,
+        output_forum: discord.ForumChannel,
+    ):
+        if interaction.guild is None:
+            await interaction.response.send_message("サーバー内で使ってね。", ephemeral=True)
+            return
+        if not (interaction.user.id == interaction.guild.owner_id or interaction.user.guild_permissions.administrator):
+            await interaction.response.send_message("サーバー管理者だけ設置できるよ。", ephemeral=True)
+            return
+
+        bot_member = interaction.guild.me
+        if bot_member is None:
+            await interaction.response.send_message("Botのメンバー情報を取得できなかったよ。", ephemeral=True)
+            return
+        panel_perms = panel_channel.permissions_for(bot_member)
+        forum_perms = output_forum.permissions_for(bot_member)
+        if not (panel_perms.view_channel and panel_perms.send_messages and panel_perms.embed_links):
+            await interaction.response.send_message("パネル設置先で閲覧・送信・埋め込み権限が必要だよ。", ephemeral=True)
+            return
+        if not (
+            forum_perms.view_channel and forum_perms.send_messages and forum_perms.embed_links
+            and forum_perms.create_public_threads and forum_perms.send_messages_in_threads
+        ):
+            await interaction.response.send_message(
+                "申請フォーラムで閲覧・送信・埋め込み・公開スレッド作成・スレッド内送信権限が必要だよ。",
+                ephemeral=True,
+            )
+            return
+
+        embed = discord.Embed(
+            title="🪙 OWOチャージ",
+            description=(
+                "下のボタンからチャージ申請を送信できます。\n\n"
+                "1. PayPayで送金リンクを発行\n"
+                "2. 送金金額とリンクを入力\n"
+                "3. 申請専用フォーラムに投稿\n\n"
+                "※このフォームは申請受付用です。入金確認前にOWOが付与されることはありません。"
+            ),
+            color=discord.Color.blurple(),
+        )
+        embed.set_footer(text=f"owo_charge_forum:{output_forum.id}")
+        try:
+            await panel_channel.send(embed=embed, view=OwoChargePanelView())
+        except discord.HTTPException:
+            logger.exception("OWOチャージパネルの設置に失敗: guild=%s", interaction.guild.id)
+            await interaction.response.send_message("パネルを設置できなかったよ。チャンネル権限を確認してね。", ephemeral=True)
+            return
+
+        await interaction.response.send_message(
+            f"OWOチャージ申請フォームを {panel_channel.mention} に設置したよ。\n申請先：{output_forum.mention}",
+            ephemeral=True,
+        )
+
+    bot.tree.add_command(owo_charge_group)
     
     
     # ==================================================

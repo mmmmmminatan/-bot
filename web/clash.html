@@ -532,24 +532,7 @@
   </style>
 </head>
 <body>
-  <div class="app">
-    <!-- 1. トップバー -->
-    <header class="topbar">
-      <div class="brand">
-        <div class="brand-main">
-          <span class="brand-dot"></span>
-          CRASH DEMO
-        </div>
-        <div class="brand-sub">仮想残高デモ版</div>
-      </div>
-      <div class="balance-box">
-        <span class="coin">T</span>
-        <span id="balanceText">1000.00</span>
-        <button class="btn-mini" id="resetBalBtn" type="button">補充</button>
-      </div>
-    </header>
-
-    <!-- 2. 履歴バー -->
+  <div class="app"><!-- 2. 履歴バー -->
     <div class="history" id="historyBar" aria-label="過去のクラッシュ倍率履歴"></div>
 
     <!-- 3. メインステージ -->
@@ -613,10 +596,10 @@
       <div>
         <div class="field-label">
           <span>ベット額</span>
-          <span id="profitPreview">予想利益: 10.00</span>
+          <span id="profitPreview">予想利益: 10000.00</span>
         </div>
         <div class="input-wrap">
-          <input id="betInput" type="number" min="0.01" step="0.1" value="10" inputmode="decimal" />
+          <input id="betInput" type="number" min="10" step="1" value="10000" inputmode="decimal" />
           <button class="step-btn" id="halfBtn" type="button">1/2</button>
           <button class="step-btn" id="doubleBtn" type="button">2×</button>
         </div>
@@ -653,6 +636,17 @@
   const statProfit=$("statProfit"), statWagered=$("statWagered"), statWins=$("statWins"), statLosses=$("statLosses");
   const actionBtn=$("actionBtn"), betInput=$("betInput"), autoCashInput=$("autoCashInput"), profitPreview=$("profitPreview");
   const manualModeBtn=$("manualModeBtn"), autoModeBtn=$("autoModeBtn");
+  const BET_STORAGE_KEY="mbet_crash_last_bet_v1";
+  try {
+    const savedBet=Number(localStorage.getItem(BET_STORAGE_KEY));
+    betInput.value=Number.isInteger(savedBet)&&savedBet>=10&&savedBet<=1000000?savedBet:10000;
+  } catch(e) { betInput.value=10000; }
+  function saveLastBet(){
+    const value=Number(betInput.value);
+    if(Number.isInteger(value)&&value>=10&&value<=1000000){
+      try{localStorage.setItem(BET_STORAGE_KEY,String(value));}catch(e){}
+    }
+  }
   const state={phase:"countdown",balance:0,sessionProfit:0,totalWagered:0,wins:0,losses:0,mode:"manual",
     activeBet:0,cashedOutAt:null,multiplier:1,roundStart:0,elapsed:0,points:[],history:[],burstAlpha:0,burstPos:null,ready:false,busy:false,lastBalance:0};
   let csrfToken="", pollTimer=null, crashShown=false, pnlHistory=[0], statePollBusy=false, autoNextTimer=null;
@@ -838,8 +832,8 @@
     requestAnimationFrame(draw);
   }
   actionBtn.addEventListener("click",()=>state.phase==="running"?cashOut():startBet());
-  $("halfBtn").addEventListener("click",()=>{betInput.value=Math.max(10,Math.floor((Number(betInput.value)||10)/2));updateUI();});
-  $("doubleBtn").addEventListener("click",()=>{betInput.value=Math.min(1000000,Math.max(10,(Number(betInput.value)||10)*2));updateUI();});
+  $("halfBtn").addEventListener("click",()=>{betInput.value=Math.max(10,Math.floor((Number(betInput.value)||10000)/2));saveLastBet();updateUI();});
+  $("doubleBtn").addEventListener("click",()=>{betInput.value=Math.min(1000000,Math.max(10,(Number(betInput.value)||10000)*2));saveLastBet();updateUI();});
   $("autoDecBtn").addEventListener("click",()=>{autoCashInput.value=Math.max(1.01,(Number(autoCashInput.value)||2)-.1).toFixed(2);updateUI();});
   $("autoIncBtn").addEventListener("click",()=>{autoCashInput.value=((Number(autoCashInput.value)||2)+.1).toFixed(2);updateUI();});
   manualModeBtn.addEventListener("click",()=>{state.mode="manual";manualModeBtn.classList.add("active");autoModeBtn.classList.remove("active");});
@@ -847,7 +841,7 @@
   liveStatsToggle.addEventListener("click",e=>{if(e.target.closest("#resetStatsBtn"))return;const open=liveStatsPanel.classList.toggle("open");liveStatsToggle.setAttribute("aria-expanded",String(open));if(open){resizePnlCanvas();drawPnlChart();}});
   liveStatsToggle.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();liveStatsToggle.click();}});
   resetStatsBtn.addEventListener("click",e=>{e.stopPropagation();state.sessionProfit=0;state.totalWagered=0;state.wins=0;state.losses=0;pnlHistory=[0];updateUI();drawPnlChart();});
-  [betInput,autoCashInput].forEach(el=>el.addEventListener("input",updateUI));
+  betInput.addEventListener("input",()=>{saveLastBet();updateUI();});\n  autoCashInput.addEventListener("input",updateUI);
   window.addEventListener("resize",()=>{resizeChartCanvas();resizePnlCanvas();drawPnlChart();});
   async function init(){
     resizeChartCanvas();renderHistory();updateUI();

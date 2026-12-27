@@ -75,4 +75,24 @@ window.fetch=(...args)=>mbotNativeFetch(...args).then(response=>{
  }catch(e){}
  return response;
 });
+
+// Autoplay lifecycle notifications: only start/end are announced (never game start or win).
+let mbotAutoplayActive=false;
+const mbotAutoplayStart=()=>{if(mbotAutoplayActive)return;mbotAutoplayActive=true;window.MBOT_NOTIFY('オートプレイ開始','オートプレイを開始しました。','info')};
+const mbotAutoplayEnd=()=>{if(!mbotAutoplayActive)return;mbotAutoplayActive=false;window.MBOT_NOTIFY('オートプレイ終了','オートプレイを終了しました。','info')};
+document.addEventListener('mbot:autoplay-start',mbotAutoplayStart);
+document.addEventListener('mbot:autoplay-end',mbotAutoplayEnd);
+document.addEventListener('click',event=>{
+ const button=event.target?.closest?.('button,[role="button"]');
+ if(!button)return;
+ const label=(button.innerText||button.getAttribute('aria-label')||button.title||'').trim().toLowerCase();
+ if(!/(auto\s*play|autoplay|自動プレイ|オートプレイ|自動スピン)/i.test(label))return;
+ const wasActive=mbotAutoplayActive;
+ setTimeout(()=>{
+  const current=(button.innerText||button.getAttribute('aria-label')||button.title||'').trim().toLowerCase();
+  const saysActive=/(stop|停止|終了|中止|pause)/i.test(current)||button.getAttribute('aria-pressed')==='true';
+  if(saysActive)mbotAutoplayStart();
+  else if(wasActive||mbotAutoplayActive)mbotAutoplayEnd();
+ },180);
+});
 })();

@@ -6791,8 +6791,8 @@ def web_set_game_maintenance(game, enabled, message):
 @app.before_request
 def require_discord_link_for_web_games():
     path = request.path.rstrip('/') or '/'
-    is_game_page = path in {'/plinko', '/roulette', '/poker', '/poker.html', '/videoslot', '/videoslot.html', '/blackjack', '/highlow', '/th'} or path.startswith('/games/')
-    is_game_api = path.startswith('/api/plinko/') or path.startswith('/api/roulette/') or path.startswith('/api/poker/') or path.startswith('/api/videoslot/') or path.startswith('/api/blackjack/') or path.startswith('/api/highlow/') or path.startswith('/api/th/') or path.startswith('/api/games/')
+    is_game_page = path in {'/plinko', '/roulette', '/roulette-colors', '/poker', '/poker.html', '/videoslot', '/videoslot.html', '/blackjack', '/highlow', '/th'} or path.startswith('/games/')
+    is_game_api = path.startswith('/api/plinko/') or path.startswith('/api/roulette/') or path.startswith('/api/roulette-colors/') or path.startswith('/api/poker/') or path.startswith('/api/videoslot/') or path.startswith('/api/blackjack/') or path.startswith('/api/highlow/') or path.startswith('/api/th/') or path.startswith('/api/games/')
     if not (is_game_page or is_game_api):
         return None
     user = session.get('user')
@@ -11797,6 +11797,15 @@ def web_plinko_settle():
 def web_roulette_page():
     return send_from_directory(str(WEB_DIR), "roulette.html")
 
+@app.route("/roulette-colors")
+@app.route("/roulette-colors/")
+def web_roulette_colors_page():
+    response = send_from_directory(str(WEB_DIR), "roulette_colors.html", max_age=0)
+    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+    response.headers["Pragma"] = "no-cache"
+    response.headers["Expires"] = "0"
+    return response
+
 
 @app.route("/roulette-chip-sound")
 def web_roulette_chip_sound():
@@ -11976,6 +11985,108 @@ def web_roulette_spin():
         "winning_bets": winning,
     })
 
+
+
+
+# Horizontal Color Roulette — server-side OWO settlement.
+ROULETTE_COLORS_SEQUENCE = [
+    "green", "red", "dark", "red", "dark", "star", "dark",
+    "red", "dark", "red", "dark", "red", "dark", "red", "dark",
+]
+ROULETTE_COLORS_MULTIPLIERS = {"red": 2, "dark": 2, "green": 14, "star": 7}
+
+
+@app.post("/api/roulette-colors/play")
+def web_roulette_colors_play():
+    user = session.get("user")
+    if not isinstance(user, dict) or not user.get("id"):
+        return jsonify({"ok": False, "error": "login_required", "message": "Discord連携が必要です。"}), 401
+
+    csrf = session.get("web_csrf_token")
+    supplied_csrf = request.headers.get("X-CSRF-Token", "")
+    if not csrf or not supplied_csrf or not secrets.compare_digest(csrf, supplied_csrf):
+        return jsonify({"ok": False, "error": "csrf_failed", "message": "ページを再読み込みしてください。"}), 403
+
+    payload = request.get_json(silent=True) or {}
+    raw_bets = payload.get("bets")
+    if not isinstance(raw_bets, dict) or set(raw_bets) != set(ROULETTE_COLORS_MULTIPLIERS):
+        return jsonify({"ok": False, "error": "invalid_bets", "message": "BET内容を確認してください。"}), 400
+
+    bets = {}
+    total_stake = 0
+    try:
+        for outcome_key in ROULETTE_COLORS_MULTIPLIERS:
+            raw_amount = raw_bets.get(outcome_key)
+            if isinstance(raw_amount, bool):
+                raise ValueError
+            amount = int(raw_amount)
+            if amount < 0 or amount > 1000000:
+                raise ValueError
+            bets[outcome_key] = amount
+            total_stake += amount
+    except (TypeError, ValueError, OverflowError):
+        return jsonify({"ok": False, "error": "invalid_bets", "message": "BET額を確認してください。"}), 400
+
+    if total_stake < 1 or total_stake > 1000000:
+        return jsonify({"ok": False, "error": "stake_range", "message": "合計BETは1〜1,000,000 OWOで指定してください。"}), 400
+
+    # The result is selected on the server; the client cannot choose or submit an outcome.
+    outcome = secrets.choice(ROULETTE_COLORS_SEQUENCE)
+    gross_payout = bets[outcome] * ROULETTE_COLORS_MULTIPLIERS[outcome]
+    payout, vip_cashback, is_vip = web_vip_adjust_settlement(str(user["id"]), total_stake, gross_payout)
+
+    try:
+        with connect(DATABASE_URL, connect_timeout=8) as connection:
+            with connection.cursor() as cursor:
+                before = web_hl_score(cursor, str(user["id"]), "OWO")
+                if before < total_stake:
+                    connection.rollback()
+                    return jsonify({
+                        "ok": False, "error": "insufficient_balance",
+                        "balance": before, "required": total_stake,
+                        "message": "OWO残高が足りません。",
+                    }), 400
+                after = before - total_stake + payout + vip_cashback
+                web_hl_set_score(cursor, str(user["id"]), after, "OWO")
+            connection.commit()
+    except Exception:
+        app.logger.exception("Horizontal Color Roulette settlement failed")
+        return jsonify({"ok": False, "error": "settlement_failed", "message": "精算に失敗しました。残高を確認して再読み込みしてください。"}), 503
+
+    net_change = after - before
+    record_coin({
+        "type": "web_roulette_colors",
+        "user_id": str(user["id"]),
+        "bets": bets,
+        "outcome": outcome,
+        "stake": total_stake,
+        "payout": payout,
+        "vip_cashback": vip_cashback,
+        "is_vip": is_vip,
+        "before": before,
+        "after": after,
+        "net_change": net_change,
+        "source": "web",
+    })
+    schedule_web_coin_log(
+        {**user, "currency": "OWO"},
+        "横回転ルーレット",
+        "プレイ精算",
+        net_change,
+        before,
+        after,
+        f"結果: {outcome} ({ROULETTE_COLORS_MULTIPLIERS[outcome]}x) / BET: {total_stake:,} OWO / 払い戻し: {payout:,} OWO / VIP還元: {vip_cashback:,} OWO / 純増減: {net_change:+,} OWO",
+        payout=int(payout),
+    )
+    return jsonify({
+        "ok": True,
+        "outcome": outcome,
+        "total_stake": total_stake,
+        "total_payout": payout,
+        "net_change": net_change,
+        "balance": after,
+        "currency": "OWO",
+    })
 
 
 @app.route("/coinflip")

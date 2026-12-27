@@ -48,11 +48,14 @@ const mbotPollSupportReplies=async()=>{
   const response=await fetch('/api/notifications',{credentials:'same-origin',cache:'no-store'});
   if(!response.ok)return;
   const data=await response.json();
-  const replies=(Array.isArray(data.notifications)?data.notifications:[]).filter(n=>n.type==='support');
+  const replies=(Array.isArray(data.notifications)?data.notifications:[]).filter(n=>n.type==='support'||n.type==='direct');
   const ids=new Set(replies.map(n=>String(n.id)));
   if(mbotKnownSupportReplies!==null){
    const fresh=replies.filter(n=>!mbotKnownSupportReplies.has(String(n.id))).sort((a,b)=>String(a.created_at||'').localeCompare(String(b.created_at||'')));
-   fresh.forEach(n=>window.MBOT_NOTIFY('CHATに返信が届きました',n.message||'お問い合わせへの返信を確認してください。','info'));
+   fresh.forEach(n=>{
+    if(n.type==='direct')window.MBOT_NOTIFY(n.title||'MBETからのお知らせ',n.message||'通知が届きました。','info');
+    else window.MBOT_NOTIFY('CHATに返信が届きました',n.message||'お問い合わせへの返信を確認してください。','info');
+   });
   }
   mbotKnownSupportReplies=ids;
  }catch(e){}

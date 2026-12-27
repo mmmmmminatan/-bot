@@ -914,29 +914,51 @@ nav>
       return pegs[offset + colIndex];
     }
 
-    // Eight physical bounce styles. The server path remains authoritative;
-    // the style only changes the visible collision angle and rebound.
+    // Eleven trajectory presets: ten varied diagonal/curved rebounds plus
+    // one near-vertical rebound. These are visual paths only; server steps
+    // and the server pocket remain authoritative.
     const PLINKO_BOUNCE_STYLES = [
       { side: -1, lift: 0.76, kick: 0.82, arc: -0.18 },
       { side:  1, lift: 0.76, kick: 0.82, arc:  0.18 },
-      { side:  1, lift: 0.92, kick: 1.08, arc:  0.32 },
       { side: -1, lift: 0.92, kick: 1.08, arc: -0.32 },
-      { side:  1, lift: 0.68, kick: 1.28, arc:  0.46 },
+      { side:  1, lift: 0.92, kick: 1.08, arc:  0.32 },
       { side: -1, lift: 0.68, kick: 1.28, arc: -0.46 },
-      { side:  1, lift: 1.02, kick: 1.48, arc: -0.22 },
-      { side: -1, lift: 1.02, kick: 1.48, arc:  0.22 }
+      { side:  1, lift: 0.68, kick: 1.28, arc:  0.46 },
+      { side: -1, lift: 1.02, kick: 1.48, arc: -0.22 },
+      { side:  1, lift: 1.02, kick: 1.48, arc:  0.22 },
+      { side: -1, lift: 0.84, kick: 1.16, arc:  0.54 },
+      { side:  1, lift: 0.84, kick: 1.16, arc: -0.54 },
+      { side:  0, lift: 1.18, kick: 0.18, arc:  0.00 }
     ];
 
+    function chooseTrajectoryForMultiplier(risk, rows, multiplier) {
+      const values = MULTIPLIERS[risk] && MULTIPLIERS[risk][rows];
+      if (!Array.isArray(values) || !values.length) return 10;
+      // Give each of the 11 presets a representative multiplier spread
+      // across the available pockets, then choose the closest multiplier.
+      let bestIndex = 0;
+      let bestDistance = Infinity;
+      for (let i = 0; i < PLINKO_BOUNCE_STYLES.length; i++) {
+        const pocket = Math.round(i * (values.length - 1) / (PLINKO_BOUNCE_STYLES.length - 1));
+        const candidate = Number(values[pocket]);
+        const distance = Math.abs(Math.log(Math.max(0.000001, candidate)) -
+                                  Math.log(Math.max(0.000001, Number(multiplier))));
+        if (distance < bestDistance) {
+          bestDistance = distance;
+          bestIndex = i;
+        }
+      }
+      return bestIndex;
+    }
+
     function getBounceStyle(ball, row) {
-      // The server-selected pocket chooses the closest matching animation set.
-      // Eight styles are mirrored so left/right routes remain visually natural.
-      const pocket = Math.max(0, Number(ball.bucketIndex) || 0);
       const routeBit = Number(ball.path[row] || 0);
-      const styleIndex = (pocket + row * 3) % 8;
-      const style = PLINKO_BOUNCE_STYLES[styleIndex];
+      const style = PLINKO_BOUNCE_STYLES[Number(ball.trajectoryIndex) || 0];
+      // Preserve the server's left/right route while varying the rebound shape.
+      const routeSide = routeBit === 0 ? -1 : 1;
       return {
         ...style,
-        side: routeBit === 0 ? -Math.abs(style.side) : Math.abs(style.side)
+        side: style.side === 0 ? 0 : routeSide * Math.abs(style.side)
       };
     }
 
@@ -1539,6 +1561,11 @@ nav>
         ball.path = result.steps.map(Number);
         ball.bucketIndex = Number(result.pocket);
         ball.serverResult = result;
+        ball.trajectoryIndex = chooseTrajectoryForMultiplier(
+          result.risk === 'med' ? 'medium' : (result.risk || requestedRisk),
+          requestedRows,
+          Number(result.multiplier)
+        );
         ball.risk = result.risk === 'med' ? 'medium' : (result.risk || requestedRisk);
         ball.serverConfirmed = true;
         pendingPlinkoRoundIds.add(String(result.round_id));

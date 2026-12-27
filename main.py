@@ -12049,6 +12049,9 @@ def web_roulette_colors_play():
                 after = before - total_stake + payout + vip_cashback
                 web_hl_set_score(cursor, str(user["id"]), after, "OWO")
             connection.commit()
+        # Immediately invalidate /api/me's short per-user cache after OWO settlement.
+        with _WEB_ME_CACHE_LOCK:
+            _WEB_ME_CACHE.pop(str(user["id"]), None)
     except Exception:
         app.logger.exception("Horizontal Color Roulette settlement failed")
         return jsonify({"ok": False, "error": "settlement_failed", "message": "精算に失敗しました。残高を確認して再読み込みしてください。"}), 503

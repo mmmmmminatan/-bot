@@ -4626,6 +4626,44 @@ def api_support_messages():
         app.logger.exception("Could not load support conversation")
         return jsonify({"ok":False,"error":"support_unavailable"}),503
 
+@app.get("/api/notifications")
+def api_notifications():
+    user = session.get("user")
+    if not user:
+        return jsonify({"ok": False, "error": "login_required"}), 401
+    if not DATABASE_URL:
+        return jsonify({"ok": False, "error": "database_unavailable"}), 503
+    user_id = str(user.get("id") or "")
+    notifications = []
+    try:
+        with db_connection(DATABASE_URL, connect_timeout=8) as connection:
+            with connection.cursor() as cursor:
+                support_ensure_tables(cursor)
+                cursor.execute("""
+                    SELECT m.message_id, m.body, m.created_at
+                    FROM web_support_messages m
+                    JOIN web_support_tickets t ON t.ticket_id=m.ticket_id
+                    WHERE t.user_id=%s AND m.sender <> 'user'
+                    ORDER BY m.created_at DESC LIMIT 20
+                """, (user_id,))
+                for row in cursor.fetchall():
+                    notifications.append({"id":"support:"+str(row[0]),"type":"support","message":str(row[1]),"created_at":row[2].isoformat() if row[2] else None})
+                cursor.execute("""
+                    SELECT activity_id, game_name, win_amount, created_at
+                    FROM web_game_activity
+                    WHERE user_id=%s AND currency='OWO' AND COALESCE(win_amount,0)>0
+                    ORDER BY created_at DESC LIMIT 20
+                """, (user_id,))
+                for row in cursor.fetchall():
+                    notifications.append({"id":"win:"+str(row[0]),"type":"win","game":str(row[1] or "ゲーム"),"message":str(row[1] or "ゲーム")+"で "+format(int(row[2] or 0),",")+" OWOを獲得しました。","created_at":row[3].isoformat() if row[3] else None})
+            connection.commit()
+        notifications.sort(key=lambda item: item.get("created_at") or "", reverse=True)
+        return jsonify({"ok":True,"notifications":notifications[:30]})
+    except Exception:
+        app.logger.exception("Could not load notifications")
+        return jsonify({"ok":False,"error":"notifications_unavailable"}),503
+
+
 @app.post("/api/support/messages")
 def api_support_send_message():
     user=session.get("user")

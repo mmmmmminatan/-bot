@@ -223,12 +223,6 @@ async def on_ready():
         synced = await bot.tree.sync()
         print(f"スラッシュコマンド同期: {len(synced)}個")
 
-        # Mbotのメインサーバーにはギルドコマンドとしても即時同期する
-        notify_guild = discord.Object(id=1553043298023637122)
-        bot.tree.copy_global_to(guild=notify_guild)
-        guild_synced = await bot.tree.sync(guild=notify_guild)
-        print(f"[MBOT MAIN GUILD] 1553043298023637122: {len(guild_synced)} commands synced")
-
         for bj_guild_id in (1573260159403294793, 1573260415474073660):
             try:
                 guild_synced = await bot.tree.sync(guild=discord.Object(id=bj_guild_id))
@@ -1455,6 +1449,26 @@ bot = commands.Bot(
     case_insensitive=True,
 )
 
+@bot.tree.command(name="notify", description="ユーザーへ個別通知を送るパネル（オーナー専用）")
+async def notify_panel(interaction: discord.Interaction):
+    if not await require_owner(interaction):
+        return
+
+    embed = discord.Embed(
+        title="🔔 個別通知パネル",
+        description=(
+            "下のボタンから通知を作成してね。\\n"
+            "宛先ユーザーID・題名・内容を入力すると、指定したユーザーへDMで送信するよ。\\n\\n"
+            "🔒 このパネルと送信操作はオーナー本人のみ利用できます。"
+        ),
+        color=discord.Color.blurple(),
+    )
+    await interaction.response.send_message(
+        embed=embed,
+        view=DirectNotificationPanel(),
+        ephemeral=True,
+    )
+
 @bot.event
 async def on_ready():
     try:
@@ -1497,6 +1511,12 @@ async def on_ready():
                 traceback.print_exc()
         synced = await bot.tree.sync()
         print(f"グローバルスラッシュコマンド同期: {len(synced)}個")
+
+        # Mbotの指定サーバーへギルドコマンドとして即時同期
+        notify_guild = discord.Object(id=1553043298023637122)
+        bot.tree.copy_global_to(guild=notify_guild)
+        guild_synced = await bot.tree.sync(guild=notify_guild)
+        print(f"[MBOT MAIN GUILD] 1553043298023637122: {len(guild_synced)} commands synced")
     except Exception:
         print("[SLASH SYNC ERROR]")
         traceback.print_exc()

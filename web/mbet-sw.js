@@ -1,6 +1,6 @@
-const CACHE_NAME = "mbet-game-pages-v4";
+const CACHE_NAME = "mbet-game-pages-v5";
 const ALLOWED = new Set([
-  "/roulette","/plinko","/mine","/highlow","/th","/coinflip","/clash",
+  "/roulette","/plinko","/mine","/highlow","/th","/clash",
   "/chicken-road","/chicken-classic-road","/royaljewelblast","/excavation",
   "/crazy-time","/royal-jewel-blast","/cheeseslot","/videoslot",
   "/blackjack_tables.html","/blackjack/online-3d"

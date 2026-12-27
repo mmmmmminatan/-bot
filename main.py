@@ -10876,59 +10876,58 @@ def crash_ensure_table(cursor):
         if _CRASH_SCHEMA_READY:
             return
         cursor.execute("""
-        CREATE TABLE IF NOT EXISTS web_crash_rounds (
-            round_id BIGSERIAL PRIMARY KEY,
-            user_id TEXT NOT NULL,
-            currency TEXT NOT NULL,
-            bet BIGINT NOT NULL,
-            crash_multiplier NUMERIC(10,2) NOT NULL,
-            crash_after_seconds NUMERIC(12,5) NOT NULL,
-            started_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-            finished BOOLEAN NOT NULL DEFAULT FALSE,
-            cashed_out BOOLEAN NOT NULL DEFAULT FALSE,
-            payout BIGINT NOT NULL DEFAULT 0
-        )
-    """)
-    cursor.execute("""
-        CREATE UNIQUE INDEX IF NOT EXISTS web_crash_one_active_round
-        ON web_crash_rounds(user_id,currency) WHERE finished=FALSE
-    """)
-    cursor.execute("""
-        CREATE TABLE IF NOT EXISTS web_crash_settlements (
-            round_id BIGINT PRIMARY KEY,
-            user_id TEXT NOT NULL,
-            bet BIGINT NOT NULL,
-            payout BIGINT NOT NULL,
-            multiplier NUMERIC(10,2) NOT NULL,
-            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-        )
-    """)
-    # D1 commits each statement independently. Triggers keep the score change
-    # and the round transition atomic and make repeated cashout requests idempotent.
-    cursor.execute("""
-        CREATE TRIGGER IF NOT EXISTS web_crash_debit_after_insert
-        AFTER INSERT ON web_crash_rounds
-        WHEN NEW.currency='OWO'
-        BEGIN
-            UPDATE web_owo_balances
-            SET balance=balance-NEW.bet
-            WHERE user_id=NEW.user_id AND balance>=NEW.bet;
-        END
-    """)
-    cursor.execute("""
-        CREATE TRIGGER IF NOT EXISTS web_crash_credit_after_settlement
-        AFTER INSERT ON web_crash_settlements
-        BEGIN
-            UPDATE web_owo_balances
-            SET balance=balance+NEW.payout
-            WHERE user_id=NEW.user_id;
-            UPDATE web_crash_rounds
-            SET finished=TRUE, cashed_out=TRUE, payout=NEW.payout
-            WHERE round_id=NEW.round_id AND finished=FALSE;
-        END
-    """)
+            CREATE TABLE IF NOT EXISTS web_crash_rounds (
+                round_id BIGSERIAL PRIMARY KEY,
+                user_id TEXT NOT NULL,
+                currency TEXT NOT NULL,
+                bet BIGINT NOT NULL,
+                crash_multiplier NUMERIC(10,2) NOT NULL,
+                crash_after_seconds NUMERIC(12,5) NOT NULL,
+                started_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                finished BOOLEAN NOT NULL DEFAULT FALSE,
+                cashed_out BOOLEAN NOT NULL DEFAULT FALSE,
+                payout BIGINT NOT NULL DEFAULT 0
+            )
+        """)
+        cursor.execute("""
+            CREATE UNIQUE INDEX IF NOT EXISTS web_crash_one_active_round
+            ON web_crash_rounds(user_id,currency) WHERE finished=FALSE
+        """)
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS web_crash_settlements (
+                round_id BIGINT PRIMARY KEY,
+                user_id TEXT NOT NULL,
+                bet BIGINT NOT NULL,
+                payout BIGINT NOT NULL,
+                multiplier NUMERIC(10,2) NOT NULL,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+            )
+        """)
+        # D1 commits each statement independently. Triggers keep score and round
+        # updates together within each individual D1 statement.
+        cursor.execute("""
+            CREATE TRIGGER IF NOT EXISTS web_crash_debit_after_insert
+            AFTER INSERT ON web_crash_rounds
+            WHEN NEW.currency='OWO'
+            BEGIN
+                UPDATE web_owo_balances
+                SET balance=balance-NEW.bet
+                WHERE user_id=NEW.user_id AND balance>=NEW.bet;
+            END
+        """)
+        cursor.execute("""
+            CREATE TRIGGER IF NOT EXISTS web_crash_credit_after_settlement
+            AFTER INSERT ON web_crash_settlements
+            BEGIN
+                UPDATE web_owo_balances
+                SET balance=balance+NEW.payout
+                WHERE user_id=NEW.user_id;
+                UPDATE web_crash_rounds
+                SET finished=TRUE, cashed_out=TRUE, payout=NEW.payout
+                WHERE round_id=NEW.round_id AND finished=FALSE;
+            END
+        """)
         _CRASH_SCHEMA_READY = True
-
 
 def crash_currency(data):
     # The web Crash game is connected to the user's OWO virtual-score balance.

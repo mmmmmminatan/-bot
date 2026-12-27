@@ -660,7 +660,10 @@
     statWagered.textContent=Math.floor(state.totalWagered).toLocaleString("en-US");
     statWins.textContent=state.wins; statLosses.textContent=state.losses;
     actionBtn.className="main-btn"; actionBtn.disabled=state.busy||!state.ready;
-    if(state.phase==="running" && state.activeBet>0 && state.cashedOutAt===null){
+    if(state.busy && state.phase==="running"){
+      actionBtn.textContent="キャッシュアウト処理中...";
+      actionBtn.classList.add("cashout");
+    }else if(state.phase==="running" && state.activeBet>0 && state.cashedOutAt===null){
       actionBtn.textContent="キャッシュアウト ("+Math.floor(state.activeBet*state.multiplier).toLocaleString("en-US")+")";
       actionBtn.classList.add("cashout");
     }else{
@@ -783,7 +786,10 @@
   }
   async function cashOut(){
     if(state.phase!=="running"||state.activeBet<=0||state.cashedOutAt!==null||state.busy)return;
-    state.busy=true;updateUI();
+    state.busy=true;
+    statusBadge.textContent="キャッシュアウト処理中...";
+    statusBadge.className="status-badge cash";
+    updateUI();
     try{
       const d=await api("/api/crash/cashout",{});
       const payout=Number(d.payout)||0,bet=state.activeBet;

@@ -1002,6 +1002,12 @@ nav>
 
         // Add one visible rebound arc per peg interval. This changes velocity
         // only; position remains continuous from the previous frame.
+        if (ball.motionIndex >= ball.rows && distance < layout.spacingY * 0.22) {
+          ball.finished = true;
+          onBallLanded(ball);
+          break;
+        }
+
         if (distance < layout.spacingY * 0.23 && ball.motionIndex < ball.rows) {
           const pegRow = ball.motionIndex;
           const routeBit = Number(ball.path[pegRow] || 0);
@@ -1016,12 +1022,6 @@ nav>
           }
           ball.motionIndex++;
           ball.bouncePhase++;
-        }
-
-        if (ball.motionIndex >= ball.motionPlan.length && ball.y >= layout.bucketY - layout.spacingY * 0.22) {
-          ball.finished = true;
-          onBallLanded(ball);
-          break;
         }
 
         // Keep the ball inside the board without snapping it to any peg/pocket.

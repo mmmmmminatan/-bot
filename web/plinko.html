@@ -1075,12 +1075,18 @@ nav>
           return;
         }
         pendingPlinkoRoundIds.delete(roundId);
-        // Server balance is the final source of truth. A pocket mismatch
-        // returns the reserved BET and removes the optimistic WIN.
-        balance = Number(result.balance);
+        // Reconcile this ball against the committed DB wallet immediately.
+        // Never retain an optimistic amount if the server reports a mismatch.
+        const committedBalance = Number(result.balance);
+        if (!Number.isSafeInteger(committedBalance) || committedBalance < 0) {
+          await refreshPlinkoBalance();
+          openInfoModal('Settlement Error', 'サーバー残高を確認できなかったため、残高を再取得しました。');
+          return;
+        }
+        balance = committedBalance;
         balanceReady = true;
         updateBalanceUI();
-        if (window.MBOT_SET_BALANCE) window.MBOT_SET_BALANCE(balance);
+        if (window.MBOT_SET_BALANCE) window.MBOT_SET_BALANCE(committedBalance);
         if (result.matched === false) {
           openInfoModal('Result Mismatch', 'サーバーの出目と一致しなかったため、WINは無効になりBETを返却しました。');
         }
@@ -1439,7 +1445,7 @@ nav>
         const result = await response.json().catch(() => ({}));
         if (!response.ok || !result.ok) {
           ball.cancelled = true;
-          balls = balls.filter(item => item !== ball);
+          const ballIndex = balls.indexOf(ball); if (ballIndex >= 0) balls.splice(ballIndex, 1);
           balance += amount;
           if (Number.isFinite(Number(result.balance))) balance = Number(result.balance);
           balanceReady = true;
@@ -1467,7 +1473,7 @@ nav>
         return true;
       } catch (error) {
         ball.cancelled = true;
-        balls = balls.filter(item => item !== ball);
+        const ballIndex = balls.indexOf(ball); if (ballIndex >= 0) balls.splice(ballIndex, 1);
         balance += amount;
         balanceReady = true;
         updateBalanceUI();

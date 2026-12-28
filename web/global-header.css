@@ -926,3 +926,22 @@ body::before{
     transform:scale(1.38)!important;transform-origin:left center!important;
   }
 }
+
+
+/* Mobile header: shift MBET wordmark left and enlarge notification/profile icons. */
+@media(max-width:600px){
+  #mbot-global-header .mbot-brand .mbot-brand-logo{
+    transform:translateX(-18px) scale(1.38)!important;
+    transform-origin:left center!important;
+  }
+  #mbot-global-header #mbotNotifications,
+  #mbot-global-header #mbotProfile{
+    width:38px!important;min-width:38px!important;height:44px!important;
+    flex:0 0 38px!important;padding:4px!important;
+    display:flex!important;align-items:center!important;justify-content:center!important;
+  }
+  #mbot-global-header #mbotNotifications svg,
+  #mbot-global-header #mbotProfile svg{
+    width:32px!important;height:32px!important;
+  }
+}

@@ -819,6 +819,22 @@ def game_icon_webp_file(filename):
     return response
 
 
+@app.get("/game-icon-originals/<path:filename>")
+def original_game_icon_file(filename):
+    # Serve original uploaded lobby artwork without modifying the source bytes.
+    if os.path.basename(filename) != filename:
+        return ("", 404)
+    original_dir = os.path.join(BASE_DIR, "game-icon-originals")
+    original_path = os.path.abspath(os.path.join(original_dir, filename))
+    if not os.path.isfile(original_path):
+        return ("", 404)
+    return send_from_directory(
+        original_dir,
+        filename,
+        mimetype=mimetypes.guess_type(filename)[0] or "application/octet-stream",
+        max_age=3600
+    )
+
 @app.get("/game-icon/<path:filename>")
 def game_icon_file(filename):
     # Serve game-specific uploaded artwork from nested folders (e.g. game-icons/crazy-time).

@@ -876,3 +876,24 @@ body::before{
   }
   #mbot-global-header .mbot-brand .mbot-brand-logo{height:50px!important}
 }
+
+/* Make the MBET wordmark visibly larger without taking space from the balance. */
+#mbot-global-header .mbot-brand{
+  flex:0 0 100px!important;width:100px!important;min-width:100px!important;
+  overflow:visible!important;
+}
+#mbot-global-header .mbot-brand .mbot-brand-logo{
+  width:132px!important;max-width:none!important;height:auto!important;
+  max-height:58px!important;object-fit:contain!important;
+  transform:scale(1.22)!important;transform-origin:left center!important;
+}
+@media(max-width:600px){
+  #mbot-global-header .mbot-brand{
+    flex:0 0 92px!important;width:92px!important;min-width:92px!important;
+  }
+  #mbot-global-header .mbot-brand .mbot-brand-logo{
+    width:122px!important;max-width:none!important;height:auto!important;
+    max-height:52px!important;transform:scale(1.22)!important;
+    transform-origin:left center!important;
+  }
+}

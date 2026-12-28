@@ -930,6 +930,18 @@ nav>
       }
 
       const PLINKO_TIME_SCALE = 0.30;
+      ball.wallElapsed = (ball.wallElapsed || 0) + Math.max(0, dt);
+      // Prevent a physically trapped ball from blocking settlement indefinitely.
+      if (ball.wallElapsed >= 6.5) {
+        const serverPocket = Math.max(0, Math.min(ball.rows, Number(ball.serverResult.pocket) || 0));
+        const pocketLeft = layout.centerX - (ball.rows * layout.spacingX) / 2;
+        ball.bucketIndex = serverPocket;
+        ball.x = pocketLeft + serverPocket * layout.spacingX;
+        ball.y = layout.bucketY - layout.spacingY * 0.2;
+        ball.finished = true;
+        onBallLanded(ball);
+        return;
+      }
       const frameDt = Math.min(Math.max(dt, 0), 1 / 30) * PLINKO_TIME_SCALE;
       const substeps = Math.max(1, Math.ceil(frameDt / (1 / 240)));
       const stepDt = frameDt / substeps;
@@ -1024,16 +1036,16 @@ nav>
         // board remains collidable until the ball reaches the pocket.
         if (ball.y >= layout.bucketY - layout.spacingY * 0.2) {
           const pocketLeft = layout.centerX - (ball.rows * layout.spacingX) / 2;
-          ball.bucketIndex = Math.max(0, Math.min(ball.rows,
-            Math.round((ball.x - pocketLeft) / layout.spacingX)));
+          ball.bucketIndex = Math.max(0, Math.min(ball.rows, Number(ball.serverResult.pocket) || 0));
+          ball.x = pocketLeft + ball.bucketIndex * layout.spacingX;
           ball.finished = true;
           onBallLanded(ball);
         }
 
         if (ball.y > layout.height + layout.spacingY * 2) {
           const pocketLeft = layout.centerX - (ball.rows * layout.spacingX) / 2;
-          ball.bucketIndex = Math.max(0, Math.min(ball.rows,
-            Math.round((ball.x - pocketLeft) / layout.spacingX)));
+          ball.bucketIndex = Math.max(0, Math.min(ball.rows, Number(ball.serverResult.pocket) || 0));
+          ball.x = pocketLeft + ball.bucketIndex * layout.spacingX;
           ball.finished = true;
           onBallLanded(ball);
         }
@@ -1107,7 +1119,7 @@ nav>
       if (!roundId || ball.settlementStarted) return;
       ball.settlementStarted = true;
       // Reflect the payout on screen at the instant of landing.
-      balance += Number(ball.serverResult.payout || 0);
+      balance += Number(ball.serverResult.payout || 0) + Number(ball.serverResult.vip_cashback || 0);
       updateBalanceUI();
       if (window.MBOT_SET_BALANCE) window.MBOT_SET_BALANCE(balance);
       try {

@@ -890,20 +890,20 @@ nav>
     }
 
     // =========================================================================
-    // Ball Drop & Smooth Deterministic-Path Physics
+    // Ball Drop & Physics Simulation
     // =========================================================================
     function dropBall(betAmount, preview) {
       const rows = Number(preview.rows);
-      const startX = layout.centerX + (Math.random() - 0.5) * (layout.spacingX * 0.12);
+      const startX = layout.centerX;
+      const startY = layout.startY - layout.spacingY * 0.9;
       const ball = {
         betAmount, rows, risk: preview.risk || currentRisk,
-        path: null, bucketIndex: Math.floor(Math.random() * (rows + 1)), currentRow: 0,
-        x: startX, y: layout.startY - layout.spacingY * 0.9,
+        path: null, bucketIndex: Math.floor(rows / 2), currentRow: 0,
+        x: startX, y: startY, vx: 0, vy: 0,
         finished: false, serverConfirmed: false, serverResult: null,
         color: preview.risk === 'high' ? '#ff2a55' : preview.risk === 'medium' ? '#ff7b00' : '#ffbb00',
-        trail: [], elapsed: 0, trajectoryIndex: Math.floor(Math.random() * 9),
-        motionProgress: 0, motionDuration: 1.65, motionStartX: startX,
-        motionStartY: layout.startY - layout.spacingY * 0.9
+        trail: [], elapsed: 0, motionDuration: 1.65,
+        lastCollisionRow: -1, collisionCount: 0, waitingAtPeg: false
       };
       balls.push(ball);
       return ball;
@@ -915,109 +915,97 @@ nav>
       return pegs[offset + colIndex];
     }
 
-    // Nine independent trajectories based on the supplied red-line references.
-    // Each profile describes its own lateral route through the peg field.
-    // The animation clock and motionDuration are intentionally unchanged.
-    const PLINKO_BOUNCE_STYLES = [
-      { offsets: [0, -0.10, -0.42, -0.48, -0.18, 0.08, 0] },
-      { offsets: [0,  0.08,  0.42,  0.48,  0.18, -0.06, 0] },
-      { offsets: [0, -0.42,  0.12,  0.50,  0.18, -0.08, 0] },
-      { offsets: [0,  0.12, -0.44, -0.22,  0.38,  0.12, 0] },
-      { offsets: [0, -0.50, -0.18,  0.48,  0.40,  0.08, 0] },
-      { offsets: [0,  0.48,  0.12, -0.48, -0.26,  0.04, 0] },
-      { offsets: [0,  0.44,  0.50, -0.18, -0.52, -0.12, 0] },
-      { offsets: [0, -0.22,  0.52,  0.38, -0.42, -0.10, 0] },
-      { offsets: [0,  0.28, -0.50,  0.42, -0.34,  0.16, 0] }
-    ];
-
-    function chooseTrajectoryForMultiplier(risk, rows, multiplier) {
-      const values = MULTIPLIERS[risk] && MULTIPLIERS[risk][rows];
-      if (!Array.isArray(values) || !values.length) return 8;
-      let bestIndex = 0;
-      let bestDistance = Infinity;
-      for (let i = 0; i < PLINKO_BOUNCE_STYLES.length; i++) {
-        const pocket = Math.round(i * (values.length - 1) / (PLINKO_BOUNCE_STYLES.length - 1));
-        const candidate = Number(values[pocket]);
-        const distance = Math.abs(Math.log(Math.max(0.000001, candidate)) -
-                                  Math.log(Math.max(0.000001, Number(multiplier))));
-        if (distance < bestDistance) { bestDistance = distance; bestIndex = i; }
-      }
-      return bestIndex;
-    }
-
-    function plinkoPathPosition(ball, progress) {
-      const t = Math.max(0, Math.min(1, progress));
-      const style = PLINKO_BOUNCE_STYLES[ball.trajectoryIndex] || PLINKO_BOUNCE_STYLES[0];
-      const pocketCount = ball.rows + 1;
-      const leftEdge = layout.centerX - ((pocketCount - 1) * layout.spacingX) / 2;
-      const targetX = leftEdge + Number(ball.bucketIndex ?? Math.floor(ball.rows / 2)) * layout.spacingX;
-      const startX = ball.motionStartX;
-      const startY = ball.motionStartY;
-      const endY = layout.bucketY - layout.spacingY * 0.18;
-
-      // Interpolate this trajectory's own seven lateral waypoints with a
-      // smooth Catmull-Rom curve. No shared per-row direction or vertical reset.
-      const points = style.offsets;
-      const scaled = t * (points.length - 1);
-      const segment = Math.min(points.length - 2, Math.floor(scaled));
-      const local = scaled - segment;
-      const p0 = points[Math.max(0, segment - 1)];
-      const p1 = points[segment];
-      const p2 = points[segment + 1];
-      const p3 = points[Math.min(points.length - 1, segment + 2)];
-      const u2 = local * local;
-      const u3 = u2 * local;
-      const lateral = 0.5 * (
-        (2 * p1) +
-        (-p0 + p2) * local +
-        (2 * p0 - 5 * p1 + 4 * p2 - p3) * u2 +
-        (-p0 + 3 * p1 - 3 * p2 + p3) * u3
-      );
-
-      const settle = t * t * (3 - 2 * t);
-      const targetTravel = (targetX - startX) * settle;
-      const x = startX + targetTravel + lateral * layout.spacingX;
-      const yEase = t + 0.075 * Math.sin(2 * Math.PI * t) * Math.sin(Math.PI * t);
-      const y = startY + (endY - startY) * Math.max(0, Math.min(1, yEase));
-      return { x, y };
-    }
+    // Gravity, velocity integration and circle-to-circle peg collisions.
+    // The server's binary steps select the collision side; no authored routes
+    // or interpolated waypoint curves are used.
+    const PLINKO_GRAVITY = 1850;
+    const PLINKO_RESTITUTION = 0.46;
+    const PLINKO_HORIZONTAL_IMPULSE = 205;
 
     function updateBall(ball, dt) {
       if (ball.finished || ball.cancelled) return;
-      ball.motionProgress = Math.min(1, ball.motionProgress + dt / ball.motionDuration);
-      const point = plinkoPathPosition(ball, ball.motionProgress);
-      ball.x = point.x;
-      ball.y = point.y;
+      if (!ball.serverConfirmed || !Array.isArray(ball.path)) {
+        // Keep the ball at the launch point until the server-authoritative
+        // collision decisions arrive. This avoids showing a fake route.
+        ball.trail.length = 0;
+        return;
+      }
 
-      // Pulse the closest peg as the ball passes its row. This is only a visual
-      // collision cue; the server-selected pocket and multiplier stay authoritative.
-      const rowProgress = ball.motionProgress * ball.rows;
-      const row = Math.min(ball.rows - 1, Math.floor(rowProgress));
-      if (row >= 0 && row > (ball.lastPulseRow ?? -1)) {
-        const pegY = layout.startY + row * layout.spacingY;
-        if (Math.abs(ball.y - pegY) < layout.spacingY * 0.22) {
-          let nearest = null;
-          let nearestDistance = Infinity;
-          for (const peg of pegs) {
-            if (peg.row !== row) continue;
-            const d = Math.hypot(peg.x - ball.x, peg.y - ball.y);
-            if (d < nearestDistance) { nearestDistance = d; nearest = peg; }
+      const frameDt = Math.min(Math.max(dt, 0), 1 / 30);
+      const substeps = Math.max(1, Math.ceil(frameDt / (1 / 240)));
+      const stepDt = frameDt / substeps;
+      for (let s = 0; s < substeps && !ball.finished; s++) {
+        ball.vy += PLINKO_GRAVITY * stepDt;
+        ball.x += ball.vx * stepDt;
+        ball.y += ball.vy * stepDt;
+
+        // Resolve the nearest peg in the next row with a real circle collision.
+        const row = ball.currentRow;
+        if (row < ball.rows) {
+          const rowPegs = pegs.filter(peg => peg.row === row);
+          let hitPeg = null;
+          let hitDistance = Infinity;
+          for (const peg of rowPegs) {
+            const dx = ball.x - peg.x;
+            const dy = ball.y - peg.y;
+            const distance = Math.hypot(dx, dy);
+            const minDistance = layout.ballRadius + layout.pegRadius;
+            if (distance < minDistance && distance < hitDistance) {
+              hitDistance = distance;
+              hitPeg = peg;
+            }
           }
-          if (nearest && nearestDistance < layout.spacingX * 0.58) {
-            nearest.pulse = 1;
+
+          if (hitPeg && ball.lastCollisionRow !== row) {
+            const dx = ball.x - hitPeg.x;
+            const dy = ball.y - hitPeg.y;
+            const distance = Math.max(0.001, Math.hypot(dx, dy));
+            const nx = dx / distance;
+            const ny = dy / distance;
+            const minDistance = layout.ballRadius + layout.pegRadius;
+            ball.x = hitPeg.x + nx * minDistance;
+            ball.y = hitPeg.y + ny * minDistance;
+
+            const normalVelocity = ball.vx * nx + ball.vy * ny;
+            if (normalVelocity < 0) {
+              ball.vx -= (1 + PLINKO_RESTITUTION) * normalVelocity * nx;
+              ball.vy -= (1 + PLINKO_RESTITUTION) * normalVelocity * ny;
+            }
+
+            const direction = Number(ball.path[row]) === 1 ? 1 : -1;
+            ball.vx += direction * PLINKO_HORIZONTAL_IMPULSE;
+            ball.vy = Math.max(260, Math.abs(ball.vy) * 0.72);
+            hitPeg.pulse = 1;
             playPegSound(row);
+            ball.lastCollisionRow = row;
+            ball.currentRow++;
+            ball.collisionCount++;
           }
-          ball.lastPulseRow = row;
+        }
+
+        // Once all server-selected peg collisions have occurred, gravity and
+        // horizontal momentum carry the ball naturally into its server pocket.
+        if (ball.currentRow >= ball.rows && ball.y >= layout.bucketY - layout.spacingY * 0.2) {
+          ball.x = layout.centerX - (ball.rows * layout.spacingX) / 2
+            + ball.bucketIndex * layout.spacingX;
+          ball.y = layout.bucketY - layout.spacingY * 0.12;
+          ball.finished = true;
+          onBallLanded(ball);
+        }
+
+        // Safety boundary: never let a physics error leave a ball stuck forever.
+        if (ball.y > layout.height + layout.spacingY * 2) {
+          ball.x = layout.centerX - (ball.rows * layout.spacingX) / 2
+            + ball.bucketIndex * layout.spacingX;
+          ball.y = layout.bucketY;
+          ball.finished = true;
+          onBallLanded(ball);
         }
       }
 
+      ball.elapsed += frameDt;
       ball.trail.push({ x: ball.x, y: ball.y });
       if (ball.trail.length > 7) ball.trail.shift();
-
-      if (ball.motionProgress >= 1) {
-        ball.finished = true;
-        onBallLanded(ball);
-      }
     }
 
     function onBallLanded(ball) {
@@ -1483,19 +1471,10 @@ nav>
         ball.path = result.steps.map(Number);
         ball.bucketIndex = Number(result.pocket);
         ball.serverResult = result;
-        ball.trajectoryIndex = chooseTrajectoryForMultiplier(
-          result.risk === 'med' ? 'medium' : (result.risk || requestedRisk),
-          requestedRows,
-          Number(result.multiplier)
-        );
         ball.risk = result.risk === 'med' ? 'medium' : (result.risk || requestedRisk);
-        // Continue from the exact current position. Only the remaining curve
-        // changes to the server-confirmed pocket; there is no reset or vertical phase.
-        ball.motionStartX = ball.x;
-        ball.motionStartY = ball.y;
-        ball.motionProgress = 0;
-        ball.motionDuration = Math.max(0.72, (1 - ball.motionProgress) * 1.15);
         ball.serverConfirmed = true;
+        // Start the physics clock only after the authoritative left/right
+        // collision sequence is known; the ball is never reset mid-flight.
         pendingPlinkoRoundIds.add(String(result.round_id));
         return true;
       } catch (error) {

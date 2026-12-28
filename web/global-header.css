@@ -906,3 +906,28 @@ body::before{
  #mbot-global-header .mbot-brand{flex:0 0 112px!important;width:112px!important;min-width:112px!important;max-width:112px!important}
  #mbot-global-header .mbot-brand .mbot-brand-logo{width:112px!important;min-width:112px!important;max-width:112px!important;height:44px!important;max-height:44px!important;transform:none!important}
 }
+
+
+/* Crop transparent padding around the MBET logo artwork. */
+#mbot-global-header .mbot-brand{
+  overflow:hidden!important;
+  justify-content:flex-start!important;
+}
+#mbot-global-header .mbot-brand .mbot-brand-logo{
+  width:150px!important;
+  min-width:150px!important;
+  max-width:none!important;
+  height:48px!important;
+  object-fit:contain!important;
+  object-position:left center!important;
+  transform:scale(1.18)!important;
+  transform-origin:left center!important;
+}
+@media(max-width:600px){
+  #mbot-global-header .mbot-brand{overflow:hidden!important}
+  #mbot-global-header .mbot-brand .mbot-brand-logo{
+    width:138px!important;min-width:138px!important;max-width:none!important;
+    height:44px!important;transform:scale(1.18)!important;
+    transform-origin:left center!important;
+  }
+}

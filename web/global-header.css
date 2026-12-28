@@ -950,3 +950,16 @@ body::before{
 /* Nudge the OWO currency card and blue wallet badge slightly right. */
 #mbot-global-header #mbotCurrencyMark{position:relative!important;left:6px!important}
 #mbot-global-header #mbotWallet .mbot-wallet-action{position:relative!important;left:7px!important}
+
+
+/* Explicitly shift the currency card and wallet circle without changing layout sizing. */
+#mbot-global-header #mbotCurrencyMark{
+  transform:translateX(5px)!important;
+}
+#mbot-global-header #mbotWallet .mbot-wallet-action{
+  transform:translateX(6px)!important;
+}
+@media(max-width:600px){
+  #mbot-global-header #mbotCurrencyMark{transform:translateX(5px)!important}
+  #mbot-global-header #mbotWallet .mbot-wallet-action{transform:translateX(6px)!important}
+}

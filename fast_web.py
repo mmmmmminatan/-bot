@@ -56,4 +56,8 @@ def fast_lobby_dispatch(asset_path):
 
 
 if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=int(__import__("os").environ.get("PORT", "8080")))
+    app.run(
+        host="0.0.0.0",
+        port=int(__import__("os").environ.get("SERVER_PORT") or __import__("os").environ.get("PORT", "8080")),
+        threaded=True,
+    )

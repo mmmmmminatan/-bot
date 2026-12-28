@@ -846,22 +846,33 @@ body::before{
   }
 }
 
-/* 2026-12-28: reduce only the blue wallet circle; preserve the 45px wallet glyph. */
+/* 2026-12-28: compact wallet badge and enlarge MBET logo. */
 #mbot-global-header #mbotWallet .mbot-wallet-action{
-  flex:0 0 55px!important;width:55px!important;height:55px!important;
-  min-width:55px!important;max-width:55px!important;
-  border-radius:50%!important;overflow:hidden!important;
+  flex:0 0 44px!important;width:44px!important;height:44px!important;
+  min-width:44px!important;max-width:44px!important;border-radius:50%!important;
 }
 #mbot-global-header #mbotWallet .mbot-wallet-action svg{
-  flex:0 0 45px!important;width:45px!important;height:45px!important;
-  min-width:45px!important;max-width:45px!important;
+  flex:0 0 32px!important;width:32px!important;height:32px!important;
+  min-width:32px!important;max-width:32px!important;
+}
+#mbot-global-header .mbot-brand{
+  flex:0 1 clamp(90px,24vw,125px)!important;
+  width:clamp(90px,24vw,125px)!important;
+}
+#mbot-global-header .mbot-brand .mbot-brand-logo{
+  height:calc(var(--mbot-header-height) - 6px)!important;
 }
 @media(max-width:600px){
   #mbot-global-header #mbotWallet .mbot-wallet-action{
-    flex:0 0 55px!important;width:55px!important;height:55px!important;
-    min-width:55px!important;max-width:55px!important;
+    flex:0 0 44px!important;width:44px!important;height:44px!important;
+    min-width:44px!important;max-width:44px!important;
   }
   #mbot-global-header #mbotWallet .mbot-wallet-action svg{
-    flex:0 0 45px!important;width:45px!important;height:45px!important;
+    flex:0 0 32px!important;width:32px!important;height:32px!important;
   }
+  #mbot-global-header .mbot-brand{
+    flex:0 1 clamp(90px,26vw,125px)!important;
+    width:clamp(90px,26vw,125px)!important;
+  }
+  #mbot-global-header .mbot-brand .mbot-brand-logo{height:50px!important}
 }

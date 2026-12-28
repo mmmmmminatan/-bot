@@ -920,7 +920,7 @@ nav>
     // or interpolated waypoint curves are used.
     const PLINKO_GRAVITY = 1850;
     const PLINKO_RESTITUTION = 0.46;
-    const PLINKO_HORIZONTAL_IMPULSE = 205;
+    const PLINKO_HORIZONTAL_IMPULSE = 112;
 
     function updateBall(ball, dt) {
       if (ball.finished || ball.cancelled) return;
@@ -986,18 +986,18 @@ nav>
         // Once all server-selected peg collisions have occurred, gravity and
         // horizontal momentum carry the ball naturally into its server pocket.
         if (ball.currentRow >= ball.rows && ball.y >= layout.bucketY - layout.spacingY * 0.2) {
-          ball.x = layout.centerX - (ball.rows * layout.spacingX) / 2
-            + ball.bucketIndex * layout.spacingX;
-          ball.y = layout.bucketY - layout.spacingY * 0.12;
+          const pocketLeft = layout.centerX - (ball.rows * layout.spacingX) / 2;
+          ball.bucketIndex = Math.max(0, Math.min(ball.rows,
+            Math.round((ball.x - pocketLeft) / layout.spacingX)));
           ball.finished = true;
           onBallLanded(ball);
         }
 
-        // Safety boundary: never let a physics error leave a ball stuck forever.
+        // Safety boundary: use the actual simulated landing position.
         if (ball.y > layout.height + layout.spacingY * 2) {
-          ball.x = layout.centerX - (ball.rows * layout.spacingX) / 2
-            + ball.bucketIndex * layout.spacingX;
-          ball.y = layout.bucketY;
+          const pocketLeft = layout.centerX - (ball.rows * layout.spacingX) / 2;
+          ball.bucketIndex = Math.max(0, Math.min(ball.rows,
+            Math.round((ball.x - pocketLeft) / layout.spacingX)));
           ball.finished = true;
           onBallLanded(ball);
         }

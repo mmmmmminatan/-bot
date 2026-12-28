@@ -845,3 +845,44 @@ body::before{
     width:45px!important;height:45px!important;max-width:45px!important;max-height:45px!important;
   }
 }
+
+/* 2026-12-28: keep the 75px wallet badge inside the balance capsule without covering the score. */
+#mbot-global-header #mbotWallet{
+  box-sizing:border-box!important;
+  width:clamp(220px,58vw,280px)!important;
+  max-width:280px!important;
+  height:80px!important;
+  padding:3px 6px!important;
+  gap:8px!important;
+  justify-content:space-between!important;
+}
+#mbot-global-header #mbotWallet .mbot-wallet-action{
+  position:relative!important;
+  display:flex!important;align-items:center!important;justify-content:center!important;
+  flex:0 0 75px!important;width:75px!important;height:75px!important;
+  min-width:75px!important;max-width:75px!important;
+  margin:0!important;padding:0!important;border:0!important;border-radius:50%!important;
+  background:#1478e8!important;color:#fff!important;overflow:hidden!important;
+  transform:none!important;
+}
+#mbot-global-header #mbotWallet .mbot-wallet-action svg{
+  display:block!important;flex:0 0 45px!important;
+  width:45px!important;height:45px!important;
+  min-width:45px!important;max-width:45px!important;
+}
+@media(max-width:600px){
+  #mbot-global-header{height:88px!important;min-height:88px!important}
+  body{padding-top:88px!important}
+  body.mbot-desktop-has-header{padding-top:88px!important}
+  #mbot-global-header #mbotWallet{
+    width:clamp(220px,58vw,280px)!important;max-width:280px!important;
+    height:80px!important;min-height:80px!important;
+    padding:3px 6px!important;gap:8px!important;
+  }
+  #mbot-global-header #mbotWallet .mbot-wallet-action{
+    flex:0 0 75px!important;width:75px!important;height:75px!important;
+  }
+  #mbot-global-header #mbotWallet .mbot-wallet-action svg{
+    flex:0 0 45px!important;width:45px!important;height:45px!important;
+  }
+}

@@ -945,3 +945,8 @@ body::before{
     width:32px!important;height:32px!important;
   }
 }
+
+
+/* Nudge the OWO currency card and blue wallet badge slightly right. */
+#mbot-global-header #mbotCurrencyMark{position:relative!important;left:3px!important}
+#mbot-global-header #mbotWallet .mbot-wallet-action{position:relative!important;left:4px!important}

@@ -12,7 +12,7 @@ import sqlite3
 import threading
 from datetime import date, datetime
 
-import libsql_experimental as libsql
+libsql = None  # Loaded only when the Turso backend is selected.
 
 TURSO_DATABASE_URL = os.environ.get("TURSO_DATABASE_URL", "").strip()
 TURSO_AUTH_TOKEN = os.environ.get("TURSO_AUTH_TOKEN", "").strip()
@@ -361,7 +361,9 @@ class TursoCursor:
 
 class TursoConnection:
     def __init__(self, connect_timeout=None, read_only=False):
-        global _INITIALIZED
+        global _INITIALIZED, libsql
+        if libsql is None:
+            import libsql_experimental as libsql
         if not TURSO_DATABASE_URL or not TURSO_AUTH_TOKEN:
             raise RuntimeError("TURSO_DATABASE_URL and TURSO_AUTH_TOKEN are required.")
         # Keep one libSQL embedded-replica connection per worker thread.

@@ -997,8 +997,11 @@ nav>
           const routeBit = Number(ball.path[row] || 0);
           const diagonalSide = routeBit === 0 ? -1 : 1;
           const style = getBounceStyle(ball, row);
-          const diagonalReach = (layout.pegRadius + layout.ballRadius) *
-            (1.02 + (style.kick - 0.82) * 0.08);
+          // Keep every preset visibly diagonal: never aim at the point
+          // directly below the ball. The 11th preset changes the rebound to
+          // a near-vertical lift, but its approach still has lateral travel.
+          const diagonalReach = layout.spacingX *
+            (0.24 + Math.min(0.12, Math.abs(style.kick - 0.82) * 0.08));
           ball.motionPlan.push({
             x: (peg ? peg.x : leftEdge + rightsAtRow[row] * layout.spacingX) + diagonalSide * diagonalReach,
             y: (peg ? peg.y : layout.startY + row * layout.spacingY) +

@@ -925,70 +925,104 @@ nav>
     function updateBall(ball, dt) {
       if (ball.finished || ball.cancelled) return;
       if (!ball.serverConfirmed || !Array.isArray(ball.path)) {
-        // Keep the ball at the launch point until the server-authoritative
-        // collision decisions arrive. This avoids showing a fake route.
         ball.trail.length = 0;
         return;
       }
 
-      // Slow the simulation clock without changing the physics or server-authoritative result.
-      // This gives each ball a visibly longer, continuous fall instead of racing through the board.
       const PLINKO_TIME_SCALE = 0.30;
       const frameDt = Math.min(Math.max(dt, 0), 1 / 30) * PLINKO_TIME_SCALE;
       const substeps = Math.max(1, Math.ceil(frameDt / (1 / 240)));
       const stepDt = frameDt / substeps;
+      const minDistance = layout.ballRadius + layout.pegRadius;
+
+      // Keep a per-ball contact set so a peg can only impart one impulse.
+      // Collision detection remains active against every peg until the ball
+      // physically reaches the pocket area.
+      if (!ball.hitPegIds) ball.hitPegIds = new Set();
+
       for (let s = 0; s < substeps && !ball.finished; s++) {
+        const prevX = ball.x;
+        const prevY = ball.y;
         ball.vy += PLINKO_GRAVITY * stepDt;
         ball.x += ball.vx * stepDt;
         ball.y += ball.vy * stepDt;
 
-        // Resolve the nearest peg in the next row with a real circle collision.
-        const row = ball.currentRow;
-        if (row < ball.rows) {
-          const rowPegs = pegs.filter(peg => peg.row === row);
-          let hitPeg = null;
-          let hitDistance = Infinity;
-          for (const peg of rowPegs) {
-            const dx = ball.x - peg.x;
-            const dy = ball.y - peg.y;
-            const distance = Math.hypot(dx, dy);
-            const minDistance = layout.ballRadius + layout.pegRadius;
-            if (distance < minDistance && distance < hitDistance) {
-              hitDistance = distance;
-              hitPeg = peg;
+        let nearestPeg = null;
+        let nearestT = Infinity;
+        let nearestX = 0;
+        let nearestY = 0;
+
+        // Swept circle-vs-circle test prevents tunnelling between frames.
+        // Check the complete peg field, not only the current logical row.
+        for (let i = 0; i < pegs.length; i++) {
+          const peg = pegs[i];
+          if (ball.hitPegIds.has(i)) continue;
+
+          const segX = ball.x - prevX;
+          const segY = ball.y - prevY;
+          const relX = prevX - peg.x;
+          const relY = prevY - peg.y;
+          const aa = segX * segX + segY * segY;
+          const bb = 2 * (relX * segX + relY * segY);
+          const cc = relX * relX + relY * relY - minDistance * minDistance;
+          let t = Infinity;
+
+          if (cc <= 0) {
+            t = 0;
+          } else if (aa > 1e-9) {
+            const discriminant = bb * bb - 4 * aa * cc;
+            if (discriminant >= 0) {
+              const root = Math.sqrt(discriminant);
+              const t1 = (-bb - root) / (2 * aa);
+              const t2 = (-bb + root) / (2 * aa);
+              if (t1 >= 0 && t1 <= 1) t = t1;
+              else if (t2 >= 0 && t2 <= 1) t = t2;
             }
           }
 
-          if (hitPeg && ball.lastCollisionRow !== row) {
-            const dx = ball.x - hitPeg.x;
-            const dy = ball.y - hitPeg.y;
-            const distance = Math.max(0.001, Math.hypot(dx, dy));
-            const nx = dx / distance;
-            const ny = dy / distance;
-            const minDistance = layout.ballRadius + layout.pegRadius;
-            ball.x = hitPeg.x + nx * minDistance;
-            ball.y = hitPeg.y + ny * minDistance;
-
-            const normalVelocity = ball.vx * nx + ball.vy * ny;
-            if (normalVelocity < 0) {
-              ball.vx -= (1 + PLINKO_RESTITUTION) * normalVelocity * nx;
-              ball.vy -= (1 + PLINKO_RESTITUTION) * normalVelocity * ny;
-            }
-
-            const direction = Number(ball.path[row]) === 1 ? 1 : -1;
-            ball.vx += direction * PLINKO_HORIZONTAL_IMPULSE;
-            ball.vy = Math.max(260, Math.abs(ball.vy) * 0.72);
-            hitPeg.pulse = 1;
-            playPegSound(row);
-            ball.lastCollisionRow = row;
-            ball.currentRow++;
-            ball.collisionCount++;
+          if (t < nearestT) {
+            nearestT = t;
+            nearestPeg = peg;
+            nearestX = prevX + segX * t;
+            nearestY = prevY + segY * t;
           }
         }
 
-        // Once all server-selected peg collisions have occurred, gravity and
-        // horizontal momentum carry the ball naturally into its server pocket.
-        if (ball.currentRow >= ball.rows && ball.y >= layout.bucketY - layout.spacingY * 0.2) {
+        if (nearestPeg) {
+          const dx = nearestX - nearestPeg.x;
+          const dy = nearestY - nearestPeg.y;
+          const distance = Math.max(0.001, Math.hypot(dx, dy));
+          const nx = dx / distance;
+          const ny = dy / distance;
+
+          // Place the ball just outside the peg and reflect its velocity.
+          ball.x = nearestPeg.x + nx * (minDistance + 0.05);
+          ball.y = nearestPeg.y + ny * (minDistance + 0.05);
+          const normalVelocity = ball.vx * nx + ball.vy * ny;
+          if (normalVelocity < 0) {
+            ball.vx -= (1 + PLINKO_RESTITUTION) * normalVelocity * nx;
+            ball.vy -= (1 + PLINKO_RESTITUTION) * normalVelocity * ny;
+          }
+
+          // Server path remains authoritative for the round result. Its
+          // corresponding step supplies the intended lateral bias on contact.
+          const pathRow = Math.min(ball.currentRow, ball.path.length - 1);
+          if (pathRow >= 0 && Number.isFinite(Number(ball.path[pathRow]))) {
+            const direction = Number(ball.path[pathRow]) === 1 ? 1 : -1;
+            ball.vx += direction * PLINKO_HORIZONTAL_IMPULSE;
+            if (nearestPeg.row >= ball.currentRow) ball.currentRow = Math.min(ball.rows, nearestPeg.row + 1);
+          }
+
+          const pegIndex = pegs.indexOf(nearestPeg);
+          if (pegIndex >= 0) ball.hitPegIds.add(pegIndex);
+          nearestPeg.pulse = 1;
+          playPegSound(nearestPeg.row);
+          ball.collisionCount++;
+        }
+
+        // Do not disable collisions after the final planned row: the full
+        // board remains collidable until the ball reaches the pocket.
+        if (ball.y >= layout.bucketY - layout.spacingY * 0.2) {
           const pocketLeft = layout.centerX - (ball.rows * layout.spacingX) / 2;
           ball.bucketIndex = Math.max(0, Math.min(ball.rows,
             Math.round((ball.x - pocketLeft) / layout.spacingX)));
@@ -996,7 +1030,6 @@ nav>
           onBallLanded(ball);
         }
 
-        // Safety boundary: use the actual simulated landing position.
         if (ball.y > layout.height + layout.spacingY * 2) {
           const pocketLeft = layout.centerX - (ball.rows * layout.spacingX) / 2;
           ball.bucketIndex = Math.max(0, Math.min(ball.rows,

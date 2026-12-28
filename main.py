@@ -8252,6 +8252,12 @@ def web_redeem_code_api():
 
 @app.route("/")
 def home():
+    # Some Discord Developer Portal configurations use the site root as the
+    # OAuth redirect URI. Handle that callback here as well as /callback;
+    # otherwise Discord returns ?code=... to the lobby and no session is made.
+    if request.args.get("code") or request.args.get("error"):
+        return web_callback()
+
     # Public lobby HTML is identical for guests and signed-in users; account
     # details load separately. Cache briefly to speed up repeat visits.
     return send_from_directory(str(WEB_DIR), "index.html", max_age=60, conditional=True)

@@ -931,7 +931,10 @@ nav>
         return;
       }
 
-      const frameDt = Math.min(Math.max(dt, 0), 1 / 30);
+      // Slow the simulation clock without changing the physics or server-authoritative result.
+      // This gives each ball a visibly longer, continuous fall instead of racing through the board.
+      const PLINKO_TIME_SCALE = 0.30;
+      const frameDt = Math.min(Math.max(dt, 0), 1 / 30) * PLINKO_TIME_SCALE;
       const substeps = Math.max(1, Math.ceil(frameDt / (1 / 240)));
       const stepDt = frameDt / substeps;
       for (let s = 0; s < substeps && !ball.finished; s++) {

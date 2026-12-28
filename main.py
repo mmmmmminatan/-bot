@@ -12961,9 +12961,12 @@ def api_classic_road_forfeit():
 
 
 def run_web():
-    # Bot-Hosting.net exposes the web port as SERVER_PORT.
-    port = int(os.environ.get("SERVER_PORT") or os.environ.get("PORT", 8080))
-    app.run(host="0.0.0.0", port=port, use_reloader=False)
+    # MWS Web公開はPORT環境変数で割り当てポートを渡す。
+    # SERVER_PORTは他ホスティング向けのフォールバックとして扱う。
+    raw_port = os.environ.get("PORT") or os.environ.get("SERVER_PORT") or "8080"
+    port = int(raw_port)
+    print(f"[WEB] Starting Flask on 0.0.0.0:{port} (PORT={os.environ.get('PORT')!r}, SERVER_PORT={os.environ.get('SERVER_PORT')!r})", flush=True)
+    app.run(host="0.0.0.0", port=port, use_reloader=False, threaded=True)
 
 
 # ==========================================

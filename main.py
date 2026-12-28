@@ -12955,7 +12955,8 @@ def api_classic_road_forfeit():
 
 
 def run_web():
-    port = int(os.environ.get("PORT", 8080))
+    # Bot-Hosting.net exposes the web port as SERVER_PORT.
+    port = int(os.environ.get("SERVER_PORT") or os.environ.get("PORT", 8080))
     app.run(host="0.0.0.0", port=port, use_reloader=False)
 
 

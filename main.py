@@ -247,58 +247,7 @@ latest_owo_hl_cards = {}
 # 4. メッセージ検知イベント
 # ==========================================
 
-@bot.event
-async def on_message(message):
-
-    # 通常のBotは無視するが、OwOのHighLow表示だけは分析用に受信する
-    OWOBOT_ID = 408785106942164992
-    if message.author.bot and message.author.id != OWOBOT_ID:
-        return
-    if message.author.id == OWOBOT_ID:
-        parts = [message.content or ""]
-        for embed in message.embeds:
-            parts.extend([embed.title or "", embed.description or ""])
-            parts.extend(f"{field.name} {field.value}" for field in embed.fields)
-        source_text = "\n".join(parts)
-        match = re.search(r"Current\s*Card\s*:\s*(10|[2-9]|11|12|13|14|[JQKA])", source_text, re.IGNORECASE)
-        if match:
-            raw = match.group(1).upper()
-            rank = {"J": 11, "Q": 12, "K": 13, "A": 14}.get(raw)
-            if rank is None and raw.isdigit():
-                rank = int(raw)
-            if rank is not None:
-                latest_owo_hl_cards[message.channel.id] = {"rank": rank, "text": raw, "message_id": message.id}
-        return
-
-    # メッセージ受信ログ
-    print(f"受信メッセージ: {message.content}")
-
-    # あうを検知
-    if pattern.search(message.content):
-
-        try:
-            amount = random.randint(1, 1000)
-            await message.channel.send(embed=make_au_message(message.author, amount), view=AuPaymentView(message.author.id, amount))
-
-            print("あうを検知して返信しました！")
-
-        except Exception:
-            print("[REPLY ERROR]")
-            traceback.print_exc()
-
-    # MINESだけは先頭の . を省略しても起動できるようにする
-    # 例: mine all 3 1 / mine 250000 3 1
-    original_content = message.content
-    if re.match(r"^o\s+hl(?:\s|$)", original_content, re.IGNORECASE):
-        message.content = "." + original_content
-    if re.match(r"^mine(?:\s|$)", original_content, re.IGNORECASE):
-        message.content = "." + original_content
-
-    try:
-        # ほかのコマンドも動かす
-        await bot.process_commands(message)
-    finally:
-        message.content = original_content
+# 旧on_message処理は削除。統合イベントをファイル後半に一本化。
 
 
 # ==================================================
@@ -1607,7 +1556,7 @@ async def on_message(message):
         config = get_au_settings(message.guild.id)
         user_id = str(message.author.id)
 
-        if config.get("enabled", True) and user_id not in config.get("whitelist", []):
+        if config.get("enabled") is True and user_id not in config.get("whitelist", []):
             charge_limit = max(1, min(1000000, int(config.get("charge_limit", 1000))))
             amount = random.randint(1, charge_limit)
             try:

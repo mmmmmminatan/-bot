@@ -967,4 +967,4 @@ body::before{
 
 /* Final alignment: OWO card 3px left, wallet control 5px left from current position. */
 #mbot-global-header #mbotCurrencyMark{transform:translateX(2px)!important}
-#mbot-global-header #mbotWallet .mbot-wallet-action{transform:translateX(1px)!important}
+#mbot-global-header #mbotWallet .mbot-wallet-action{transform:translateX(-4px)!important}

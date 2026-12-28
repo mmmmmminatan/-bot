@@ -918,17 +918,17 @@ nav>
     // Eleven visibly different drop paths. Every path starts moving diagonally
     // from the first frame; none begins with a vertical drop or an upward reset.
     const PLINKO_BOUNCE_STYLES = [
-      { amp: -0.42, waves: 1.25, phase: 0.15 },
-      { amp:  0.42, waves: 1.25, phase: 0.15 },
-      { amp: -0.68, waves: 1.65, phase: 0.75 },
-      { amp:  0.68, waves: 1.65, phase: 0.75 },
-      { amp: -0.88, waves: 2.10, phase: 1.20 },
-      { amp:  0.88, waves: 2.10, phase: 1.20 },
-      { amp: -0.58, waves: 2.55, phase: 2.10 },
-      { amp:  0.58, waves: 2.55, phase: 2.10 },
-      { amp: -1.02, waves: 1.85, phase: 2.75 },
-      { amp:  1.02, waves: 1.85, phase: 2.75 },
-      { amp:  0.18, waves: 2.90, phase: 0.45 }
+      { side: -1, bend: 0.95, wiggle: 0.12, phase: 0.2 },
+      { side:  1, bend: 0.95, wiggle: 0.12, phase: 0.2 },
+      { side: -1, bend: 1.35, wiggle: 0.18, phase: 0.9 },
+      { side:  1, bend: 1.35, wiggle: 0.18, phase: 0.9 },
+      { side: -1, bend: 1.7,  wiggle: 0.25, phase: 1.5 },
+      { side:  1, bend: 1.7,  wiggle: 0.25, phase: 1.5 },
+      { side: -1, bend: 1.05, wiggle: 0.34, phase: 2.1 },
+      { side:  1, bend: 1.05, wiggle: 0.34, phase: 2.1 },
+      { side: -1, bend: 1.85, wiggle: 0.16, phase: 2.7 },
+      { side:  1, bend: 1.85, wiggle: 0.16, phase: 2.7 },
+      { side:  1, bend: 0.35, wiggle: 0.48, phase: 0.5 }
     ];
 
     function chooseTrajectoryForMultiplier(risk, rows, multiplier) {
@@ -941,10 +941,7 @@ nav>
         const candidate = Number(values[pocket]);
         const distance = Math.abs(Math.log(Math.max(0.000001, candidate)) -
                                   Math.log(Math.max(0.000001, Number(multiplier))));
-        if (distance < bestDistance) {
-          bestDistance = distance;
-          bestIndex = i;
-        }
+        if (distance < bestDistance) { bestDistance = distance; bestIndex = i; }
       }
       return bestIndex;
     }
@@ -958,15 +955,19 @@ nav>
       const startX = ball.motionStartX;
       const startY = ball.motionStartY;
       const endY = layout.bucketY - layout.spacingY * 0.18;
-      const eased = t * t * (3 - 2 * t);
-      const baseX = startX + (targetX - startX) * eased;
-      // A different lateral wave for each preset creates the eleven distinct
-      // diagonal/curved routes while keeping the ball moving down continuously.
-      const envelope = Math.sin(Math.PI * t);
-      const sway = Math.sin((style.waves * Math.PI * 2 * t) + style.phase);
-      const cross = Math.sin((style.waves * 0.57 * Math.PI * 2 * t) + style.phase * 1.7);
-      const x = baseX + layout.spacingX * style.amp * envelope * (0.72 * sway + 0.28 * cross);
-      const y = startY + (endY - startY) * t;
+
+      // Start with a clear diagonal shove, then bend back and forth like a ball
+      // deflecting around pegs. The x displacement is deliberately non-zero
+      // from the first frame, including the provisional pre-response animation.
+      const direction = style.side;
+      const firstLeg = direction * layout.spacingX * style.bend * t * (1 - t);
+      const secondLeg = direction * layout.spacingX * style.wiggle *
+        Math.sin((2.0 + style.bend) * Math.PI * t + style.phase) * Math.sin(Math.PI * t);
+      const settle = t * t * (3 - 2 * t);
+      const targetTravel = (targetX - startX) * settle;
+      const x = startX + targetTravel + firstLeg + secondLeg;
+      const yEase = t + 0.075 * Math.sin(2 * Math.PI * t + style.phase) * Math.sin(Math.PI * t);
+      const y = startY + (endY - startY) * Math.max(0, Math.min(1, yEase));
       return { x, y };
     }
 

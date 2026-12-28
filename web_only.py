@@ -1,5 +1,9 @@
 """Run the Flask web app without starting the Discord bot process."""
 
+# The web process must use Cloudflare D1; keep the Discord bot process independent.
+import os
+os.environ["DATABASE_BACKEND"] = "d1"
+
 from main import (
     app, run_web, WEB_DIR, session, request, jsonify, web_th_csrf_ok,
     excavation_read_score, excavation_write_score, schedule_web_coin_log,

@@ -897,12 +897,13 @@ nav>
       const startX = layout.centerX + (Math.random() - 0.5) * (layout.spacingX * 0.12);
       const ball = {
         betAmount, rows, risk: preview.risk || currentRisk,
-        path: null, bucketIndex: null, currentRow: 0,
+        path: null, bucketIndex: Math.floor(Math.random() * (rows + 1)), currentRow: 0,
         x: startX, y: layout.startY - layout.spacingY * 0.9,
-        vx: (Math.random() < 0.5 ? -1 : 1) * layout.spacingX * (1.15 + Math.random() * 0.35), vy: 0, gravity: layout.spacingY * 9.5,
         finished: false, serverConfirmed: false, serverResult: null,
         color: preview.risk === 'high' ? '#ff2a55' : preview.risk === 'medium' ? '#ff7b00' : '#ffbb00',
-        trail: [], hitPegRows: new Set(), elapsed: 0, bounceSeed: Math.floor(Math.random() * 8), previewDrift: (Math.random() < 0.5 ? -1 : 1) * layout.spacingX * (1.25 + Math.random() * 0.45), previewTurnAt: 0.10 + Math.random() * 0.10
+        trail: [], elapsed: 0, trajectoryIndex: Math.floor(Math.random() * 11),
+        motionProgress: 0, motionDuration: 1.65, motionStartX: startX,
+        motionStartY: layout.startY - layout.spacingY * 0.9
       };
       balls.push(ball);
       return ball;
@@ -914,28 +915,25 @@ nav>
       return pegs[offset + colIndex];
     }
 
-    // Eleven trajectory presets: ten varied diagonal/curved rebounds plus
-    // one near-vertical rebound. These are visual paths only; server steps
-    // and the server pocket remain authoritative.
+    // Eleven visibly different drop paths. Every path starts moving diagonally
+    // from the first frame; none begins with a vertical drop or an upward reset.
     const PLINKO_BOUNCE_STYLES = [
-      { side: -1, lift: 0.76, kick: 0.82, arc: -0.18 },
-      { side:  1, lift: 0.76, kick: 0.82, arc:  0.18 },
-      { side: -1, lift: 0.92, kick: 1.08, arc: -0.32 },
-      { side:  1, lift: 0.92, kick: 1.08, arc:  0.32 },
-      { side: -1, lift: 0.68, kick: 1.28, arc: -0.46 },
-      { side:  1, lift: 0.68, kick: 1.28, arc:  0.46 },
-      { side: -1, lift: 1.02, kick: 1.48, arc: -0.22 },
-      { side:  1, lift: 1.02, kick: 1.48, arc:  0.22 },
-      { side: -1, lift: 0.84, kick: 1.16, arc:  0.54 },
-      { side:  1, lift: 0.84, kick: 1.16, arc: -0.54 },
-      { side:  0, lift: 1.18, kick: 0.18, arc:  0.00 }
+      { amp: -0.42, waves: 1.25, phase: 0.15 },
+      { amp:  0.42, waves: 1.25, phase: 0.15 },
+      { amp: -0.68, waves: 1.65, phase: 0.75 },
+      { amp:  0.68, waves: 1.65, phase: 0.75 },
+      { amp: -0.88, waves: 2.10, phase: 1.20 },
+      { amp:  0.88, waves: 2.10, phase: 1.20 },
+      { amp: -0.58, waves: 2.55, phase: 2.10 },
+      { amp:  0.58, waves: 2.55, phase: 2.10 },
+      { amp: -1.02, waves: 1.85, phase: 2.75 },
+      { amp:  1.02, waves: 1.85, phase: 2.75 },
+      { amp:  0.18, waves: 2.90, phase: 0.45 }
     ];
 
     function chooseTrajectoryForMultiplier(risk, rows, multiplier) {
       const values = MULTIPLIERS[risk] && MULTIPLIERS[risk][rows];
       if (!Array.isArray(values) || !values.length) return 10;
-      // Give each of the 11 presets a representative multiplier spread
-      // across the available pockets, then choose the closest multiplier.
       let bestIndex = 0;
       let bestDistance = Infinity;
       for (let i = 0; i < PLINKO_BOUNCE_STYLES.length; i++) {
@@ -951,157 +949,66 @@ nav>
       return bestIndex;
     }
 
-    function getBounceStyle(ball, row) {
-      const routeBit = Number(ball.path[row] || 0);
-      const style = PLINKO_BOUNCE_STYLES[Number(ball.trajectoryIndex) || 0];
-      // Preserve the server's left/right route while varying the rebound shape.
-      const routeSide = routeBit === 0 ? -1 : 1;
-      return {
-        ...style,
-        side: style.side === 0 ? 0 : routeSide * Math.abs(style.side)
-      };
+    function plinkoPathPosition(ball, progress) {
+      const t = Math.max(0, Math.min(1, progress));
+      const style = PLINKO_BOUNCE_STYLES[ball.trajectoryIndex] || PLINKO_BOUNCE_STYLES[0];
+      const pocketCount = ball.rows + 1;
+      const leftEdge = layout.centerX - ((pocketCount - 1) * layout.spacingX) / 2;
+      const targetX = leftEdge + Number(ball.bucketIndex ?? Math.floor(ball.rows / 2)) * layout.spacingX;
+      const startX = ball.motionStartX;
+      const startY = ball.motionStartY;
+      const endY = layout.bucketY - layout.spacingY * 0.18;
+      const eased = t * t * (3 - 2 * t);
+      const baseX = startX + (targetX - startX) * eased;
+      // A different lateral wave for each preset creates the eleven distinct
+      // diagonal/curved routes while keeping the ball moving down continuously.
+      const envelope = Math.sin(Math.PI * t);
+      const sway = Math.sin((style.waves * Math.PI * 2 * t) + style.phase);
+      const cross = Math.sin((style.waves * 0.57 * Math.PI * 2 * t) + style.phase * 1.7);
+      const x = baseX + layout.spacingX * style.amp * envelope * (0.72 * sway + 0.28 * cross);
+      const y = startY + (endY - startY) * t;
+      return { x, y };
     }
 
     function updateBall(ball, dt) {
       if (ball.finished || ball.cancelled) return;
-      const steps = Math.max(1, Math.ceil(dt / (1 / 120)));
-      const h = dt / steps;
+      ball.motionProgress = Math.min(1, ball.motionProgress + dt / ball.motionDuration);
+      const point = plinkoPathPosition(ball, ball.motionProgress);
+      ball.x = point.x;
+      ball.y = point.y;
 
-      // Server steps define the exact sequence of gaps. The ball follows them
-      // continuously; the eight styles only change the bounce arc, never its
-      // destination. No coordinate snapping or teleporting is used.
-      if (ball.serverConfirmed && !ball.motionPlan) {
-        const rightsAtRow = [];
-        let rights = 0;
-        for (let row = 0; row < ball.rows; row++) {
-          rights += Number(ball.path[row] || 0);
-          rightsAtRow.push(rights);
-        }
-        const leftEdge = layout.centerX - (ball.rows * layout.spacingX) / 2;
-        const centerPocket = ball.rows / 2;
-        const edgeDistance = Math.abs(Number(ball.bucketIndex) - centerPocket) / Math.max(1, centerPocket);
-        // Ordinary multipliers keep the full peg-by-peg route. Extreme edge
-        // multipliers may use longer airborne arcs, skipping visual peg rows
-        // just like the reference: 125x/1000x need not hit every single peg.
-        const skipStride = edgeDistance >= 0.92 ? 3 : edgeDistance >= 0.68 ? 2 : 1;
-        const lastNormalRow = Math.min(ball.rows - 1, Math.max(3, Math.floor(ball.rows * 0.38)));
-        ball.motionPlan = [];
-        for (let row = 0; row < ball.rows; row++) {
-          if (row > lastNormalRow && skipStride > 1 && (row - lastNormalRow) % skipStride !== 0 && row !== ball.rows - 1) continue;
-          // Aim for the lower diagonal shoulder of the server-selected peg,
-          // not the gap directly beneath it. The ball passes beside the peg,
-          // then rebounds across the next gap like the reference animation.
-          const rightsBefore = row === 0 ? 0 : rightsAtRow[row - 1];
-          const pegCol = 1 + rightsBefore;
-          const peg = getPegAt(row, pegCol);
-          const routeBit = Number(ball.path[row] || 0);
-          const diagonalSide = routeBit === 0 ? -1 : 1;
-          const style = getBounceStyle(ball, row);
-          // Keep every preset visibly diagonal: never aim at the point
-          // directly below the ball. The 11th preset changes the rebound to
-          // a near-vertical lift, but its approach still has lateral travel.
-          const diagonalReach = layout.spacingX *
-            (0.24 + Math.min(0.12, Math.abs(style.kick - 0.82) * 0.08));
-          ball.motionPlan.push({
-            x: (peg ? peg.x : leftEdge + rightsAtRow[row] * layout.spacingX) + diagonalSide * diagonalReach,
-            y: (peg ? peg.y : layout.startY + row * layout.spacingY) +
-              (layout.pegRadius + layout.ballRadius) * (0.48 + style.lift * 0.06),
-            row,
-            isPocket: false
-          });
-        }
-        const finalX = leftEdge + Number(ball.bucketIndex) * layout.spacingX;
-        ball.motionPlan.push({
-          x: finalX,
-          y: layout.bucketY - layout.spacingY * 0.18,
-          row: ball.rows,
-          isPocket: true
-        });
-        ball.motionIndex = 0;
-        ball.bouncePhase = 0;
-      }
-
-      for (let n = 0; n < steps; n++) {
-        ball.elapsed += h;
-
-        if (!ball.serverConfirmed) {
-          // Provisional motion is random-looking until the authoritative route arrives.
-          if (ball.elapsed >= ball.previewTurnAt) {
-            ball.previewDrift *= -1;
-            ball.previewTurnAt += 0.16 + Math.random() * 0.22;
+      // Pulse the closest peg as the ball passes its row. This is only a visual
+      // collision cue; the server-selected pocket and multiplier stay authoritative.
+      const rowProgress = ball.motionProgress * ball.rows;
+      const row = Math.min(ball.rows - 1, Math.floor(rowProgress));
+      if (row >= 0 && row > (ball.lastPulseRow ?? -1)) {
+        const pegY = layout.startY + row * layout.spacingY;
+        if (Math.abs(ball.y - pegY) < layout.spacingY * 0.22) {
+          let nearest = null;
+          let nearestDistance = Infinity;
+          for (const peg of pegs) {
+            if (peg.row !== row) continue;
+            const d = Math.hypot(peg.x - ball.x, peg.y - ball.y);
+            if (d < nearestDistance) { nearestDistance = d; nearest = peg; }
           }
-          const driftResponse = Math.min(1, h * 7.5);
-          ball.vx += (ball.previewDrift - ball.vx) * driftResponse;
-          ball.vy += ball.gravity * h;
-          ball.x += ball.vx * h;
-          ball.y += ball.vy * h;
-          const leftLimit = layout.centerX - layout.spacingX * 1.2;
-          const rightLimit = layout.centerX + layout.spacingX * 1.2;
-          if (ball.x < leftLimit) { ball.x = leftLimit; ball.vx = Math.abs(ball.vx) * 0.45; ball.previewDrift = Math.abs(ball.previewDrift); }
-          if (ball.x > rightLimit) { ball.x = rightLimit; ball.vx = -Math.abs(ball.vx) * 0.45; ball.previewDrift = -Math.abs(ball.previewDrift); }
-          if (ball.y > layout.bucketY - layout.spacingY * 0.12) {
-            ball.y = layout.bucketY - layout.spacingY * 0.12;
-            ball.vy = 0;
-            ball.vx *= 0.94;
+          if (nearest && nearestDistance < layout.spacingX * 0.58) {
+            nearest.pulse = 1;
+            playPegSound(row);
           }
-          continue;
+          ball.lastPulseRow = row;
         }
-
-        const target = ball.motionPlan[ball.motionIndex];
-        if (!target) continue;
-        const dx = target.x - ball.x;
-        const dy = target.y - ball.y;
-        const distance = Math.hypot(dx, dy);
-        const style = getBounceStyle(ball, Math.min(target.row, ball.rows - 1));
-
-        // A damped physical steering force guides the ball through the
-        // server-selected gap. It accelerates and decelerates naturally.
-        const remaining = Math.max(0.001, distance);
-        const desiredSpeed = Math.min(layout.spacingY * 4.8, Math.max(layout.spacingY * 1.35, remaining * 5.2));
-        const desiredVx = (dx / remaining) * desiredSpeed;
-        const desiredVy = (dy / remaining) * desiredSpeed;
-        const response = Math.min(1, h * 8.5);
-        ball.vx += (desiredVx - ball.vx) * response;
-        ball.vy += (desiredVy - ball.vy) * response;
-        ball.x += ball.vx * h;
-        ball.y += ball.vy * h;
-
-        // Add one visible rebound arc per peg interval. This changes velocity
-        // only; position remains continuous from the previous frame.
-        if (target.isPocket && distance < layout.spacingY * 0.22) {
-          ball.finished = true;
-          onBallLanded(ball);
-          break;
-        }
-
-        if (!target.isPocket && distance < layout.spacingY * 0.23) {
-          const pegRow = target.row;
-          const routeBit = Number(ball.path[pegRow] || 0);
-          const direction = routeBit === 0 ? -1 : 1;
-          const arc = style.arc * layout.spacingX * 1.7;
-          ball.vx += direction * layout.spacingX * style.kick * 0.72 + arc;
-          ball.vy = -Math.max(layout.spacingY * 0.55, Math.abs(ball.vy) * style.lift * 0.48);
-          const peg = getPegAt(pegRow, 1 + ball.path.slice(0, pegRow).reduce((sum, v) => sum + Number(v), 0));
-          if (peg) {
-            peg.pulse = 1;
-            playPegSound(pegRow);
-          }
-          ball.motionIndex++;
-          ball.bouncePhase++;
-        }
-
-        // Keep the ball inside the board without snapping it to any peg/pocket.
-        const left = layout.centerX - (ball.rows + 1) * layout.spacingX / 2;
-        const right = layout.centerX + (ball.rows + 1) * layout.spacingX / 2;
-        if (ball.x < left) { ball.x = left; ball.vx = Math.abs(ball.vx) * 0.55; }
-        if (ball.x > right) { ball.x = right; ball.vx = -Math.abs(ball.vx) * 0.55; }
       }
 
       ball.trail.push({ x: ball.x, y: ball.y });
       if (ball.trail.length > 7) ball.trail.shift();
+
+      if (ball.motionProgress >= 1) {
+        ball.finished = true;
+        onBallLanded(ball);
+      }
     }
 
-        function onBallLanded(ball) {
+    function onBallLanded(ball) {
       const multList = MULTIPLIERS[ball.risk][ball.rows];
       const multiplier = Number(ball.serverResult.multiplier);
       const winAmount = Number(ball.serverResult.payout);
@@ -1570,6 +1477,12 @@ nav>
           Number(result.multiplier)
         );
         ball.risk = result.risk === 'med' ? 'medium' : (result.risk || requestedRisk);
+        // Continue from the exact current position. Only the remaining curve
+        // changes to the server-confirmed pocket; there is no reset or vertical phase.
+        ball.motionStartX = ball.x;
+        ball.motionStartY = ball.y;
+        ball.motionProgress = 0;
+        ball.motionDuration = Math.max(0.72, (1 - ball.motionProgress) * 1.15);
         ball.serverConfirmed = true;
         pendingPlinkoRoundIds.add(String(result.round_id));
         return true;

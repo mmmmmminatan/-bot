@@ -826,22 +826,22 @@ body::before{
 }
 
 
-/* Requested wallet sizing: 85px blue circle, 55px white wallet glyph. */
+/* Requested wallet sizing: 78px blue circle, 50px white wallet glyph. */
 #mbot-global-header .mbot-wallet-action{
-  width:85px!important;height:85px!important;flex:0 0 85px!important;
-  min-width:85px!important;max-width:85px!important;overflow:hidden!important;
+  width:78px!important;height:78px!important;flex:0 0 78px!important;
+  min-width:78px!important;max-width:78px!important;overflow:hidden!important;
   box-sizing:border-box!important;
 }
 #mbot-global-header .mbot-wallet-action svg{
-  display:block!important;width:55px!important;height:55px!important;
-  max-width:55px!important;max-height:55px!important;flex:0 0 55px!important;
+  display:block!important;width:50px!important;height:50px!important;
+  max-width:50px!important;max-height:50px!important;flex:0 0 50px!important;
 }
 @media(max-width:600px){
   #mbot-global-header .mbot-wallet-action{
-    width:85px!important;height:85px!important;flex:0 0 85px!important;
-    min-width:85px!important;max-width:85px!important;
+    width:78px!important;height:78px!important;flex:0 0 78px!important;
+    min-width:78px!important;max-width:78px!important;
   }
   #mbot-global-header .mbot-wallet-action svg{
-    width:55px!important;height:55px!important;max-width:55px!important;max-height:55px!important;
+    width:50px!important;height:50px!important;max-width:50px!important;max-height:50px!important;
   }
 }

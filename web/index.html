@@ -469,6 +469,35 @@
 }
 </style>
 
+
+<style id="all-game-cards-match-original-frame">
+/* Every game poster uses the same 130px x 185.72px frame as MBET ORIGINAL. */
+.game-category:not([aria-labelledby="newGamesTitle"]) .games{
+  display:flex!important;flex-wrap:nowrap!important;align-items:flex-start!important;
+  justify-content:flex-start!important;gap:4px!important;
+  overflow-x:auto!important;overflow-y:hidden!important;
+  scroll-snap-type:x mandatory!important;scrollbar-width:none!important;
+  padding:8px 2px 12px!important;
+}
+.game-category:not([aria-labelledby="newGamesTitle"]) .games::-webkit-scrollbar{display:none!important}
+.game-category:not([aria-labelledby="newGamesTitle"]) .game{
+  display:flex!important;flex:0 0 130px!important;width:130px!important;
+  min-width:130px!important;max-width:130px!important;height:auto!important;
+  flex-direction:column!important;align-items:stretch!important;
+  padding:2px!important;overflow:hidden!important;scroll-snap-align:start!important;
+}
+.game-category:not([aria-labelledby="newGamesTitle"]) .game-icon{
+  display:block!important;flex:0 0 185.72px!important;
+  width:130px!important;min-width:130px!important;max-width:130px!important;
+  height:185.72px!important;min-height:185.72px!important;max-height:185.72px!important;
+  aspect-ratio:auto!important;object-fit:cover!important;overflow:hidden!important;
+}
+.game-category:not([aria-labelledby="newGamesTitle"]) .game-icon img{
+  display:block!important;width:100%!important;height:100%!important;
+  object-fit:cover!important;object-position:center!important;
+}
+</style>
+
 </head>
 <body>
   <div class="shell">

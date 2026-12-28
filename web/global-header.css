@@ -826,22 +826,22 @@ body::before{
 }
 
 
-/* Enlarge the blue wallet circle and wallet glyph together, keeping both inside the balance frame. */
+/* Requested wallet sizing: 85px blue circle, 55px white wallet glyph. */
 #mbot-global-header .mbot-wallet-action{
-  width:72px!important;height:72px!important;flex:0 0 72px!important;
-  min-width:72px!important;max-width:72px!important;overflow:hidden!important;
+  width:85px!important;height:85px!important;flex:0 0 85px!important;
+  min-width:85px!important;max-width:85px!important;overflow:hidden!important;
   box-sizing:border-box!important;
 }
 #mbot-global-header .mbot-wallet-action svg{
-  display:block!important;width:48px!important;height:48px!important;
-  max-width:48px!important;max-height:48px!important;flex:0 0 48px!important;
+  display:block!important;width:55px!important;height:55px!important;
+  max-width:55px!important;max-height:55px!important;flex:0 0 55px!important;
 }
 @media(max-width:600px){
   #mbot-global-header .mbot-wallet-action{
-    width:72px!important;height:72px!important;flex:0 0 72px!important;
-    min-width:72px!important;max-width:72px!important;
+    width:85px!important;height:85px!important;flex:0 0 85px!important;
+    min-width:85px!important;max-width:85px!important;
   }
   #mbot-global-header .mbot-wallet-action svg{
-    width:48px!important;height:48px!important;max-width:48px!important;max-height:48px!important;
+    width:55px!important;height:55px!important;max-width:55px!important;max-height:55px!important;
   }
 }

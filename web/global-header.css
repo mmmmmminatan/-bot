@@ -824,3 +824,25 @@ body::before{
   #mbot-global-header .mbot-wallet-action{width:25px!important;height:25px!important;flex:0 0 25px!important}
   #mbot-global-header .mbot-header-icon{width:30px!important;min-width:30px!important;padding:5px!important}
 }
+
+
+/* Keep the blue wallet circle unchanged; fit the wallet glyph fully inside it. */
+#mbot-global-header .mbot-wallet-action{
+  width:62px!important;height:62px!important;flex:0 0 62px!important;
+  min-width:62px!important;max-width:62px!important;overflow:hidden!important;
+  box-sizing:border-box!important;
+}
+#mbot-global-header .mbot-wallet-action svg{
+  display:block!important;width:27px!important;height:27px!important;
+  max-width:27px!important;max-height:27px!important;flex:0 0 27px!important;
+  overflow:visible!important;
+}
+@media(max-width:600px){
+  #mbot-global-header .mbot-wallet-action{
+    width:62px!important;height:62px!important;flex:0 0 62px!important;
+    min-width:62px!important;max-width:62px!important;
+  }
+  #mbot-global-header .mbot-wallet-action svg{
+    width:27px!important;height:27px!important;max-width:27px!important;max-height:27px!important;
+  }
+}

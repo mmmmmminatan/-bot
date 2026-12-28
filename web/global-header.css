@@ -826,22 +826,22 @@ body::before{
 }
 
 
-/* Keep blue wallet circle unchanged; enlarge the white wallet mark while keeping it inside. */
+/* Enlarge the blue wallet circle and wallet glyph together, keeping both inside the balance frame. */
 #mbot-global-header .mbot-wallet-action{
-  width:62px!important;height:62px!important;flex:0 0 62px!important;
-  min-width:62px!important;max-width:62px!important;overflow:hidden!important;
+  width:72px!important;height:72px!important;flex:0 0 72px!important;
+  min-width:72px!important;max-width:72px!important;overflow:hidden!important;
   box-sizing:border-box!important;
 }
 #mbot-global-header .mbot-wallet-action svg{
-  display:block!important;width:42px!important;height:42px!important;
-  max-width:42px!important;max-height:42px!important;flex:0 0 42px!important;
+  display:block!important;width:48px!important;height:48px!important;
+  max-width:48px!important;max-height:48px!important;flex:0 0 48px!important;
 }
 @media(max-width:600px){
   #mbot-global-header .mbot-wallet-action{
-    width:62px!important;height:62px!important;flex:0 0 62px!important;
-    min-width:62px!important;max-width:62px!important;
+    width:72px!important;height:72px!important;flex:0 0 72px!important;
+    min-width:72px!important;max-width:72px!important;
   }
   #mbot-global-header .mbot-wallet-action svg{
-    width:42px!important;height:42px!important;max-width:42px!important;max-height:42px!important;
+    width:48px!important;height:48px!important;max-width:48px!important;max-height:48px!important;
   }
 }

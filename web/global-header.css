@@ -803,7 +803,7 @@ body::before{
 #mbot-global-header .mbot-balance-pill strong{
   display:block;flex:0 1 auto!important;min-width:0;max-width:none!important;
   overflow:visible!important;text-overflow:clip!important;white-space:nowrap!important;
-  font-variant-numeric:tabular-nums;letter-spacing:-.35px;font-size:13px!important;
+  font-variant-numeric:tabular-nums;letter-spacing:-.25px;font-size:18px!important;
 }
 @media(max-width:600px){
   #mbot-global-header{gap:3px!important;padding-left:7px!important;padding-right:7px!important}
@@ -815,7 +815,7 @@ body::before{
     height:36px!important;padding:3px 5px!important;gap:4px!important;
   }
   #mbot-global-header .mbot-balance-pill strong{
-    font-size:clamp(10px,3.1vw,12px)!important;letter-spacing:-.45px!important;
+    font-size:16px!important;letter-spacing:-.3px!important;
   }
   #mbot-global-header .mbot-currency-mark.is-owo{
     width:34px!important;min-width:34px!important;max-width:34px!important;

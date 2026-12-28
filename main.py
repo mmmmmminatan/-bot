@@ -15,7 +15,13 @@ from threading import Thread, RLock
 from datetime import datetime, timezone, timedelta
 
 from dotenv import load_dotenv
-load_dotenv()
+
+# MWS stores the site's plaintext environment file as .env.enc.
+# Load it before importing modules that read os.environ. Platform-injected
+# variables keep priority; a normal .env is supported as a fallback.
+BASE_DIR = Path(__file__).resolve().parent
+load_dotenv(dotenv_path=BASE_DIR / ".env.enc", override=False)
+load_dotenv(dotenv_path=BASE_DIR / ".env", override=False)
 
 import discord
 from discord.ext import commands
@@ -8425,7 +8431,7 @@ def web_login():
     if request.args.get("confirmed") == "1" and not session.get("web_link_approved_id"):
         return "Discord本人確認が必要です。", 403
     if not web_oauth_configured():
-        return "Discordログインの環境変数が未設定です。RailwayのVariablesを確認してください。", 503
+        return "Discordログインの設定を読み込めません。MWSの.env.encに必要な環境変数があるか確認してください。", 503
     # OAuth stateは署名付き・有効期限付きトークンにしてCookie依存を避ける。
     # iOSアプリ内ブラウザ等でセッションCookieが引き継がれなくても検証できる。
     state = URLSafeTimedSerializer(app.secret_key, salt="mbot-discord-oauth-state").dumps(

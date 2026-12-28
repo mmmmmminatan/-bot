@@ -14,6 +14,9 @@ from pathlib import Path
 from threading import Thread, RLock
 from datetime import datetime, timezone, timedelta
 
+from dotenv import load_dotenv
+load_dotenv()
+
 import discord
 from discord.ext import commands
 from discord import app_commands

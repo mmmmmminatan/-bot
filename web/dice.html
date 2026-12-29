@@ -645,11 +645,15 @@
       }
 
       function showToast(msg, type = 'info') {
+        // Use the same site-wide instant notification UI as the other games.
+        if (typeof window.MBOT_NOTIFY === 'function') {
+          window.MBOT_NOTIFY('通知', String(msg || ''), type === 'error' ? 'error' : 'info');
+          return;
+        }
+        // Fallback for cases where the shared notifier script is unavailable.
         if (!el.toastContainer) return;
         const existing = Array.from(el.toastContainer.children);
-        if (existing.length >= 2) {
-          existing[0].remove();
-        }
+        if (existing.length >= 2) existing[0].remove();
         const div = document.createElement('div');
         const colorClass = type === 'error'
           ? 'bg-stake-red/95 border-red-400/40'

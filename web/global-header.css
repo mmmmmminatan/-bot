@@ -969,8 +969,8 @@ body::before{
 #mbot-global-header #mbotCurrencyMark{transform:translateX(2px)!important}
 #mbot-global-header #mbotWallet .mbot-wallet-action{transform:translateX(-4px)!important}
 
-/* Reduce the complete centered balance capsule, including OWO mark and wallet button, by 10%. */
+/* Reduce the complete centered balance capsule, including OWO mark and wallet button, to 80%. */
 #mbot-global-header #mbotWallet{
-  transform:translate(-50%,-50%) scale(.9)!important;
+  transform:translate(-50%,-50%) scale(.8)!important;
   transform-origin:center center!important;
 }

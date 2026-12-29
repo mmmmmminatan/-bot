@@ -791,6 +791,25 @@
       }
 
       state.pendingBets += amount;
+      state.balance -= amount;
+      updateBalanceUI();
+      const roundId = 'local-'+Date.now()+'-'+Math.random().toString(36).slice(2);
+      const debitPromise = fetch('/api/plinko/local-settle', {
+        method:'POST', credentials:'same-origin',
+        headers:{'Content-Type':'application/json','X-CSRF-Token':state.csrfToken},
+        body:JSON.stringify({action:'debit',round_id:roundId,bet:amount})
+      }).then(async response => {
+        const result = await response.json().catch(()=>({}));
+        if (!response.ok || !result.ok) throw new Error(result.message || 'BETの保存に失敗しました');
+        return true;
+      });
+      debitPromise.catch(error => {
+        state.balance += amount;
+        state.pendingBets = Math.max(0,state.pendingBets-amount);
+        updateBalanceUI();
+        showToast(error.message || 'BETの保存に失敗しました','error');
+        loadOwoBalance();
+      });
       // Browser-local outcome: no server request chooses the landing pocket.
       const topRowPegs = pegs.filter(p => p.r === 0);
       const candidates = [];
@@ -803,7 +822,7 @@
       balls.push({
         x:startX,y:Math.max(4,topOffset-ballRadius*2.2),vx:(Math.random()-0.5)*0.14,vy:0.25,
         bet:amount,difficulty:state.difficulty,rows:state.rows,color:theme.ballColor,glow:theme.ballGlow,
-        lastPegKey:null,trail:[],settling:false,roundId:'local-'+Date.now()+'-'+Math.random().toString(36).slice(2)
+        lastPegKey:null,trail:[],settling:false,roundId,debitPromise
       });
     }
 
@@ -833,23 +852,21 @@
       // The landing pocket, multiplier and visible payout are decided locally.
       // Update the UI immediately; the server is only asked to persist the wallet change.
       recordResult(ball.bet, rawMultiplier, slotIndex, ball.difficulty, payout);
-
-      fetch('/api/plinko/local-settle', {
+      ball.debitPromise.then(() => fetch('/api/plinko/local-settle', {
         method:'POST', credentials:'same-origin',
         headers:{'Content-Type':'application/json','X-CSRF-Token':state.csrfToken},
-        body:JSON.stringify({round_id:ball.roundId,bet:ball.bet,payout})
-      }).then(async response => {
+        body:JSON.stringify({action:'payout',round_id:ball.roundId,bet:ball.bet,payout})
+      })).then(async response => {
         const result = await response.json().catch(()=>({}));
-        if (!response.ok || !result.ok) throw new Error(result.message || 'OWO残高の保存に失敗しました');
-        // The server response never supplies or changes the Plinko result or local payout.
+        if (!response.ok || !result.ok) throw new Error(result.message || 'OWO配当の保存に失敗しました');
       }).catch(error => {
-        showToast(error.message || 'OWO残高の保存に失敗しました。残高を再読み込みします', 'error');
+        showToast(error.message || 'OWO配当の保存に失敗しました。残高を再読み込みします', 'error');
         loadOwoBalance();
       });
     }
 
     function updateBalanceUI() {
-      // Update the shared header immediately from the confirmed API balance.
+      // Update the shared header immediately from the optimistic local wallet balance.
       if (typeof window.MBOT_SET_BALANCE === 'function') {
         window.MBOT_SET_BALANCE(state.balance);
       }
@@ -913,7 +930,7 @@
 
     function recordResult(bet,mult,slotIndex,difficulty,payout) {
       const net=payout-bet;
-      state.balance=Math.max(0, state.balance + net);
+      state.balance=Math.max(0, state.balance + payout);
       updateBalanceUI();
       state.stats.wagered+=bet;
       state.stats.profit+=net;

@@ -960,11 +960,11 @@
             cache: 'no-store'
           });
           const me = await response.json();
-          if (!response.ok || !me.authenticated || !me.csrf_token) {
+          if (!response.ok || !me.authenticated || !me.dice_csrf_token) {
             throw new Error('Discordログインが必要です');
           }
           state.balance = Number(me.owo_balance ?? me.balance ?? me.score ?? 0);
-          state.csrfToken = me.csrf_token;
+          state.csrfToken = me.dice_csrf_token;
           state.balanceReady = true;
           state.betAmount = Math.max(1, Math.min(state.betAmount, state.balance || 1));
           if (el.inputBetAmount) el.inputBetAmount.value = String(state.betAmount);

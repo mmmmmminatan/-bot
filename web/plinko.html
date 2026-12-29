@@ -3,22 +3,20 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>MBOT PLINKO - OWO Score</title>
+  <title>Stake Plinko - プリンコ</title>
+  <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <style>
     :root {
-      --bg-board: #0f212e;
+      --bg-main: #0f212e;
       --bg-panel: #1a2c38;
-      --bg-input: #213743;
-      --bg-hover: #2f4553;
-      --accent-green: #00e701;
-      --accent-green-hover: #1fff20;
-      --accent-green-text: #013e01;
-      --accent-blue: #1475e1;
-      --accent-blue-hover: #2585f0;
+      --bg-input: #0f212e;
+      --bg-btn-sec: #2f4553;
+      --bg-btn-sec-hover: #3d5564;
+      --primary-blue: #1475e1;
+      --primary-blue-hover: #1f83f2;
       --text-main: #ffffff;
       --text-muted: #b1bad3;
     }
@@ -31,520 +29,348 @@
     html, body {
       margin: 0;
       padding: 0;
-      width: 100%;
-      height: 100%;
-      background-color: #14222c;
+      background-color: #07121a;
       color: var(--text-main);
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      overflow-x: hidden;
+      font-family: 'Inter', 'Noto Sans JP', sans-serif;
+      overscroll-behavior-y: none;
     }
 
-    .tabular-nums {
-      font-variant-numeric: tabular-nums;
-    }
-
-    /* Custom Scrollbar */
-    ::-webkit-scrollbar {
-      width: 6px;
-      height: 6px;
-    }
-    ::-webkit-scrollbar-track {
-      background: #0f212e;
-    }
-    ::-webkit-scrollbar-thumb {
-      background: #2f4553;
-      border-radius: 3px;
-    }
-
-    /* Layout Container: Switches automatically via media queries */
     .app-shell {
-      display: flex;
-      flex-direction: column;
-      min-height: 100dvh;
-      width: 100%;
-      background-color: #1a2c38;
-    }
-
-    /* Header */
-    .top-header {
-      background-color: #1a2c38;
-      border-bottom: 1px solid #0f212e;
-      height: 60px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 0 12px;
-      position: sticky;
-      top: 0;
-      z-index: 40;
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
-    }
-
-    .logo-portrait { display: flex; }
-    .logo-landscape { display: none; }
-    .header-wallet-text { display: none; }
-    .landscape-only-icon { display: none; }
-    .game-footer-bar { display: none; }
-    .bottom-nav-bar {
-      display: flex;
-      background-color: #0f212e;
-      border-top: 1px solid #213743;
-      height: 58px;
-      align-items: center;
-      justify-content: space-around;
-      position: sticky;
-      bottom: 0;
-      z-index: 40;
-      margin-top: auto;
-    }
-
-    /* Main Content Area */
-    .main-container {
-      flex: 1;
-      display: flex;
-      flex-direction: column;
-      width: 100%;
-      max-width: 1280px;
+      max-width: 460px;
       margin: 0 auto;
-    }
-
-    .game-card {
-      display: flex;
-      flex-direction: column; /* Portrait: Board first, Controls second */
-      width: 100%;
-      background-color: var(--bg-panel);
-      overflow: hidden;
-    }
-
-    .board-section {
-      order: 1;
-      position: relative;
-      background-color: var(--bg-board);
-      width: 100%;
-      aspect-ratio: 4 / 3.4;
-      min-height: 300px;
-      max-height: 56vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      overflow: hidden;
-    }
-
-    .controls-section {
-      order: 2;
-      background-color: #213743;
-      padding: 14px 16px 20px;
+      min-height: 100dvh;
+      background-color: var(--bg-main);
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      box-shadow: 0 0 40px rgba(0, 0, 0, 0.55);
+      position: relative;
     }
 
-    .controls-tabs { display: none; }
-    .bet-equiv { display: none; }
-    .autobet-extra { display: none; }
-
-    /* Landscape / Desktop Layout */
-    @media (orientation: landscape) and (min-width: 640px), (min-width: 900px) {
-      body {
-        background-color: #14222c;
-      }
-
-      .app-shell {
-        background-color: #14222c;
-      }
-
-      .top-header {
-        padding: 0 28px;
-        height: 64px;
-      }
-
-      .logo-portrait { display: none; }
-      .logo-landscape { display: flex; }
-      .header-wallet-text { display: inline; }
-      .wallet-icon-only { display: none; }
-      .landscape-only-icon { display: flex; }
-
-      .bottom-nav-bar { display: none; }
-
-      .main-container {
-        padding: 20px 24px 28px;
-        justify-content: center;
-      }
-
-      .game-card-wrapper {
-        border-radius: 10px;
-        overflow: hidden;
-        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
-        background-color: var(--bg-panel);
-      }
-
-      .game-card {
-        flex-direction: row; /* Landscape: Controls Left, Board Right */
-        min-height: 540px;
-      }
-
-      .controls-section {
-        order: 1;
-        width: 300px;
-        min-width: 300px;
-        background-color: #213743;
-        padding: 16px;
-        gap: 14px;
-        border-right: 1px solid #0f212e;
-      }
-
-      .controls-tabs { display: flex; }
-      .bet-equiv { display: inline; }
-
-      .board-section {
-        order: 2;
-        flex: 1;
-        aspect-ratio: auto;
-        max-height: none;
-        min-height: 540px;
-      }
-
-      /* Order of controls in landscape: Play button near bottom */
-      .play-btn-wrap {
-        order: 10;
-      }
-
-      .game-footer-bar {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        height: 52px;
-        padding: 0 18px;
-        background-color: #0f212e;
-        border-top: 2px solid #1a2c38;
-      }
+    /* Custom Scrollbar for History Strip */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
     }
 
-    /* Buttons & Inputs */
-    .btn-stake-green {
-      background-color: var(--accent-green);
-      color: var(--accent-green-text);
-      font-weight: 700;
-      border-radius: 6px;
-      transition: background-color 0.12s ease, transform 0.08s ease, box-shadow 0.12s ease;
-      box-shadow: 0 2px 0 rgba(0, 0, 0, 0.25);
+    /* Input number arrows removal */
+    input[type=number]::-webkit-inner-spin-button,
+    input[type=number]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
     }
-    .btn-stake-green:hover:not(:disabled) {
-      background-color: var(--accent-green-hover);
-      box-shadow: 0 0 14px rgba(0, 231, 1, 0.35);
+    input[type=number] {
+      -moz-appearance: textfield;
     }
-    .btn-stake-green:active:not(:disabled) {
+
+    /* Stake-style button press feedback */
+    .bet-btn {
+      background-color: var(--primary-blue);
+      transition: background-color 0.12s ease, transform 0.08s ease;
+    }
+    .bet-btn:hover {
+      background-color: var(--primary-blue-hover);
+    }
+    .bet-btn:active {
       transform: scale(0.985);
     }
-    .btn-stake-green:disabled {
-      opacity: 0.55;
-      cursor: not-allowed;
+    .bet-btn.stop-mode {
+      background-color: #e9113c;
+    }
+    .bet-btn.stop-mode:hover {
+      background-color: #ff2650;
     }
 
-    .stake-input-group {
-      display: flex;
-      background-color: #0f212e;
-      border: 2px solid #2f4553;
-      border-radius: 6px;
-      overflow: hidden;
-      transition: border-color 0.15s ease;
-      box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+    /* Multiplier Slot Bounce Animation */
+    @keyframes slotBounce {
+      0% { transform: translateY(0) scale(1); filter: brightness(1); }
+      35% { transform: translateY(5px) scale(1.06); filter: brightness(1.35); }
+      100% { transform: translateY(0) scale(1); filter: brightness(1); }
     }
-    .stake-input-group:focus-within {
-      border-color: #557086;
+    .slot-hit {
+      animation: slotBounce 0.24s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
-    .stake-input-btn {
-      background-color: #2f4553;
-      color: #ffffff;
-      font-weight: 600;
-      font-size: 13px;
-      padding: 0 14px;
-      transition: background-color 0.12s ease;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-    }
-    .stake-input-btn:hover {
-      background-color: #3d5564;
-    }
-
+    /* Select dropdown arrow */
     .stake-select {
-      width: 100%;
-      background-color: #0f212e;
-      color: #ffffff;
-      border: 2px solid #2f4553;
-      border-radius: 6px;
-      padding: 10px 36px 10px 12px;
-      font-size: 14px;
-      font-weight: 600;
       appearance: none;
-      cursor: pointer;
-      outline: none;
-      transition: border-color 0.15s ease;
       background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23b1bad3' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
       background-repeat: no-repeat;
-      background-position: right 10px center;
-    }
-    .stake-select:hover, .stake-select:focus {
-      border-color: #557086;
+      background-position: right 0.75rem center;
+      background-size: 1rem;
     }
 
-    /* Recent Hit History Badges (right edge of board) */
+    /* Toast notification */
+    @keyframes toastIn {
+      0% { opacity: 0; transform: translate(-50%, -10px); }
+      100% { opacity: 1; transform: translate(-50%, 0); }
+    }
+    .toast-anim {
+      animation: toastIn 0.2s ease-out forwards;
+    }
+
+    /* Right-side vertical history pill animation */
+    @keyframes historySlideIn {
+      0% { opacity: 0; transform: translateX(12px) scale(0.96); }
+      100% { opacity: 1; transform: translateX(0) scale(1); }
+    }
     .history-stack {
-      position: absolute;
-      right: 12px;
-      top: 50%;
-      transform: translateY(-50%);
-      display: flex;
-      flex-direction: column;
-      width: 44px;
-      border-radius: 6px;
+      border-radius: 8px;
       overflow: hidden;
-      z-index: 10;
-      box-shadow: 0 4px 14px rgba(0,0,0,0.45);
-      pointer-events: none;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+      border: 1px solid rgba(255, 255, 255, 0.14);
     }
-    @media (min-width: 900px) {
-      .history-stack {
-        right: 20px;
-        width: 50px;
-      }
-    }
-
-    .history-badge {
-      height: 38px;
+    .history-pill {
+      width: 44px;
+      height: 30px;
+      border-radius: 0;
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 11px;
+      font-size: 10.5px;
       font-weight: 800;
-      color: #0f1215;
-      border-bottom: 1px solid rgba(0, 0, 0, 0.25);
-      animation: slideInTop 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      color: #07121a;
+      font-variant-numeric: tabular-nums;
+      border-bottom: 1px solid rgba(7, 18, 26, 0.16);
+      animation: historySlideIn 0.18s cubic-bezier(0.22, 1, 0.36, 1) forwards;
     }
-    .history-badge:last-child {
+    .history-pill:last-child {
       border-bottom: none;
     }
-
-    @keyframes slideInTop {
-      from {
-        transform: translateY(-18px) scale(0.9);
-        opacity: 0;
-      }
-      to {
-        transform: translateY(0) scale(1);
-        opacity: 1;
-      }
-    }
-
-    /* Canvas */
-    #plinkoCanvas {
-      width: 100%;
-      height: 100%;
-      display: block;
-    }
-
-    /* Modal */
-    .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      background-color: rgba(10, 18, 25, 0.78);
-      backdrop-filter: blur(4px);
-      display: none;
-      align-items: center;
-      justify-content: center;
-      z-index: 100;
-      padding: 16px;
-    }
-    .modal-backdrop.open {
-      display: flex;
-    }
   </style>
-
-  <style>
-    /* PLINKO uses the shared MBET OWO header and shared four-tab navigation.
-       Hide this page's obsolete Stake demo header and duplicate bottom bar. */
-    .top-header,
-    .bottom-nav-bar {
-      display: none !important;
-    }
-  </style>
-
-<link rel="stylesheet" href="/global-desktop.css?v=6">
-<script defer src="/global-desktop.js?v=3"></script>
-<link rel="stylesheet" href="/global-header.css?v=9"><script defer src="/global-header.js?v=20"></script>
 </head>
 <body>
   <div class="app-shell">
-    <!-- Hidden balance target required by OWO game logic; visible balance is in shared header. -->
-    <span id="balanceDisplay" class="hidden" aria-hidden="true">---</span>
-    <!-- Legacy Plinko header removed: use shared MBET header. -->
+    <!-- Toast Message Container -->
+    <div id="toast" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-lg bg-[#213743] border border-[#2f4553] text-white text-xs font-semibold shadow-xl toast-anim pointer-events-none whitespace-nowrap"></div>
 
-    <!-- Main Content -->
-    <main class="main-container">
-      <div class="game-card-wrapper">
-        <div class="game-card">
-          <!-- Plinko Board Section -->
-          <section class="board-section" id="boardSection">
-            <canvas id="plinkoCanvas"></canvas>
+    <!-- 1. Top Header -->
+    <header class="h-14 px-3.5 bg-[#1a2c38] border-b border-[#0f212e] flex items-center justify-between shrink-0 sticky top-0 z-30 shadow-md">
+      <!-- Stake-style Logo -->
+      <div class="flex items-center select-none">
+        <span class="text-[22px] font-extrabold tracking-tight text-white italic" style="font-family: 'Inter', sans-serif; letter-spacing: -0.04em;">Stake</span>
+      </div>
 
-            <!-- Floating Recent Multipliers Stack (Right Edge) -->
-            <div class="history-stack" id="historyStack"></div>
-          </section>
+      <!-- Virtual Balance Pill -->
+      <div class="flex items-center bg-[#0f212e] rounded-md overflow-hidden border border-[#213743] shadow-inner">
+        <div class="flex items-center gap-1.5 px-2.5 py-1.5">
+          <span id="balanceDisplay" class="text-[13px] font-bold text-white tabular-nums tracking-tight">1000.00000000</span>
+          <!-- Green USDT-style "T" icon -->
+          <span class="w-4 h-4 rounded-full bg-[#26a17b] flex items-center justify-center shrink-0">
+            <svg viewBox="0 0 24 24" class="w-2.5 h-2.5 fill-white">
+              <path d="M13.2 10.6v2.1c3.2-.1 5.6-.7 5.6-1.4s-2.4-1.3-5.6-1.4v.7zm-2.4 0v-.7c-3.2.1-5.6.7-5.6 1.4s2.4 1.3 5.6 1.4v-2.1zm1.2 11.4c-1.1 0-2.1-.1-2.1-.2v-7.6c-4-.2-7-.9-7-1.9 0-1 3-1.7 7-1.9V7.8H5.6V4.5h12.8v3.3h-4.3v2.6c4 .2 7 .9 7 1.9 0 1-3 1.7-7 1.9v7.6c0 .1-1 .2-2.1.2z"/>
+            </svg>
+          </span>
+        </div>
+        <button id="topUpBtn" title="残高をリセット / チャージ (+1000)" class="bg-[#1475e1] hover:bg-[#1f83f2] active:bg-[#0e5fb9] px-2.5 py-1.5 h-full flex items-center justify-center transition-colors">
+          <!-- Wallet icon -->
+          <svg class="w-4 h-4 text-white" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M21 7H5a2 2 0 0 1 0-4h14v2H5v0h16a1 1 0 0 1 1 1v12a2 2 0 0 1-2 2H5a3 3 0 0 1-3-3V5a3 3 0 0 1 3-3h14a1 1 0 0 1 1 1v2h1a1 1 0 0 1 1 1v1zm-3 6a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z"/>
+          </svg>
+        </button>
+      </div>
 
-          <!-- Controls Section -->
-          <section class="controls-section">
-            <!-- Manual / Auto Toggle Tabs (Landscape) -->
-            <div class="controls-tabs bg-[#0f212e] p-1 rounded-full gap-1">
-              <button id="tabManual" class="flex-1 py-2 rounded-full text-sm font-semibold text-white bg-[#2f4553] transition">Manual</button>
-              <button id="tabAuto" class="flex-1 py-2 rounded-full text-sm font-semibold text-[#b1bad3] hover:text-white transition">Auto</button>
-            </div>
+      <!-- Subtle Notification & Profile Icons -->
+      <div class="flex items-center gap-2.5 text-[#b1bad3]">
+        <button id="soundToggleHeader" title="サウンド切替" class="p-1.5 hover:text-white transition-colors">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 22a2 2 0 0 0 2-2h-4a2 2 0 0 0 2 2zm6-6V11c0-3.07-1.64-5.64-4.5-6.32V4a1.5 1.5 0 0 0-3 0v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"/>
+          </svg>
+        </button>
+        <div class="w-6 h-6 rounded-full bg-[#213743] flex items-center justify-center text-[#b1bad3]">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10zm0 2c-5.33 0-8 2.67-8 5v1h16v-1c0-2.33-2.67-5-8-5z"/>
+          </svg>
+        </div>
+      </div>
+    </header>
 
-            <!-- Bet Amount -->
-            <div class="flex flex-col gap-1.5">
-              <div class="flex items-center justify-between text-xs font-semibold text-[#b1bad3]">
-                <label for="betInput">Amount</label>
-                <div class="flex items-center gap-2">
-                  <span class="bet-equiv tabular-nums" id="betEquiv">100 OWO</span>
-                  <button id="toggleGraphBtn" type="button" title="損益グラフを表示/非表示" class="flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#0f212e] hover:bg-[#2f4553] text-[#b1bad3] hover:text-white border border-[#2f4553] transition cursor-pointer">
-                    <span class="text-[10px] font-bold">推移</span>
-                    <svg id="toggleGraphIcon" class="w-3 h-3 transition-transform duration-200" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
-                  </button>
-                </div>
-              </div>
-              <div class="stake-input-group">
-                <div class="flex-1 flex items-center pl-3 pr-2 py-2 gap-2">
-                  <input id="betInput" type="number" step="1" min="1" max="1000000" value="100" class="w-full bg-transparent text-white font-bold text-sm outline-none tabular-nums" />
-                  <!-- OWO Cash Icon -->
-                  <svg class="w-5 h-3.5 shrink-0 rounded-[2px] shadow-sm" viewBox="0 0 60 40" xmlns="http://www.w3.org/2000/svg" aria-label="OWO">
-                    <rect width="60" height="40" rx="5" fill="#73d2ec"/>
-                    <rect x="23" width="14" height="40" fill="#a7b4bf"/>
-                    <text x="11.5" y="20" fill="#2c6375" font-family="Inter, Arial, sans-serif" font-weight="800" font-size="13" text-anchor="middle" dominant-baseline="central" transform="rotate(-90 11.5 20)">OWO</text>
-                  </svg>
-                </div>
-                <button id="halfBetBtn" type="button" class="stake-input-btn border-l border-[#0f212e]">½</button>
-                <button id="doubleBetBtn" type="button" class="stake-input-btn border-l border-[#0f212e]">2×</button>
-              </div>
-              <!-- Profit/Loss Graph Panel (Collapsible) -->
-              <div id="profitGraphPanel" class="hidden flex-col gap-1.5 p-2.5 rounded-md bg-[#0f212e] border border-[#2f4553]">
-                <div class="flex items-center justify-between text-[11px] font-semibold">
-                  <span class="text-[#b1bad3]">開始時比</span>
-                  <span id="graphProfitText" class="tabular-nums text-white">+0.00</span>
-                </div>
-                <canvas id="profitGraphCanvas" class="w-full h-24 rounded bg-[#1a2c38]/60 block"></canvas>
-              </div>
-            </div>
+    <!-- 2. Plinko Board Area -->
+    <main class="flex-1 flex flex-col px-2.5 pt-2 pb-4 gap-2.5">
+      <section class="relative bg-[#0f212e] rounded-xl overflow-hidden flex flex-col items-center pt-1 pb-2 select-none">
+        <!-- Sound Toggle Button (top right of board) -->
+        <button id="muteBtn" title="音声オン/オフ" class="absolute top-2 right-2 z-20 w-8 h-8 rounded-full bg-[#1a2c38]/90 border border-[#2f4553]/60 flex items-center justify-center text-[#b1bad3] hover:text-white transition-colors">
+          <svg id="soundIconOn" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+          </svg>
+          <svg id="soundIconOff" class="w-4 h-4 hidden text-rose-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <line x1="23" y1="9" x2="17" y2="15"></line>
+            <line x1="17" y1="9" x2="23" y2="15"></line>
+          </svg>
+        </button>
 
-            <!-- Play / Bet Button -->
-            <div class="play-btn-wrap">
-              <button id="playBtn" class="btn-stake-green w-full py-3.5 text-base flex items-center justify-center gap-2 cursor-pointer">
-                <span id="playBtnText">Play</span>
-              </button>
-            </div>
-
-            <!-- Risk Selector -->
-            <div class="flex flex-col gap-1.5">
-              <label for="riskSelect" class="text-xs font-semibold text-[#b1bad3]">Risk</label>
-              <select id="riskSelect" class="stake-select">
-                <option value="low">Low</option>
-                <option value="medium">Medium</option>
-                <option value="high" selected>High</option>
-              </select>
-            </div>
-
-            <!-- Rows Selector -->
-            <div class="flex flex-col gap-1.5">
-              <label for="rowsSelect" class="text-xs font-semibold text-[#b1bad3]">Rows</label>
-              <select id="rowsSelect" class="stake-select">
-                <option value="8">8</option>
-                <option value="9">9</option>
-                <option value="10">10</option>
-                <option value="11">11</option>
-                <option value="12">12</option>
-                <option value="13">13</option>
-                <option value="14">14</option>
-                <option value="15">15</option>
-                <option value="16" selected>16</option>
-              </select>
-            </div>
-
-            <!-- Auto Bet Count (Visible when Auto tab is active) -->
-            <div id="autoBetGroup" class="autobet-extra flex-col gap-1.5">
-              <label for="autoCountInput" class="text-xs font-semibold text-[#b1bad3]">Number of Bets (0 = ∞)</label>
-              <div class="stake-input-group">
-                <input id="autoCountInput" type="number" min="0" step="1" value="10" class="w-full bg-transparent text-white font-bold text-sm px-3 py-2.5 outline-none tabular-nums" />
-              </div>
-            </div>
-          </section>
+        <!-- Vertical Hit History Stack on Right Side -->
+        <div id="historyStrip" class="hidden absolute right-1.5 top-1/2 -translate-y-1/2 z-10 history-stack flex flex-col items-stretch pointer-events-none">
+          <!-- Populated dynamically -->
         </div>
 
-        <!-- Landscape Footer Bar -->
-        <div class="game-footer-bar">
-          <div class="flex items-center gap-4 text-[#b1bad3]">
-            <button id="soundToggleBtn" class="hover:text-white transition p-1" title="Sound Toggle">
-              <svg id="soundOnIcon" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
-              <svg id="soundOffIcon" class="w-4 h-4 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
-            </button>
-            <button id="statsBtn" class="hover:text-white transition p-1" title="Live Stats">
-              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 3v18h18"/><path d="M7 14l4-4 4 4 5-6"/></svg>
-            </button>
-            <button class="hover:text-yellow-400 transition p-1" title="Favorite">
-              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+        <!-- HTML5 Canvas Board (Pins & Pockets drawn in exact same coordinate system) -->
+        <div id="canvasWrapper" class="w-full flex justify-center items-center relative" style="height: clamp(275px, 38dvh, 360px);">
+          <canvas id="plinkoCanvas" class="block w-full h-full"></canvas>
+        </div>
+      </section>
+
+      <!-- Collapsible Live Stats Panel (placed above the Bet button) -->
+      <section class="bg-[#1a2c38] rounded-xl overflow-hidden border border-[#213743]/70 shadow-lg">
+        <button id="statsToggleBtn" class="w-full px-3.5 py-2.5 flex items-center justify-between text-[#b1bad3] hover:text-white transition-colors cursor-pointer">
+          <div class="flex items-center gap-2">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M5 9.2h3V19H5zM10.6 5h2.8v14h-2.8zm5.6 8H19v6h-2.8z"/>
+            </svg>
+            <span class="text-[13px] font-bold text-white">ライブ統計</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span id="statsChevron" class="transition-transform duration-200">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="18 15 12 9 6 15"></polyline>
+              </svg>
+            </span>
+          </div>
+        </button>
+
+        <!-- Stats Body -->
+        <div id="statsBody" class="hidden border-t border-[#213743] p-3 flex-col gap-3 bg-[#162530]">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-semibold text-[#b1bad3]">セッション収支グラフ</span>
+            <button id="resetStatsBtn" class="text-[11px] font-semibold text-[#b1bad3] hover:text-white flex items-center gap-1 bg-[#213743] px-2 py-1 rounded transition-colors cursor-pointer">
+              <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+                <path d="M3 3v5h5"/>
+              </svg>
+              リセット
             </button>
           </div>
-          <div style="font-family: 'Inter', sans-serif; font-style: normal; font-weight: 900; letter-spacing: 0.16em; font-size: 18px; color: #2f4553; user-select: none;">MBET</div>
-          <button id="fairnessBtn" class="bg-[#213743] hover:bg-[#2f4553] text-white text-xs font-semibold px-3.5 py-2 rounded-md transition">Fairness</button>
+
+          <!-- Mini SVG Profit Chart -->
+          <div class="w-full h-24 bg-[#0f212e] rounded-lg border border-[#213743] overflow-hidden relative">
+            <svg id="profitChart" viewBox="0 0 300 90" preserveAspectRatio="none" class="w-full h-full">
+              <defs>
+                <clipPath id="profitClipAbove">
+                  <rect id="profitClipAboveRect" x="0" y="0" width="300" height="45" />
+                </clipPath>
+                <clipPath id="profitClipBelow">
+                  <rect id="profitClipBelowRect" x="0" y="45" width="300" height="45" />
+                </clipPath>
+              </defs>
+              <line x1="0" y1="45" x2="300" y2="45" stroke="#2f4553" stroke-width="1" stroke-dasharray="3,3" />
+              <g clip-path="url(#profitClipAbove)">
+                <path id="profitChartAreaAbove" d="M 0 45 L 300 45 Z" fill="rgba(0, 231, 1, 0.16)" />
+                <path id="profitChartLineAbove" d="M 0 45 L 300 45" fill="none" stroke="#00e701" stroke-width="2" />
+              </g>
+              <g clip-path="url(#profitClipBelow)">
+                <path id="profitChartAreaBelow" d="M 0 45 L 300 45 Z" fill="rgba(237, 66, 69, 0.18)" />
+                <path id="profitChartLineBelow" d="M 0 45 L 300 45" fill="none" stroke="#ed4245" stroke-width="2" />
+              </g>
+            </svg>
+          </div>
+
+          <!-- Stats Numbers -->
+          <div class="grid grid-cols-2 gap-2.5 text-[12px]">
+            <div class="bg-[#0f212e] rounded-lg p-2.5 border border-[#213743]">
+              <div class="text-[#b1bad3] font-medium mb-0.5">利益</div>
+              <div id="statProfit" class="font-bold tabular-nums text-[#00e701]">0.00000000</div>
+            </div>
+            <div class="bg-[#0f212e] rounded-lg p-2.5 border border-[#213743]">
+              <div class="text-[#b1bad3] font-medium mb-0.5">ベット額</div>
+              <div id="statWagered" class="font-bold tabular-nums text-white">0.00000000</div>
+            </div>
+            <div class="bg-[#0f212e] rounded-lg p-2.5 border border-[#213743] flex items-center justify-between">
+              <span class="text-[#b1bad3] font-medium">勝ち</span>
+              <span id="statWins" class="font-bold tabular-nums text-[#00e701]">0</span>
+            </div>
+            <div class="bg-[#0f212e] rounded-lg p-2.5 border border-[#213743] flex items-center justify-between">
+              <span class="text-[#b1bad3] font-medium">負け回数</span>
+              <span id="statLosses" class="font-bold tabular-nums text-[#ed4245]">0</span>
+            </div>
+          </div>
         </div>
-      </div>
+      </section>
+
+      <!-- 4. Primary Controls Panel -->
+      <section class="bg-[#1a2c38] rounded-xl p-3 flex flex-col gap-3 shadow-lg border border-[#213743]/70">
+        <!-- Big Blue Bet Button -->
+        <button id="betBtn" class="bet-btn w-full h-12 rounded-lg font-bold text-[15px] text-white shadow-md cursor-pointer flex items-center justify-center gap-2">
+          <span id="betBtnText">ベット</span>
+        </button>
+
+        <!-- Bet Amount Input -->
+        <div class="flex flex-col gap-1">
+          <div class="flex items-center justify-between text-[12px] font-semibold">
+            <label for="betAmount" class="text-[#b1bad3]">ベット額</label>
+            <span id="betFiatDisplay" class="text-[#b1bad3] tabular-nums">$10.00</span>
+          </div>
+          <div class="flex items-center bg-[#0f212e] rounded-lg border-2 border-[#2f4553] focus-within:border-[#557086] overflow-hidden h-10 transition-colors">
+            <div class="flex items-center flex-1 px-2.5 gap-2">
+              <input id="betAmount" type="number" step="0.01" min="0" value="10" class="w-full bg-transparent text-white text-[13px] font-bold tabular-nums focus:outline-none" />
+              <span class="w-4 h-4 rounded-full bg-[#26a17b] flex items-center justify-center shrink-0">
+                <svg viewBox="0 0 24 24" class="w-2.5 h-2.5 fill-white">
+                  <path d="M13.2 10.6v2.1c3.2-.1 5.6-.7 5.6-1.4s-2.4-1.3-5.6-1.4v.7zm-2.4 0v-.7c-3.2.1-5.6.7-5.6 1.4s2.4 1.3 5.6 1.4v-2.1zm1.2 11.4c-1.1 0-2.1-.1-2.1-.2v-7.6c-4-.2-7-.9-7-1.9 0-1 3-1.7 7-1.9V7.8H5.6V4.5h12.8v3.3h-4.3v2.6c4 .2 7 .9 7 1.9 0 1-3 1.7-7 1.9v7.6c0 .1-1 .2-2.1.2z"/>
+                </svg>
+              </span>
+            </div>
+            <button id="halfBtn" class="h-full px-3 bg-[#2f4553] hover:bg-[#3d5564] text-white text-[12px] font-bold transition-colors border-l border-[#1a2c38]">1/2</button>
+            <button id="doubleBtn" class="h-full px-3 bg-[#2f4553] hover:bg-[#3d5564] text-white text-[12px] font-bold transition-colors border-l border-[#1a2c38]">2×</button>
+          </div>
+        </div>
+
+        <!-- Difficulty (難易度) -->
+        <div class="flex flex-col gap-1">
+          <label for="difficultySelect" class="text-[12px] font-semibold text-[#b1bad3]">難易度</label>
+          <select id="difficultySelect" class="stake-select w-full h-10 px-3 bg-[#0f212e] border-2 border-[#2f4553] focus:border-[#557086] rounded-lg text-white text-[13px] font-semibold focus:outline-none cursor-pointer">
+            <option value="low">初級</option>
+            <option value="medium">中級</option>
+            <option value="high">上級</option>
+            <option value="expert">エキスパート</option>
+          </select>
+        </div>
+
+        <!-- Rows (列数) -->
+        <div class="flex flex-col gap-1">
+          <label for="rowsSelect" class="text-[12px] font-semibold text-[#b1bad3]">列数</label>
+          <select id="rowsSelect" class="stake-select w-full h-10 px-3 bg-[#0f212e] border-2 border-[#2f4553] focus:border-[#557086] rounded-lg text-white text-[13px] font-semibold focus:outline-none cursor-pointer">
+            <option value="8">8</option>
+            <option value="9">9</option>
+            <option value="10">10</option>
+            <option value="11">11</option>
+            <option value="12">12</option>
+            <option value="13">13</option>
+            <option value="14">14</option>
+            <option value="15">15</option>
+            <option value="16" selected>16</option>
+          </select>
+        </div>
+
+        <!-- Auto Bet Count (only shown in 自動 mode) -->
+        <div id="autoOptions" class="hidden flex-col gap-1">
+          <div class="flex items-center justify-between text-[12px] font-semibold">
+            <label for="autoCountInput" class="text-[#b1bad3]">ベット回数</label>
+            <span class="text-[#7f8fa6] text-[11px]">0 = 無限</span>
+          </div>
+          <div class="flex items-center bg-[#0f212e] rounded-lg border-2 border-[#2f4553] focus-within:border-[#557086] h-10 px-2.5 gap-2">
+            <input id="autoCountInput" type="number" min="0" step="1" value="0" class="w-full bg-transparent text-white text-[13px] font-bold tabular-nums focus:outline-none" />
+            <span class="text-[#b1bad3] text-sm font-bold">∞</span>
+          </div>
+        </div>
+
+        <!-- Manual / Auto Segmented Tab Switcher -->
+        <div class="bg-[#0f212e] p-1 rounded-full grid grid-cols-2 gap-1 mt-0.5">
+          <button id="tabManual" class="py-2 rounded-full text-[13px] font-bold text-white bg-[#2f4553] transition-all cursor-pointer">手動</button>
+          <button id="tabAuto" class="py-2 rounded-full text-[13px] font-bold text-[#b1bad3] hover:text-white transition-all cursor-pointer">自動</button>
+        </div>
+      </section>
     </main>
-
-    <!-- Legacy Browse/Games/Chat/Casino navigation removed. -->
-nav>
-  </div>
-
-  <!-- Wallet / Reset Modal -->
-  <div id="walletModal" class="modal-backdrop">
-    <div class="bg-[#1a2c38] border border-[#2f4553] rounded-xl w-full max-w-sm p-5 shadow-2xl">
-      <div class="flex items-center justify-between mb-4">
-        <h2 class="text-base font-bold text-white flex items-center gap-2">
-          <!-- OWO Cash Icon -->
-          <svg class="w-6 h-4 shrink-0 rounded-[2px] shadow-sm" viewBox="0 0 60 40" xmlns="http://www.w3.org/2000/svg" aria-label="OWO">
-            <rect width="60" height="40" rx="5" fill="#73d2ec"/>
-            <rect x="23" width="14" height="40" fill="#a7b4bf"/>
-            <text x="11.5" y="20" fill="#2c6375" font-family="Inter, Arial, sans-serif" font-weight="800" font-size="13" text-anchor="middle" dominant-baseline="central" transform="rotate(-90 11.5 20)">OWO</text>
-          </svg>
-          OWO Wallet
-        </h2>
-        <button id="closeWalletBtn" class="text-[#b1bad3] hover:text-white text-xl leading-none">&times;</button>
-      </div>
-      <p class="text-xs text-[#b1bad3] mb-4 leading-relaxed">
-        OWOは現金価値のないゲーム内スコアです。このプリンコではログイン中のOWOスコア残高を使用します。
-      </p>
-      <div class="rounded-lg bg-[#0f212e] border border-[#2f4553] p-3 text-center">
-        <div class="text-xs text-[#b1bad3] mb-1">利用可能なOWOスコア</div>
-        <div id="walletOwoBalance" class="text-xl font-bold text-white tabular-nums">---</div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Fairness / Stats Info Toast Modal -->
-  <div id="infoModal" class="modal-backdrop">
-    <div class="bg-[#1a2c38] border border-[#2f4553] rounded-xl w-full max-w-sm p-5 shadow-2xl">
-      <div class="flex items-center justify-between mb-3">
-        <h2 id="infoModalTitle" class="text-base font-bold text-white">Info</h2>
-        <button id="closeInfoBtn" class="text-[#b1bad3] hover:text-white text-xl leading-none">&times;</button>
-      </div>
-      <div id="infoModalBody" class="text-sm text-[#b1bad3] leading-relaxed"></div>
-    </div>
   </div>
 
   <script>
     // =========================================================================
-    // Stake-style Multiplier Tables (Base 99% tables calibrated to 95.0%-96.0% RTP)
+    // 1. MULTIPLIER TABLES & THEMES
     // =========================================================================
-    const BASE_MULTIPLIERS = {
+    const MULTIPLIERS = {
       low: {
         8:  [5.6, 2.1, 1.1, 1, 0.5, 1, 1.1, 2.1, 5.6],
         9:  [5.6, 2, 1.6, 1, 0.7, 0.7, 1, 1.6, 2, 5.6],
@@ -577,1091 +403,835 @@ nav>
         14: [420, 56, 18, 5, 1.9, 0.3, 0.2, 0.2, 0.2, 0.3, 1.9, 5, 18, 56, 420],
         15: [620, 83, 27, 8, 3, 0.5, 0.2, 0.2, 0.2, 0.2, 0.5, 3, 8, 27, 83, 620],
         16: [1000, 130, 26, 9, 4, 2, 0.2, 0.2, 0.2, 0.2, 0.2, 2, 4, 9, 26, 130, 1000]
+      },
+      expert: {
+        8:  [50, 4.6, 1.1, 0.1, 0.1, 0.1, 1.1, 4.6, 50],
+        9:  [75, 8, 2.2, 0.4, 0.1, 0.1, 0.4, 2.2, 8, 75],
+        10: [120, 14, 3.5, 0.8, 0.2, 0.1, 0.2, 0.8, 3.5, 14, 120],
+        11: [180, 22, 5.5, 1.3, 0.3, 0.1, 0.1, 0.3, 1.3, 5.5, 22, 180],
+        12: [260, 35, 9, 2, 0.5, 0.2, 0.1, 0.2, 0.5, 2, 9, 35, 260],
+        13: [400, 52, 14, 3.5, 0.9, 0.2, 0.1, 0.1, 0.2, 0.9, 3.5, 14, 52, 400],
+        14: [600, 75, 18, 5, 1.5, 0.3, 0.2, 0.1, 0.2, 0.3, 1.5, 5, 18, 75, 600],
+        15: [800, 100, 22, 7, 2.5, 0.4, 0.2, 0.1, 0.1, 0.2, 0.4, 2.5, 7, 22, 100, 800],
+        16: ['10K', 216, 26, 7.0, 2.5, 1.1, 0.1, 0.1, 0.1, 0.1, 0.1, 1.1, 2.5, 7.0, 26, 216, '10K']
       }
     };
 
-    // Binomial Coefficient C(n, k)
-    function binomial(n, k) {
-      if (k < 0 || k > n) return 0;
-      if (k === 0 || k === n) return 1;
-      let res = 1;
-      for (let i = 1; i <= Math.min(k, n - k); i++) {
-        res = (res * (n - i + 1)) / i;
+    const DIFFICULTY_THEMES = {
+      low: {
+        ballColor: '#6bd8ff',
+        ballGlow: 'rgba(107, 216, 255, 0.55)',
+        edgeRGB: [125, 211, 252],   // sky blue edges
+        centerRGB: [14, 116, 188]   // deeper blue center
+      },
+      medium: {
+        ballColor: '#4ade80',
+        ballGlow: 'rgba(74, 222, 128, 0.55)',
+        edgeRGB: [250, 204, 21],    // golden yellow edges
+        centerRGB: [22, 163, 74]    // emerald green center
+      },
+      high: {
+        ballColor: '#fb923c',
+        ballGlow: 'rgba(251, 146, 60, 0.55)',
+        edgeRGB: [255, 192, 0],     // amber yellow edges
+        centerRGB: [220, 38, 38]    // red center
+      },
+      expert: {
+        ballColor: '#facc15',
+        ballGlow: 'rgba(250, 204, 21, 0.6)',
+        edgeRGB: [250, 180, 0],     // golden orange edges
+        centerRGB: [215, 25, 45]    // deep crimson center
       }
-      return res;
-    }
-
-    // Calculate theoretical RTP (%) from multiplier array using binomial distribution
-    function calculateRTP(mults) {
-      const n = mults.length - 1;
-      const denom = Math.pow(2, n);
-      let ev = 0;
-      for (let k = 0; k <= n; k++) {
-        ev += (binomial(n, k) / denom) * mults[k];
-      }
-      return ev * 100;
-    }
-
-    // Calibrate all 27 tables to target RTP ~95.5% (strictly within 95.0% - 96.0%)
-    // Preserves edge jackpot multipliers (e.g., 1000x on 16-row High) by gently trimming inner slots
-    const TARGET_RTP = 95.5;
-    const MULTIPLIERS = { low: {}, medium: {}, high: {} };
-
-    ['low', 'medium', 'high'].forEach(risk => {
-      for (let rows = 8; rows <= 16; rows++) {
-        const base = [...BASE_MULTIPLIERS[risk][rows]];
-        const currentRtp = calculateRTP(base);
-        const mid = rows / 2;
-
-        // Edge slots keep 100% of their jackpot excitement
-        const isEdgeProtected = (idx) => idx === 0 || idx === rows;
-        const innerIndices = [];
-        for (let i = 1; i < rows; i++) innerIndices.push(i);
-
-        // Compute scale factor only for inner slots to hit TARGET_RTP
-        const denom = Math.pow(2, rows);
-        let edgeEv = 0;
-        let innerEv = 0;
-        for (let k = 0; k <= rows; k++) {
-          const p = binomial(rows, k) / denom;
-          if (isEdgeProtected(k)) edgeEv += p * base[k];
-          else innerEv += p * base[k];
-        }
-
-        const targetEv = TARGET_RTP / 100;
-        const scale = innerEv > 0 ? Math.max(0.5, (targetEv - edgeEv) / innerEv) : 1;
-
-        const calibrated = base.map((val, idx) => {
-          if (isEdgeProtected(idx)) return val;
-          const scaled = val * scale;
-          return scaled >= 10 ? Math.round(scaled * 10) / 10 : Math.round(scaled * 100) / 100;
-        });
-
-        MULTIPLIERS[risk][rows] = calibrated;
-      }
-    });
-
-    // =========================================================================
-    // State
-    // =========================================================================
-    let balance = 0;
-    let balanceReady = false;
-    let csrfToken = "";
-    let initialBalance = 0;
-    let playRequestPending = false;
-    let currentRisk = 'high';
-    let currentRows = 16;
-    let currentMode = 'manual'; // 'manual' | 'auto'
-    let soundEnabled = true;
-
-    let autoRunning = false;
-    let autoTimer = null;
-    let autoRemaining = 0;
-
-    let totalBets = 0;
-    let totalProfit = 0;
-    const profitHistory = [0]; // balance diff from initialBalance
-    let graphOpen = false;
-    const balls = [];
-    const history = [];
-    const pegs = [];
-    const bucketAnimations = []; // bounce offsets for each bucket
-
-    // =========================================================================
-    // DOM Elements
-    // =========================================================================
-    const canvas = document.getElementById('plinkoCanvas');
-    const ctx = canvas.getContext('2d');
-    const boardSection = document.getElementById('boardSection');
-    const historyStack = document.getElementById('historyStack');
-
-    const balanceDisplay = document.getElementById('balanceDisplay');
-    const betInput = document.getElementById('betInput');
-    const betEquiv = document.getElementById('betEquiv');
-    const BET_STORAGE_KEY = 'mbot_plinko_last_bet_v1';
-    const MAX_BET = 1000000;
-
-    // Restore the last valid bet on every visit; use 100 OWO only on first use.
-    try {
-      const savedBet = localStorage.getItem(BET_STORAGE_KEY);
-      if (savedBet !== null) {
-        const parsedBet = Number(savedBet);
-        if (Number.isInteger(parsedBet) && parsedBet >= 1 && parsedBet <= MAX_BET) {
-          betInput.value = String(parsedBet);
-        }
-      }
-    } catch (error) {
-      // Keep the default value if browser storage is unavailable.
-    }
-
-    function persistBetIfValid() {
-      const value = Number(betInput.value);
-      if (!Number.isInteger(value) || value < 1 || value > MAX_BET) return;
-      try {
-        localStorage.setItem(BET_STORAGE_KEY, String(value));
-      } catch (error) {
-        // Betting still works when browser storage is unavailable.
-      }
-    }
-    const halfBetBtn = document.getElementById('halfBetBtn');
-    const doubleBetBtn = document.getElementById('doubleBetBtn');
-    const playBtn = document.getElementById('playBtn');
-    const playBtnText = document.getElementById('playBtnText');
-    const riskSelect = document.getElementById('riskSelect');
-    const toggleGraphBtn = document.getElementById('toggleGraphBtn');
-    const toggleGraphIcon = document.getElementById('toggleGraphIcon');
-    const profitGraphPanel = document.getElementById('profitGraphPanel');
-    const profitGraphCanvas = document.getElementById('profitGraphCanvas');
-    const graphProfitText = document.getElementById('graphProfitText');
-    const rowsSelect = document.getElementById('rowsSelect');
-
-    const tabManual = document.getElementById('tabManual');
-    const tabAuto = document.getElementById('tabAuto');
-    const autoBetGroup = document.getElementById('autoBetGroup');
-    const autoCountInput = document.getElementById('autoCountInput');
-
-    const soundToggleBtn = document.getElementById('soundToggleBtn');
-    const soundOnIcon = document.getElementById('soundOnIcon');
-    const soundOffIcon = document.getElementById('soundOffIcon');
-
-    const walletModal = document.getElementById('walletModal');
-    const openWalletBtn = document.getElementById('openWalletBtn');
-    const balanceQuickBtn = document.getElementById('balanceQuickBtn');
-    const closeWalletBtn = document.getElementById('closeWalletBtn');
-    const walletOwoBalance = document.getElementById('walletOwoBalance');
-
-    const infoModal = document.getElementById('infoModal');
-    const infoModalTitle = document.getElementById('infoModalTitle');
-    const infoModalBody = document.getElementById('infoModalBody');
-    const closeInfoBtn = document.getElementById('closeInfoBtn');
-    const statsBtn = document.getElementById('statsBtn');
-    const fairnessBtn = document.getElementById('fairnessBtn');
-
-    // =========================================================================
-    // Web Audio API Sound Synthesizer
-    // =========================================================================
-    let audioCtx = null;
-    function getAudioCtx() {
-      if (!audioCtx) {
-        const AudioContext = window.AudioContext || window.webkitAudioContext;
-        if (AudioContext) audioCtx = new AudioContext();
-      }
-      if (audioCtx && audioCtx.state === 'suspended') {
-        audioCtx.resume().catch(() => {});
-      }
-      return audioCtx;
-    }
-
-    function playPegSound(rowIndex) {
-      if (!soundEnabled) return;
-      const ac = getAudioCtx();
-      if (!ac) return;
-      const osc = ac.createOscillator();
-      const gain = ac.createGain();
-      osc.type = 'sine';
-      const baseFreq = 320 + rowIndex * 22;
-      osc.frequency.setValueAtTime(baseFreq, ac.currentTime);
-      osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.15, ac.currentTime + 0.04);
-      gain.gain.setValueAtTime(0.035, ac.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + 0.055);
-      osc.connect(gain);
-      gain.connect(ac.destination);
-      osc.start();
-      osc.stop(ac.currentTime + 0.06);
-    }
-
-    function playWinSound(multiplier) {
-      if (!soundEnabled) return;
-      const ac = getAudioCtx();
-      if (!ac) return;
-      const notes = multiplier >= 10 ? [523.25, 659.25, 783.99, 1046.5]
-                  : multiplier >= 2  ? [440, 554.37, 659.25]
-                  : multiplier >= 1  ? [392, 523.25]
-                  : [260, 220];
-      notes.forEach((freq, i) => {
-        const osc = ac.createOscillator();
-        const gain = ac.createGain();
-        osc.type = multiplier >= 2 ? 'triangle' : 'sine';
-        const t = ac.currentTime + i * 0.05;
-        osc.frequency.setValueAtTime(freq, t);
-        gain.gain.setValueAtTime(0.06, t);
-        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
-        osc.connect(gain);
-        gain.connect(ac.destination);
-        osc.start(t);
-        osc.stop(t + 0.24);
-      });
-    }
-
-    // =========================================================================
-    // Bucket Color Helper (Stake Crimson -> Orange -> Yellow Gradient)
-    // =========================================================================
-    function getBucketColor(index, total) {
-      const mid = (total - 1) / 2;
-      const dist = Math.abs(index - mid) / mid; // 0 = center, 1 = edge
-      if (dist > 0.82) return { bg: '#ff003f', shadow: '#b3002c', text: '#0a0a0a' };
-      if (dist > 0.65) return { bg: '#ff2f2f', shadow: '#b51515', text: '#0a0a0a' };
-      if (dist > 0.48) return { bg: '#ff5d00', shadow: '#b53f00', text: '#0a0a0a' };
-      if (dist > 0.30) return { bg: '#ff8a00', shadow: '#b56000', text: '#0a0a0a' };
-      if (dist > 0.14) return { bg: '#ffae00', shadow: '#b57b00', text: '#0a0a0a' };
-      return { bg: '#ffc800', shadow: '#b58d00', text: '#0a0a0a' };
-    }
-
-    // =========================================================================
-    // Board Geometry & Responsive Canvas Sizing
-    // =========================================================================
-    let layout = {
-      width: 0,
-      height: 0,
-      spacingX: 0,
-      spacingY: 0,
-      startY: 0,
-      pegRadius: 3.5,
-      ballRadius: 6,
-      bucketY: 0,
-      bucketHeight: 28
     };
 
-    function resizeCanvas() {
-      const rect = boardSection.getBoundingClientRect();
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      canvas.width = Math.max(1, Math.floor(rect.width * dpr));
-      canvas.height = Math.max(1, Math.floor(rect.height * dpr));
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-      const w = rect.width;
-      const h = rect.height;
-
-      // Leave a little room on the right for the history badges on narrow screens
-      const horizontalPadding = w < 520 ? 52 : 96;
-      const availW = Math.max(200, w - horizontalPadding);
-      const topPadding = h < 360 ? 22 : 34;
-      const bottomPadding = h < 360 ? 48 : 66;
-      const availH = Math.max(180, h - topPadding - bottomPadding);
-
-      const numColsBottom = currentRows + 2; // pegs in bottom row
-      const spacingX = Math.min(availW / (numColsBottom + 0.2), availH / (currentRows * 0.92));
-      const spacingY = availH / currentRows;
-
-      const pegRadius = Math.max(1.35, Math.min(4.8, spacingX * 0.145));
-      const ballRadius = Math.max(4.2, Math.min(8.5, spacingX * 0.235));
-
-      layout = {
-        width: w,
-        height: h,
-        centerX: w < 520 ? w / 2 - 10 : w / 2,
-        spacingX,
-        spacingY,
-        startY: topPadding,
-        pegRadius,
-        ballRadius,
-        bucketY: topPadding + (currentRows - 1) * spacingY + pegRadius + Math.max(4, spacingY * 0.25),
-        bucketHeight: Math.max(22, Math.min(34, spacingX * 0.9))
-      };
-
-      buildPegs();
+    function lerpColor(rgbA, rgbB, t) {
+      const r = Math.round(rgbA[0] + (rgbB[0] - rgbA[0]) * t);
+      const g = Math.round(rgbA[1] + (rgbB[1] - rgbA[1]) * t);
+      const b = Math.round(rgbA[2] + (rgbB[2] - rgbA[2]) * t);
+      return `rgb(${r}, ${g}, ${b})`;
     }
 
-    function buildPegs() {
-      pegs.length = 0;
-      const rows = currentRows;
-      // Stake Plinko has 3 pegs at row 0, 4 at row 1, ..., rows+2 at row rows-1
-      for (let r = 0; r < rows; r++) {
-        const count = r + 3;
-        const rowWidth = (count - 1) * layout.spacingX;
-        const startX = layout.centerX - rowWidth / 2;
-        const y = layout.startY + r * layout.spacingY;
-        for (let c = 0; c < count; c++) {
-          pegs.push({
-            row: r,
-            col: c,
-            x: startX + c * layout.spacingX,
-            y: y,
-            pulse: 0
-          });
-        }
-      }
-
-      const bucketCount = currentRows + 1;
-      bucketAnimations.length = bucketCount;
-      for (let i = 0; i < bucketCount; i++) {
-        if (typeof bucketAnimations[i] !== 'number') bucketAnimations[i] = 0;
-      }
+    function getSlotColor(index, total, difficulty) {
+      const theme = DIFFICULTY_THEMES[difficulty];
+      const half = (total - 1) / 2;
+      const distFromCenter = Math.abs(index - half) / half; // 0 = center, 1 = edge
+      return lerpColor(theme.centerRGB, theme.edgeRGB, distFromCenter);
     }
 
     // =========================================================================
-    // Plinko visual bounce animation (not a physics simulation)
-    // The server-provided steps and pocket are authoritative. The client only
-    // animates a smooth, bouncing-looking path between those predetermined steps.
+    // 2. SOUND ENGINE (Web Audio API)
     // =========================================================================
-    function dropBall(betAmount, preview) {
-      const rows = Number(preview.rows);
-      const startX = layout.centerX;
-      const startY = layout.startY - layout.spacingY * 0.9;
-      const ball = {
-        betAmount, rows, risk: preview.risk || currentRisk,
-        path: null, bucketIndex: Math.floor(rows / 2), currentRow: 0,
-        x: startX, y: startY,
-        finished: false, serverConfirmed: false, serverResult: null,
-        color: preview.risk === 'high' ? '#ff2a55' : preview.risk === 'medium' ? '#ff7b00' : '#ffbb00',
-        trail: [], elapsed: 0, motionDuration: 1.85,
-        animationStarted: false
-      };
-      balls.push(ball);
-      return ball;
-    }
-
-    function updateBall(ball, dt) {
-      if (ball.finished || ball.cancelled || !ball.serverConfirmed || !Array.isArray(ball.path)) return;
-
-      if (!ball.animationStarted) {
-        ball.animationStarted = true;
-        ball.elapsed = 0;
-        ball.startX = layout.centerX;
-        ball.startY = layout.startY - layout.spacingY * 0.9;
-        ball.motionDuration = Math.max(1.25, Math.min(2.4, ball.rows * 0.16));
-        ball.stepTargets = [];
-        let x = ball.startX;
-        for (let row = 0; row < ball.rows; row++) {
-          const direction = Number(ball.path[row]) === 1 ? 1 : -1;
-          x += direction * layout.spacingX * 0.5;
-          ball.stepTargets.push({
-            x,
-            y: ball.startY + (row + 1) * layout.spacingY,
-            row,
-            direction
-          });
-        }
+    class SoundEngine {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
       }
 
-      ball.elapsed += Math.max(0, Math.min(dt, 1 / 20));
-      const total = ball.motionDuration;
-      const progress = Math.min(1, ball.elapsed / total);
-      const rows = Math.max(1, ball.rows);
-      const scaled = progress * rows;
-      const stepIndex = Math.min(rows - 1, Math.floor(scaled));
-      const local = progress >= 1 ? 1 : scaled - stepIndex;
-      const eased = local * local * (3 - 2 * local);
-      const previousX = stepIndex === 0 ? ball.startX : ball.stepTargets[stepIndex - 1].x;
-      const previousY = stepIndex === 0 ? ball.startY : ball.stepTargets[stepIndex - 1].y;
-      const target = ball.stepTargets[stepIndex];
-      const bounceHeight = Math.max(7, Math.min(18, layout.spacingY * 0.22));
-
-      ball.x = previousX + (target.x - previousX) * eased;
-      ball.y = previousY + (target.y - previousY) * eased
-        - Math.sin(Math.PI * local) * bounceHeight;
-      ball.currentRow = stepIndex + (local > 0.72 ? 1 : 0);
-
-      // Briefly pulse the peg the server-selected step visually passes.
-      if (local > 0.82 && ball.lastPulsedRow !== stepIndex) {
-        const pegRow = stepIndex;
-        let nearestPeg = null;
-        let nearestDistance = Infinity;
-        for (const candidate of pegs) {
-          if (candidate.row !== pegRow) continue;
-          const distance = Math.abs(candidate.x - target.x);
-          if (distance < nearestDistance) {
-            nearestDistance = distance;
-            nearestPeg = candidate;
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) {
+            this.ctx = new AudioCtx();
           }
         }
-        if (nearestPeg) {
-          nearestPeg.pulse = 1;
-          playPegSound(pegRow);
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
         }
-        ball.lastPulsedRow = stepIndex;
       }
 
-      ball.trail.push({ x: ball.x, y: ball.y });
-      if (ball.trail.length > 5) ball.trail.shift();
+      playPegTick() {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        const freq = 480 + Math.random() * 110;
+        osc.frequency.setValueAtTime(freq, now);
+        osc.frequency.exponentialRampToValueAtTime(220, now + 0.032);
 
-      if (progress >= 1) {
-        const pocket = Math.max(0, Math.min(ball.rows, Number(ball.serverResult.pocket) || 0));
-        const pocketLeft = layout.centerX - (ball.rows * layout.spacingX) / 2;
-        ball.bucketIndex = pocket;
-        ball.x = pocketLeft + pocket * layout.spacingX;
-        ball.y = layout.bucketY - layout.spacingY * 0.2;
-        ball.finished = true;
-        onBallLanded(ball);
-      }
-    }
+        gain.gain.setValueAtTime(0.022, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.032);
 
-        function onBallLanded(ball) {
-      const multList = MULTIPLIERS[ball.risk][ball.rows];
-      const multiplier = Number(ball.serverResult.multiplier);
-      const winAmount = Number(ball.serverResult.payout);
-
-      totalBets++;
-      // The play API returns bet/payout/vip_cashback; it does not return a "net" field.
-      // Derive net profit from those authoritative values to avoid NaN in the graph.
-      const netChange = Number(ball.serverResult.payout || 0)
-        + Number(ball.serverResult.vip_cashback || 0)
-        - Number(ball.serverResult.bet || 0);
-      if (Number.isFinite(netChange)) {
-        totalProfit += netChange;
-        profitHistory.push(totalProfit);
-        if (profitHistory.length > 100) profitHistory.shift();
-      }
-      if (profitHistory.length > 100) profitHistory.shift();
-      updateBalanceUI();
-      if (graphOpen) drawProfitGraph();
-
-      if (ball.risk === currentRisk && ball.rows === currentRows) {
-        bucketAnimations[ball.bucketIndex] = 1;
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.035);
       }
 
-      // Push to right-side history (keep latest 4)
-      const col = getBucketColor(ball.bucketIndex, multList.length);
-      history.unshift({ multiplier, bg: col.bg });
-      if (history.length > 4) history.pop();
-      renderHistory();
+      playSlotHit(multiplier) {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
 
-      playWinSound(multiplier);
-      settlePlinkoBall(ball);
-    }
-
-    async function refreshPlinkoBalance() {
-      try {
-        const response = await fetch('/api/plinko/balance', {
-          credentials: 'same-origin',
-          cache: 'no-store',
-          headers: { 'Cache-Control': 'no-cache' }
-        });
-        const data = await response.json().catch(() => ({}));
-        const authoritativeBalance = Number(data.owo_balance);
-        if (response.ok && data.authenticated && Number.isSafeInteger(authoritativeBalance) && authoritativeBalance >= 0) {
-          balance = authoritativeBalance;
-          balanceReady = true;
-          updateBalanceUI();
-          if (window.MBOT_SET_BALANCE) window.MBOT_SET_BALANCE(authoritativeBalance);
-          return true;
+        if (multiplier >= 5) {
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(523.25, now); // C5
+          osc.frequency.setValueAtTime(659.25, now + 0.06); // E5
+          osc.frequency.setValueAtTime(783.99, now + 0.12); // G5
+          gain.gain.setValueAtTime(0.11, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.3);
+        } else if (multiplier >= 1) {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(440, now);
+          osc.frequency.exponentialRampToValueAtTime(580, now + 0.09);
+          gain.gain.setValueAtTime(0.075, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.15);
+        } else {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(220, now);
+          osc.frequency.exponentialRampToValueAtTime(110, now + 0.11);
+          gain.gain.setValueAtTime(0.06, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.13);
         }
-      } catch (_) {}
-      balanceReady = false;
-      updateBalanceUI();
-      return false;
-    }
-
-    const pendingPlinkoRoundIds = new Set();
-
-    async function settlePlinkoBall(ball) {
-      const roundId = ball.serverResult && ball.serverResult.round_id;
-      if (!roundId || ball.settlementStarted) return;
-      ball.settlementStarted = true;
-      // Reflect the payout on screen at the instant of landing.
-      balance += Number(ball.serverResult.payout || 0) + Number(ball.serverResult.vip_cashback || 0);
-      updateBalanceUI();
-      if (window.MBOT_SET_BALANCE) window.MBOT_SET_BALANCE(balance);
-      try {
-        const response = await fetch('/api/plinko/settle', {
-          method: 'POST',
-          credentials: 'same-origin',
-          headers: {
-            'Content-Type': 'application/json',
-            'X-CSRF-Token': csrfToken
-          },
-          body: JSON.stringify({ round_id: roundId, pocket: ball.bucketIndex })
-        });
-        const result = await response.json().catch(() => ({}));
-        if (!response.ok || !result.ok) {
-          pendingPlinkoRoundIds.delete(roundId);
-          await refreshPlinkoBalance();
-          openInfoModal('Settlement Error', result.message || '精算結果を確認できませんでした。残高を再同期しました。');
-          return;
-        }
-        pendingPlinkoRoundIds.delete(roundId);
-        // Reconcile this ball against the committed DB wallet immediately.
-        // Never retain an optimistic amount if the server reports a mismatch.
-        const committedBalance = Number(result.balance);
-        if (!Number.isSafeInteger(committedBalance) || committedBalance < 0) {
-          await refreshPlinkoBalance();
-          openInfoModal('Settlement Error', 'サーバー残高を確認できなかったため、残高を再取得しました。');
-          return;
-        }
-        balance = committedBalance;
-        balanceReady = true;
-        updateBalanceUI();
-        if (window.MBOT_SET_BALANCE) window.MBOT_SET_BALANCE(committedBalance);
-        if (result.matched === false) {
-          openInfoModal('Result Mismatch', 'サーバーの出目と一致しなかったため、WINは無効になりBETを返却しました。');
-        }
-      } catch (_) {
-        // Keep the round ID registered: pagehide or the next refresh can
-        // still cancel an unsettled round and release its BET reservation.
-        openInfoModal('Settlement Pending', '精算結果の確認に失敗しました。ページを更新すると未精算BETは返却されます。');
       }
     }
 
-    // A refresh, tab close, or navigation during the fall cancels every
-    // round that has not reached a confirmed landing.
-    window.addEventListener('pagehide', () => {
-      if (!pendingPlinkoRoundIds.size || !navigator.sendBeacon) return;
-      const payload = JSON.stringify({
-        csrf_token: csrfToken,
-        round_ids: Array.from(pendingPlinkoRoundIds)
-      });
-      navigator.sendBeacon('/api/plinko/cancel', new Blob([payload], { type: 'application/json' }));
-    });
+    const sound = new SoundEngine();
 
-    function renderHistory() {
-      historyStack.innerHTML = history.map(item => `
-        <div class="history-badge" style="background-color: ${item.bg};">
-          ${item.multiplier}×
-        </div>
-      `).join('');
+    // =========================================================================
+    // 3. STATE & DOM REFERENCES
+    // =========================================================================
+    const state = {
+      balance: 1000.0,
+      betAmount: 10.0,
+      difficulty: 'low',
+      rows: 16,
+      mode: 'manual', // 'manual' | 'auto'
+      autoRunning: false,
+      autoTimer: null,
+      autoRemaining: 0,
+      history: [],
+      stats: {
+        profit: 0,
+        wagered: 0,
+        wins: 0,
+        losses: 0,
+        series: [0]
+      }
+    };
+
+    const el = {
+      balanceDisplay: document.getElementById('balanceDisplay'),
+      topUpBtn: document.getElementById('topUpBtn'),
+      muteBtn: document.getElementById('muteBtn'),
+      soundToggleHeader: document.getElementById('soundToggleHeader'),
+      soundIconOn: document.getElementById('soundIconOn'),
+      soundIconOff: document.getElementById('soundIconOff'),
+      historyStrip: document.getElementById('historyStrip'),
+      canvasWrapper: document.getElementById('canvasWrapper'),
+      canvas: document.getElementById('plinkoCanvas'),
+      betBtn: document.getElementById('betBtn'),
+      betBtnText: document.getElementById('betBtnText'),
+      betAmount: document.getElementById('betAmount'),
+      betFiatDisplay: document.getElementById('betFiatDisplay'),
+      halfBtn: document.getElementById('halfBtn'),
+      doubleBtn: document.getElementById('doubleBtn'),
+      difficultySelect: document.getElementById('difficultySelect'),
+      rowsSelect: document.getElementById('rowsSelect'),
+      autoOptions: document.getElementById('autoOptions'),
+      autoCountInput: document.getElementById('autoCountInput'),
+      tabManual: document.getElementById('tabManual'),
+      tabAuto: document.getElementById('tabAuto'),
+      statsToggleBtn: document.getElementById('statsToggleBtn'),
+      statsBody: document.getElementById('statsBody'),
+      statsChevron: document.getElementById('statsChevron'),
+      resetStatsBtn: document.getElementById('resetStatsBtn'),
+      profitChartLine: document.getElementById('profitChartLine'),
+      profitChartArea: document.getElementById('profitChartArea'),
+      profitClipAboveRect: document.getElementById('profitClipAboveRect'),
+      profitClipBelowRect: document.getElementById('profitClipBelowRect'),
+      profitChartLineAbove: document.getElementById('profitChartLineAbove'),
+      profitChartAreaAbove: document.getElementById('profitChartAreaAbove'),
+      profitChartLineBelow: document.getElementById('profitChartLineBelow'),
+      profitChartAreaBelow: document.getElementById('profitChartAreaBelow'),
+      statProfit: document.getElementById('statProfit'),
+      statWagered: document.getElementById('statWagered'),
+      statWins: document.getElementById('statWins'),
+      statLosses: document.getElementById('statLosses'),
+      toast: document.getElementById('toast')
+    };
+
+    const ctx = el.canvas.getContext('2d');
+    let dpr = Math.min(window.devicePixelRatio || 1, 2);
+    let boardWidth = 0;
+    let boardHeight = 0;
+    let pegs = [];
+    let pockets = [];
+    let pegRipples = [];
+    let balls = [];
+    let pegRadius = 3;
+    let ballRadius = 5.5;
+    let spacingX = 20;
+    let spacingY = 18;
+    let topOffset = 18;
+    let bottomY = 200;
+    let pocketY = 220;
+    let pocketH = 24;
+    let toastTimer = null;
+
+    function showToast(msg) {
+      el.toast.textContent = msg;
+      el.toast.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.toast.classList.add('hidden');
+      }, 2000);
     }
 
     // =========================================================================
-    // Main Render Loop
+    // 4. BOARD GEOMETRY & POCKETS (SAME CANVAS COORDINATE SYSTEM)
     // =========================================================================
-    let lastTime = performance.now();
+    function buildBoard() {
+      const rect = el.canvasWrapper.getBoundingClientRect();
+      boardWidth = rect.width || 380;
+      boardHeight = rect.height || 310;
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
 
-    function drawRoundedRect(ctx, x, y, w, h, r) {
+      el.canvas.width = boardWidth * dpr;
+      el.canvas.height = boardHeight * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const rows = state.rows;
+      const bottomPins = rows + 2; // rows=16 -> 18 pins on bottom row
+      const padX = 24;
+      const availW = boardWidth - padX * 2;
+      spacingX = availW / (bottomPins - 1);
+
+      pocketH = Math.max(18, Math.min(24, spacingX * 1.05));
+      topOffset = 18;
+      const bottomReserve = pocketH + 16; // space for pocket row + bounce margin
+      const availH = boardHeight - topOffset - bottomReserve;
+      // Match Stake's slightly tighter vertical pitch (approx 0.85x of horizontal spacing)
+      spacingY = Math.min(spacingX * 0.85, availH / (rows - 1 + 0.52));
+
+      // Keep pyramid vertically balanced
+      const pyramidHeight = (rows - 1) * spacingY;
+      topOffset = Math.max(14, (boardHeight - pyramidHeight - pocketH - spacingX * 0.48) / 2);
+
+      // Refined thinner peg & ball proportions matching Stake's 8-16 row scaling
+      pegRadius = Math.max(1.9, Math.min(4.2, spacingX * 0.115));
+      ballRadius = Math.max(4.0, Math.min(7.8, spacingX * 0.235));
+
+      pegs = [];
+      let bottomRowPegs = [];
+      const centerX = boardWidth / 2;
+
+      for (let r = 0; r < rows; r++) {
+        const cols = r + 3;
+        const rowWidth = (cols - 1) * spacingX;
+        const startX = centerX - rowWidth / 2;
+        const y = topOffset + r * spacingY;
+        for (let c = 0; c < cols; c++) {
+          const peg = {
+            x: startX + c * spacingX,
+            y,
+            r,
+            c
+          };
+          pegs.push(peg);
+          if (r === rows - 1) {
+            bottomRowPegs.push(peg);
+          }
+        }
+      }
+
+      bottomY = topOffset + (rows - 1) * spacingY;
+      pocketY = bottomY + Math.max(10, spacingX * 0.55);
+
+      buildPockets(bottomRowPegs);
+    }
+
+    function buildPockets(bottomRowPegs) {
+      const mults = MULTIPLIERS[state.difficulty][state.rows];
+      const total = mults.length; // rows + 1 pockets
+      const pocketW = spacingX * 0.88;
+      pockets = [];
+
+      for (let i = 0; i < total; i++) {
+        const leftPin = bottomRowPegs[i];
+        const rightPin = bottomRowPegs[i + 1];
+        const cx = (leftPin.x + rightPin.x) / 2;
+        pockets.push({
+          index: i,
+          cx,
+          w: pocketW,
+          h: pocketH,
+          mult: mults[i],
+          color: getSlotColor(i, total, state.difficulty),
+          bounce: 0,
+          bounceVel: 0
+        });
+      }
+    }
+
+    function renderSlots() {
+      // Update pocket colors & multipliers in-place without shifting geometry
+      const mults = MULTIPLIERS[state.difficulty][state.rows];
+      const total = mults.length;
+      if (pockets.length !== total) {
+        buildBoard();
+        return;
+      }
+      for (let i = 0; i < total; i++) {
+        pockets[i].mult = mults[i];
+        pockets[i].color = getSlotColor(i, total, state.difficulty);
+      }
+    }
+
+    function pulseSlot(index) {
+      const p = pockets[index];
+      if (!p) return;
+      p.bounce = 5.5;
+      p.bounceVel = 0;
+    }
+
+    function drawRoundRect(c, x, y, w, h, r) {
       const radius = Math.min(r, w / 2, h / 2);
-      ctx.beginPath();
-      ctx.moveTo(x + radius, y);
-      ctx.arcTo(x + w, y, x + w, y + h, radius);
-      ctx.arcTo(x + w, y + h, x, y + h, radius);
-      ctx.arcTo(x, y + h, x, y, radius);
-      ctx.arcTo(x, y, x + w, y, radius);
-      ctx.closePath();
+      c.beginPath();
+      c.moveTo(x + radius, y);
+      c.arcTo(x + w, y, x + w, y + h, radius);
+      c.arcTo(x + w, y + h, x, y + h, radius);
+      c.arcTo(x, y + h, x, y, radius);
+      c.arcTo(x, y, x + w, y, radius);
+      c.closePath();
     }
 
-    function render(now) {
-      const dt = Math.min(0.05, (now - lastTime) / 1000);
-      lastTime = now;
-
-      ctx.clearRect(0, 0, layout.width, layout.height);
-
-      // 1. Update & Draw Pegs
-      for (let i = 0; i < pegs.length; i++) {
-        const peg = pegs[i];
-        if (peg.pulse > 0) {
-          peg.pulse = Math.max(0, peg.pulse - dt * 3.8);
-          // Subtle expanding white halo ring
-          const ringRadius = layout.pegRadius + (1 - peg.pulse) * (layout.pegRadius * 3.4);
-          ctx.beginPath();
-          ctx.arc(peg.x, peg.y, ringRadius, 0, Math.PI * 2);
-          ctx.fillStyle = `rgba(255, 255, 255, ${peg.pulse * 0.28})`;
-          ctx.fill();
+    function drawPockets() {
+      for (let i = 0; i < pockets.length; i++) {
+        const p = pockets[i];
+        // Smooth spring-like return animation
+        if (p.bounce > 0.05) {
+          p.bounce *= 0.8;
+        } else {
+          p.bounce = 0;
         }
 
-        ctx.beginPath();
-        ctx.arc(peg.x, peg.y, layout.pegRadius, 0, Math.PI * 2);
-        ctx.fillStyle = '#ffffff';
-        ctx.fill();
-      }
+        const x = p.cx - p.w / 2;
+        const y = pocketY + p.bounce;
 
-      // 2. Draw Multiplier Buckets
-      const multList = MULTIPLIERS[currentRisk][currentRows];
-      const count = multList.length;
-      const gap = Math.max(2, layout.spacingX * 0.09);
-      const bWidth = layout.spacingX - gap;
-      const bHeight = layout.bucketHeight;
-      const startX = layout.centerX - ((count - 1) * layout.spacingX) / 2 - bWidth / 2;
-
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-
-      for (let i = 0; i < count; i++) {
-        if (bucketAnimations[i] > 0) {
-          bucketAnimations[i] = Math.max(0, bucketAnimations[i] - dt * 5.2);
-        }
-
-        const bx = startX + i * layout.spacingX;
-        const bounceOffset = Math.sin(bucketAnimations[i] * Math.PI) * 6;
-        const by = layout.bucketY + bounceOffset;
-        const col = getBucketColor(i, count);
-
-        // Shadow base
-        drawRoundedRect(ctx, bx, by + 3, bWidth, bHeight, 5);
-        ctx.fillStyle = col.shadow;
-        ctx.fill();
-
-        // Main bucket pill
-        drawRoundedRect(ctx, bx, by, bWidth, bHeight, 5);
-        ctx.fillStyle = col.bg;
-        ctx.fill();
-
-        // Format compact label to prevent overlap on narrow mobile screens
-        const val = multList[i];
-        const label = val >= 10 ? String(Math.round(val)) : (Number.isInteger(val) ? String(val) : String(Number(val.toFixed(1))));
-
-        // Auto-shrink font size to strictly fit inside pill width
-        let fontSize = Math.min(11, Math.max(6, bWidth * 0.44));
-        ctx.font = `800 ${fontSize}px Inter, sans-serif`;
-        const maxTextWidth = bWidth - 2;
-        while (fontSize > 5.5 && ctx.measureText(label).width > maxTextWidth) {
-          fontSize -= 0.5;
-          ctx.font = `800 ${fontSize}px Inter, sans-serif`;
-        }
-
-        ctx.fillStyle = col.text;
-        ctx.fillText(label, bx + bWidth / 2, by + bHeight / 2 + 0.5);
-      }
-
-      // 3. Update & Draw Balls
-      for (let i = balls.length - 1; i >= 0; i--) {
-        const ball = balls[i];
-        updateBall(ball, dt);
-        if (ball.finished) {
-          balls.splice(i, 1);
-          continue;
-        }
-
-        // Subtle trail
-        for (let t = 0; t < ball.trail.length; t++) {
-          const pt = ball.trail[t];
-          const alpha = ((t + 1) / ball.trail.length) * 0.25;
-          const r = layout.ballRadius * ((t + 1) / ball.trail.length) * 0.8;
-          ctx.beginPath();
-          ctx.arc(pt.x, pt.y, r, 0, Math.PI * 2);
-          ctx.fillStyle = `rgba(255, 80, 100, ${alpha})`;
-          ctx.fill();
-        }
-
-        // Ball shadow
-        ctx.beginPath();
-        ctx.arc(ball.x, ball.y + 2, layout.ballRadius, 0, Math.PI * 2);
+        // Subtle bottom shadow for tactile tile depth
+        drawRoundRect(ctx, x, y + 2, p.w, p.h, 4);
         ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
         ctx.fill();
 
-        // Main ball
-        ctx.beginPath();
-        ctx.arc(ball.x, ball.y, layout.ballRadius, 0, Math.PI * 2);
-        ctx.fillStyle = ball.color;
+        // Main pocket tile
+        drawRoundRect(ctx, x, y, p.w, p.h, 4);
+        ctx.fillStyle = p.color;
         ctx.fill();
 
-        // Highlight dot
-        ctx.beginPath();
-        ctx.arc(ball.x - layout.ballRadius * 0.28, ball.y - layout.ballRadius * 0.28, layout.ballRadius * 0.28, 0, Math.PI * 2);
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
-        ctx.fill();
-      }
-
-      requestAnimationFrame(render);
-    }
-
-    function drawProfitGraph() {
-      if (!profitGraphCanvas) return;
-      const rect = profitGraphCanvas.getBoundingClientRect();
-      if (rect.width === 0 || rect.height === 0) return;
-
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      profitGraphCanvas.width = Math.floor(rect.width * dpr);
-      profitGraphCanvas.height = Math.floor(rect.height * dpr);
-      const gctx = profitGraphCanvas.getContext('2d');
-      gctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-      const w = rect.width;
-      const h = rect.height;
-      const pad = 8;
-      const currentDiff = profitHistory[profitHistory.length - 1] ?? 0;
-
-      const sign = currentDiff >= 0 ? '+' : '';
-      graphProfitText.textContent = `${sign}${currentDiff.toFixed(2)}`;
-      graphProfitText.style.color = currentDiff > 0 ? '#00e701' : currentDiff < 0 ? '#ff2f2f' : '#ffffff';
-
-      let minV = Math.min(0, ...profitHistory);
-      let maxV = Math.max(0, ...profitHistory);
-      if (minV === maxV) {
-        minV -= 1;
-        maxV += 1;
-      }
-      const range = maxV - minV;
-      const toX = (i) => profitHistory.length <= 1 ? pad : pad + (i / (profitHistory.length - 1)) * (w - pad * 2);
-      const toY = (v) => h - pad - ((v - minV) / range) * (h - pad * 2);
-
-      gctx.clearRect(0, 0, w, h);
-
-      // Zero baseline
-      const zeroY = toY(0);
-      gctx.strokeStyle = 'rgba(177, 186, 211, 0.35)';
-      gctx.lineWidth = 1;
-      gctx.setLineDash([3, 3]);
-      gctx.beginPath();
-      gctx.moveTo(pad, zeroY);
-      gctx.lineTo(w - pad, zeroY);
-      gctx.stroke();
-      gctx.setLineDash([]);
-
-      // Helper to draw area & line for a clipped region (above or below zero)
-      function drawSplitRegion(isPositive) {
-        const lineColor = isPositive ? '#00e701' : '#ff2f2f';
-        const fillColor = isPositive ? 'rgba(0, 231, 1, 0.16)' : 'rgba(255, 47, 47, 0.16)';
-
-        gctx.save();
-        gctx.beginPath();
-        if (isPositive) {
-          gctx.rect(0, 0, w, zeroY);
-        } else {
-          gctx.rect(0, zeroY, w, h - zeroY);
-        }
-        gctx.clip();
-
-        // Area fill
-        gctx.beginPath();
-        gctx.moveTo(toX(0), zeroY);
-        for (let i = 0; i < profitHistory.length; i++) {
-          gctx.lineTo(toX(i), toY(profitHistory[i]));
-        }
-        gctx.lineTo(toX(profitHistory.length - 1), zeroY);
-        gctx.closePath();
-        gctx.fillStyle = fillColor;
-        gctx.fill();
-
-        // Stroke line
-        gctx.beginPath();
-        for (let i = 0; i < profitHistory.length; i++) {
-          const x = toX(i);
-          const y = toY(profitHistory[i]);
-          if (i === 0) gctx.moveTo(x, y);
-          else gctx.lineTo(x, y);
-        }
-        gctx.strokeStyle = lineColor;
-        gctx.lineWidth = 2;
-        gctx.lineJoin = 'round';
-        gctx.stroke();
-
-        gctx.restore();
-      }
-
-      // Draw positive (green) above zero and negative (red) below zero
-      drawSplitRegion(true);
-      drawSplitRegion(false);
-
-      // Latest point dot
-      const lastX = toX(profitHistory.length - 1);
-      const lastY = toY(currentDiff);
-      gctx.beginPath();
-      gctx.arc(lastX, lastY, 3, 0, Math.PI * 2);
-      gctx.fillStyle = currentDiff >= 0 ? '#00e701' : '#ff2f2f';
-      gctx.fill();
-    }
-
-    toggleGraphBtn.addEventListener('click', () => {
-      graphOpen = !graphOpen;
-      profitGraphPanel.classList.toggle('hidden', !graphOpen);
-      profitGraphPanel.classList.toggle('flex', graphOpen);
-      toggleGraphIcon.style.transform = graphOpen ? 'rotate(180deg)' : 'rotate(0deg)';
-      if (graphOpen) {
-        requestAnimationFrame(drawProfitGraph);
-      }
-    });
-
-    function updateBalanceUI() {
-      const formatted = balanceReady ? balance.toLocaleString('en-US', { maximumFractionDigits: 0 }) : '---';
-      balanceDisplay.textContent = formatted;
-      if (walletOwoBalance) walletOwoBalance.textContent = formatted;
-    }
-
-    async function loadOwoBalance() {
-      try {
-        // /api/me supplies authentication + CSRF only. Plinko must use its OWO wallet endpoint.
-        const response = await fetch('/api/me', { credentials: 'same-origin', cache: 'no-store' });
-        const data = await response.json();
-        if (!response.ok || !data.authenticated || !data.csrf_token) {
-          balanceReady = false;
-          updateBalanceUI();
-          openInfoModal('Discord Login Required', 'OWOスコアで遊ぶにはDiscordログインが必要です。');
-          return false;
-        }
-        csrfToken = data.csrf_token;
-        balanceReady = false;
-        updateBalanceUI();
-        const loaded = await refreshPlinkoBalance();
-        if (!loaded) {
-          openInfoModal('Balance Unavailable', 'OWO残高を取得できませんでした。少し待ってから再読み込みしてください。');
-          return false;
-        }
-        initialBalance = balance;
-        return true;
-      } catch (error) {
-        balanceReady = false;
-        updateBalanceUI();
-        openInfoModal('Balance Unavailable', 'OWO残高を読み込めませんでした。ページを再読み込みしてください。');
-        return false;
-      }
-    }
-
-    function getBetAmount() {
-      const val = Number(betInput.value);
-      return Number.isInteger(val) ? val : 0;
-    }
-
-    function updateBetEquiv() {
-      const val = getBetAmount();
-      betEquiv.textContent = val.toLocaleString('en-US') + ' OWO';
-    }
-
-    async function triggerSingleBet() {
-      const amount = getBetAmount();
-      if (!balanceReady) {
-        openInfoModal('Loading OWO', 'OWO残高を読み込み中です。少し待ってから再度お試しください。');
-        return false;
-      }
-      if (!Number.isInteger(amount) || amount < 1) {
-        openInfoModal('Invalid BET', 'BETは1以上の整数で入力してください。');
-        return false;
-      }
-      if (amount > 1000000) {
-        openInfoModal('BET Limit', '1回のBET上限は1,000,000 OWOです。');
-        return false;
-      }
-      // Do not reject from this page's possibly stale balance snapshot.
-      // The server checks the authoritative wallet and returns its balance
-      // if the BET cannot be reserved; this avoids false insufficient-balance
-      // errors when the global header has already refreshed.
-      if (!Number.isFinite(balance)) balance = 0;
-
-      const requestedRows = currentRows;
-      const requestedRisk = currentRisk;
-      // Optimistic UI: deduct immediately and animate a provisional ball without
-      // waiting for the network. The server path replaces the preview path.
-      balance -= amount;
-      updateBalanceUI();
-      if (window.MBOT_SET_BALANCE) window.MBOT_SET_BALANCE(balance);
-      const preview = { rows: requestedRows, risk: requestedRisk };
-      const ball = dropBall(amount, preview);
-
-      try {
-        const response = await fetch('/api/plinko/play', {
-          method: 'POST',
-          credentials: 'same-origin',
-          headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
-          body: JSON.stringify({ bet: amount, rows: requestedRows, risk: requestedRisk })
-        });
-        const result = await response.json().catch(() => ({}));
-        if (!response.ok || !result.ok) {
-          ball.cancelled = true;
-          const ballIndex = balls.indexOf(ball); if (ballIndex >= 0) balls.splice(ballIndex, 1);
-          balance += amount;
-          if (Number.isFinite(Number(result.balance))) balance = Number(result.balance);
-          balanceReady = true;
-          updateBalanceUI();
-          if (window.MBOT_SET_BALANCE) window.MBOT_SET_BALANCE(balance);
-          if (autoRunning) stopAutoBet();
-          openInfoModal(result.error === 'insufficient_balance' ? 'Insufficient OWO' : 'PLINKO',
-            result.message || 'ラウンドを開始できませんでした。BETを返却しました。');
-          return false;
+        if (p.bounce > 0.5) {
+          ctx.fillStyle = `rgba(255, 255, 255, ${Math.min(0.35, p.bounce * 0.06)})`;
+          ctx.fill();
         }
 
-        ball.path = result.steps.map(Number);
-        ball.bucketIndex = Number(result.pocket);
-        ball.serverResult = result;
-        ball.risk = result.risk === 'med' ? 'medium' : (result.risk || requestedRisk);
-        ball.serverConfirmed = true;
-        // Start the physics clock only after the authoritative left/right
-        // collision sequence is known; the ball is never reset mid-flight.
-        pendingPlinkoRoundIds.add(String(result.round_id));
-        return true;
-      } catch (error) {
-        ball.cancelled = true;
-        const ballIndex = balls.indexOf(ball); if (ballIndex >= 0) balls.splice(ballIndex, 1);
-        balance += amount;
-        balanceReady = true;
-        updateBalanceUI();
-        if (window.MBOT_SET_BALANCE) window.MBOT_SET_BALANCE(balance);
-        if (autoRunning) stopAutoBet();
-        openInfoModal('Connection Error', 'ラウンドを確認できなかったためBETを返却しました。残高を再読み込みしてください。');
-        refreshPlinkoBalance();
-        return false;
+        // Multiplier text auto-fitted inside pocket width
+        const label = `${p.mult}`;
+        let fontSize = Math.min(11, p.h * 0.48);
+        if (label.length >= 4) fontSize = Math.min(fontSize, p.w * 0.36);
+        else if (label.length === 3) fontSize = Math.min(fontSize, p.w * 0.42);
+        else fontSize = Math.min(fontSize, p.w * 0.52);
+        fontSize = Math.max(6.5, fontSize);
+
+        ctx.fillStyle = '#07121a';
+        ctx.font = `800 ${fontSize}px 'Inter', 'Noto Sans JP', sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(label, p.cx, y + p.h / 2 + 0.5, p.w - 2);
       }
     }
 
-    function startAutoBet() {
-      if (autoRunning) {
-        stopAutoBet();
+    function pushHistory(mult, slotColor) {
+      state.history.unshift({ mult, color: slotColor, id: Date.now() + Math.random() });
+      if (state.history.length > 4) state.history.pop();
+      el.historyStrip.innerHTML = '';
+      el.historyStrip.classList.toggle('hidden', state.history.length === 0);
+      state.history.forEach((item) => {
+        const pill = document.createElement('span');
+        pill.className = 'history-pill shrink-0';
+        pill.style.backgroundColor = item.color;
+        pill.textContent = `${item.mult}×`;
+        el.historyStrip.appendChild(pill);
+      });
+    }
+
+    // =========================================================================
+    // 5. BALL PHYSICS & ANIMATION LOOP
+    // =========================================================================
+    function dropBall() {
+      sound.init();
+      const amount = parseFloat(state.betAmount) || 0;
+      if (amount < 0) return;
+
+      if (amount > state.balance) {
+        showToast('残高が不足しています。右上の青いウォレットボタンでチャージできます。');
+        if (state.autoRunning) stopAutoBet();
         return;
       }
-      const count = parseInt(autoCountInput.value, 10);
-      autoRemaining = isNaN(count) || count < 0 ? 0 : count;
-      const infinite = autoRemaining === 0;
 
-      autoRunning = true;
-      playBtnText.textContent = 'Stop Autobet';
+      // Deduct stake
+      state.balance = Math.max(0, state.balance - amount);
+      updateBalanceUI();
 
-      const step = async () => {
-        if (!autoRunning) return;
-        const ok = await triggerSingleBet();
-        if (!ok || !autoRunning) return;
-        if (!infinite) {
-          autoRemaining--;
-          autoCountInput.value = autoRemaining;
-          if (autoRemaining <= 0) {
+      // Drop from either a gap between top-row pins or directly above one of the 3 top-row pins
+      const topRowPegs = pegs.filter((p) => p.r === 0);
+      let startX = boardWidth / 2;
+      if (topRowPegs.length >= 3) {
+        const candidates = [];
+        for (let i = 0; i < topRowPegs.length; i++) {
+          candidates.push(topRowPegs[i].x + (Math.random() - 0.5) * (spacingX * 0.22));
+          if (i < topRowPegs.length - 1) {
+            const gapCenter = (topRowPegs[i].x + topRowPegs[i + 1].x) / 2;
+            candidates.push(gapCenter + (Math.random() - 0.5) * (spacingX * 0.25));
+          }
+        }
+        startX = candidates[Math.floor(Math.random() * candidates.length)];
+      } else {
+        startX += (Math.random() - 0.5) * (spacingX * 0.65);
+      }
+      const theme = DIFFICULTY_THEMES[state.difficulty];
+
+      balls.push({
+        x: startX,
+        y: Math.max(4, topOffset - ballRadius * 2.2),
+        vx: (Math.random() - 0.5) * 0.14,
+        vy: 0.25,
+        bet: amount,
+        difficulty: state.difficulty,
+        rows: state.rows,
+        color: theme.ballColor,
+        glow: theme.ballGlow,
+        lastPegKey: null,
+        trail: []
+      });
+    }
+
+    function updateBalanceUI() {
+      el.balanceDisplay.textContent = state.balance.toFixed(8);
+    }
+
+    function updateStatsUI() {
+      const s = state.stats;
+      el.statProfit.textContent = (s.profit >= 0 ? '+' : '') + s.profit.toFixed(8);
+      el.statProfit.className = `font-bold tabular-nums ${s.profit >= 0 ? 'text-[#00e701]' : 'text-[#ed4245]'}`;
+      el.statWagered.textContent = s.wagered.toFixed(8);
+      el.statWins.textContent = String(s.wins);
+      el.statLosses.textContent = String(s.losses);
+
+      // Update mini SVG chart (green above starting balance 0, red below 0)
+      const data = s.series;
+      const w = 300;
+      const h = 90;
+      const pad = 8;
+      if (data.length < 2) {
+        const zeroY = h / 2;
+        el.profitClipAboveRect.setAttribute('y', '0');
+        el.profitClipAboveRect.setAttribute('height', String(zeroY));
+        el.profitClipBelowRect.setAttribute('y', String(zeroY));
+        el.profitClipBelowRect.setAttribute('height', String(h - zeroY));
+        const flatD = `M 0 ${zeroY} L ${w} ${zeroY}`;
+        const flatArea = `${flatD} L ${w} ${zeroY} L 0 ${zeroY} Z`;
+        el.profitChartLineAbove.setAttribute('d', flatD);
+        el.profitChartAreaAbove.setAttribute('d', flatArea);
+        el.profitChartLineBelow.setAttribute('d', flatD);
+        el.profitChartAreaBelow.setAttribute('d', flatArea);
+        return;
+      }
+      const min = Math.min(0, ...data);
+      const max = Math.max(0, ...data);
+      const range = max - min || 1;
+      const stepX = w / (data.length - 1);
+
+      let pathD = '';
+      data.forEach((val, i) => {
+        const x = i * stepX;
+        const y = h - pad - ((val - min) / range) * (h - pad * 2);
+        pathD += (i === 0 ? `M ${x} ${y}` : ` L ${x} ${y}`);
+      });
+
+      const zeroY = h - pad - ((0 - min) / range) * (h - pad * 2);
+      el.profitClipAboveRect.setAttribute('y', '0');
+      el.profitClipAboveRect.setAttribute('height', String(Math.max(0, zeroY)));
+      el.profitClipBelowRect.setAttribute('y', String(Math.min(h, zeroY)));
+      el.profitClipBelowRect.setAttribute('height', String(Math.max(0, h - zeroY)));
+
+      const areaD = `${pathD} L ${w} ${zeroY} L 0 ${zeroY} Z`;
+      el.profitChartLineAbove.setAttribute('d', pathD);
+      el.profitChartAreaAbove.setAttribute('d', areaD);
+      el.profitChartLineBelow.setAttribute('d', pathD);
+      el.profitChartAreaBelow.setAttribute('d', areaD);
+    }
+
+    function recordResult(bet, mult, slotIndex, difficulty) {
+      const payout = bet * mult;
+      const net = payout - bet;
+      state.balance += payout;
+      updateBalanceUI();
+
+      state.stats.wagered += bet;
+      state.stats.profit += net;
+      if (mult >= 1) {
+        state.stats.wins += 1;
+      } else {
+        state.stats.losses += 1;
+      }
+      state.stats.series.push(state.stats.profit);
+      if (state.stats.series.length > 60) state.stats.series.shift();
+      updateStatsUI();
+
+      const totalSlots = MULTIPLIERS[difficulty][state.rows].length;
+      const color = getSlotColor(slotIndex, totalSlots, difficulty);
+      pulseSlot(slotIndex);
+      pushHistory(mult, color);
+      sound.playSlotHit(mult);
+    }
+
+    function animate() {
+      ctx.clearRect(0, 0, boardWidth, boardHeight);
+
+      // Draw subtle expanding peg ripples
+      for (let i = pegRipples.length - 1; i >= 0; i--) {
+        const rp = pegRipples[i];
+        rp.radius += 0.45;
+        rp.alpha -= 0.06;
+        if (rp.alpha <= 0) {
+          pegRipples.splice(i, 1);
+          continue;
+        }
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(rp.x, rp.y, rp.radius, 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(255, 255, 255, ${Math.max(0, rp.alpha)})`;
+        ctx.lineWidth = 1.25;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Draw pins
+      for (let i = 0; i < pegs.length; i++) {
+        const p = pegs[i];
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, pegRadius, 0, Math.PI * 2);
+        ctx.fillStyle = '#d8e4ee';
+        ctx.fill();
+      }
+
+      // Draw bottom multiplier pockets aligned between adjacent pins
+      drawPockets();
+
+      // Physics step for balls (substepped to prevent tunneling between pegs)
+      const substeps = 3;
+      const gravity = 0.34 / (substeps * substeps);
+      const minDist = pegRadius + ballRadius;
+      const leftBound = pockets.length > 0 ? pockets[0].cx - pockets[0].w * 0.45 : 0;
+      const rightBound = pockets.length > 0 ? pockets[pockets.length - 1].cx + pockets[pockets.length - 1].w * 0.45 : boardWidth;
+
+      for (let i = balls.length - 1; i >= 0; i--) {
+        const b = balls[i];
+        let landed = false;
+
+        for (let step = 0; step < substeps; step++) {
+          b.vy += gravity;
+
+          // Very subtle inward pull proportional to distance from center
+          const centerOffset = b.x - boardWidth / 2;
+          const normOffset = centerOffset / Math.max(1, spacingX * (state.rows * 0.5));
+          b.vx -= normOffset * (0.012 / substeps);
+
+          b.vx *= Math.pow(0.98, 1 / substeps);
+          // Cap per-substep speed to guarantee collision checks catch every peg row
+          const maxStepSpeed = Math.max(4.0, minDist * 0.9);
+          const speed = Math.hypot(b.vx, b.vy);
+          if (speed > maxStepSpeed) {
+            const scale = maxStepSpeed / speed;
+            b.vx *= scale;
+            b.vy *= scale;
+          }
+
+          b.x += b.vx / substeps;
+          b.y += b.vy / substeps;
+
+          // Peg collisions
+          for (let j = 0; j < pegs.length; j++) {
+            const p = pegs[j];
+            const dx = b.x - p.x;
+            const dy = b.y - p.y;
+            const distSq = dx * dx + dy * dy;
+            if (distSq < minDist * minDist && distSq > 0.0001) {
+              const dist = Math.sqrt(distSq);
+              const nx = dx / dist;
+              const ny = dy / dist;
+
+              // Push ball out of peg
+              const overlap = minDist - dist;
+              b.x += nx * overlap;
+              b.y += ny * overlap;
+
+              // Reflect velocity with slightly damped horizontal spread
+              const dot = b.vx * nx + b.vy * ny;
+              b.vx = (b.vx - 2 * dot * nx) * 0.45;
+              b.vy = (b.vy - 2 * dot * ny) * 0.62;
+
+              // Very subtle deflection bias toward center only near vertical hits
+              if (Math.abs(nx) < 0.14) {
+                const towardCenter = centerOffset > 2 ? -1 : centerOffset < -2 ? 1 : (Math.random() < 0.5 ? -1 : 1);
+                const dir = Math.random() < 0.54 ? towardCenter : -towardCenter;
+                b.vx += dir * 0.36;
+              }
+              b.vx += (Math.random() - 0.5) * 0.18;
+
+              const key = `${p.r}-${p.c}`;
+              if (b.lastPegKey !== key) {
+                b.lastPegKey = key;
+                if (pegRipples.length < 18) {
+                  pegRipples.push({ x: p.x, y: p.y, radius: pegRadius + 0.5, alpha: 0.35 });
+                }
+                sound.playPegTick();
+              }
+            }
+          }
+
+          // Keep ball safely within outer pyramid rails
+          if (b.x < leftBound) {
+            b.x = leftBound;
+            b.vx = Math.abs(b.vx) * 0.5;
+          } else if (b.x > rightBound) {
+            b.x = rightBound;
+            b.vx = -Math.abs(b.vx) * 0.5;
+          }
+
+          // Check if ball reached the multiplier pockets
+          if (b.y >= pocketY - ballRadius * 0.15) {
+            let slotIdx = 0;
+            let minD = Infinity;
+            for (let k = 0; k < pockets.length; k++) {
+              const d = Math.abs(b.x - pockets[k].cx);
+              if (d < minD) {
+                minD = d;
+                slotIdx = k;
+              }
+            }
+            const mult = pockets[slotIdx].mult;
+            recordResult(b.bet, mult, slotIdx, b.difficulty);
+            balls.splice(i, 1);
+            landed = true;
+            break;
+          }
+        }
+
+        if (landed) continue;
+
+        // Draw ball glow & crisp circle
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, ballRadius, 0, Math.PI * 2);
+        ctx.shadowColor = b.glow;
+        ctx.shadowBlur = 8;
+        ctx.fillStyle = b.color;
+        ctx.fill();
+        ctx.restore();
+      }
+
+      requestAnimationFrame(animate);
+    }
+
+    // =========================================================================
+    // 6. AUTO BET & EVENT HANDLERS
+    // =========================================================================
+    function startAutoBet() {
+      state.autoRunning = true;
+      const count = parseInt(el.autoCountInput.value, 10) || 0;
+      state.autoRemaining = count > 0 ? count : Infinity;
+      el.betBtn.classList.add('stop-mode');
+      el.betBtnText.textContent = 'オートベット停止';
+
+      const tick = () => {
+        if (!state.autoRunning) return;
+        dropBall();
+        if (state.autoRemaining !== Infinity) {
+          state.autoRemaining -= 1;
+          if (state.autoRemaining <= 0) {
             stopAutoBet();
             return;
           }
         }
-        autoTimer = setTimeout(step, 340);
+        state.autoTimer = setTimeout(tick, 220);
       };
-      step();
+      tick();
     }
 
     function stopAutoBet() {
-      autoRunning = false;
-      if (autoTimer) clearTimeout(autoTimer);
-      autoTimer = null;
-      playBtnText.textContent = currentMode === 'auto' ? 'Start Autobet' : 'Play';
+      state.autoRunning = false;
+      clearTimeout(state.autoTimer);
+      state.autoTimer = null;
+      el.betBtn.classList.remove('stop-mode');
+      el.betBtnText.textContent = 'ベット';
     }
 
-    playBtn.addEventListener('click', () => {
-      if (currentMode === 'auto') {
-        startAutoBet();
+    function toggleSound() {
+      sound.muted = !sound.muted;
+      el.soundIconOn.classList.toggle('hidden', sound.muted);
+      el.soundIconOff.classList.toggle('hidden', !sound.muted);
+      showToast(sound.muted ? 'サウンドをミュートしました' : 'サウンドをオンにしました');
+    }
+
+    // Event bindings
+    el.betBtn.addEventListener('click', () => {
+      if (state.mode === 'manual') {
+        dropBall();
       } else {
-        triggerSingleBet();
+        if (state.autoRunning) {
+          stopAutoBet();
+        } else {
+          startAutoBet();
+        }
       }
     });
 
-    halfBetBtn.addEventListener('click', () => {
-      const next = Math.max(1, Math.floor(getBetAmount() / 2));
-      betInput.value = String(next);
-      persistBetIfValid();
-      updateBetEquiv();
+    el.betAmount.addEventListener('input', () => {
+      const val = Math.max(0, parseFloat(el.betAmount.value) || 0);
+      state.betAmount = val;
+      el.betFiatDisplay.textContent = `$${val.toFixed(2)}`;
     });
 
-    doubleBetBtn.addEventListener('click', () => {
-      const next = Math.min(MAX_BET, getBetAmount() * 2);
-      betInput.value = String(next);
-      persistBetIfValid();
-      updateBetEquiv();
+    el.halfBtn.addEventListener('click', () => {
+      const next = Math.max(0, (parseFloat(el.betAmount.value) || 0) / 2);
+      state.betAmount = Number(next.toFixed(2));
+      el.betAmount.value = state.betAmount;
+      el.betFiatDisplay.textContent = `$${state.betAmount.toFixed(2)}`;
     });
 
-    betInput.addEventListener('input', () => {
-      updateBetEquiv();
-      persistBetIfValid();
+    el.doubleBtn.addEventListener('click', () => {
+      const current = parseFloat(el.betAmount.value) || 0;
+      const next = Math.min(state.balance, current === 0 ? 1 : current * 2);
+      state.betAmount = Number(next.toFixed(2));
+      el.betAmount.value = state.betAmount;
+      el.betFiatDisplay.textContent = `$${state.betAmount.toFixed(2)}`;
     });
-    betInput.addEventListener('change', () => {
-      const value = Number(betInput.value);
-      if (!Number.isInteger(value) || value < 1 || value > MAX_BET) {
-        let restored = 100;
-        try {
-          const saved = Number(localStorage.getItem(BET_STORAGE_KEY));
-          if (Number.isInteger(saved) && saved >= 1 && saved <= MAX_BET) restored = saved;
-        } catch (error) {}
-        betInput.value = String(restored);
+
+    el.difficultySelect.addEventListener('change', (e) => {
+      state.difficulty = e.target.value;
+      renderSlots();
+    });
+
+    el.rowsSelect.addEventListener('change', (e) => {
+      state.rows = parseInt(e.target.value, 10);
+      balls = [];
+      pegRipples = [];
+      buildBoard();
+    });
+
+    el.tabManual.addEventListener('click', () => {
+      if (state.autoRunning) stopAutoBet();
+      state.mode = 'manual';
+      el.tabManual.className = 'py-2 rounded-full text-[13px] font-bold text-white bg-[#2f4553] transition-all cursor-pointer';
+      el.tabAuto.className = 'py-2 rounded-full text-[13px] font-bold text-[#b1bad3] hover:text-white transition-all cursor-pointer';
+      el.autoOptions.classList.add('hidden');
+      el.autoOptions.classList.remove('flex');
+      el.betBtnText.textContent = 'ベット';
+    });
+
+    el.tabAuto.addEventListener('click', () => {
+      state.mode = 'auto';
+      el.tabAuto.className = 'py-2 rounded-full text-[13px] font-bold text-white bg-[#2f4553] transition-all cursor-pointer';
+      el.tabManual.className = 'py-2 rounded-full text-[13px] font-bold text-[#b1bad3] hover:text-white transition-all cursor-pointer';
+      el.autoOptions.classList.remove('hidden');
+      el.autoOptions.classList.add('flex');
+      if (!state.autoRunning) {
+        el.betBtnText.textContent = 'オートベット開始';
       }
-      persistBetIfValid();
-      updateBetEquiv();
     });
 
-    riskSelect.addEventListener('change', (e) => {
-      currentRisk = e.target.value;
-    });
-
-    rowsSelect.addEventListener('change', (e) => {
-      currentRows = parseInt(e.target.value, 10);
-      balls.length = 0;
-      resizeCanvas();
-    });
-
-    tabManual.addEventListener('click', () => {
-      if (autoRunning) stopAutoBet();
-      currentMode = 'manual';
-      tabManual.classList.add('bg-[#2f4553]', 'text-white');
-      tabManual.classList.remove('text-[#b1bad3]');
-      tabAuto.classList.remove('bg-[#2f4553]', 'text-white');
-      tabAuto.classList.add('text-[#b1bad3]');
-      autoBetGroup.style.display = 'none';
-      playBtnText.textContent = 'Play';
-    });
-
-    tabAuto.addEventListener('click', () => {
-      currentMode = 'auto';
-      tabAuto.classList.add('bg-[#2f4553]', 'text-white');
-      tabAuto.classList.remove('text-[#b1bad3]');
-      tabManual.classList.remove('bg-[#2f4553]', 'text-white');
-      tabManual.classList.add('text-[#b1bad3]');
-      autoBetGroup.style.display = 'flex';
-      playBtnText.textContent = autoRunning ? 'Stop Autobet' : 'Start Autobet';
-    });
-
-    soundToggleBtn.addEventListener('click', () => {
-      soundEnabled = !soundEnabled;
-      soundOnIcon.classList.toggle('hidden', !soundEnabled);
-      soundOffIcon.classList.toggle('hidden', soundEnabled);
-    });
-
-    // Wallet Modal
-    function openWallet() { walletModal.classList.add('open'); }
-    function closeWallet() { walletModal.classList.remove('open'); }
-    openWalletBtn?.addEventListener('click', openWallet);
-    balanceQuickBtn?.addEventListener('click', openWallet);
-    closeWalletBtn.addEventListener('click', closeWallet);
-    walletModal.addEventListener('click', (e) => { if (e.target === walletModal) closeWallet(); });
-
-    // OWO score is read and settled only by the authenticated server API.
-
-    // Info Modal
-    function openInfoModal(title, html) {
-      infoModalTitle.textContent = title;
-      infoModalBody.innerHTML = html;
-      infoModal.classList.add('open');
-    }
-    closeInfoBtn.addEventListener('click', () => infoModal.classList.remove('open'));
-    infoModal.addEventListener('click', (e) => { if (e.target === infoModal) infoModal.classList.remove('open'); });
-
-    statsBtn.addEventListener('click', () => {
-      const sign = totalProfit >= 0 ? '+' : '';
-      const color = totalProfit >= 0 ? '#00e701' : '#ff2f2f';
-      openInfoModal('Live Stats (Session)', `
-        <div class="grid grid-cols-2 gap-3 text-center">
-          <div class="bg-[#0f212e] p-3 rounded-lg">
-            <div class="text-xs text-[#b1bad3] mb-1">Total Bets</div>
-            <div class="text-lg font-bold text-white tabular-nums">${totalBets}</div>
-          </div>
-          <div class="bg-[#0f212e] p-3 rounded-lg">
-            <div class="text-xs text-[#b1bad3] mb-1">Profit</div>
-            <div class="text-lg font-bold tabular-nums" style="color:${color}">${sign}${totalProfit.toFixed(2)}</div>
-          </div>
-        </div>
-      `);
-    });
-
-    fairnessBtn.addEventListener('click', () => {
-      const multList = MULTIPLIERS[currentRisk][currentRows];
-      const rtp = calculateRTP(multList);
-      const denom = Math.pow(2, currentRows);
-      const rowsHtml = multList.map((m, k) => {
-        const prob = (binomial(currentRows, k) / denom) * 100;
-        const probStr = prob < 0.01 ? prob.toFixed(5) : prob.toFixed(3);
-        return `
-          <div class="flex items-center justify-between py-1 px-2 rounded odd:bg-[#0f212e]/60 text-xs tabular-nums">
-            <span class="text-[#b1bad3]">Slot ${k + 1}</span>
-            <span class="font-bold text-white">${m}×</span>
-            <span class="text-[#b1bad3]">${probStr}%</span>
-          </div>
-        `;
-      }).join('');
-
-      openInfoModal(`Fairness & RTP (${currentRisk.toUpperCase()} / ${currentRows} Rows)`, `
-        <div class="mb-3 p-3 rounded-lg bg-[#0f212e] border border-[#2f4553] flex items-center justify-between">
-          <span class="text-xs font-semibold text-[#b1bad3]">理論RTP (期待還元率)</span>
-          <span class="text-base font-extrabold text-[#00e701] tabular-nums">${rtp.toFixed(2)}%</span>
-        </div>
-        <p class="mb-2 text-xs">各段で左右50%/50%の二項分布に基づき、端の最大倍率（${multList[0]}×）を維持したまま中央〜中間の倍率を95.5%付近に調整しています。</p>
-        <div class="max-h-48 overflow-y-auto border border-[#2f4553] rounded-lg p-1 bg-[#1a2c38]">
-          ${rowsHtml}
-        </div>
-      `);
-    });
-
-    // Init
-    window.addEventListener('resize', () => {
-      resizeCanvas();
-      if (graphOpen) drawProfitGraph();
-    });
-    window.addEventListener('orientationchange', () => setTimeout(() => {
-      resizeCanvas();
-      if (graphOpen) drawProfitGraph();
-    }, 120));
-
-    window.onload = async function () {
+    el.topUpBtn.addEventListener('click', () => {
+      state.balance += 1000.0;
       updateBalanceUI();
-      updateBetEquiv();
-      resizeCanvas();
-      requestAnimationFrame(render);
-      await loadOwoBalance();
+      showToast('+1000.00000000 チャージしました');
+    });
+
+    el.muteBtn.addEventListener('click', toggleSound);
+    el.soundToggleHeader.addEventListener('click', toggleSound);
+
+    el.statsToggleBtn.addEventListener('click', () => {
+      const isHidden = el.statsBody.classList.contains('hidden');
+      el.statsBody.classList.toggle('hidden', !isHidden);
+      el.statsBody.classList.toggle('flex', isHidden);
+      el.statsChevron.style.transform = isHidden ? 'rotate(180deg)' : 'rotate(0deg)';
+    });
+
+    el.resetStatsBtn.addEventListener('click', () => {
+      state.stats = {
+        profit: 0,
+        wagered: 0,
+        wins: 0,
+        losses: 0,
+        series: [0]
+      };
+      updateStatsUI();
+      showToast('ライブ統計をリセットしました');
+    });
+
+    window.addEventListener('resize', () => {
+      buildBoard();
+    });
+
+    // Initialize on load
+    window.onload = function () {
+      updateBalanceUI();
+      updateStatsUI();
+      buildBoard();
+      animate();
     };
   </script>
 </body>

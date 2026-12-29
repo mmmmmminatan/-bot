@@ -11,21 +11,24 @@ It is a first training foundation, not yet a capable assistant.
 
 ## Conversation dataset
 
-An initial GPT-written Japanese seed set is included at `mntn_ai/data/gpt_seed_conversations.jsonl` (32 short conversations). It is only a starter set for testing the pipeline, not enough to train a capable model. Add many varied, reviewed conversations before serious training.\n\nPrepare a UTF-8 JSONL file. Each line is one conversation:
+The first two dataset batches contain 121 conversations:
+- `gpt_seed_conversations.jsonl`: 32 starter conversations.
+- `conversations_batch_0002.jsonl`: 89 additional multi-turn conversations.
+
+The long-term target is 10,000 conversations. Add varied, high-quality conversations
+in numbered batches. Avoid near-duplicates and include natural follow-ups,
+clarifications, corrections, explanations, uncertainty, and different topics.
+
+Each JSONL line is one conversation:
 
 ```json
 {"messages":[{"role":"user","content":"こんにちは"},{"role":"assistant","content":"こんにちは！今日は何を話そうか？"},{"role":"user","content":"最近ゲームを作ってる"},{"role":"assistant","content":"どんなゲーム？仕組みや見た目も聞きたいな。"}]}
 ```
 
-Use varied, high-quality conversations with natural multi-turn context. Include
-different topics, writing styles, follow-up questions, corrections, explanations,
-and examples where the assistant admits uncertainty. Only use data that is
-legally permitted for this project and avoid duplicating the same examples.
-
-Convert JSONL into the training corpus:
+Combine batches into a UTF-8 training corpus:
 
 ```bash
-python -m mntn_ai.prepare_dataset --input mntn_ai/data/gpt_seed_conversations.jsonl --output mntn_ai/data/train.txt
+python -m mntn_ai.prepare_dataset --input mntn_ai/data/gpt_seed_conversations.jsonl mntn_ai/data/conversations_batch_0002.jsonl --output mntn_ai/data/train.txt
 ```
 
 Train from scratch:
@@ -44,7 +47,7 @@ large and diverse dataset, sufficient compute, repeated training, and evaluation
 
 - `model.py`: decoder-only Transformer architecture.
 - `tokenizer.py`: UTF-8 byte tokenizer; no unknown Japanese characters.
-- `prepare_dataset.py`: converts multi-turn conversation JSONL to training text.
+- `prepare_dataset.py`: combines multiple JSONL conversation batches into training text.
 - `train.py`: trains the model from random initialization.
 - `discord_cog.py`: Discord setup and current temporary reply handler.
 

@@ -19,6 +19,7 @@ except Exception:
 log = logging.getLogger("mntn_ai.discord")
 _TABLE_READY = False
 _CHANNEL_CACHE = {}
+_PRIVATE_TABLE_READY = False
 
 
 def _ensure_table():
@@ -88,6 +89,104 @@ def make_reply(message: str, username: str) -> str:
     return "聞いてるよ。今の話でもう少し詳しく知りたいところがあるんだけど、どこから掘り下げようか？"
 
 
+
+def _ensure_private_table():
+    global _PRIVATE_TABLE_READY
+    if _PRIVATE_TABLE_READY:
+        return
+    with connect() as connection:
+        with connection.cursor() as cursor:
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS mntn_ai_private_chats (
+                    channel_id TEXT PRIMARY KEY,
+                    guild_id TEXT NOT NULL,
+                    user_id TEXT NOT NULL,
+                    created_at TEXT NOT NULL
+                )
+            """)
+    _PRIVATE_TABLE_READY = True
+
+
+def _save_private_chat(guild_id: int, channel_id: int, user_id: int):
+    _ensure_private_table()
+    with connect() as connection:
+        with connection.cursor() as cursor:
+            cursor.execute("""
+                INSERT INTO mntn_ai_private_chats (channel_id, guild_id, user_id, created_at)
+                VALUES (%s, %s, %s, %s)
+                ON CONFLICT (channel_id) DO UPDATE SET
+                    guild_id = EXCLUDED.guild_id, user_id = EXCLUDED.user_id
+            """, (str(channel_id), str(guild_id), str(user_id),
+                  datetime.now(timezone.utc).isoformat()))
+
+
+def _get_private_chat(channel_id: int):
+    _ensure_private_table()
+    with connect() as connection:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT guild_id, user_id FROM mntn_ai_private_chats WHERE channel_id = %s",
+                (str(channel_id),),
+            )
+            row = cursor.fetchone()
+    return (int(row[0]), int(row[1])) if row else None
+
+
+class NewAIChatView(discord.ui.View):
+    def __init__(self, cog):
+        super().__init__(timeout=900)
+        self.cog = cog
+
+    @discord.ui.button(label="新規チャット", style=discord.ButtonStyle.primary,
+                       emoji="💬", custom_id="mntn_ai:new_private_chat")
+    async def new_chat(self, interaction: discord.Interaction, button: discord.ui.Button):
+        if interaction.guild is None or not isinstance(interaction.user, discord.Member):
+            await interaction.response.send_message("サーバー内で押してね。", ephemeral=True)
+            return
+        guild = interaction.guild
+        me = guild.me
+        if me is None or not me.guild_permissions.manage_channels:
+            await interaction.response.send_message(
+                "個人チャットを作るには、Botに「チャンネルの管理」権限が必要だよ。",
+                ephemeral=True,
+            )
+            return
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        overwrites = {
+            guild.default_role: discord.PermissionOverwrite(view_channel=False),
+            interaction.user: discord.PermissionOverwrite(
+                view_channel=True, send_messages=True, read_message_history=True
+            ),
+            me: discord.PermissionOverwrite(
+                view_channel=True, send_messages=True, read_message_history=True,
+                manage_channels=True
+            ),
+        }
+        try:
+            channel = await guild.create_text_channel(
+                name=f"mntn-chat-{interaction.user.name}"[:90],
+                overwrites=overwrites,
+                category=interaction.channel.category if isinstance(interaction.channel, discord.TextChannel) else None,
+                topic=f"MNTN AI private chat for user {interaction.user.id}",
+                reason=f"Private MNTN AI chat requested by {interaction.user}",
+            )
+            await asyncio.to_thread(_save_private_chat, guild.id, channel.id, interaction.user.id)
+            await channel.send(
+                f"{interaction.user.mention}、ここは君とMNTN AIだけの個人チャットだよ。\n"
+                "このチャンネルにメッセージを送ると会話できるよ。",
+                allowed_mentions=discord.AllowedMentions(users=True),
+            )
+            await interaction.followup.send(
+                f"個人チャットを作ったよ：{channel.mention}", ephemeral=True
+            )
+        except Exception:
+            log.exception("Failed to create a private MNTN AI chat")
+            await interaction.followup.send(
+                "個人チャットを作れなかったよ。Botのチャンネル管理権限とDB接続を確認してね。",
+                ephemeral=True,
+            )
+
+
 class MNTNAICog(commands.Cog):
     ai = app_commands.Group(name="ai", description="MNTN AIの設定")
 
@@ -119,22 +218,50 @@ class MNTNAICog(commands.Cog):
             ephemeral=True,
         )
 
+
+    @ai.command(name="panel", description="MNTN AIの個人チャットパネルを表示")
+    async def ai_panel(self, interaction: discord.Interaction):
+        if interaction.guild is None:
+            await interaction.response.send_message("サーバー内で実行してね。", ephemeral=True)
+            return
+        embed = discord.Embed(
+            title="MNTN AI",
+            description="ボタンを押すと、君だけが見られる個人チャットを作成するよ。\n"
+                        "作成したチャンネルでMNTN AIと自由に会話できるよ。",
+            color=discord.Color.blurple(),
+        )
+        await interaction.response.send_message(embed=embed, view=NewAIChatView(self))
+
+
     @commands.Cog.listener()
     async def on_message(self, message: discord.Message):
         if message.author.bot or message.guild is None:
             return
         if message.content.startswith(("/", "!", ".")):
             return
-        try:
-            channel_id = await asyncio.to_thread(_get_channel, message.guild.id)
-        except Exception:
-            return
-        if channel_id != message.channel.id:
-            return
         content = message.content.strip()
         if not content:
             return
-        scope_id = f"{message.guild.id}:{message.channel.id}:{message.author.id}"
+
+        # Private chats are isolated per user and channel.
+        try:
+            private_chat = await asyncio.to_thread(_get_private_chat, message.channel.id)
+        except Exception:
+            private_chat = None
+        if private_chat:
+            guild_id, owner_id = private_chat
+            if message.author.id != owner_id:
+                return
+            scope_id = f"private:{guild_id}:{message.channel.id}:{owner_id}"
+        else:
+            try:
+                channel_id = await asyncio.to_thread(_get_channel, message.guild.id)
+            except Exception:
+                return
+            if channel_id != message.channel.id:
+                return
+            scope_id = f"{message.guild.id}:{message.channel.id}:{message.author.id}"
+
         try:
             history = await asyncio.to_thread(load_history, scope_id)
         except Exception:
@@ -149,22 +276,16 @@ class MNTNAICog(commands.Cog):
                     item = None
                 if item:
                     source = item["source_url"]
-                    prefix = "前に調べて覚えた内容だよ。\n" if item.get("cached") else "調べてみたよ。\n"
-                    categories = item.get("categories", [])
-                    related = item.get("related", [])
+                    prefix = "前に調べて覚えた内容だよ。\\n" if item.get("cached") else "調べてみたよ。\\n"
                     sections = [f"{prefix}**{item['title']}**", item.get("definition", "")]
-                    if categories:
-                        sections.append("**分類・特徴**： " + "、".join(categories[:8]))
-                    if related:
-                        sections.append("**関連する言葉**： " + "、".join(related[:8]))
+                    if item.get("categories"):
+                        sections.append("**分類・特徴**： " + "、".join(item["categories"][:8]))
+                    if item.get("related"):
+                        sections.append("**関連する言葉**： " + "、".join(item["related"][:8]))
                     sections.append(f"出典：<{source}>")
-                    reply = "\n\n".join(sections)
-                    await message.reply(
-                        reply, mention_author=False,
-                        allowed_mentions=discord.AllowedMentions.none(),
-                    )
-                    return
-                reply = f"「{term}」について、信頼できる説明を見つけられなかったよ。別の言い方でも調べてみようか？"
+                    reply = "\\n\\n".join(sections)
+                else:
+                    reply = f"「{term}」について、説明を見つけられなかったよ。別の言い方でも調べてみようか？"
             else:
                 model_history = history + [{"role": "user", "content": content}]
                 reply = None
@@ -177,7 +298,6 @@ class MNTNAICog(commands.Cog):
                             log.warning("MNTN scratch model returned no usable reply; using dialogue fallback")
                     except Exception:
                         log.exception("MNTN scratch model inference failed; using dialogue fallback")
-                        reply = None
                 else:
                     log.error("MNTN scratch inference module is unavailable")
                 if not reply:
@@ -188,11 +308,12 @@ class MNTNAICog(commands.Cog):
             try:
                 await asyncio.to_thread(save_history, scope_id, history)
             except Exception:
-                pass
+                log.exception("Failed to save MNTN dialogue history")
             await message.reply(
                 reply, mention_author=False,
                 allowed_mentions=discord.AllowedMentions.none(),
             )
+
 
 
 async def setup(bot: commands.Bot):

@@ -474,11 +474,11 @@
   #guestPromo .promo-slide{position:relative;display:block;min-width:0;width:100%;overflow:hidden;border-radius:12px;line-height:0}
   #guestPromo .promo-slide>img,#guestPromo .newyear-promo-art{display:block;width:100%;height:auto;object-fit:contain}
   #guestPromo .promo-pagination{display:none;justify-content:center;align-items:center;gap:9px;padding:10px 0 0;line-height:1}
-  #guestPromo .promo-dot{width:8px;height:8px;min-width:8px;padding:0;border:0;border-radius:50%;background:#657786;cursor:pointer}
-  #guestPromo .promo-dot[aria-current="true"]{background:#fff;transform:scale(1.25)}
+  #guestPromo .promo-dot{width:8px;height:8px;min-width:8px;padding:0;border:0;border-radius:999px;background:#657786;cursor:pointer;transition:width .18s ease,min-width .18s ease,background .18s ease}
+  #guestPromo .promo-dot[aria-current="true"]{width:26px!important;min-width:26px!important;height:8px!important;border-radius:999px!important;background:#fff!important;transform:none!important;opacity:1}
   @media(max-width:680px){
-    #guestPromo .promo-track{display:flex!important;gap:0!important;overflow-x:hidden!important;overflow-y:hidden!important;scroll-snap-type:x mandatory!important;scroll-behavior:smooth!important}
-    #guestPromo .promo-slide{flex:0 0 100%!important;width:100%!important;min-width:100%!important;max-width:100%!important;scroll-snap-align:start!important;border-radius:8px!important}
+    #guestPromo .promo-track{display:flex!important;gap:0!important;overflow-x:auto!important;overflow-y:hidden!important;scroll-snap-type:x mandatory!important;scroll-behavior:smooth!important;-webkit-overflow-scrolling:touch!important;touch-action:pan-x pan-y!important}
+    #guestPromo .promo-slide{flex:0 0 100%!important;width:100%!important;min-width:100%!important;max-width:100%!important;scroll-snap-align:start!important;scroll-snap-stop:always!important;border-radius:8px!important}
     #guestPromo .promo-pagination{display:flex!important}
     #guestPromo .newyear-deposit-cta{width:68%!important;bottom:3%!important}
   }

@@ -619,7 +619,7 @@
       const bottomReserve = pocketH + 16; // space for pocket row + bounce margin
       const availH = boardHeight - topOffset - bottomReserve;
       // Match Stake's slightly tighter vertical pitch (approx 0.85x of horizontal spacing)
-      spacingY = Math.min(spacingX * 0.85, availH / (rows - 1 + 0.52));
+      spacingY = Math.min(spacingX * 0.85, availH / (rows - 1 + 0.52)) + 1;
 
       // Keep pyramid vertically balanced
       const pyramidHeight = (rows - 1) * spacingY;
@@ -955,7 +955,7 @@
       const totalSlots=MULTIPLIERS[difficulty][state.rows].length;
       const color=getSlotColor(slotIndex,totalSlots,difficulty);
       pulseSlot(slotIndex);pushHistory(mult,color);sound.playSlotHit(mult);
-      showToast((payout>0?'+'+payout.toLocaleString():'0')+' OWO');
+      // Balance and payout changes are silent; keep only the visual result effects.
     }
 
     function animate() {

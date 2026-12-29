@@ -10,6 +10,10 @@ from discord.ext import commands
 from database import connect
 from mntn_ai.knowledge import extract_term, learn_term
 from mntn_ai.dialogue import generate_reply, load_history, save_history
+try:
+    from mntn_ai.inference import generate_model_reply
+except Exception:
+    generate_model_reply = None
 
 _TABLE_READY = False
 _CHANNEL_CACHE = {}
@@ -160,7 +164,15 @@ class MNTNAICog(commands.Cog):
                     return
                 reply = f"「{term}」について、信頼できる説明を見つけられなかったよ。別の言い方でも調べてみようか？"
             else:
-                reply = generate_reply(content, message.author.display_name, history)
+                model_history = history + [{"role": "user", "content": content}]
+                reply = None
+                if generate_model_reply is not None:
+                    try:
+                        reply = await asyncio.to_thread(generate_model_reply, model_history)
+                    except Exception:
+                        reply = None
+                if not reply:
+                    reply = generate_reply(content, message.author.display_name, history)
 
             history.append({"role": "user", "content": content})
             history.append({"role": "assistant", "content": reply[:1500]})

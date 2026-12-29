@@ -845,7 +845,9 @@
         try {
           const response = await fetch('/api/dice/play', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            credentials: 'same-origin',
+            cache: 'no-store',
+            headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': state.csrfToken || '' },
             body: JSON.stringify({
               bet: bet,
               target: Math.round(state.target * 100),
@@ -854,13 +856,13 @@
           });
           result = await response.json().catch(() => ({}));
           if (!response.ok || !result.ok) {
-            // Free-play rounds never read or modify the user's OWO balance.
             isRolling = false; if (el.betActionBtn) el.betActionBtn.disabled = false;
             showToast(result.error === 'insufficient_balance' ? 'OWOスコアが不足しています' : (result.message || 'ダイスのプレイに失敗しました'), 'error');
             return false;
           }
         } catch (error) { isRolling = false; if (el.betActionBtn) el.betActionBtn.disabled = false; showToast('サーバーに接続できませんでした。残高を再確認してください', 'error'); return false; }
-        // Free play never changes the account's OWO balance.
+        if (Number.isFinite(Number(result.balance))) state.balance = Number(result.balance);
+        if (window.updateGlobalBalance && Number.isFinite(Number(result.balance))) window.updateGlobalBalance(Number(result.balance));
         const finalRoll = Number(result.roll); const payout = Number(result.payout); const win = Boolean(result.win);
         const netProfit = payout - bet; const startVal = currentMarkerValue; const duration = 420; const startTime = performance.now(); let lastTickTime = 0;
         if (el.resultMarker) { el.resultMarker.classList.remove('opacity-0', 'animate-pop'); el.resultMarker.classList.add('rolling'); }
@@ -1062,9 +1064,25 @@
       });
 
       async function loadOwoBalance() {
-        // Free-play bankroll is local to this page; account balance is untouched.
-        state.balance = 1000000;
-        state.balanceReady = true;
+        try {
+          const response = await fetch('/api/me', { credentials: 'same-origin', cache: 'no-store' });
+          const me = await response.json();
+          if (!response.ok || !me.authenticated || !me.csrf_token) {
+            showToast('OWOを使うにはDiscordログインが必要です', 'error');
+            state.balanceReady = false;
+            return;
+          }
+          state.balance = Number(me.owo_balance ?? me.balance ?? me.score);
+          if (!Number.isFinite(state.balance)) throw new Error('invalid balance');
+          state.csrfToken = me.csrf_token;
+          state.balanceReady = true;
+          if (window.updateGlobalBalance) window.updateGlobalBalance(state.balance);
+          if (el.inputBetAmount) el.inputBetAmount.value = String(Math.min(state.betAmount, state.balance));
+          renderAll();
+        } catch (error) {
+          state.balanceReady = false;
+          showToast('OWO残高を読み込めませんでした', 'error');
+        }
       }
       // 初期描画
       syncFromTarget(state.target); renderHistory(); renderStats(); loadOwoBalance();

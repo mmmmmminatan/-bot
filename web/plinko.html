@@ -824,24 +824,31 @@
       }
     }
 
-    async function settleRound(ball, slotIndex) {
+    function settleRound(ball, slotIndex) {
       state.pendingBets = Math.max(0, state.pendingBets - ball.bet);
       const rawMultiplier = MULTIPLIERS[ball.difficulty][ball.rows][slotIndex];
       const numericMultiplier = typeof rawMultiplier === 'number' ? rawMultiplier : Number(String(rawMultiplier).replace(/K$/i, '')) * 1000;
       const payout = Math.max(0, Math.floor(ball.bet * numericMultiplier + 0.5));
-      try {
-        const response = await fetch('/api/plinko/local-settle', {
-          method:'POST', credentials:'same-origin',
-          headers:{'Content-Type':'application/json','X-CSRF-Token':state.csrfToken},
-          body:JSON.stringify({round_id:ball.roundId,bet:ball.bet,payout,multiplier:numericMultiplier,pocket:slotIndex,rows:ball.rows,difficulty:ball.difficulty})
-        });
+
+      // The landing pocket, multiplier and visible payout are decided locally.
+      // Update the UI immediately; the server is only asked to persist the wallet change.
+      recordResult(ball.bet, rawMultiplier, slotIndex, ball.difficulty, payout);
+
+      fetch('/api/plinko/local-settle', {
+        method:'POST', credentials:'same-origin',
+        headers:{'Content-Type':'application/json','X-CSRF-Token':state.csrfToken},
+        body:JSON.stringify({round_id:ball.roundId,bet:ball.bet,payout,multiplier:numericMultiplier,pocket:slotIndex,rows:ball.rows,difficulty:ball.difficulty})
+      }).then(async response => {
         const result = await response.json().catch(()=>({}));
-        if (!response.ok || !result.ok) throw new Error(result.message || 'OWO精算に失敗しました');
-        recordResult(ball.bet,rawMultiplier,slotIndex,ball.difficulty,result);
-      } catch(error) {
-        showToast(error.message || 'OWO精算に失敗しました。残高を再読み込みします', 'error');
-        await loadOwoBalance();
-      }
+        if (!response.ok || !result.ok) throw new Error(result.message || 'OWO残高の保存に失敗しました');
+        if (Number.isFinite(Number(result.balance))) {
+          state.balance = Number(result.balance);
+          updateBalanceUI();
+        }
+      }).catch(error => {
+        showToast(error.message || 'OWO残高の保存に失敗しました。残高を再読み込みします', 'error');
+        loadOwoBalance();
+      });
     }
 
     function updateBalanceUI() {
@@ -907,10 +914,9 @@
       el.profitChartAreaBelow.setAttribute('d', areaD);
     }
 
-    function recordResult(bet,mult,slotIndex,difficulty,settlement) {
-      const payout=Number(settlement.payout)||0;
+    function recordResult(bet,mult,slotIndex,difficulty,payout) {
       const net=payout-bet;
-      state.balance=Number(settlement.balance)||0;
+      state.balance=Math.max(0, state.balance + net);
       updateBalanceUI();
       state.stats.wagered+=bet;
       state.stats.profit+=net;

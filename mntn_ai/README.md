@@ -11,10 +11,11 @@ It is a first training foundation, not yet a capable assistant.
 
 ## Conversation dataset
 
-The first three dataset batches contain 163 conversations:
+The first four dataset batches contain 211 conversations:
 - `gpt_seed_conversations.jsonl`: 32 starter conversations.
 - `conversations_batch_0002.jsonl`: 89 additional multi-turn conversations.
 - `conversations_batch_0003_words_shiritori.jsonl`: 42 conversations about word meanings, context, and shiritori rules.
+- `conversations_batch_0004_context.jsonl`: 48 examples covering ambiguous expressions, context tracking, natural dialogue, and emergency-language interpretation.
 
 The long-term target is 10,000 conversations. Add varied, high-quality conversations
 in numbered batches. Avoid near-duplicates and include natural follow-ups,
@@ -29,7 +30,7 @@ Each JSONL line is one conversation:
 Combine batches into a UTF-8 training corpus:
 
 ```bash
-python -m mntn_ai.prepare_dataset --input mntn_ai/data/gpt_seed_conversations.jsonl mntn_ai/data/conversations_batch_0002.jsonl --output mntn_ai/data/train.txt
+python -m mntn_ai.prepare_dataset --input mntn_ai/data/gpt_seed_conversations.jsonl mntn_ai/data/conversations_batch_0002.jsonl mntn_ai/data/conversations_batch_0003_words_shiritori.jsonl mntn_ai/data/conversations_batch_0004_context.jsonl --output mntn_ai/data/train.txt
 ```
 
 Train from scratch:
@@ -50,7 +51,8 @@ large and diverse dataset, sufficient compute, repeated training, and evaluation
 - `tokenizer.py`: UTF-8 byte tokenizer; no unknown Japanese characters.
 - `prepare_dataset.py`: combines multiple JSONL conversation batches into training text.
 - `train.py`: trains the model from random initialization.
-- `discord_cog.py`: Discord setup and current temporary reply handler.
+- `discord_cog.py`: Discord setup, knowledge lookup, and temporary dialogue handler.
+- `dialogue.py`: persistent dialogue history and a temporary context-aware response layer.
 
 ## Current status
 

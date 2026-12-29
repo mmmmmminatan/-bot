@@ -5036,6 +5036,8 @@ def support_ensure_tables(cursor):
     cursor.execute("""CREATE TABLE IF NOT EXISTS web_support_messages (
         message_id TEXT PRIMARY KEY, ticket_id TEXT NOT NULL, sender TEXT NOT NULL,
         body TEXT NOT NULL, discord_message_id TEXT, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())""")
+    cursor.execute("ALTER TABLE web_support_messages ADD COLUMN IF NOT EXISTS discord_message_id TEXT")
+    cursor.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_web_support_discord_message_unique ON web_support_messages(discord_message_id) WHERE discord_message_id IS NOT NULL")
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_web_support_user_ticket ON web_support_tickets(user_id, updated_at)")
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_web_support_messages_ticket ON web_support_messages(ticket_id, created_at)")
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_web_support_discord_message ON web_support_messages(discord_message_id)")

@@ -126,7 +126,7 @@ def extract_term(message):
     """Recognize explicit requests for a word/concept explanation."""
     text = re.sub(r"\s+", " ", message).strip()
     patterns = (
-        r"^(.{1,80}?)(?:って何|とは何|とは|の意味(?:は|を教えて)?|ってどういう意味)\??$",
+        r"^(.{1,80}?)(?:って何|とは何|とは|の意味(?:は|を教えて)?|ってどういう意味)[?？]?$",
         r"^(?:教えて|説明して)[：: ]*(.{1,80})$",
     )
     for pattern in patterns:

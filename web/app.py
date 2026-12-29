@@ -2018,13 +2018,17 @@ def api_dice_play():
     if not user:
         return jsonify({'ok': False, 'error': 'login_required'}), 401
     supplied_token = request.headers.get("X-CSRF-Token", "")
+    session_token = session.get("csrf_token", "")
+    signed_user_id = None
     try:
-        token_user_id = DICE_CSRF_SERIALIZER.loads(supplied_token)
+        signed_user_id = DICE_CSRF_SERIALIZER.loads(supplied_token) if supplied_token else None
     except (BadSignature, TypeError):
-        token_user_id = None
-    if not token_user_id or not secrets.compare_digest(str(token_user_id), str(user.get("id") or "")):
-        app.logger.warning("DICE_CSRF_REJECT request_id=%s token_present=%s",
-                           getattr(g, "request_id", ""), bool(supplied_token))
+        signed_user_id = None
+    signed_ok = bool(signed_user_id) and secrets.compare_digest(str(signed_user_id), str(user.get("id") or ""))
+    session_ok = bool(session_token and supplied_token) and secrets.compare_digest(str(session_token), str(supplied_token))
+    if not (signed_ok or session_ok):
+        app.logger.warning("DICE_CSRF_REJECT request_id=%s token_present=%s session_token_present=%s",
+                           getattr(g, "request_id", ""), bool(supplied_token), bool(session_token))
         return jsonify({"ok": False, "error": "csrf_failed", "message": "認証情報を更新してください。"}), 403
     if not DATABASE_URL:
         return jsonify({'ok': False, 'error': 'database_unavailable'}), 503

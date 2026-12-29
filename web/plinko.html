@@ -804,12 +804,13 @@
           const detail = result.message || result.error || ('HTTP ' + response.status);
           throw new Error('OWOベット失敗: ' + detail);
         }
-        if (!result.round_id && !result.roundId) {
+        const alreadySettled = Boolean(result.settlement_id);
+        if (!result.round_id && !result.roundId && !alreadySettled) {
           const contentType = response.headers.get('content-type') || 'unknown';
           const preview = responseText.replace(/\\s+/g, ' ').slice(0, 140);
           throw new Error('OWO API応答形式エラー (HTTP ' + response.status + ', ' + contentType + '): ' + (preview || '応答が空です'));
         }
-        result.round_id = result.round_id || result.roundId;
+        result.round_id = result.round_id || result.roundId || result.settlement_id;
         // The server response is authoritative. Accept the documented pocket field
         // even if an older deployment omits the optional serverConfirmed flag.
         const targetPocket = Number(result.pocket ?? result.targetPocket);
@@ -836,6 +837,7 @@
           bet:amount,difficulty:state.difficulty,rows:state.rows,color:theme.ballColor,glow:theme.ballGlow,
           lastPegKey:null,trail:[],roundId:result.round_id,targetPocket,
           serverMultiplier,serverPayout:Number(result.payout)||0,settling:false,
+          alreadySettled,settlementBalance:Number(result.balance),
           // Guide the visual animation toward the server-selected pocket.
           targetX:pockets[targetPocket].cx
         });
@@ -1074,7 +1076,15 @@
           if (b.y >= pocketY - ballRadius * 0.15) {
             const slotIdx = b.targetPocket;
             b.x = pockets[slotIdx].cx;
-            if (!b.settling) { b.settling = true; settleRound(b); }
+            if (!b.settling) {
+              b.settling = true;
+              if (b.alreadySettled) {
+                recordResult(b.bet,b.serverMultiplier,b.targetPocket,b.difficulty,
+                  {ok:true,matched:true,payout:b.serverPayout,balance:b.settlementBalance});
+              } else {
+                settleRound(b);
+              }
+            }
             balls.splice(i, 1);
             landed = true;
             break;

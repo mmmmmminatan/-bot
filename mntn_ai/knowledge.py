@@ -35,7 +35,7 @@ def _ensure_table():
 
 def _normalize_term(term):
     term = re.sub(r"^[「『\"']|[」』\"']$", "", term.strip())
-    term = re.sub(r"\\s+", " ", term)
+    term = re.sub(r"\s+", " ", term)
     return term[:100].strip(" ？?、。！!")
 
 
@@ -64,7 +64,7 @@ def lookup_wikipedia(term):
         return None
     summary_url = "https://ja.wikipedia.org/api/rest_v1/page/summary/" + quote(title.replace(" ", "_"))
     page = _request_json(summary_url)
-    definition = re.sub(r"\\s+", " ", str(page.get("extract") or "")).strip()
+    definition = re.sub(r"\s+", " ", str(page.get("extract") or "")).strip()
     if not definition or page.get("type") == "disambiguation":
         return None
 
@@ -165,7 +165,7 @@ def learn_term(term):
 
 def extract_term(message):
     """Recognize explicit requests for a word/concept explanation."""
-    text = re.sub(r"\\s+", " ", message).strip()
+    text = re.sub(r"\s+", " ", message).strip()
     patterns = (
         r"^(.{1,80}?)(?:って何|とは何|とは|の意味(?:は|を教えて)?|ってどういう意味)[?？]?$",
         r"^(?:教えて|説明して)[：: ]*(.{1,80})$",

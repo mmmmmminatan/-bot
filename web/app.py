@@ -2023,9 +2023,7 @@ def api_dice_play():
     if not token or not supplied or not secrets.compare_digest(token, supplied):
         return jsonify({"ok": False, "error": "csrf_failed",
                         "message": "ページを再読み込みしてください。"}), 403
-    if not DATABASE_URL:
-        return jsonify({"ok": False, "error": "database_unavailable"}), 503
-
+    # D1 is selected by DATABASE_BACKEND=d1; the legacy Turso URL is not required.
     data = request.get_json(silent=True) or {}
     try:
         raw_bet = data.get("bet")
@@ -2053,29 +2051,35 @@ def api_dice_play():
     user_id = str(user["id"])
 
     try:
+        # D1 commits each statement independently. Use one conditional UPDATE
+        # so checking and settling the OWO balance is atomic.
         with db_connection(DATABASE_URL, connect_timeout=8) as connection:
             with connection.cursor() as cursor:
                 cursor.execute(
-                    "INSERT INTO web_owo_balances (user_id,balance) VALUES (%s,0) "
-                    "ON CONFLICT (user_id) DO NOTHING", (user_id,))
+                    "UPDATE web_owo_balances "
+                    "SET balance = balance - %s + %s, updated_at = NOW() "
+                    "WHERE user_id = %s AND balance >= %s",
+                    (bet, payout, user_id, bet),
+                )
+                if cursor.rowcount != 1:
+                    cursor.execute(
+                        "SELECT balance FROM web_owo_balances WHERE user_id = %s",
+                        (user_id,),
+                    )
+                    row = cursor.fetchone()
+                    current_balance = int(row[0] or 0) if row else 0
+                    return jsonify({
+                        "ok": False, "error": "insufficient_balance",
+                        "balance": current_balance,
+                        "message": "OWOスコアが不足しています。",
+                    }), 400
                 cursor.execute(
-                    "SELECT balance FROM web_owo_balances WHERE user_id=%s FOR UPDATE",
-                    (user_id,))
+                    "SELECT balance FROM web_owo_balances WHERE user_id = %s",
+                    (user_id,),
+                )
                 row = cursor.fetchone()
-                current_balance = int(row[0] or 0) if row else 0
-                if current_balance < bet:
-                    connection.rollback()
-                    return jsonify({"ok": False, "error": "insufficient_balance",
-                                    "balance": current_balance,
-                                    "message": "OWOスコアが不足しています。"}), 400
-                new_balance = current_balance - bet + payout
-                cursor.execute(
-                    "UPDATE web_owo_balances SET balance=%s,updated_at=NOW() WHERE user_id=%s",
-                    (new_balance, user_id))
-                record_web_game_activity(
-                    cursor, user, "DICE", "OWO", bet, payout, payout - bet)
-            connection.commit()
-
+                new_balance = int(row[0] or 0) if row else 0
+                record_web_game_activity(cursor, user, "DICE", "OWO", bet, payout, payout - bet)
         invalidate_owo_balance_cache()
         if payout > bet:
             queue_web_win_log(user, "DICE", bet, payout, "OWO")

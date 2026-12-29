@@ -1638,10 +1638,10 @@
   })();
   </script>
 
-  <script src="/global-desktop.js?v=20261229-stake-icon-size-v1" defer></script>
+  <script src="/global-desktop.js?v=20261229-stake-icon-size-v2" defer></script>
 
-<style id="mbet-game-icons-stake-size-v1">
-/* Match the compact 3:4 game-tile scale in the supplied reference across all lobby categories. */
+<style id="mbet-game-icons-stake-size-v2">
+/* Enforce 3:4 poster dimensions on every category, including MBET ORIGINAL. */
 .game-category .games{
   display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;
   align-items:flex-start!important;justify-content:flex-start!important;
@@ -1651,25 +1651,30 @@
   touch-action:pan-x!important;
 }
 .game-category .games::-webkit-scrollbar{display:none!important}
-.game-category .game{
-  box-sizing:border-box!important;flex:0 0 112px!important;
+.game-category .game,
+.game-category[aria-labelledby="newGamesTitle"] .mbet-original-games .game{
+  box-sizing:border-box!important;display:flex!important;flex:0 0 112px!important;
   width:112px!important;min-width:112px!important;max-width:112px!important;
   height:149.33px!important;min-height:149.33px!important;max-height:149.33px!important;
+  flex-direction:column!important;align-items:stretch!important;
   padding:0!important;margin:0!important;border:0!important;border-radius:14px!important;
   overflow:hidden!important;background:transparent!important;box-shadow:none!important;
 }
 .game-category .game .game-icon,
-.game-category .game>img.game-icon{
-  display:block!important;box-sizing:border-box!important;
-  flex:0 0 149.33px!important;width:112px!important;min-width:112px!important;max-width:112px!important;
+.game-category .game>img.game-icon,
+.game-category[aria-labelledby="newGamesTitle"] .mbet-original-games .game-icon{
+  display:block!important;box-sizing:border-box!important;flex:0 0 149.33px!important;
+  width:112px!important;min-width:112px!important;max-width:112px!important;
   height:149.33px!important;min-height:149.33px!important;max-height:149.33px!important;
   aspect-ratio:3/4!important;margin:0!important;padding:0!important;
   object-fit:cover!important;overflow:hidden!important;border:0!important;border-radius:14px!important;
   background:transparent!important;
 }
-.game-category .game .game-icon img{
+.game-category .game .game-icon img,
+.game-category[aria-labelledby="newGamesTitle"] .mbet-original-games .game-icon img{
   display:block!important;width:100%!important;height:100%!important;
-  object-fit:cover!important;object-position:center!important;border:0!important;border-radius:14px!important;
+  object-fit:cover!important;object-position:center!important;
+  border:0!important;border-radius:14px!important;transform:none!important;
 }
 .game-category .game>div:not(.game-icon){display:none!important}
 </style>

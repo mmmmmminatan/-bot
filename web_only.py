@@ -1635,11 +1635,19 @@ def web_only_api_plinko_local_settle():
                 else:
                     return jsonify({"ok": False, "error": "invalid_action"}), 400
 
+        # Return the committed wallet value so the browser can reconcile its
+        # optimistic display with the same OWO ledger used by /api/me.
+        with connect(connect_timeout=8) as connection:
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT balance FROM web_owo_balances WHERE user_id=%s", (user_id,))
+                balance_row = cursor.fetchone()
+                authoritative_balance = int(balance_row[0] or 0) if balance_row else 0
+
         invalidate_owo_balance_cache()
         if action == "payout":
             schedule_web_coin_log(user,"PLINKO","WIN" if calculated_payout > bet else "LOSE",
                 calculated_payout-bet,None,None,f"BET: {bet:,} OWO",payout=max(0,calculated_payout))
-        return jsonify({"ok": True})
+        return jsonify({"ok": True, "balance": authoritative_balance, "currency": "OWO"})
     except Exception:
         app.logger.exception("Plinko wallet persistence failed")
         return jsonify({"ok": False, "error": "wallet_update_failed"}), 503

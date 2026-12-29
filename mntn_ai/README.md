@@ -76,3 +76,13 @@ general reasoning. The first version only researches explicit definition-style
 questions and uses Japanese Wikipedia; it does not claim to understand every
 unknown word automatically. The database backend must be configured correctly in
 the deployment environment for persistent storage to work.
+
+## Consent-based conversation collection
+
+A user can opt in or out with `/ai training enabled:true` or
+`/ai training enabled:false`. When enabled, recent conversation history is
+stored in the `mntn_ai_training_candidates` database table with status
+`pending`. These records are review candidates only; they are not
+automatically added to the training corpus. Review and export tooling must be
+used before a candidate is curated into a JSONL batch and trained. Users who
+do not opt in are not added to this candidate queue.

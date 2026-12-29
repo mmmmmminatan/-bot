@@ -9,6 +9,7 @@ from discord.ext import commands
 
 from database import connect
 from mntn_ai.knowledge import extract_term, learn_term
+from mntn_ai.dialogue import generate_reply, load_history, save_history
 
 _TABLE_READY = False
 _CHANNEL_CACHE = {}
@@ -127,6 +128,12 @@ class MNTNAICog(commands.Cog):
         content = message.content.strip()
         if not content:
             return
+        scope_id = f"{message.guild.id}:{message.channel.id}:{message.author.id}"
+        try:
+            history = await asyncio.to_thread(load_history, scope_id)
+        except Exception:
+            history = []
+
         async with message.channel.typing():
             term = extract_term(content)
             if term:
@@ -153,7 +160,14 @@ class MNTNAICog(commands.Cog):
                     return
                 reply = f"「{term}」について、信頼できる説明を見つけられなかったよ。別の言い方でも調べてみようか？"
             else:
-                reply = make_reply(content, message.author.display_name)
+                reply = generate_reply(content, message.author.display_name, history)
+
+            history.append({"role": "user", "content": content})
+            history.append({"role": "assistant", "content": reply[:1500]})
+            try:
+                await asyncio.to_thread(save_history, scope_id, history)
+            except Exception:
+                pass
             await message.reply(
                 reply, mention_author=False,
                 allowed_mentions=discord.AllowedMentions.none(),

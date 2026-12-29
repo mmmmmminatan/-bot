@@ -2019,11 +2019,17 @@ def api_dice_play():
         return jsonify({"ok": False, "error": "login_required",
                         "message": "Discord連携が必要です。"}), 401
     supplied = request.headers.get("X-CSRF-Token", "")
+    # Accept the dedicated signed Dice token and the site's existing session
+    # CSRF token. Both are bound to the authenticated same-origin session.
     try:
         dice_claims = DICE_CSRF_SERIALIZER.loads(supplied) if supplied else {}
     except BadSignature:
         dice_claims = {}
-    if not supplied or str(dice_claims.get("id") or "") != str(user.get("id") or ""):
+    signed_dice_token_ok = str(dice_claims.get("id") or "") == str(user.get("id") or "")
+    session_csrf_token = str(session.get("csrf_token") or "")
+    session_csrf_token_ok = bool(session_csrf_token and supplied and
+                                 secrets.compare_digest(session_csrf_token, supplied))
+    if not (signed_dice_token_ok or session_csrf_token_ok):
         return jsonify({"ok": False, "error": "csrf_failed",
                         "message": "ページを再読み込みしてください。"}), 403
     # D1 is selected by DATABASE_BACKEND=d1; the legacy Turso URL is not required.

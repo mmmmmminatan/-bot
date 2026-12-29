@@ -12632,7 +12632,12 @@ def chicken_ensure_table(cursor):
             finished_at TIMESTAMPTZ
         )
     """)
-    cursor.execute("ALTER TABLE web_chicken_rounds ADD COLUMN IF NOT EXISTS difficulty TEXT NOT NULL DEFAULT 'legacy'")
+    # Cloudflare D1 uses SQLite, which does not support PostgreSQL's
+    # "ADD COLUMN IF NOT EXISTS" syntax. Inspect the table before adding it.
+    cursor.execute("PRAGMA table_info(web_chicken_rounds)")
+    columns = {str(row[1]) for row in cursor.fetchall()}
+    if "difficulty" not in columns:
+        cursor.execute("ALTER TABLE web_chicken_rounds ADD COLUMN difficulty TEXT NOT NULL DEFAULT 'legacy'")
     cursor.execute("""CREATE UNIQUE INDEX IF NOT EXISTS web_chicken_one_active
         ON web_chicken_rounds(user_id,currency) WHERE status='active'""")
 

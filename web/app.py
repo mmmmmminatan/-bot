@@ -1831,35 +1831,25 @@ def api_plinko_play():
                     "ON CONFLICT (user_id) DO NOTHING", (user_id,))
                 cursor.execute("SELECT balance FROM web_owo_balances WHERE user_id=%s FOR UPDATE", (user_id,))
                 current = int(cursor.fetchone()[0] or 0)
-                # Purge abandoned pending rows after 60 seconds. The BET was
-                # only reserved (never deducted), so removing these rows releases
-                # the reservation without changing the wallet balance.
-                cursor.execute("""
-                    DELETE FROM web_plinko_pending_rounds
-                    WHERE user_id=%s AND status='pending'
-                      AND created_at < NOW() - INTERVAL '10 seconds'
-                """, (user_id,))
-                cursor.execute("""
-                    SELECT COALESCE(SUM(bet),0) FROM web_plinko_pending_rounds
-                    WHERE user_id=%s AND status='pending'
-                """, (user_id,))
-                reserved = int(cursor.fetchone()[0] or 0)
-                available = current - reserved
-                if available < bet:
+                if current < bet:
                     connection.rollback()
                     return jsonify({"ok": False, "error": "insufficient_balance",
-                                    "balance": current, "available_balance": available,
-                                    "message": f"使用可能なOWOスコアが不足しています。現在の利用可能残高: {max(0, available):,} OWO"}), 400
+                                    "balance": current, "available_balance": current,
+                                    "message": f"OWOスコアが不足しています。現在の残高: {current:,} OWO"}), 400
                 cursor.execute("""
                     INSERT INTO web_plinko_pending_rounds
                     (round_id,user_id,bet,rows,risk,steps,pocket,multiplier,payout)
                     VALUES (%s,%s,%s,%s,%s,%s::jsonb,%s,%s,%s)
                 """, (round_id, user_id, bet, rows, risk, json.dumps(steps), pocket, multiplier, payout))
+                new_balance = current - bet
+                cursor.execute("UPDATE web_owo_balances SET balance=%s,updated_at=NOW() WHERE user_id=%s",
+                               (new_balance, user_id))
             connection.commit()
+        invalidate_owo_balance_cache()
         return jsonify({
             "ok": True, "round_id": round_id, "bet": bet, "rows": rows, "risk": risk,
             "steps": steps, "pocket": pocket, "multiplier": multiplier, "payout": payout,
-            "serverConfirmed": True
+            "balance": new_balance, "serverConfirmed": True
         })
     except Exception:
         app.logger.exception("Plinko round reservation failed")
@@ -1889,12 +1879,22 @@ def api_plinko_cancel():
         with db_connection(DATABASE_URL, connect_timeout=3) as connection:
             with connection.cursor() as cursor:
                 cursor.execute("""
+                    SELECT COALESCE(SUM(bet),0) FROM web_plinko_pending_rounds
+                    WHERE user_id=%s AND round_id = ANY(%s) AND status='pending'
+                """, (user_id, round_ids))
+                refund = int(cursor.fetchone()[0] or 0)
+                cursor.execute("""
                     UPDATE web_plinko_pending_rounds
                     SET status='cancelled', settled_at=NOW()
                     WHERE user_id=%s AND round_id = ANY(%s) AND status='pending'
                 """, (user_id, round_ids))
                 cancelled = cursor.rowcount
+                if refund:
+                    cursor.execute("UPDATE web_owo_balances SET balance=balance+%s,updated_at=NOW() WHERE user_id=%s",
+                                   (refund, user_id))
             connection.commit()
+        if refund:
+            invalidate_owo_balance_cache()
         return jsonify({"ok": True, "cancelled": int(cancelled or 0)})
     except Exception:
         app.logger.exception("Plinko cancellation failed")
@@ -1948,19 +1948,15 @@ def api_plinko_settle():
                                     "refund_bet": status == "mismatch"})
                 matched = landed_pocket == server_pocket
                 if matched:
-                    new_balance = current - bet + payout
-                    if new_balance < 0:
-                        connection.rollback()
-                        return jsonify({"ok": False, "error": "balance_changed",
-                                        "message": "残高が変化したため精算を中断しました。"}), 409
+                    new_balance = current + payout
                     cursor.execute("UPDATE web_owo_balances SET balance=%s,updated_at=NOW() WHERE user_id=%s",
                                    (new_balance, user_id))
                     record_web_game_activity(cursor, user, "PLINKO", "OWO", bet, payout, payout - bet)
                     final_status = "settled"
                 else:
-                    # The BET was only reserved, not deducted from the DB.
-                    # Releasing this reservation is the full BET refund.
-                    new_balance = current
+                    new_balance = current + bet
+                    cursor.execute("UPDATE web_owo_balances SET balance=%s,updated_at=NOW() WHERE user_id=%s",
+                                   (new_balance, user_id))
                     final_status = "mismatch"
                 cursor.execute("""
                     UPDATE web_plinko_pending_rounds

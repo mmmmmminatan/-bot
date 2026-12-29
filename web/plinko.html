@@ -804,10 +804,9 @@
         return true;
       });
       debitPromise.catch(error => {
-        state.balance += amount;
-        updateBalanceUI();
-        showToast(error.message || 'BETの保存に失敗しました','error');
-        loadOwoBalance();
+        // Keep the browser wallet authoritative for this session. Never restore
+        // or overwrite the locally deducted wager from a stale D1/API balance.
+        console.error('[PLINKO] wager persistence failed:', error);
       });
       // Browser-local outcome: no server request chooses the landing pocket.
       const topRowPegs = pegs.filter(p => p.r === 0);
@@ -848,11 +847,14 @@
       const numericMultiplier = typeof rawMultiplier === 'number' ? rawMultiplier : Number(String(rawMultiplier).replace(/K$/i, '')) * 1000;
       const payout = Math.max(0, Math.floor(ball.bet * numericMultiplier + 0.5));
 
-      // Wait only for the wager debit to be confirmed; the landing pocket and
-      // multiplier remain browser-calculated and are never sent to the server.
+      // The pocket decides the payout locally at the exact landing moment.
+      // Do not wait for D1 and never replace the browser balance with an API read.
+      recordResult(ball.bet, rawMultiplier, slotIndex, ball.difficulty, payout);
+
+      // Persist in the background only. D1 is not used to drive the visible
+      // balance; a failed write must not cause a stale balance reload/refund.
       try {
         await ball.debitPromise;
-        recordResult(ball.bet, rawMultiplier, slotIndex, ball.difficulty, payout);
         const response = await fetch('/api/plinko/local-settle', {
           method:'POST', credentials:'same-origin',
           headers:{'Content-Type':'application/json','X-CSRF-Token':state.csrfToken},
@@ -860,17 +862,8 @@
         });
         const result = await response.json().catch(()=>({}));
         if (!response.ok || !result.ok) throw new Error(result.message || 'OWO配当の保存に失敗しました');
-        // The browser still decides the pocket and payout. Once that wallet
-        // update is persisted, sync only the resulting balance from the server
-        // so stale header/API refreshes cannot leave the display at BET-debited
-        // balance (e.g. 2 OWO) instead of the credited balance (e.g. 687 OWO).
-        if (Number.isFinite(Number(result.balance))) {
-          state.balance = Number(result.balance);
-          updateBalanceUI();
-        }
       } catch(error) {
-        showToast(error.message || 'OWO配当の保存に失敗しました。残高を再読み込みします', 'error');
-        loadOwoBalance();
+        console.error('[PLINKO] payout persistence failed:', error);
       }
     }
 

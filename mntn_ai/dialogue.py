@@ -31,7 +31,7 @@ def _ensure_table():
 
 
 def _clean(text):
-    return re.sub(r"\\s+", " ", str(text or "")).strip()[:1500]
+    return re.sub(r"\s+", " ", str(text or "")).strip()[:1500]
 
 
 def load_history(scope_id):
@@ -89,6 +89,10 @@ def generate_reply(message, username, history):
     last_bot = _last_turn(history, "assistant")
     previous_user = _last_turn(history, "user")
     current_topic = _topic(text)
+
+    # Possible immediate drowning must never be treated as casual banter.
+    if re.search(r"(溺れてる|溺れている|池に沈んでる|水に沈んでる|助けて).*(今|助けて)?", text):
+        return "本当に水の中で溺れているなら、今すぐ119に電話して、近くの人に大声で助けを求めて。浮く物につかまって安全な場所へ。もし比喩なら、そう教えてね。"
 
     if _is_only_punctuation(text):
         return "どの部分が分からなかった？言い換えて説明するよ。"

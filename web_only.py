@@ -20,6 +20,18 @@ from urllib.request import Request, urlopen
 from urllib.error import HTTPError, URLError
 from main import DATABASE_URL
 
+ 
+@app.after_request
+def disable_plinko_page_cache(response):
+    # Safari may otherwise keep the previous inline Plinko script and send
+    # the obsolete one-step settlement payload (which lacks action=debit/payout).
+    if request.path in ("/plinko", "/plinko.html"):
+        response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+        response.headers["Pragma"] = "no-cache"
+        response.headers["Expires"] = "0"
+    return response
+
+
 
 # DICE web game — Railway runs fast_web.py -> web_only.py, not web/app.py.
 @app.get("/dice")

@@ -1694,5 +1694,27 @@
 }
 </style>
 
+<style id="hard-force-original-category-gaps">
+/* Remove inherited card margins/space distribution; match MBET ORIGINAL's tight 4px gap. */
+.game-category:not([aria-labelledby="newGamesTitle"]) .games,
+.game-category:not([aria-labelledby="newGamesTitle"]) .games.horizontal-games {
+  display:flex!important;
+  flex-wrap:nowrap!important;
+  justify-content:flex-start!important;
+  align-content:flex-start!important;
+  column-gap:4px!important;
+  row-gap:4px!important;
+  gap:4px!important;
+  padding-left:2px!important;
+  padding-right:2px!important;
+}
+.game-category:not([aria-labelledby="newGamesTitle"]) .games > .game {
+  margin:0!important;
+  margin-inline:0!important;
+  justify-self:start!important;
+  flex-shrink:0!important;
+}
+</style>
+
 </body>
 </html>

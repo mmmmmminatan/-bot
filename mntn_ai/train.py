@@ -1,12 +1,19 @@
-"""Train the scratch-built MNTN decoder-only Transformer on a plain-text corpus."""
+"""Train the scratch-built MNTN decoder-only Transformer on UTF-8 text.
 
+For conversational training, prepare the corpus as alternating speaker turns,
+for example:
+<|user|>こんにちは
+<|assistant|>こんにちは！今日は何を話そうか？
+<|user|>...
+<|assistant|>...
+"""
 import argparse
 from pathlib import Path
 
 import torch
 
 from .model import MNTNLanguageModel, ModelConfig
-from .tokenizer import CharacterTokenizer
+from .tokenizer import ByteTokenizer
 
 
 def main():
@@ -14,17 +21,17 @@ def main():
     parser.add_argument("--data", required=True, help="UTF-8 training text file")
     parser.add_argument("--steps", type=int, default=2000)
     parser.add_argument("--batch-size", type=int, default=32)
-    parser.add_argument("--block-size", type=int, default=128)
+    parser.add_argument("--block-size", type=int, default=256)
     parser.add_argument("--learning-rate", type=float, default=3e-4)
     parser.add_argument("--output", default="mntn_ai/checkpoints/mntn-small.pt")
     args = parser.parse_args()
 
     text = Path(args.data).read_text(encoding="utf-8")
-    if len(text) < args.block_size + 2:
+    tokenizer = ByteTokenizer()
+    tokens = torch.tensor(tokenizer.encode(text), dtype=torch.long)
+    if len(tokens) < args.block_size + 2:
         raise ValueError("Training corpus is too short for the selected block size")
 
-    tokenizer = CharacterTokenizer(text)
-    tokens = torch.tensor(tokenizer.encode(text), dtype=torch.long)
     device = "cuda" if torch.cuda.is_available() else "cpu"
     config = ModelConfig(
         vocab_size=tokenizer.vocab_size,

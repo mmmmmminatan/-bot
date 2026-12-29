@@ -901,6 +901,23 @@
         if (!response.ok || !result.ok) throw new Error(result.message || 'OWO配当の保存に失敗しました');
       } catch(error) {
         console.error('[PLINKO] payout persistence failed:', error);
+        showToast('残高の保存に失敗しました。再読み込みして残高を確認してください。', 'error');
+      } finally {
+        // Re-read the committed OWO ledger only after every ball has landed.
+        // This keeps the animation instant while preventing a stale local
+        // optimistic balance from becoming the displayed long-term balance.
+        if (state.pendingBets === 0) {
+          try {
+            const response = await fetch('/api/me', {credentials:'same-origin', cache:'no-store'});
+            const me = await response.json().catch(()=>({}));
+            if (response.ok && me.authenticated && !me.error) {
+              state.balance = Number(me.owo_balance ?? 0);
+              updateBalanceUI();
+            }
+          } catch (syncError) {
+            console.error('[PLINKO] balance reconciliation failed:', syncError);
+          }
+        }
       }
     }
 

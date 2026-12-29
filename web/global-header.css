@@ -978,7 +978,7 @@ body::before{
 
 /* Stake-style account menu and full-page notification panel. */
 .mbot-profile-menu{display:grid;gap:0;padding:4px 0 0}
-.mbot-profile-menu>a,.mbot-profile-menu>button{width:100%;min-height:58px;display:flex;align-items:center;gap:18px;padding:10px 8px;border:0;border-radius:8px;background:transparent;color:#f2f5f7;text-decoration:none;text-align:left;font:750 17px/1.25 inherit;cursor:pointer}
+.mbot-profile-menu>a,.mbot-profile-menu>button{width:100%;min-height:58px;display:flex;align-items:center;gap:18px;padding:10px 8px;border:0;border-radius:8px;background:transparent;color:#f2f5f7;text-decoration:none;text-align:left;font-family:inherit;font-size:17px;font-weight:750;line-height:1.25;cursor:pointer}
 .mbot-profile-menu>a:active,.mbot-profile-menu>button:active{background:#303942}
 .mbot-profile-menu>a>span,.mbot-profile-menu>button>span{width:30px;flex:0 0 30px;color:#9fb2c0;text-align:center;font-size:24px;font-weight:800}
 .mbot-profile-hidden-stats{display:none!important}

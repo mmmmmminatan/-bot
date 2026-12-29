@@ -2018,6 +2018,26 @@ def api_dice_play():
     if not user or not user.get("id"):
         return jsonify({"ok": False, "error": "login_required",
                         "message": "Discord連携が必要です。"}), 401
+    # Reject cross-origin browser requests while allowing the Railway HTTPS
+    # proxy to supply the external scheme.
+    forwarded_proto = request.headers.get("X-Forwarded-Proto", "").split(",")[0].strip()
+    expected_scheme = forwarded_proto or request.scheme
+    expected_origin = f"{expected_scheme}://{request.host}"
+    origin = request.headers.get("Origin", "").rstrip("/")
+    referer = request.headers.get("Referer", "")
+    if origin and origin != expected_origin:
+        app.logger.warning("DICE origin_rejected origin=%s expected=%s", origin, expected_origin)
+        return jsonify({"ok": False, "error": "origin_failed",
+                        "message": "接続元を確認できません。ページを開き直してください。"}), 403
+    if not origin and referer:
+        referer_origin = referer.split("/", 3)
+        referer_origin = "/".join(referer_origin[:3]).rstrip("/")
+        if referer_origin != expected_origin:
+            app.logger.warning("DICE referer_rejected referer_origin=%s expected=%s",
+                               referer_origin, expected_origin)
+            return jsonify({"ok": False, "error": "origin_failed",
+                            "message": "接続元を確認できません。ページを開き直してください。"}), 403
+
     supplied = request.headers.get("X-CSRF-Token", "")
     # Accept either the site's session CSRF token or a signed token issued by
     # /api/me for this authenticated user. The signed token remains verifiable

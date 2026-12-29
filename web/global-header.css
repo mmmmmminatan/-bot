@@ -974,3 +974,26 @@ body::before{
   transform:translate(-50%,-50%) scale(.8)!important;
   transform-origin:center center!important;
 }
+
+
+/* Stake-style account menu and full-page notification panel. */
+.mbot-profile-menu{display:grid;gap:0;padding:4px 0 0}
+.mbot-profile-menu>a,.mbot-profile-menu>button{width:100%;min-height:58px;display:flex;align-items:center;gap:18px;padding:10px 8px;border:0;border-radius:8px;background:transparent;color:#f2f5f7;text-decoration:none;text-align:left;font:750 17px/1.25 inherit;cursor:pointer}
+.mbot-profile-menu>a:active,.mbot-profile-menu>button:active{background:#303942}
+.mbot-profile-menu>a>span,.mbot-profile-menu>button>span{width:30px;flex:0 0 30px;color:#9fb2c0;text-align:center;font-size:24px;font-weight:800}
+.mbot-profile-hidden-stats{display:none!important}
+#mbotProfileDialog.mbot-more-dialog{position:fixed;inset:96px 12px auto auto;margin:0;width:min(370px,calc(100vw - 24px));max-height:calc(100dvh - 120px);overflow:auto;padding:18px 20px 20px;border:0;border-radius:20px;background:#222a31;box-shadow:0 16px 50px #0008}
+#mbotProfileDialog::backdrop{background:transparent}
+#mbotProfileDialog .mbot-dialog-head{margin-bottom:8px}
+#mbotProfileDialog .mbot-dialog-head h2{font-size:20px}
+#mbotNotificationDialog.mbot-more-dialog{position:fixed;inset:76px 0 76px;margin:0;width:100%;max-width:none;max-height:none;box-sizing:border-box;padding:22px 24px;border:0;border-radius:0;background:#11171b;color:#f3f6f8;overflow:auto}
+#mbotNotificationDialog::backdrop{background:transparent}
+#mbotNotificationDialog .mbot-dialog-head{margin-bottom:0;padding:0 0 14px;border-bottom:0}
+#mbotNotificationDialog .mbot-dialog-head h2{font-size:20px}
+#mbotNotificationDialog .mbot-dialog-head h2:before{content:'♟';margin-right:12px;color:#9eb2c0}
+#mbotNotificationList{min-height:calc(100% - 58px);align-content:center!important}
+.mbot-notice-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;min-height:48vh;text-align:center;color:#f2f5f7}
+.mbot-notice-empty-icon{display:grid;place-items:center;width:112px;height:112px;margin-bottom:14px;color:#59636b;font-size:74px;opacity:.55}
+.mbot-notice-empty strong{font-size:18px;font-weight:850}
+.mbot-notice-empty-sub{color:#9fb2c0;font-size:15px;font-weight:650}
+@media(max-width:600px){#mbotProfileDialog.mbot-more-dialog{inset:96px 10px auto auto;width:min(370px,calc(100vw - 20px));max-height:calc(100dvh - 120px);padding:16px 18px} .mbot-profile-menu>a,.mbot-profile-menu>button{min-height:52px;font-size:16px}#mbotNotificationDialog.mbot-more-dialog{inset:76px 0 calc(76px + env(safe-area-inset-bottom));padding:22px 24px}#mbotNotificationList{min-height:calc(100% - 58px)}}

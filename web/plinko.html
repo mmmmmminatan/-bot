@@ -582,13 +582,17 @@
     let pocketH = 24;
     let toastTimer = null;
 
-    function showToast(msg) {
+    function showToast(msg, type = 'info') {
+      // Use the same site-wide instant notification UI as the other games.
+      if (typeof window.MBOT_NOTIFY === 'function') {
+        window.MBOT_NOTIFY('通知', String(msg || ''), type === 'error' ? 'error' : 'info');
+        return;
+      }
+      // Fallback only when the shared notification component is unavailable.
       el.toast.textContent = msg;
       el.toast.classList.remove('hidden');
       clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => {
-        el.toast.classList.add('hidden');
-      }, 2000);
+      toastTimer = setTimeout(() => el.toast.classList.add('hidden'), 2000);
     }
 
     // =========================================================================
@@ -774,12 +778,12 @@
       sound.init();
       const amount = Math.floor(Number(el.betAmount.value));
       if (!state.balanceReady || !state.csrfToken) {
-        showToast('ログインとOWO残高の読み込みが必要です');
+        showToast('ログインとOWO残高の読み込みが必要です', 'error');
         if (state.autoRunning) stopAutoBet();
         return;
       }
       if (!Number.isSafeInteger(amount) || amount < 1 || amount > 1000000) {
-        showToast('BETは1〜1,000,000 OWOで入力してください');
+        showToast('BETは1〜1,000,000 OWOで入力してください', 'error');
         if (state.autoRunning) stopAutoBet();
         return;
       }
@@ -815,7 +819,7 @@
           serverMultiplier,serverPayout:Number(result.payout)||0,settling:false
         });
       } catch (error) {
-        showToast(error.message || 'OWOベットに失敗しました');
+        showToast(error.message || 'OWOベットに失敗しました', 'error');
         if (state.autoRunning) stopAutoBet();
         await loadOwoBalance();
       }
@@ -834,7 +838,7 @@
         if(!state.balanceReady) throw new Error('認証情報を取得できません');
       } catch(error) {
         state.balanceReady=false;
-        showToast(error.message||'OWO残高を取得できません');
+        showToast(error.message||'OWO残高を取得できません', 'error');
       }
     }
 
@@ -849,7 +853,7 @@
         if(!response.ok||!result.ok||!result.matched) throw new Error(result.message||'OWO精算に失敗しました');
         recordResult(ball.bet,ball.serverMultiplier,ball.targetPocket,ball.difficulty,result);
       } catch(error) {
-        showToast(error.message||'OWO精算に失敗しました。残高を再読み込みします');
+        showToast(error.message||'OWO精算に失敗しました。残高を再読み込みします', 'error');
         await loadOwoBalance();
       }
     }

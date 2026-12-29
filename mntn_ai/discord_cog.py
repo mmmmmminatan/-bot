@@ -137,10 +137,15 @@ class MNTNAICog(commands.Cog):
                 if item:
                     source = item["source_url"]
                     prefix = "前に調べて覚えた内容だよ。\n" if item.get("cached") else "調べてみたよ。\n"
-                    reply = (
-                        f"{prefix}**{item['title']}**\n{item['summary']}\n"
-                        f"出典：<{source}>"
-                    )
+                    categories = item.get("categories", [])
+                    related = item.get("related", [])
+                    sections = [f"{prefix}**{item['title']}**", item.get("definition", "")]
+                    if categories:
+                        sections.append("**分類・特徴**： " + "、".join(categories[:8]))
+                    if related:
+                        sections.append("**関連する言葉**： " + "、".join(related[:8]))
+                    sections.append(f"出典：<{source}>")
+                    reply = "\\n\\n".join(sections)
                     await message.reply(
                         reply, mention_author=False,
                         allowed_mentions=discord.AllowedMentions.none(),

@@ -792,7 +792,8 @@
         });
         const result = await response.json().catch(() => ({}));
         if (!response.ok || !result.ok || !result.serverConfirmed) {
-          throw new Error(result.message || (result.error === 'login_required' ? 'ログインしてください' : 'OWOでベットできませんでした'));
+          const detail = result.message || result.error || ('HTTP ' + response.status);
+          throw new Error('OWOベット失敗: ' + detail);
         }
         const targetPocket = Number(result.pocket);
         if (!Number.isInteger(targetPocket) || targetPocket < 0 || targetPocket >= pockets.length) throw new Error('サーバーから不正な結果が返されました');

@@ -502,6 +502,7 @@
     const state = {
       balance: 0,
       balanceReady: false,
+      pendingBets: 0,
       csrfToken: null,
       betAmount: 10,
       difficulty: 'low',
@@ -783,12 +784,13 @@
         if (state.autoRunning) stopAutoBet();
         return;
       }
-      if (amount > state.balance) {
+      if (amount > state.balance - state.pendingBets) {
         showToast('OWOスコアが不足しています', 'error');
         if (state.autoRunning) stopAutoBet();
         return;
       }
 
+      state.pendingBets += amount;
       // Browser-local outcome: no server request chooses the landing pocket.
       const topRowPegs = pegs.filter(p => p.r === 0);
       const candidates = [];
@@ -823,6 +825,7 @@
     }
 
     async function settleRound(ball, slotIndex) {
+      state.pendingBets = Math.max(0, state.pendingBets - ball.bet);
       const rawMultiplier = MULTIPLIERS[ball.difficulty][ball.rows][slotIndex];
       const numericMultiplier = typeof rawMultiplier === 'number' ? rawMultiplier : Number(String(rawMultiplier).replace(/K$/i, '')) * 1000;
       const payout = Math.max(0, Math.floor(ball.bet * numericMultiplier + 0.5));

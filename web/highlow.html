@@ -584,7 +584,7 @@
   }
 }
 </style>
-<link rel="stylesheet" href="/global-header.css?v=9"><script defer src="/global-header.js?v=10"></script>
+<link rel="stylesheet" href="/global-header.css?v=9"><script defer src="/global-header.js?v=11"></script>
 </head>
 <body class="page-highlow min-h-screen flex justify-center items-start sm:py-4">
 
@@ -1156,16 +1156,7 @@
     }
 
     function showToast(msg, type = 'error') {
-      el.inlineMsg.textContent = msg;
-      el.inlineMsg.className = 'text-[11px] font-semibold rounded px-2.5 py-1.5 border text-center ';
-      if (type === 'error') {
-        el.inlineMsg.className += 'bg-lossRed/15 border-lossRed/50 text-lossRed';
-      } else {
-        el.inlineMsg.className += 'bg-winGreen/15 border-winGreen/50 text-winGreen';
-      }
-      el.inlineMsg.classList.remove('hidden');
-      clearTimeout(showToast._t);
-      showToast._t = setTimeout(() => el.inlineMsg.classList.add('hidden'), 2400);
+      if (window.MBOT_NOTIFY) window.MBOT_NOTIFY(type === 'error' ? 'エラー' : type === 'success' ? '完了' : '通知', msg, type === 'error' ? 'error' : type === 'warning' ? 'warning' : 'info');
     }
 
     /* ============================================================

@@ -30,7 +30,12 @@ mbotToastStyle.textContent=`
 `;
 document.head.append(mbotToastStyle);
 const mbotToastStack=document.createElement('div');mbotToastStack.id='mbot-toast-stack';mbotToastStack.setAttribute('aria-live','polite');mbotToastStack.setAttribute('aria-atomic','false');document.body.append(mbotToastStack);
+let mbotLastToastKey='';let mbotLastToastAt=0;
 window.MBOT_NOTIFY=(title,message='',kind='info')=>{
+ const toastKey=[String(title||'通知'),String(message||''),String(kind||'info')].join('|');
+ const toastNow=Date.now();
+ if(toastKey===mbotLastToastKey&&toastNow-mbotLastToastAt<1200)return;
+ mbotLastToastKey=toastKey;mbotLastToastAt=toastNow;
  const toast=document.createElement('div');toast.className='mbot-toast '+(kind==='error'?'error':kind==='warning'?'warning':'info');
  const icon=document.createElement('div');icon.className='mbot-toast-icon';icon.textContent=kind==='error'?'!':kind==='warning'?'⚠':'↗';
  const content=document.createElement('div');const heading=document.createElement('div');heading.className='mbot-toast-title';heading.textContent=String(title||'通知');const body=document.createElement('div');body.className='mbot-toast-message';body.textContent=String(message||'');content.append(heading,body);

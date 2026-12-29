@@ -19,7 +19,7 @@ from io import BytesIO
 from functools import lru_cache
 import re
 from PIL import Image, ImageOps
-from itsdangerous import URLSafeTimedSerializer, BadSignature, SignatureExpired
+from itsdangerous import URLSafeSerializer, BadSignature
 
 from database import connect, get_cached_owo_balance, invalidate_owo_balance_cache, set_request_id
 from flask import Flask, Response, jsonify, redirect, request, session, send_from_directory, send_file, stream_with_context
@@ -167,7 +167,7 @@ def cache_static_game_assets(response):
     return response
 
 app.secret_key = os.environ.get("WEB_SESSION_SECRET", "")
-DICE_CSRF_SERIALIZER = URLSafeTimedSerializer(app.secret_key, salt="mbot-dice-csrf-v1")
+DICE_CSRF_SERIALIZER = URLSafeSerializer(app.secret_key, salt="mbot-dice-csrf-v1")
 app.config.update(
     MAX_CONTENT_LENGTH=64 * 1024 * 1024,
     SESSION_COOKIE_HTTPONLY=True,
@@ -2017,11 +2017,14 @@ def api_dice_play():
     user = session.get('user')
     if not user:
         return jsonify({'ok': False, 'error': 'login_required'}), 401
-    token = session.get("csrf_token")
     supplied_token = request.headers.get("X-CSRF-Token", "")
-    if not token or not supplied_token or not secrets.compare_digest(str(supplied_token), str(token)):
-        app.logger.warning("DICE_CSRF_REJECT request_id=%s token_present=%s session_token_present=%s",
-                           getattr(g, "request_id", ""), bool(supplied_token), bool(token))
+    try:
+        token_user_id = DICE_CSRF_SERIALIZER.loads(supplied_token)
+    except (BadSignature, TypeError):
+        token_user_id = None
+    if not token_user_id or not secrets.compare_digest(str(token_user_id), str(user.get("id") or "")):
+        app.logger.warning("DICE_CSRF_REJECT request_id=%s token_present=%s",
+                           getattr(g, "request_id", ""), bool(supplied_token))
         return jsonify({"ok": False, "error": "csrf_failed", "message": "認証情報を更新してください。"}), 403
     if not DATABASE_URL:
         return jsonify({'ok': False, 'error': 'database_unavailable'}), 503

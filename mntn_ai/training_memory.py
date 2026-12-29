@@ -78,3 +78,25 @@ def save_candidate(user_id, guild_id, channel_id, turns):
                 payload, datetime.now(timezone.utc).isoformat(),
             ))
     return True
+
+
+def get_training_status(user_id):
+    """Return the caller's consent and their pending candidate count."""
+    _ensure_table()
+    with connect() as connection:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT enabled FROM mntn_ai_training_consent WHERE user_id = %s",
+                (str(user_id),),
+            )
+            row = cursor.fetchone()
+            cursor.execute(
+                "SELECT COUNT(*) FROM mntn_ai_training_candidates "
+                "WHERE user_id = %s AND status = 'pending'",
+                (str(user_id),),
+            )
+            count_row = cursor.fetchone()
+    return {
+        "enabled": bool(row and row[0]),
+        "pending": int(count_row[0]) if count_row else 0,
+    }

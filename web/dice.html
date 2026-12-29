@@ -860,12 +860,28 @@
         state.betAmount = bet;
         if (el.betActionBtn) el.betActionBtn.disabled = true;
         try {
+          // Refresh the authenticated session and CSRF token immediately before
+          // placing a bet, so a stale page/session token cannot be submitted.
+          const meResponse = await fetch('/api/me', {
+            method: 'GET',
+            credentials: 'include',
+            cache: 'no-store',
+            headers: { 'Accept': 'application/json' }
+          });
+          const me = await meResponse.json().catch(() => ({}));
+          const freshToken = me.dice_csrf_token || me.csrf_token;
+          if (!meResponse.ok || !me.authenticated || !freshToken) {
+            throw new Error('ログイン情報を確認できません。ページを再読み込みしてください。');
+          }
+          state.csrfToken = freshToken;
           const response = await fetch('/api/dice/play', {
             method: 'POST',
-            credentials: 'same-origin',
+            credentials: 'include',
+            cache: 'no-store',
             headers: {
               'Content-Type': 'application/json',
-              'X-CSRF-Token': state.csrfToken
+              'X-CSRF-Token': freshToken,
+              'Accept': 'application/json'
             },
             body: JSON.stringify({
               bet,

@@ -11,7 +11,7 @@ from discord.ext import commands
 from database import connect
 from mntn_ai.knowledge import extract_term, learn_term
 from mntn_ai.dialogue import load_history, save_history
-from mntn_ai.training_memory import set_consent, save_candidate
+from mntn_ai.training_memory import set_consent, save_candidate, get_training_status
 try:
     from mntn_ai.inference import generate_model_reply
 except Exception:
@@ -225,6 +225,27 @@ class MNTNAICog(commands.Cog):
         else:
             text = "会話の学習候補への保存を停止したよ。これ以降は保存しないよ。"
         await interaction.response.send_message(text, ephemeral=True)
+
+
+    @ai.command(name="training_status", description="MNTN AIの学習保存状況を確認")
+    async def training_status(self, interaction: discord.Interaction):
+        try:
+            status = await asyncio.to_thread(get_training_status, interaction.user.id)
+        except Exception:
+            log.exception("Failed to read MNTN training status")
+            await interaction.response.send_message(
+                "学習状況を取得できなかったよ。データベース接続を確認してね。",
+                ephemeral=True,
+            )
+            return
+        consent_text = "有効" if status["enabled"] else "無効"
+        await interaction.response.send_message(
+            "**MNTN AI 学習状況**\\n"
+            f"会話の保存同意：{consent_text}\\n"
+            f"確認待ちの学習候補：{status['pending']}件\\n"
+            "※候補はまだモデルに学習されていないよ。内容を確認してから学習データに追加する仕組みだよ。",
+            ephemeral=True,
+        )
 
 
     @ai.command(name="panel", description="MNTN AIの個人チャットパネルを表示")

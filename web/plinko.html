@@ -33,6 +33,19 @@
       color: var(--text-main);
       font-family: 'Inter', 'Noto Sans JP', sans-serif;
       overscroll-behavior-y: none;
+      /* Prevent double-tap and pinch zoom on the Plinko game page. */
+      touch-action: pan-y;
+    }
+
+    /* Rapid taps on game controls must never trigger Safari double-tap zoom. */
+    button, input, select, label, #canvasWrapper, #plinkoCanvas {
+      touch-action: manipulation;
+    }
+
+    #canvasWrapper, #plinkoCanvas {
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-touch-callout: none;
     }
 
     .app-shell {
@@ -322,6 +335,12 @@
   </div>
 
   <script>
+    // iOS Safari can still start a gesture zoom despite viewport restrictions.
+    // Cancel browser zoom gestures while keeping normal page scrolling/tapping.
+    ['gesturestart', 'gesturechange', 'gestureend'].forEach(type => {
+      document.addEventListener(type, event => event.preventDefault(), { passive: false });
+    });
+
     // =========================================================================
     // 1. MULTIPLIER TABLES & THEMES
     // =========================================================================

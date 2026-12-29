@@ -939,11 +939,14 @@ def global_header_css():
 @app.get("/favicon.png")
 def mbet_home_icon_file():
     # Public icon endpoint: must return PNG bytes directly without Discord login.
+    # Serve the actual MBET logo artwork as the home-screen icon.
+    # This endpoint is intentionally public and must never invoke Discord OAuth.
+    icon_dir = os.path.join(BASE_DIR, "game-icon-originals")
     response = send_from_directory(
-        BASE_DIR,
-        "mbet-home-icon.png",
+        icon_dir,
+        "44BECEA8-76EF-416A-9F91-77E9B8B7E5A2.png",
         mimetype="image/png",
-        max_age=86400,
+        max_age=3600,
     )
     response.headers["Content-Type"] = "image/png"
     response.headers["X-Content-Type-Options"] = "nosniff"

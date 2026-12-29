@@ -380,7 +380,7 @@
     }
 
   </style>
-<link rel="stylesheet" href="/global-header.css?v=17"><script defer src="/global-header.js?v=16"></script>
+<link rel="stylesheet" href="/global-header.css?v=18"><script defer src="/global-header.js?v=16"></script>
 
     <style id="temporary-minimal-game-list">
       .game-icon,
@@ -799,7 +799,7 @@
     </nav>
     <footer>MBOT WEB GAME · © 2026</footer>
   </div>
-  <script defer src="/game_icons.js?v=20261224-game-icon-mapping-v15"></script>
+  <script defer src="/game_icons.js?v=20261229-icons80-v16"></script>
   <script>
     (() => {
       const root = document.documentElement;
@@ -1640,16 +1640,16 @@
 
   <script src="/global-desktop.js?v=20261228-lobby" defer></script>
 
-<style id="mbet-game-icons-20-percent-smaller">
-/* Reduce every lobby game poster to 80%, keeping its proportions. */
-.game-category .game{
-  flex:0 0 104px!important;
-  width:104px!important;min-width:104px!important;max-width:104px!important;
+<style id="mbet-game-icons-80-percent-v2">
+/* Apply the 80% size to the actual horizontal lobby cards. */
+.game{width:80%!important;justify-self:center!important}
+.horizontal-games .game{
+  flex:0 0 calc(clamp(104px,28vw,220px)*.80)!important;
+  width:calc(clamp(104px,28vw,220px)*.80)!important;
+  min-width:0!important;max-width:none!important;
 }
-.game-category .game .game-icon{
-  width:104px!important;min-width:104px!important;max-width:104px!important;
-  height:148.58px!important;min-height:148.58px!important;max-height:148.58px!important;
-  flex:0 0 148.58px!important;
+.game .game-icon{
+  width:100%!important;height:auto!important;aspect-ratio:7/10!important;
 }
 </style>
 

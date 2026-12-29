@@ -2060,36 +2060,44 @@ def api_dice_play():
     user_id = str(user["id"])
 
     try:
-        # D1 commits each statement independently. Use one conditional UPDATE
-        # so checking and settling the OWO balance is atomic.
+        # Use RETURNING as the authoritative update result; affected-row metadata
+        # is not consistently exposed by every D1 HTTP adapter response.
         with db_connection(DATABASE_URL, connect_timeout=8) as connection:
             with connection.cursor() as cursor:
                 cursor.execute(
+                    "INSERT INTO web_owo_balances (user_id, balance) "
+                    "VALUES (%s, 0) ON CONFLICT (user_id) DO NOTHING",
+                    (user_id,),
+                )
+                cursor.execute(
                     "UPDATE web_owo_balances "
-                    "SET balance = balance - %s + %s, updated_at = NOW() "
-                    "WHERE user_id = %s AND balance >= %s",
+                    "SET balance = balance - %s + %s, updated_at = CURRENT_TIMESTAMP "
+                    "WHERE user_id = %s AND balance >= %s RETURNING balance",
                     (bet, payout, user_id, bet),
                 )
-                if cursor.rowcount != 1:
+                row = cursor.fetchone()
+                if row is None:
                     cursor.execute(
                         "SELECT balance FROM web_owo_balances WHERE user_id = %s",
                         (user_id,),
                     )
-                    row = cursor.fetchone()
-                    current_balance = int(row[0] or 0) if row else 0
+                    balance_row = cursor.fetchone()
+                    current_balance = int(balance_row[0] or 0) if balance_row else 0
                     return jsonify({
                         "ok": False, "error": "insufficient_balance",
                         "balance": current_balance,
                         "message": "OWOスコアが不足しています。",
                     }), 400
-                cursor.execute(
-                    "SELECT balance FROM web_owo_balances WHERE user_id = %s",
-                    (user_id,),
-                )
-                row = cursor.fetchone()
-                new_balance = int(row[0] or 0) if row else 0
-                record_web_game_activity(cursor, user, "DICE", "OWO", bet, payout, payout - bet)
+                new_balance = int(row[0] or 0)
+
         invalidate_owo_balance_cache()
+        # Activity feed is auxiliary and must not invalidate a settled game.
+        try:
+            with db_connection(DATABASE_URL, connect_timeout=8) as connection:
+                with connection.cursor() as cursor:
+                    record_web_game_activity(cursor, user, "DICE", "OWO", bet, payout, payout - bet)
+        except Exception:
+            app.logger.exception("Dice activity logging failed after successful settlement")
         if payout > bet:
             queue_web_win_log(user, "DICE", bet, payout, "OWO")
         return jsonify({
@@ -2098,10 +2106,11 @@ def api_dice_play():
             "win": won, "multiplier": round(multiplier, 6), "payout": payout,
             "net": payout - bet, "balance": new_balance,
         })
-    except Exception:
+    except Exception as exc:
         app.logger.exception("Dice OWO settlement failed")
         return jsonify({"ok": False, "error": "dice_play_failed",
-                        "message": "精算に失敗しました。残高を再確認してください。"}), 503
+                        "message": "DICE精算に失敗しました。管理ログを確認してください。",
+                        "detail": str(exc)[:300]}), 503
 
 @app.post('/api/dice/free-play')
 def api_dice_free_play():

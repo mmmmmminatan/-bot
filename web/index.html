@@ -644,6 +644,13 @@
       <span id="profileDialogId" hidden></span><span id="profileDialogBalance" hidden></span>
       <div id="profileStatsStatus" hidden></div><div id="profileStatsTotals" hidden></div><div id="profileStatsGames" hidden></div>
     </dialog>
+    <dialog id="profileStatsDialog" class="settings-dialog" style="width:min(560px,calc(100% - 28px));max-height:85vh;overflow:auto">
+      <div class="dialog-head"><div><div class="eyebrow">MBET ACCOUNT</div><h2>プレイ統計</h2></div><button class="button" id="closeProfileStats" type="button">閉じる</button></div>
+      <p id="profileStatsStatusView" class="muted">読み込み中…</p>
+      <div id="profileStatsTotalsView" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px"></div>
+      <h3 style="margin:22px 0 10px">ゲーム別</h3><div id="profileStatsGamesView" style="display:grid;gap:9px"></div>
+      <p class="muted" style="font-size:12px;line-height:1.6;margin-top:16px">※ 記録済みのOWOスコアのプレイ履歴を集計しています。</p>
+    </dialog>
     <dialog class="online-dialog" id="onlineDialog">
       <div class="online-dialog-head"><h2 id="onlineDialogTitle">オンラインのユーザー</h2><button type="button" id="closeOnlineDialog">閉じる</button></div>
       <div class="online-user-list" id="onlineUserList"><div class="muted">読み込み中…</div></div>
@@ -1420,7 +1427,7 @@
     const profileButton=document.getElementById('profileButton');
     profileButton?.addEventListener('click',async()=>{
       profileDialog?.showModal();
-      const status=document.getElementById('profileStatsStatus'),totalsBox=document.getElementById('profileStatsTotals'),gamesBox=document.getElementById('profileStatsGames');
+      const status=document.getElementById('profileStatsStatusView'),totalsBox=document.getElementById('profileStatsTotalsView'),gamesBox=document.getElementById('profileStatsGamesView');
       status.textContent='統計を読み込み中…';totalsBox.innerHTML='';gamesBox.innerHTML='';
       try{
         const response=await fetch('/api/me/stats',{credentials:'same-origin',cache:'no-store',headers:{'Accept':'application/json'}});
@@ -1434,8 +1441,9 @@
       }catch(error){status.textContent=error.message||'統計を取得できませんでした。';}
     });
     document.getElementById('closeProfile')?.addEventListener('click',()=>profileDialog?.close());
+    document.getElementById('closeProfileStats')?.addEventListener('click',()=>document.getElementById('profileStatsDialog')?.close());
     document.getElementById('profileMenuWallet')?.addEventListener('click',()=>{profileDialog?.close();document.getElementById('walletButton')?.click();});
-    document.getElementById('profileMenuStats')?.addEventListener('click',()=>{profileDialog?.close();document.getElementById('settingsButton')?.click();document.getElementById('showWinHistory')?.click();});
+    document.getElementById('profileMenuStats')?.addEventListener('click',()=>{profileDialog?.close();document.getElementById('profileStatsDialog')?.showModal();document.getElementById('profileButton')?.click();});
     document.getElementById('profileMenuVip')?.addEventListener('click',()=>{profileDialog?.close();document.getElementById('openVip')?.click();});
     document.getElementById('profileMenuSupport')?.addEventListener('click',()=>{profileDialog?.close();window.location.assign('/chat');});
     document.getElementById('profileMenuSettings')?.addEventListener('click',()=>{profileDialog?.close();document.getElementById('settingsButton')?.click();});

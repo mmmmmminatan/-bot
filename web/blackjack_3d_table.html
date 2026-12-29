@@ -1721,7 +1721,7 @@
 </style>
 <link rel="stylesheet" href="/global-desktop.css?v=6">
 <script defer src="/global-desktop.js?v=3"></script>
-<link rel="stylesheet" href="/global-header.css?v=9"><script defer src="/global-header.js?v=10"></script>
+<link rel="stylesheet" href="/global-header.css?v=9"><script defer src="/global-header.js?v=12"></script>
 </head>
 <body>
 
@@ -3139,14 +3139,7 @@
         dealerHudTotalEl.classList.toggle('is-bust', total > 21);
       }
 
-      function showShoeToast() {
-        if (!shoeToastEl) return;
-        shoeToastEl.classList.remove('opacity-0');
-        window.clearTimeout(toastTimer);
-        toastTimer = window.setTimeout(() => {
-          shoeToastEl.classList.add('opacity-0');
-        }, 1800);
-      }
+      function showShoeToast() { if (window.MBOT_NOTIFY) window.MBOT_NOTIFY('通知', shoeToastEl?.textContent?.trim() || 'カードシューを更新しました。', 'info'); }
 
       function clearDealQueueTimers() {
         while (dealQueueTimers.length > 0) {

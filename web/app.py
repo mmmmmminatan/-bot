@@ -2015,16 +2015,20 @@ def dice_page():
 def api_dice_play():
     """Settle a Dice round against the authenticated user's OWO score."""
     user = session.get('user')
+    supplied_token = request.headers.get("X-CSRF-Token", "")
+    token_payload = None
+    try:
+        token_payload = DICE_CSRF_SERIALIZER.loads(supplied_token, max_age=900) if supplied_token else None
+    except (BadSignature, SignatureExpired, TypeError):
+        token_payload = None
+    # Accept the short-lived identity token issued by /api/me if Safari omits
+    # the session cookie on this same-origin game POST.
+    if not user and isinstance(token_payload, dict) and token_payload.get("id"):
+        user = token_payload
     if not user:
         return jsonify({'ok': False, 'error': 'login_required'}), 401
-    supplied_token = request.headers.get("X-CSRF-Token", "")
     session_token = session.get("csrf_token", "")
-    signed_user_id = None
-    try:
-        signed_user_id = DICE_CSRF_SERIALIZER.loads(supplied_token) if supplied_token else None
-    except (BadSignature, TypeError):
-        signed_user_id = None
-    signed_ok = bool(signed_user_id) and secrets.compare_digest(str(signed_user_id), str(user.get("id") or ""))
+    signed_ok = isinstance(token_payload, dict) and secrets.compare_digest(str(token_payload.get("id") or ""), str(user.get("id") or ""))
     session_ok = bool(session_token and supplied_token) and secrets.compare_digest(str(session_token), str(supplied_token))
     if not (signed_ok or session_ok):
         app.logger.warning("DICE_CSRF_REJECT request_id=%s token_present=%s session_token_present=%s",
@@ -3924,7 +3928,7 @@ def api_me():
     try:
         prep_started = time.perf_counter()
         csrf_token = session.setdefault("csrf_token", secrets.token_urlsafe(32))
-        dice_csrf_token = DICE_CSRF_SERIALIZER.dumps(str(user.get("id") or ""))
+        dice_csrf_token = DICE_CSRF_SERIALIZER.dumps({"id": str(user.get("id") or ""), "username": str(user.get("username") or ""), "display_name": str(user.get("display_name") or user.get("username") or "Player")})
         owner = is_owner()
         prep_ms = (time.perf_counter() - prep_started) * 1000
 

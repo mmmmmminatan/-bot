@@ -2013,33 +2013,82 @@ def dice_page():
 
 @app.post('/api/dice/play')
 def api_dice_play():
-    """Dice free play: server-side outcome, no account balance or database access."""
+    """Authenticated OWO Dice round. The server determines the result and settles atomically."""
+    user = session.get("user")
+    if not user or not user.get("id"):
+        return jsonify({"ok": False, "error": "login_required",
+                        "message": "Discord連携が必要です。"}), 401
+    token = session.get("csrf_token")
+    supplied = request.headers.get("X-CSRF-Token", "")
+    if not token or not supplied or not secrets.compare_digest(token, supplied):
+        return jsonify({"ok": False, "error": "csrf_failed",
+                        "message": "ページを再読み込みしてください。"}), 403
+    if not DATABASE_URL:
+        return jsonify({"ok": False, "error": "database_unavailable"}), 503
+
     data = request.get_json(silent=True) or {}
     try:
-        raw_bet = data.get('bet')
+        raw_bet = data.get("bet")
         if isinstance(raw_bet, bool):
-            raise ValueError('invalid bet')
+            raise ValueError
         bet_value = float(raw_bet)
+        target_hundredths = int(data.get("target"))
         if not math.isfinite(bet_value) or not bet_value.is_integer():
-            raise ValueError('bet must be an integer')
+            raise ValueError
         bet = int(bet_value)
-        target_hundredths = int(data.get('target'))
     except (TypeError, ValueError, OverflowError):
-        return jsonify({'ok': False, 'error': 'invalid_parameters', 'message': 'BETとターゲットを確認してください。'}), 400
-    if bet < 1 or bet > 1000000 or target_hundredths < 200 or target_hundredths > 9800:
-        return jsonify({'ok': False, 'error': 'invalid_parameters', 'message': 'BETは1〜1,000,000 OWO、ターゲットは2〜98で指定してください。'}), 400
-    is_roll_over = bool(data.get('is_roll_over', True))
+        return jsonify({"ok": False, "error": "invalid_parameters",
+                        "message": "BETとターゲットを確認してください。"}), 400
+    if bet < 1 or bet > 1_000_000 or target_hundredths < 200 or target_hundredths > 9800:
+        return jsonify({"ok": False, "error": "invalid_parameters",
+                        "message": "BETは1〜1,000,000 OWO、ターゲットは2〜98で指定してください。"}), 400
+
+    is_roll_over = data.get("is_roll_over", True) is True
     roll_hundredths = secrets.randbelow(10000)
     won = roll_hundredths > target_hundredths if is_roll_over else roll_hundredths < target_hundredths
     roll = roll_hundredths / 100.0
     win_chance = ((9999 - target_hundredths) if is_roll_over else target_hundredths) / 10000.0
-    multiplier = round(0.98 / win_chance, 4)
+    multiplier = 0.98 / win_chance
     payout = int(math.floor(bet * multiplier)) if won else 0
-    return jsonify({'ok': True, 'free_play': True, 'bet': bet, 'roll': roll,
-                    'target': target_hundredths / 100.0, 'is_roll_over': is_roll_over,
-                    'win': won, 'multiplier': round(multiplier, 6), 'payout': payout,
-                    'net': payout - bet, 'balance': None})
+    user_id = str(user["id"])
 
+    try:
+        with db_connection(DATABASE_URL, connect_timeout=8) as connection:
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    "INSERT INTO web_owo_balances (user_id,balance) VALUES (%s,0) "
+                    "ON CONFLICT (user_id) DO NOTHING", (user_id,))
+                cursor.execute(
+                    "SELECT balance FROM web_owo_balances WHERE user_id=%s FOR UPDATE",
+                    (user_id,))
+                row = cursor.fetchone()
+                current_balance = int(row[0] or 0) if row else 0
+                if current_balance < bet:
+                    connection.rollback()
+                    return jsonify({"ok": False, "error": "insufficient_balance",
+                                    "balance": current_balance,
+                                    "message": "OWOスコアが不足しています。"}), 400
+                new_balance = current_balance - bet + payout
+                cursor.execute(
+                    "UPDATE web_owo_balances SET balance=%s,updated_at=NOW() WHERE user_id=%s",
+                    (new_balance, user_id))
+                record_web_game_activity(
+                    cursor, user, "DICE", "OWO", bet, payout, payout - bet)
+            connection.commit()
+
+        invalidate_owo_balance_cache()
+        if payout > bet:
+            queue_web_win_log(user, "DICE", bet, payout, "OWO")
+        return jsonify({
+            "ok": True, "currency": "OWO", "bet": bet, "roll": roll,
+            "target": target_hundredths / 100.0, "is_roll_over": is_roll_over,
+            "win": won, "multiplier": round(multiplier, 6), "payout": payout,
+            "net": payout - bet, "balance": new_balance,
+        })
+    except Exception:
+        app.logger.exception("Dice OWO settlement failed")
+        return jsonify({"ok": False, "error": "dice_play_failed",
+                        "message": "精算に失敗しました。残高を再確認してください。"}), 503
 
 @app.post('/api/dice/free-play')
 def api_dice_free_play():

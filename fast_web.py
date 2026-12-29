@@ -30,8 +30,12 @@ def _is_web_file(path: str) -> bool:
 def fast_lobby_dispatch(asset_path):
     # The lobby is public HTML and must never wait for a database connection.
     if not asset_path:
-        response = send_from_directory(str(WEB_DIR), "index.html", max_age=60)
-        response.headers["Cache-Control"] = "public, max-age=60, stale-while-revalidate=300"
+        # Always serve the current lobby HTML so account-menu updates are not
+        # hidden behind Safari or intermediary caches after a deployment.
+        response = send_from_directory(str(WEB_DIR), "index.html", max_age=0)
+        response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+        response.headers["Pragma"] = "no-cache"
+        response.headers["Expires"] = "0"
         return response
 
     # The support chat is a lobby overlay, not a standalone file or full-app route.

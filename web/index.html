@@ -590,6 +590,35 @@
         <button id="logoutButton" type="button" hidden>ログアウト</button>
       </div>
     </header>
+    <style id="profile-popover-style">
+      /* Profile opens as an anchored account popover, not a centered modal. */
+      #profileDialog[open]{
+        position:fixed!important;
+        inset:82px 16px auto auto!important;
+        margin:0!important;
+        width:min(390px,calc(100vw - 32px))!important;
+        max-width:calc(100vw - 32px)!important;
+        max-height:calc(100dvh - 112px)!important;
+        overflow:auto!important;
+        border:1px solid var(--line)!important;
+        border-radius:22px!important;
+        padding:20px!important;
+        background:var(--card)!important;
+        color:var(--text)!important;
+        box-shadow:0 18px 55px rgba(0,0,0,.38)!important;
+        z-index:10000!important;
+      }
+      #profileDialog::backdrop{background:rgba(0,0,0,.16)}
+      #profileDialog[open]::before{
+        content:"";position:fixed;top:70px;right:28px;width:18px;height:18px;
+        background:var(--card);border-left:1px solid var(--line);border-top:1px solid var(--line);
+        transform:rotate(45deg);z-index:1;
+      }
+      @media(max-width:480px){
+        #profileDialog[open]{inset:76px 12px auto auto!important;width:min(360px,calc(100vw - 24px))!important;max-width:calc(100vw - 24px)!important;padding:17px!important}
+        #profileDialog[open]::before{top:65px;right:24px}
+      }
+    </style>
     <dialog id="profileDialog" class="settings-dialog" style="width:min(560px,calc(100% - 28px));max-height:85vh;overflow:auto"><div class="dialog-head"><div><div class="eyebrow">MBET ACCOUNT</div><h2>プロフィール</h2></div><button class="button" id="closeProfile" type="button">閉じる</button></div><div style="display:flex;align-items:center;gap:14px;padding:18px 0"><img id="profileDialogAvatar" alt="" style="width:68px;height:68px;border-radius:50%;object-fit:cover;background:#333"><div style="min-width:0"><strong id="profileDialogName" style="font-size:20px;overflow-wrap:anywhere"></strong><div id="profileDialogTag" class="muted" style="margin-top:5px"></div><div id="profileDialogId" class="muted" style="font-size:12px;margin-top:3px"></div></div></div><div style="display:flex;justify-content:space-between;align-items:center;padding:14px 0;border-top:1px solid var(--line)"><span class="muted">OWO SCORE</span><strong id="profileDialogBalance">読み込み中…</strong></div><h3 style="margin:18px 0 12px">プレイ統計</h3><p id="profileStatsStatus" class="muted">読み込み中…</p><div id="profileStatsTotals" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px"></div><h3 style="margin:22px 0 10px">ゲーム別</h3><div id="profileStatsGames" style="display:grid;gap:9px"></div><p class="muted" style="font-size:12px;line-height:1.6;margin-top:16px">※ 記録済みのOWOスコアのプレイ履歴を集計しています。記録機能導入前の履歴や、記録対象外のゲームは含まれません。</p></dialog>
     <dialog class="online-dialog" id="onlineDialog">
       <div class="online-dialog-head"><h2 id="onlineDialogTitle">オンラインのユーザー</h2><button type="button" id="closeOnlineDialog">閉じる</button></div>

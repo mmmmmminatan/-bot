@@ -1982,7 +1982,7 @@ def api_plinko_settle():
 
 @app.post("/api/plinko/local-settle")
 def api_plinko_local_settle():
-    """Settle a browser-selected Plinko result; the server never selects a pocket."""
+    """Persist a browser-calculated Plinko wallet delta. No outcome is generated or checked here."""
     user = session.get("user")
     if not user:
         return jsonify({"ok": False, "error": "login_required"}), 401
@@ -1997,20 +1997,11 @@ def api_plinko_local_settle():
     try:
         bet = int(data.get("bet"))
         payout = int(data.get("payout"))
-        multiplier = float(data.get("multiplier"))
-        pocket = int(data.get("pocket"))
-        rows = int(data.get("rows"))
     except (TypeError, ValueError, OverflowError):
-        return jsonify({"ok": False, "error": "invalid_result"}), 400
-    difficulty = str(data.get("difficulty") or "")
+        return jsonify({"ok": False, "error": "invalid_wallet_update"}), 400
     if (not round_id or len(round_id) > 128 or bet < 1 or bet > 1000000
-            or payout < 0 or payout > 10**15 or not math.isfinite(multiplier)
-            or multiplier < 0 or rows < 8 or rows > 16 or pocket < 0 or pocket > rows
-            or difficulty not in ("low", "medium", "high", "expert")):
-        return jsonify({"ok": False, "error": "invalid_result"}), 400
-    expected_payout = int(math.floor(bet * multiplier + 0.5))
-    if payout != expected_payout:
-        return jsonify({"ok": False, "error": "payout_mismatch"}), 400
+            or payout < 0 or payout > 10**15):
+        return jsonify({"ok": False, "error": "invalid_wallet_update"}), 400
 
     user_id = str(user.get("id") or "")
     if not user_id:
@@ -2019,13 +2010,11 @@ def api_plinko_local_settle():
         with db_connection(DATABASE_URL, connect_timeout=8) as connection:
             with connection.cursor() as cursor:
                 cursor.execute("""
-                    CREATE TABLE IF NOT EXISTS web_plinko_local_rounds (
+                    CREATE TABLE IF NOT EXISTS web_plinko_wallet_updates (
                         round_id TEXT PRIMARY KEY,
                         user_id TEXT NOT NULL,
                         bet BIGINT NOT NULL,
                         payout BIGINT NOT NULL,
-                        pocket INTEGER NOT NULL,
-                        multiplier NUMERIC(16,6) NOT NULL,
                         created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
                     )
                 """)
@@ -2035,21 +2024,21 @@ def api_plinko_local_settle():
                 cursor.execute("SELECT balance FROM web_owo_balances WHERE user_id=%s FOR UPDATE", (user_id,))
                 current = int(cursor.fetchone()[0] or 0)
                 cursor.execute(
-                    "SELECT payout FROM web_plinko_local_rounds WHERE round_id=%s AND user_id=%s",
+                    "SELECT payout FROM web_plinko_wallet_updates WHERE round_id=%s AND user_id=%s",
                     (round_id, user_id))
                 previous = cursor.fetchone()
                 if previous:
                     connection.commit()
-                    return jsonify({"ok": True, "payout": int(previous[0]), "balance": current, "duplicate": True})
+                    return jsonify({"ok": True, "balance": current, "duplicate": True})
                 if current < bet:
                     connection.rollback()
                     return jsonify({"ok": False, "error": "insufficient_balance",
                                     "balance": current, "message": "OWOスコアが不足しています。"}), 400
                 new_balance = current - bet + payout
                 cursor.execute("""
-                    INSERT INTO web_plinko_local_rounds(round_id,user_id,bet,payout,pocket,multiplier)
-                    VALUES(%s,%s,%s,%s,%s,%s)
-                """, (round_id, user_id, bet, payout, pocket, multiplier))
+                    INSERT INTO web_plinko_wallet_updates(round_id,user_id,bet,payout)
+                    VALUES(%s,%s,%s,%s)
+                """, (round_id, user_id, bet, payout))
                 cursor.execute("UPDATE web_owo_balances SET balance=%s,updated_at=NOW() WHERE user_id=%s",
                                (new_balance, user_id))
                 record_web_game_activity(cursor, user, "PLINKO", "OWO", bet, payout, payout - bet)
@@ -2057,13 +2046,11 @@ def api_plinko_local_settle():
         invalidate_owo_balance_cache()
         if payout > bet:
             queue_web_win_log(user, "PLINKO", bet, payout, "OWO")
-        return jsonify({"ok": True, "bet": bet, "payout": payout, "balance": new_balance,
-                        "pocket": pocket, "multiplier": multiplier})
+        return jsonify({"ok": True, "balance": new_balance})
     except Exception:
-        app.logger.exception("Browser-local Plinko settlement failed")
-        return jsonify({"ok": False, "error": "settlement_failed",
-                        "message": "OWOポイントの更新に失敗しました。残高を再同期してください。"}), 503
-
+        app.logger.exception("Browser-local Plinko wallet update failed")
+        return jsonify({"ok": False, "error": "wallet_update_failed",
+                        "message": "OWOポイントの保存に失敗しました。残高を再同期してください。"}), 503
 
 @app.get('/dice')
 @app.get('/dice.html')

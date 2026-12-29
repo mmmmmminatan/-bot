@@ -2019,19 +2019,17 @@ def api_dice_play():
         return jsonify({"ok": False, "error": "login_required",
                         "message": "Discord連携が必要です。"}), 401
     supplied = request.headers.get("X-CSRF-Token", "")
-    # Accept the dedicated signed Dice token and the site's existing session
-    # CSRF token. Both are bound to the authenticated same-origin session.
-    try:
-        dice_claims = DICE_CSRF_SERIALIZER.loads(supplied) if supplied else {}
-    except BadSignature:
-        dice_claims = {}
-    signed_dice_token_ok = str(dice_claims.get("id") or "") == str(user.get("id") or "")
+    # Use the same session-bound CSRF token returned by /api/me. The previous
+    # separate signed token could become stale when the browser session rotated.
     session_csrf_token = str(session.get("csrf_token") or "")
-    session_csrf_token_ok = bool(session_csrf_token and supplied and
-                                 secrets.compare_digest(session_csrf_token, supplied))
-    if not (signed_dice_token_ok or session_csrf_token_ok):
+    if not session_csrf_token:
+        session_csrf_token = secrets.token_urlsafe(32)
+        session["csrf_token"] = session_csrf_token
+    if not supplied or not secrets.compare_digest(session_csrf_token, supplied):
+        app.logger.warning("DICE csrf_failed user_id=%s token_present=%s",
+                           str(user.get("id") or ""), bool(supplied))
         return jsonify({"ok": False, "error": "csrf_failed",
-                        "message": "ページを再読み込みしてください。"}), 403
+                        "message": "認証情報が更新されました。ページを再読み込みしてください。"}), 403
     # D1 is selected by DATABASE_BACKEND=d1; the legacy Turso URL is not required.
     data = request.get_json(silent=True) or {}
     try:
@@ -3972,7 +3970,8 @@ def api_me():
     try:
         prep_started = time.perf_counter()
         csrf_token = session.setdefault("csrf_token", secrets.token_urlsafe(32))
-        dice_csrf_token = DICE_CSRF_SERIALIZER.dumps({"id": str(user.get("id") or ""), "username": str(user.get("username") or ""), "display_name": str(user.get("display_name") or user.get("username") or "Player")})
+        # DICE uses the same session-bound token as the other authenticated game APIs.
+        dice_csrf_token = csrf_token
         owner = is_owner()
         prep_ms = (time.perf_counter() - prep_started) * 1000
 

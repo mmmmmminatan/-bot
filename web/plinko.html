@@ -890,7 +890,9 @@ nav>
     }
 
     // =========================================================================
-    // Ball Drop & Physics Simulation
+    // Plinko visual bounce animation (not a physics simulation)
+    // The server-provided steps and pocket are authoritative. The client only
+    // animates a smooth, bouncing-looking path between those predetermined steps.
     // =========================================================================
     function dropBall(betAmount, preview) {
       const rows = Number(preview.rows);
@@ -899,164 +901,87 @@ nav>
       const ball = {
         betAmount, rows, risk: preview.risk || currentRisk,
         path: null, bucketIndex: Math.floor(rows / 2), currentRow: 0,
-        x: startX, y: startY, vx: 0, vy: 0,
+        x: startX, y: startY,
         finished: false, serverConfirmed: false, serverResult: null,
         color: preview.risk === 'high' ? '#ff2a55' : preview.risk === 'medium' ? '#ff7b00' : '#ffbb00',
-        trail: [], elapsed: 0, motionDuration: 1.65,
-        lastCollisionRow: -1, collisionCount: 0, waitingAtPeg: false
+        trail: [], elapsed: 0, motionDuration: 1.85,
+        animationStarted: false
       };
       balls.push(ball);
       return ball;
     }
 
-    function getPegAt(row, colIndex) {
-      let offset = 0;
-      for (let r = 0; r < row; r++) offset += (r + 3);
-      return pegs[offset + colIndex];
-    }
-
-    // Gravity, velocity integration and circle-to-circle peg collisions.
-    // The server's binary steps select the collision side; no authored routes
-    // or interpolated waypoint curves are used.
-    const PLINKO_GRAVITY = 1850;
-    const PLINKO_RESTITUTION = 0.46;
-    const PLINKO_HORIZONTAL_IMPULSE = 112;
-
     function updateBall(ball, dt) {
-      if (ball.finished || ball.cancelled) return;
-      if (!ball.serverConfirmed || !Array.isArray(ball.path)) {
-        ball.trail.length = 0;
-        return;
+      if (ball.finished || ball.cancelled || !ball.serverConfirmed || !Array.isArray(ball.path)) return;
+
+      if (!ball.animationStarted) {
+        ball.animationStarted = true;
+        ball.elapsed = 0;
+        ball.startX = layout.centerX;
+        ball.startY = layout.startY - layout.spacingY * 0.9;
+        ball.motionDuration = Math.max(1.25, Math.min(2.4, ball.rows * 0.16));
+        ball.stepTargets = [];
+        let x = ball.startX;
+        for (let row = 0; row < ball.rows; row++) {
+          const direction = Number(ball.path[row]) === 1 ? 1 : -1;
+          x += direction * layout.spacingX * 0.5;
+          ball.stepTargets.push({
+            x,
+            y: ball.startY + (row + 1) * layout.spacingY,
+            row,
+            direction
+          });
+        }
       }
 
-      const PLINKO_TIME_SCALE = 0.30;
-      ball.wallElapsed = (ball.wallElapsed || 0) + Math.max(0, dt);
-      // Prevent a physically trapped ball from blocking settlement indefinitely.
-      if (ball.wallElapsed >= 6.5) {
-        const serverPocket = Math.max(0, Math.min(ball.rows, Number(ball.serverResult.pocket) || 0));
+      ball.elapsed += Math.max(0, Math.min(dt, 1 / 20));
+      const total = ball.motionDuration;
+      const progress = Math.min(1, ball.elapsed / total);
+      const rows = Math.max(1, ball.rows);
+      const scaled = progress * rows;
+      const stepIndex = Math.min(rows - 1, Math.floor(scaled));
+      const local = progress >= 1 ? 1 : scaled - stepIndex;
+      const eased = local * local * (3 - 2 * local);
+      const previousX = stepIndex === 0 ? ball.startX : ball.stepTargets[stepIndex - 1].x;
+      const previousY = stepIndex === 0 ? ball.startY : ball.stepTargets[stepIndex - 1].y;
+      const target = ball.stepTargets[stepIndex];
+      const bounceHeight = Math.max(7, Math.min(18, layout.spacingY * 0.22));
+
+      ball.x = previousX + (target.x - previousX) * eased;
+      ball.y = previousY + (target.y - previousY) * eased
+        - Math.sin(Math.PI * local) * bounceHeight;
+      ball.currentRow = stepIndex + (local > 0.72 ? 1 : 0);
+
+      // Briefly pulse the peg the server-selected step visually passes.
+      if (local > 0.82 && ball.lastPulsedRow !== stepIndex) {
+        const pegRow = stepIndex;
+        const count = pegRow + 3;
+        const rowCenter = layout.centerX;
+        const col = Math.max(0, Math.min(count - 1,
+          Math.round((target.x - (rowCenter - ((count - 1) * layout.spacingX) / 2)) / layout.spacingX)));
+        const peg = getPegAt(pegRow, col);
+        if (peg) {
+          peg.pulse = 1;
+          playPegSound(pegRow);
+        }
+        ball.lastPulsedRow = stepIndex;
+      }
+
+      ball.trail.push({ x: ball.x, y: ball.y });
+      if (ball.trail.length > 5) ball.trail.shift();
+
+      if (progress >= 1) {
+        const pocket = Math.max(0, Math.min(ball.rows, Number(ball.serverResult.pocket) || 0));
         const pocketLeft = layout.centerX - (ball.rows * layout.spacingX) / 2;
-        ball.bucketIndex = serverPocket;
-        ball.x = pocketLeft + serverPocket * layout.spacingX;
+        ball.bucketIndex = pocket;
+        ball.x = pocketLeft + pocket * layout.spacingX;
         ball.y = layout.bucketY - layout.spacingY * 0.2;
         ball.finished = true;
         onBallLanded(ball);
-        return;
       }
-      const frameDt = Math.min(Math.max(dt, 0), 1 / 30) * PLINKO_TIME_SCALE;
-      const substeps = Math.max(1, Math.ceil(frameDt / (1 / 240)));
-      const stepDt = frameDt / substeps;
-      const minDistance = layout.ballRadius + layout.pegRadius;
-
-      // Keep a per-ball contact set so a peg can only impart one impulse.
-      // Collision detection remains active against every peg until the ball
-      // physically reaches the pocket area.
-      if (!ball.hitPegIds) ball.hitPegIds = new Set();
-
-      for (let s = 0; s < substeps && !ball.finished; s++) {
-        const prevX = ball.x;
-        const prevY = ball.y;
-        ball.vy += PLINKO_GRAVITY * stepDt;
-        ball.x += ball.vx * stepDt;
-        ball.y += ball.vy * stepDt;
-
-        let nearestPeg = null;
-        let nearestT = Infinity;
-        let nearestX = 0;
-        let nearestY = 0;
-
-        // Swept circle-vs-circle test prevents tunnelling between frames.
-        // Check the complete peg field, not only the current logical row.
-        for (let i = 0; i < pegs.length; i++) {
-          const peg = pegs[i];
-          if (ball.hitPegIds.has(i)) continue;
-
-          const segX = ball.x - prevX;
-          const segY = ball.y - prevY;
-          const relX = prevX - peg.x;
-          const relY = prevY - peg.y;
-          const aa = segX * segX + segY * segY;
-          const bb = 2 * (relX * segX + relY * segY);
-          const cc = relX * relX + relY * relY - minDistance * minDistance;
-          let t = Infinity;
-
-          if (cc <= 0) {
-            t = 0;
-          } else if (aa > 1e-9) {
-            const discriminant = bb * bb - 4 * aa * cc;
-            if (discriminant >= 0) {
-              const root = Math.sqrt(discriminant);
-              const t1 = (-bb - root) / (2 * aa);
-              const t2 = (-bb + root) / (2 * aa);
-              if (t1 >= 0 && t1 <= 1) t = t1;
-              else if (t2 >= 0 && t2 <= 1) t = t2;
-            }
-          }
-
-          if (t < nearestT) {
-            nearestT = t;
-            nearestPeg = peg;
-            nearestX = prevX + segX * t;
-            nearestY = prevY + segY * t;
-          }
-        }
-
-        if (nearestPeg) {
-          const dx = nearestX - nearestPeg.x;
-          const dy = nearestY - nearestPeg.y;
-          const distance = Math.max(0.001, Math.hypot(dx, dy));
-          const nx = dx / distance;
-          const ny = dy / distance;
-
-          // Place the ball just outside the peg and reflect its velocity.
-          ball.x = nearestPeg.x + nx * (minDistance + 0.05);
-          ball.y = nearestPeg.y + ny * (minDistance + 0.05);
-          const normalVelocity = ball.vx * nx + ball.vy * ny;
-          if (normalVelocity < 0) {
-            ball.vx -= (1 + PLINKO_RESTITUTION) * normalVelocity * nx;
-            ball.vy -= (1 + PLINKO_RESTITUTION) * normalVelocity * ny;
-          }
-
-          // Server path remains authoritative for the round result. Its
-          // corresponding step supplies the intended lateral bias on contact.
-          const pathRow = Math.min(ball.currentRow, ball.path.length - 1);
-          if (pathRow >= 0 && Number.isFinite(Number(ball.path[pathRow]))) {
-            const direction = Number(ball.path[pathRow]) === 1 ? 1 : -1;
-            ball.vx += direction * PLINKO_HORIZONTAL_IMPULSE;
-            if (nearestPeg.row >= ball.currentRow) ball.currentRow = Math.min(ball.rows, nearestPeg.row + 1);
-          }
-
-          const pegIndex = pegs.indexOf(nearestPeg);
-          if (pegIndex >= 0) ball.hitPegIds.add(pegIndex);
-          nearestPeg.pulse = 1;
-          playPegSound(nearestPeg.row);
-          ball.collisionCount++;
-        }
-
-        // Do not disable collisions after the final planned row: the full
-        // board remains collidable until the ball reaches the pocket.
-        if (ball.y >= layout.bucketY - layout.spacingY * 0.2) {
-          const pocketLeft = layout.centerX - (ball.rows * layout.spacingX) / 2;
-          ball.bucketIndex = Math.max(0, Math.min(ball.rows, Number(ball.serverResult.pocket) || 0));
-          ball.x = pocketLeft + ball.bucketIndex * layout.spacingX;
-          ball.finished = true;
-          onBallLanded(ball);
-        }
-
-        if (ball.y > layout.height + layout.spacingY * 2) {
-          const pocketLeft = layout.centerX - (ball.rows * layout.spacingX) / 2;
-          ball.bucketIndex = Math.max(0, Math.min(ball.rows, Number(ball.serverResult.pocket) || 0));
-          ball.x = pocketLeft + ball.bucketIndex * layout.spacingX;
-          ball.finished = true;
-          onBallLanded(ball);
-        }
-      }
-
-      ball.elapsed += frameDt;
-      ball.trail.push({ x: ball.x, y: ball.y });
-      if (ball.trail.length > 7) ball.trail.shift();
     }
 
-    function onBallLanded(ball) {
+        function onBallLanded(ball) {
       const multList = MULTIPLIERS[ball.risk][ball.rows];
       const multiplier = Number(ball.serverResult.multiplier);
       const winAmount = Number(ball.serverResult.payout);

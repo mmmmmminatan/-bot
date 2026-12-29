@@ -1,7 +1,6 @@
-"""Convert conversational JSONL into the plain-text corpus used by MNTN AI.
+"""Convert one or more conversational JSONL files into a plain-text corpus.
 
-Input: one JSON object per line:
-{"messages":[{"role":"user","content":"こんにちは"},{"role":"assistant","content":"こんにちは！"}]}
+Each input line is one JSON object with a messages array.
 """
 import argparse
 import json
@@ -16,45 +15,46 @@ ROLE_TOKENS = {
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--input", required=True, help="Conversation JSONL")
+    parser.add_argument("--input", nargs="+", required=True, help="One or more conversation JSONL files")
     parser.add_argument("--output", required=True, help="UTF-8 text corpus")
     args = parser.parse_args()
 
-    source = Path(args.input)
     output = Path(args.output)
     conversations = 0
     turns = 0
     chunks = []
 
-    with source.open(encoding="utf-8") as file:
-        for line_number, line in enumerate(file, 1):
-            if not line.strip():
-                continue
-            try:
-                item = json.loads(line)
-            except json.JSONDecodeError as exc:
-                raise ValueError(f"Invalid JSON on line {line_number}: {exc}") from exc
-
-            messages = item.get("messages")
-            if not isinstance(messages, list) or not messages:
-                raise ValueError(f"Line {line_number}: 'messages' must be a non-empty list")
-
-            conversation = []
-            for message in messages:
-                if not isinstance(message, dict):
-                    raise ValueError(f"Line {line_number}: each message must be an object")
-                role = message.get("role")
-                content = message.get("content")
-                if role not in ROLE_TOKENS:
-                    raise ValueError(f"Line {line_number}: unsupported role {role!r}")
-                if not isinstance(content, str) or not content.strip():
+    for input_name in args.input:
+        source = Path(input_name)
+        with source.open(encoding="utf-8") as file:
+            for line_number, line in enumerate(file, 1):
+                if not line.strip():
                     continue
-                conversation.append(f"{ROLE_TOKENS[role]}\n{content.strip()}\n")
-                turns += 1
+                try:
+                    item = json.loads(line)
+                except json.JSONDecodeError as exc:
+                    raise ValueError(f"Invalid JSON in {source}:{line_number}: {exc}") from exc
 
-            if conversation:
-                chunks.append("\n".join(conversation) + "<|end_conversation|>\n")
-                conversations += 1
+                messages = item.get("messages")
+                if not isinstance(messages, list) or not messages:
+                    raise ValueError(f"{source}:{line_number}: 'messages' must be a non-empty list")
+
+                conversation = []
+                for message in messages:
+                    if not isinstance(message, dict):
+                        raise ValueError(f"{source}:{line_number}: each message must be an object")
+                    role = message.get("role")
+                    content = message.get("content")
+                    if role not in ROLE_TOKENS:
+                        raise ValueError(f"{source}:{line_number}: unsupported role {role!r}")
+                    if not isinstance(content, str) or not content.strip():
+                        continue
+                    conversation.append(f"{ROLE_TOKENS[role]}\n{content.strip()}\n")
+                    turns += 1
+
+                if conversation:
+                    chunks.append("\n".join(conversation) + "<|end_conversation|>\n")
+                    conversations += 1
 
     if not chunks:
         raise ValueError("No usable conversation messages were found")

@@ -843,7 +843,7 @@
         if (el.betActionBtn) el.betActionBtn.disabled = true;
         let result;
         try {
-          const response = await fetch('/api/dice/free-play', {
+          const response = await fetch('/api/dice/play', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({

@@ -367,7 +367,7 @@
         </div>
         <div class="flex items-center bg-stake-bg border border-stake-border focus-within:border-stake-blue rounded-lg p-1 transition">
           <div class="relative flex-1 flex items-center">
-            <input id="input-bet-amount" type="number" step="1" min="1" value="1"
+            <input id="input-bet-amount" type="number" step="1" min="1" max="1000000" value="1"
               class="w-full bg-transparent text-white font-mono font-semibold text-xs sm:text-sm py-2 pl-2.5 pr-9 focus:outline-none" />
             <svg class="w-5 h-3.5 shrink-0 rounded-[2px] absolute right-2 pointer-events-none" viewBox="0 0 36 24" aria-label="OwO">
               <rect x="0" y="0" width="36" height="24" rx="3" fill="#63d2f2"/>
@@ -490,7 +490,7 @@
         balance: 0,
         balanceReady: false,
         csrfToken: null,
-        betAmount: 1,
+        betAmount: (() => { try { const saved = Number(localStorage.getItem('dice_last_bet_amount')); return Number.isSafeInteger(saved) && saved >= 1 ? Math.min(saved, 1000000) : 1; } catch (_) { return 1; } })(),
         target: 50.00,        // スライダーの閾値 (2.00 ~ 98.00)
         isRollOver: true,     // true: ロールオーバー (右側が緑), false: ロールアンダー (左側が緑)
         winChance: 50.0000,   // %
@@ -847,10 +847,11 @@
           showToast('ログインとOWO残高の読み込みが必要です', 'error');
           return;
         }
-        if (!Number.isSafeInteger(bet) || bet < 1) {
-          showToast('BETは1 OWO以上の整数で入力してください', 'error');
+        if (!Number.isSafeInteger(bet) || bet < 1 || bet > 1000000) {
+          showToast('BETは1〜1,000,000 OWOで入力してください', 'error');
           return;
         }
+        try { localStorage.setItem('dice_last_bet_amount', String(bet)); } catch (_) {}
         if (bet > state.balance) {
           showToast('OWOスコアが不足しています', 'error');
           return;
@@ -982,7 +983,7 @@
           state.balance = Number(me.owo_balance ?? me.balance ?? me.score ?? 0);
           state.csrfToken = me.dice_csrf_token || me.csrf_token;
           state.balanceReady = true;
-          state.betAmount = Math.max(1, Math.min(state.betAmount, state.balance || 1));
+          state.betAmount = Math.max(1, Math.min(state.betAmount, state.balance || 1, 1000000));
           if (el.inputBetAmount) el.inputBetAmount.value = String(state.betAmount);
           renderAll();
           if (window.updateGlobalBalance) window.updateGlobalBalance(state.balance);
@@ -1036,14 +1037,14 @@
       }
       if (el.btnDouble) {
         el.btnDouble.addEventListener('click', () => {
-          state.betAmount = Math.min(state.balance, Math.floor(state.betAmount * 2));
+          state.betAmount = Math.min(state.balance, 1000000, Math.floor(state.betAmount * 2));
           if (el.inputBetAmount) el.inputBetAmount.value = String(state.betAmount);
           renderAll();
         });
       }
       if (el.btnMax) {
         el.btnMax.addEventListener('click', () => {
-          state.betAmount = Math.floor(state.balance);
+          state.betAmount = Math.min(1000000, Math.floor(state.balance));
           if (el.inputBetAmount) el.inputBetAmount.value = String(state.betAmount);
           renderAll();
         });
@@ -1051,7 +1052,9 @@
       if (el.inputBetAmount) {
         el.inputBetAmount.addEventListener('input', () => {
           const v = parseFloat(el.inputBetAmount.value);
-          state.betAmount = Number.isFinite(v) && v >= 0 ? v : 0;
+          state.betAmount = Number.isFinite(v) && v >= 0 ? Math.min(1000000, Math.floor(v)) : 0;
+          if (Number.isFinite(v) && v > 1000000) el.inputBetAmount.value = '1000000';
+          try { if (state.betAmount >= 1) localStorage.setItem('dice_last_bet_amount', String(state.betAmount)); } catch (_) {}
           renderAll();
         });
       }

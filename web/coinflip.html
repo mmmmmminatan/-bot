@@ -209,7 +209,7 @@
 
 <link rel="stylesheet" href="/global-desktop.css?v=7">
 <script defer src="/global-desktop.js?v=4"></script>
-<link rel="stylesheet" href="/global-header.css?v=9"><script defer src="/global-header.js?v=10"></script>
+<link rel="stylesheet" href="/global-header.css?v=9"><script defer src="/global-header.js?v=11"></script>
 </head>
 <body>
   <div class="app-shell">
@@ -627,14 +627,7 @@
 
     let toastTimer = null;
     function showToast(msg) {
-      toastEl.textContent = msg;
-      toastEl.classList.remove('opacity-0');
-      toastEl.classList.add('opacity-100');
-      clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => {
-        toastEl.classList.remove('opacity-100');
-        toastEl.classList.add('opacity-0');
-      }, 1800);
+      if (window.MBOT_NOTIFY) window.MBOT_NOTIFY('通知', msg, 'info');
     }
 
     /**

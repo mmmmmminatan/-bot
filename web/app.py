@@ -2014,26 +2014,12 @@ def dice_page():
 @app.post('/api/dice/play')
 def api_dice_play():
     """Settle a Dice round against the authenticated user's OWO score."""
-    user = session.get('user')
-    supplied_token = request.headers.get("X-CSRF-Token", "")
-    token_payload = None
-    try:
-        token_payload = DICE_CSRF_SERIALIZER.loads(supplied_token, max_age=900) if supplied_token else None
-    except (BadSignature, SignatureExpired, TypeError):
-        token_payload = None
-    # Accept the short-lived identity token issued by /api/me if Safari omits
-    # the session cookie on this same-origin game POST.
-    if not user and isinstance(token_payload, dict) and token_payload.get("id"):
-        user = token_payload
+    user = session.get("user")
     if not user:
-        return jsonify({'ok': False, 'error': 'login_required'}), 401
-    session_token = session.get("csrf_token", "")
-    signed_ok = isinstance(token_payload, dict) and secrets.compare_digest(str(token_payload.get("id") or ""), str(user.get("id") or ""))
-    session_ok = bool(session_token and supplied_token) and secrets.compare_digest(str(session_token), str(supplied_token))
-    if not (signed_ok or session_ok):
-        app.logger.warning("DICE_CSRF_REJECT request_id=%s token_present=%s session_token_present=%s",
-                           getattr(g, "request_id", ""), bool(supplied_token), bool(session_token))
-        return jsonify({"ok": False, "error": "csrf_failed", "message": "認証情報を更新してください。"}), 403
+        return jsonify({"error": "login_required"}), 401
+    token = session.get("csrf_token")
+    if not token or request.headers.get("X-CSRF-Token") != token:
+        return jsonify({"error": "csrf_failed"}), 4033
     if not DATABASE_URL:
         return jsonify({'ok': False, 'error': 'database_unavailable'}), 503
 

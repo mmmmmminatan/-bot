@@ -854,13 +854,13 @@
           });
           result = await response.json().catch(() => ({}));
           if (!response.ok || !result.ok) {
-            if (Number.isFinite(Number(result.balance))) { // Free-play rounds never read or modify the user's OWO balance. }
+            // Free-play rounds never read or modify the user's OWO balance.
             isRolling = false; if (el.betActionBtn) el.betActionBtn.disabled = false;
             showToast(result.error === 'insufficient_balance' ? 'OWOスコアが不足しています' : (result.message || 'ダイスのプレイに失敗しました'), 'error');
             return false;
           }
         } catch (error) { isRolling = false; if (el.betActionBtn) el.betActionBtn.disabled = false; showToast('サーバーに接続できませんでした。残高を再確認してください', 'error'); return false; }
-        state.balance = Number(result.balance); state.balanceReady = true; window.MBOT_SET_BALANCE?.(state.balance);
+        // Free play never changes the account's OWO balance.
         const finalRoll = Number(result.roll); const payout = Number(result.payout); const win = Boolean(result.win);
         const netProfit = payout - bet; const startVal = currentMarkerValue; const duration = 420; const startTime = performance.now(); let lastTickTime = 0;
         if (el.resultMarker) { el.resultMarker.classList.remove('opacity-0', 'animate-pop'); el.resultMarker.classList.add('rolling'); }
@@ -1062,17 +1062,9 @@
       });
 
       async function loadOwoBalance() {
-        try {
-          const response = await fetch('/api/me', { credentials: 'same-origin', cache: 'no-store' });
-          const data = await response.json();
-          if (!response.ok) { state.balanceReady = false; showToast(response.status === 401 ? 'Discordログインが必要です' : 'OWO残高を取得できませんでした。時間をおいて再試行してください', 'error'); return; }
-          if (!data.authenticated) { state.balanceReady = false; showToast('Discordログインが必要です', 'error'); return; }
-          const csrf = data.csrf_token;
-          if (data.balance === undefined || !csrf) { state.balanceReady = false; showToast('OWO残高または認証情報を取得できませんでした', 'error'); return; }
-          const balance = Number(data.balance);
-          if (!Number.isFinite(balance)) { state.balanceReady = false; showToast('OWO残高を正しく読み込めませんでした', 'error'); return; }
-          state.balance = balance; state.csrfToken = csrf; state.balanceReady = true; window.MBOT_SET_BALANCE?.(state.balance);
-        } catch (error) { state.balanceReady = false; showToast('OWO残高を読み込めませんでした', 'error'); }
+        // Free-play bankroll is local to this page; account balance is untouched.
+        state.balance = 1000000;
+        state.balanceReady = true;
       }
       // 初期描画
       syncFromTarget(state.target); renderHistory(); renderStats(); loadOwoBalance();

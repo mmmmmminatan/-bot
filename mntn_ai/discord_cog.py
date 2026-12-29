@@ -145,7 +145,7 @@ class MNTNAICog(commands.Cog):
                     if related:
                         sections.append("**関連する言葉**： " + "、".join(related[:8]))
                     sections.append(f"出典：<{source}>")
-                    reply = "\\n\\n".join(sections)
+                    reply = "\n\n".join(sections)
                     await message.reply(
                         reply, mention_author=False,
                         allowed_mentions=discord.AllowedMentions.none(),

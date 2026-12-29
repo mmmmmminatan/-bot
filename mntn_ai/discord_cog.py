@@ -11,6 +11,7 @@ from discord.ext import commands
 from database import connect
 from mntn_ai.knowledge import extract_term, learn_term
 from mntn_ai.dialogue import load_history, save_history
+from mntn_ai.training_memory import set_consent, save_candidate
 try:
     from mntn_ai.inference import generate_model_reply
 except Exception:
@@ -202,6 +203,26 @@ class MNTNAICog(commands.Cog):
         )
 
 
+    @ai.command(name="training", description="会話をMNTN AIの学習候補として保存する設定")
+    @app_commands.describe(enabled="Trueで保存に同意、Falseで停止")
+    async def training_consent(self, interaction: discord.Interaction, enabled: bool):
+        try:
+            await asyncio.to_thread(set_consent, interaction.user.id, enabled)
+        except Exception:
+            log.exception("Failed to update MNTN training consent")
+            await interaction.response.send_message(
+                "設定を保存できなかったよ。データベース接続を確認してね。",
+                ephemeral=True,
+            )
+            return
+        if enabled:
+            text = ("同意を保存したよ。これからの会話は学習候補として保存されるよ。"
+                    "自動で学習には使わず、確認してから追加する仕組みだよ。")
+        else:
+            text = "会話の学習候補への保存を停止したよ。これ以降は保存しないよ。"
+        await interaction.response.send_message(text, ephemeral=True)
+
+
     @ai.command(name="panel", description="MNTN AIの個人チャットパネルを表示")
     async def ai_panel(self, interaction: discord.Interaction):
         if interaction.guild is None:
@@ -300,6 +321,13 @@ class MNTNAICog(commands.Cog):
                 await asyncio.to_thread(save_history, scope_id, history)
             except Exception:
                 log.exception("Failed to save MNTN dialogue history")
+            try:
+                await asyncio.to_thread(
+                    save_candidate, message.author.id, message.guild.id,
+                    message.channel.id, history,
+                )
+            except Exception:
+                log.exception("Failed to save consented MNTN training candidate")
             await message.reply(
                 reply, mention_author=False,
                 allowed_mentions=discord.AllowedMentions.none(),

@@ -390,7 +390,7 @@
           <span id="profit-usd-equiv" class="font-mono">0 OWO</span>
         </div>
         <div class="relative flex items-center bg-stake-bg/70 border border-stake-border rounded-lg py-2.5 px-3">
-          <span id="profit-on-win" class="font-mono font-semibold text-xs sm:text-sm text-white">1.00000000</span>
+          <span id="profit-on-win" class="font-mono font-semibold text-xs sm:text-sm text-white">0 OWO</span>
           <svg class="w-5 h-3.5 shrink-0 rounded-[2px] ml-auto" viewBox="0 0 36 24" aria-label="OwO">
             <rect x="0" y="0" width="36" height="24" rx="3" fill="#63d2f2"/>
             <rect x="13" y="0" width="7" height="24" fill="#9aa8b2"/>
@@ -770,10 +770,10 @@
         if (el.inlineStatLosses) el.inlineStatLosses.textContent = String(losses);
         if (el.inlineStatWagered) el.inlineStatWagered.textContent = wagered.toFixed(4);
 
-        if (el.statProfit) el.statProfit.textContent = `${sign}${profit.toFixed(8)}`;
+        if (el.statProfit) el.statProfit.textContent = `${sign}${Math.floor(profit).toLocaleString()} OWO`;
         if (el.statWins) el.statWins.textContent = String(wins);
         if (el.statLosses) el.statLosses.textContent = String(losses);
-        if (el.statWagered) el.statWagered.textContent = wagered.toFixed(8);
+        if (el.statWagered) el.statWagered.textContent = `${Math.floor(wagered).toLocaleString()} OWO`;
 
         const pts = profitHistory.length > 1 ? profitHistory : [0, profit];
         const maxAbs = Math.max(1, ...pts.map((v) => Math.abs(v)));
@@ -1022,14 +1022,14 @@
       if (el.btnDouble) {
         el.btnDouble.addEventListener('click', () => {
           state.betAmount = Math.min(state.balance, Math.floor(state.betAmount * 2));
-          if (el.inputBetAmount) el.inputBetAmount.value = state.betAmount.toFixed(8);
+          if (el.inputBetAmount) el.inputBetAmount.value = String(state.betAmount);
           renderAll();
         });
       }
       if (el.btnMax) {
         el.btnMax.addEventListener('click', () => {
           state.betAmount = Math.floor(state.balance);
-          if (el.inputBetAmount) el.inputBetAmount.value = state.betAmount.toFixed(8);
+          if (el.inputBetAmount) el.inputBetAmount.value = String(state.betAmount);
           renderAll();
         });
       }

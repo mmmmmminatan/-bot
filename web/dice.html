@@ -843,30 +843,36 @@
         if (el.betActionBtn) el.betActionBtn.disabled = true;
         let result;
         try {
-          const dicePayload = JSON.stringify({ bet: bet, target: Math.round(state.target * 100), is_roll_over: state.isRollOver });
-          const sendDiceRequest = () => fetch('/api/dice/play', {
-            method: 'POST', credentials: 'same-origin',
-            headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': state.csrfToken },
-            body: dicePayload
+          // Refresh the authenticated session token immediately before each roll,
+          // matching the token flow used by the other games.
+          const meResponse = await fetch('/api/me', {
+            credentials: 'same-origin',
+            cache: 'no-store'
           });
-          let response = await sendDiceRequest();
-          result = await response.json().catch(() => ({}));
-          // A stale session CSRF token is rejected before any score is changed.
-          // Refresh the token from the authenticated session and retry once.
-          if (response.status === 403 && result.error === 'csrf_failed') {
-            const meResponse = await fetch('/api/me', { credentials: 'same-origin', cache: 'no-store' });
-            const me = await meResponse.json().catch(() => ({}));
-            if (meResponse.ok && me.authenticated && me.csrf_token) {
-              state.csrfToken = me.csrf_token;
-              if (Number.isFinite(Number(me.balance))) {
-                state.balance = Number(me.balance);
-                state.balanceReady = true;
-                window.MBOT_SET_BALANCE?.(state.balance);
-              }
-              response = await sendDiceRequest();
-              result = await response.json().catch(() => ({}));
-            }
+          const me = await meResponse.json().catch(() => ({}));
+          if (!meResponse.ok || !me.authenticated || !me.csrf_token) {
+            throw new Error('ログイン情報を確認できません。ページを再読み込みしてください。');
           }
+          state.csrfToken = me.csrf_token;
+          if (Number.isFinite(Number(me.balance))) {
+            state.balance = Number(me.balance);
+            state.balanceReady = true;
+            window.MBOT_SET_BALANCE?.(state.balance);
+          }
+          const response = await fetch('/api/dice/play', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-CSRF-Token': state.csrfToken
+            },
+            body: JSON.stringify({
+              bet: bet,
+              target: Math.round(state.target * 100),
+              is_roll_over: state.isRollOver
+            })
+          });
+          result = await response.json().catch(() => ({}));
           if (!response.ok || !result.ok) {
             if (Number.isFinite(Number(result.balance))) { state.balance = Number(result.balance); state.balanceReady = true; window.MBOT_SET_BALANCE?.(state.balance); }
             isRolling = false; if (el.betActionBtn) el.betActionBtn.disabled = false;

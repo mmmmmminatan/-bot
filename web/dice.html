@@ -363,11 +363,11 @@
       <div class="flex flex-col order-3">
         <div class="flex items-center justify-between text-xs font-semibold text-stake-muted mb-1.5">
           <span>ベット額</span>
-          <span id="bet-usd-equiv" class="font-mono">$1.00</span>
+          <span id="bet-usd-equiv" class="font-mono">1 OWO</span>
         </div>
         <div class="flex items-center bg-stake-bg border border-stake-border focus-within:border-stake-blue rounded-lg p-1 transition">
           <div class="relative flex-1 flex items-center">
-            <input id="input-bet-amount" type="number" step="0.01" min="0" value="1.00000000"
+            <input id="input-bet-amount" type="number" step="1" min="1" value="1"
               class="w-full bg-transparent text-white font-mono font-semibold text-xs sm:text-sm py-2 pl-2.5 pr-9 focus:outline-none" />
             <svg class="w-5 h-3.5 shrink-0 rounded-[2px] absolute right-2 pointer-events-none" viewBox="0 0 36 24" aria-label="OwO">
               <rect x="0" y="0" width="36" height="24" rx="3" fill="#63d2f2"/>
@@ -387,7 +387,7 @@
       <div id="manual-profit-box" class="flex flex-col order-4">
         <div class="flex items-center justify-between text-xs font-semibold text-stake-muted mb-1.5">
           <span>勝ちによる利益</span>
-          <span id="profit-usd-equiv" class="font-mono">$1.00</span>
+          <span id="profit-usd-equiv" class="font-mono">0 OWO</span>
         </div>
         <div class="relative flex items-center bg-stake-bg/70 border border-stake-border rounded-lg py-2.5 px-3">
           <span id="profit-on-win" class="font-mono font-semibold text-xs sm:text-sm text-white">1.00000000</span>
@@ -727,10 +727,10 @@
           el.inputMultiplier.value = state.multiplier.toFixed(4);
         }
 
-        if (el.betUsdEquiv) el.betUsdEquiv.textContent = `$${state.betAmount.toFixed(2)}`;
+        if (el.betUsdEquiv) el.betUsdEquiv.textContent = `${Math.floor(state.betAmount).toLocaleString()} OWO`;
         const profit = Math.max(0, state.betAmount * (state.multiplier - 1));
-        if (el.profitOnWin) el.profitOnWin.textContent = profit.toFixed(8);
-        if (el.profitUsdEquiv) el.profitUsdEquiv.textContent = `$${profit.toFixed(2)}`;
+        if (el.profitOnWin) el.profitOnWin.textContent = `${Math.floor(profit).toLocaleString()} OWO`;
+        if (el.profitUsdEquiv) el.profitUsdEquiv.textContent = `${Math.floor(profit).toLocaleString()} OWO`;
       }
 
       // ==========================================
@@ -1014,21 +1014,21 @@
 
       if (el.btnHalf) {
         el.btnHalf.addEventListener('click', () => {
-          state.betAmount = Math.max(0.00000001, Number((state.betAmount / 2).toFixed(8)));
-          if (el.inputBetAmount) el.inputBetAmount.value = state.betAmount.toFixed(8);
+          state.betAmount = Math.max(1, Math.floor(state.betAmount / 2));
+          if (el.inputBetAmount) el.inputBetAmount.value = String(state.betAmount);
           renderAll();
         });
       }
       if (el.btnDouble) {
         el.btnDouble.addEventListener('click', () => {
-          state.betAmount = Math.min(state.balance, Number((state.betAmount * 2).toFixed(8)));
+          state.betAmount = Math.min(state.balance, Math.floor(state.betAmount * 2));
           if (el.inputBetAmount) el.inputBetAmount.value = state.betAmount.toFixed(8);
           renderAll();
         });
       }
       if (el.btnMax) {
         el.btnMax.addEventListener('click', () => {
-          state.betAmount = Number(state.balance.toFixed(8));
+          state.betAmount = Math.floor(state.balance);
           if (el.inputBetAmount) el.inputBetAmount.value = state.betAmount.toFixed(8);
           renderAll();
         });

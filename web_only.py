@@ -38,9 +38,17 @@ def api_dice_play():
     user = session.get("user")
     if not user:
         return jsonify({"ok": False, "error": "login_required"}), 401
-    token = session.get("csrf_token")
-    if not token or request.headers.get("X-CSRF-Token") != token:
-        return jsonify({"ok": False, "error": "csrf_failed"}), 403
+    # Railway's actual entrypoint is fast_web.py -> web_only.py.
+    # The shared /api/me endpoint issues web_csrf_token, not csrf_token.
+    token = session.get("web_csrf_token") or session.get("csrf_token")
+    supplied = request.headers.get("X-CSRF-Token", "")
+    if not token or not supplied or not secrets.compare_digest(str(token), str(supplied)):
+        app.logger.warning(
+            "DICE csrf_failed user_id=%s token_present=%s web_csrf_present=%s",
+            str(user.get("id") or ""), bool(supplied), bool(session.get("web_csrf_token"))
+        )
+        return jsonify({"ok": False, "error": "csrf_failed",
+                        "message": "認証情報が一致しません。ページを再読み込みしてください。"}), 403
     if not DATABASE_URL:
         return jsonify({"ok": False, "error": "database_unavailable"}), 503
 

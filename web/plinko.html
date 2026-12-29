@@ -837,14 +837,11 @@
       fetch('/api/plinko/local-settle', {
         method:'POST', credentials:'same-origin',
         headers:{'Content-Type':'application/json','X-CSRF-Token':state.csrfToken},
-        body:JSON.stringify({round_id:ball.roundId,bet:ball.bet,payout,multiplier:numericMultiplier,pocket:slotIndex,rows:ball.rows,difficulty:ball.difficulty})
+        body:JSON.stringify({round_id:ball.roundId,bet:ball.bet,payout})
       }).then(async response => {
         const result = await response.json().catch(()=>({}));
         if (!response.ok || !result.ok) throw new Error(result.message || 'OWO残高の保存に失敗しました');
-        if (Number.isFinite(Number(result.balance))) {
-          state.balance = Number(result.balance);
-          updateBalanceUI();
-        }
+        // The server response never supplies or changes the Plinko result or local payout.
       }).catch(error => {
         showToast(error.message || 'OWO残高の保存に失敗しました。残高を再読み込みします', 'error');
         loadOwoBalance();

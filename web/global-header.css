@@ -1019,3 +1019,11 @@ dialog#mbotProfileDialog.mbot-more-dialog[open] .mbot-profile-menu>a>span,
 dialog#mbotProfileDialog.mbot-more-dialog[open] .mbot-profile-menu>button>span{display:inline-flex!important;align-items:center!important;justify-content:center!important;flex:0 0 22px!important;width:22px!important;font-size:20px!important;color:#9fb2c0!important}
 dialog#mbotProfileDialog.mbot-more-dialog[open]::backdrop{background:transparent!important}
 @media(max-width:600px){dialog#mbotProfileDialog.mbot-more-dialog[open]{inset:105px 0 auto auto!important;top:105px!important;right:0!important;width:181px!important;min-width:181px!important;max-width:181px!important;max-height:calc(100dvh - 125px)!important;padding:12px 10px 14px!important}}
+
+
+/* Remove all backdrop blur from account and notification overlays. */
+#mbotProfileDialog::backdrop,#mbotNotificationDialog::backdrop{background:transparent!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+#mbotProfileDialog[open],#mbotNotificationDialog[open]{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+#mbotNotificationDialog .mbot-dialog-head h2:before{content:none!important;display:none!important}
+#mbotNotificationDialog .mbot-dialog-head h2.mbot-notification-title{display:flex!important;align-items:center!important;gap:12px!important}
+#mbotNotificationDialog .mbot-dialog-head h2.mbot-notification-title svg{display:block!important;width:24px!important;height:24px!important;flex:0 0 24px!important;fill:#9fb2c0!important;stroke:#9fb2c0!important;stroke-width:1.5!important;stroke-linecap:round!important;stroke-linejoin:round!important}

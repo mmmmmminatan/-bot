@@ -860,6 +860,14 @@
         });
         const result = await response.json().catch(()=>({}));
         if (!response.ok || !result.ok) throw new Error(result.message || 'OWO配当の保存に失敗しました');
+        // The browser still decides the pocket and payout. Once that wallet
+        // update is persisted, sync only the resulting balance from the server
+        // so stale header/API refreshes cannot leave the display at BET-debited
+        // balance (e.g. 2 OWO) instead of the credited balance (e.g. 687 OWO).
+        if (Number.isFinite(Number(result.balance))) {
+          state.balance = Number(result.balance);
+          updateBalanceUI();
+        }
       } catch(error) {
         showToast(error.message || 'OWO配当の保存に失敗しました。残高を再読み込みします', 'error');
         loadOwoBalance();

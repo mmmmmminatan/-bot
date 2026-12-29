@@ -1336,6 +1336,13 @@
                 visualEvents.push({ tileBtn, type: 'gem', mult: formatMult(mult) });
               }
             }
+            // A bomb ends the round: cancel every remaining reserved tap immediately.
+            // This also removes pending spinners for taps queued while the request was in flight.
+            if (hitBomb) {
+              revealQueue.length = 0;
+              queuedRevealIndexes.clear();
+              pendingRevealIndexes.clear();
+            }
             // Apply the complete server batch in one DOM pass instead of
             // rebuilding all 25 tiles once for every revealed index.
             renderUI();
@@ -1364,6 +1371,7 @@
         if (!state.active) {
           revealQueue.length = 0;
           queuedRevealIndexes.clear();
+          pendingRevealIndexes.clear();
         }
         renderUI();
       }

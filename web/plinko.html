@@ -955,13 +955,18 @@ nav>
       // Briefly pulse the peg the server-selected step visually passes.
       if (local > 0.82 && ball.lastPulsedRow !== stepIndex) {
         const pegRow = stepIndex;
-        const count = pegRow + 3;
-        const rowCenter = layout.centerX;
-        const col = Math.max(0, Math.min(count - 1,
-          Math.round((target.x - (rowCenter - ((count - 1) * layout.spacingX) / 2)) / layout.spacingX)));
-        const peg = getPegAt(pegRow, col);
-        if (peg) {
-          peg.pulse = 1;
+        let nearestPeg = null;
+        let nearestDistance = Infinity;
+        for (const candidate of pegs) {
+          if (candidate.row !== pegRow) continue;
+          const distance = Math.abs(candidate.x - target.x);
+          if (distance < nearestDistance) {
+            nearestDistance = distance;
+            nearestPeg = candidate;
+          }
+        }
+        if (nearestPeg) {
+          nearestPeg.pulse = 1;
           playPegSound(pegRow);
         }
         ball.lastPulsedRow = stepIndex;

@@ -2019,7 +2019,7 @@ def api_dice_play():
         return jsonify({"error": "login_required"}), 401
     token = session.get("csrf_token")
     if not token or request.headers.get("X-CSRF-Token") != token:
-        return jsonify({"error": "csrf_failed"}), 4033
+        return jsonify({"error": "csrf_failed"}), 403
     if not DATABASE_URL:
         return jsonify({'ok': False, 'error': 'database_unavailable'}), 503
 

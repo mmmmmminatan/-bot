@@ -1,6 +1,7 @@
 """MNTN AI Discord integration with a persistent, API-key-free knowledge lookup."""
 import asyncio
 import re
+import logging
 from datetime import datetime, timezone
 
 import discord
@@ -15,6 +16,7 @@ try:
 except Exception:
     generate_model_reply = None
 
+log = logging.getLogger("mntn_ai.discord")
 _TABLE_READY = False
 _CHANNEL_CACHE = {}
 
@@ -169,8 +171,15 @@ class MNTNAICog(commands.Cog):
                 if generate_model_reply is not None:
                     try:
                         reply = await asyncio.to_thread(generate_model_reply, model_history)
+                        if reply:
+                            log.info("MNTN generated a reply with the scratch model")
+                        else:
+                            log.warning("MNTN scratch model returned no usable reply; using dialogue fallback")
                     except Exception:
+                        log.exception("MNTN scratch model inference failed; using dialogue fallback")
                         reply = None
+                else:
+                    log.error("MNTN scratch inference module is unavailable")
                 if not reply:
                     reply = generate_reply(content, message.author.display_name, history)
 

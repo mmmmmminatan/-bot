@@ -146,47 +146,6 @@
     <!-- Toast Message Container -->
     <div id="toast" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-lg bg-[#213743] border border-[#2f4553] text-white text-xs font-semibold shadow-xl toast-anim pointer-events-none whitespace-nowrap"></div>
 
-    <!-- 1. Top Header -->
-    <header class="h-14 px-3.5 bg-[#1a2c38] border-b border-[#0f212e] flex items-center justify-between shrink-0 sticky top-0 z-30 shadow-md">
-      <!-- Stake-style Logo -->
-      <div class="flex items-center select-none">
-        <span class="text-[22px] font-extrabold tracking-tight text-white italic" style="font-family: 'Inter', sans-serif; letter-spacing: -0.04em;">Stake</span>
-      </div>
-
-      <!-- Virtual Balance Pill -->
-      <div class="flex items-center bg-[#0f212e] rounded-md overflow-hidden border border-[#213743] shadow-inner">
-        <div class="flex items-center gap-1.5 px-2.5 py-1.5">
-          <span id="balanceDisplay" class="text-[13px] font-bold text-white tabular-nums tracking-tight">1000.00000000</span>
-          <!-- Green USDT-style "T" icon -->
-          <span class="w-4 h-4 rounded-full bg-[#26a17b] flex items-center justify-center shrink-0">
-            <svg viewBox="0 0 24 24" class="w-2.5 h-2.5 fill-white">
-              <path d="M13.2 10.6v2.1c3.2-.1 5.6-.7 5.6-1.4s-2.4-1.3-5.6-1.4v.7zm-2.4 0v-.7c-3.2.1-5.6.7-5.6 1.4s2.4 1.3 5.6 1.4v-2.1zm1.2 11.4c-1.1 0-2.1-.1-2.1-.2v-7.6c-4-.2-7-.9-7-1.9 0-1 3-1.7 7-1.9V7.8H5.6V4.5h12.8v3.3h-4.3v2.6c4 .2 7 .9 7 1.9 0 1-3 1.7-7 1.9v7.6c0 .1-1 .2-2.1.2z"/>
-            </svg>
-          </span>
-        </div>
-        <button id="topUpBtn" title="残高をリセット / チャージ (+1000)" class="bg-[#1475e1] hover:bg-[#1f83f2] active:bg-[#0e5fb9] px-2.5 py-1.5 h-full flex items-center justify-center transition-colors">
-          <!-- Wallet icon -->
-          <svg class="w-4 h-4 text-white" viewBox="0 0 24 24" fill="currentColor">
-            <path d="M21 7H5a2 2 0 0 1 0-4h14v2H5v0h16a1 1 0 0 1 1 1v12a2 2 0 0 1-2 2H5a3 3 0 0 1-3-3V5a3 3 0 0 1 3-3h14a1 1 0 0 1 1 1v2h1a1 1 0 0 1 1 1v1zm-3 6a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z"/>
-          </svg>
-        </button>
-      </div>
-
-      <!-- Subtle Notification & Profile Icons -->
-      <div class="flex items-center gap-2.5 text-[#b1bad3]">
-        <button id="soundToggleHeader" title="サウンド切替" class="p-1.5 hover:text-white transition-colors">
-          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
-            <path d="M12 22a2 2 0 0 0 2-2h-4a2 2 0 0 0 2 2zm6-6V11c0-3.07-1.64-5.64-4.5-6.32V4a1.5 1.5 0 0 0-3 0v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"/>
-          </svg>
-        </button>
-        <div class="w-6 h-6 rounded-full bg-[#213743] flex items-center justify-center text-[#b1bad3]">
-          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor">
-            <path d="M12 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10zm0 2c-5.33 0-8 2.67-8 5v1h16v-1c0-2.33-2.67-5-8-5z"/>
-          </svg>
-        </div>
-      </div>
-    </header>
-
     <!-- 2. Plinko Board Area -->
     <main class="flex-1 flex flex-col px-2.5 pt-2 pb-4 gap-2.5">
       <section class="relative bg-[#0f212e] rounded-xl overflow-hidden flex flex-col items-center pt-1 pb-2 select-none">
@@ -302,11 +261,11 @@
         <div class="flex flex-col gap-1">
           <div class="flex items-center justify-between text-[12px] font-semibold">
             <label for="betAmount" class="text-[#b1bad3]">ベット額</label>
-            <span id="betFiatDisplay" class="text-[#b1bad3] tabular-nums">$10.00</span>
+            <span id="betFiatDisplay" class="text-[#b1bad3] tabular-nums">10 OWO</span>
           </div>
           <div class="flex items-center bg-[#0f212e] rounded-lg border-2 border-[#2f4553] focus-within:border-[#557086] overflow-hidden h-10 transition-colors">
             <div class="flex items-center flex-1 px-2.5 gap-2">
-              <input id="betAmount" type="number" step="0.01" min="0" value="10" class="w-full bg-transparent text-white text-[13px] font-bold tabular-nums focus:outline-none" />
+              <input id="betAmount" type="number" step="1" min="1" value="10" class="w-full bg-transparent text-white text-[13px] font-bold tabular-nums focus:outline-none" />
               <span class="w-4 h-4 rounded-full bg-[#26a17b] flex items-center justify-center shrink-0">
                 <svg viewBox="0 0 24 24" class="w-2.5 h-2.5 fill-white">
                   <path d="M13.2 10.6v2.1c3.2-.1 5.6-.7 5.6-1.4s-2.4-1.3-5.6-1.4v.7zm-2.4 0v-.7c-3.2.1-5.6.7-5.6 1.4s2.4 1.3 5.6 1.4v-2.1zm1.2 11.4c-1.1 0-2.1-.1-2.1-.2v-7.6c-4-.2-7-.9-7-1.9 0-1 3-1.7 7-1.9V7.8H5.6V4.5h12.8v3.3h-4.3v2.6c4 .2 7 .9 7 1.9 0 1-3 1.7-7 1.9v7.6c0 .1-1 .2-2.1.2z"/>
@@ -545,8 +504,10 @@
     // 3. STATE & DOM REFERENCES
     // =========================================================================
     const state = {
-      balance: 1000.0,
-      betAmount: 10.0,
+      balance: 0,
+      balanceReady: false,
+      csrfToken: null,
+      betAmount: 10,
       difficulty: 'low',
       rows: 16,
       mode: 'manual', // 'manual' | 'auto'
@@ -564,10 +525,9 @@
     };
 
     const el = {
-      balanceDisplay: document.getElementById('balanceDisplay'),
-      topUpBtn: document.getElementById('topUpBtn'),
+      balanceDisplay: null,
+      topUpBtn: null,
       muteBtn: document.getElementById('muteBtn'),
-      soundToggleHeader: document.getElementById('soundToggleHeader'),
       soundIconOn: document.getElementById('soundIconOn'),
       soundIconOff: document.getElementById('soundIconOff'),
       historyStrip: document.getElementById('historyStrip'),
@@ -810,56 +770,91 @@
     // =========================================================================
     // 5. BALL PHYSICS & ANIMATION LOOP
     // =========================================================================
-    function dropBall() {
+    async function dropBall() {
       sound.init();
-      const amount = parseFloat(state.betAmount) || 0;
-      if (amount < 0) return;
-
-      if (amount > state.balance) {
-        showToast('残高が不足しています。右上の青いウォレットボタンでチャージできます。');
+      const amount = Math.floor(Number(el.betAmount.value));
+      if (!state.balanceReady || !state.csrfToken) {
+        showToast('ログインとOWO残高の読み込みが必要です');
         if (state.autoRunning) stopAutoBet();
         return;
       }
-
-      // Deduct stake
-      state.balance = Math.max(0, state.balance - amount);
-      updateBalanceUI();
-
-      // Drop from either a gap between top-row pins or directly above one of the 3 top-row pins
-      const topRowPegs = pegs.filter((p) => p.r === 0);
-      let startX = boardWidth / 2;
-      if (topRowPegs.length >= 3) {
-        const candidates = [];
-        for (let i = 0; i < topRowPegs.length; i++) {
-          candidates.push(topRowPegs[i].x + (Math.random() - 0.5) * (spacingX * 0.22));
-          if (i < topRowPegs.length - 1) {
-            const gapCenter = (topRowPegs[i].x + topRowPegs[i + 1].x) / 2;
-            candidates.push(gapCenter + (Math.random() - 0.5) * (spacingX * 0.25));
-          }
-        }
-        startX = candidates[Math.floor(Math.random() * candidates.length)];
-      } else {
-        startX += (Math.random() - 0.5) * (spacingX * 0.65);
+      if (!Number.isSafeInteger(amount) || amount < 1 || amount > 1000000) {
+        showToast('BETは1〜1,000,000 OWOで入力してください');
+        if (state.autoRunning) stopAutoBet();
+        return;
       }
-      const theme = DIFFICULTY_THEMES[state.difficulty];
+      try {
+        const risk = state.difficulty === 'low' ? 'low' : (state.difficulty === 'medium' ? 'med' : 'high');
+        const response = await fetch('/api/plinko/play', {
+          method: 'POST', credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': state.csrfToken },
+          body: JSON.stringify({ bet: amount, rows: state.rows, risk })
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok || !result.ok || !result.serverConfirmed) {
+          throw new Error(result.message || (result.error === 'login_required' ? 'ログインしてください' : 'OWOでベットできませんでした'));
+        }
+        const targetPocket = Number(result.pocket);
+        if (!Number.isInteger(targetPocket) || targetPocket < 0 || targetPocket >= pockets.length) throw new Error('サーバーから不正な結果が返されました');
+        const serverMultiplier = Number(result.multiplier);
+        if (!Number.isFinite(serverMultiplier) || serverMultiplier < 0) throw new Error('倍率データが正しくありません');
+        pockets[targetPocket].mult = serverMultiplier;
+        const topRowPegs = pegs.filter(p => p.r === 0);
+        const candidates = [];
+        for (let i=0;i<topRowPegs.length;i++) {
+          candidates.push(topRowPegs[i].x + (Math.random()-0.5)*(spacingX*0.22));
+          if(i<topRowPegs.length-1) candidates.push((topRowPegs[i].x+topRowPegs[i+1].x)/2+(Math.random()-0.5)*(spacingX*0.25));
+        }
+        const startX = candidates.length ? candidates[Math.floor(Math.random()*candidates.length)] : boardWidth/2;
+        const theme = DIFFICULTY_THEMES[state.difficulty];
+        balls.push({
+          x:startX,y:Math.max(4,topOffset-ballRadius*2.2),vx:(Math.random()-0.5)*0.14,vy:0.25,
+          bet:amount,difficulty:state.difficulty,rows:state.rows,color:theme.ballColor,glow:theme.ballGlow,
+          lastPegKey:null,trail:[],roundId:result.round_id,targetPocket,
+          serverMultiplier,serverPayout:Number(result.payout)||0,settling:false
+        });
+      } catch (error) {
+        showToast(error.message || 'OWOベットに失敗しました');
+        if (state.autoRunning) stopAutoBet();
+        await loadOwoBalance();
+      }
+    }
 
-      balls.push({
-        x: startX,
-        y: Math.max(4, topOffset - ballRadius * 2.2),
-        vx: (Math.random() - 0.5) * 0.14,
-        vy: 0.25,
-        bet: amount,
-        difficulty: state.difficulty,
-        rows: state.rows,
-        color: theme.ballColor,
-        glow: theme.ballGlow,
-        lastPegKey: null,
-        trail: []
-      });
+    async function loadOwoBalance() {
+      try {
+        const response = await fetch('/api/me',{credentials:'same-origin',cache:'no-store'});
+        const me = await response.json().catch(()=>({}));
+        if(!response.ok || !me.authenticated){state.balanceReady=false;location.href='/login';return;}
+        if(me.error) throw new Error('OWO残高を取得できません');
+        state.balance=Number(me.owo_balance??me.balance??me.score??0);
+        state.csrfToken=me.csrf_token;
+        state.balanceReady=Boolean(state.csrfToken);
+        updateBalanceUI();
+        if(!state.balanceReady) throw new Error('認証情報を取得できません');
+      } catch(error) {
+        state.balanceReady=false;
+        showToast(error.message||'OWO残高を取得できません');
+      }
+    }
+
+    async function settleRound(ball) {
+      try {
+        const response=await fetch('/api/plinko/settle',{
+          method:'POST',credentials:'same-origin',
+          headers:{'Content-Type':'application/json','X-CSRF-Token':state.csrfToken},
+          body:JSON.stringify({round_id:ball.roundId,pocket:ball.targetPocket})
+        });
+        const result=await response.json().catch(()=>({}));
+        if(!response.ok||!result.ok||!result.matched) throw new Error(result.message||'OWO精算に失敗しました');
+        recordResult(ball.bet,ball.serverMultiplier,ball.targetPocket,ball.difficulty,result);
+      } catch(error) {
+        showToast(error.message||'OWO精算に失敗しました。残高を再読み込みします');
+        await loadOwoBalance();
+      }
     }
 
     function updateBalanceUI() {
-      el.balanceDisplay.textContent = state.balance.toFixed(8);
+      window.dispatchEvent(new CustomEvent('mbot:balance-updated',{detail:{balance:state.balance,currency:'OWO'}}));
     }
 
     function updateStatsUI() {
@@ -914,28 +909,21 @@
       el.profitChartAreaBelow.setAttribute('d', areaD);
     }
 
-    function recordResult(bet, mult, slotIndex, difficulty) {
-      const payout = bet * mult;
-      const net = payout - bet;
-      state.balance += payout;
+    function recordResult(bet,mult,slotIndex,difficulty,settlement) {
+      const payout=Number(settlement.payout)||0;
+      const net=payout-bet;
+      state.balance=Number(settlement.balance)||0;
       updateBalanceUI();
-
-      state.stats.wagered += bet;
-      state.stats.profit += net;
-      if (mult >= 1) {
-        state.stats.wins += 1;
-      } else {
-        state.stats.losses += 1;
-      }
+      state.stats.wagered+=bet;
+      state.stats.profit+=net;
+      if(net>=0)state.stats.wins+=1;else state.stats.losses+=1;
       state.stats.series.push(state.stats.profit);
-      if (state.stats.series.length > 60) state.stats.series.shift();
+      if(state.stats.series.length>60)state.stats.series.shift();
       updateStatsUI();
-
-      const totalSlots = MULTIPLIERS[difficulty][state.rows].length;
-      const color = getSlotColor(slotIndex, totalSlots, difficulty);
-      pulseSlot(slotIndex);
-      pushHistory(mult, color);
-      sound.playSlotHit(mult);
+      const totalSlots=MULTIPLIERS[difficulty][state.rows].length;
+      const color=getSlotColor(slotIndex,totalSlots,difficulty);
+      pulseSlot(slotIndex);pushHistory(mult,color);sound.playSlotHit(mult);
+      showToast((payout>0?'+'+payout.toLocaleString():'0')+' OWO');
     }
 
     function animate() {
@@ -1054,17 +1042,9 @@
 
           // Check if ball reached the multiplier pockets
           if (b.y >= pocketY - ballRadius * 0.15) {
-            let slotIdx = 0;
-            let minD = Infinity;
-            for (let k = 0; k < pockets.length; k++) {
-              const d = Math.abs(b.x - pockets[k].cx);
-              if (d < minD) {
-                minD = d;
-                slotIdx = k;
-              }
-            }
-            const mult = pockets[slotIdx].mult;
-            recordResult(b.bet, mult, slotIdx, b.difficulty);
+            const slotIdx = b.targetPocket;
+            b.x = pockets[slotIdx].cx;
+            if (!b.settling) { b.settling = true; settleRound(b); }
             balls.splice(i, 1);
             landed = true;
             break;
@@ -1143,22 +1123,22 @@
     el.betAmount.addEventListener('input', () => {
       const val = Math.max(0, parseFloat(el.betAmount.value) || 0);
       state.betAmount = val;
-      el.betFiatDisplay.textContent = `$${val.toFixed(2)}`;
+      el.betFiatDisplay.textContent = `${Math.floor(val).toLocaleString()} OWO`;
     });
 
     el.halfBtn.addEventListener('click', () => {
-      const next = Math.max(0, (parseFloat(el.betAmount.value) || 0) / 2);
-      state.betAmount = Number(next.toFixed(2));
+      const next = Math.max(1, Math.floor((parseFloat(el.betAmount.value) || 1) / 2));
+      state.betAmount = next;
       el.betAmount.value = state.betAmount;
-      el.betFiatDisplay.textContent = `$${state.betAmount.toFixed(2)}`;
+      el.betFiatDisplay.textContent = `${state.betAmount.toLocaleString()} OWO`;
     });
 
     el.doubleBtn.addEventListener('click', () => {
       const current = parseFloat(el.betAmount.value) || 0;
-      const next = Math.min(state.balance, current === 0 ? 1 : current * 2);
-      state.betAmount = Number(next.toFixed(2));
+      const next = Math.min(1000000, Math.max(1, Math.floor(current === 0 ? 1 : current * 2)));
+      state.betAmount = next;
       el.betAmount.value = state.betAmount;
-      el.betFiatDisplay.textContent = `$${state.betAmount.toFixed(2)}`;
+      el.betFiatDisplay.textContent = `${state.betAmount.toLocaleString()} OWO`;
     });
 
     el.difficultySelect.addEventListener('change', (e) => {
@@ -1194,14 +1174,7 @@
       }
     });
 
-    el.topUpBtn.addEventListener('click', () => {
-      state.balance += 1000.0;
-      updateBalanceUI();
-      showToast('+1000.00000000 チャージしました');
-    });
-
     el.muteBtn.addEventListener('click', toggleSound);
-    el.soundToggleHeader.addEventListener('click', toggleSound);
 
     el.statsToggleBtn.addEventListener('click', () => {
       const isHidden = el.statsBody.classList.contains('hidden');
@@ -1228,10 +1201,7 @@
 
     // Initialize on load
     window.onload = function () {
-      updateBalanceUI();
-      updateStatsUI();
-      buildBoard();
-      animate();
+      updateStatsUI(); buildBoard(); animate(); loadOwoBalance();
     };
   </script>
 </body>

@@ -38,6 +38,11 @@ def load_model(checkpoint_path=None):
     try:
         device = "cuda" if torch.cuda.is_available() else "cpu"
         payload = torch.load(path, map_location=device, weights_only=False)
+        # Never treat an arbitrary or untrained checkpoint as a conversational model.
+        if payload.get("training_complete") is not True:
+            raise ValueError(
+                "checkpoint has no training_complete marker; train the model before enabling replies"
+            )
         config = ModelConfig(**payload["config"])
         model = MNTNLanguageModel(config).to(device)
         model.load_state_dict(payload["model"])

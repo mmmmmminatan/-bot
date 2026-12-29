@@ -968,3 +968,9 @@ body::before{
 /* Final alignment: OWO card 3px left, wallet control 5px left from current position. */
 #mbot-global-header #mbotCurrencyMark{transform:translateX(2px)!important}
 #mbot-global-header #mbotWallet .mbot-wallet-action{transform:translateX(-4px)!important}
+
+/* Reduce the complete centered balance capsule, including OWO mark and wallet button, by 10%. */
+#mbot-global-header #mbotWallet{
+  transform:translate(-50%,-50%) scale(.9)!important;
+  transform-origin:center center!important;
+}

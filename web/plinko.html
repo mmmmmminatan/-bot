@@ -794,14 +794,25 @@
           headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': state.csrfToken },
           body: JSON.stringify({ bet: amount, rows: state.rows, risk })
         });
-        const result = await response.json().catch(() => ({}));
-        if (!response.ok || result.ok === false || !result.round_id) {
+        const responseText = await response.text();
+        let payload = {};
+        try { payload = responseText ? JSON.parse(responseText) : {}; } catch (_) {}
+        // Accept both the documented flat response and common wrapped JSON shapes.
+        const result = payload.data && typeof payload.data === 'object' ? payload.data
+          : (payload.result && typeof payload.result === 'object' ? payload.result : payload);
+        if (!response.ok || result.ok === false) {
           const detail = result.message || result.error || ('HTTP ' + response.status);
           throw new Error('OWOベット失敗: ' + detail);
         }
+        if (!result.round_id && !result.roundId) {
+          const contentType = response.headers.get('content-type') || 'unknown';
+          const preview = responseText.replace(/\\s+/g, ' ').slice(0, 140);
+          throw new Error('OWO API応答形式エラー (HTTP ' + response.status + ', ' + contentType + '): ' + (preview || '応答が空です'));
+        }
+        result.round_id = result.round_id || result.roundId;
         // The server response is authoritative. Accept the documented pocket field
         // even if an older deployment omits the optional serverConfirmed flag.
-        const targetPocket = Number(result.pocket);
+        const targetPocket = Number(result.pocket ?? result.targetPocket);
         if (!Number.isInteger(targetPocket) || targetPocket < 0 || targetPocket > state.rows) {
           throw new Error('サーバーから不正な結果が返されました');
         }

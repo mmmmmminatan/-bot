@@ -1638,18 +1638,37 @@
   })();
   </script>
 
-  <script src="/global-desktop.js?v=20261228-lobby" defer></script>
+  <script src="/global-desktop.js?v=20261229-cards80-v2" defer></script>
 
-<style id="mbet-game-icons-80-percent-v2">
-/* Apply the 80% size to the actual horizontal lobby cards. */
-.game{width:80%!important;justify-self:center!important}
-.horizontal-games .game{
-  flex:0 0 calc(clamp(104px,28vw,220px)*.80)!important;
-  width:calc(clamp(104px,28vw,220px)*.80)!important;
-  min-width:0!important;max-width:none!important;
+<style id="mbet-game-icons-80-percent-v3">
+/* All lobby game cards: scale the complete card and artwork to 80% of the 130px baseline. */
+.game-category .games{
+  display:flex!important;flex-wrap:wrap!important;align-items:flex-start!important;
+  justify-content:flex-start!important;gap:8px!important;
 }
-.game .game-icon{
-  width:100%!important;height:auto!important;aspect-ratio:7/10!important;
+.game-category .game{
+  box-sizing:border-box!important;
+  flex:0 0 104px!important;width:104px!important;min-width:104px!important;max-width:104px!important;
+  height:auto!important;min-height:0!important;max-height:none!important;
+  padding:0!important;margin:0!important;border:0!important;border-radius:14px!important;
+  overflow:hidden!important;background:transparent!important;box-shadow:none!important;
+}
+.game-category .game .game-icon,
+.game-category .game>img.game-icon{
+  display:block!important;box-sizing:border-box!important;
+  flex:0 0 148.58px!important;width:104px!important;min-width:104px!important;max-width:104px!important;
+  height:148.58px!important;min-height:148.58px!important;max-height:148.58px!important;
+  aspect-ratio:auto!important;margin:0!important;padding:0!important;
+  object-fit:cover!important;overflow:hidden!important;border:0!important;border-radius:14px!important;
+  background:transparent!important;
+}
+.game-category .game .game-icon img{
+  display:block!important;width:100%!important;height:100%!important;
+  object-fit:cover!important;object-position:center!important;border:0!important;border-radius:14px!important;
+}
+.game-category .game>div:not(.game-icon){display:none!important}
+@media(max-width:680px){
+  .game-category .games{gap:8px!important}
 }
 </style>
 

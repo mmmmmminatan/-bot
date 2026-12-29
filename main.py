@@ -1453,6 +1453,16 @@ async def on_ready():
         except Exception:
             print("[OWO EXTENSION LOAD ERROR]")
             traceback.print_exc()
+
+    # MNTN AIは実際に有効なon_readyイベントから読み込む。
+    if not bot.get_cog("MNTNAICog"):
+        try:
+            await bot.load_extension("mntn_ai.discord_cog")
+            print("[MNTN AI] Discord conversation extension loaded")
+        except Exception:
+            print("[MNTN AI EXTENSION LOAD ERROR]")
+            traceback.print_exc()
+
     print(f"ログイン成功: {bot.user} ({bot.user.id})")
     print(f"固定ログチャンネルID: {LOG_CHANNEL_ID}")
     print(f"オーナー専用ID: {OWNER_USER_ID}")
@@ -16427,7 +16437,7 @@ async def server_owner_slash_check(interaction: discord.Interaction):
     command = interaction.command
     if command is not None:
         callback_module = getattr(command.callback, "__module__", "")
-        if callback_module in {"minatann_features", "video_feature"}:
+        if callback_module in {"minatann_features", "video_feature", "mntn_ai.discord_cog"}:
             return (
                 interaction.guild is not None
                 and (

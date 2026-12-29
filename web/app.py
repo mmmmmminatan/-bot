@@ -140,6 +140,15 @@ def optimize_game_icon_response(response):
 
 @app.after_request
 def cache_static_game_assets(response):
+    # The MBET home-screen icon is the only static asset that must never be
+    # cached. This lets iOS/Safari revalidate the icon on every request while
+    # preserving the existing long-lived cache policy for game assets.
+    if request.path == "/mbet-home-icon.png":
+        response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+        response.headers["Pragma"] = "no-cache"
+        response.headers["Expires"] = "0"
+        return response
+
     # Keep game pages and API responses fresh, but cache their heavy static
     # dependencies so moving between games does not redownload every asset.
     if (response.status_code == 200

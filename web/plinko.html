@@ -1072,14 +1072,15 @@
             b.vx = -Math.abs(b.vx) * 0.5;
           }
 
-          // Guide the cosmetic ball to the server-selected pocket. The
-          // animation is visual only; the server remains authoritative.
-          const remaining = Math.max(1, pocketY - b.y);
-          const blend = Math.min(0.22, 1.8 / remaining);
-          b.vx += (b.targetX - b.x) * blend;
           if (b.y >= pocketY - ballRadius * 0.15) {
-            const slotIdx = b.targetPocket;
-            b.x = pockets[slotIdx].cx;
+            // Keep the original physical landing position; the server result
+            // remains authoritative for OWO settlement and displayed multiplier.
+            let slotIdx = 0;
+            let minD = Infinity;
+            for (let k = 0; k < pockets.length; k++) {
+              const d = Math.abs(b.x - pockets[k].cx);
+              if (d < minD) { minD = d; slotIdx = k; }
+            }
             if (!b.settling) {
               b.settling = true;
               if (b.alreadySettled) {

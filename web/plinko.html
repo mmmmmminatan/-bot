@@ -783,74 +783,26 @@
         if (state.autoRunning) stopAutoBet();
         return;
       }
-      try {
-        const risk = state.difficulty === 'low' ? 'low' : (state.difficulty === 'medium' ? 'med' : 'high');
-        const response = await fetch('/api/plinko/play', {
-          method: 'POST', credentials: 'same-origin',
-          headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': state.csrfToken },
-          body: JSON.stringify({ bet: amount, rows: state.rows, risk })
-        });
-        const responseText = await response.text();
-        let payload = {};
-        try { payload = responseText ? JSON.parse(responseText) : {}; } catch (_) {}
-        // Accept both the documented flat response and common wrapped JSON shapes.
-        const result = payload.data && typeof payload.data === 'object' ? payload.data
-          : (payload.result && typeof payload.result === 'object' ? payload.result : payload);
-        if (!response.ok || result.ok === false) {
-          const detail = result.message || result.error || ('HTTP ' + response.status);
-          throw new Error('OWOベット失敗: ' + detail);
-        }
-        // Some deployed OWO handlers settle the round immediately and return
-        // balance/payout/settlement_id instead of a pending round_id.
-        const alreadySettled = Boolean(result.settlement_id) ||
-          (result.ok === true && result.balance !== undefined &&
-           result.payout !== undefined && result.pocket !== undefined);
-        if (!result.round_id && !result.roundId && !alreadySettled) {
-          const contentType = response.headers.get('content-type') || 'unknown';
-          const preview = responseText.replace(/\\s+/g, ' ').slice(0, 140);
-          throw new Error('OWO API応答形式エラー (HTTP ' + response.status + ', ' + contentType + '): ' + (preview || '応答が空です'));
-        }
-        result.round_id = result.round_id || result.roundId || result.settlement_id || ('settled-' + Date.now());
-        // The server has already deducted the stake at launch; reflect that confirmed balance immediately.
-        if (result.balance !== undefined && Number.isFinite(Number(result.balance))) {
-          state.balance = Number(result.balance);
-          updateBalanceUI();
-        }
-        // The server response is authoritative. Accept the documented pocket field
-        // even if an older deployment omits the optional serverConfirmed flag.
-        const targetPocket = Number(result.pocket ?? result.targetPocket);
-        if (!Number.isInteger(targetPocket) || targetPocket < 0 || targetPocket > state.rows) {
-          throw new Error('サーバーから不正な結果が返されました');
-        }
-        while (pockets.length <= targetPocket) {
-          const index = pockets.length;
-          pockets.push({ cx: boardWidth / 2, w: spacingX, mult: 0 });
-        }
-        const serverMultiplier = Number(result.multiplier);
-        if (!Number.isFinite(serverMultiplier) || serverMultiplier < 0) throw new Error('倍率データが正しくありません');
-        pockets[targetPocket].mult = serverMultiplier;
-        const topRowPegs = pegs.filter(p => p.r === 0);
-        const candidates = [];
-        for (let i=0;i<topRowPegs.length;i++) {
-          candidates.push(topRowPegs[i].x + (Math.random()-0.5)*(spacingX*0.22));
-          if(i<topRowPegs.length-1) candidates.push((topRowPegs[i].x+topRowPegs[i+1].x)/2+(Math.random()-0.5)*(spacingX*0.25));
-        }
-        const startX = candidates.length ? candidates[Math.floor(Math.random()*candidates.length)] : boardWidth/2;
-        const theme = DIFFICULTY_THEMES[state.difficulty];
-        balls.push({
-          x:startX,y:Math.max(4,topOffset-ballRadius*2.2),vx:(Math.random()-0.5)*0.14,vy:0.25,
-          bet:amount,difficulty:state.difficulty,rows:state.rows,color:theme.ballColor,glow:theme.ballGlow,
-          lastPegKey:null,trail:[],roundId:result.round_id,targetPocket,
-          serverMultiplier,serverPayout:Number(result.payout)||0,settling:false,
-          alreadySettled,settlementBalance:Number(result.balance),
-          // Guide the visual animation toward the server-selected pocket.
-          targetX:pockets[targetPocket].cx
-        });
-      } catch (error) {
-        showToast(error.message || 'OWOベットに失敗しました', 'error');
+      if (amount > state.balance) {
+        showToast('OWOスコアが不足しています', 'error');
         if (state.autoRunning) stopAutoBet();
-        await loadOwoBalance();
+        return;
       }
+
+      // Browser-local outcome: no server request chooses the landing pocket.
+      const topRowPegs = pegs.filter(p => p.r === 0);
+      const candidates = [];
+      for (let i=0;i<topRowPegs.length;i++) {
+        candidates.push(topRowPegs[i].x + (Math.random()-0.5)*(spacingX*0.22));
+        if(i<topRowPegs.length-1) candidates.push((topRowPegs[i].x+topRowPegs[i+1].x)/2+(Math.random()-0.5)*(spacingX*0.25));
+      }
+      const startX = candidates.length ? candidates[Math.floor(Math.random()*candidates.length)] : boardWidth/2;
+      const theme = DIFFICULTY_THEMES[state.difficulty];
+      balls.push({
+        x:startX,y:Math.max(4,topOffset-ballRadius*2.2),vx:(Math.random()-0.5)*0.14,vy:0.25,
+        bet:amount,difficulty:state.difficulty,rows:state.rows,color:theme.ballColor,glow:theme.ballGlow,
+        lastPegKey:null,trail:[],settling:false,roundId:'local-'+Date.now()+'-'+Math.random().toString(36).slice(2)
+      });
     }
 
     async function loadOwoBalance() {
@@ -870,18 +822,21 @@
       }
     }
 
-    async function settleRound(ball) {
+    async function settleRound(ball, slotIndex) {
+      const rawMultiplier = MULTIPLIERS[ball.difficulty][ball.rows][slotIndex];
+      const numericMultiplier = typeof rawMultiplier === 'number' ? rawMultiplier : Number(String(rawMultiplier).replace(/K$/i, '')) * 1000;
+      const payout = Math.max(0, Math.floor(ball.bet * numericMultiplier + 0.5));
       try {
-        const response=await fetch('/api/plinko/settle',{
-          method:'POST',credentials:'same-origin',
+        const response = await fetch('/api/plinko/local-settle', {
+          method:'POST', credentials:'same-origin',
           headers:{'Content-Type':'application/json','X-CSRF-Token':state.csrfToken},
-          body:JSON.stringify({round_id:ball.roundId,pocket:ball.targetPocket})
+          body:JSON.stringify({round_id:ball.roundId,bet:ball.bet,payout,multiplier:numericMultiplier,pocket:slotIndex,rows:ball.rows,difficulty:ball.difficulty})
         });
-        const result=await response.json().catch(()=>({}));
-        if(!response.ok||!result.ok||!result.matched) throw new Error(result.message||'OWO精算に失敗しました');
-        recordResult(ball.bet,ball.serverMultiplier,ball.targetPocket,ball.difficulty,result);
+        const result = await response.json().catch(()=>({}));
+        if (!response.ok || !result.ok) throw new Error(result.message || 'OWO精算に失敗しました');
+        recordResult(ball.bet,numericMultiplier,slotIndex,ball.difficulty,result);
       } catch(error) {
-        showToast(error.message||'OWO精算に失敗しました。残高を再読み込みします', 'error');
+        showToast(error.message || 'OWO精算に失敗しました。残高を再読み込みします', 'error');
         await loadOwoBalance();
       }
     }
@@ -1091,12 +1046,7 @@
             }
             if (!b.settling) {
               b.settling = true;
-              if (b.alreadySettled) {
-                recordResult(b.bet,b.serverMultiplier,b.targetPocket,b.difficulty,
-                  {ok:true,matched:true,payout:b.serverPayout,balance:b.settlementBalance});
-              } else {
-                settleRound(b);
-              }
+              settleRound(b, slotIdx);
             }
             balls.splice(i, 1);
             landed = true;

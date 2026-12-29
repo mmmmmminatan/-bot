@@ -1,29 +1,55 @@
 # MNTN AI
 
-MNTN AI is an experimental, independently trained language-model project inside the Mbot repository.
+MNTN AI is an experimental language model being trained from randomly initialized
+weights inside the Mbot repository. It does not use pretrained model weights.
 
-## Scope
-- Train a Transformer language model from randomly initialized weights (no pretrained LLM).
-- Keep the model code isolated from existing Mbot features.
-- Later expose the same inference core to the web app and Discord bot.
+## Goal
 
-## Initial structure
-- `model.py`: decoder-only Transformer architecture.
-- `tokenizer.py`: minimal character tokenizer for the first experiments.
-- `train.py`: training entry point.
+Build a Japanese-capable conversational model that can follow multi-turn context.
+The initial byte tokenizer can represent all Japanese text, symbols, and emoji.
+It is a first training foundation, not yet a capable assistant.
 
-## Requirements
-Install PyTorch in the development environment:
+## Conversation dataset
+
+Prepare a UTF-8 JSONL file. Each line is one conversation:
+
+```json
+{"messages":[{"role":"user","content":"こんにちは"},{"role":"assistant","content":"こんにちは！今日は何を話そうか？"},{"role":"user","content":"最近ゲームを作ってる"},{"role":"assistant","content":"どんなゲーム？仕組みや見た目も聞きたいな。"}]}
+```
+
+Use varied, high-quality conversations with natural multi-turn context. Include
+different topics, writing styles, follow-up questions, corrections, explanations,
+and examples where the assistant admits uncertainty. Only use data that is
+legally permitted for this project and avoid duplicating the same examples.
+
+Convert JSONL into the training corpus:
+
+```bash
+python -m mntn_ai.prepare_dataset --input mntn_ai/data/conversations.jsonl --output mntn_ai/data/train.txt
+```
+
+Train from scratch:
 
 ```bash
 pip install torch
+python -m mntn_ai.train --data mntn_ai/data/train.txt --steps 2000
 ```
 
-## First experiment
-Prepare a UTF-8 text corpus at `mntn_ai/data/train.txt`, then run:
+The model writes a checkpoint under `mntn_ai/checkpoints/`. Training on a tiny
+corpus or for a few thousand steps is only a smoke test; it will not produce a
+general-purpose conversational model. Real conversational quality requires a
+large and diverse dataset, sufficient compute, repeated training, and evaluation.
 
-```bash
-python -m mntn_ai.train --data mntn_ai/data/train.txt
-```
+## Files
 
-This is a research scaffold, not a production-ready assistant. A useful general-purpose model requires a large, legally usable dataset, substantial compute, evaluation, safety work, and iterative training.
+- `model.py`: decoder-only Transformer architecture.
+- `tokenizer.py`: UTF-8 byte tokenizer; no unknown Japanese characters.
+- `prepare_dataset.py`: converts multi-turn conversation JSONL to training text.
+- `train.py`: trains the model from random initialization.
+- `discord_cog.py`: Discord setup and current temporary reply handler.
+
+## Current status
+
+The training pipeline is being prepared. No trained checkpoint or conversational
+inference backend is available yet, so the Discord reply handler is not powered
+by the learned model at this stage.

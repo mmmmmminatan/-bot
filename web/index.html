@@ -1638,17 +1638,22 @@
   })();
   </script>
 
-  <script src="/global-desktop.js?v=20261229-cards80-v2" defer></script>
+  <script src="/global-desktop.js?v=20261229-one-row-v1" defer></script>
 
-<style id="mbet-game-icons-80-percent-v3">
-/* All lobby game cards: scale the complete card and artwork to 80% of the 130px baseline. */
+<style id="mbet-game-icons-80-percent-v4">
+/* Keep every lobby game category on one horizontally scrollable row. */
 .game-category .games{
-  display:flex!important;flex-wrap:wrap!important;align-items:flex-start!important;
-  justify-content:flex-start!important;gap:8px!important;
+  display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;
+  align-items:flex-start!important;justify-content:flex-start!important;
+  gap:8px!important;width:100%!important;max-width:100%!important;
+  overflow-x:auto!important;overflow-y:hidden!important;
+  -webkit-overflow-scrolling:touch!important;scrollbar-width:none!important;
+  touch-action:pan-x!important;
 }
+.game-category .games::-webkit-scrollbar{display:none!important}
 .game-category .game{
-  box-sizing:border-box!important;
-  flex:0 0 104px!important;width:104px!important;min-width:104px!important;max-width:104px!important;
+  box-sizing:border-box!important;flex:0 0 104px!important;
+  width:104px!important;min-width:104px!important;max-width:104px!important;
   height:auto!important;min-height:0!important;max-height:none!important;
   padding:0!important;margin:0!important;border:0!important;border-radius:14px!important;
   overflow:hidden!important;background:transparent!important;box-shadow:none!important;
@@ -1667,9 +1672,6 @@
   object-fit:cover!important;object-position:center!important;border:0!important;border-radius:14px!important;
 }
 .game-category .game>div:not(.game-icon){display:none!important}
-@media(max-width:680px){
-  .game-category .games{gap:8px!important}
-}
 </style>
 
 </body>

@@ -521,6 +521,40 @@
       }
     };
 
+
+    // Persist the player's Plinko controls across page reloads.
+    const PLINKO_SETTINGS_KEY = 'mbot_plinko_settings_v1';
+    function savePlinkoSettings() {
+      try {
+        localStorage.setItem(PLINKO_SETTINGS_KEY, JSON.stringify({
+          betAmount: Math.max(1, Math.min(1000000, Math.floor(Number(el.betAmount.value) || 10))),
+          difficulty: state.difficulty,
+          rows: state.rows
+        }));
+      } catch (_) {}
+    }
+    function restorePlinkoSettings() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(PLINKO_SETTINGS_KEY) || 'null');
+        if (!saved || typeof saved !== 'object') return;
+        const bet = Number(saved.betAmount);
+        if (Number.isSafeInteger(bet) && bet >= 1 && bet <= 1000000) {
+          state.betAmount = bet;
+          el.betAmount.value = String(bet);
+          el.betFiatDisplay.textContent = `${bet.toLocaleString()} OWO`;
+        }
+        if (['low', 'medium', 'high', 'expert'].includes(saved.difficulty)) {
+          state.difficulty = saved.difficulty;
+          el.difficultySelect.value = saved.difficulty;
+        }
+        const rows = Number(saved.rows);
+        if (Number.isInteger(rows) && rows >= 8 && rows <= 16) {
+          state.rows = rows;
+          el.rowsSelect.value = String(rows);
+        }
+      } catch (_) {}
+    }
+
     const el = {
       balanceDisplay: null,
       topUpBtn: null,
@@ -1154,6 +1188,7 @@
     el.betAmount.addEventListener('input', () => {
       const val = Math.max(0, parseFloat(el.betAmount.value) || 0);
       state.betAmount = val;
+      savePlinkoSettings();
       el.betFiatDisplay.textContent = `${Math.floor(val).toLocaleString()} OWO`;
     });
 
@@ -1161,6 +1196,7 @@
       const next = Math.max(1, Math.floor((parseFloat(el.betAmount.value) || 1) / 2));
       state.betAmount = next;
       el.betAmount.value = state.betAmount;
+      savePlinkoSettings();
       el.betFiatDisplay.textContent = `${state.betAmount.toLocaleString()} OWO`;
     });
 
@@ -1169,11 +1205,13 @@
       const next = Math.min(1000000, Math.max(1, Math.floor(current === 0 ? 1 : current * 2)));
       state.betAmount = next;
       el.betAmount.value = state.betAmount;
+      savePlinkoSettings();
       el.betFiatDisplay.textContent = `${state.betAmount.toLocaleString()} OWO`;
     });
 
     el.difficultySelect.addEventListener('change', (e) => {
       state.difficulty = e.target.value;
+      savePlinkoSettings();
       renderSlots();
     });
 
@@ -1184,6 +1222,7 @@
         return;
       }
       state.rows = parseInt(e.target.value, 10);
+      savePlinkoSettings();
       balls = [];
       pegRipples = [];
       buildBoard();
@@ -1237,6 +1276,7 @@
 
     // Initialize on load
     window.onload = function () {
+      restorePlinkoSettings();
       updateStatsUI(); buildBoard(); animate(); loadOwoBalance();
     };
   </script>

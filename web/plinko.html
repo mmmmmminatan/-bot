@@ -882,7 +882,14 @@
     }
 
     function updateBalanceUI() {
-      window.dispatchEvent(new CustomEvent('mbot:balance-updated',{detail:{balance:state.balance,currency:'OWO'}}));
+      // Update the shared header immediately from the confirmed API balance.
+      if (typeof window.MBOT_SET_BALANCE === 'function') {
+        window.MBOT_SET_BALANCE(state.balance);
+      }
+      // The global header listens on document; dispatch there so other UI stays in sync.
+      document.dispatchEvent(new CustomEvent('mbot:balance-updated', {
+        detail: { balance: state.balance, currency: 'OWO' }
+      }));
     }
 
     function updateStatsUI() {

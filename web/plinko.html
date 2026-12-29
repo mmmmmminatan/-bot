@@ -805,7 +805,6 @@
       });
       debitPromise.catch(error => {
         state.balance += amount;
-        state.pendingBets = Math.max(0,state.pendingBets-amount);
         updateBalanceUI();
         showToast(error.message || 'BETの保存に失敗しました','error');
         loadOwoBalance();
@@ -843,26 +842,28 @@
       }
     }
 
-    function settleRound(ball, slotIndex) {
+    async function settleRound(ball, slotIndex) {
       state.pendingBets = Math.max(0, state.pendingBets - ball.bet);
       const rawMultiplier = MULTIPLIERS[ball.difficulty][ball.rows][slotIndex];
       const numericMultiplier = typeof rawMultiplier === 'number' ? rawMultiplier : Number(String(rawMultiplier).replace(/K$/i, '')) * 1000;
       const payout = Math.max(0, Math.floor(ball.bet * numericMultiplier + 0.5));
 
-      // The landing pocket, multiplier and visible payout are decided locally.
-      // Update the UI immediately; the server is only asked to persist the wallet change.
-      recordResult(ball.bet, rawMultiplier, slotIndex, ball.difficulty, payout);
-      ball.debitPromise.then(() => fetch('/api/plinko/local-settle', {
-        method:'POST', credentials:'same-origin',
-        headers:{'Content-Type':'application/json','X-CSRF-Token':state.csrfToken},
-        body:JSON.stringify({action:'payout',round_id:ball.roundId,bet:ball.bet,payout})
-      })).then(async response => {
+      // Wait only for the wager debit to be confirmed; the landing pocket and
+      // multiplier remain browser-calculated and are never sent to the server.
+      try {
+        await ball.debitPromise;
+        recordResult(ball.bet, rawMultiplier, slotIndex, ball.difficulty, payout);
+        const response = await fetch('/api/plinko/local-settle', {
+          method:'POST', credentials:'same-origin',
+          headers:{'Content-Type':'application/json','X-CSRF-Token':state.csrfToken},
+          body:JSON.stringify({action:'payout',round_id:ball.roundId,bet:ball.bet,payout})
+        });
         const result = await response.json().catch(()=>({}));
         if (!response.ok || !result.ok) throw new Error(result.message || 'OWO配当の保存に失敗しました');
-      }).catch(error => {
+      } catch(error) {
         showToast(error.message || 'OWO配当の保存に失敗しました。残高を再読み込みします', 'error');
         loadOwoBalance();
-      });
+      }
     }
 
     function updateBalanceUI() {

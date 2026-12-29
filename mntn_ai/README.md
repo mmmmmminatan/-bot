@@ -11,7 +11,7 @@ It is a first training foundation, not yet a capable assistant.
 
 ## Conversation dataset
 
-Prepare a UTF-8 JSONL file. Each line is one conversation:
+An initial GPT-written Japanese seed set is included at `mntn_ai/data/gpt_seed_conversations.jsonl` (32 short conversations). It is only a starter set for testing the pipeline, not enough to train a capable model. Add many varied, reviewed conversations before serious training.\n\nPrepare a UTF-8 JSONL file. Each line is one conversation:
 
 ```json
 {"messages":[{"role":"user","content":"こんにちは"},{"role":"assistant","content":"こんにちは！今日は何を話そうか？"},{"role":"user","content":"最近ゲームを作ってる"},{"role":"assistant","content":"どんなゲーム？仕組みや見た目も聞きたいな。"}]}
@@ -25,7 +25,7 @@ legally permitted for this project and avoid duplicating the same examples.
 Convert JSONL into the training corpus:
 
 ```bash
-python -m mntn_ai.prepare_dataset --input mntn_ai/data/conversations.jsonl --output mntn_ai/data/train.txt
+python -m mntn_ai.prepare_dataset --input mntn_ai/data/gpt_seed_conversations.jsonl --output mntn_ai/data/train.txt
 ```
 
 Train from scratch:

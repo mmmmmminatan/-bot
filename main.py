@@ -1523,8 +1523,10 @@ async def on_message(message):
                         if support_row:
                             ticket_id = str(support_row[0])
                             cursor.execute(
-                                "INSERT INTO web_support_messages(message_id,ticket_id,sender,body) VALUES(%s,%s,'owner',%s)",
-                                (secrets.token_urlsafe(16), ticket_id, (message.content or "").strip()[:4000]),
+                                """INSERT INTO web_support_messages(message_id,ticket_id,sender,body,discord_message_id)
+                                   VALUES(%s,%s,'owner',%s,%s)
+                                   ON CONFLICT (discord_message_id) WHERE discord_message_id IS NOT NULL DO NOTHING""",
+                                (str(message.id), ticket_id, (message.content or "").strip()[:4000], str(message.id)),
                             )
                             cursor.execute("UPDATE web_support_tickets SET updated_at=NOW() WHERE ticket_id=%s", (ticket_id,))
                     connection.commit()

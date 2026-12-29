@@ -154,7 +154,7 @@
 
 <link rel="stylesheet" href="/global-desktop.css?v=7">
 <script defer src="/global-desktop.js?v=4"></script>
-<link rel="stylesheet" href="/global-header.css?v=9"><script defer src="/global-header.js?v=10"></script>
+<link rel="stylesheet" href="/global-header.css?v=9"><script defer src="/global-header.js?v=11"></script>
 </head>
 <body class="min-h-screen flex flex-col bg-stake-bg text-white">
 
@@ -656,19 +656,7 @@
       }
 
       function showToast(msg, type = 'info') {
-        if (!el.toastContainer) return;
-        const div = document.createElement('div');
-        const colorClass = type === 'error'
-          ? 'bg-stake-red/95 border-red-400/40'
-          : 'bg-stake-panel/95 border-stake-blue/50';
-        div.className = `${colorClass} border text-white text-xs sm:text-sm font-semibold px-4 py-2.5 rounded-lg shadow-xl pointer-events-auto`;
-        div.textContent = msg;
-        el.toastContainer.appendChild(div);
-        setTimeout(() => {
-          div.style.opacity = '0';
-          div.style.transition = 'opacity 0.25s ease';
-          setTimeout(() => div.remove(), 260);
-        }, 2000);
+        if (window.MBOT_NOTIFY) window.MBOT_NOTIFY(type === 'error' ? 'エラー' : type === 'success' ? '完了' : '通知', msg, type === 'error' ? 'error' : type === 'warning' ? 'warning' : 'info');
       }
 
       function computeWinChance(target, isRollOver) {

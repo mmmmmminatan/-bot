@@ -10,7 +10,7 @@ from discord.ext import commands
 
 from database import connect
 from mntn_ai.knowledge import extract_term, learn_term
-from mntn_ai.dialogue import generate_reply, load_history, save_history
+from mntn_ai.dialogue import load_history, save_history
 try:
     from mntn_ai.inference import generate_model_reply
 except Exception:
@@ -70,23 +70,6 @@ def _get_channel(guild_id: int):
     _CHANNEL_CACHE[int(guild_id)] = channel_id
     return channel_id
 
-
-def make_reply(message: str, username: str) -> str:
-    text = re.sub(r"\s+", " ", message).strip()
-    lowered = text.lower()
-    if re.search(r"(こんにちは|こんちは|こんばんは|おはよう|やあ|hello|hi\b)", lowered):
-        return f"こんにちは、{username}！MNTN AIだよ。今日は何について話そうか？"
-    if re.search(r"(ありがとう|ありがと|助かった|thx|thanks)", lowered):
-        return "どういたしまして！ほかにも聞きたいことがあれば話してね。"
-    if re.search(r"(名前|誰|なにもの)", text):
-        return "僕はMNTN AI。今は会話機能の初期版で、これから独自モデルを育てていくところだよ。"
-    if re.search(r"(疲れた|つかれた|眠い|ねむい)", text):
-        return "おつかれさま。少し休憩するのも大事だよ。今日はどんな一日だった？"
-    if re.search(r"(おやすみ|寝る|ねる)", text):
-        return "おやすみ！ゆっくり休んでね。"
-    if len(text) <= 12:
-        return f"「{text}」だね。もう少し聞かせて！"
-    return "聞いてるよ。今の話でもう少し詳しく知りたいところがあるんだけど、どこから掘り下げようか？"
 
 
 
@@ -301,7 +284,10 @@ class MNTNAICog(commands.Cog):
                 else:
                     log.error("MNTN scratch inference module is unavailable")
                 if not reply:
-                    reply = generate_reply(content, message.author.display_name, history)
+                    # No template fallback: do not pretend the scratch model can
+                    # converse before a trained checkpoint is available.
+                    log.warning("MNTN has no trained checkpoint; skipping reply")
+                    return
 
             history.append({"role": "user", "content": content})
             history.append({"role": "assistant", "content": reply[:1500]})

@@ -13,8 +13,14 @@ from discord.ext import commands
 
 from database import connect
 
+_TABLE_READY = False
+_CHANNEL_CACHE = {}
+
 
 def _ensure_table():
+    global _TABLE_READY
+    if _TABLE_READY:
+        return
     with connect() as connection:
         with connection.cursor() as cursor:
             cursor.execute("""
@@ -25,6 +31,7 @@ def _ensure_table():
                     updated_at TEXT NOT NULL
                 )
             """)
+    _TABLE_READY = True
 
 
 def _save_channel(guild_id: int, channel_id: int):
@@ -40,9 +47,12 @@ def _save_channel(guild_id: int, channel_id: int):
                     enabled = 1,
                     updated_at = EXCLUDED.updated_at
             """, (str(guild_id), str(channel_id), datetime.now(timezone.utc).isoformat()))
+    _CHANNEL_CACHE[int(guild_id)] = int(channel_id)
 
 
 def _get_channel(guild_id: int):
+    if int(guild_id) in _CHANNEL_CACHE:
+        return _CHANNEL_CACHE[int(guild_id)]
     _ensure_table()
     with connect() as connection:
         with connection.cursor() as cursor:
@@ -51,7 +61,9 @@ def _get_channel(guild_id: int):
                 (str(guild_id),),
             )
             row = cursor.fetchone()
-    return int(row[0]) if row else None
+    channel_id = int(row[0]) if row else None
+    _CHANNEL_CACHE[int(guild_id)] = channel_id
+    return channel_id
 
 
 def make_reply(message: str, username: str) -> str:

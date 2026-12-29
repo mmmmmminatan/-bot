@@ -220,6 +220,13 @@ async def on_ready():
         except Exception:
             print("[OWO EXTENSION LOAD ERROR]")
             traceback.print_exc()
+    if not bot.get_cog("MNTNAICog"):
+        try:
+            await bot.load_extension("mntn_ai.discord_cog")
+            print("[MNTN AI] Discord conversation extension loaded")
+        except Exception:
+            print("[MNTN AI EXTENSION LOAD ERROR]")
+            traceback.print_exc()
     global WEB_BOT_LOOP
     WEB_BOT_LOOP = asyncio.get_running_loop()
     print(f"[WEB LOG] Discord event loop ready: {WEB_BOT_LOOP.is_running()}")

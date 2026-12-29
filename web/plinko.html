@@ -376,6 +376,32 @@
       }
     };
 
+    // Match the server's 95.5% RTP calibration exactly so the visible
+    // pocket multipliers never differ from the multiplier used for settlement.
+    function getCalibratedMultipliers(difficulty, rows) {
+      const base = MULTIPLIERS[difficulty][rows];
+      const denom = 2 ** rows;
+      let edgeEV = 0;
+      let innerEV = 0;
+      const choose = (n, k) => {
+        let value = 1;
+        for (let i = 1; i <= k; i++) value = value * (n - i + 1) / i;
+        return value;
+      };
+      base.forEach((value, index) => {
+        const probability = choose(rows, index) / denom;
+        if (index === 0 || index === rows) edgeEV += probability * value;
+        else innerEV += probability * value;
+      });
+      const scale = innerEV > 0 ? Math.max(0.5, (0.955 - edgeEV) / innerEV) : 1;
+      return base.map(value => {
+        const scaled = value * scale;
+        return scaled >= 10
+          ? Math.floor(scaled * 10 + 0.5) / 10
+          : Math.floor(scaled * 100 + 0.5) / 100;
+      });
+    }
+
     const DIFFICULTY_THEMES = {
       low: {
         ballColor: '#6bd8ff',
@@ -659,7 +685,7 @@
     }
 
     function buildPockets(bottomRowPegs) {
-      const mults = MULTIPLIERS[state.difficulty][state.rows];
+      const mults = getCalibratedMultipliers(state.difficulty, state.rows);
       const total = mults.length; // rows + 1 pockets
       const pocketW = spacingX * 0.88;
       pockets = [];
@@ -683,7 +709,7 @@
 
     function renderSlots() {
       // Update pocket colors & multipliers in-place without shifting geometry
-      const mults = MULTIPLIERS[state.difficulty][state.rows];
+      const mults = getCalibratedMultipliers(state.difficulty, state.rows);
       const total = mults.length;
       if (pockets.length !== total) {
         buildBoard();
@@ -952,7 +978,7 @@
       state.stats.series.push(state.stats.profit);
       if(state.stats.series.length>60)state.stats.series.shift();
       updateStatsUI();
-      const totalSlots=MULTIPLIERS[difficulty][state.rows].length;
+      const totalSlots=getCalibratedMultipliers(difficulty, state.rows).length;
       const color=getSlotColor(slotIndex,totalSlots,difficulty);
       pulseSlot(slotIndex);pushHistory(mult,color);sound.playSlotHit(mult);
       // Balance and payout changes are silent; keep only the visual result effects.

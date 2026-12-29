@@ -5,3 +5,4 @@ gunicorn
 pillow
 aiohttp
 yt-dlp
+torch>=2.2.0

@@ -1,0 +1,55 @@
+name: Train MNTN AI from scratch
+
+on:
+  workflow_dispatch:
+    inputs:
+      steps:
+        description: "Training steps (small seed corpus: use as a pipeline test only)"
+        required: true
+        default: "3000"
+
+permissions:
+  contents: write
+
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install training dependency
+        run: python -m pip install --upgrade pip torch
+
+      - name: Build conversation corpus
+        run: |
+          python -m mntn_ai.prepare_dataset \
+            --input \
+              mntn_ai/data/gpt_seed_conversations.jsonl \
+              mntn_ai/data/conversations_batch_0002.jsonl \
+              mntn_ai/data/conversations_batch_0003_words_shiritori.jsonl \
+              mntn_ai/data/conversations_batch_0004_context.jsonl \
+            --output mntn_ai/data/train.txt
+
+      - name: Train scratch Transformer
+        run: |
+          python -m mntn_ai.train \
+            --data mntn_ai/data/train.txt \
+            --steps "${{ inputs.steps }}" \
+            --batch-size 16 \
+            --block-size 256 \
+            --output mntn_ai/checkpoints/mntn-small.pt
+
+      - name: Commit trained checkpoint
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add mntn_ai/checkpoints/mntn-small.pt mntn_ai/checkpoints/mntn-small.tokenizer.json
+          git commit -m "Train MNTN AI scratch checkpoint" || echo "No checkpoint changes"
+          git push

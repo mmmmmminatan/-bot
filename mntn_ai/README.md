@@ -11,9 +11,10 @@ It is a first training foundation, not yet a capable assistant.
 
 ## Conversation dataset
 
-The first two dataset batches contain 121 conversations:
+The first three dataset batches contain 163 conversations:
 - `gpt_seed_conversations.jsonl`: 32 starter conversations.
 - `conversations_batch_0002.jsonl`: 89 additional multi-turn conversations.
+- `conversations_batch_0003_words_shiritori.jsonl`: 42 conversations about word meanings, context, and shiritori rules.
 
 The long-term target is 10,000 conversations. Add varied, high-quality conversations
 in numbered batches. Avoid near-duplicates and include natural follow-ups,

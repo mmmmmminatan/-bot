@@ -284,10 +284,15 @@ class MNTNAICog(commands.Cog):
                 else:
                     log.error("MNTN scratch inference module is unavailable")
                 if not reply:
-                    # No template fallback: do not pretend the scratch model can
-                    # converse before a trained checkpoint is available.
-                    log.warning("MNTN has no trained checkpoint; skipping reply")
-                    return
+                    # Honest status response while the scratch model is still
+                    # untrained or its checkpoint is unavailable. This is not
+                    # a simulated conversational template.
+                    log.warning("MNTN has no usable trained checkpoint")
+                    reply = (
+                        "今はまだ学習済みモデルを読み込めていないよ。"
+                        "会話の内容を理解して返す準備ができていないんだ。"
+                        "学習が終わるまでは、適当な返事でごまかさないようにしているよ。"
+                    )
 
             history.append({"role": "user", "content": content})
             history.append({"role": "assistant", "content": reply[:1500]})

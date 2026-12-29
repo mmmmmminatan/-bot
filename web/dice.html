@@ -865,18 +865,12 @@
         if (el.betActionBtn) el.betActionBtn.disabled = true;
 
         try {
-          const meResponse = await fetch('/api/me', {
-            method: 'GET',
-            credentials: 'include',
-            cache: 'no-store',
-            headers: { 'Accept': 'application/json' }
-          });
-          const me = await meResponse.json().catch(() => ({}));
-          const freshToken = me.dice_csrf_token || me.csrf_token;
-          if (!meResponse.ok || !me.authenticated || !freshToken) {
-            throw new Error(`ログイン情報を確認できません (${meResponse.status})`);
+          // Reuse the CSRF token loaded when the DICE page initialized.
+          // Avoid an extra /api/me round-trip for every automatic roll.
+          const freshToken = state.csrfToken;
+          if (!freshToken) {
+            throw new Error('ログイン情報を確認できません。ページを再読み込みしてください。');
           }
-          state.csrfToken = freshToken;
 
           const response = await fetch('/api/dice/play', {
             method: 'POST',
@@ -968,7 +962,7 @@
             state.autoRemaining -= 1;
             if (el.autoRemainingLabel) el.autoRemainingLabel.textContent = `残り: ${Math.max(0, state.autoRemaining)}`;
             if (state.autoRemaining <= 0) stopAutoBet();
-            else state.autoTimer = setTimeout(executeRoll, 380);
+            else state.autoTimer = setTimeout(executeRoll, 0);
           }
         } catch (error) {
           stopAutoBet();

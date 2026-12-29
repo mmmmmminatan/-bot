@@ -1,8 +1,4 @@
-"""MNTN AI Discord starter integration.
-
-The first conversational backend is deliberately lightweight and local. It does
-not call a hosted LLM and will be replaced by the trained MNTN model when ready.
-"""
+"""MNTN AI Discord integration with a persistent, API-key-free knowledge lookup."""
 import asyncio
 import re
 from datetime import datetime, timezone
@@ -12,6 +8,7 @@ from discord import app_commands
 from discord.ext import commands
 
 from database import connect
+from mntn_ai.knowledge import extract_term, learn_term
 
 _TABLE_READY = False
 _CHANNEL_CACHE = {}
@@ -67,18 +64,14 @@ def _get_channel(guild_id: int):
 
 
 def make_reply(message: str, username: str) -> str:
-    """Tiny local conversation fallback until the scratch model is trained."""
     text = re.sub(r"\s+", " ", message).strip()
     lowered = text.lower()
-
     if re.search(r"(こんにちは|こんちは|こんばんは|おはよう|やあ|hello|hi\b)", lowered):
         return f"こんにちは、{username}！MNTN AIだよ。今日は何について話そうか？"
     if re.search(r"(ありがとう|ありがと|助かった|thx|thanks)", lowered):
         return "どういたしまして！ほかにも聞きたいことがあれば話してね。"
     if re.search(r"(名前|誰|なにもの)", text):
         return "僕はMNTN AI。今は会話機能の初期版で、これから独自モデルを育てていくところだよ。"
-    if "?" in text or "？" in text or re.search(r"(なに|何|どう|なぜ|いつ|どこ|教えて)", text):
-        return "なるほど。もう少し詳しく聞かせてくれる？内容を整理しながら一緒に考えるよ。"
     if re.search(r"(疲れた|つかれた|眠い|ねむい)", text):
         return "おつかれさま。少し休憩するのも大事だよ。今日はどんな一日だった？"
     if re.search(r"(おやすみ|寝る|ねる)", text):
@@ -135,8 +128,31 @@ class MNTNAICog(commands.Cog):
         if not content:
             return
         async with message.channel.typing():
-            reply = make_reply(content, message.author.display_name)
-            await message.reply(reply, mention_author=False, allowed_mentions=discord.AllowedMentions.none())
+            term = extract_term(content)
+            if term:
+                try:
+                    item = await asyncio.to_thread(learn_term, term)
+                except Exception:
+                    item = None
+                if item:
+                    source = item["source_url"]
+                    prefix = "前に調べて覚えた内容だよ。\n" if item.get("cached") else "調べてみたよ。\n"
+                    reply = (
+                        f"{prefix}**{item['title']}**\n{item['summary']}\n"
+                        f"出典：<{source}>"
+                    )
+                    await message.reply(
+                        reply, mention_author=False,
+                        allowed_mentions=discord.AllowedMentions.none(),
+                    )
+                    return
+                reply = f"「{term}」について、信頼できる説明を見つけられなかったよ。別の言い方でも調べてみようか？"
+            else:
+                reply = make_reply(content, message.author.display_name)
+            await message.reply(
+                reply, mention_author=False,
+                allowed_mentions=discord.AllowedMentions.none(),
+            )
 
 
 async def setup(bot: commands.Bot):

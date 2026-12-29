@@ -79,6 +79,10 @@
     .vip-promo-register img{display:block;width:100%;height:auto}
     .guest-promo-info{position:absolute;z-index:4;right:3.5%;top:7%;width:6.5%;aspect-ratio:1;border:0;border-radius:50%;padding:0;background:transparent url('/game-icon-webp/info_icon_transparent_outside.webp?v=20261227-1') center/contain no-repeat;cursor:pointer}
     .vip-promo-info{position:absolute;z-index:4;right:3.5%;top:7%;width:6.5%;aspect-ratio:1;border:0;border-radius:50%;padding:0;background:transparent url('/game-icon-webp/info_icon_transparent_outside.webp?v=20261227-1') center/contain no-repeat;cursor:pointer}
+    .promo-action{position:absolute;z-index:6;left:50%;bottom:5%;transform:translateX(-50%);display:inline-flex;align-items:center;justify-content:center;min-width:46%;max-width:88%;min-height:42px;padding:10px 22px;border:2px solid #ffe08a;border-radius:999px;background:linear-gradient(135deg,#ffcf55,#e58b16);box-shadow:0 4px 18px rgba(0,0,0,.55),0 0 18px rgba(255,196,55,.45);color:#261300!important;font-size:clamp(12px,2.8vw,18px);font-weight:950;line-height:1.15;text-align:center;text-decoration:none;white-space:nowrap;cursor:pointer;appearance:none}
+    .promo-action:active{transform:translateX(-50%) scale(.97)}
+    .promo-action:focus-visible{outline:3px solid #fff;outline-offset:4px}
+
     .promo-pagination{display:flex;justify-content:center;align-items:center;gap:10px;padding:12px 0 0;line-height:1}
     .promo-dot{width:9px;height:9px;min-width:9px;padding:0;border:0;border-radius:50%;background:#64717a;opacity:.65;cursor:pointer}
     .promo-dot[aria-current="true"]{width:24px;border-radius:999px;background:#fff;opacity:1}
@@ -614,16 +618,16 @@
           <div class="promo-slide">
             <div class="newyear-promo-frame">
               <img class="newyear-promo-art" src="/game-icon-webp/mbet_newyear_deposit_bonus_transparent.webp?v=20261229-2" alt="Mbet OwOカジノ 新年入金ボーナス">
-              <a class="newyear-deposit-cta" href="https://discord.com/channels/1553043298023637122" target="_blank" rel="noopener noreferrer" aria-label="DiscordのOWO入金申請パネルを開く">
-                <img src="/game-icon-webp/%E4%BB%8A%E3%81%99%E3%81%90%E5%85%A5%E9%87%91%E3%81%99%E3%82%8B.webp?v=20261229-2" alt="今すぐ入金する">
-              </a>
+              <a class="promo-action" href="https://discord.com/channels/1553043298023637122" target="_blank" rel="noopener noreferrer" aria-label="DiscordのOWO入金申請パネルを開く">入金申請はこちら</a>
             </div>
           </div>
           <div class="promo-slide">
             <img class="guest-promo-art" src="/game-icon-webp/welcome_package_10000000_owo.webp?v=20261229-2" alt="初回ログイン限定 10,000,000 OWO ウェルカムパッケージ">
+            <a class="promo-action" href="/login" aria-label="Discordでログインしてウェルカムパッケージを確認">ログインして受け取る</a>
           </div>
           <div class="promo-slide">
             <img class="guest-promo-art" src="/game-icon-webp/vip_membership_200pct_banner.webp?v=20261229-2" alt="VIP会員限定 最大200%還元 VIPプログラム">
+            <button class="promo-action" id="vipPromoCta" type="button">VIPプログラムを見る</button>
           </div>
         </div>
         <div class="promo-pagination" aria-label="キャンペーン切り替え">
@@ -1481,6 +1485,7 @@
         if(resumeTimer)clearTimeout(resumeTimer);
         if(mobile())resumeTimer=setTimeout(startAuto,3000);
       };
+      document.getElementById('vipPromoCta')?.addEventListener('click',()=>document.getElementById('openVip')?.click());
       dots.forEach(dot=>dot.addEventListener('click',()=>{
         goTo(Number(dot.dataset.promoIndex));
         restartAuto();

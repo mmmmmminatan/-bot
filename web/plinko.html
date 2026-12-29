@@ -503,6 +503,7 @@
       balance: 0,
       balanceReady: false,
       pendingBets: 0,
+      pendingSettlements: 0,
       csrfToken: null,
       betAmount: 10,
       difficulty: 'low',
@@ -887,6 +888,7 @@
 
       // Persist in the background only. D1 is not used to drive the visible
       // balance; a failed write must not cause a stale balance reload/refund.
+      state.pendingSettlements += 1;
       try {
         await ball.debitPromise;
         const response = await fetch('/api/plinko/local-settle', {
@@ -903,10 +905,11 @@
         console.error('[PLINKO] payout persistence failed:', error);
         showToast('残高の保存に失敗しました。再読み込みして残高を確認してください。', 'error');
       } finally {
-        // Re-read the committed OWO ledger only after every ball has landed.
-        // This keeps the animation instant while preventing a stale local
-        // optimistic balance from becoming the displayed long-term balance.
-        if (state.pendingBets === 0) {
+        state.pendingSettlements = Math.max(0, state.pendingSettlements - 1);
+        // Reconcile once, only after every ball has landed AND every debit/payout
+        // request has completed. This prevents an earlier payout response from
+        // briefly replacing the final balance with a pre-payout database value.
+        if (state.pendingBets === 0 && state.pendingSettlements === 0) {
           try {
             const response = await fetch('/api/me', {credentials:'same-origin', cache:'no-store'});
             const me = await response.json().catch(()=>({}));

@@ -2017,14 +2017,11 @@ def api_dice_play():
     user = session.get('user')
     if not user:
         return jsonify({'ok': False, 'error': 'login_required'}), 401
-    dice_csrf_token = request.headers.get("X-CSRF-Token", "")
-    try:
-        token_user_id = DICE_CSRF_SERIALIZER.loads(dice_csrf_token, max_age=600)
-    except (BadSignature, SignatureExpired, TypeError):
-        token_user_id = None
-    if not token_user_id or not secrets.compare_digest(str(token_user_id), str(user.get("id") or "")):
-        app.logger.warning("DICE_CSRF_REJECT request_id=%s token_present=%s",
-                           getattr(g, "request_id", ""), bool(dice_csrf_token))
+    token = session.get("csrf_token")
+    supplied_token = request.headers.get("X-CSRF-Token", "")
+    if not token or not supplied_token or not secrets.compare_digest(str(supplied_token), str(token)):
+        app.logger.warning("DICE_CSRF_REJECT request_id=%s token_present=%s session_token_present=%s",
+                           getattr(g, "request_id", ""), bool(supplied_token), bool(token))
         return jsonify({"ok": False, "error": "csrf_failed", "message": "認証情報を更新してください。"}), 403
     if not DATABASE_URL:
         return jsonify({'ok': False, 'error': 'database_unavailable'}), 503

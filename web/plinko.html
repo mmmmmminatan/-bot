@@ -858,7 +858,10 @@
         const response = await fetch('/api/plinko/local-settle', {
           method:'POST', credentials:'same-origin',
           headers:{'Content-Type':'application/json','X-CSRF-Token':state.csrfToken},
-          body:JSON.stringify({action:'payout',round_id:ball.roundId,bet:ball.bet,payout})
+          body:JSON.stringify({
+            action:'payout',round_id:ball.roundId,bet:ball.bet,
+            difficulty:ball.difficulty,rows:ball.rows,slot_index:slotIndex
+          })
         });
         const result = await response.json().catch(()=>({}));
         if (!response.ok || !result.ok) throw new Error(result.message || 'OWO配当の保存に失敗しました');

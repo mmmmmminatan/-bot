@@ -2083,6 +2083,35 @@ def api_dice_play():
         app.logger.exception('Dice play failed')
         return jsonify({'ok': False, 'error': 'play_failed', 'message': 'ダイスの精算に失敗しました。残高を再確認してください。'}), 503
 
+@app.post('/api/dice/free-play')
+def api_dice_free_play():
+    """Free-play Dice round. No login, OWO balance, database, or payout."""
+    data = request.get_json(silent=True) or {}
+    try:
+        raw_bet = data.get('bet')
+        if isinstance(raw_bet, bool):
+            raise ValueError('invalid bet')
+        bet_value = float(raw_bet)
+        if not math.isfinite(bet_value) or not bet_value.is_integer():
+            raise ValueError('bet must be an integer')
+        bet = int(bet_value)
+        target_hundredths = int(data.get('target'))
+    except (TypeError, ValueError, OverflowError):
+        return jsonify({'ok': False, 'error': 'invalid_parameters', 'message': 'BETとターゲットを確認してください。'}), 400
+    if bet < 1 or bet > 1000000 or target_hundredths < 200 or target_hundredths > 9800:
+        return jsonify({'ok': False, 'error': 'invalid_parameters', 'message': 'BETは1〜1,000,000 OWO、ターゲットは2〜98で指定してください。'}), 400
+    is_roll_over = bool(data.get('is_roll_over', True))
+    roll_hundredths = secrets.randbelow(10000)
+    won = roll_hundredths > target_hundredths if is_roll_over else roll_hundredths < target_hundredths
+    roll = roll_hundredths / 100.0
+    win_chance = ((9999 - target_hundredths) if is_roll_over else target_hundredths) / 10000.0
+    multiplier = round(0.98 / win_chance, 4)
+    payout = int(math.floor(bet * multiplier)) if won else 0
+    return jsonify({'ok': True, 'free_play': True, 'bet': bet, 'roll': roll,
+                    'target': target_hundredths / 100.0, 'is_roll_over': is_roll_over,
+                    'win': won, 'multiplier': round(multiplier, 6), 'payout': payout,
+                    'net': payout - bet})
+
 @app.get('/api/win-feed/stream')
 def api_win_feed_stream():
     """Refresh the feed periodically; Turso/libSQL does not support LISTEN/NOTIFY."""

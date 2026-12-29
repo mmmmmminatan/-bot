@@ -811,6 +811,11 @@
           throw new Error('OWO API応答形式エラー (HTTP ' + response.status + ', ' + contentType + '): ' + (preview || '応答が空です'));
         }
         result.round_id = result.round_id || result.roundId || result.settlement_id || ('settled-' + Date.now());
+        // The server has already deducted the stake at launch; reflect that confirmed balance immediately.
+        if (result.balance !== undefined && Number.isFinite(Number(result.balance))) {
+          state.balance = Number(result.balance);
+          updateBalanceUI();
+        }
         // The server response is authoritative. Accept the documented pocket field
         // even if an older deployment omits the optional serverConfirmed flag.
         const targetPocket = Number(result.pocket ?? result.targetPocket);

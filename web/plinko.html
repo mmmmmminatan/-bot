@@ -838,7 +838,9 @@
         if (state.autoRunning) stopAutoBet();
         return;
       }
-      if (amount > state.balance - state.pendingBets) {
+      // state.balance is already reduced optimistically when each BET is pressed.
+      // Subtracting pendingBets here would count in-flight wagers twice.
+      if (amount > state.balance) {
         showToast('OWOスコアが不足しています', 'error');
         if (state.autoRunning) stopAutoBet();
         return;

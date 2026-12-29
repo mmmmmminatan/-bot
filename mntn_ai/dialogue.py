@@ -1,7 +1,7 @@
 """Context-aware conversational fallback for MNTN AI.
 
-This is intentionally conservative: it uses recent turns and asks for clarification
-instead of pretending to understand fragments. It is not neural text generation.
+Uses recent turns to avoid echoing the user's words or repeating the same
+clarification. This remains a lightweight rule-based bridge, not neural generation.
 """
 import json
 import random
@@ -72,13 +72,13 @@ def _topic(text):
     return words[-1] if words else ""
 
 
+def _last_turn(history, role):
+    return next((t.get("content", "") for t in reversed(history)
+                 if t.get("role") == role), "")
+
+
 def _is_only_punctuation(text):
     return not re.search(r"[一-龯々ぁ-んァ-ヶーA-Za-z0-9]", text)
-
-
-def _last_assistant(history):
-    return next((t.get("content", "") for t in reversed(history)
-                 if t.get("role") == "assistant"), "")
 
 
 def generate_reply(message, username, history):
@@ -86,46 +86,55 @@ def generate_reply(message, username, history):
     if not text:
         return "メッセージが空みたい。何か話してみて。"
 
-    previous_user = next((t.get("content", "") for t in reversed(history)
-                          if t.get("role") == "user"), "")
-    previous_topic = _topic(previous_user)
+    last_bot = _last_turn(history, "assistant")
+    previous_user = _last_turn(history, "user")
     current_topic = _topic(text)
-    last_bot = _last_assistant(history)
-    greeting = bool(re.fullmatch(r"(こんにちは|こんばんは|おはよう|やあ|hello|hi)[！!。 ]*", text, re.I))
-    thanks = bool(re.search(r"(ありがとう|ありがと|助かった|感謝)", text))
-    farewell = bool(re.search(r"(おやすみ|またね|じゃあね|落ちるね)", text))
 
     if _is_only_punctuation(text):
-        return "「？」だけだと、どこが分からなかったのか判断できないよ。直前の返事のどの部分が気になった？"
-    if greeting:
-        return random.choice([
-            f"やあ、{username}。今日は何してた？",
-            "こんにちは。何か面白いことあった？",
-            "お、来たね。雑談でも質問でもどうぞ。",
-        ])
-    if thanks:
-        return random.choice(["どういたしまして！", "役に立ったならよかった。", "いつでも聞いてね。"])
-    if farewell:
-        return random.choice(["またね！", "おやすみ、ゆっくり休んでね。", "じゃあ、また話そう。"])
+        return "どの部分が分からなかった？言い換えて説明するよ。"
 
-    # A short reply after a question should be treated as the user's answer,
-    # not as a new topic that deserves a generic canned response.
-    if len(text) <= 35 and last_bot.endswith(("？", "?")):
-        return f"「{text}」のことだね。もう少し具体的に聞きたいんだけど、それはどんな状況の話？"
+    if re.fullmatch(r"(こんにちは|こんばんは|おはよう|やあ|hello|hi)[！!。 ]*", text, re.I):
+        return random.choice(["やあ！今日は何してた？", "こんにちは。何か面白いことあった？",
+                              "お、来たね。雑談しよう。"])
+    if re.search(r"(ありがとう|ありがと|助かった|感謝)", text):
+        return random.choice(["どういたしまして！", "役に立ったならよかった。", "いつでも聞いてね。"])
+    if re.search(r"(おやすみ|またね|じゃあね|落ちるね)", text):
+        return random.choice(["またね！", "おやすみ、ゆっくり休んでね。"])
+
+    # Never repeat the same broad clarification in a loop.
+    if "どんな状況の話" in last_bot or "具体的に聞きたい" in last_bot:
+        if len(text) <= 30:
+            if current_topic in {"ばなな", "バナナ"}:
+                return "バナナの話に変わった？食べ物のバナナのことかな。"
+            return "なるほど、少し分かってきた。今の一言は、さっきの話の答え？それとも別の話題？"
+        return "なるほど。さっきより内容が分かったよ。続けて話してみて。"
+
+    # If the user answers a concrete question, acknowledge the answer without
+    # quoting it back and asking the same question again.
+    if last_bot.endswith(("？", "?")) and len(text) <= 45:
+        if current_topic in {"ばなな", "バナナ"}:
+            return "バナナのこと？食べ物の話をしてるのかな、それとも何かの例え？"
+        return random.choice([
+            "そういうことか。もう少し前後の話も聞かせて。",
+            "なるほど、答えてくれてありがとう。そこからどうなったの？",
+            "分かった。今の話について、もう一つだけ聞いてもいい？",
+        ])
 
     if len(text) <= 2:
         return "もう少し言葉を足してくれる？一言だけだと意味を取り違えそう。"
 
-    if previous_topic and current_topic and (
-        previous_topic in current_topic or current_topic in previous_topic
-    ):
-        return f"「{current_topic}」の話だね。前に出た内容と合わせると、どの点を知りたい？"
+    if re.fullmatch(r"(ばなな|バナナ)", text, re.I):
+        return random.choice(["バナナ食べたいって話？", "急にバナナ！食べ物の話かな？",
+                              "バナナについて何か知りたい？"])
 
-    # Avoid false agreement and fabricated understanding on unrelated fragments.
     if len(text) <= 24:
-        return f"「{text}」って、どういう意味や状況で言った？意図を確認してから返したい。"
+        return f"それはどういう意味で言った？別の話題なら、そのまま続けて大丈夫だよ。"
 
     if re.search(r"(どう思う|意見|考え)", text):
-        return f"{text} についてだね。今の情報だけだと決めつけたくないから、何を一番重視して考えればいい？"
+        return "そのことについて意見を聞きたいんだね。何を一番重視して考えればいい？"
 
-    return f"{text} という話だね。僕の理解が合っているか確認したいんだけど、特に伝えたいポイントはどこ？"
+    return random.choice([
+        "なるほど。その話の続きも聞きたいな。",
+        "そうなんだ。そこに至った経緯も気になる。",
+        "今の話で、特に大事なのはどの部分だと思う？",
+    ])

@@ -1153,6 +1153,11 @@
     });
 
     el.rowsSelect.addEventListener('change', (e) => {
+      if (balls.length) {
+        showToast('玉が落下中は段数を変更できません');
+        el.rowsSelect.value = String(state.rows);
+        return;
+      }
       state.rows = parseInt(e.target.value, 10);
       balls = [];
       pegRipples = [];

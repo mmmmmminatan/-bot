@@ -62,7 +62,13 @@ def main():
     output = Path(args.output)
     output.parent.mkdir(parents=True, exist_ok=True)
     torch.save(
-        {"config": config.__dict__, "model": model.state_dict()},
+        {
+            "config": config.__dict__,
+            "model": model.state_dict(),
+            "training_complete": True,
+            "training_steps": args.steps,
+            "training_tokens": len(tokens),
+        },
         output,
     )
     tokenizer.save(str(output.with_suffix(".tokenizer.json")))

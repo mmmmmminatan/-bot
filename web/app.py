@@ -934,6 +934,23 @@ def global_header_css():
     return send_from_directory(BASE_DIR, "global-header.css", mimetype="text/css")
 
 
+@app.get("/mbet-home-icon.png")
+@app.get("/apple-touch-icon.png")
+@app.get("/favicon.png")
+def mbet_home_icon_file():
+    # Public icon endpoint: must return PNG bytes directly without Discord login.
+    response = send_from_directory(
+        BASE_DIR,
+        "mbet-home-icon.png",
+        mimetype="image/png",
+        max_age=86400,
+    )
+    response.headers["Content-Type"] = "image/png"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Cache-Control"] = "public, max-age=86400"
+    return response
+
+
 @app.get("/")
 def home():
     return send_from_directory(BASE_DIR, "index.html")

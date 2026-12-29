@@ -837,7 +837,7 @@
         });
         const result = await response.json().catch(()=>({}));
         if (!response.ok || !result.ok) throw new Error(result.message || 'OWO精算に失敗しました');
-        recordResult(ball.bet,numericMultiplier,slotIndex,ball.difficulty,result);
+        recordResult(ball.bet,rawMultiplier,slotIndex,ball.difficulty,result);
       } catch(error) {
         showToast(error.message || 'OWO精算に失敗しました。残高を再読み込みします', 'error');
         await loadOwoBalance();

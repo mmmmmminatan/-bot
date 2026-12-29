@@ -487,8 +487,10 @@
       const MAX_TARGET = 98.00;
 
       const state = {
-        balance: 1000.0,
-        betAmount: 1.0,
+        balance: 0,
+        balanceReady: false,
+        csrfToken: null,
+        betAmount: 1,
         target: 50.00,        // スライダーの閾値 (2.00 ~ 98.00)
         isRollOver: true,     // true: ロールオーバー (右側が緑), false: ロールアンダー (左側が緑)
         winChance: 50.0000,   // %
@@ -838,105 +840,143 @@
         }
       }
 
-      function executeRoll() {
+      async function executeRoll() {
         if (isRolling) return;
         const bet = Number(el.inputBetAmount ? el.inputBetAmount.value : state.betAmount);
-        if (!Number.isFinite(bet) || bet <= 0) {
-          showToast('ベット額を入力してください', 'error');
+        if (!state.balanceReady || !state.csrfToken) {
+          showToast('ログインとOWO残高の読み込みが必要です', 'error');
+          return;
+        }
+        if (!Number.isSafeInteger(bet) || bet < 1) {
+          showToast('BETは1 OWO以上の整数で入力してください', 'error');
           return;
         }
         if (bet > state.balance) {
-          showToast('残高が不足しています', 'error');
+          showToast('OWOスコアが不足しています', 'error');
           return;
         }
 
         isRolling = true;
         state.betAmount = bet;
-        state.balance = Number((state.balance - bet).toFixed(8));
         if (el.betActionBtn) el.betActionBtn.disabled = true;
+        try {
+          const response = await fetch('/api/dice/play', {
+            method: 'POST',
+            credentials: 'same-origin',
+            cache: 'no-store',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-CSRF-Token': state.csrfToken
+            },
+            body: JSON.stringify({
+              bet,
+              target: Math.round(state.target * 100),
+              is_roll_over: state.isRollOver
+            })
+          });
+          const result = await response.json();
+          if (!response.ok || !result.ok) {
+            if (Number.isFinite(Number(result.balance))) {
+              state.balance = Number(result.balance);
+              renderAll();
+            }
+            throw new Error(result.message || 'ベットに失敗しました');
+          }
 
-        const finalRoll = generateFairRoll();
-        const startVal = currentMarkerValue;
-        const duration = 420;
-        const startTime = performance.now();
-        let lastTickTime = 0;
-
-        if (el.resultMarker) {
-          el.resultMarker.classList.remove('opacity-0', 'animate-pop');
-          el.resultMarker.classList.add('rolling');
-        }
-
-        function step(now) {
-          const elapsed = now - startTime;
-          const t = clamp(elapsed / duration, 0, 1);
-          const eased = 1 - Math.pow(1 - t, 3);
-          const val = startVal + (finalRoll - startVal) * eased;
-
+          const finalRoll = Number(result.roll);
+          const win = Boolean(result.win);
+          const payout = Number(result.payout || 0);
+          const netProfit = Number(result.net || (payout - bet));
+          state.balance = Number(result.balance);
+          if (window.updateGlobalBalance) window.updateGlobalBalance(state.balance);
+          const startVal = currentMarkerValue;
+          const duration = 420;
+          const startTime = performance.now();
+          let lastTickTime = 0;
           if (el.resultMarker) {
-            el.resultMarker.style.left = getMarkerLeftPercent(val);
+            el.resultMarker.classList.remove('opacity-0', 'animate-pop');
+            el.resultMarker.classList.add('rolling');
+          }
+
+          await new Promise(resolve => {
+            function step(now) {
+              const t = clamp((now - startTime) / duration, 0, 1);
+              const eased = 1 - Math.pow(1 - t, 3);
+              const val = startVal + (finalRoll - startVal) * eased;
+              if (el.resultMarker) el.resultMarker.style.left = getMarkerLeftPercent(val);
+              if (el.resultValueText) {
+                el.resultValueText.textContent = val.toFixed(2);
+                el.resultValueText.className = 'absolute font-mono font-extrabold text-xs sm:text-sm tracking-tight ' + (val > state.target === state.isRollOver ? 'text-stake-green' : 'text-stake-red');
+              }
+              if (now - lastTickTime > 55) { playSound('diceTick'); lastTickTime = now; }
+              if (t < 1) requestAnimationFrame(step);
+              else resolve();
+            }
+            requestAnimationFrame(step);
+          });
+
+          currentMarkerValue = finalRoll;
+          if (el.resultMarker) {
+            el.resultMarker.classList.remove('rolling');
+            el.resultMarker.style.left = getMarkerLeftPercent(finalRoll);
+            el.resultMarker.classList.add('animate-pop');
           }
           if (el.resultValueText) {
-            el.resultValueText.textContent = val.toFixed(2);
-            const winNow = isWinningValue(val);
-            el.resultValueText.className = `absolute font-mono font-extrabold text-xs sm:text-sm tracking-tight drop-shadow-[0_1px_1px_rgba(255,255,255,0.9)] ${winNow ? 'text-stake-green' : 'text-stake-red'}`;
+            el.resultValueText.textContent = finalRoll.toFixed(2);
+            el.resultValueText.className = 'absolute font-mono font-extrabold text-xs sm:text-sm tracking-tight ' + (win ? 'text-stake-green' : 'text-stake-red');
           }
-
-          if (now - lastTickTime > 55) {
-            playSound('diceTick');
-            lastTickTime = now;
+          state.stats.wagered += bet;
+          state.stats.profit += netProfit;
+          state.stats.profitHistory.push(state.stats.profit);
+          if (state.stats.profitHistory.length > 60) state.stats.profitHistory.shift();
+          if (win) state.stats.wins += 1; else state.stats.losses += 1;
+          state.history.push({ value: finalRoll, win });
+          if (state.history.length > 30) state.history.shift();
+          playSound(win ? 'win' : 'loss');
+          renderHistory();
+          renderStats();
+          renderAll();
+          if (state.isAutoRunning) {
+            state.autoRemaining -= 1;
+            if (el.autoRemainingLabel) el.autoRemainingLabel.textContent = `残り: ${Math.max(0, state.autoRemaining)}`;
+            if (state.autoRemaining <= 0) stopAutoBet();
+            else state.autoTimer = setTimeout(executeRoll, 380);
           }
-
-          if (t < 1) {
-            requestAnimationFrame(step);
-          } else {
-            currentMarkerValue = finalRoll;
-            const win = isWinningValue(finalRoll);
-            const payout = win ? bet * state.multiplier : 0;
-            const netProfit = payout - bet;
-
-            state.balance = Number((state.balance + payout).toFixed(8));
-            state.stats.wagered = Number((state.stats.wagered + bet).toFixed(8));
-            state.stats.profit = Number((state.stats.profit + netProfit).toFixed(8));
-            state.stats.profitHistory.push(state.stats.profit);
-            if (state.stats.profitHistory.length > 60) state.stats.profitHistory.shift();
-            if (win) state.stats.wins += 1;
-            else state.stats.losses += 1;
-
-            state.history.push({ value: finalRoll, win });
-            if (state.history.length > 30) state.history.shift();
-
-            if (el.resultMarker) {
-              el.resultMarker.classList.remove('rolling');
-              el.resultMarker.style.left = getMarkerLeftPercent(finalRoll);
-              void el.resultMarker.offsetWidth;
-              el.resultMarker.classList.add('animate-pop');
-            }
-            if (el.resultValueText) {
-              el.resultValueText.textContent = finalRoll.toFixed(2);
-              el.resultValueText.className = `absolute font-mono font-extrabold text-xs sm:text-sm tracking-tight drop-shadow-[0_1px_1px_rgba(255,255,255,0.9)] ${win ? 'text-stake-green' : 'text-stake-red'}`;
-            }
-
-            playSound(win ? 'win' : 'loss');
-            renderHistory();
-            renderStats();
-            isRolling = false;
-            if (el.betActionBtn) el.betActionBtn.disabled = false;
-
-            if (state.isAutoRunning) {
-              state.autoRemaining -= 1;
-              if (el.autoRemainingLabel) {
-                el.autoRemainingLabel.textContent = `残り: ${Math.max(0, state.autoRemaining)}`;
-              }
-              if (state.autoRemaining <= 0) {
-                stopAutoBet();
-              } else {
-                state.autoTimer = setTimeout(executeRoll, 380);
-              }
-            }
+        } catch (error) {
+          showToast(error.message || '精算に失敗しました', 'error');
+          if (error.message && /ログイン|再読み込み/.test(error.message)) {
+            state.balanceReady = false;
+            loadOwoBalance();
           }
+        } finally {
+          isRolling = false;
+          if (el.betActionBtn) el.betActionBtn.disabled = false;
         }
+      }
 
-        requestAnimationFrame(step);
+      async function loadOwoBalance() {
+        try {
+          const response = await fetch('/api/me', {
+            credentials: 'same-origin',
+            cache: 'no-store'
+          });
+          const me = await response.json();
+          if (!response.ok || !me.authenticated || !me.csrf_token) {
+            throw new Error('Discordログインが必要です');
+          }
+          state.balance = Number(me.owo_balance ?? me.balance ?? me.score ?? 0);
+          state.csrfToken = me.csrf_token;
+          state.balanceReady = true;
+          state.betAmount = Math.max(1, Math.min(state.betAmount, state.balance || 1));
+          if (el.inputBetAmount) el.inputBetAmount.value = String(state.betAmount);
+          renderAll();
+          if (window.updateGlobalBalance) window.updateGlobalBalance(state.balance);
+        } catch (error) {
+          state.balanceReady = false;
+          state.balance = 0;
+          showToast(error.message || 'OWO残高を取得できません', 'error');
+          renderAll();
+        }
       }
 
       function stopAutoBet() {
@@ -1077,8 +1117,7 @@
       if (el.resetBalanceBtn) {
         el.resetBalanceBtn.addEventListener('click', () => {
           if (state.isAutoRunning) stopAutoBet();
-          state.balance = 1000.0;
-          showToast('デモ残高を 1,000.00000000 に補充しました');
+          showToast('OWO残高はサーバー管理です。補充できません。', 'error');
         });
       }
 
@@ -1127,6 +1166,7 @@
       syncFromTarget(state.target);
       renderHistory();
       renderStats();
+      loadOwoBalance();
     })();
   </script>
 </body>

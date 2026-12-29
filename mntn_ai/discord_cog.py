@@ -208,12 +208,16 @@ class MNTNAICog(commands.Cog):
     async def training_consent(self, interaction: discord.Interaction, enabled: bool):
         try:
             await asyncio.to_thread(set_consent, interaction.user.id, enabled)
-        except Exception:
+        except Exception as exc:
             log.exception("Failed to update MNTN training consent")
-            await interaction.response.send_message(
-                "設定を保存できなかったよ。データベース接続を確認してね。",
-                ephemeral=True,
-            )
+            message = "設定を保存できなかったよ。データベース接続を確認してね。"
+            try:
+                if interaction.response.is_done():
+                    await interaction.followup.send(message, ephemeral=True)
+                else:
+                    await interaction.response.send_message(message, ephemeral=True)
+            except discord.HTTPException:
+                log.exception("Could not send MNTN training consent error response")
             return
         if enabled:
             text = ("同意を保存したよ。これからの会話は学習候補として保存されるよ。"

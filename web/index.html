@@ -1679,5 +1679,20 @@
 .game-category .game>div:not(.game-icon){display:none!important}
 </style>
 
+<style id="category-spacing-match-mbet-original">
+/* Keep the same 10px card spacing used by MBET ORIGINAL in every category. */
+.game-category .games,
+.game-category[aria-labelledby="slotsTitle"] .games,
+.game-category.online-casino-category .games {
+  column-gap:10px!important;
+  row-gap:10px!important;
+  gap:10px!important;
+}
+.game-category[aria-labelledby="slotsTitle"] .game,
+.game-category.online-casino-category .game {
+  margin:0!important;
+}
+</style>
+
 </body>
 </html>

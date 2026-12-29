@@ -964,8 +964,8 @@
       // Draw subtle expanding peg ripples
       for (let i = pegRipples.length - 1; i >= 0; i--) {
         const rp = pegRipples[i];
-        rp.radius += 0.32;
-        rp.alpha -= 0.11;
+        rp.radius += 0.45;
+        rp.alpha -= 0.06;
         if (rp.alpha <= 0) {
           pegRipples.splice(i, 1);
           continue;
@@ -1041,14 +1041,8 @@
 
               // Reflect velocity with slightly damped horizontal spread
               const dot = b.vx * nx + b.vy * ny;
-              // Resolve only incoming collisions; do not repeatedly bounce
-              // a ball that is already moving away from the peg.
-              if (dot < 0) {
-                b.vx = (b.vx - 2 * dot * nx) * 0.62;
-                b.vy = (b.vy - 2 * dot * ny) * 0.72;
-              }
-              // Prevent the ball from hovering on a peg.
-              b.vy = Math.max(0.28, b.vy);
+              b.vx = (b.vx - 2 * dot * nx) * 0.45;
+              b.vy = (b.vy - 2 * dot * ny) * 0.62;
 
               // Very subtle deflection bias toward center only near vertical hits
               if (Math.abs(nx) < 0.14) {
@@ -1061,7 +1055,7 @@
               const key = `${p.r}-${p.c}`;
               if (b.lastPegKey !== key) {
                 b.lastPegKey = key;
-                if (pegRipples.length < 7) {
+                if (pegRipples.length < 18) {
                   pegRipples.push({ x: p.x, y: p.y, radius: pegRadius + 0.5, alpha: 0.35 });
                 }
                 sound.playPegTick();

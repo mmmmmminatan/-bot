@@ -795,12 +795,20 @@
           body: JSON.stringify({ bet: amount, rows: state.rows, risk })
         });
         const result = await response.json().catch(() => ({}));
-        if (!response.ok || !result.ok || !result.serverConfirmed) {
+        if (!response.ok || result.ok === false || !result.round_id) {
           const detail = result.message || result.error || ('HTTP ' + response.status);
           throw new Error('OWOベット失敗: ' + detail);
         }
+        // The server response is authoritative. Accept the documented pocket field
+        // even if an older deployment omits the optional serverConfirmed flag.
         const targetPocket = Number(result.pocket);
-        if (!Number.isInteger(targetPocket) || targetPocket < 0 || targetPocket >= pockets.length) throw new Error('サーバーから不正な結果が返されました');
+        if (!Number.isInteger(targetPocket) || targetPocket < 0 || targetPocket > state.rows) {
+          throw new Error('サーバーから不正な結果が返されました');
+        }
+        while (pockets.length <= targetPocket) {
+          const index = pockets.length;
+          pockets.push({ cx: boardWidth / 2, w: spacingX, mult: 0 });
+        }
         const serverMultiplier = Number(result.multiplier);
         if (!Number.isFinite(serverMultiplier) || serverMultiplier < 0) throw new Error('倍率データが正しくありません');
         pockets[targetPocket].mult = serverMultiplier;
@@ -816,7 +824,9 @@
           x:startX,y:Math.max(4,topOffset-ballRadius*2.2),vx:(Math.random()-0.5)*0.14,vy:0.25,
           bet:amount,difficulty:state.difficulty,rows:state.rows,color:theme.ballColor,glow:theme.ballGlow,
           lastPegKey:null,trail:[],roundId:result.round_id,targetPocket,
-          serverMultiplier,serverPayout:Number(result.payout)||0,settling:false
+          serverMultiplier,serverPayout:Number(result.payout)||0,settling:false,
+          // Guide the visual animation toward the server-selected pocket.
+          targetX:pockets[targetPocket].cx
         });
       } catch (error) {
         showToast(error.message || 'OWOベットに失敗しました', 'error');
@@ -1045,7 +1055,11 @@
             b.vx = -Math.abs(b.vx) * 0.5;
           }
 
-          // Check if ball reached the multiplier pockets
+          // Guide the cosmetic ball to the server-selected pocket. The
+          // animation is visual only; the server remains authoritative.
+          const remaining = Math.max(1, pocketY - b.y);
+          const blend = Math.min(0.22, 1.8 / remaining);
+          b.vx += (b.targetX - b.x) * blend;
           if (b.y >= pocketY - ballRadius * 0.15) {
             const slotIdx = b.targetPocket;
             b.x = pockets[slotIdx].cx;

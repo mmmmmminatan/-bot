@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Stake風 ダイスゲーム (Dice)</title>
+  <title>Mbet OWO CASINO DICE (Dice)</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Google Fonts: Inter & JetBrains Mono -->
@@ -118,10 +118,6 @@
       transition: none !important;
       animation: none !important;
       filter: none !important;
-    }
-    .dice-result-marker.rolling {
-      transition: none !important;
-      animation: none !important;
     }
 
     @keyframes popBounce {
@@ -291,7 +287,6 @@
       <div id="inline-live-stats" class="w-full bg-stake-bg rounded-lg border border-stake-border overflow-hidden order-1">
         <div class="flex items-center justify-between px-3 py-2.5 bg-[#162632] select-none">
           <button id="inline-stats-toggle-body" type="button" class="flex items-center gap-2 text-xs sm:text-sm font-bold text-[#c3cfd9] hover:text-white transition cursor-pointer flex-1 text-left">
-            <!-- 3本バーアイコン（画像風） -->
             <svg class="w-4 h-4 text-[#9fb3c8] shrink-0" viewBox="0 0 24 24" fill="currentColor">
               <rect x="3" y="13" width="4" height="8" rx="1.2"/>
               <rect x="10" y="4" width="4" height="17" rx="1.2"/>
@@ -353,9 +348,9 @@
         </div>
       </div>
 
-      <!-- モバイルではベットボタンを上部に配置して親指で押しやすくする（デスクトップでは下部に配置） -->
+      <!-- ベットボタン -->
       <button id="bet-action-btn" type="button"
-        class="bet-btn w-full py-3.5 sm:py-4 rounded-lg bg-stake-blue hover:bg-stake-blueHover text-white font-bold text-sm sm:text-base shadow-blue-glow cursor-pointer flex items-center justify-center gap-2 order-2">
+        class="bet-btn w-full py-3.5 sm:py-4 rounded-lg bg-stake-blue hover:bg-stake-blueHover text-white font-bold text-sm sm:text-base shadow-blue-glow cursor-pointer flex items-center justify-center gap-2 order-2 disabled:opacity-60 disabled:cursor-not-allowed">
         <span id="bet-btn-text">ベット</span>
       </button>
 
@@ -401,7 +396,6 @@
 
       <!-- 自動ベット設定エリア（自動タブ選択時に表示） -->
       <div id="auto-settings-panel" class="hidden flex-col gap-3 order-4 bg-stake-bg/50 p-3 rounded-lg border border-stake-border">
-        <!-- ベット回数 -->
         <div>
           <div class="flex items-center justify-between text-xs font-semibold text-stake-muted mb-1">
             <span>ベット回数 (0 = 無制限)</span>
@@ -424,7 +418,7 @@
 
   </main>
 
-  <!-- ==================== ライブ統計フローティングモーダル（スクショ風） ==================== -->
+  <!-- ==================== ライブ統計フローティングモーダル ==================== -->
   <div id="live-stats-modal" class="hidden fixed bottom-4 right-4 z-40 w-80 bg-stake-panel border border-stake-border rounded-xl shadow-2xl overflow-hidden">
     <div class="flex items-center justify-between px-3.5 py-2.5 bg-stake-bg border-b border-stake-border">
       <div class="flex items-center gap-2 text-xs font-bold text-white">
@@ -447,7 +441,6 @@
       </div>
     </div>
     <div class="p-3.5 flex flex-col gap-3">
-      <!-- 損益推移スパークラインSVG -->
       <div class="w-full h-24 bg-stake-bg rounded-lg border border-stake-border p-2 relative">
         <svg id="stats-chart" viewBox="0 0 260 70" class="w-full h-full overflow-visible">
           <line x1="0" y1="35" x2="260" y2="35" stroke="#2f4553" stroke-width="1" stroke-dasharray="3 3"/>
@@ -455,7 +448,6 @@
           <polyline id="stats-polyline" fill="none" stroke="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="0,35"/>
         </svg>
       </div>
-      <!-- 数値サマリー -->
       <div class="grid grid-cols-2 gap-2 text-xs">
         <div class="bg-stake-bg p-2 rounded-lg border border-stake-border">
           <div class="text-stake-muted text-[11px]">利益</div>
@@ -481,8 +473,8 @@
       // ==========================================
       // 1. ゲーム状態管理 (State)
       // ==========================================
-      const HOUSE_EDGE = 0.02; // 2% ハウスエッジ (RTP 98% -> 50%で1.96倍)
-      const RTP_PERCENT = (1 - HOUSE_EDGE) * 100; // 98
+      const HOUSE_EDGE = 0.02;
+      const RTP_PERCENT = (1 - HOUSE_EDGE) * 100;
       const MIN_TARGET = 2.00;
       const MAX_TARGET = 98.00;
 
@@ -490,23 +482,24 @@
         balance: 0,
         balanceReady: false,
         csrfToken: null,
-        betAmount: (() => { try { const saved = Number(localStorage.getItem('dice_last_bet_amount')); return Number.isSafeInteger(saved) && saved >= 1 ? Math.min(saved, 1000000) : 1; } catch (_) { return 1; } })(),
-        target: 50.00,        // スライダーの閾値 (2.00 ~ 98.00)
-        isRollOver: true,     // true: ロールオーバー (右側が緑), false: ロールアンダー (左側が緑)
-        winChance: 50.0000,   // %
-        multiplier: 1.9600,   // ×
+        betAmount: (() => {
+          try {
+            const saved = Number(localStorage.getItem('dice_last_bet_amount'));
+            return Number.isSafeInteger(saved) && saved >= 1 ? Math.min(saved, 1000000) : 1;
+          } catch (_) {
+            return 1;
+          }
+        })(),
+        target: 50.00,
+        isRollOver: true,
+        winChance: 50.0000,
+        multiplier: 1.9600,
         soundEnabled: true,
-        mode: 'manual',       // 'manual' | 'auto'
+        mode: 'manual',
         isAutoRunning: false,
         autoTimer: null,
-        autoTotalCount: 10,
         autoRemaining: 0,
-        baseBetAmount: 1.0,
-        onWinReset: true,
-        onWinInc: 0,
-        onLossReset: true,
-        onLossInc: 0,
-        history: [],          // { value: number, win: boolean }
+        history: [],
         stats: {
           profit: 0,
           wagered: 0,
@@ -653,6 +646,10 @@
 
       function showToast(msg, type = 'info') {
         if (!el.toastContainer) return;
+        const existing = Array.from(el.toastContainer.children);
+        if (existing.length >= 2) {
+          existing[0].remove();
+        }
         const div = document.createElement('div');
         const colorClass = type === 'error'
           ? 'bg-stake-red/95 border-red-400/40'
@@ -664,7 +661,7 @@
           div.style.opacity = '0';
           div.style.transition = 'opacity 0.25s ease';
           setTimeout(() => div.remove(), 260);
-        }, 2000);
+        }, 2200);
       }
 
       function computeWinChance(target, isRollOver) {
@@ -734,16 +731,10 @@
       }
 
       // ==========================================
-      // 5. ダイスロール実行（滑らかな移動 + カチカチ音）
+      // 5. ダイスロール実行
       // ==========================================
       let isRolling = false;
       let currentMarkerValue = 50.0;
-
-      function generateFairRoll() {
-        const arr = new Uint32Array(1);
-        crypto.getRandomValues(arr);
-        return Number(((arr[0] % 10000) / 100).toFixed(2));
-      }
 
       function renderHistory() {
         if (!el.historyBar) return;
@@ -793,15 +784,10 @@
             const p1 = points[i];
             const p2 = points[i + 1];
 
-            // 基準線(y = 35)をまたぐ場合は交点で分割して上=緑・下=赤にする
             if ((p1.y - baselineY) * (p2.y - baselineY) < 0) {
               const t = (baselineY - p1.y) / (p2.y - p1.y);
               const mid = { x: p1.x + (p2.x - p1.x) * t, y: baselineY };
-              const segs = [
-                [p1, mid],
-                [mid, p2]
-              ];
-              segs.forEach(([a, b]) => {
+              [[p1, mid], [mid, p2]].forEach(([a, b]) => {
                 const avgY = (a.y + b.y) / 2;
                 const color = avgY <= baselineY ? '#00e701' : '#e9113c';
                 parts.push(`<line x1="${a.x.toFixed(1)}" y1="${a.y.toFixed(1)}" x2="${b.x.toFixed(1)}" y2="${b.y.toFixed(1)}" stroke="${color}" stroke-width="${strokeWidth}" stroke-linecap="round"/>`);
@@ -840,19 +826,30 @@
         }
       }
 
+      function stopAutoBet() {
+        state.isAutoRunning = false;
+        if (state.autoTimer) clearTimeout(state.autoTimer);
+        state.autoTimer = null;
+        if (el.betBtnText) el.betBtnText.textContent = 'ベット';
+        if (el.autoRemainingLabel) el.autoRemainingLabel.classList.add('hidden');
+      }
+
       async function executeRoll() {
         if (isRolling) return;
         const bet = Number(el.inputBetAmount ? el.inputBetAmount.value : state.betAmount);
         if (!state.balanceReady || !state.csrfToken) {
+          stopAutoBet();
           showToast('ログインとOWO残高の読み込みが必要です', 'error');
           return;
         }
         if (!Number.isSafeInteger(bet) || bet < 1 || bet > 1000000) {
+          stopAutoBet();
           showToast('BETは1〜1,000,000 OWOで入力してください', 'error');
           return;
         }
         try { localStorage.setItem('dice_last_bet_amount', String(bet)); } catch (_) {}
         if (bet > state.balance) {
+          stopAutoBet();
           showToast('OWOスコアが不足しています', 'error');
           return;
         }
@@ -860,9 +857,8 @@
         isRolling = true;
         state.betAmount = bet;
         if (el.betActionBtn) el.betActionBtn.disabled = true;
+
         try {
-          // Refresh the authenticated session and CSRF token immediately before
-          // placing a bet, so a stale page/session token cannot be submitted.
           const meResponse = await fetch('/api/me', {
             method: 'GET',
             credentials: 'include',
@@ -872,9 +868,10 @@
           const me = await meResponse.json().catch(() => ({}));
           const freshToken = me.dice_csrf_token || me.csrf_token;
           if (!meResponse.ok || !me.authenticated || !freshToken) {
-            throw new Error('ログイン情報を確認できません。ページを再読み込みしてください。');
+            throw new Error(`ログイン情報を確認できません (${meResponse.status})`);
           }
           state.csrfToken = freshToken;
+
           const response = await fetch('/api/dice/play', {
             method: 'POST',
             credentials: 'include',
@@ -890,25 +887,29 @@
               is_roll_over: state.isRollOver
             })
           });
+
           const result = await response.json().catch(() => ({}));
           if (!response.ok || !result.ok) {
             if (Number.isFinite(Number(result.balance))) {
               state.balance = Number(result.balance);
               renderAll();
             }
-            throw new Error(result.message || 'ベットに失敗しました');
+            const detail = result.message || result.error || `HTTP ${response.status}`;
+            throw new Error(detail);
           }
 
           const finalRoll = Number(result.roll);
           const win = Boolean(result.win);
           const payout = Number(result.payout || 0);
-          const netProfit = Number(result.net || (payout - bet));
+          const netProfit = Number(result.net ?? (payout - bet));
           state.balance = Number(result.balance);
           if (window.updateGlobalBalance) window.updateGlobalBalance(state.balance);
+
           const startVal = currentMarkerValue;
           const duration = 420;
           const startTime = performance.now();
           let lastTickTime = 0;
+
           if (el.resultMarker) {
             el.resultMarker.classList.remove('opacity-0', 'animate-pop');
             el.resultMarker.classList.add('rolling');
@@ -922,7 +923,8 @@
               if (el.resultMarker) el.resultMarker.style.left = getMarkerLeftPercent(val);
               if (el.resultValueText) {
                 el.resultValueText.textContent = val.toFixed(2);
-                el.resultValueText.className = 'absolute font-mono font-extrabold text-xs sm:text-sm tracking-tight ' + (val > state.target === state.isRollOver ? 'text-stake-green' : 'text-stake-red');
+                el.resultValueText.className = 'absolute font-mono font-extrabold text-xs sm:text-sm tracking-tight ' +
+                  (isWinningValue(val) ? 'text-stake-green' : 'text-stake-red');
               }
               if (now - lastTickTime > 55) { playSound('diceTick'); lastTickTime = now; }
               if (t < 1) requestAnimationFrame(step);
@@ -939,8 +941,10 @@
           }
           if (el.resultValueText) {
             el.resultValueText.textContent = finalRoll.toFixed(2);
-            el.resultValueText.className = 'absolute font-mono font-extrabold text-xs sm:text-sm tracking-tight ' + (win ? 'text-stake-green' : 'text-stake-red');
+            el.resultValueText.className = 'absolute font-mono font-extrabold text-xs sm:text-sm tracking-tight ' +
+              (win ? 'text-stake-green' : 'text-stake-red');
           }
+
           state.stats.wagered += bet;
           state.stats.profit += netProfit;
           state.stats.profitHistory.push(state.stats.profit);
@@ -948,10 +952,12 @@
           if (win) state.stats.wins += 1; else state.stats.losses += 1;
           state.history.push({ value: finalRoll, win });
           if (state.history.length > 30) state.history.shift();
+
           playSound(win ? 'win' : 'loss');
           renderHistory();
           renderStats();
           renderAll();
+
           if (state.isAutoRunning) {
             state.autoRemaining -= 1;
             if (el.autoRemainingLabel) el.autoRemainingLabel.textContent = `残り: ${Math.max(0, state.autoRemaining)}`;
@@ -959,8 +965,9 @@
             else state.autoTimer = setTimeout(executeRoll, 380);
           }
         } catch (error) {
-          showToast(error.message || '精算に失敗しました', 'error');
-          if (error.message && /ログイン|再読み込み/.test(error.message)) {
+          stopAutoBet();
+          showToast(error.message || 'ベットに失敗しました', 'error');
+          if (error.message && /ログイン|401|403/.test(error.message)) {
             state.balanceReady = false;
             loadOwoBalance();
           }
@@ -973,10 +980,11 @@
       async function loadOwoBalance() {
         try {
           const response = await fetch('/api/me', {
-            credentials: 'same-origin',
-            cache: 'no-store'
+            credentials: 'include',
+            cache: 'no-store',
+            headers: { 'Accept': 'application/json' }
           });
-          const me = await response.json();
+          const me = await response.json().catch(() => ({}));
           if (!response.ok || !me.authenticated || !(me.dice_csrf_token || me.csrf_token)) {
             throw new Error('Discordログインが必要です');
           }
@@ -993,14 +1001,6 @@
           showToast(error.message || 'OWO残高を取得できません', 'error');
           renderAll();
         }
-      }
-
-      function stopAutoBet() {
-        state.isAutoRunning = false;
-        if (state.autoTimer) clearTimeout(state.autoTimer);
-        state.autoTimer = null;
-        if (el.betBtnText) el.betBtnText.textContent = 'ベット';
-        if (el.autoRemainingLabel) el.autoRemainingLabel.classList.add('hidden');
       }
 
       // ==========================================
@@ -1131,7 +1131,6 @@
         });
       }
 
-      // 残高リセット
       if (el.resetBalanceBtn) {
         el.resetBalanceBtn.addEventListener('click', () => {
           if (state.isAutoRunning) stopAutoBet();
@@ -1139,7 +1138,6 @@
         });
       }
 
-      // サウンド切り替え
       if (el.soundToggleBtn) {
         el.soundToggleBtn.addEventListener('click', () => {
           state.soundEnabled = !state.soundEnabled;
@@ -1148,7 +1146,6 @@
         });
       }
 
-      // ライブ統計モーダル開閉・リセット
       if (el.statsToggleBtn) {
         el.statsToggleBtn.addEventListener('click', () => {
           el.inlineLiveStats?.classList.remove('hidden');
@@ -1159,7 +1156,6 @@
         el.liveStatsModal?.classList.add('hidden');
       });
 
-      // インラインライブ統計の開閉・非表示・リセット
       function toggleInlineStatsBody() {
         if (!el.inlineStatsBody) return;
         const isHidden = el.inlineStatsBody.classList.toggle('hidden');

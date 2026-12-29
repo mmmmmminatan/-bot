@@ -134,9 +134,6 @@ class MNTNAICog(commands.Cog):
         content = message.content.strip()
         if not content:
             return
-        if len(content) > 1500:
-            await message.reply("メッセージが長いので、短く分けて送ってね。", mention_author=False)
-            return
         async with message.channel.typing():
             reply = make_reply(content, message.author.display_name)
             await message.reply(reply, mention_author=False, allowed_mentions=discord.AllowedMentions.none())

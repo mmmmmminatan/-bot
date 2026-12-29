@@ -57,3 +57,20 @@ large and diverse dataset, sufficient compute, repeated training, and evaluation
 The training pipeline is being prepared. No trained checkpoint or conversational
 inference backend is available yet, so the Discord reply handler is not powered
 by the learned model at this stage.
+
+
+## Persistent knowledge lookup
+
+The Discord integration now recognizes explicit Japanese definition requests such as
+`グリーンカレーって何？`, `BOSとは？`, and `〇〇の意味を教えて`.
+It first checks `mntn_ai_knowledge` through the shared `database.connect()`
+connection. If the term is not saved, it searches the Japanese Wikipedia public
+endpoints, returns a short summary with its source link, and stores the result for
+later conversations. No paid LLM API key is required.
+
+This is retrieval-based memory, not a weight update: it increases the facts MNTN AI
+can retrieve, but does not by itself improve the Transformer weights or teach it
+general reasoning. The first version only researches explicit definition-style
+questions and uses Japanese Wikipedia; it does not claim to understand every
+unknown word automatically. The database backend must be configured correctly in
+the deployment environment for persistent storage to work.

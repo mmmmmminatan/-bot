@@ -77,6 +77,23 @@
     .vip-promo-register{position:absolute;z-index:2;left:50%;bottom:3%;transform:translateX(-50%);display:block;width:min(44%,720px);line-height:0;transition:filter .15s,transform .15s}
     .vip-promo-register:hover{filter:brightness(1.08);transform:translateX(-50%) scale(1.02)}
     .vip-promo-register img{display:block;width:100%;height:auto}
+    /* Keep the supplied CTA artwork visible without native button chrome. */
+    #guestPromo .newyear-deposit-cta,
+    #guestPromo .guest-promo-login,
+    #guestPromo .vip-promo-register{
+      z-index:12!important;display:block!important;visibility:visible!important;
+      opacity:1!important;line-height:0!important;background:transparent!important;
+      border:0!important;outline:0!important;box-shadow:none!important;
+      padding:0!important;border-radius:0!important;appearance:none!important;
+      -webkit-appearance:none!important;overflow:visible!important;
+    }
+    #guestPromo .newyear-deposit-cta img,
+    #guestPromo .guest-promo-login img,
+    #guestPromo .vip-promo-register img{
+      display:block!important;width:100%!important;height:auto!important;
+      max-width:none!important;object-fit:contain!important;
+    }
+    #guestPromo .vip-promo-register{cursor:pointer!important}
     .guest-promo-info{position:absolute;z-index:4;right:3.5%;top:7%;width:6.5%;aspect-ratio:1;border:0;border-radius:50%;padding:0;background:transparent url('/game-icon-webp/info_icon_transparent_outside.webp?v=20261227-1') center/contain no-repeat;cursor:pointer}
     .vip-promo-info{position:absolute;z-index:4;right:3.5%;top:7%;width:6.5%;aspect-ratio:1;border:0;border-radius:50%;padding:0;background:transparent url('/game-icon-webp/info_icon_transparent_outside.webp?v=20261227-1') center/contain no-repeat;cursor:pointer}
     .promo-action{position:absolute;z-index:6;left:50%;bottom:5%;transform:translateX(-50%);display:inline-flex;align-items:center;justify-content:center;min-width:46%;max-width:88%;min-height:42px;padding:10px 22px;border:2px solid #ffe08a;border-radius:999px;background:linear-gradient(135deg,#ffcf55,#e58b16);box-shadow:0 4px 18px rgba(0,0,0,.55),0 0 18px rgba(255,196,55,.45);color:#261300!important;font-size:clamp(12px,2.8vw,18px);font-weight:950;line-height:1.15;text-align:center;text-decoration:none;white-space:nowrap;cursor:pointer;appearance:none}

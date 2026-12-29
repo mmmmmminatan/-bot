@@ -2015,27 +2015,9 @@ def api_dice_play():
     user = session.get('user')
     if not user:
         return jsonify({'ok': False, 'error': 'login_required'}), 401
-    token = session.get('csrf_token')
-    supplied_token = request.headers.get('X-CSRF-Token', '')
-    # Prefer the session token. Safari can retain an older page token while
-    # the session cookie is current; in that case accept only a strict HTTPS
-    # same-origin request (same host), never a cross-site POST.
-    origin = request.headers.get('Origin', '')
-    referer = request.headers.get('Referer', '')
-    same_origin = False
-    for candidate in (origin, referer):
-        if not candidate:
-            continue
-        try:
-            parsed = urlsplit(candidate)
-            if parsed.scheme == 'https' and parsed.netloc.lower() == request.host.lower():
-                same_origin = True
-                break
-        except Exception:
-            pass
-    if not (token and supplied_token and secrets.compare_digest(token, supplied_token)) and not same_origin:
-        return jsonify({'ok': False, 'error': 'csrf_failed',
-                        'message': 'ページを再読み込みしてからお試しください。'}), 403
+    token = session.get("csrf_token")
+    if not token or request.headers.get("X-CSRF-Token") != token:
+        return jsonify({"ok": False, "error": "csrf_failed"}), 403
     if not DATABASE_URL:
         return jsonify({'ok': False, 'error': 'database_unavailable'}), 503
 

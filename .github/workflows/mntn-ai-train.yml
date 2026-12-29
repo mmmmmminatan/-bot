@@ -1,0 +1,56 @@
+name: MNTN AI scratch training
+
+on:
+  workflow_dispatch:
+    inputs:
+      steps:
+        description: "Training steps"
+        required: true
+        default: "500"
+      batch_size:
+        description: "Batch size"
+        required: true
+        default: "8"
+
+permissions:
+  contents: read
+
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install training dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install torch
+      - name: Prepare conversation corpus
+        run: |
+          python -m mntn_ai.prepare_dataset \
+            --input \
+              mntn_ai/data/gpt_seed_conversations.jsonl \
+              mntn_ai/data/conversations_batch_0002.jsonl \
+              mntn_ai/data/conversations_batch_0003_words_shiritori.jsonl \
+            --output /tmp/mntn-training-corpus.txt
+      - name: Train from scratch
+        run: |
+          python -m mntn_ai.train \
+            --data /tmp/mntn-training-corpus.txt \
+            --steps "${{ inputs.steps }}" \
+            --batch-size "${{ inputs.batch_size }}" \
+            --block-size 256 \
+            --output artifacts/mntn-small.pt
+      - name: Upload model checkpoint
+        uses: actions/upload-artifact@v4
+        with:
+          name: mntn-ai-scratch-checkpoint
+          path: |
+            artifacts/mntn-small.pt
+            artifacts/mntn-small.tokenizer.json
+          if-no-files-found: error
+          retention-days: 14

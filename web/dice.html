@@ -850,10 +850,10 @@
             cache: 'no-store'
           });
           const me = await meResponse.json().catch(() => ({}));
-          if (!meResponse.ok || !me.authenticated || !me.csrf_token) {
+          if (!meResponse.ok || !me.authenticated || !me.dice_csrf_token) {
             throw new Error('ログイン情報を確認できません。ページを再読み込みしてください。');
           }
-          state.csrfToken = me.csrf_token;
+          state.csrfToken = me.dice_csrf_token;
           if (Number.isFinite(Number(me.balance))) {
             state.balance = Number(me.balance);
             state.balanceReady = true;
@@ -1085,8 +1085,8 @@
         try {
           const response = await fetch('/api/me', { credentials: 'same-origin', cache: 'no-store' });
           const data = await response.json();
-          if (!response.ok || !data.authenticated || data.balance === undefined || !data.csrf_token) { state.balanceReady = false; showToast('OWOで遊ぶにはDiscordログインが必要です', 'error'); return; }
-          state.balance = Number(data.balance); state.csrfToken = data.csrf_token; state.balanceReady = Number.isFinite(state.balance); window.MBOT_SET_BALANCE?.(state.balance);
+          if (!response.ok || !data.authenticated || data.balance === undefined || !data.dice_csrf_token) { state.balanceReady = false; showToast('OWOで遊ぶにはDiscordログインが必要です', 'error'); return; }
+          state.balance = Number(data.balance); state.csrfToken = data.dice_csrf_token; state.balanceReady = Number.isFinite(state.balance); window.MBOT_SET_BALANCE?.(state.balance);
         } catch (error) { state.balanceReady = false; showToast('OWO残高を読み込めませんでした', 'error'); }
       }
       // 初期描画

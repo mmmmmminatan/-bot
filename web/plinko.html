@@ -804,13 +804,17 @@
           const detail = result.message || result.error || ('HTTP ' + response.status);
           throw new Error('OWOベット失敗: ' + detail);
         }
-        const alreadySettled = Boolean(result.settlement_id);
+        // Some deployed OWO handlers settle the round immediately and return
+        // balance/payout/settlement_id instead of a pending round_id.
+        const alreadySettled = Boolean(result.settlement_id) ||
+          (result.ok === true && result.balance !== undefined &&
+           result.payout !== undefined && result.pocket !== undefined);
         if (!result.round_id && !result.roundId && !alreadySettled) {
           const contentType = response.headers.get('content-type') || 'unknown';
           const preview = responseText.replace(/\\s+/g, ' ').slice(0, 140);
           throw new Error('OWO API応答形式エラー (HTTP ' + response.status + ', ' + contentType + '): ' + (preview || '応答が空です'));
         }
-        result.round_id = result.round_id || result.roundId || result.settlement_id;
+        result.round_id = result.round_id || result.roundId || result.settlement_id || ('settled-' + Date.now());
         // The server response is authoritative. Accept the documented pocket field
         // even if an older deployment omits the optional serverConfirmed flag.
         const targetPocket = Number(result.pocket ?? result.targetPocket);

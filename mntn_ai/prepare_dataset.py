@@ -41,15 +41,22 @@ def main():
 
                 conversation = []
                 for message in messages:
-                    if not isinstance(message, dict):
-                        raise ValueError(f"{source}:{line_number}: each message must be an object")
-                    role = message.get("role")
-                    content = message.get("content")
+                    # Accept both {"role": "...", "content": "..."} and
+                    # compact ["role", "content"] records used by older batches.
+                    if isinstance(message, dict):
+                        role = message.get("role")
+                        message_content = message.get("content")
+                    elif isinstance(message, (list, tuple)) and len(message) == 2:
+                        role, message_content = message
+                    else:
+                        raise ValueError(
+                            f"{source}:{line_number}: each message must be an object or [role, content]"
+                        )
                     if role not in ROLE_TOKENS:
                         raise ValueError(f"{source}:{line_number}: unsupported role {role!r}")
-                    if not isinstance(content, str) or not content.strip():
+                    if not isinstance(message_content, str) or not message_content.strip():
                         continue
-                    conversation.append(f"{ROLE_TOKENS[role]}\n{content.strip()}\n")
+                    conversation.append(f"{ROLE_TOKENS[role]}\n{message_content.strip()}\n")
                     turns += 1
 
                 if conversation:

@@ -852,7 +852,7 @@
           const me = await meResponse.json().catch(() => ({}));
           if (!meResponse.ok) throw new Error(meResponse.status === 401 ? 'Discordログインが必要です' : 'OWO残高を取得できませんでした。時間をおいて再試行してください');
           if (!me.authenticated) throw new Error('Discordログインが必要です');
-          const csrf = me.dice_csrf_token || me.csrf_token;
+          const csrf = me.csrf_token;
           if (!csrf) throw new Error('認証情報を取得できません。ページを再読み込みしてください');
           state.csrfToken = csrf;
           if (Number.isFinite(Number(me.balance))) {
@@ -1088,7 +1088,7 @@
           const data = await response.json();
           if (!response.ok) { state.balanceReady = false; showToast(response.status === 401 ? 'Discordログインが必要です' : 'OWO残高を取得できませんでした。時間をおいて再試行してください', 'error'); return; }
           if (!data.authenticated) { state.balanceReady = false; showToast('Discordログインが必要です', 'error'); return; }
-          const csrf = data.dice_csrf_token || data.csrf_token;
+          const csrf = data.csrf_token;
           if (data.balance === undefined || !csrf) { state.balanceReady = false; showToast('OWO残高または認証情報を取得できませんでした', 'error'); return; }
           const balance = Number(data.balance);
           if (!Number.isFinite(balance)) { state.balanceReady = false; showToast('OWO残高を正しく読み込めませんでした', 'error'); return; }

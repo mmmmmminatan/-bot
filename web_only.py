@@ -1532,8 +1532,15 @@ def web_only_api_plinko_local_settle():
                         created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
                     )
                 """)
-                cursor.execute("ALTER TABLE web_plinko_wallet_updates ADD COLUMN IF NOT EXISTS debited_at TIMESTAMPTZ")
-                cursor.execute("ALTER TABLE web_plinko_wallet_updates ADD COLUMN IF NOT EXISTS paid_at TIMESTAMPTZ")
+                # D1 uses SQLite syntax and does not support PostgreSQL's
+                # ADD COLUMN IF NOT EXISTS. Inspect the schema and add missing
+                # columns with plain SQLite ALTER TABLE statements.
+                cursor.execute("PRAGMA table_info(web_plinko_wallet_updates)")
+                existing_columns = {str(row[1]) for row in cursor.fetchall()}
+                if "debited_at" not in existing_columns:
+                    cursor.execute("ALTER TABLE web_plinko_wallet_updates ADD COLUMN debited_at TEXT")
+                if "paid_at" not in existing_columns:
+                    cursor.execute("ALTER TABLE web_plinko_wallet_updates ADD COLUMN paid_at TEXT")
                 cursor.execute(
                     "INSERT INTO web_owo_balances(user_id,balance) VALUES(%s,0) ON CONFLICT(user_id) DO NOTHING",
                     (user_id,))

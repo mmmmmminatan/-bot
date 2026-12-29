@@ -45,16 +45,28 @@ window.MBOT_NOTIFY=(title,message='',kind='info')=>{
  const timer=setTimeout(()=>toast.remove(),5000);close.addEventListener('click',()=>clearTimeout(timer),{once:true});
 };
 
-// Watch the existing support-notification feed and announce only newly arrived staff replies.
+// Watch support replies and direct notifications; persist the last seen IDs per account
+// so replies arriving during navigation or a temporary reload are not silently missed.
 let mbotKnownSupportReplies=null;
+let mbotSupportReplyUserId='';
+const mbotSupportReplyStorageKey=userId=>'mbot-support-toast-seen:'+String(userId||'');
 const mbotPollSupportReplies=async()=>{
- if(!mbotBalanceUserId||document.hidden)return;
+ const userId=String(mbotBalanceUserId||'');
+ if(!userId||document.hidden)return;
  try{
   const response=await fetch('/api/notifications',{credentials:'same-origin',cache:'no-store'});
   if(!response.ok)return;
   const data=await response.json();
   const replies=(Array.isArray(data.notifications)?data.notifications:[]).filter(n=>n.type==='support'||n.type==='direct');
   const ids=new Set(replies.map(n=>String(n.id)));
+  if(mbotSupportReplyUserId!==userId){
+   mbotSupportReplyUserId=userId;
+   mbotKnownSupportReplies=null;
+   try{
+    const saved=JSON.parse(localStorage.getItem(mbotSupportReplyStorageKey(userId))||'null');
+    if(Array.isArray(saved))mbotKnownSupportReplies=new Set(saved.map(String));
+   }catch(e){}
+  }
   if(mbotKnownSupportReplies!==null){
    const fresh=replies.filter(n=>!mbotKnownSupportReplies.has(String(n.id))).sort((a,b)=>String(a.created_at||'').localeCompare(String(b.created_at||'')));
    fresh.forEach(n=>{
@@ -63,10 +75,11 @@ const mbotPollSupportReplies=async()=>{
    });
   }
   mbotKnownSupportReplies=ids;
+  try{localStorage.setItem(mbotSupportReplyStorageKey(userId),JSON.stringify([...ids]))}catch(e){}
  }catch(e){}
 };
-setTimeout(mbotPollSupportReplies,1800);
-setInterval(mbotPollSupportReplies,5000);
+setTimeout(mbotPollSupportReplies,1200);
+setInterval(mbotPollSupportReplies,4000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)mbotPollSupportReplies()});
 // Convert insufficient-score API responses into the same shared toast.
 const mbotNativeFetch=window.fetch.bind(window);

@@ -1759,26 +1759,8 @@ def plinko_multiplier_row(rows, risk):
     rows = max(8, min(16, int(rows)))
     base = base_multipliers[risk][rows]
 
-    # Keep this calibration identical to the browser's calculateRTP()/MULTIPLIERS.
-    target_rtp = 0.955
-    denom = 2 ** rows
-    edge_ev = 0.0
-    inner_ev = 0.0
-    for index, value in enumerate(base):
-        probability = math.comb(rows, index) / denom
-        if index == 0 or index == rows:
-            edge_ev += probability * value
-        else:
-            inner_ev += probability * value
-
-    scale = max(0.5, (target_rtp - edge_ev) / inner_ev) if inner_ev > 0 else 1.0
-    # JavaScript Math.round behavior (positive values), not Python's bankers' rounding.
-    values = []
-    for value in base:
-        scaled = value * scale
-        rounded = (math.floor(scaled * 10 + 0.5) / 10) if scaled >= 10 else (math.floor(scaled * 100 + 0.5) / 100)
-        values.append(rounded)
-    return values
+    # Use the multiplier table exactly as defined; never apply automatic RTP scaling.
+    return list(base)
 
 
 @app.post("/api/plinko/play")

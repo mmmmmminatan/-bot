@@ -793,7 +793,7 @@
       <a href="/" class="active"><span>⌂</span><span>Lobby</span></a>
       <a href="#gameSearch" id="navGames"><span>🎰</span><span>Games</span></a>
       <a href="#rewards" id="navReward"><span>🎁</span><span>Reward</span></a>
-      <a href="#chat" id="navChat"><span>✉</span><span>CHAT</span></a>
+      <a href="/chat" id="navChat"><span>✉</span><span>CHAT</span></a>
       <a href="#gameSearch" id="navSearch"><span>⌕</span><span>Search</span></a>
       <a href="#more" id="navMore" aria-expanded="false"><span>▤</span><span>More</span></a>
     </nav>
@@ -1625,7 +1625,7 @@
       }catch(e){$('supportStatus').textContent='接続できませんでした。';}
     }
     function close(){screen.hidden=true;document.body.style.overflow='';nav.classList.remove('active');if(poll){clearInterval(poll);poll=null;}}
-    nav.addEventListener('click',e=>{e.preventDefault();open();});$('chatClose').addEventListener('click',close);
+    nav.addEventListener('click',e=>{e.preventDefault();window.location.assign('/chat');});$('chatClose').addEventListener('click',close);
     $('supportForm').addEventListener('submit',async e=>{
       e.preventDefault();const input=$('supportInput'),button=$('supportSend'),message=input.value.trim();if(!message)return;
       button.disabled=true;$('supportStatus').textContent='送信中…';

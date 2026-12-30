@@ -765,6 +765,12 @@
           <a class="game" href="/blackjack" aria-label="BLACKJACKをプレイ"><img class="game-icon" src="/game-icon-webp/blackjack_pink.webp?v=20261227-2" alt="BLACKJACK" loading="lazy"><div class="game-name">BLACKJACK</div></a>
         </div>
       </section>
+      <section class="game-category sports-betting-category" aria-labelledby="sportsBettingTitle">
+        <div class="section-head"><h2 id="sportsBettingTitle">⚽ SPORTS BETTING</h2></div>
+        <div class="games horizontal-games" id="sportsBettingGames" aria-label="SPORTS BETTING">
+          <a class="game" href="/sports" aria-label="SOCCER SPORTS BETTINGを開く"><img class="game-icon" src="/game-icon-webp/soccer_icon.webp?v=20261230-1" alt="SOCCER" loading="lazy"><div class="game-name">SOCCER</div></a>
+        </div>
+      </section>
       <section class="win-feed" aria-labelledby="winFeedTitle">
         <h2 id="winFeedTitle">🏆 WIN FEED <small class="win-feed-sub" id="winFeedSubtitle">LATEST GAME RESULTS</small></h2>
         <div class="win-feed-tabs" role="tablist" aria-label="Win feed categories">
@@ -1786,5 +1792,18 @@
 
 
 
+<style id="sports-betting-category-icon-size">
+/* Keep the supplied soccer artwork at its native 2:3 poster ratio. */
+.sports-betting-category .game,
+.sports-betting-category .game .game-icon{
+  height:168px!important;
+  min-height:168px!important;
+  max-height:168px!important;
+}
+.sports-betting-category .game .game-icon{
+  flex-basis:168px!important;
+  aspect-ratio:2/3!important;
+}
+</style>
 </body>
 </html>

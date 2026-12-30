@@ -1622,3 +1622,69 @@ dialog#mbotMoreDialog.mbot-more-dialog[open]::backdrop{
   bottom:calc(82px + env(safe-area-inset-bottom))!important;
  }
 }
+
+
+/* More menu: full-screen black surface; keep the original header and dock in place. */
+body.mbot-more-open{
+  background:#000!important;
+  background-color:#000!important;
+}
+body.mbot-more-open #mbot-global-header{
+  position:fixed!important;
+  top:0!important;left:0!important;right:0!important;
+  z-index:99999!important;
+  background:#041225!important;
+  border-bottom:0!important;
+}
+body.mbot-more-open dialog#mbotMoreDialog.mbot-more-dialog[open]{
+  display:flex!important;
+  position:fixed!important;
+  inset:0!important;
+  z-index:99998!important;
+  box-sizing:border-box!important;
+  width:100vw!important;
+  max-width:none!important;
+  height:100dvh!important;
+  min-height:100dvh!important;
+  max-height:100dvh!important;
+  margin:0!important;
+  padding:calc(72px + env(safe-area-inset-top)) 18px calc(88px + env(safe-area-inset-bottom))!important;
+  overflow-x:hidden!important;
+  overflow-y:auto!important;
+  overscroll-behavior:contain!important;
+  border:0!important;
+  border-radius:0!important;
+  background:#000!important;
+  color:#f5f7fa!important;
+  box-shadow:none!important;
+  transform:none!important;
+  backdrop-filter:none!important;
+  -webkit-backdrop-filter:none!important;
+}
+body.mbot-more-open #mbotMoreDialog .mbot-dialog-head{display:none!important}
+body.mbot-more-open #mbotMoreDialog .mbot-drawer-main,
+body.mbot-more-open #mbotMoreDialog .mbot-drawer-secondary{
+  flex:0 0 auto!important;
+  display:flex!important;
+  flex-direction:column!important;
+  width:100%!important;
+}
+body.mbot-more-open #mbotMoreDialog .mbot-more-item{
+  min-height:58px!important;
+  background:transparent!important;
+  border-color:transparent!important;
+}
+body.mbot-more-open #mbotMoreDialog .mbot-redeem{
+  flex:0 0 auto!important;
+  background:#090909!important;
+}
+body.mbot-more-open .mbot-global-nav{
+  position:fixed!important;
+  z-index:100000!important;
+  left:0!important;right:0!important;bottom:0!important;
+}
+@media(max-width:600px){
+  body.mbot-more-open dialog#mbotMoreDialog.mbot-more-dialog[open]{
+    padding:calc(72px + env(safe-area-inset-top)) 14px calc(88px + env(safe-area-inset-bottom))!important;
+  }
+}

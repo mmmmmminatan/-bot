@@ -1235,6 +1235,7 @@ class CatalogMaintenanceView(discord.ui.View):
     async def disable_button(self, interaction: discord.Interaction, button: discord.ui.Button):
         await self.set_state(interaction, False)
 
+@app_commands.guilds(discord.Object(id=1553043298023637122))
 @bot.tree.command(name="web-maintenance", description="Webのゲーム・カテゴリをメンテナンス（オーナー専用）")
 async def web_catalog_maintenance_command(interaction: discord.Interaction):
     if not await require_owner(interaction):
@@ -1650,14 +1651,11 @@ async def on_ready():
         synced = await bot.tree.sync()
         print(f"グローバルスラッシュコマンド同期: {len(synced)}個")
 
-        # オーナーが操作するメインサーバーにはギルド同期も行い、即時反映させる。
+        # Webメンテナンスコマンドだけをメインサーバー限定で登録する（全コマンド複製はしない）。
         owner_guild_id = 1553043298023637122
         owner_guild = discord.Object(id=owner_guild_id)
-        bot.tree.copy_global_to(guild=owner_guild)
         owner_guild_synced = await bot.tree.sync(guild=owner_guild)
-        print(f"[SLASH SYNC] owner guild {owner_guild_id}: {len(owner_guild_synced)} commands synced")
-
-        print("[SLASH SYNC] global commands + owner guild fast sync")
+        print(f"[SLASH SYNC] owner guild {owner_guild_id}: {len(owner_guild_synced)} guild-only commands synced")
 
     except Exception:
         print("[SLASH SYNC ERROR]")

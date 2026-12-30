@@ -1901,3 +1901,9 @@ body.mbot-more-open #mbotMoreDialog.mbot-more-dialog[open]{
   background:#1b2730!important;
   background-color:#1b2730!important;
 }
+
+
+/* Match the More overlay backdrop to the lobby's existing page background. */
+body.mbot-more-open::before{
+  background:#142b36!important;
+}

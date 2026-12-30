@@ -1363,3 +1363,100 @@ dialog#mbotMoreDialog.mbot-more-dialog[open]::backdrop{
   padding:18px 14px 22px!important;border-radius:26px!important;
  }
 }
+
+
+/* Reference-matched centered More menu modal */
+#mbotMoreDialog.mbot-more-dialog{
+ box-sizing:border-box!important;
+}
+#mbotMoreDialog.mbot-more-dialog[open]{
+ display:block!important;
+ position:fixed!important;
+ top:50%!important;left:50%!important;right:auto!important;bottom:auto!important;
+ width:calc(100vw - 28px)!important;
+ max-width:560px!important;
+ height:74dvh!important;max-height:74dvh!important;min-height:0!important;
+ margin:0!important;
+ padding:24px 20px 26px!important;
+ overflow-x:hidden!important;overflow-y:auto!important;
+ overscroll-behavior:contain!important;
+ transform:translate(-50%,-50%)!important;
+ border:1px solid rgba(255,255,255,.08)!important;
+ border-radius:30px!important;
+ background:#1e2932!important;
+ color:#f4f6f8!important;
+ box-shadow:0 22px 70px rgba(0,0,0,.55)!important;
+ backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+}
+#mbotMoreDialog.mbot-more-dialog[open]::backdrop{
+ background:rgba(0,0,0,.91)!important;
+ backdrop-filter:blur(4px)!important;
+ -webkit-backdrop-filter:blur(4px)!important;
+}
+#mbotMoreDialog .mbot-dialog-head{
+ display:flex!important;align-items:center!important;justify-content:space-between!important;
+ min-height:54px!important;margin:0 0 14px!important;padding:0 4px!important;
+}
+#mbotMoreDialog .mbot-dialog-head h2{
+ margin:0!important;font-size:25px!important;font-weight:900!important;
+ line-height:1.2!important;white-space:nowrap!important;color:#f5f7fa!important;
+}
+#mbotMoreDialog .mbot-dialog-head [data-close]{
+ display:none!important;
+}
+#mbotMoreDialog .mbot-drawer-section{
+ display:flex!important;flex-direction:column!important;gap:3px!important;
+ width:100%!important;margin:0!important;padding:0!important;
+}
+#mbotMoreDialog .mbot-more-item{
+ box-sizing:border-box!important;
+ display:flex!important;flex-direction:row!important;align-items:center!important;
+ justify-content:flex-start!important;gap:16px!important;
+ width:100%!important;min-width:0!important;min-height:70px!important;height:auto!important;
+ margin:0!important;padding:13px 12px!important;
+ border:1px solid transparent!important;border-radius:14px!important;
+ background:transparent!important;color:#f4f6f8!important;
+ font-size:20px!important;font-weight:850!important;line-height:1.25!important;
+ text-align:left!important;text-decoration:none!important;
+ white-space:nowrap!important;writing-mode:horizontal-tb!important;
+}
+#mbotMoreDialog .mbot-more-item .mbot-drawer-icon{
+ display:inline-flex!important;align-items:center!important;justify-content:center!important;
+ flex:0 0 34px!important;width:34px!important;min-width:34px!important;max-width:34px!important;
+ height:38px!important;margin:0!important;padding:0!important;
+ font-size:25px!important;line-height:1!important;text-align:center!important;
+ white-space:nowrap!important;word-break:normal!important;writing-mode:horizontal-tb!important;
+}
+#mbotMoreDialog .mbot-more-item>span:nth-child(2){
+ display:block!important;flex:1 1 auto!important;min-width:0!important;
+ margin:0!important;padding:0!important;white-space:nowrap!important;
+ word-break:keep-all!important;overflow-wrap:normal!important;writing-mode:horizontal-tb!important;
+}
+#mbotMoreDialog .mbot-more-item>b{
+ display:block!important;flex:0 0 auto!important;margin:0 4px 0 auto!important;
+ font-size:25px!important;line-height:1!important;color:#9eabb5!important;
+}
+#mbotMoreDialog .mbot-more-item:active{background:rgba(255,255,255,.055)!important}
+#mbotMoreDialog .mbot-drawer-secondary{
+ margin-top:18px!important;padding-top:16px!important;
+ border-top:1px solid rgba(255,255,255,.10)!important;
+}
+#mbotMoreDialog .mbot-drawer-secondary .mbot-more-item{min-height:82px!important}
+#mbotMoreDialog .mbot-redeem{
+ margin:14px 0 18px!important;padding:18px!important;
+ border:1px solid rgba(255,255,255,.12)!important;border-radius:20px!important;
+ background:rgba(255,255,255,.035)!important;
+}
+#mbotMoreDialog .mbot-redeem h3{margin:0 0 14px!important;font-size:18px!important}
+#mbotMoreDialog .mbot-redeem-row{display:flex!important;align-items:center!important;gap:10px!important}
+#mbotMoreDialog .mbot-redeem-row input{min-width:0!important;flex:1 1 auto!important}
+#mbotMoreDialog #mbotMoreLogout{min-height:78px!important}
+@media(max-width:600px){
+ #mbotMoreDialog.mbot-more-dialog[open]{
+  width:calc(100vw - 26px)!important;max-width:none!important;
+  height:74dvh!important;max-height:74dvh!important;
+  padding:20px 16px 22px!important;border-radius:28px!important;
+ }
+ #mbotMoreDialog .mbot-more-item{min-height:68px!important;font-size:19px!important;gap:14px!important}
+ #mbotMoreDialog .mbot-drawer-secondary .mbot-more-item{min-height:82px!important}
+}

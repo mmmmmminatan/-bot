@@ -1107,3 +1107,34 @@ body.mbot-has-global-nav{padding-bottom:calc(112px + env(safe-area-inset-bottom)
   .mbot-global-nav{gap:8px!important;padding-left:8px!important;padding-right:8px!important}
   .mbot-global-nav-group{width:calc((100% - 8px)/2)!important;max-width:calc((100% - 8px)/2)!important}
 }
+
+
+/* Keep selected navigation icon backgrounds perfectly circular and enlarge search. */
+@media(max-width:680px){
+  .mbot-global-nav-group a,
+  .mbot-global-nav-group button{
+    box-sizing:border-box!important;
+    flex:0 0 46px!important;
+    width:46px!important;
+    min-width:46px!important;
+    max-width:46px!important;
+    height:46px!important;
+    min-height:46px!important;
+    max-height:46px!important;
+    aspect-ratio:1/1!important;
+    border-radius:50%!important;
+    padding:0!important;
+  }
+  .mbot-global-nav-group a.active{
+    width:46px!important;height:46px!important;
+    min-width:46px!important;max-width:46px!important;
+    min-height:46px!important;max-height:46px!important;
+    border-radius:50%!important;
+  }
+  .mbot-global-nav-group a[aria-label="SEARCH"] .mbot-nav-emoji{
+    display:flex!important;
+    width:38px!important;height:38px!important;
+    font-size:32px!important;line-height:1!important;
+    align-items:center!important;justify-content:center!important;
+  }
+}

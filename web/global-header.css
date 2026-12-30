@@ -1811,3 +1811,30 @@ body.mbot-more-open .mbot-global-nav{
   background:#000!important;
   background-color:#000!important;
 }
+
+
+/* More backdrop correction: preserve the original surface colors and only mask the game layer. */
+body.mbot-more-open::before{
+  display:none!important;
+  content:none!important;
+}
+#mbotMoreDialog.mbot-more-dialog[open]::backdrop{
+  background:#000!important;
+  background-image:none!important;
+  opacity:1!important;
+  backdrop-filter:none!important;
+  -webkit-backdrop-filter:none!important;
+}
+body.mbot-more-open #mbotMoreDialog.mbot-more-dialog[open]{
+  background:#1b2730!important;
+  background-color:#1b2730!important;
+}
+body.mbot-more-open #mbotMoreDialog #mbot-global-header,
+body.mbot-more-open #mbot-global-header{
+  background:#041225!important;
+  background-color:#041225!important;
+}
+body.mbot-more-open .mbot-global-nav{
+  background:#041225!important;
+  background-color:#041225!important;
+}

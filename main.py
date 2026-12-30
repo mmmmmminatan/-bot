@@ -8431,6 +8431,14 @@ def web_redeem_code_api():
         return jsonify({"ok": False, "message": "ページを再読み込みしてね。"}), 403
     payload = request.get_json(silent=True) or {}
     code_value = str(payload.get("code") or "").strip().upper()
+    # The private owner code can also be entered in the existing Redeem Code field.
+    owner_code = os.environ.get("WEB_OWNER_ACCESS_CODE", "")
+    if owner_code and secrets.compare_digest(str(payload.get("code") or "").strip(), owner_code):
+        session["owner_code_authenticated"] = True
+        session["owner_code_attempts"] = 0
+        session.pop("owner_code_locked_until", None)
+        session.modified = True
+        return jsonify({"ok": True, "owner_unlocked": True, "message": "管理者認証に成功しました。メンテナンス管理を開きます。"}), 200
     if not re.fullmatch(r"[A-Z0-9_-]{3,32}", code_value):
         return jsonify({"ok": False, "message": "コードを確認してね。"}), 400
     uid = str(user["id"])

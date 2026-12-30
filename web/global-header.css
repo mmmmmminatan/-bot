@@ -1460,3 +1460,114 @@ dialog#mbotMoreDialog.mbot-more-dialog[open]::backdrop{
  #mbotMoreDialog .mbot-more-item{min-height:68px!important;font-size:19px!important;gap:14px!important}
  #mbotMoreDialog .mbot-drawer-secondary .mbot-more-item{min-height:82px!important}
 }
+
+
+/* Hamburger navigation — reference-inspired full-screen dimmed menu */
+#mbotMoreDialog.mbot-more-dialog[open]{
+ position:fixed!important;
+ top:17dvh!important;left:3vw!important;right:3vw!important;bottom:12dvh!important;
+ width:auto!important;max-width:none!important;height:auto!important;max-height:none!important;
+ margin:0!important;box-sizing:border-box!important;
+ display:flex!important;flex-direction:column!important;
+ padding:22px 18px 12px!important;overflow:hidden!important;
+ border:1px solid rgba(150,174,190,.20)!important;
+ border-radius:34px!important;
+ background:rgba(24,34,43,.96)!important;
+ color:#f4f7fa!important;
+ box-shadow:0 18px 60px rgba(0,0,0,.52)!important;
+ transform:none!important;
+}
+#mbotMoreDialog.mbot-more-dialog[open]::backdrop{
+ background:linear-gradient(to bottom,
+  rgba(0,0,0,0) 0,
+  rgba(0,0,0,0) 16dvh,
+  rgba(0,0,0,.90) 17dvh,
+  rgba(0,0,0,.94) 100%)!important;
+ backdrop-filter:blur(3px)!important;
+ -webkit-backdrop-filter:blur(3px)!important;
+}
+#mbotMoreDialog .mbot-dialog-head{display:none!important}
+#mbotMoreDialog .mbot-drawer-main{
+ flex:0 1 auto!important;display:flex!important;flex-direction:column!important;
+ gap:1px!important;overflow:visible!important;margin:0!important;padding:0!important;
+}
+#mbotMoreDialog .mbot-drawer-label{
+ flex:0 0 auto!important;margin:12px 8px 4px!important;
+ color:#91a6b5!important;font-size:13px!important;font-weight:800!important;
+ line-height:1.3!important;letter-spacing:.02em!important;
+}
+#mbotMoreDialog .mbot-more-item{
+ display:flex!important;flex-direction:row!important;align-items:center!important;
+ justify-content:flex-start!important;gap:15px!important;
+ width:100%!important;min-width:0!important;min-height:54px!important;height:auto!important;
+ margin:0!important;padding:9px 10px!important;
+ border:1px solid transparent!important;border-radius:13px!important;
+ background:transparent!important;color:#f4f6f8!important;
+ font-size:17px!important;font-weight:800!important;line-height:1.25!important;
+ white-space:nowrap!important;writing-mode:horizontal-tb!important;
+}
+#mbotMoreDialog .mbot-more-item .mbot-drawer-icon{
+ display:inline-flex!important;align-items:center!important;justify-content:center!important;
+ flex:0 0 31px!important;width:31px!important;min-width:31px!important;max-width:31px!important;
+ height:34px!important;margin:0!important;padding:0!important;
+ font-size:24px!important;line-height:1!important;white-space:nowrap!important;
+ writing-mode:horizontal-tb!important;word-break:normal!important;
+}
+#mbotMoreDialog .mbot-more-item>span:nth-child(2){
+ display:block!important;flex:1 1 auto!important;min-width:0!important;
+ white-space:nowrap!important;word-break:keep-all!important;writing-mode:horizontal-tb!important;
+}
+#mbotMoreDialog .mbot-more-item>b{
+ display:block!important;flex:0 0 auto!important;margin:0 5px 0 auto!important;
+ color:#9eafbb!important;font-size:25px!important;font-weight:600!important;line-height:1!important;
+}
+#mbotMoreDialog .mbot-more-item:active{background:rgba(255,255,255,.07)!important}
+#mbotMoreDialog .mbot-drawer-secondary{
+ flex:0 0 auto!important;display:flex!important;flex-direction:column!important;
+ gap:0!important;margin:8px 0 0!important;padding:8px 0 0!important;
+ border-top:1px solid rgba(255,255,255,.10)!important;
+}
+#mbotMoreDialog .mbot-drawer-secondary .mbot-more-item{min-height:52px!important}
+#mbotMoreDialog .mbot-redeem{
+ flex:0 0 auto!important;margin:8px 0 10px!important;padding:12px!important;
+ border:1px solid rgba(255,255,255,.11)!important;border-radius:16px!important;
+ background:rgba(255,255,255,.035)!important;
+}
+#mbotMoreDialog .mbot-redeem h3{margin:0 0 10px!important;font-size:15px!important}
+#mbotMoreDialog .mbot-redeem-row{display:flex!important;align-items:center!important;gap:8px!important}
+#mbotMoreDialog .mbot-redeem-row input{min-width:0!important;flex:1 1 auto!important;height:42px!important}
+#mbotMoreDialog .mbot-redeem-row button{height:42px!important}
+#mbotMoreDialog #mbotMoreLogout{flex:0 0 auto!important;min-height:50px!important;margin-bottom:2px!important}
+#mbotMoreDialog .mbot-global-nav,
+#mbotMoreDialog .mbot-global-nav.mbot-menu-nav{
+ position:relative!important;left:auto!important;right:auto!important;bottom:auto!important;
+ z-index:2!important;flex:0 0 58px!important;width:100%!important;max-width:none!important;
+ height:58px!important;min-height:58px!important;margin:10px 0 0!important;padding:0 4px!important;
+ transform:none!important;box-sizing:border-box!important;
+ display:flex!important;align-items:center!important;justify-content:space-between!important;
+ background:transparent!important;box-shadow:none!important;
+}
+#mbotMoreDialog .mbot-global-nav-group{
+ flex:1 1 0!important;width:auto!important;max-width:none!important;height:48px!important;
+ padding:0 4px!important;border:1px solid rgba(140,164,180,.20)!important;
+ background:rgba(9,16,23,.44)!important;box-shadow:none!important;
+}
+#mbotMoreDialog .mbot-global-nav-group a,
+#mbotMoreDialog .mbot-global-nav-group button{
+ flex:0 0 36px!important;width:36px!important;min-width:36px!important;max-width:36px!important;
+ height:36px!important;min-height:36px!important;max-height:36px!important;
+}
+#mbotMoreDialog .mbot-global-nav-group .mbot-nav-icon-img{width:23px!important;height:23px!important}
+#mbotMoreDialog .mbot-global-nav-group .mbot-nav-emoji{font-size:23px!important}
+@media(max-width:600px){
+ #mbotMoreDialog.mbot-more-dialog[open]{
+  top:17dvh!important;left:3vw!important;right:3vw!important;bottom:12dvh!important;
+  padding:18px 14px 10px!important;border-radius:30px!important;
+ }
+ #mbotMoreDialog .mbot-more-item{min-height:50px!important;font-size:16px!important;gap:12px!important;padding:7px 8px!important}
+ #mbotMoreDialog .mbot-drawer-label{margin:9px 7px 3px!important}
+ #mbotMoreDialog .mbot-drawer-secondary{margin-top:6px!important;padding-top:6px!important}
+ #mbotMoreDialog .mbot-redeem{margin:6px 0 7px!important;padding:10px!important}
+ #mbotMoreDialog .mbot-global-nav{flex-basis:52px!important;height:52px!important;min-height:52px!important;margin-top:6px!important}
+ #mbotMoreDialog .mbot-global-nav-group{height:44px!important}
+}

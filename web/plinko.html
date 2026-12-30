@@ -182,7 +182,7 @@
         </div>
 
         <!-- HTML5 Canvas Board (Pins & Pockets drawn in exact same coordinate system) -->
-        <div id="canvasWrapper" class="w-full flex justify-center items-center relative" style="height: clamp(275px, 38dvh, 360px);">
+        <div id="canvasWrapper" class="w-full flex justify-center items-center relative" style="height: clamp(315px, 42dvh, 400px);">
           <canvas id="plinkoCanvas" class="block w-full h-full"></canvas>
         </div>
       </section>
@@ -667,7 +667,7 @@
 
       pocketH = Math.max(18, Math.min(24, spacingX * 1.05));
       topOffset = 18;
-      const bottomReserve = pocketH + 16; // space for pocket row + bounce margin
+      const bottomReserve = pocketH + 56; // extra lower canvas room keeps the full pocket tiles visible
       const availH = boardHeight - topOffset - bottomReserve;
       // Match Stake's slightly tighter vertical pitch (approx 0.85x of horizontal spacing)
       spacingY = Math.min(spacingX * 0.85, availH / (rows - 1 + 0.52)) + 3;

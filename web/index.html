@@ -671,6 +671,14 @@
       <div class="online-dialog-head"><h2>Balance</h2><button type="button" id="closeWallet">Close</button></div>
       <div class="wallet-row"><div><div class="muted">OWO score</div><strong id="owoBalanceValue">読み込み中…</strong></div><span class="muted">OWO</span></div>
     </dialog>
+    <dialog id="ownerCodeDialog" class="settings-dialog" style="width:min(420px,calc(100% - 28px))">
+      <div class="dialog-head"><div><div class="eyebrow">PRIVATE ACCESS</div><h2>管理コード</h2></div><button class="button" id="closeOwnerCode" type="button">閉じる</button></div>
+      <form id="ownerCodeForm" style="padding:18px 0;display:grid;gap:12px">
+        <label>設定用コード<input id="ownerCodeInput" type="password" inputmode="numeric" autocomplete="off" maxlength="64" required style="display:block;width:100%;margin-top:6px"></label>
+        <button class="button primary" type="submit" id="ownerCodeSubmit">認証して管理画面を開く</button>
+        <p id="ownerCodeStatus" class="muted" role="status"></p>
+      </form>
+    </dialog>
     <dialog id="maintenanceDialog" class="settings-dialog" style="width:min(720px,calc(100% - 28px));max-height:85vh;overflow:auto">
       <div class="dialog-head"><div><div class="eyebrow">OWNER ONLY</div><h2>メンテナンス管理</h2></div><button class="button" id="closeMaintenance" type="button">閉じる</button></div>
       <div style="padding:18px 0">
@@ -795,6 +803,7 @@
               <div class="more-profile-tag" id="moreProfileTag"></div>
             </div>
           </section>
+          <div class="more-group" id="ownerCodeEntryGroup" hidden><button class="more-row" type="button" id="openOwnerCode"><span class="more-icon">🔐</span><span>管理コード入力</span><span class="more-arrow">›</span></button></div>
           <div class="more-group" id="moreOwnerGroup" hidden>
             <button class="more-row" type="button" id="moreOwnerMaintenance"><span class="more-icon">🛠️</span><span>メンテナンス管理</span><span class="more-arrow">›</span></button>
           </div>
@@ -1096,6 +1105,34 @@
           maintenanceLoaded=true;status.textContent='';
         }catch(error){status.textContent=error.message||'読み込みに失敗しました';}
       }
+      const ownerCodeDialog=document.getElementById('ownerCodeDialog');
+      document.getElementById('closeOwnerCode').addEventListener('click',()=>ownerCodeDialog.close());
+      document.getElementById('openOwnerCode').addEventListener('click',()=>{
+        document.getElementById('ownerCodeInput').value='';
+        document.getElementById('ownerCodeStatus').textContent='';
+        ownerCodeDialog.showModal();
+      });
+      document.getElementById('ownerCodeForm').addEventListener('submit',async(event)=>{
+        event.preventDefault();
+        const status=document.getElementById('ownerCodeStatus');
+        const button=document.getElementById('ownerCodeSubmit');
+        button.disabled=true;status.textContent='認証中…';
+        try{
+          const meResponse=await fetch('/api/me',{credentials:'same-origin',cache:'no-store'});
+          const me=await meResponse.json();
+          if(!me.authenticated||!me.csrf_token)throw Error('先にDiscordでログインしてください。');
+          const response=await fetch('/api/owner/unlock',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':me.csrf_token},body:JSON.stringify({code:document.getElementById('ownerCodeInput').value})});
+          const result=await response.json().catch(()=>({}));
+          if(!response.ok)throw Error(result.error==='locked'?'入力回数の上限です。15分後に再試行してください。':result.error==='invalid_code'?'管理コードが違います。':'認証に失敗しました。');
+          ownerCodeDialog.close();
+          document.getElementById('ownerControl').hidden=false;
+          document.getElementById('ownerIconUpload').hidden=false;
+          document.getElementById('ownerCodeEntryGroup').hidden=true;
+          document.getElementById('moreOwnerGroup').hidden=false;
+          openMaintenanceManager();
+        }catch(error){status.textContent=error.message||'認証に失敗しました。';}
+        finally{button.disabled=false;}
+      });
       const openMaintenanceManager=async()=>{
         maintenanceDialog.showModal();await loadMaintenanceSettings();
       };

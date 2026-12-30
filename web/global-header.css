@@ -428,7 +428,7 @@ html{
 /* Unified deep-navy top and bottom frame, darker than the navy lobby. */
 :root{--mbet-frame-bg:#041225;--mbet-frame-border:#14283d}
 #mbot-global-header,body>#mbot-global-header{
-  background:#041225!important;
+  background:#000!important;
   background-color:#041225!important;
   border-bottom:1px solid #14283d!important;
 }
@@ -1731,7 +1731,7 @@ body.mbot-more-open dialog#mbotMoreDialog.mbot-more-dialog[open]{
   overscroll-behavior:contain!important;
   border:1px solid #394954!important;
   border-radius:30px!important;
-  background:linear-gradient(145deg,#202c35 0%,#17232c 100%)!important;
+  background:#000!important;
   color:#f5f7f9!important;
   box-shadow:0 18px 55px rgba(0,0,0,.48)!important;
   transform:none!important;
@@ -1769,4 +1769,16 @@ body.mbot-more-open .mbot-global-nav{
     padding:14px 12px 16px!important;
     border-radius:28px!important;
   }
+}
+
+
+/* Pure black surfaces for the persistent header, More panel and dock while More is open. */
+body.mbot-more-open #mbot-global-header,
+body.mbot-more-open dialog#mbotMoreDialog.mbot-more-dialog[open]{
+  background:#000!important;
+  background-color:#000!important;
+}
+body.mbot-more-open .mbot-global-nav{
+  background:#000!important;
+  background-color:#000!important;
 }

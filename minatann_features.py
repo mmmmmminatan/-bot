@@ -5896,8 +5896,25 @@ def register_minatann_features(bot):
     # ==================================================
     # 投票結果・投票者確認（Bot所有者専用）
     # ==================================================
+    async def vote_results_poll_autocomplete(interaction: discord.Interaction, current: str):
+        if not is_owner_user(interaction.user):
+            return []
+        matches = []
+        for poll_id, poll in poll_data.items():
+            if not isinstance(poll, dict):
+                continue
+            title = str(poll.get("title", "投票"))
+            status = "終了" if poll.get("ended") or poll_is_expired(poll) else "開催中"
+            label = f"{title}（{status}）"
+            if current.lower() in poll_id.lower() or current.lower() in title.lower():
+                matches.append(app_commands.Choice(name=label[:100], value=str(poll_id)))
+        matches.sort(key=lambda choice: choice.value, reverse=True)
+        return matches[:25]
+
+
     @bot.tree.command(name="vote_results", description="投票ごとの投票者と選択肢を確認する（Bot所有者専用）")
-    @app_commands.describe(poll_id="投票作成時に表示された投票ID")
+    @app_commands.describe(poll_id="一覧から確認したい投票を選択")
+    @app_commands.autocomplete(poll_id=vote_results_poll_autocomplete)
     async def vote_results_command(interaction: discord.Interaction, poll_id: str):
         if not is_owner_user(interaction.user):
             await interaction.response.send_message("このコマンドはBot所有者だけが使用できます。", ephemeral=True)

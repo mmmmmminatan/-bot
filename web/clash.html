@@ -795,7 +795,8 @@
     statusBadge.className="status-badge cash";
     updateUI();
     try{
-      const d=await api("/api/crash/cashout",{});
+      const clickElapsed=Math.max(0,(performance.now()-state.roundStart)/1000);
+      const d=await api("/api/crash/cashout",{client_elapsed:clickElapsed});
       const payout=Number(d.payout)||0,bet=state.activeBet;
       state.balance=Number(d.balance)||state.balance;state.cashedOutAt=Number(d.multiplier)||state.multiplier;
       state.activeBet=0;state.phase="cashed";

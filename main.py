@@ -43,6 +43,7 @@ from urllib.error import HTTPError, URLError
 intents = discord.Intents.default()
 intents.message_content = True
 intents.members = True
+intents.polls = True
 
 bot = commands.Bot(
     command_prefix=["!", "."],
@@ -1160,6 +1161,84 @@ async def require_owner(interaction):
         await interaction.response.send_message(message, ephemeral=True)
 
     return False
+
+
+@bot.tree.command(name="vote-results", description="投票者と投票先を確認（Botオーナー専用）")
+@app_commands.describe(message_id="投票メッセージのID（このコマンドを実行するチャンネル内）")
+async def vote_results_command(interaction: discord.Interaction, message_id: str):
+    if not await require_owner(interaction):
+        return
+
+    try:
+        target_message_id = int(message_id.strip())
+    except (TypeError, ValueError):
+        await interaction.response.send_message("メッセージIDは数字で入力してください。", ephemeral=True)
+        return
+
+    if interaction.channel is None:
+        await interaction.response.send_message("投票があるチャンネル内で実行してください。", ephemeral=True)
+        return
+
+    await interaction.response.defer(ephemeral=True, thinking=True)
+    try:
+        poll_message = await interaction.channel.fetch_message(target_message_id)
+    except discord.NotFound:
+        await interaction.followup.send("指定したメッセージが見つかりません。このチャンネルのIDを確認してください。", ephemeral=True)
+        return
+    except discord.Forbidden:
+        await interaction.followup.send("このチャンネルのメッセージを読み取る権限がありません。", ephemeral=True)
+        return
+    except discord.HTTPException:
+        await interaction.followup.send("投票メッセージの取得に失敗しました。", ephemeral=True)
+        return
+
+    poll = getattr(poll_message, "poll", None)
+    if poll is None:
+        await interaction.followup.send("指定したメッセージにはDiscordの投票がありません。", ephemeral=True)
+        return
+
+    output = [
+        f"📊 **投票結果：{discord.utils.escape_markdown(poll.question or '無題の投票')}**",
+        f"メッセージID：{poll_message.id}",
+        f"投票リンク：{poll_message.jump_url}",
+    ]
+
+    try:
+        for answer in poll.answers:
+            voters = [voter async for voter in answer.voters()]
+            output.append("")
+            output.append(f"**{discord.utils.escape_markdown(answer.text)}** — {len(voters)}票")
+            if voters:
+                output.extend(
+                    f"• {discord.utils.escape_markdown(str(voter))} ({voter.id})"
+                    for voter in voters
+                )
+            else:
+                output.append("• 投票者なし")
+    except discord.Forbidden:
+        await interaction.followup.send("投票者一覧を取得できませんでした。Botの権限を確認してください。", ephemeral=True)
+        return
+    except discord.HTTPException as exc:
+        await interaction.followup.send(f"Discordから投票者一覧を取得できませんでした：{exc}", ephemeral=True)
+        return
+
+    # Discordのメッセージ上限を超えないよう、非公開メッセージを分割して送信
+    chunks = []
+    current = ""
+    for line in output:
+        candidate = f"{current}\\n{line}" if current else line
+        if len(candidate) > 1800:
+            if current:
+                chunks.append(current)
+            current = line
+        else:
+            current = candidate
+    if current:
+        chunks.append(current)
+
+    await interaction.followup.send(chunks[0], ephemeral=True)
+    for chunk in chunks[1:]:
+        await interaction.followup.send(chunk, ephemeral=True)
 
 
 class DirectNotificationModal(discord.ui.Modal, title="ユーザーへ通知を送信"):

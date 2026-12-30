@@ -915,12 +915,19 @@
             document.getElementById('moreOwnerGroup').hidden = false;
             document.getElementById('moreRedeemPanel').style.display = 'none';
             document.getElementById('moreInfoText').hidden = false;
-            const profileDialog = document.getElementById('profileDialog');
-            if (profileDialog && profileDialog.open) profileDialog.close();
+            document.querySelectorAll('dialog[open]').forEach(dialog => { try { dialog.close(); } catch (_) {} });
             const moreScreen = document.getElementById('moreScreen');
             if (moreScreen) moreScreen.hidden = true;
+            document.getElementById('ownerControl').hidden = false;
+            document.getElementById('ownerIconUpload').hidden = false;
+            document.getElementById('ownerCodeEntryGroup').hidden = true;
+            document.getElementById('moreOwnerGroup').hidden = false;
             const maintenanceDialog = document.getElementById('maintenanceDialog');
-            if (maintenanceDialog && !maintenanceDialog.open) maintenanceDialog.showModal();
+            try {
+              maintenanceDialog.showModal();
+            } catch (openError) {
+              maintenanceDialog.setAttribute('open', '');
+            }
             await loadMaintenanceSettings();
             return;
           }

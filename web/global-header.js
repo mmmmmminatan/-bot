@@ -5,11 +5,14 @@ if(!document.querySelector('.mbot-global-nav')){
   const nav=document.createElement('nav');
   nav.className='mbot-global-nav';
   nav.setAttribute('aria-label','Main navigation');
-  const path=location.pathname;
-  const onTables=path.startsWith('/blackjack/tables')||path==='/blackjack_tables.html';
+  const path=location.pathname.replace(/\\/$/,'')||'/';
+  const onLobby=path==='/'||path==='/home';
   const onSearch=new URLSearchParams(location.search).get('focus')==='search';
-  const onGames=!onTables&&!onSearch;
-  nav.innerHTML='<div class="mbot-global-nav-group mbot-global-nav-primary"><a href="/" aria-label="LOBBY" class="'+(location.pathname==='/'?'active':'')+'"><img class="mbot-nav-icon-img" src="/game-icon-webp/lobby.webp" alt=""><span>LOBBY</span></a><a href="/#gameSearch" aria-label="CASINO" class="'+(location.pathname==='/'?'active':'')+'"><img class="mbot-nav-icon-img" src="/game-icon-webp/casino.webp" alt=""><span>CASINO</span></a><a href="/sports.html" aria-label="SPORTS" class="'+(location.pathname.startsWith('/sports')?'active':'')+'"><span class="mbot-nav-emoji">⚽</span><span>スポーツ</span></a></div><div class="mbot-global-nav-group mbot-global-nav-tools"><a href="/chat" aria-label="CHAT"><img class="mbot-nav-icon-img" src="/game-icon-webp/chat.webp" alt=""><span>CHAT</span></a><a href="/?focus=search" aria-label="SEARCH"><span class="mbot-nav-emoji">⌕</span><span>SEARCH</span></a><button type="button" class="mbot-global-more" aria-label="MORE"><span class="mbot-nav-emoji">☰</span><span>MORE</span></button></div>';
+  const onSports=path.startsWith('/sports');
+  const onChat=path==='/chat';
+  const gamePaths=['/dice','/roulette','/plinko','/mine','/highlow','/th','/coinflip','/clash','/chicken-road','/chicken-classic-road','/excavation','/royal-jewel-blast','/blackjack','/blackjack_tables.html','/crazy-time','/poker','/videoslot'];
+  const onGame=gamePaths.some(gamePath=>path===gamePath||path.startsWith(gamePath+'/'));
+  nav.innerHTML='<div class="mbot-global-nav-group mbot-global-nav-primary"><a href="/" aria-label="LOBBY" class="'+(onLobby&&!onSearch?'active':'')+'"><img class="mbot-nav-icon-img" src="/game-icon-webp/lobby.webp" alt=""><span>LOBBY</span></a><a href="/#gameSearch" aria-label="CASINO" class="'+(onGame?'active':'')+'"><img class="mbot-nav-icon-img" src="/game-icon-webp/casino.webp" alt=""><span>CASINO</span></a><a href="/sports.html" aria-label="SPORTS" class="'+(onSports?'active':'')+'"><span class="mbot-nav-emoji">⚽</span><span>スポーツ</span></a></div><div class="mbot-global-nav-group mbot-global-nav-tools"><a href="/chat" aria-label="CHAT" class="'+(onChat?'active':'')+'"><img class="mbot-nav-icon-img" src="/game-icon-webp/chat.webp" alt=""><span>CHAT</span></a><a href="/?focus=search" aria-label="SEARCH" class="'+(onSearch?'active':'')+'"><span class="mbot-nav-emoji">⌕</span><span>SEARCH</span></a><button type="button" class="mbot-global-more" aria-label="MORE"><span class="mbot-nav-emoji">☰</span><span>MORE</span></button></div>';
   nav.querySelector('.mbot-global-more').addEventListener('click',()=>document.getElementById('mbotMore')?.click());
   document.body.append(nav);
   document.body.classList.add('mbot-has-global-nav');

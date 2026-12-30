@@ -7,21 +7,61 @@
 <title>Royal Jewel Blast</title>
 <style>
 *{box-sizing:border-box}
-html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#210b35}
-body{min-height:100dvh;display:grid;place-items:center}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#210b35;font-family:system-ui,sans-serif}
 .scene{position:relative;width:100vw;height:100dvh;overflow:hidden;background:#321047}
 .backdrop{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center}
 .landscape{display:block}.portrait{display:none}
-.frame{position:absolute;inset:1.5%;width:97%;height:97%;object-fit:fill;pointer-events:none}
-@media (orientation:portrait){.landscape{display:none}.portrait{display:block}}
-@media (orientation:landscape){.frame{inset:1%;width:98%;height:98%}}
+.frame{position:absolute;inset:1.5%;width:97%;height:97%;object-fit:fill;pointer-events:none;z-index:3}
+.game{position:absolute;z-index:2;left:9%;right:9%;top:17%;bottom:17%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(12px,2.2vh,24px)}
+.board{width:100%;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(3px,1.2vw,10px);padding:clamp(5px,1.5vw,12px);border-radius:16px;background:rgba(45,8,65,.58);box-shadow:0 0 24px #e52bb955,inset 0 0 18px #ff80e522;overflow:hidden}
+.cell{aspect-ratio:1;display:grid;place-items:center;min-width:0;overflow:hidden}
+.cell img{width:92%;height:92%;object-fit:contain;filter:drop-shadow(0 2px 4px #18051f);will-change:transform,opacity}
+.cell.fall img{animation:fall .34s cubic-bezier(.2,.75,.25,1) both}
+.cell.new img{animation:drop .42s cubic-bezier(.15,.75,.2,1) both}
+@keyframes fall{0%{transform:translateY(0) scale(1);opacity:1}100%{transform:translateY(125%) scale(.78);opacity:0}}
+@keyframes drop{0%{transform:translateY(-180%) scale(.8);opacity:0}75%{transform:translateY(8%) scale(1.04);opacity:1}100%{transform:translateY(0) scale(1);opacity:1}}
+.spin{border:0;border-radius:999px;padding:14px 42px;min-width:58%;font-size:clamp(18px,4vw,25px);font-weight:900;color:white;background:linear-gradient(180deg,#ff58c9,#b41491);box-shadow:0 5px 0 #71095e,0 0 22px #ff52d988;letter-spacing:.08em}
+.spin:disabled{opacity:.65}
+.hint{color:#ffe4fa;font-size:12px;text-shadow:0 1px 4px #25002c}
+@media (orientation:portrait){.landscape{display:none}.portrait{display:block}.game{left:9%;right:9%;top:18%;bottom:18%}}
+@media (orientation:landscape){.frame{inset:1%;width:98%;height:98%}.game{left:20%;right:20%;top:14%;bottom:14%;flex-direction:row}.board{width:min(68%,620px)}.spin{min-width:150px;padding:16px 24px}}
 </style>
 </head>
 <body>
 <main class="scene" aria-label="Royal Jewel Blast">
 <img class="backdrop landscape" src="materials/background-landscape.webp" alt="">
 <img class="backdrop portrait" src="materials/background-portrait.webp" alt="">
-<img class="frame" src="materials/game-frame.webp" alt="">
+<section class="game" aria-label="ジュエルゲーム">
+<div class="board" id="board" aria-live="polite"></div>
+<button class="spin" id="spin" type="button">SPIN</button>
+<div class="hint">左の列から順番に落ちて、新しい宝石が上から補充されるよ</div>
+</section>
+<img class="frame" src="materials/royal-jewel-frame-transparent.webp" alt="">
 </main>
+<script>
+(()=>{
+const base='/Royal%20Jewel%20Blast/symbols/';
+const symbols=['crown-gold.webp','diamond-pink.webp','heart-ruby.webp','hex-emerald.webp','round-ruby.webp','square-sapphire.webp','star-amethyst.webp','teardrop-amethyst.webp','teardrop-emerald.webp','triangle-topaz.webp'];
+const board=document.getElementById('board'),button=document.getElementById('spin');
+let grid=Array.from({length:25},()=>symbols[Math.floor(Math.random()*symbols.length)]);
+function render(){board.replaceChildren();grid.forEach((name,i)=>{const cell=document.createElement('div');cell.className='cell';const img=document.createElement('img');img.src=base+name;img.alt='';cell.append(img);board.append(cell);});}
+const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+async function spin(){
+ if(button.disabled)return;button.disabled=true;
+ // 現在の出目を左列から右列へ順番に落とす
+ for(let col=0;col<5;col++){
+  for(let row=0;row<5;row++)board.children[row*5+col].classList.add('fall');
+  await wait(300);
+  for(let row=0;row<5;row++){
+   const i=row*5+col;grid[i]=symbols[Math.floor(Math.random()*symbols.length)];
+   const cell=board.children[i];cell.className='cell new';const img=document.createElement('img');img.src=base+grid[i];img.alt='';cell.replaceChildren(img);
+  }
+  await wait(100);
+ }
+ button.disabled=false;
+}
+button.addEventListener('click',spin);render();
+})();
+</script>
 </body>
 </html>

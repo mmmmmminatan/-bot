@@ -1025,6 +1025,7 @@
           localStorage.setItem('mbot-theme',selectedTheme);localStorage.setItem('mbot-default-currency','OWO');
           document.getElementById('languageSelect').value=language;document.getElementById('themeSetting').value=selectedTheme;document.getElementById('languageSetting').value=language;document.getElementById('currencySetting').value='OWO';
           document.getElementById('settingsButton').hidden=false;document.getElementById('accountCard').classList.add('visible');applyTheme(selectedTheme);applyLanguage();
+          document.getElementById('ownerCodeEntryGroup').hidden=!!data.is_owner;
           if(data.is_owner){document.getElementById('ownerControl').hidden=false;document.getElementById('ownerIconUpload').hidden=false;onlineCountButton.classList.add('owner-clickable');onlineCountButton.title='オンラインユーザーを表示';}
           document.getElementById('balanceValue').textContent = data.error ? translations[language].unavailable : Number(data.balance).toLocaleString('en-US');
           document.getElementById('owoBalanceValue').textContent = data.error ? translations[language].unavailable : Number(data.owo_balance || 0).toLocaleString('en-US');

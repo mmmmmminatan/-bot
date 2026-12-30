@@ -1805,5 +1805,71 @@
   aspect-ratio:2/3!important;
 }
 </style>
+
+<style id="catalog-maintenance-overlay-style">
+.game.catalog-maintenance-disabled .game-icon,
+.game.catalog-maintenance-disabled img.game-icon {
+  filter:grayscale(1)!important;
+  opacity:.48!important;
+}
+.game.catalog-maintenance-disabled .game-icon,
+.game.catalog-maintenance-disabled .game-icon img { position:relative; }
+.game.catalog-maintenance-disabled .game-icon::after {
+  content:"メンテナンス\\Aもうすぐ登場";
+  white-space:pre;
+  position:absolute;
+  inset:0;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  flex-direction:column;
+  text-align:center;
+  color:#fff;
+  font-weight:900;
+  font-size:clamp(13px,3.4vw,19px);
+  line-height:1.7;
+  text-shadow:0 2px 8px #000;
+  background:rgba(10,15,24,.22);
+  z-index:3;
+  pointer-events:none;
+}
+.game.catalog-maintenance-disabled { pointer-events:none!important; cursor:not-allowed!important; }
+</style>
+<script id="catalog-maintenance-overlay-script">
+(async function(){
+  const targetMap = {
+    "category:mbet_original": '[aria-labelledby="mbetOriginalTitle"] .game',
+    "category:slots": '[aria-labelledby="slotsTitle"] .game',
+    "category:online_casino": '[aria-labelledby="onlineCasinoTitle"] .game',
+    "category:sports_betting": '[aria-labelledby="sportsBettingTitle"] .game',
+    "game:/dice": '.game[href="/dice"]',
+    "game:/roulette": '.game[href="/roulette"]',
+    "game:/plinko": '.game[href="/plinko"]',
+    "game:/mine": '.game[href="/mine"]',
+    "game:/th": '.game[href="/th"]',
+    "game:/highlow": '.game[href="/highlow"]',
+    "game:/blackjack": '.game[href="/blackjack"]',
+    "game:/crazy-time": '.game[href="/crazy-time"]',
+    "game:/sports": '.game[href="/sports"]',
+    "game:/excavation": '.game[href="/excavation"]',
+    "game:/royal-jewel-blast": '.game[href="/royal-jewel-blast"]',
+    "game:/coinflip": '.game[href="/coinflip"]'
+  };
+  try {
+    const response = await fetch('/api/catalog-maintenance', {cache:'no-store',credentials:'same-origin'});
+    if (!response.ok) return;
+    const data = await response.json();
+    Object.entries(data.targets || {}).forEach(([target, enabled]) => {
+      if (!enabled || !targetMap[target]) return;
+      document.querySelectorAll(targetMap[target]).forEach(card => {
+        card.classList.add('catalog-maintenance-disabled');
+        card.setAttribute('aria-disabled','true');
+        card.setAttribute('aria-label',(card.getAttribute('aria-label') || card.textContent.trim())+'（メンテナンス中・もうすぐ登場）');
+      });
+    });
+  } catch (error) { console.warn('Catalog maintenance status unavailable', error); }
+})();
+</script>
+
 </body>
 </html>

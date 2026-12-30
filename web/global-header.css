@@ -1233,3 +1233,27 @@ body.mbot-has-global-nav{padding-bottom:calc(112px + env(safe-area-inset-bottom)
   .mbot-global-nav{padding-left:8px!important;padding-right:8px!important}
   .mbot-global-nav-group{flex-basis:44%!important;width:44%!important;max-width:44%!important}
 }
+
+
+/* Emergency restoration: keep the existing shared top and bottom bars visible. */
+#mbot-global-header{
+  display:flex!important;
+  visibility:visible!important;
+  opacity:1!important;
+  pointer-events:auto!important;
+}
+#mbot-global-header > *{
+  visibility:visible!important;
+  opacity:1!important;
+}
+.mbot-global-nav{
+  display:flex!important;
+  visibility:visible!important;
+  opacity:1!important;
+  pointer-events:auto!important;
+}
+.mbot-global-nav-group{
+  display:flex!important;
+  visibility:visible!important;
+  opacity:1!important;
+}

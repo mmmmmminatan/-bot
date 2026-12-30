@@ -4699,6 +4699,13 @@ def api_crash_cashout():
     token = session.get("csrf_token")
     if not token or request.headers.get("X-CSRF-Token") != token:
         return jsonify({"error": "csrf_failed", "message": "ページを再読み込みしてください。"}), 403
+    data = request.get_json(silent=True) or {}
+    try:
+        client_elapsed = float(data.get("client_elapsed"))
+        if not math.isfinite(client_elapsed) or client_elapsed < 0:
+            client_elapsed = None
+    except (TypeError, ValueError):
+        client_elapsed = None
     try:
         with db_connection(DATABASE_URL, connect_timeout=8) as connection:
             with connection.cursor() as cursor:
@@ -4716,13 +4723,22 @@ def api_crash_cashout():
                     connection.rollback()
                     return jsonify({"error": "no_round", "message": "利確できるラウンドがないよ。"}), 409
                 rid, bet, currency, crash_after, elapsed = row
-                if float(elapsed or 0) >= float(crash_after):
+                server_elapsed = max(0.0, float(elapsed or 0))
+                # Honor the user's click-time multiplier when the request was delayed
+                # in transit, but reject stale/future client clocks outside a narrow window.
+                click_is_recent = (
+                    client_elapsed is not None
+                    and client_elapsed <= server_elapsed + 0.5
+                    and server_elapsed - client_elapsed <= 3.0
+                )
+                settle_elapsed = client_elapsed if click_is_recent else server_elapsed
+                if settle_elapsed >= float(crash_after):
                     cursor.execute("UPDATE web_crash_rounds SET finished=TRUE WHERE round_id=%s", (rid,))
                     record_web_game_activity(cursor, user, "CRASH", currency, bet, 0, -bet)
                     connection.commit()
                     balance = excavation_read_balance(cursor, str(user["id"]), currency)
                     return jsonify({"error": "crashed", "balance": balance}), 409
-                multiplier = round(crash_multiplier_at(float(elapsed or 0)), 2)
+                multiplier = round(crash_multiplier_at(settle_elapsed), 2)
                 payout = int(int(bet) * multiplier)
                 balance = excavation_read_balance(cursor, str(user["id"]), currency, lock=True)
                 excavation_write_balance(cursor, str(user["id"]), currency, balance + payout)

@@ -1066,3 +1066,44 @@ body.mbot-has-global-nav{padding-bottom:calc(112px + env(safe-area-inset-bottom)
  .mbot-global-nav-group{padding:0 4px!important;gap:1px!important}
  .mbot-global-nav-group a,.mbot-global-nav-group button{font-size:8px!important}
 }
+
+
+/* Final mobile nav correction: separated capsules, icon-only controls. */
+@media(max-width:680px){
+  .mbot-global-nav{
+    left:0!important;right:0!important;
+    padding-left:12px!important;padding-right:12px!important;
+    gap:12px!important;
+    justify-content:space-between!important;
+    box-sizing:border-box!important;
+  }
+  .mbot-global-nav-group{
+    box-sizing:border-box!important;
+    flex:1 1 0!important;
+    width:calc((100% - 12px)/2)!important;
+    max-width:calc((100% - 12px)/2)!important;
+    min-width:0!important;
+    padding:0 6px!important;
+    gap:2px!important;
+  }
+  .mbot-global-nav-group a,.mbot-global-nav-group button{
+    gap:0!important;
+    font-size:0!important;
+    line-height:0!important;
+  }
+  .mbot-global-nav-group a > span:not(.mbot-nav-emoji),
+  .mbot-global-nav-group button > span:not(.mbot-nav-emoji){
+    display:none!important;
+  }
+  .mbot-global-nav-group .mbot-nav-icon-img{
+    width:32px!important;height:32px!important;flex-basis:32px!important;
+  }
+  .mbot-global-nav-group .mbot-nav-emoji{
+    width:34px!important;height:34px!important;
+    font-size:30px!important;
+  }
+}
+@media(max-width:380px){
+  .mbot-global-nav{gap:8px!important;padding-left:8px!important;padding-right:8px!important}
+  .mbot-global-nav-group{width:calc((100% - 8px)/2)!important;max-width:calc((100% - 8px)/2)!important}
+}

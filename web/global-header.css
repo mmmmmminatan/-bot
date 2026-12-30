@@ -1008,7 +1008,7 @@ body::before{
 
 
 /* Match the compact right-anchored account dropdown shown in the reference. */
-dialog#mbotProfileDialog.mbot-more-dialog[open]{display:block!important;position:fixed!important;inset:25px 0 auto auto!important;top:25px!important;right:0!important;bottom:auto!important;left:auto!important;margin:0!important;width:181px!important;min-width:181px!important;max-width:181px!important;height:auto!important;max-height:calc(100dvh - 125px)!important;box-sizing:border-box!important;overflow-y:auto!important;padding:12px 10px 14px!important;border:0!important;border-radius:16px 0 0 16px!important;background:#222a31!important;color:#f2f5f7!important;box-shadow:0 12px 34px #0007!important;transform:none!important}
+dialog#mbotProfileDialog.mbot-more-dialog[open]{display:block!important;position:fixed!important;inset:45px 0 auto auto!important;top:45px!important;right:0!important;bottom:auto!important;left:auto!important;margin:0!important;width:181px!important;min-width:181px!important;max-width:181px!important;height:auto!important;max-height:calc(100dvh - 125px)!important;box-sizing:border-box!important;overflow-y:auto!important;padding:12px 10px 14px!important;border:0!important;border-radius:16px 0 0 16px!important;background:#222a31!important;color:#f2f5f7!important;box-shadow:0 12px 34px #0007!important;transform:none!important}
 dialog#mbotProfileDialog.mbot-more-dialog[open] .mbot-dialog-head{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:6px!important;margin:0 0 8px!important;padding:0!important}
 dialog#mbotProfileDialog.mbot-more-dialog[open] .mbot-dialog-head h2{font-size:16px!important;white-space:nowrap!important;margin:0!important}
 dialog#mbotProfileDialog.mbot-more-dialog[open] .mbot-dialog-head button{font-size:12px!important;padding:6px 8px!important;min-height:30px!important}
@@ -1018,7 +1018,7 @@ dialog#mbotProfileDialog.mbot-more-dialog[open] .mbot-profile-menu>button{displa
 dialog#mbotProfileDialog.mbot-more-dialog[open] .mbot-profile-menu>a>span,
 dialog#mbotProfileDialog.mbot-more-dialog[open] .mbot-profile-menu>button>span{display:inline-flex!important;align-items:center!important;justify-content:center!important;flex:0 0 22px!important;width:22px!important;font-size:20px!important;color:#9fb2c0!important}
 dialog#mbotProfileDialog.mbot-more-dialog[open]::backdrop{background:transparent!important}
-@media(max-width:600px){dialog#mbotProfileDialog.mbot-more-dialog[open]{inset:25px 0 auto auto!important;top:25px!important;right:0!important;width:181px!important;min-width:181px!important;max-width:181px!important;max-height:calc(100dvh - 125px)!important;padding:12px 10px 14px!important}}
+@media(max-width:600px){dialog#mbotProfileDialog.mbot-more-dialog[open]{inset:45px 0 auto auto!important;top:45px!important;right:0!important;width:181px!important;min-width:181px!important;max-width:181px!important;max-height:calc(100dvh - 125px)!important;padding:12px 10px 14px!important}}
 
 
 /* Remove all backdrop blur from account and notification overlays. */

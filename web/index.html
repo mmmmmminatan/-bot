@@ -898,30 +898,6 @@
           });
           const data = await response.json().catch(() => ({}));
           status.textContent = data.message || (response.ok ? '引き換えが完了したよ。' : '引き換えに失敗したよ。');
-          if (response.ok && data.owner_unlocked) {
-            input.value = '';
-            document.getElementById('ownerControl').hidden = false;
-            document.getElementById('ownerIconUpload').hidden = false;
-            document.getElementById('ownerCodeEntryGroup').hidden = true;
-            document.getElementById('moreOwnerGroup').hidden = false;
-            document.getElementById('moreRedeemPanel').style.display = 'none';
-            document.getElementById('moreInfoText').hidden = false;
-            document.querySelectorAll('dialog[open]').forEach(dialog => { try { dialog.close(); } catch (_) {} });
-            const moreScreen = document.getElementById('moreScreen');
-            if (moreScreen) moreScreen.hidden = true;
-            document.getElementById('ownerControl').hidden = false;
-            document.getElementById('ownerIconUpload').hidden = false;
-            document.getElementById('ownerCodeEntryGroup').hidden = true;
-            document.getElementById('moreOwnerGroup').hidden = false;
-            const maintenanceDialog = document.getElementById('maintenanceDialog');
-            try {
-              maintenanceDialog.showModal();
-            } catch (openError) {
-              maintenanceDialog.setAttribute('open', '');
-            }
-            await loadMaintenanceSettings();
-            return;
-          }
           if (response.ok && data.ok) {
             input.value = '';
             window.dispatchEvent(new CustomEvent('mbot:balance-updated'));
@@ -1040,8 +1016,9 @@
           localStorage.setItem('mbot-theme',selectedTheme);localStorage.setItem('mbot-default-currency','OWO');
           document.getElementById('languageSelect').value=language;document.getElementById('themeSetting').value=selectedTheme;document.getElementById('languageSetting').value=language;document.getElementById('currencySetting').value='OWO';
           document.getElementById('settingsButton').hidden=false;document.getElementById('accountCard').classList.add('visible');applyTheme(selectedTheme);applyLanguage();
-          document.getElementById('ownerCodeEntryGroup').hidden=!!data.is_owner;
-          if(data.is_owner){document.getElementById('ownerControl').hidden=false;document.getElementById('ownerIconUpload').hidden=false;onlineCountButton.classList.add('owner-clickable');onlineCountButton.title='オンラインユーザーを表示';}
+          const ownerMoreGroup=document.getElementById('moreOwnerGroup');
+          if(ownerMoreGroup) ownerMoreGroup.hidden=!data.is_owner;
+          if(data.is_owner){onlineCountButton.classList.add('owner-clickable');onlineCountButton.title='オンラインユーザーを表示';}
           document.getElementById('balanceValue').textContent = data.error ? translations[language].unavailable : Number(data.balance).toLocaleString('en-US');
           document.getElementById('owoBalanceValue').textContent = data.error ? translations[language].unavailable : Number(data.owo_balance || 0).toLocaleString('en-US');
           if (data.user.avatar) document.getElementById('avatar').src = data.user.avatar;

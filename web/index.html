@@ -592,7 +592,7 @@
     </header>
     <style id="profile-popover-style">
       /* Logout is available only inside the profile popover. */
-      #logoutButton{display:none!important}
+      #logoutButton{display:none!important;visibility:hidden!important;pointer-events:none!important;width:0!important;height:0!important;padding:0!important;margin:0!important;border:0!important;font-size:0!important}
 
       /* Profile opens as an anchored account popover, not a centered modal. */
       #profileDialog[open]{
@@ -1449,6 +1449,18 @@
     const profileButton=document.getElementById('profileButton');
     profileButton?.addEventListener('click',async()=>{
       if(profileDialog?.open){profileDialog.close();return;}
+      const anchor=profileButton.getBoundingClientRect();
+      const menuWidth=Math.min(350,window.innerWidth-24);
+      const right=Math.max(12,window.innerWidth-anchor.right);
+      profileDialog.style.setProperty('position','fixed','important');
+      profileDialog.style.setProperty('top',Math.max(8,anchor.bottom+10)+'px','important');
+      profileDialog.style.setProperty('right',right+'px','important');
+      profileDialog.style.setProperty('left','auto','important');
+      profileDialog.style.setProperty('bottom','auto','important');
+      profileDialog.style.setProperty('margin','0','important');
+      profileDialog.style.setProperty('width',menuWidth+'px','important');
+      profileDialog.style.setProperty('max-width','calc(100vw - 24px)','important');
+      profileDialog.style.setProperty('transform','none','important');
       profileDialog?.showModal();
       const status=document.getElementById('profileStatsStatusView'),totalsBox=document.getElementById('profileStatsTotalsView'),gamesBox=document.getElementById('profileStatsGamesView');
       status.textContent='統計を読み込み中…';totalsBox.innerHTML='';gamesBox.innerHTML='';

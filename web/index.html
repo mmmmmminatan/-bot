@@ -1756,40 +1756,32 @@
 </style>
 
 <style id="category-spacing-match-mbet-original">
-/* Match the exact 4px gap used by MBET ORIGINAL across Slots and Online Casino too. */
+/* Use the same card width and horizontal spacing in every lobby category. */
 .game-category .games,
-.game-category[aria-labelledby="slotsTitle"] .games,
-.game-category.online-casino-category .games {
-  column-gap:4px!important;
-  row-gap:4px!important;
-  gap:4px!important;
-}
-.game-category[aria-labelledby="slotsTitle"] .game,
-.game-category.online-casino-category .game {
-  margin:0!important;
-}
-</style>
-
-<style id="hard-force-original-category-gaps">
-/* Remove inherited card margins/space distribution; match MBET ORIGINAL's tight 4px gap. */
-.game-category:not([aria-labelledby="newGamesTitle"]) .games,
-.game-category:not([aria-labelledby="newGamesTitle"]) .games.horizontal-games {
+.game-category .games.horizontal-games {
   display:flex!important;
+  flex-direction:row!important;
   flex-wrap:nowrap!important;
   justify-content:flex-start!important;
-  align-content:flex-start!important;
-  column-gap:4px!important;
-  row-gap:4px!important;
-  gap:4px!important;
+  align-items:flex-start!important;
+  column-gap:10px!important;
+  row-gap:10px!important;
+  gap:10px!important;
   padding-left:2px!important;
   padding-right:2px!important;
+  margin-bottom:0!important;
 }
-.game-category:not([aria-labelledby="newGamesTitle"]) .games > .game {
+.game-category .games > .game {
+  flex:0 0 112px!important;
+  width:112px!important;
+  min-width:112px!important;
+  max-width:112px!important;
   margin:0!important;
   margin-inline:0!important;
-  justify-self:start!important;
   flex-shrink:0!important;
 }
+.game-category { margin-bottom:20px!important; }
+.game-category .section-head { margin-bottom:14px!important; }
 </style>
 
 

@@ -1235,8 +1235,7 @@ class CatalogMaintenanceView(discord.ui.View):
     async def disable_button(self, interaction: discord.Interaction, button: discord.ui.Button):
         await self.set_state(interaction, False)
 
-@app_commands.guilds(discord.Object(id=1553043298023637122))
-@bot.tree.command(name="web-maintenance", description="Webのゲーム・カテゴリをメンテナンス（オーナー専用）")
+@bot.tree.command(name="web-maintenance", description="Webのゲーム・カテゴリをメンテナンス（オーナー専用）", guild=discord.Object(id=1553043298023637122))
 async def web_catalog_maintenance_command(interaction: discord.Interaction):
     if not await require_owner(interaction):
         return

@@ -7,10 +7,10 @@
 <title>Royal Jewel Blast</title>
 <style>
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#210b35}
-.scene{position:relative;width:100vw;height:100dvh;overflow:hidden;background:#321047}
+.scene{position:relative;width:100vw;height:100dvh;overflow:hidden;background:transparent}
 .backdrop{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center}
 .landscape{display:block}.portrait{display:none}
-.frame{position:absolute;inset:1.5%;width:97%;height:97%;object-fit:fill;pointer-events:none}
+.frame{position:absolute;inset:1.5%;width:97%;height:97%;object-fit:fill;pointer-events:none;mix-blend-mode:screen}
 @media(orientation:portrait){.landscape{display:none}.portrait{display:block}}
 @media(orientation:landscape){.frame{inset:1%;width:98%;height:98%}}
 </style>

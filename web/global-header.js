@@ -9,83 +9,10 @@ if(!document.querySelector('.mbot-global-nav')){
   const onTables=path.startsWith('/blackjack/tables')||path==='/blackjack_tables.html';
   const onSearch=new URLSearchParams(location.search).get('focus')==='search';
   const onGames=!onTables&&!onSearch;
-  nav.innerHTML='<a href="/" aria-label="LOBBY" class="'+(location.pathname==='/'?'active':'')+'"><img class="mbot-nav-icon-img" src="/game-icon-webp/lobby.webp" alt=""><span>LOBBY</span></a><a href="/#gameSearch" aria-label="CASINO"><img class="mbot-nav-icon-img" src="/game-icon-webp/casino.webp" alt=""><span>CASINO</span></a><a href="/sports.html" aria-label="SPORTS" class="'+(location.pathname.startsWith('/sports')?'active':'')+'"><span class="mbot-nav-emoji">⚽</span><span>SPORTS</span></a><a href="/chat" aria-label="CHAT"><img class="mbot-nav-icon-img" src="/game-icon-webp/chat.webp" alt=""><span>CHAT</span></a><button type="button" class="mbot-global-search" aria-label="検索"><span class="mbot-nav-emoji">⌕</span><span>SEARCH</span></button><button type="button" class="mbot-global-more" aria-label="メニュー"><span class="mbot-nav-emoji">☰</span><span>MORE</span></button>';
+  nav.innerHTML='<div class="mbot-global-nav-group mbot-global-nav-primary"><a href="/" aria-label="LOBBY" class="'+(location.pathname==='/'?'active':'')+'"><img class="mbot-nav-icon-img" src="/game-icon-webp/lobby.webp" alt=""><span>LOBBY</span></a><a href="/#gameSearch" aria-label="CASINO" class="'+(location.pathname==='/'?'active':'')+'"><img class="mbot-nav-icon-img" src="/game-icon-webp/casino.webp" alt=""><span>CASINO</span></a><a href="/sports.html" aria-label="SPORTS" class="'+(location.pathname.startsWith('/sports')?'active':'')+'"><span class="mbot-nav-emoji">⚽</span><span>スポーツ</span></a></div><div class="mbot-global-nav-group mbot-global-nav-tools"><a href="/chat" aria-label="CHAT"><img class="mbot-nav-icon-img" src="/game-icon-webp/chat.webp" alt=""><span>CHAT</span></a><a href="/?focus=search" aria-label="SEARCH"><span class="mbot-nav-emoji">⌕</span><span>SEARCH</span></a><button type="button" class="mbot-global-more" aria-label="MORE"><span class="mbot-nav-emoji">☰</span><span>MORE</span></button></div>';
+  nav.querySelector('.mbot-global-more').addEventListener('click',()=>document.getElementById('mbotMore')?.click());
   document.body.append(nav);
   document.body.classList.add('mbot-has-global-nav');
-
-  const panelStyle=document.createElement('style');
-  panelStyle.textContent=`
-  .mbot-global-nav{grid-template-columns:repeat(6,minmax(0,1fr))!important}
-  .mbot-global-nav .mbot-nav-icon-img{width:25px;height:25px;object-fit:contain}
-  .mbot-global-nav .mbot-nav-emoji{height:27px;display:grid;place-items:center;font-size:28px;line-height:1}
-  .mbot-global-panel{position:fixed;inset:0;z-index:2147482000;display:none;flex-direction:column;background:#111418;color:#f4f6f8;padding:calc(env(safe-area-inset-top,0px) + 14px) 16px calc(env(safe-area-inset-bottom,0px) + 18px);overflow:auto;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
-  .mbot-global-panel.is-open{display:flex;animation:mbot-panel-in .18s ease-out}
-  @keyframes mbot-panel-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
-  .mbot-panel-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px}
-  .mbot-panel-head strong{font-size:20px;font-weight:850}
-  .mbot-panel-close{width:42px;height:42px;border:0;border-radius:50%;background:#242a30;color:#fff;font-size:27px}
-  .mbot-panel-searchbar{display:flex;align-items:center;gap:10px;height:48px;padding:0 14px;border:1px solid #414950;border-radius:12px;background:#0b0e11}
-  .mbot-panel-searchbar input{width:100%;min-width:0;border:0;outline:0;background:transparent;color:#fff;font-size:16px}
-  .mbot-panel-tabs{display:flex;gap:8px;margin:14px 0 20px}
-  .mbot-panel-tabs button{flex:1;min-height:40px;border:0;border-radius:22px;background:#242a30;color:#c6ccd2;font-weight:800}
-  .mbot-panel-tabs button.active{background:#e7eaed;color:#161a1e}
-  .mbot-panel-section{margin:0 0 22px}
-  .mbot-panel-section h3{margin:0 0 12px;font-size:15px;font-weight:850}
-  .mbot-panel-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
-  .mbot-panel-game{display:block;min-width:0;color:inherit;text-decoration:none}
-  .mbot-panel-game img{display:block;width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:10px;background:#252b31}
-  .mbot-panel-game span{display:block;margin-top:6px;font-size:11px;font-weight:750;line-height:1.3}
-  .mbot-panel-empty{padding:28px 12px;text-align:center;color:#929ba4}
-  .mbot-panel-links{display:grid;gap:2px}
-  .mbot-panel-links a{display:flex;align-items:center;gap:12px;min-height:49px;padding:0 4px;border-bottom:1px solid #292f35;color:#f0f2f4;text-decoration:none;font-size:14px;font-weight:750}
-  .mbot-panel-links a span{flex:1}
-  .mbot-panel-links a b{color:#87919a;font-size:20px;font-weight:500}
-  .mbot-panel-label{margin:20px 0 8px;color:#87919a;font-size:11px;font-weight:850;letter-spacing:.08em}
-  body.mbot-panel-open{overflow:hidden!important}
-  @media(min-width:700px){.mbot-global-panel{left:auto;width:min(440px,100vw);border-left:1px solid #303840;box-shadow:-20px 0 60px #0008}}
-  `;
-  document.head.append(panelStyle);
-
-  const searchPanel=document.createElement('section');
-  searchPanel.className='mbot-global-panel';searchPanel.id='mbotSearchPanel';searchPanel.setAttribute('aria-label','ゲーム検索');
-  searchPanel.innerHTML='<div class="mbot-panel-head"><strong>検索</strong><button class="mbot-panel-close" type="button" aria-label="閉じる">×</button></div><label class="mbot-panel-searchbar"><span>⌕</span><input type="search" placeholder="ゲームを検索" autocomplete="off"></label><div class="mbot-panel-tabs"><button type="button" class="active" data-kind="all">カジノ</button><button type="button" data-kind="sports">スポーツブック</button></div><div class="mbot-panel-results"></div>';
-  const menuPanel=document.createElement('section');
-  menuPanel.className='mbot-global-panel';menuPanel.id='mbotMenuPanel';menuPanel.setAttribute('aria-label','メニュー');
-  menuPanel.innerHTML='<div class="mbot-panel-head"><strong>メニュー</strong><button class="mbot-panel-close" type="button" aria-label="閉じる">×</button></div><div class="mbot-panel-links"><div class="mbot-panel-label">ゲーム</div><a href="/#gameSearch">🎰 <span>カジノ</span><b>›</b></a><a href="/sports.html">⚽ <span>スポーツ</span><b>›</b></a><div class="mbot-panel-label">報酬</div><a href="/vip">🏆 <span>VIPクラブ</span><b>›</b></a><a href="/rewards">🎁 <span>プロモーション・報酬</span><b>›</b></a><a href="/challenges">♜ <span>チャレンジ</span><b>›</b></a><div class="mbot-panel-label">MBETについて</div><a href="/chat">☏ <span>サポート</span><b>›</b></a><a href="/stats">▥ <span>統計</span><b>›</b></a><a href="/rules">▤ <span>ルール・利用案内</span><b>›</b></a></div>';
-  document.body.append(searchPanel,menuPanel);
-  const openPanel=panel=>{searchPanel.classList.remove('is-open');menuPanel.classList.remove('is-open');panel.classList.add('is-open');document.body.classList.add('mbot-panel-open');};
-  const closePanels=()=>{searchPanel.classList.remove('is-open');menuPanel.classList.remove('is-open');document.body.classList.remove('mbot-panel-open');};
-  searchPanel.querySelector('.mbot-panel-close').addEventListener('click',closePanels);
-  menuPanel.querySelector('.mbot-panel-close').addEventListener('click',closePanels);
-  nav.querySelector('.mbot-global-more').addEventListener('click',()=>openPanel(menuPanel));
-  nav.querySelector('.mbot-global-search').addEventListener('click',()=>{openPanel(searchPanel);searchPanel.querySelector('input').focus();renderSearch();});
-  menuPanel.querySelectorAll('a').forEach(a=>a.addEventListener('click',closePanels));
-  const searchInput=searchPanel.querySelector('input'),results=searchPanel.querySelector('.mbot-panel-results');
-  let searchKind='all';
-  const renderSearch=()=>{
-    const query=searchInput.value.trim().toLowerCase();
-    const cards=[...document.querySelectorAll('a.game[href]')].filter(card=>{
-      const category=card.closest('.game-category');
-      const isSports=!!card.closest('.sports-betting-category')||/sport/i.test(category?.textContent||'');
-      return (searchKind==='sports'?isSports:!isSports)&&(!query||card.textContent.toLowerCase().includes(query));
-    }).slice(0,60);
-    results.replaceChildren();
-    if(!cards.length){const empty=document.createElement('div');empty.className='mbot-panel-empty';empty.textContent=query?'一致するゲームがありません':'ゲーム一覧を読み込めませんでした';results.append(empty);return;}
-    const grid=document.createElement('div');grid.className='mbot-panel-grid';
-    cards.forEach(card=>{
-      const link=document.createElement('a');link.className='mbot-panel-game';link.href=card.href;
-      const source=card.querySelector('img')||card.querySelector('.game-icon img');
-      if(source){const img=document.createElement('img');img.src=source.currentSrc||source.src;img.alt='';link.append(img);}
-      const name=document.createElement('span');name.textContent=(card.querySelector('.game-name,.game-title')?.textContent||card.textContent||'GAME').trim();link.append(name);grid.append(link);
-    });
-    results.append(grid);
-  };
-  searchInput.addEventListener('input',renderSearch);
-  searchPanel.querySelectorAll('[data-kind]').forEach(button=>button.addEventListener('click',()=>{searchKind=button.dataset.kind;searchPanel.querySelectorAll('[data-kind]').forEach(b=>b.classList.toggle('active',b===button));renderSearch();}));
-  document.addEventListener('keydown',event=>{if(event.key==='Escape'&&(searchPanel.classList.contains('is-open')||menuPanel.classList.contains('is-open')))closePanels();});
-  if(new URLSearchParams(location.search).get('focus')==='search'){openPanel(searchPanel);setTimeout(()=>searchInput.focus(),100);renderSearch();}
-
-}
 }
 // Shared toast notifications (same UI on every game page).
 const mbotToastStyle=document.createElement('style');

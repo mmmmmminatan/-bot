@@ -1866,3 +1866,38 @@ body.mbot-more-open #mbot-global-header,
 body.mbot-more-open .mbot-global-nav{
   z-index:2147483002!important;
 }
+
+
+/* Final More overlay stacking: opaque page mask below the header, drawer and bottom nav. */
+body.mbot-more-open{
+  isolation:isolate!important;
+}
+body.mbot-more-open::before{
+  content:""!important;
+  display:block!important;
+  position:fixed!important;
+  inset:0!important;
+  width:100vw!important;
+  height:100vh!important;
+  height:100dvh!important;
+  z-index:99998!important;
+  background:#000!important;
+  opacity:1!important;
+  pointer-events:auto!important;
+}
+body.mbot-more-open #mbot-global-header{
+  position:fixed!important;
+  z-index:100001!important;
+  background:#041225!important;
+  background-color:#041225!important;
+}
+body.mbot-more-open .mbot-global-nav{
+  position:fixed!important;
+  z-index:100000!important;
+}
+body.mbot-more-open #mbotMoreDialog.mbot-more-dialog[open]{
+  position:fixed!important;
+  z-index:100002!important;
+  background:#1b2730!important;
+  background-color:#1b2730!important;
+}

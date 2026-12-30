@@ -3,12 +3,15 @@
 The full game/API application is imported lazily only when a non-static route is requested.
 """
 from pathlib import Path
+import mimetypes
 from importlib import import_module
 
 from flask import Flask, Response, request, send_from_directory
 
 BASE_DIR = Path(__file__).resolve().parent
 WEB_DIR = (BASE_DIR / "web").resolve()
+
+mimetypes.add_type('image/webp', '.webp')
 
 app = Flask(__name__, static_folder=None)
 _full_app = None

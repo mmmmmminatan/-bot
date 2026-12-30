@@ -590,7 +590,7 @@
       </div>
     </header>
     <style id="profile-popover-style">
-      #profileDialog[open]{position:fixed!important;inset:auto!important;margin:0!important;width:min(350px,calc(100vw - 24px))!important;max-width:calc(100vw - 24px)!important;max-height:calc(100dvh - 100px)!important;overflow:auto!important;padding:0!important;border:1px solid var(--line)!important;border-radius:20px!important;background:#202a31!important;color:#f5f7fa!important;box-shadow:0 18px 55px rgba(0,0,0,.42)!important;z-index:10000!important}
+      #profileDialog{display:none!important}
       #profileDialog::backdrop{background:transparent!important;pointer-events:none}
       .profile-menu-head{display:flex;align-items:center;gap:13px;padding:19px;border-bottom:1px solid rgba(255,255,255,.09)}
       .profile-menu-head>img{width:54px;height:54px;border-radius:50%;object-fit:cover;background:#35434d;flex:0 0 auto}
@@ -1425,13 +1425,11 @@
       profileDialog.style.left='auto';profileDialog.style.right=right+'px';
       profileDialog.style.top=Math.max(8,top)+'px';profileDialog.style.bottom='auto';profileDialog.style.width=width+'px';
     }
-    profileButton?.addEventListener('click',()=>{
-      if(profileDialog.open){profileDialog.close();return;}
-      profileDialog.showModal();positionProfileMenu();
-    });
-    window.addEventListener('resize',()=>{if(profileDialog?.open)positionProfileMenu();});
-    window.addEventListener('scroll',()=>{if(profileDialog?.open)positionProfileMenu();},{passive:true});
-    profileDialog?.addEventListener('click',event=>{if(event.target===profileDialog)profileDialog.close();});
+    // Profile menu is temporarily disabled while the replacement is being rebuilt.
+    // Keep the account avatar visible, but tapping it intentionally does nothing.
+    profileDialog?.removeAttribute('open');
+    profileDialog?.setAttribute('hidden','');
+    profileButton?.removeAttribute('aria-haspopup');
     document.getElementById('closeProfileStats')?.addEventListener('click',()=>document.getElementById('profileStatsDialog')?.close());
     document.getElementById('profileMenuWallet')?.addEventListener('click',()=>{profileDialog?.close();document.getElementById('walletButton')?.click();});
     document.getElementById('profileMenuStats')?.addEventListener('click',async()=>{

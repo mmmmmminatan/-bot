@@ -363,7 +363,8 @@ def ensure_presence_table():
 
 def is_owner():
     user = session.get("user") or {}
-    return bool(OWNER_DISCORD_ID and user.get("id") == OWNER_DISCORD_ID)
+    # Discord IDs may arrive as integers or strings depending on the OAuth/session path.
+    return bool(OWNER_DISCORD_ID and str(user.get("id") or "").strip() == str(OWNER_DISCORD_ID).strip())
 
 def presence_visitor_id(user):
     if user:

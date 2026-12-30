@@ -865,13 +865,12 @@
         console.error('[PLINKO] wager persistence failed:', error);
       });
       // Browser-local outcome: no server request chooses the landing pocket.
-      const topRowPegs = pegs.filter(p => p.r === 0);
-      const candidates = [];
-      for (let i=0;i<topRowPegs.length;i++) {
-        candidates.push(topRowPegs[i].x + (Math.random()-0.5)*(spacingX*0.22));
-        if(i<topRowPegs.length-1) candidates.push((topRowPegs[i].x+topRowPegs[i+1].x)/2+(Math.random()-0.5)*(spacingX*0.25));
-      }
-      const startX = candidates.length ? candidates[Math.floor(Math.random()*candidates.length)] : boardWidth/2;
+      // Keep the drop zone inside the central part of the top peg row.
+      // This prevents balls from spawning near the outer edges and unfairly
+      // favoring the highest-multiplier side pockets.
+      const centerX = boardWidth / 2;
+      const startRange = spacingX * 0.72;
+      const startX = centerX + (Math.random() * 2 - 1) * startRange;
       const theme = DIFFICULTY_THEMES[state.difficulty];
       balls.push({
         x:startX,y:Math.max(4,topOffset-ballRadius*2.2),vx:(Math.random()-0.5)*0.14,vy:0.25,

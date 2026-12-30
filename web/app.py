@@ -968,7 +968,12 @@ def mbet_home_icon_file():
 
 @app.get("/")
 def home():
-    return send_from_directory(BASE_DIR, "index.html")
+    # Always serve the current lobby HTML; Safari must not reuse an old owner menu.
+    response = send_from_directory(BASE_DIR, "index.html")
+    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+    response.headers["Pragma"] = "no-cache"
+    response.headers["Expires"] = "0"
+    return response
 
 
 @app.get("/sports")

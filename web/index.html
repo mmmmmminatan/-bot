@@ -677,6 +677,9 @@
         <label style="display:flex;align-items:center;gap:12px;font-weight:800"><input id="globalMaintenanceEnabled" type="checkbox"> 全ゲームをメンテナンスモードにする</label>
         <label style="display:block;margin-top:12px">全体メッセージ<input id="globalMaintenanceMessage" maxlength="240" style="display:block;width:100%;margin-top:6px"></label>
         <div id="maintenanceGameList" style="display:grid;gap:12px;margin-top:20px"></div>
+        <h3 style="margin:22px 0 0">ホーム画面のカテゴリ・ゲーム表示</h3>
+        <p class="muted">チェックを入れるとホーム画面でグレー表示になり、選択できなくなります。</p>
+        <div id="catalogMaintenanceList" style="display:grid;gap:12px"></div>
         <div style="display:flex;align-items:center;gap:12px;margin-top:18px"><button class="button primary" id="saveMaintenance" type="button">設定を保存</button><span id="maintenanceStatus" class="muted" role="status"></span></div>
       </div>
     </dialog>
@@ -1076,6 +1079,20 @@
             message.style.cssText='width:100%;padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:inherit';
             card.append(title,toggleLabel,message);list.appendChild(card);
           });
+          const catalogList=document.getElementById('catalogMaintenanceList');catalogList.replaceChildren();
+          const catalogTargets=[
+            ['category:mbet_original','MBET ORIGINAL カテゴリ'],['category:slots','SLOTS カテゴリ'],
+            ['category:online_casino','ONLINE CASINO カテゴリ'],['category:sports_betting','SPORTS BETTING カテゴリ'],
+            ['game:/dice','DICE'],['game:/roulette','ROULETTE'],['game:/plinko','PLINKO'],['game:/mine','MINE'],
+            ['game:/th','TREASURE HUNT'],['game:/highlow','HIGH LOW'],['game:/blackjack','BLACKJACK'],
+            ['game:/crazy-time','CRAZY TIME'],['game:/sports','SOCCER'],['game:/excavation','EXCAVATION SLOT'],
+            ['game:/royal-jewel-blast','ROYAL JEWEL BLAST'],['game:/coinflip','COIN FLIP']
+          ];
+          catalogTargets.forEach(([key,label])=>{
+            const row=document.createElement('label');row.style.cssText='display:flex;align-items:center;gap:10px;padding:11px;border:1px solid var(--line);border-radius:10px';
+            const toggle=document.createElement('input');toggle.type='checkbox';toggle.dataset.catalogTarget=key;toggle.checked=!!config.catalog_targets?.[key];
+            row.append(toggle,document.createTextNode(label+' をメンテナンス表示にする'));catalogList.appendChild(row);
+          });
           maintenanceLoaded=true;status.textContent='';
         }catch(error){status.textContent=error.message||'読み込みに失敗しました';}
       }
@@ -1134,10 +1151,13 @@
             const message=document.querySelector('[data-message="'+key+'"]');
             games[key]={enabled:toggle.checked,message:message.value};
           }
+          const catalog_targets={};
+          document.querySelectorAll('[data-catalog-target]').forEach(toggle=>{catalog_targets[toggle.dataset.catalogTarget]=toggle.checked;});
           const saved=await send({
             enabled:document.getElementById('globalMaintenanceEnabled').checked,
             message:document.getElementById('globalMaintenanceMessage').value,
-            games
+            games,
+            catalog_targets
           });
           status.textContent=saved.skipped_games?.length
             ? '一部のゲームがサーバー未登録です：'+saved.skipped_games.join(', ')

@@ -780,7 +780,6 @@
           <div class="more-group">
             <button class="more-row" type="button" id="openSupport"><span class="more-icon">🎧</span><span>サポート</span><span class="more-arrow">›</span></button>
             <button class="more-row" type="button" id="openRules"><span class="more-icon">▤</span><span>ルール</span><span class="more-arrow">›</span></button>
-            <button class="more-row" type="button" id="moreLogout"><span class="more-icon">↪</span><span>サインアウト</span><span class="more-arrow">›</span></button>
           </div>
         </div>
         <div id="moreCasinoView" hidden>
@@ -1455,11 +1454,10 @@
     document.getElementById('profileMenuSettings')?.addEventListener('click',()=>{profileDialog?.close();document.getElementById('settingsButton')?.click();});
     document.getElementById('profileMenuLogout')?.addEventListener('click',()=>{profileDialog?.close();performLogout();});
 
-    profileDialog?.addEventListener('click',event=>{if(event.target===profileDialog)profileDialog.close();});
+
     document.getElementById('openLanguage').addEventListener('click',()=>{close();document.getElementById('mbotSettings')?.click();});
     document.getElementById('openSupport').addEventListener('click',()=>{close();document.getElementById('navChat')?.click();});
     document.getElementById('openRules').addEventListener('click',()=>{show('info','ルール');document.getElementById('moreInfoText').textContent='ゲーム内スコアのみを使用します。現金の賭けや払い出しはありません。';});
-    document.getElementById('moreLogout').addEventListener('click',()=>{close();performLogout();});
     document.getElementById('navGames').addEventListener('click',e=>{
       e.preventDefault();
       document.querySelector('.category-tab[data-filter="all"]')?.click();

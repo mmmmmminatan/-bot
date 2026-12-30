@@ -1,4 +1,4 @@
-const CACHE_NAME = "mbet-game-pages-v7";
+const CACHE_NAME = "mbet-game-pages-v8";
 const ALLOWED = new Set([
   "/dice","/coinflip","/roulette","/roulette-colors","/plinko","/mine","/highlow","/th","/clash",
   "/chicken-road","/chicken-classic-road","/royaljewelblast","/excavation",

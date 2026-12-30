@@ -17,6 +17,29 @@ if(!document.querySelector('.mbot-global-nav')){
 const mbotSharedNav=document.querySelector('.mbot-global-nav');
 if(mbotSharedNav){
   more.addEventListener('close',()=>{document.body.prepend(header);header.classList.remove('mbot-header-in-menu');document.body.append(mbotSharedNav);mbotSharedNav.classList.remove('mbot-menu-nav')});
+  const restoreMbotHeader=()=>{
+    if(more.open)return;
+    if(header.parentNode!==document.body)document.body.prepend(header);
+    header.classList.remove('mbot-header-in-menu');
+    header.style.setProperty('display','flex','important');
+    header.style.setProperty('visibility','visible','important');
+    header.style.setProperty('opacity','1','important');
+    header.style.setProperty('position','fixed','important');
+    header.style.setProperty('top','0px','important');
+    header.style.setProperty('left','0px','important');
+    header.style.setProperty('right','0px','important');
+    header.style.setProperty('z-index','100001','important');
+    header.querySelectorAll('.mbot-brand,.mbot-actions').forEach(el=>{
+      el.style.setProperty('display','flex','important');
+      el.style.setProperty('visibility','visible','important');
+      el.style.setProperty('opacity','1','important');
+    });
+  };
+  more.addEventListener('close',restoreMbotHeader);
+  more.addEventListener('cancel',()=>setTimeout(restoreMbotHeader,0));
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)restoreMbotHeader()});
+  setInterval(restoreMbotHeader,800);
+
 }
 // Shared toast notifications (same UI on every game page).
 const mbotToastStyle=document.createElement('style');

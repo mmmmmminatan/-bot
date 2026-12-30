@@ -587,7 +587,6 @@
         <a class="button primary" id="loginButton" href="/login">Discordでログイン</a>
         <button id="profileButton" type="button" hidden aria-label="プロフィールを開く" title="プロフィール" style="width:42px;height:42px;padding:0;border:1px solid var(--line);border-radius:50%;overflow:hidden;background:var(--card);display:none;align-items:center;justify-content:center"><img id="headerProfileAvatar" alt="" style="width:100%;height:100%;object-fit:cover"></button>
         <button id="walletButton" type="button" hidden>Wallet</button>
-        <button id="logoutButton" type="button" hidden>ログアウト</button>
       </div>
     </header>
     <style id="profile-popover-style">
@@ -935,7 +934,7 @@
         renderWinFeed();
         button.textContent=root.dataset.theme==='dark'?t.themeLight:t.themeDark;
         document.getElementById('loginButton').textContent=t.login;
-        document.getElementById('logoutButton').textContent=t.logout;
+        
         document.getElementById('ownerControl').textContent=t.owner;
         document.getElementById('welcomePrefix').textContent=language==='ja'?'ようこそ、':'Welcome, ';
         document.getElementById('welcomeSuffix').textContent=language==='ja'?'さん。':'!';
@@ -1012,7 +1011,7 @@
           document.getElementById('profileDialogBalance').textContent=Number(data.owo_balance||0).toLocaleString('ja-JP')+' OWO';
           document.getElementById('loginButton').hidden = true;
           document.getElementById('walletButton').hidden = false;
-          document.getElementById('logoutButton').hidden = false;
+          
           document.getElementById('discordTag').textContent = 'Discord ID: ' + data.user.id;
           csrfToken=data.csrf_token||'';language=data.language||'en';selectedTheme=data.theme||selectedTheme;selectedCurrency='OWO';
           localStorage.setItem('mbot-theme',selectedTheme);localStorage.setItem('mbot-default-currency','OWO');
@@ -1214,10 +1213,10 @@
           language=next;applyLanguage();
         }catch(error){document.getElementById('languageSelect').value=language;}
       });
-      document.getElementById('logoutButton').addEventListener('click', async () => {
+      async function performLogout(){
         await fetch('/logout', {method:'POST', credentials:'same-origin'});
         window.location.reload();
-      });
+      }
       async function updateOnlineCount(){
         try{
           const response=await fetch('/api/presence',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({game:'ホーム'})});
@@ -1495,13 +1494,13 @@
     document.getElementById('profileMenuVip')?.addEventListener('click',()=>{profileDialog?.close();document.getElementById('openVip')?.click();});
     document.getElementById('profileMenuSupport')?.addEventListener('click',()=>{profileDialog?.close();window.location.assign('/chat');});
     document.getElementById('profileMenuSettings')?.addEventListener('click',()=>{profileDialog?.close();document.getElementById('settingsButton')?.click();});
-    document.getElementById('profileMenuLogin')?.addEventListener('click',()=>{profileDialog?.close();const logout=document.getElementById('logoutButton');if(logout&&!logout.hidden)logout.click();else window.location.assign('/login');});
+    document.getElementById('profileMenuLogin')?.addEventListener('click',()=>{profileDialog?.close();performLogout();});
 
     profileDialog?.addEventListener('click',event=>{if(event.target===profileDialog)profileDialog.close();});
     document.getElementById('openLanguage').addEventListener('click',()=>{close();document.getElementById('mbotSettings')?.click();});
     document.getElementById('openSupport').addEventListener('click',()=>{close();document.getElementById('navChat')?.click();});
     document.getElementById('openRules').addEventListener('click',()=>{show('info','ルール');document.getElementById('moreInfoText').textContent='ゲーム内スコアのみを使用します。現金の賭けや払い出しはありません。';});
-    document.getElementById('moreLogout').addEventListener('click',()=>{close();document.getElementById('logoutButton')?.click();});
+    document.getElementById('moreLogout').addEventListener('click',()=>{close();performLogout();});
     document.getElementById('navGames').addEventListener('click',e=>{
       e.preventDefault();
       document.querySelector('.category-tab[data-filter="all"]')?.click();

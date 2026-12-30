@@ -907,6 +907,18 @@
           });
           const data = await response.json().catch(() => ({}));
           status.textContent = data.message || (response.ok ? '引き換えが完了したよ。' : '引き換えに失敗したよ。');
+          if (response.ok && data.owner_unlocked) {
+            input.value = '';
+            document.getElementById('ownerControl').hidden = false;
+            document.getElementById('ownerIconUpload').hidden = false;
+            document.getElementById('ownerCodeEntryGroup').hidden = true;
+            document.getElementById('moreOwnerGroup').hidden = false;
+            document.getElementById('moreRedeemPanel').style.display = 'none';
+            document.getElementById('moreInfoText').hidden = false;
+            document.getElementById('ownerCodeDialog').close();
+            document.getElementById('maintenanceDialog').showModal();
+            return;
+          }
           if (response.ok && data.ok) {
             input.value = '';
             window.dispatchEvent(new CustomEvent('mbot:balance-updated'));

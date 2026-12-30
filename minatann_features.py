@@ -5853,7 +5853,7 @@ def register_minatann_features(bot):
                 )
                 return
             await interaction.response.send_message(
-                f"投票を作成したよ！項目数：{len(self.options)} / 方式：{'1人1票' if self.mode == 'single' else '複数選択'}",
+                f"投票を作成したよ！項目数：{len(self.options)} / 方式：{'1人1票' if self.mode == 'single' else '複数選択'}\\n投票ID：{format(interaction.id, 'x')}\\nオーナーは /vote_results で投票者を確認できます。",
                 ephemeral=True,
             )
     
@@ -5893,6 +5893,63 @@ def register_minatann_features(bot):
     
     
     
+    # ==================================================
+    # 投票結果・投票者確認（Bot所有者専用）
+    # ==================================================
+    @bot.tree.command(name="vote_results", description="投票ごとの投票者と選択肢を確認する（Bot所有者専用）")
+    @app_commands.describe(poll_id="投票作成時に表示された投票ID")
+    async def vote_results_command(interaction: discord.Interaction, poll_id: str):
+        if not is_owner_user(interaction.user):
+            await interaction.response.send_message("このコマンドはBot所有者だけが使用できます。", ephemeral=True)
+            return
+
+        poll = poll_data.get(poll_id.strip())
+        if not isinstance(poll, dict):
+            await interaction.response.send_message("指定された投票が見つかりません。投票IDを確認してください。", ephemeral=True)
+            return
+
+        options = poll.get("options", [])
+        votes = poll.get("votes", {})
+        if not isinstance(votes, dict):
+            votes = {}
+
+        sections = []
+        for index, option in enumerate(options):
+            voters = []
+            for user_id, selected in votes.items():
+                try:
+                    selected_indices = [int(value) for value in selected]
+                    if index in selected_indices:
+                        voters.append(f"<@{int(user_id)}>")
+                except (TypeError, ValueError):
+                    continue
+            sections.append(
+                f"**{index + 1}. {discord.utils.escape_markdown(str(option))}**（{len(voters)}票）\n"
+                + ("\n".join(voters) if voters else "投票者なし")
+            )
+
+        total = sum(len(selected) for selected in votes.values() if isinstance(selected, (list, tuple)))
+        status = "終了" if poll.get("ended") or poll_is_expired(poll) else "開催中"
+        header = (
+            f"# 🗳️ 投票者一覧\n"
+            f"**{discord.utils.escape_markdown(str(poll.get('title', '投票')))}**\n"
+            f"ID：{poll_id}　/　状態：{status}　/　総選択数：{total}\n\n"
+        )
+        chunks = []
+        current = header
+        for section in sections:
+            addition = section + "\n\n"
+            if len(current) + len(addition) > 1800:
+                chunks.append(current)
+                current = ""
+            current += addition
+        if current:
+            chunks.append(current)
+
+        await interaction.response.send_message(chunks[0] if chunks else header + "選択肢がありません。", ephemeral=True)
+        for chunk in chunks[1:]:
+            await interaction.followup.send(chunk, ephemeral=True)
+
     # ==================================================
     # Give Role（!giverole @メンション ロール名）
     # ==================================================

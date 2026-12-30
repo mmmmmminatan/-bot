@@ -611,6 +611,10 @@
         z-index:10000!important;
       }
       #profileDialog::backdrop{background:transparent;pointer-events:none}
+      /* Keep the profile popover as the only visible account/logout surface. */
+      body:has(#profileDialog[open]) #moreLogout,
+      body:has(#profileDialog[open]) #logoutButton{display:none!important;visibility:hidden!important}
+      #profileDialog .profile-menu-close{display:none!important}
       #profileDialog[open]::before{
         content:"";position:fixed;top:70px;right:28px;width:18px;height:18px;
         background:var(--card);border-left:1px solid var(--line);border-top:1px solid var(--line);
@@ -622,6 +626,7 @@
       }
 
       #profileDialog[open]{padding:0!important;width:min(350px,calc(100vw - 28px))!important;max-width:calc(100vw - 28px)!important;border-radius:20px!important;overflow:visible!important}
+      #profileDialog .profile-menu-head{position:relative;padding-right:19px!important}
       .profile-menu-head{display:flex;align-items:center;gap:13px;padding:19px;border-bottom:1px solid var(--line)}
       .profile-menu-head>img{width:52px;height:52px;border-radius:50%;object-fit:cover;background:#333;flex:0 0 auto}
       .profile-menu-identity{min-width:0;display:flex;flex-direction:column;gap:4px;flex:1}

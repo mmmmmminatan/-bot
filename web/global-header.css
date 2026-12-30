@@ -1028,3 +1028,41 @@ dialog#mbotProfileDialog.mbot-more-dialog[open]::backdrop{background:transparent
 #mbotNotificationDialog .mbot-dialog-head h2.mbot-notification-title{display:flex!important;align-items:center!important;gap:12px!important}
 #mbotNotificationDialog .mbot-dialog-head h2.mbot-notification-title svg{display:block!important;width:24px!important;height:24px!important;flex:0 0 24px!important;fill:#9fb2c0!important;stroke:#9fb2c0!important;stroke-width:1.5!important;stroke-linecap:round!important;stroke-linejoin:round!important}
 
+
+
+/* Two independent bottom navigation capsules: primary and utility groups. */
+.mbot-global-nav{
+  position:fixed!important;left:0!important;right:0!important;bottom:0!important;
+  height:calc(96px + env(safe-area-inset-bottom))!important;
+  padding:0 12px env(safe-area-inset-bottom)!important;
+  display:flex!important;align-items:center!important;justify-content:space-between!important;
+  gap:clamp(8px,2vw,22px)!important;
+  background:transparent!important;border:0!important;box-shadow:none!important;
+  pointer-events:none!important;
+}
+.mbot-global-nav-group{
+  display:flex!important;align-items:center!important;justify-content:space-around!important;
+  gap:clamp(3px,1vw,10px)!important;height:68px!important;min-width:0!important;
+  padding:0 8px!important;border:2px solid #46515d!important;border-radius:999px!important;
+  background:#1b2228!important;box-shadow:0 8px 22px rgba(0,0,0,.28)!important;
+  pointer-events:auto!important;flex:0 1 49%!important;
+}
+.mbot-global-nav-group a,.mbot-global-nav-group button{
+  flex:1 1 0!important;min-width:0!important;height:56px!important;
+  display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;
+  gap:2px!important;padding:2px 1px!important;border:0!important;border-radius:999px!important;
+  background:transparent!important;color:#c3cbd2!important;text-decoration:none!important;
+  font:900 9px/1.05 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif!important;
+  letter-spacing:.25px!important;white-space:nowrap!important;
+}
+.mbot-global-nav-group .mbot-nav-icon-img{width:29px!important;height:29px!important;flex:0 0 29px!important;object-fit:contain!important;opacity:.8!important;filter:grayscale(1) brightness(1.35)!important}
+.mbot-global-nav-group .mbot-nav-emoji{height:30px!important;display:flex!important;align-items:center!important;justify-content:center!important;font-size:27px!important;line-height:1!important}
+.mbot-global-nav-group a.active{background:#34434b!important;color:#fff!important}
+.mbot-global-nav-group a.active .mbot-nav-icon-img{opacity:1!important;filter:none!important}
+.mbot-global-nav-group button:active{background:#34434b!important;color:#fff!important}
+body.mbot-has-global-nav{padding-bottom:calc(112px + env(safe-area-inset-bottom))!important}
+@media(max-width:380px){
+ .mbot-global-nav{padding-left:7px!important;padding-right:7px!important;gap:6px!important}
+ .mbot-global-nav-group{padding:0 4px!important;gap:1px!important}
+ .mbot-global-nav-group a,.mbot-global-nav-group button{font-size:8px!important}
+}

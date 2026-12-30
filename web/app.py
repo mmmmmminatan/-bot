@@ -4055,9 +4055,11 @@ def api_me():
         )
         return jsonify({"authenticated": False}), 200
 
+    owner = is_owner()
     if not DATABASE_URL:
         return jsonify({
             "authenticated": True, "user": user,
+            "is_owner": owner,
             "error": "database_unavailable",
         }), 503
 
@@ -4069,7 +4071,6 @@ def api_me():
             "id": str(user.get("id") or ""),
             "username": str(user.get("username") or ""),
         })
-        owner = is_owner()
         prep_ms = (time.perf_counter() - prep_started) * 1000
 
         score_started = time.perf_counter()
@@ -4103,6 +4104,7 @@ def api_me():
         )
         return jsonify({
             "authenticated": True, "user": user,
+            "is_owner": owner,
             "error": "score_unavailable",
         }), 503
 

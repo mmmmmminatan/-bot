@@ -1200,15 +1200,20 @@ class CatalogMaintenanceSelect(discord.ui.Select):
             return
         self.view.selected_target = self.values[0]
         label = CATALOG_MAINTENANCE_TARGETS[self.view.selected_target]
-        state = web_get_setting(catalog_maintenance_key(self.view.selected_target), "もうすぐ登場")
-        self.view.status_text = f"選択中：**{label}**\n現在：{'🔧 メンテナンス' if state['enabled'] else '🟢 通常'}"
-        await interaction.response.edit_message(content=self.view.status_text, view=self.view)
+        try:
+            # 選択した時点で対象を即時メンテナンス状態にする
+            web_set_setting(catalog_maintenance_key(self.view.selected_target), True, "もうすぐ登場")
+            self.view.status_text = f"**{label}**：🔧 メンテナンス中"
+            await interaction.response.edit_message(content=self.view.status_text, view=self.view)
+        except Exception:
+            app.logger.exception("Could not enable catalog maintenance from Discord")
+            await interaction.response.send_message("メンテナンス設定の保存に失敗しました。DB接続を確認してください。", ephemeral=True)
 
 class CatalogMaintenanceView(discord.ui.View):
     def __init__(self):
         super().__init__(timeout=300)
         self.selected_target = None
-        self.status_text = "対象を選択して、メンテナンス開始または解除を押してください。"
+        self.status_text = "対象を選択すると、その対象が自動でメンテナンス中になります。"
         self.add_item(CatalogMaintenanceSelect())
 
     async def set_state(self, interaction, enabled):
@@ -1225,10 +1230,6 @@ class CatalogMaintenanceView(discord.ui.View):
         except Exception:
             app.logger.exception("Could not update catalog maintenance from Discord")
             await interaction.response.send_message("保存に失敗しました。DB接続を確認してください。", ephemeral=True)
-
-    @discord.ui.button(label="メンテナンス開始", style=discord.ButtonStyle.danger)
-    async def enable_button(self, interaction: discord.Interaction, button: discord.ui.Button):
-        await self.set_state(interaction, True)
 
     @discord.ui.button(label="メンテナンス解除", style=discord.ButtonStyle.success)
     async def disable_button(self, interaction: discord.Interaction, button: discord.ui.Button):

@@ -5,7 +5,7 @@ if(!document.querySelector('.mbot-global-nav')){
   const nav=document.createElement('nav');
   nav.className='mbot-global-nav';
   nav.setAttribute('aria-label','Main navigation');
-  const path=location.pathname.replace(/\\/$/,'')||'/';
+  const path=location.pathname.replace(/\/$/,'')||'/';
   const onLobby=path==='/'||path==='/home';
   const onSearch=new URLSearchParams(location.search).get('focus')==='search';
   const onSports=path.startsWith('/sports');

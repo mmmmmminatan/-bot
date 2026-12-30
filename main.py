@@ -1163,6 +1163,87 @@ async def require_owner(interaction):
     return False
 
 
+
+# Web catalog maintenance controls (owner-only Discord command).
+CATALOG_MAINTENANCE_TARGETS = {
+    "category:mbet_original": "MBET ORIGINAL カテゴリ",
+    "category:slots": "SLOTS カテゴリ",
+    "category:online_casino": "ONLINE CASINO カテゴリ",
+    "category:sports_betting": "SPORTS BETTING カテゴリ",
+    "game:/dice": "DICE",
+    "game:/roulette": "ROULETTE",
+    "game:/plinko": "PLINKO",
+    "game:/mine": "MINE",
+    "game:/th": "TREASURE HUNT",
+    "game:/highlow": "HIGH LOW",
+    "game:/blackjack": "BLACKJACK",
+    "game:/crazy-time": "CRAZY TIME",
+    "game:/sports": "SOCCER",
+    "game:/excavation": "EXCAVATION SLOT",
+    "game:/royal-jewel-blast": "ROYAL JEWEL BLAST",
+    "game:/coinflip": "COIN FLIP",
+}
+
+def catalog_maintenance_key(target):
+    return "catalog_maintenance_" + target.replace(":", "_").replace("/", "_").replace("-", "_")
+
+class CatalogMaintenanceSelect(discord.ui.Select):
+    def __init__(self):
+        options = [
+            discord.SelectOption(label=label, value=key, description="カテゴリ全体" if key.startswith("category:") else "ゲーム単体")
+            for key, label in CATALOG_MAINTENANCE_TARGETS.items()
+        ]
+        super().__init__(placeholder="メンテナンス対象を選択", min_values=1, max_values=1, options=options)
+
+    async def callback(self, interaction: discord.Interaction):
+        if not await require_owner(interaction):
+            return
+        self.view.selected_target = self.values[0]
+        label = CATALOG_MAINTENANCE_TARGETS[self.view.selected_target]
+        state = web_get_setting(catalog_maintenance_key(self.view.selected_target), "もうすぐ登場")
+        self.view.status_text = f"選択中：**{label}**\n現在：{'🔧 メンテナンス' if state['enabled'] else '🟢 通常'}"
+        await interaction.response.edit_message(content=self.view.status_text, view=self.view)
+
+class CatalogMaintenanceView(discord.ui.View):
+    def __init__(self):
+        super().__init__(timeout=300)
+        self.selected_target = None
+        self.status_text = "対象を選択して、メンテナンス開始または解除を押してください。"
+        self.add_item(CatalogMaintenanceSelect())
+
+    async def set_state(self, interaction, enabled):
+        if not await require_owner(interaction):
+            return
+        if not self.selected_target:
+            await interaction.response.send_message("先に対象を選択してください。", ephemeral=True)
+            return
+        label = CATALOG_MAINTENANCE_TARGETS[self.selected_target]
+        try:
+            web_set_setting(catalog_maintenance_key(self.selected_target), enabled, "もうすぐ登場")
+            self.status_text = f"**{label}**：{'🔧 メンテナンス中' if enabled else '🟢 メンテナンス解除'}"
+            await interaction.response.edit_message(content=self.status_text, view=self)
+        except Exception:
+            app.logger.exception("Could not update catalog maintenance from Discord")
+            await interaction.response.send_message("保存に失敗しました。DB接続を確認してください。", ephemeral=True)
+
+    @discord.ui.button(label="メンテナンス開始", style=discord.ButtonStyle.danger)
+    async def enable_button(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await self.set_state(interaction, True)
+
+    @discord.ui.button(label="メンテナンス解除", style=discord.ButtonStyle.success)
+    async def disable_button(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await self.set_state(interaction, False)
+
+@bot.tree.command(name="web-maintenance", description="Webのゲーム・カテゴリをメンテナンス（オーナー専用）")
+async def web_catalog_maintenance_command(interaction: discord.Interaction):
+    if not await require_owner(interaction):
+        return
+    await interaction.response.send_message(
+        "対象を選んで操作してください。選択したカードにはグレーのフィルターと「メンテナンス／もうすぐ登場」が表示されます。",
+        view=CatalogMaintenanceView(),
+        ephemeral=True,
+    )
+
 @bot.tree.command(name="vote-results", description="投票者と投票先を確認（Botオーナー専用）")
 @app_commands.describe(message_id="投票メッセージのID（このコマンドを実行するチャンネル内）")
 async def vote_results_command(interaction: discord.Interaction, message_id: str):
@@ -7064,6 +7145,22 @@ def require_discord_link_for_web_games():
             return jsonify({'error': 'maintenance_status_unavailable'}), 503
         return "Game service temporarily unavailable. Please try again later.", 503
     return None
+
+
+
+@app.route("/api/catalog-maintenance")
+def web_public_catalog_maintenance():
+    try:
+        return jsonify({
+            "ok": True,
+            "targets": {
+                target: web_get_setting(catalog_maintenance_key(target), "もうすぐ登場")["enabled"]
+                for target in CATALOG_MAINTENANCE_TARGETS
+            },
+        })
+    except Exception:
+        app.logger.exception("Could not read catalog maintenance settings")
+        return jsonify({"ok": False, "targets": {}}), 503
 
 
 @app.route("/api/maintenance-status")

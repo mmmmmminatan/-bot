@@ -1322,3 +1322,44 @@ dialog#mbotMoreDialog.mbot-more-dialog[open]::backdrop{
   border-radius:28px!important;
  }
 }
+
+
+/* More menu final layout corrections */
+#mbotMoreDialog.mbot-more-dialog[open]{
+ top:calc(64px + env(safe-area-inset-top))!important;
+ right:8px!important;bottom:calc(82px + env(safe-area-inset-bottom))!important;left:8px!important;
+ width:auto!important;max-width:none!important;max-height:none!important;
+ border-radius:26px!important;
+ background:#1d2932!important;
+ backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+}
+#mbotMoreDialog.mbot-more-dialog[open]::backdrop{
+ background:rgba(0,0,0,.92)!important;
+ backdrop-filter:blur(3px)!important;-webkit-backdrop-filter:blur(3px)!important;
+}
+#mbotMoreDialog .mbot-drawer-section{display:flex!important;flex-direction:column!important;gap:2px!important}
+#mbotMoreDialog .mbot-more-item{
+ display:flex!important;flex-direction:row!important;align-items:center!important;
+ justify-content:flex-start!important;gap:14px!important;min-height:58px!important;
+ white-space:nowrap!important;line-height:1.25!important;
+}
+#mbotMoreDialog .mbot-more-item>span:first-child{
+ display:inline-flex!important;align-items:center!important;justify-content:center!important;
+ width:30px!important;min-width:30px!important;max-width:30px!important;
+ flex:0 0 30px!important;white-space:nowrap!important;word-break:keep-all!important;
+ writing-mode:horizontal-tb!important;overflow:visible!important;
+}
+#mbotMoreDialog .mbot-more-item>span:nth-child(2){
+ display:inline-block!important;flex:1 1 auto!important;min-width:0!important;
+ writing-mode:horizontal-tb!important;word-break:keep-all!important;
+}
+#mbotMoreDialog .mbot-more-item:focus,
+#mbotMoreDialog .mbot-more-item:focus-visible{outline:none!important;box-shadow:none!important}
+@media(max-width:600px){
+ #mbotMoreDialog.mbot-more-dialog[open]{
+  top:calc(64px + env(safe-area-inset-top))!important;
+  right:8px!important;left:8px!important;
+  bottom:calc(82px + env(safe-area-inset-bottom))!important;
+  padding:18px 14px 22px!important;border-radius:26px!important;
+ }
+}

@@ -1814,11 +1814,15 @@
 }
 .game.catalog-maintenance-disabled .game-icon,
 .game.catalog-maintenance-disabled .game-icon img { position:relative; }
-.game.catalog-maintenance-disabled .game-icon::after {
+.game.catalog-maintenance-disabled::after {
   content:"メンテナンス\\Aもうすぐ登場";
   white-space:pre;
   position:absolute;
-  inset:0;
+  position:absolute;
+  top:0;
+  left:0;
+  right:0;
+  height:280px;
   display:flex;
   align-items:center;
   justify-content:center;
@@ -1833,7 +1837,7 @@
   z-index:3;
   pointer-events:none;
 }
-.game.catalog-maintenance-disabled { pointer-events:none!important; cursor:not-allowed!important; }
+.game.catalog-maintenance-disabled { position:relative!important; pointer-events:none!important; cursor:not-allowed!important; }
 </style>
 <script id="catalog-maintenance-overlay-script">
 (async function(){

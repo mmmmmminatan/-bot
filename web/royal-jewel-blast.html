@@ -15,16 +15,16 @@
 .scene{position:relative;width:100vw;height:calc(100dvh - 148px - env(safe-area-inset-bottom));min-height:360px;overflow:hidden;background:transparent}
 .backdrop{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center}
 .landscape{display:block}.portrait{display:none}
- .frame{position:absolute;z-index:2;left:50%;top:42%;width:min(80vw,106.7dvh);height:auto;max-height:65dvh;object-fit:contain;transform:translate(-50%,-50%);pointer-events:none}
-.board{position:absolute;z-index:1;left:50%;top:42%;transform:translate(-50%,-50%);width:75%;height:min(54vw,45dvh);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:repeat(5,minmax(0,1fr));gap:2px 3px;padding:10px 9px;background:rgba(255,255,255,.58);border:0;border-radius:0;overflow:hidden;clip-path:inset(0)}
+ .frame{position:absolute;z-index:2;left:50%;top:40.5%;width:min(80vw,106.7dvh);height:auto;max-height:65dvh;object-fit:contain;transform:translate(-50%,-50%);pointer-events:none}
+.board{position:absolute;z-index:1;left:50%;top:40.5%;transform:translate(-50%,-50%);width:75%;height:min(54vw,45dvh);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:repeat(5,minmax(0,1fr));gap:2px 3px;padding:10px 9px;background:rgba(255,255,255,.58);border:0;border-radius:0;overflow:hidden;clip-path:inset(0)}
 .tile{display:grid;place-items:center;min-width:0;min-height:0}
 .tile img{width:124%;height:124%;object-fit:contain;filter:drop-shadow(0 2px 2px rgba(45,0,50,.22))}
-.spin{position:absolute;left:50%;top:calc(42% + min(30vw,20dvh) + 58px);transform:translateX(-50%);border:0;border-radius:18px;padding:14px 52px;background:linear-gradient(180deg,#ffdc63,#f59a13);color:#541047;font-size:22px;font-weight:900;box-shadow:0 5px 0 #a74c0a,0 8px 18px #28052e88}
+.spin{position:absolute;left:50%;top:calc(40.5% + min(30vw,20dvh) + 58px);transform:translateX(-50%);border:0;border-radius:18px;padding:14px 52px;background:linear-gradient(180deg,#ffdc63,#f59a13);color:#541047;font-size:22px;font-weight:900;box-shadow:0 5px 0 #a74c0a,0 8px 18px #28052e88}
 .spin:active{transform:translate(-50%,3px);box-shadow:0 2px 0 #a74c0a}
 .tile{will-change:transform,opacity}.tile.fall-out{animation:fallOut .48s cubic-bezier(.5,0,.9,.4) both}.tile.fall-in{animation:fallIn .52s cubic-bezier(.15,.7,.25,1) both}
 @keyframes fallOut{to{transform:translateY(650%);opacity:0}}
 @keyframes fallIn{from{transform:translateY(-650%);opacity:0}to{transform:translateY(0);opacity:1}}
-@media(orientation:portrait){.board{top:42%;width:75%;height:min(54vw,45dvh)}.spin{top:calc(42% + min(28vw,19dvh) + 58px)}}
+@media(orientation:portrait){.board{top:40.5%;width:75%;height:min(54vw,45dvh)}.spin{top:calc(40.5% + min(28vw,19dvh) + 58px)}}
 
 @media(orientation:portrait){.landscape{display:none}.portrait{display:block}}
 @media(min-width:601px){.scene{height:calc(100dvh - 148px)}}

@@ -10,9 +10,9 @@
 .scene{position:relative;width:100vw;height:100dvh;overflow:hidden;background:transparent}
 .backdrop{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center}
 .landscape{display:block}.portrait{display:none}
-.frame{position:absolute;inset:1.5%;width:97%;height:97%;object-fit:fill;pointer-events:none;mix-blend-mode:screen}
+ .frame{position:absolute;left:50%;top:50%;width:min(97vw,97vh * 1.3333);height:auto;max-height:97dvh;object-fit:contain;transform:translate(-50%,-50%);pointer-events:none}
 @media(orientation:portrait){.landscape{display:none}.portrait{display:block}}
-@media(orientation:landscape){.frame{inset:1%;width:98%;height:98%}}
+
 </style>
 </head>
 <body><main class="scene" aria-label="Royal Jewel Blast">

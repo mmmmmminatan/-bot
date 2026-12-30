@@ -5,13 +5,16 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#210b35">
 <title>Royal Jewel Blast</title>
+<link rel="stylesheet" href="/global-header.css?v=23">
+<script defer src="/global-header.js?v=23"></script>
 <style>
-*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#210b35}
-.scene{position:relative;width:100vw;height:100dvh;overflow:hidden;background:transparent}
+*{box-sizing:border-box}html,body{margin:0;width:100%;min-height:100%;overflow-x:hidden;background:#210b35}
+.scene{position:relative;width:100vw;height:calc(100dvh - 148px - env(safe-area-inset-bottom));min-height:360px;overflow:hidden;background:transparent}
 .backdrop{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center}
 .landscape{display:block}.portrait{display:none}
  .frame{position:absolute;left:50%;top:50%;width:min(97vw,129.3dvh);height:auto;max-height:97dvh;object-fit:contain;transform:translate(-50%,-50%);pointer-events:none}
 @media(orientation:portrait){.landscape{display:none}.portrait{display:block}}
+@media(min-width:601px){.scene{height:calc(100dvh - 148px)}}
 
 </style>
 </head>

@@ -1186,3 +1186,28 @@ body.mbot-has-global-nav{padding-bottom:calc(112px + env(safe-area-inset-bottom)
     height:33px!important;min-height:33px!important;max-height:33px!important;
   }
 }
+
+
+/* Narrow the two mobile navigation capsules while keeping them centered. */
+@media(max-width:680px){
+  .mbot-global-nav{
+    left:50%!important;right:auto!important;
+    width:calc(100% - 28px)!important;
+    max-width:560px!important;
+    transform:translateX(-50%)!important;
+    justify-content:center!important;
+    gap:10px!important;
+    padding-left:0!important;padding-right:0!important;
+  }
+  .mbot-global-nav-group{
+    flex:0 1 43%!important;
+    width:43%!important;
+    max-width:43%!important;
+    min-width:0!important;
+    padding-left:3px!important;padding-right:3px!important;
+  }
+}
+@media(max-width:380px){
+  .mbot-global-nav{gap:7px!important;width:calc(100% - 24px)!important}
+  .mbot-global-nav-group{flex-basis:44%!important;width:44%!important;max-width:44%!important}
+}

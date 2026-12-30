@@ -8,23 +8,23 @@
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
 <title>Royal Jewel Blast</title>
-<link rel="stylesheet" href="/global-header.css?v=25">
-<script defer src="/global-header.js?v=25"></script>
+<link rel="stylesheet" href="/global-header.css?v=26">
+<script defer src="/global-header.js?v=26"></script>
 <style>
 *{box-sizing:border-box}html,body{margin:0;width:100%;min-height:100%;overflow-x:hidden;background:#210b35}
 .scene{position:relative;width:100vw;height:calc(100dvh - 148px - env(safe-area-inset-bottom));min-height:360px;overflow:hidden;background:transparent}
 .backdrop{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center}
 .landscape{display:block}.portrait{display:none}
- .frame{position:absolute;z-index:2;left:50%;top:43.7%;width:min(97vw,129.3dvh);height:auto;max-height:78dvh;object-fit:contain;transform:translate(-50%,-50%);pointer-events:none}
-.board{position:absolute;z-index:1;left:50%;top:43.7%;transform:translate(-50%,-50%);width:92%;height:min(68vw,56dvh);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:repeat(5,minmax(0,1fr));gap:2px 3px;padding:10px 9px;background:rgba(255,255,255,.58);border:0;border-radius:0;overflow:hidden;clip-path:inset(0)}
+ .frame{position:absolute;z-index:2;left:50%;top:43.7%;width:min(88vw,117.3dvh);height:auto;max-height:72dvh;object-fit:contain;transform:translate(-50%,-50%);pointer-events:none}
+.board{position:absolute;z-index:1;left:50%;top:43.7%;transform:translate(-50%,-50%);width:82%;height:min(60vw,50dvh);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-template-rows:repeat(5,minmax(0,1fr));gap:2px 3px;padding:10px 9px;background:rgba(255,255,255,.58);border:0;border-radius:0;overflow:hidden;clip-path:inset(0)}
 .tile{display:grid;place-items:center;min-width:0;min-height:0}
-.tile img{width:96%;height:96%;object-fit:contain;filter:drop-shadow(0 2px 2px rgba(45,0,50,.22))}
+.tile img{width:112%;height:112%;object-fit:contain;filter:drop-shadow(0 2px 2px rgba(45,0,50,.22))}
 .spin{position:absolute;left:50%;top:calc(43% + min(30vw,20dvh) + 58px);transform:translateX(-50%);border:0;border-radius:18px;padding:14px 52px;background:linear-gradient(180deg,#ffdc63,#f59a13);color:#541047;font-size:22px;font-weight:900;box-shadow:0 5px 0 #a74c0a,0 8px 18px #28052e88}
 .spin:active{transform:translate(-50%,3px);box-shadow:0 2px 0 #a74c0a}
 .tile{will-change:transform,opacity}.tile.fall-out{animation:fallOut .28s cubic-bezier(.5,0,.9,.4) both}.tile.fall-in{animation:fallIn .42s cubic-bezier(.15,.7,.25,1) both}
 @keyframes fallOut{to{transform:translateY(125%);opacity:0}}
 @keyframes fallIn{from{transform:translateY(-135%);opacity:0}to{transform:translateY(0);opacity:1}}
-@media(orientation:portrait){.board{top:43.7%;width:92%;height:min(68vw,56dvh)}.spin{top:calc(43.7% + min(31vw,21dvh) + 58px)}}
+@media(orientation:portrait){.board{top:43.7%;width:82%;height:min(60vw,50dvh)}.spin{top:calc(43.7% + min(31vw,21dvh) + 58px)}}
 
 @media(orientation:portrait){.landscape{display:none}.portrait{display:block}}
 @media(min-width:601px){.scene{height:calc(100dvh - 148px)}}
@@ -40,7 +40,7 @@
 <script>
 (()=>{
  const base='/Royal%20Jewel%20Blast/symbols/';
- const symbols=['crown-gold.webp','diamond-pink.webp','heart-ruby.webp','star-amethyst.webp','teardrop-emerald.webp','round-ruby.webp','square-sapphire.webp','triangle-topaz.webp','hex-emerald.webp'];
+ const symbols=['crown-gold.webp','diamond-pink.webp','heart-ruby.webp','star-amethyst.webp','teardrop-emerald.webp','round-ruby.webp','square-sapphire.webp','triangle-topaz.webp','hex-emerald.webp','scatter_transparent.webp'];
  const board=document.getElementById('board'); let busy=false;
  function fill(){
   board.innerHTML='';

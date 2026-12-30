@@ -1647,14 +1647,18 @@ async def on_ready():
             except discord.HTTPException:
                 print(f"[SLASH CLEANUP ERROR] guild {guild_id}")
                 traceback.print_exc()
-        synced = await bot.tree.sync()
-        print(f"グローバルスラッシュコマンド同期: {len(synced)}個")
-
-        # Webメンテナンスコマンドだけをメインサーバー限定で登録する（全コマンド複製はしない）。
+        # Webメンテナンスだけをオーナーサーバー専用として明示的に登録する。
+        # グローバル側に残さず、他の53コマンドは複製しない。
         owner_guild_id = 1553043298023637122
         owner_guild = discord.Object(id=owner_guild_id)
+        bot.tree.remove_command("web-maintenance")
+        bot.tree.add_command(web_catalog_maintenance_command, guild=owner_guild, override=True)
+
+        synced = await bot.tree.sync()
+        print(f"グローバルスラッシュコマンド同期: {len(synced)}個")
         owner_guild_synced = await bot.tree.sync(guild=owner_guild)
-        print(f"[SLASH SYNC] owner guild {owner_guild_id}: {len(owner_guild_synced)} guild-only commands synced")
+        owner_names = [command.name for command in owner_guild_synced]
+        print(f"[SLASH SYNC] owner guild {owner_guild_id}: {len(owner_guild_synced)} guild-only commands synced: {owner_names}")
 
     except Exception:
         print("[SLASH SYNC ERROR]")

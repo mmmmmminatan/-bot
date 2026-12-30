@@ -608,7 +608,7 @@
         box-shadow:0 18px 55px rgba(0,0,0,.38)!important;
         z-index:10000!important;
       }
-      #profileDialog::backdrop{background:rgba(0,0,0,.16)}
+      #profileDialog::backdrop{background:transparent;pointer-events:none}
       #profileDialog[open]::before{
         content:"";position:fixed;top:70px;right:28px;width:18px;height:18px;
         background:var(--card);border-left:1px solid var(--line);border-top:1px solid var(--line);
@@ -625,14 +625,13 @@
       .profile-menu-identity{min-width:0;display:flex;flex-direction:column;gap:4px;flex:1}
       .profile-menu-identity strong{font-size:17px;overflow-wrap:anywhere}
       .profile-menu-identity span{font-size:12px;color:var(--muted);overflow-wrap:anywhere}
-      #closeProfile{border:0;background:transparent;color:var(--muted);font-size:25px;padding:4px 8px}
       .profile-menu-list{padding:7px 10px 12px;display:grid;gap:2px}
       .profile-menu-item{display:flex;align-items:center;gap:15px;width:100%;min-height:53px;padding:10px 14px;border:0;border-radius:12px;background:transparent;color:var(--text);font:inherit;font-size:16px;font-weight:750;text-align:left}
       .profile-menu-item:active{background:var(--surface)}
       .profile-menu-item>span:first-child{width:25px;text-align:center;font-size:20px}
     </style>
     <dialog id="profileDialog" class="settings-dialog" aria-label="アカウントメニュー">
-      <div class="profile-menu-head"><img id="profileDialogAvatar" alt=""><div class="profile-menu-identity"><strong id="profileDialogName"></strong><span id="profileDialogTag"></span></div><button type="button" id="closeProfile" aria-label="閉じる">×</button></div>
+      <div class="profile-menu-head"><img id="profileDialogAvatar" alt=""><div class="profile-menu-identity"><strong id="profileDialogName"></strong><span id="profileDialogTag"></span></div></div>
       <div class="profile-menu-list">
         <button type="button" class="profile-menu-item" id="profileMenuWallet"><span>👛</span>ウォレット</button>
         <button type="button" class="profile-menu-item" id="profileMenuStats"><span>📊</span>統計</button>
@@ -1446,6 +1445,7 @@
     const profileDialog=document.getElementById('profileDialog');
     const profileButton=document.getElementById('profileButton');
     profileButton?.addEventListener('click',async()=>{
+      if(profileDialog?.open){profileDialog.close();return;}
       profileDialog?.showModal();
       const status=document.getElementById('profileStatsStatusView'),totalsBox=document.getElementById('profileStatsTotalsView'),gamesBox=document.getElementById('profileStatsGamesView');
       status.textContent='統計を読み込み中…';totalsBox.innerHTML='';gamesBox.innerHTML='';
@@ -1460,7 +1460,6 @@
         status.textContent='記録済みのプレイ統計 · OWO';
       }catch(error){status.textContent=error.message||'統計を取得できませんでした。';}
     });
-    document.getElementById('closeProfile')?.addEventListener('click',()=>profileDialog?.close());
     document.getElementById('closeProfileStats')?.addEventListener('click',()=>document.getElementById('profileStatsDialog')?.close());
     document.getElementById('profileMenuWallet')?.addEventListener('click',()=>{profileDialog?.close();document.getElementById('walletButton')?.click();});
     document.getElementById('profileMenuStats')?.addEventListener('click',async()=>{

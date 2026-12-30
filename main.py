@@ -1193,17 +1193,18 @@ class CatalogMaintenanceSelect(discord.ui.Select):
             discord.SelectOption(label=label, value=key, description="カテゴリ全体" if key.startswith("category:") else "ゲーム単体")
             for key, label in CATALOG_MAINTENANCE_TARGETS.items()
         ]
-        super().__init__(placeholder="メンテナンス対象を選択", min_values=1, max_values=1, options=options)
+        # 複数のカテゴリ・ゲームを同時に選択できるようにする
+        super().__init__(placeholder="メンテナンス対象を複数選択", min_values=1, max_values=len(options), options=options)
 
     async def callback(self, interaction: discord.Interaction):
         if not await require_owner(interaction):
             return
-        self.view.selected_target = self.values[0]
-        label = CATALOG_MAINTENANCE_TARGETS[self.view.selected_target]
+        self.view.selected_targets = list(self.values)
         try:
-            # 選択した時点で対象を即時メンテナンス状態にする
-            web_set_setting(catalog_maintenance_key(self.view.selected_target), True, "もうすぐ登場")
-            self.view.status_text = f"**{label}**：🔧 メンテナンス中"
+            for target in self.view.selected_targets:
+                web_set_setting(catalog_maintenance_key(target), True, "もうすぐ登場")
+            labels = [CATALOG_MAINTENANCE_TARGETS[target] for target in self.view.selected_targets]
+            self.view.status_text = "🔧 **メンテナンス中に設定しました：**\n" + "\n".join(f"・{label}" for label in labels)
             await interaction.response.edit_message(content=self.view.status_text, view=self.view)
         except Exception:
             app.logger.exception("Could not enable catalog maintenance from Discord")
@@ -1212,20 +1213,22 @@ class CatalogMaintenanceSelect(discord.ui.Select):
 class CatalogMaintenanceView(discord.ui.View):
     def __init__(self):
         super().__init__(timeout=300)
-        self.selected_target = None
-        self.status_text = "対象を選択すると、その対象が自動でメンテナンス中になります。"
+        self.selected_targets = []
+        self.status_text = "対象を複数選択すると、選択した全対象がメンテナンス中になります。"
         self.add_item(CatalogMaintenanceSelect())
 
     async def set_state(self, interaction, enabled):
         if not await require_owner(interaction):
             return
-        if not self.selected_target:
+        if not self.selected_targets:
             await interaction.response.send_message("先に対象を選択してください。", ephemeral=True)
             return
-        label = CATALOG_MAINTENANCE_TARGETS[self.selected_target]
         try:
-            web_set_setting(catalog_maintenance_key(self.selected_target), enabled, "もうすぐ登場")
-            self.status_text = f"**{label}**：{'🔧 メンテナンス中' if enabled else '🟢 メンテナンス解除'}"
+            for target in self.selected_targets:
+                web_set_setting(catalog_maintenance_key(target), enabled, "もうすぐ登場")
+            labels = [CATALOG_MAINTENANCE_TARGETS[target] for target in self.selected_targets]
+            state = "🔧 メンテナンス中" if enabled else "🟢 メンテナンス解除"
+            self.status_text = f"**{state}：**\n" + "\n".join(f"・{label}" for label in labels)
             await interaction.response.edit_message(content=self.status_text, view=self)
         except Exception:
             app.logger.exception("Could not update catalog maintenance from Discord")

@@ -591,6 +591,9 @@
       </div>
     </header>
     <style id="profile-popover-style">
+      /* Logout is available only inside the profile popover. */
+      #logoutButton{display:none!important}
+
       /* Profile opens as an anchored account popover, not a centered modal. */
       #profileDialog[open]{
         position:fixed!important;

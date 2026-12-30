@@ -7026,6 +7026,11 @@ def web_is_owner(user):
     return isinstance(user, dict) and str(user.get("id", "")) == WEB_OWNER_DISCORD_ID
 
 
+def web_has_owner_access(user=None):
+    # Discord login plus the private server-side management code.
+    return bool(session.get("owner_code_authenticated")) or web_is_owner(user)
+
+
 def web_get_setting(setting_key, default_message):
     if not DATABASE_URL:
         raise RuntimeError("DATABASE_URL is not configured")
@@ -7188,15 +7193,45 @@ def web_maintenance_page():
 
 @app.route("/owner")
 def web_owner_page():
-    if not web_is_owner(session.get("user")):
+    if not web_has_owner_access(session.get("user")):
         return "Forbidden", 403
     return send_from_directory(str(WEB_DIR), "owner.html")
+
+
+@app.route("/api/owner/unlock", methods=["POST"])
+def web_owner_unlock_api():
+    user = session.get("user")
+    if not isinstance(user, dict) or not user.get("id"):
+        return jsonify({"error": "login_required"}), 401
+    csrf = session.get("web_csrf_token")
+    supplied_csrf = request.headers.get("X-CSRF-Token", "")
+    if not csrf or not supplied_csrf or not secrets.compare_digest(csrf, supplied_csrf):
+        return jsonify({"error": "csrf_failed"}), 403
+    now = time.time()
+    locked_until = float(session.get("owner_code_locked_until", 0) or 0)
+    if locked_until > now:
+        return jsonify({"error": "locked", "retry_after": int(locked_until - now) + 1}), 429
+    payload = request.get_json(silent=True) or {}
+    supplied = str(payload.get("code") or "")
+    expected = os.environ.get("WEB_OWNER_ACCESS_CODE", "")
+    if not expected or not secrets.compare_digest(supplied, expected):
+        attempts = int(session.get("owner_code_attempts", 0) or 0) + 1
+        session["owner_code_attempts"] = attempts
+        if attempts >= 5:
+            session["owner_code_locked_until"] = now + 900
+            session["owner_code_attempts"] = 0
+        return jsonify({"error": "invalid_code"}), 403
+    session["owner_code_authenticated"] = True
+    session["owner_code_attempts"] = 0
+    session.pop("owner_code_locked_until", None)
+    session.modified = True
+    return jsonify({"ok": True, "is_owner": True})
 
 
 @app.route("/api/owner/maintenance", methods=["GET", "POST"])
 def web_owner_maintenance_api():
     user = session.get("user")
-    if not web_is_owner(user):
+    if not web_has_owner_access(user):
         return jsonify({"error": "forbidden"}), 403
     if request.method == "GET":
         try:
@@ -9092,7 +9127,7 @@ def web_api_me():
         "authenticated": True,
         "user": user,
         "csrf_token": session["web_csrf_token"],
-        "is_owner": web_is_owner(user),
+        "is_owner": web_has_owner_access(user),
         "is_vip": False,
         "language": "en",
         "balance": None,

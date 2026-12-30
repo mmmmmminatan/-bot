@@ -917,9 +917,11 @@
             document.getElementById('moreInfoText').hidden = false;
             const profileDialog = document.getElementById('profileDialog');
             if (profileDialog && profileDialog.open) profileDialog.close();
+            const moreScreen = document.getElementById('moreScreen');
+            if (moreScreen) moreScreen.hidden = true;
             const maintenanceDialog = document.getElementById('maintenanceDialog');
             if (maintenanceDialog && !maintenanceDialog.open) maintenanceDialog.showModal();
-            if (typeof loadMaintenanceSettings === 'function') await loadMaintenanceSettings();
+            await loadMaintenanceSettings();
             return;
           }
           if (response.ok && data.ok) {

@@ -970,6 +970,15 @@ def home():
     return send_from_directory(BASE_DIR, "index.html")
 
 
+@app.get("/sports")
+@app.get("/sports/")
+def sports_page():
+    response = send_from_directory(BASE_DIR, "sports.html")
+    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+    response.headers["Pragma"] = "no-cache"
+    return response
+
+
 @app.get("/welcome-bonus")
 def welcome_bonus_page():
     response = send_from_directory(BASE_DIR, "welcome_bonus.html")

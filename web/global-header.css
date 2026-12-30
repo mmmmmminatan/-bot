@@ -1907,3 +1907,30 @@ body.mbot-more-open #mbotMoreDialog.mbot-more-dialog[open]{
 body.mbot-more-open::before{
   background:#142b36!important;
 }
+
+
+/* Emergency visibility guard: keep the shared MBET header and dock visible above More's black mask. */
+body.mbot-more-open #mbot-global-header{
+  display:flex!important;
+  visibility:visible!important;
+  opacity:1!important;
+  position:fixed!important;
+  inset:0 0 auto 0!important;
+  z-index:2147483002!important;
+  pointer-events:auto!important;
+}
+body.mbot-more-open .mbot-global-nav{
+  display:grid!important;
+  visibility:visible!important;
+  opacity:1!important;
+  position:fixed!important;
+  z-index:2147483002!important;
+  pointer-events:auto!important;
+}
+body.mbot-more-open::before{
+  z-index:2147483000!important;
+  pointer-events:none!important;
+}
+body.mbot-more-open #mbotMoreDialog.mbot-more-dialog[open]{
+  z-index:2147483001!important;
+}

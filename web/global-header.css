@@ -1257,3 +1257,21 @@ body.mbot-has-global-nav{padding-bottom:calc(112px + env(safe-area-inset-bottom)
   visibility:visible!important;
   opacity:1!important;
 }
+
+
+/* Actual bottom hamburger menu drawer, matching the supplied mobile reference. */
+#mbotMoreDialog.mbot-more-dialog{position:fixed!important;inset:calc(92px + env(safe-area-inset-top)) 8px calc(92px + env(safe-area-inset-bottom)) 8px!important;margin:0!important;width:auto!important;max-width:none!important;max-height:none!important;box-sizing:border-box!important;overflow-y:auto!important;padding:22px 18px 26px!important;border:1px solid rgba(255,255,255,.08)!important;border-radius:32px!important;background:rgba(28,39,48,.97)!important;color:#f5f7f9!important;box-shadow:0 18px 60px rgba(0,0,0,.45)!important;backdrop-filter:blur(18px)!important;-webkit-backdrop-filter:blur(18px)!important}
+#mbotMoreDialog::backdrop{background:rgba(1,9,19,.68)!important;backdrop-filter:blur(7px)!important;-webkit-backdrop-filter:blur(7px)!important}
+#mbotMoreDialog .mbot-dialog-head{margin:0 0 16px!important;padding:0 8px!important}
+#mbotMoreDialog .mbot-dialog-head h2{font-size:22px!important;font-weight:900!important;color:#f5f7f9!important}
+#mbotMoreDialog .mbot-drawer-section{display:grid!important;gap:2px!important;margin:0 0 12px!important}
+#mbotMoreDialog .mbot-more-item{box-sizing:border-box!important;display:flex!important;align-items:center!important;gap:15px!important;width:100%!important;min-height:62px!important;margin:0!important;padding:13px 12px!important;border:0!important;border-radius:12px!important;background:transparent!important;color:#f4f6f8!important;font-size:18px!important;font-weight:850!important;text-decoration:none!important;text-align:left!important}
+#mbotMoreDialog .mbot-more-item:active{background:rgba(255,255,255,.07)!important}
+#mbotMoreDialog .mbot-drawer-icon{width:30px!important;flex:0 0 30px!important;text-align:center!important;font-size:23px!important;color:#a9bdcb!important}
+#mbotMoreDialog .mbot-more-item b{margin-left:auto!important;color:#9aabb7!important;font-size:25px!important;font-weight:600!important}
+#mbotMoreDialog .mbot-drawer-secondary{margin-top:12px!important;padding-top:10px!important;border-top:1px solid rgba(255,255,255,.08)!important}
+#mbotMoreDialog .mbot-redeem{margin:14px 0!important;padding:14px!important;border:1px solid rgba(255,255,255,.12)!important;border-radius:18px!important;background:rgba(255,255,255,.035)!important}
+#mbotMoreDialog .mbot-redeem h3{font-size:15px!important;color:#f5f7f9!important}
+#mbotMoreDialog .mbot-redeem-row input{height:46px!important;background:#1c2a33!important}
+#mbotMoreDialog .mbot-redeem-row button{height:46px!important}
+@media(max-width:600px){#mbotMoreDialog.mbot-more-dialog{inset:calc(88px + env(safe-area-inset-top)) 6px calc(88px + env(safe-area-inset-bottom)) 6px!important;padding:18px 14px 22px!important;border-radius:30px!important}#mbotMoreDialog .mbot-more-item{min-height:59px!important;font-size:17px!important}}

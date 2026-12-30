@@ -1688,3 +1688,85 @@ body.mbot-more-open .mbot-global-nav{
     padding:calc(72px + env(safe-area-inset-top)) 14px calc(88px + env(safe-area-inset-bottom))!important;
   }
 }
+
+
+/* More: rounded content panel sits between the persistent top header and bottom navigation. */
+body.mbot-more-open{
+  background:#000!important;
+  background-color:#000!important;
+}
+body.mbot-more-open::before{
+  content:"";
+  position:fixed;
+  inset:0;
+  z-index:99997;
+  background:#000;
+  pointer-events:none;
+}
+body.mbot-more-open #mbot-global-header{
+  position:fixed!important;
+  top:0!important;left:0!important;right:0!important;
+  z-index:100001!important;
+  background:#041225!important;
+}
+body.mbot-more-open dialog#mbotMoreDialog.mbot-more-dialog[open]{
+  display:flex!important;
+  flex-direction:column!important;
+  position:fixed!important;
+  top:calc(72px + env(safe-area-inset-top) + 12px)!important;
+  right:14px!important;
+  bottom:calc(76px + env(safe-area-inset-bottom) + 14px)!important;
+  left:14px!important;
+  inset-inline:14px!important;
+  width:auto!important;
+  max-width:none!important;
+  height:auto!important;
+  min-height:0!important;
+  max-height:none!important;
+  margin:0!important;
+  padding:16px 14px 18px!important;
+  box-sizing:border-box!important;
+  overflow-x:hidden!important;
+  overflow-y:auto!important;
+  overscroll-behavior:contain!important;
+  border:1px solid #394954!important;
+  border-radius:30px!important;
+  background:linear-gradient(145deg,#202c35 0%,#17232c 100%)!important;
+  color:#f5f7f9!important;
+  box-shadow:0 18px 55px rgba(0,0,0,.48)!important;
+  transform:none!important;
+  backdrop-filter:blur(18px)!important;
+  -webkit-backdrop-filter:blur(18px)!important;
+  z-index:99998!important;
+}
+body.mbot-more-open #mbotMoreDialog .mbot-dialog-head{display:none!important}
+body.mbot-more-open #mbotMoreDialog .mbot-drawer-main,
+body.mbot-more-open #mbotMoreDialog .mbot-drawer-secondary{
+  flex:0 0 auto!important;
+  display:flex!important;
+  flex-direction:column!important;
+  width:100%!important;
+}
+body.mbot-more-open #mbotMoreDialog .mbot-more-item{
+  min-height:58px!important;
+  background:transparent!important;
+  border-color:transparent!important;
+}
+body.mbot-more-open #mbotMoreDialog .mbot-redeem{
+  flex:0 0 auto!important;
+  background:rgba(255,255,255,.035)!important;
+}
+body.mbot-more-open .mbot-global-nav{
+  position:fixed!important;
+  z-index:100000!important;
+  left:0!important;right:0!important;bottom:0!important;
+}
+@media(max-width:600px){
+  body.mbot-more-open dialog#mbotMoreDialog.mbot-more-dialog[open]{
+    top:calc(72px + env(safe-area-inset-top) + 12px)!important;
+    right:12px!important;left:12px!important;
+    bottom:calc(76px + env(safe-area-inset-bottom) + 12px)!important;
+    padding:14px 12px 16px!important;
+    border-radius:28px!important;
+  }
+}

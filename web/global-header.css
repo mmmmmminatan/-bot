@@ -1138,3 +1138,51 @@ body.mbot-has-global-nav{padding-bottom:calc(112px + env(safe-area-inset-bottom)
     align-items:center!important;justify-content:center!important;
   }
 }
+
+
+/* Compact mobile bottom navigation sizing. */
+@media(max-width:680px){
+  .mbot-global-nav{
+    height:calc(66px + env(safe-area-inset-bottom))!important;
+    padding:0 10px env(safe-area-inset-bottom)!important;
+    gap:8px!important;
+  }
+  .mbot-global-nav-group{
+    height:50px!important;
+    padding:0 5px!important;
+    border-width:1.5px!important;
+    gap:0!important;
+    box-shadow:0 4px 12px rgba(0,0,0,.22)!important;
+  }
+  .mbot-global-nav-group a,
+  .mbot-global-nav-group button,
+  .mbot-global-nav-group a.active{
+    flex:0 0 36px!important;
+    width:36px!important;min-width:36px!important;max-width:36px!important;
+    height:36px!important;min-height:36px!important;max-height:36px!important;
+    border-radius:50%!important;
+  }
+  .mbot-global-nav-group .mbot-nav-icon-img{
+    width:25px!important;height:25px!important;flex-basis:25px!important;
+  }
+  .mbot-global-nav-group .mbot-nav-emoji{
+    width:26px!important;height:26px!important;
+    font-size:23px!important;
+  }
+  .mbot-global-nav-group a[aria-label="SEARCH"] .mbot-nav-emoji{
+    width:28px!important;height:28px!important;font-size:25px!important;
+  }
+  body.mbot-has-global-nav{
+    padding-bottom:calc(78px + env(safe-area-inset-bottom))!important;
+  }
+}
+@media(max-width:380px){
+  .mbot-global-nav{padding-left:7px!important;padding-right:7px!important;gap:6px!important}
+  .mbot-global-nav-group{height:46px!important;padding:0 3px!important}
+  .mbot-global-nav-group a,
+  .mbot-global-nav-group button,
+  .mbot-global-nav-group a.active{
+    flex-basis:33px!important;width:33px!important;min-width:33px!important;max-width:33px!important;
+    height:33px!important;min-height:33px!important;max-height:33px!important;
+  }
+}

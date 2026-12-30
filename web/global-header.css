@@ -1211,3 +1211,25 @@ body.mbot-has-global-nav{padding-bottom:calc(112px + env(safe-area-inset-bottom)
   .mbot-global-nav{gap:7px!important;width:calc(100% - 24px)!important}
   .mbot-global-nav-group{flex-basis:44%!important;width:44%!important;max-width:44%!important}
 }
+
+
+/* Pin the two compact navigation capsules to opposite screen edges. */
+@media(max-width:680px){
+  .mbot-global-nav{
+    left:0!important;right:0!important;
+    width:100%!important;max-width:none!important;
+    transform:none!important;
+    box-sizing:border-box!important;
+    padding-left:10px!important;padding-right:10px!important;
+    justify-content:space-between!important;
+    gap:0!important;
+  }
+  .mbot-global-nav-group{
+    flex:0 0 43%!important;
+    width:43%!important;max-width:43%!important;
+  }
+}
+@media(max-width:380px){
+  .mbot-global-nav{padding-left:8px!important;padding-right:8px!important}
+  .mbot-global-nav-group{flex-basis:44%!important;width:44%!important;max-width:44%!important}
+}

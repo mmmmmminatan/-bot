@@ -674,7 +674,7 @@
 
       // Keep pyramid vertically balanced
       const pyramidHeight = (rows - 1) * spacingY;
-      topOffset = Math.max(14, (boardHeight - pyramidHeight - pocketH - spacingX * 0.48) / 2);
+      topOffset = Math.max(14, boardHeight - pyramidHeight - Math.max(10, spacingX * 0.55) - pocketH - 4);
 
       // Refined thinner peg & ball proportions matching Stake's 8-16 row scaling
       pegRadius = Math.max(1.9, Math.min(4.2, spacingX * 0.115));

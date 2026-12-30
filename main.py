@@ -7207,6 +7207,10 @@ def web_owner_maintenance_api():
                     game: web_get_game_maintenance(game)
                     for game in WEB_MAINTENANCE_GAMES
                 },
+                "catalog_targets": {
+                    target: web_get_setting(catalog_maintenance_key(target), "もうすぐ登場")["enabled"]
+                    for target in CATALOG_MAINTENANCE_TARGETS
+                },
             })
         except Exception:
             app.logger.exception("Could not read owner maintenance setting")
@@ -7222,6 +7226,13 @@ def web_owner_maintenance_api():
     game = payload.get("game")
     if not isinstance(enabled, bool) or not isinstance(message, str) or len(message) > 240:
         return jsonify({"error": "invalid_request"}), 400
+    catalog_targets = payload.get("catalog_targets")
+    if catalog_targets is not None:
+        if not isinstance(catalog_targets, dict):
+            return jsonify({"error": "invalid_catalog_targets"}), 400
+        for target, value in catalog_targets.items():
+            if target not in CATALOG_MAINTENANCE_TARGETS or not isinstance(value, bool):
+                return jsonify({"error": "invalid_catalog_target", "target": target}), 400
     games = payload.get("games")
     if game is not None and game not in WEB_MAINTENANCE_GAMES:
         return jsonify({"error": "invalid_game"}), 400
@@ -7238,6 +7249,9 @@ def web_owner_maintenance_api():
                 return jsonify({"error": "invalid_game_message", "game": game_key}), 400
     try:
         clean_message = message.strip() or "The games are temporarily unavailable for maintenance."
+        if catalog_targets is not None:
+            for target, target_enabled in catalog_targets.items():
+                web_set_setting(catalog_maintenance_key(target), target_enabled, "もうすぐ登場")
         if games is not None:
             # Save the global switch and every per-game switch in the same request.
             web_set_maintenance_state(enabled, clean_message)

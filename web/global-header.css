@@ -1587,3 +1587,38 @@ dialog#mbotMoreDialog.mbot-more-dialog[open]::backdrop{
 #mbotMoreDialog.mbot-more-dialog[open]::backdrop{
  background:linear-gradient(to bottom,rgba(0,0,0,0) 0,rgba(0,0,0,0) calc(env(safe-area-inset-top,0px) + 16dvh),rgba(0,0,0,.90) calc(env(safe-area-inset-top,0px) + 17dvh),rgba(0,0,0,.94) 100%)!important;
 }
+
+
+/* Header is temporarily moved into the native top-layer dialog while More is open.
+   Use ID-level specificity so older global header positioning rules cannot override it. */
+#mbotMoreDialog #mbot-global-header{
+ position:fixed!important;
+ top:0!important;left:0!important;right:0!important;
+ width:100vw!important;height:72px!important;min-height:72px!important;
+ margin:0!important;padding:0 9px!important;
+ display:flex!important;visibility:visible!important;opacity:1!important;
+ z-index:2147483647!important;overflow:hidden!important;
+ box-sizing:border-box!important;
+ background:#041225!important;
+ border-bottom:1px solid #263747!important;
+ transform:none!important;
+}
+#mbotMoreDialog #mbot-global-header .mbot-brand,
+#mbotMoreDialog #mbot-global-header .mbot-actions,
+#mbotMoreDialog #mbot-global-header .mbot-header-icon,
+#mbotMoreDialog #mbot-global-header #mbotWallet{
+ visibility:visible!important;opacity:1!important;display:flex!important;
+}
+#mbotMoreDialog.mbot-more-dialog[open]{
+ top:calc(72px + env(safe-area-inset-top))!important;
+}
+#mbotMoreDialog.mbot-more-dialog[open]::backdrop{
+ background:linear-gradient(to bottom,transparent 0,transparent calc(72px + env(safe-area-inset-top)),rgba(0,0,0,.92) calc(72px + env(safe-area-inset-top)),rgba(0,0,0,.94) 100%)!important;
+}
+@media(max-width:600px){
+ #mbotMoreDialog #mbot-global-header{height:72px!important;min-height:72px!important}
+ #mbotMoreDialog.mbot-more-dialog[open]{
+  top:calc(72px + env(safe-area-inset-top))!important;
+  bottom:calc(82px + env(safe-area-inset-bottom))!important;
+ }
+}

@@ -1226,7 +1226,7 @@ async def vote_results_command(interaction: discord.Interaction, message_id: str
     chunks = []
     current = ""
     for line in output:
-        candidate = f"{current}\\n{line}" if current else line
+        candidate = f"{current}\n{line}" if current else line
         if len(candidate) > 1800:
             if current:
                 chunks.append(current)

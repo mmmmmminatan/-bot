@@ -86,6 +86,7 @@ if(!document.querySelector('.mbot-global-nav')){
   if(new URLSearchParams(location.search).get('focus')==='search'){openPanel(searchPanel);setTimeout(()=>searchInput.focus(),100);renderSearch();}
 
 }
+}
 // Shared toast notifications (same UI on every game page).
 const mbotToastStyle=document.createElement('style');
 mbotToastStyle.textContent=`

@@ -447,8 +447,7 @@
           if (AudioCtx) {
             this.ctx = new AudioCtx();
           }
-        }
-        if (this.ctx && this.ctx.state === 'suspended') {
+        }        if (this.ctx && this.ctx.state === 'suspended') {
           this.ctx.resume().catch(() => {});
         }
       }
@@ -670,7 +669,7 @@
       const bottomReserve = pocketH + 56; // extra lower canvas room keeps the full pocket tiles visible
       const availH = boardHeight - topOffset - bottomReserve;
       // Match Stake's slightly tighter vertical pitch (approx 0.85x of horizontal spacing)
-      spacingY = Math.min(spacingX * 0.85, availH / (rows - 1 + 0.52)) + 3;
+      spacingY = Math.min(spacingX * 0.85, availH / (rows - 1 + 0.52)) + 5;
 
       // Keep pyramid vertically balanced
       const pyramidHeight = (rows - 1) * spacingY;
@@ -897,8 +896,7 @@
     }
 
     async function settleRound(ball, slotIndex) {
-      state.pendingBets = Math.max(0, state.pendingBets - ball.bet);
-      const rawMultiplier = MULTIPLIERS[ball.difficulty][ball.rows][slotIndex];
+      state.pendingBets = Math.max(0, state.pendingBets - ball.bet);      const rawMultiplier = MULTIPLIERS[ball.difficulty][ball.rows][slotIndex];
       const numericMultiplier = typeof rawMultiplier === 'number' ? rawMultiplier : Number(String(rawMultiplier).replace(/K$/i, '')) * 1000;
       const payout = Math.max(0, Math.floor(ball.bet * numericMultiplier + 0.5));
 

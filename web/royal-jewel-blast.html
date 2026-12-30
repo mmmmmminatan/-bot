@@ -4,23 +4,26 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#210b35">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
 <title>Royal Jewel Blast</title>
-<link rel="stylesheet" href="/global-header.css?v=23">
-<script defer src="/global-header.js?v=23"></script>
+<link rel="stylesheet" href="/global-header.css?v=24">
+<script defer src="/global-header.js?v=24"></script>
 <style>
 *{box-sizing:border-box}html,body{margin:0;width:100%;min-height:100%;overflow-x:hidden;background:#210b35}
 .scene{position:relative;width:100vw;height:calc(100dvh - 148px - env(safe-area-inset-bottom));min-height:360px;overflow:hidden;background:transparent}
 .backdrop{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center}
 .landscape{display:block}.portrait{display:none}
  .frame{position:absolute;left:50%;top:43%;width:min(97vw,129.3dvh);height:auto;max-height:78dvh;object-fit:contain;transform:translate(-50%,-50%);pointer-events:none}
-.board{position:absolute;left:50%;top:43%;transform:translate(-50%,-50%);width:88%;height:min(61vw,52dvh);display:grid;grid-template-columns:repeat(5,1fr);grid-template-rows:repeat(5,1fr);gap:2px 3px;padding:12px 10px;background:#fff;border:0;border-radius:0;overflow:hidden}
+.board{position:absolute;left:50%;top:43%;transform:translate(-50%,-50%);left:50%;width:90%;height:min(64vw,54dvh);display:grid;grid-template-columns:repeat(5,1fr);grid-template-rows:repeat(5,1fr);gap:2px 3px;padding:12px 10px;background:#fff!important;border:0!important;border-radius:0!important;overflow:hidden}
 .tile{display:grid;place-items:center;min-width:0;min-height:0}
 .tile img{width:85%;height:85%;object-fit:contain;filter:drop-shadow(0 2px 2px rgba(45,0,50,.22))}
 .spin{position:absolute;left:50%;top:calc(43% + min(30vw,20dvh) + 58px);transform:translateX(-50%);border:0;border-radius:18px;padding:14px 52px;background:linear-gradient(180deg,#ffdc63,#f59a13);color:#541047;font-size:22px;font-weight:900;box-shadow:0 5px 0 #a74c0a,0 8px 18px #28052e88}
 .spin:active{transform:translate(-50%,3px);box-shadow:0 2px 0 #a74c0a}
 .tile.drop{animation:drop .34s cubic-bezier(.2,.7,.2,1)}
 @keyframes drop{from{transform:translateY(-140%);opacity:.2}to{transform:translateY(0);opacity:1}}
-@media(orientation:portrait){.board{width:88%;height:min(61vw,52dvh)}.spin{top:calc(43% + min(30vw,20dvh) + 58px)}}
+@media(orientation:portrait){.board{width:90%;height:min(64vw,54dvh)}.spin{top:calc(43% + min(30vw,20dvh) + 58px)}}
 
 @media(orientation:portrait){.landscape{display:none}.portrait{display:block}}
 @media(min-width:601px){.scene{height:calc(100dvh - 148px)}}

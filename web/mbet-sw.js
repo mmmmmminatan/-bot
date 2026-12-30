@@ -1,4 +1,4 @@
-const CACHE_NAME = "mbet-game-pages-v6";
+const CACHE_NAME = "mbet-game-pages-v7";
 const ALLOWED = new Set([
   "/dice","/coinflip","/roulette","/roulette-colors","/plinko","/mine","/highlow","/th","/clash",
   "/chicken-road","/chicken-classic-road","/royaljewelblast","/excavation",
@@ -9,8 +9,13 @@ self.addEventListener("install", event => { self.skipWaiting(); });
 self.addEventListener("activate", event => {
   event.waitUntil((async()=> {
     const keys=await caches.keys();
-    await Promise.all(keys.filter(k=>k.startsWith("mbet-game-pages-")&&k!==CACHE_NAME).map(k=>caches.delete(k)));
+    await Promise.all(keys.filter(k=>k.startsWith("mbet-")&&k!==CACHE_NAME).map(k=>caches.delete(k)));
     await self.clients.claim();
+    // Reload already-open same-origin lobby tabs so stale menu markup is discarded.
+    const clients=await self.clients.matchAll({type:"window",includeUncontrolled:true});
+    await Promise.all(clients.filter(client=>{
+      try { return new URL(client.url).origin===self.location.origin; } catch (_) { return false; }
+    }).map(client=>client.navigate(client.url).catch(()=>null)));
   })());
 });
 async function warmPage(path) {
@@ -18,7 +23,7 @@ async function warmPage(path) {
   if(url.origin!==self.location.origin||!ALLOWED.has(url.pathname))return;
   const cache=await caches.open(CACHE_NAME);
   try {
-    const response=await fetch(url.pathname,{credentials:"same-origin",headers:{"X-MBET-Prefetch":"1"}});
+    const response=await fetch(url.pathname,{credentials:"same-origin",headers:{"X-MBET-Prefetch":"1","Cache-Control":"no-cache"}});
     const type=response.headers.get("content-type")||"";
     if(response.ok&&type.includes("text/html"))await cache.put(url.pathname,response);
   } catch (_) {}

@@ -298,8 +298,23 @@
 
 
 /* More navigation and category screens */
-.more-screen{position:fixed;inset:0;z-index:100000;background:var(--bg);color:var(--text);overflow:auto;padding:24px 18px calc(100px + env(safe-area-inset-bottom));}
-.more-screen-inner{width:min(760px,100%);margin:0 auto}
+.more-screen{position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.58);color:var(--text);overflow:hidden;padding:0;display:flex;justify-content:flex-end}
+.more-screen[hidden]{display:none!important}
+.more-screen-inner{width:min(380px,88vw);height:100%;margin:0;box-sizing:border-box;overflow:auto;background:var(--bg);padding:calc(22px + env(safe-area-inset-top)) 16px calc(100px + env(safe-area-inset-bottom));box-shadow:-18px 0 50px rgba(0,0,0,.35);animation:mbot-drawer-in .22s ease-out}
+@keyframes mbot-drawer-in{from{transform:translateX(30px);opacity:.7}to{transform:translateX(0);opacity:1}}
+.mbot-search-screen{position:fixed;inset:0;z-index:100001;background:var(--bg);color:var(--text);overflow:auto;padding:calc(14px + env(safe-area-inset-top)) 14px calc(100px + env(safe-area-inset-bottom));box-sizing:border-box}
+.mbot-search-head{display:flex;align-items:center;gap:10px;margin-bottom:16px}
+.mbot-search-input{height:48px;flex:1;min-width:0;border:1px solid var(--line);border-radius:12px;background:#111d29;color:var(--text);padding:0 14px;font-size:16px}
+.mbot-search-close{width:42px;height:42px;border:0;border-radius:50%;background:transparent;color:var(--text);font-size:25px}
+.mbot-search-tabs{display:flex;gap:8px;overflow:auto;padding:2px 0 14px;scrollbar-width:none}
+.mbot-search-tab{white-space:nowrap;border:0;border-radius:20px;padding:10px 16px;background:#202b35;color:#aeb8c1;font-weight:800}
+.mbot-search-tab.active{background:#33414d;color:#fff}
+.mbot-search-title{font-size:16px;font-weight:850;margin:12px 0}
+.mbot-search-results{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.mbot-search-results .game{min-width:0}
+.mbot-search-results .game-icon{width:100%;height:auto;aspect-ratio:3/4;object-fit:cover}
+.mbot-search-results .game-name{font-size:11px;line-height:1.25}
+@media(min-width:681px){.more-screen-inner{width:min(420px,42vw)}.mbot-search-screen{padding-left:max(24px,calc((100vw - 920px)/2));padding-right:max(24px,calc((100vw - 920px)/2))}}
 .more-profile{display:flex;align-items:center;gap:16px;padding:18px 20px;margin:0 0 20px;border-radius:22px;background:#242424;border:1px solid #353535}
 .more-profile[hidden]{display:none!important}
 .more-profile-avatar{width:68px;height:68px;flex:0 0 68px;border-radius:50%;object-fit:cover;background:#3a3a3a;border:2px solid #555}
@@ -803,6 +818,12 @@
       </div>
     </section>
     
+    <section class="mbot-search-screen" id="mbotSearchScreen" hidden aria-label="ゲーム検索">
+      <div class="mbot-search-head"><input class="mbot-search-input" id="mbotSearchInput" type="search" placeholder="ゲームを検索..." aria-label="ゲームを検索"><button class="mbot-search-close" id="mbotSearchClose" type="button" aria-label="閉じる">×</button></div>
+      <div class="mbot-search-tabs" id="mbotSearchTabs" role="tablist" aria-label="ゲームカテゴリ"></div>
+      <h2 class="mbot-search-title" id="mbotSearchTitle">あなたへのおすすめゲーム</h2>
+      <div class="mbot-search-results" id="mbotSearchResults"></div>
+    </section>
     <section class="reward-screen" id="rewardScreen" hidden aria-label="Daily rewards">
       <div class="reward-inner">
         <div class="reward-head"><button class="reward-close" id="rewardClose" type="button" aria-label="Close">×</button><h1 class="reward-title">🎁 DAILY REWARDS</h1></div>
@@ -1355,7 +1376,7 @@
       } catch(error) { console.error('[MORE PROFILE]',error); }
     };
     const close=()=>{screen.hidden=true;document.body.style.overflow='';nav?.setAttribute('aria-expanded','false');};
-    nav?.addEventListener('click',e=>{e.preventDefault();open();});
+    nav?.addEventListener('click',e=>{e.preventDefault();if(!screen.hidden){close();return}open();});
     document.getElementById('moreClose').addEventListener('click',close);
 
     const linkPanel=document.getElementById('moreDiscordLinkPanel');
@@ -1461,13 +1482,39 @@
       document.querySelector('.category-tab[data-filter="all"]')?.click();
       document.getElementById('gameSearch')?.scrollIntoView({behavior:'smooth',block:'start'});
     });
-    document.getElementById('navSearch').addEventListener('click',e=>{
-      e.preventDefault();
-      const input=document.getElementById('gameSearch');
-      document.querySelector('.category-tab[data-filter="all"]')?.click();
-      input?.scrollIntoView({behavior:'smooth',block:'center'});
-      setTimeout(()=>input?.focus(),300);
-    });
+    const searchScreen=document.getElementById('mbotSearchScreen');
+    const searchInput=document.getElementById('mbotSearchInput');
+    const searchTabs=document.getElementById('mbotSearchTabs');
+    const searchResults=document.getElementById('mbotSearchResults');
+    let searchCategory='all';
+    const searchGroups=[...document.querySelectorAll('main .game-category')].map(section=>({title:section.querySelector('.section-head h2')?.innerText.trim()||'ゲーム',games:[...section.querySelectorAll('a.game')]})).filter(group=>group.games.length);
+    const renderSearch=()=>{
+      if(!searchResults)return;
+      const q=(searchInput?.value||'').trim().toLocaleLowerCase();
+      searchResults.replaceChildren();
+      const group=searchGroups.find((g,i)=>String(i)===searchCategory);
+      const pool=group?group.games:searchGroups.flatMap(g=>g.games);
+      pool.filter(a=>!q||((a.innerText+' '+a.getAttribute('aria-label')).toLocaleLowerCase().includes(q))).forEach(a=>searchResults.append(a.cloneNode(true)));
+      document.getElementById('mbotSearchTitle').textContent=q?'検索結果':(group?group.title:'あなたへのおすすめゲーム');
+      if(!searchResults.children.length){const empty=document.createElement('p');empty.textContent='ゲームが見つかりません。';empty.style.gridColumn='1/-1';empty.style.opacity='.65';searchResults.append(empty);}
+    };
+    const openSearch=()=>{
+      if(!searchScreen)return;
+      if(!screen.hidden)close();
+      searchScreen.hidden=false;document.body.style.overflow='hidden';
+      searchTabs.replaceChildren();
+      [['all','すべて'],...searchGroups.map((g,i)=>[String(i),g.title])].forEach(([key,label])=>{
+        const button=document.createElement('button');button.type='button';button.className='mbot-search-tab'+(searchCategory===key?' active':'');button.textContent=label;
+        button.addEventListener('click',()=>{searchCategory=key;searchTabs.querySelectorAll('button').forEach(b=>b.classList.toggle('active',b===button));renderSearch();});
+        searchTabs.append(button);
+      });
+      renderSearch();setTimeout(()=>searchInput?.focus(),80);
+    };
+    const closeSearch=()=>{searchScreen.hidden=true;document.body.style.overflow='';};
+    document.getElementById('navSearch').addEventListener('click',e=>{e.preventDefault();if(!searchScreen.hidden){closeSearch();return}openSearch();});
+    document.getElementById('mbotSearchClose').addEventListener('click',closeSearch);
+    searchInput?.addEventListener('input',renderSearch);
+    searchScreen?.addEventListener('click',e=>{if(e.target===searchScreen)closeSearch();});
     document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!screen.hidden)close();});
     if(location.pathname==='/chat')open();
   })();

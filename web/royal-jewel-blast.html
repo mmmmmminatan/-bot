@@ -13,7 +13,7 @@
 .backdrop{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center}
 .landscape{display:block}.portrait{display:none}
  .frame{position:absolute;left:50%;top:43%;width:min(97vw,129.3dvh);height:auto;max-height:78dvh;object-fit:contain;transform:translate(-50%,-50%);pointer-events:none}
-.board{position:absolute;left:50%;top:43%;transform:translate(-50%,-50%);width:82%;height:min(47vw,31dvh);display:grid;grid-template-columns:repeat(5,1fr);grid-template-rows:repeat(3,1fr);gap:2px 3px;padding:9px 7px;background:rgba(255,255,255,.48);border:1px solid rgba(255,255,255,.55);border-radius:10px;overflow:hidden}
+.board{position:absolute;left:50%;top:43%;transform:translate(-50%,-50%);width:82%;height:min(47vw,31dvh);display:grid;grid-template-columns:repeat(5,1fr);grid-template-rows:repeat(5,1fr);gap:2px 3px;padding:9px 7px;background:rgba(255,255,255,.48);border:1px solid rgba(255,255,255,.55);border-radius:10px;overflow:hidden}
 .tile{display:grid;place-items:center;min-width:0;min-height:0}
 .tile img{width:85%;height:85%;object-fit:contain;filter:drop-shadow(0 2px 2px rgba(45,0,50,.22))}
 .spin{position:absolute;left:50%;top:calc(43% + min(30vw,20dvh) + 58px);transform:translateX(-50%);border:0;border-radius:18px;padding:14px 52px;background:linear-gradient(180deg,#ffdc63,#f59a13);color:#541047;font-size:22px;font-weight:900;box-shadow:0 5px 0 #a74c0a,0 8px 18px #28052e88}
@@ -40,7 +40,7 @@
  const board=document.getElementById('board'); let busy=false;
  function fill(){
   board.innerHTML='';
-  for(let i=0;i<15;i++){
+  for(let i=0;i<25;i++){
    const tile=document.createElement('div');tile.className='tile';
    const img=document.createElement('img');img.src=base+symbols[Math.floor(Math.random()*symbols.length)];img.alt='ジュエル';
    tile.appendChild(img);board.appendChild(tile);

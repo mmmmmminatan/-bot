@@ -395,7 +395,7 @@
     }
 
   </style>
-<link rel="stylesheet" href="/global-header.css?v=27"><script defer src="/global-header.js?v=25"></script>
+<link rel="stylesheet" href="/global-header.css?v=28"><script defer src="/global-header.js?v=26"></script>
 
     <style id="temporary-minimal-game-list">
       .game-icon,
@@ -1876,9 +1876,9 @@
 .game.catalog-maintenance-disabled { position:relative!important; pointer-events:none!important; cursor:not-allowed!important; }
 
 /* Reference-style floating More panel: keep the lobby and bottom dock visible. */
-#moreScreen.more-screen{position:fixed!important;inset:0!important;z-index:100000!important;display:block!important;padding:0!important;margin:0!important;background:transparent!important;overflow:visible!important;pointer-events:none!important}
+#moreScreen.more-screen{position:fixed!important;inset:0!important;z-index:99998!important;display:block!important;padding:0!important;margin:0!important;background:rgba(0,0,0,.72)!important;overflow:hidden!important;pointer-events:auto!important}
 #moreScreen.more-screen[hidden]{display:none!important}
-#moreScreen .more-screen-inner{position:fixed!important;top:calc(var(--mbot-header-height, 118px) + env(safe-area-inset-top))!important;left:10px!important;right:10px!important;bottom:calc(88px + env(safe-area-inset-bottom))!important;width:auto!important;height:auto!important;max-height:none!important;margin:0!important;padding:18px 16px 24px!important;box-sizing:border-box!important;overflow-y:auto!important;overscroll-behavior:contain!important;background:rgba(27,35,43,.96)!important;color:#f4f6f8!important;border:1px solid rgba(255,255,255,.07)!important;border-radius:34px!important;box-shadow:0 18px 55px rgba(0,0,0,.48)!important;backdrop-filter:blur(18px)!important;-webkit-backdrop-filter:blur(18px)!important;pointer-events:auto!important;animation:mbot-more-panel-in .18s ease-out!important}
+#moreScreen .more-screen-inner{position:fixed!important;top:calc(76px + env(safe-area-inset-top) + 12px)!important;left:8px!important;right:8px!important;bottom:calc(88px + env(safe-area-inset-bottom))!important;width:auto!important;height:auto!important;max-height:none!important;margin:0!important;padding:18px 16px 24px!important;box-sizing:border-box!important;overflow-y:auto!important;overscroll-behavior:contain!important;background:rgba(27,35,43,.98)!important;color:#f4f6f8!important;border:1px solid rgba(255,255,255,.07)!important;border-radius:34px!important;box-shadow:0 18px 55px rgba(0,0,0,.48)!important;backdrop-filter:blur(18px)!important;-webkit-backdrop-filter:blur(18px)!important;pointer-events:auto!important;animation:mbot-more-panel-in .18s ease-out!important}
 @keyframes mbot-more-panel-in{from{opacity:.5;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
 #moreScreen .more-head{display:none!important}
 #moreScreen .more-profile{margin:0 0 10px!important;padding:8px 10px 16px!important;background:transparent!important;border:0!important;border-radius:0!important;gap:14px!important}

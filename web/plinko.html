@@ -670,7 +670,7 @@
       const bottomReserve = pocketH + 16; // space for pocket row + bounce margin
       const availH = boardHeight - topOffset - bottomReserve;
       // Match Stake's slightly tighter vertical pitch (approx 0.85x of horizontal spacing)
-      spacingY = Math.min(spacingX * 0.85, availH / (rows - 1 + 0.52)) + 1;
+      spacingY = Math.min(spacingX * 0.85, availH / (rows - 1 + 0.52)) + 3;
 
       // Keep pyramid vertically balanced
       const pyramidHeight = (rows - 1) * spacingY;

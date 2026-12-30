@@ -1650,7 +1650,21 @@ async def on_ready():
         synced = await bot.tree.sync()
         print(f"グローバルスラッシュコマンド同期: {len(synced)}個")
 
-        print("[SLASH SYNC] global commands only; guild duplicates removed")
+        # オーナーのメインサーバーにはギルドコマンドも同期し、
+        # グローバル反映待ちをせず新規コマンドをすぐ表示できるようにする。
+        owner_guild_id = 1553043298023637122
+        owner_guild = discord.Object(id=owner_guild_id)
+        try:
+            bot.tree.copy_global_to(guild=owner_guild)
+            owner_synced = await bot.tree.sync(guild=owner_guild)
+            print(f"[SLASH GUILD SYNC] guild {owner_guild_id}: {len(owner_synced)} commands synced")
+        except discord.Forbidden:
+            print(f"[SLASH GUILD SYNC ERROR] guild {owner_guild_id}: Missing Access")
+        except discord.HTTPException:
+            print(f"[SLASH GUILD SYNC ERROR] guild {owner_guild_id}: HTTP error")
+            traceback.print_exc()
+
+        print("[SLASH SYNC] global + immediate owner guild")
 
     except Exception:
         print("[SLASH SYNC ERROR]")

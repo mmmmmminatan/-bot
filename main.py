@@ -1198,49 +1198,14 @@ def catalog_maintenance_key(target):
     return "catalog_maintenance_" + target.replace(":", "_").replace("/", "_").replace("-", "_")
 
 def catalog_get_panel_refs():
-    if not DATABASE_URL:
-        return {"channel_id": None, "message_ids": []}
-    with connect(DATABASE_URL, connect_timeout=8) as connection:
-        with connection.cursor() as cursor:
-            cursor.execute("""
-                CREATE TABLE IF NOT EXISTS web_site_settings (
-                    setting_key TEXT PRIMARY KEY,
-                    setting_value JSONB NOT NULL,
-                    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-                )
-            """)
-            cursor.execute(
-                "SELECT setting_value FROM web_site_settings WHERE setting_key = %s",
-                ("catalog_maintenance_panels",),
-            )
-            row = cursor.fetchone()
-    if not row:
-        return {"channel_id": None, "message_ids": []}
-    value = row[0]
-    if isinstance(value, str):
-        value = json.loads(value)
-    return value if isinstance(value, dict) else {"channel_id": None, "message_ids": []}
+    return load_json("catalog_maintenance_panels.json", {"channel_id": None, "message_ids": []})
 
 
 def catalog_set_panel_refs(channel_id, message_ids):
-    if not DATABASE_URL:
-        raise RuntimeError("DATABASE_URL is not configured")
-    payload = json.dumps({"channel_id": int(channel_id), "message_ids": [int(x) for x in message_ids]})
-    with connect(DATABASE_URL, connect_timeout=8) as connection:
-        with connection.cursor() as cursor:
-            cursor.execute("""
-                CREATE TABLE IF NOT EXISTS web_site_settings (
-                    setting_key TEXT PRIMARY KEY,
-                    setting_value JSONB NOT NULL,
-                    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-                )
-            """)
-            cursor.execute("""
-                INSERT INTO web_site_settings (setting_key, setting_value, updated_at)
-                VALUES (%s, %s::jsonb, NOW())
-                ON CONFLICT (setting_key) DO UPDATE
-                SET setting_value = EXCLUDED.setting_value, updated_at = NOW()
-            """, ("catalog_maintenance_panels", payload))
+    save_json(
+        "catalog_maintenance_panels.json",
+        {"channel_id": int(channel_id), "message_ids": [int(x) for x in message_ids]},
+    )
 
 
 class CatalogMaintenanceToggleButton(discord.ui.Button):
@@ -1294,6 +1259,14 @@ class CatalogMaintenanceV2View(discord.ui.LayoutView):
             )
         self.add_item(container)
 
+
+# /web maintenance setup — Web管理用のスラッシュコマンドグループ
+web_group = app_commands.Group(name="web", description="Web版の管理設定")
+web_maintenance_group = app_commands.Group(
+    name="maintenance",
+    description="Webゲームのメンテナンス設定",
+    parent=web_group,
+)
 
 # /web maintenance setup — 公開パネルを複数メッセージに分けて設置
 @web_maintenance_group.command(

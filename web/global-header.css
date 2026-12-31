@@ -1975,3 +1975,103 @@ body.mbot-has-global-nav{padding-bottom:calc(132px + env(safe-area-inset-bottom)
 }
 
 
+
+
+/* Restore the exact two floating capsule groups for the mobile dock.
+   Keep the six existing actions and their order; do not flatten the groups. */
+@media (max-width: 680px) {
+  .mbot-global-nav {
+    position: fixed !important;
+    left: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    width: 100% !important;
+    height: calc(96px + env(safe-area-inset-bottom, 0px)) !important;
+    min-height: calc(96px + env(safe-area-inset-bottom, 0px)) !important;
+    padding: 0 18px env(safe-area-inset-bottom, 0px) !important;
+    box-sizing: border-box !important;
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 0 !important;
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+  }
+  .mbot-global-nav > .mbot-global-nav-group {
+    display: flex !important;
+    position: relative !important;
+    flex: 0 0 42% !important;
+    width: 42% !important;
+    max-width: 42% !important;
+    min-width: 0 !important;
+    height: 68px !important;
+    min-height: 68px !important;
+    margin: 0 !important;
+    padding: 0 5px !important;
+    box-sizing: border-box !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: space-around !important;
+    gap: 0 !important;
+    border: 2px solid #46515d !important;
+    border-radius: 999px !important;
+    background: #1b2228 !important;
+    box-shadow: 0 8px 22px rgba(0,0,0,.28) !important;
+    overflow: hidden !important;
+  }
+  .mbot-global-nav > .mbot-global-nav-group > a,
+  .mbot-global-nav > .mbot-global-nav-group > button {
+    display: flex !important;
+    position: relative !important;
+    flex: 1 1 0 !important;
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    height: 54px !important;
+    min-height: 54px !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 0 !important;
+    border: 0 !important;
+    border-radius: 999px !important;
+    background: transparent !important;
+    color: #c3cbd2 !important;
+    font-size: 0 !important;
+    line-height: 0 !important;
+  }
+  .mbot-global-nav > .mbot-global-nav-group > a > span:not(.mbot-nav-emoji),
+  .mbot-global-nav > .mbot-global-nav-group > button > span:not(.mbot-nav-emoji) {
+    display: none !important;
+  }
+  .mbot-global-nav .mbot-nav-icon-img {
+    display: block !important;
+    width: 32px !important;
+    height: 32px !important;
+    flex: 0 0 32px !important;
+    object-fit: contain !important;
+    opacity: .8 !important;
+    filter: grayscale(1) brightness(1.35) !important;
+  }
+  .mbot-global-nav .mbot-nav-emoji {
+    display: flex !important;
+    width: 34px !important;
+    height: 34px !important;
+    align-items: center !important;
+    justify-content: center !important;
+    font-size: 30px !important;
+    line-height: 1 !important;
+  }
+  .mbot-global-nav > .mbot-global-nav-group > a.active {
+    background: #34434b !important;
+    color: #fff !important;
+  }
+  .mbot-global-nav > .mbot-global-nav-group > a.active .mbot-nav-icon-img {
+    opacity: 1 !important;
+    filter: none !important;
+  }
+}

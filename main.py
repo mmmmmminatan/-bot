@@ -1201,11 +1201,14 @@ class CatalogMaintenanceToggleButton(discord.ui.Button):
     async def callback(self, interaction: discord.Interaction):
         if not await require_owner(interaction):
             return
-        await interaction.response.defer()
+        await interaction.response.defer(thinking=True, ephemeral=True)
         try:
-            current = web_get_setting(catalog_maintenance_key(self.target), "もうすぐ登場")["enabled"]
-            web_set_setting(catalog_maintenance_key(self.target), not current, "もうすぐ登場")
-            await interaction.edit_original_response(view=CatalogMaintenanceV2View(page=self.page))
+            def toggle_and_build():
+                current = web_get_setting(catalog_maintenance_key(self.target), "もうすぐ登場")["enabled"]
+                web_set_setting(catalog_maintenance_key(self.target), not current, "もうすぐ登場")
+                return CatalogMaintenanceV2View(page=self.page)
+            panel = await asyncio.to_thread(toggle_and_build)
+            await interaction.edit_original_response(content=None, view=panel)
         except Exception:
             app.logger.exception("Could not toggle catalog maintenance from Discord")
             try:
@@ -1225,9 +1228,11 @@ class CatalogMaintenancePageButton(discord.ui.Button):
     async def callback(self, interaction: discord.Interaction):
         if not await require_owner(interaction):
             return
-        await interaction.response.defer()
+        # Component更新ではなく新しいephemeral応答としてACKし、DB読み込み後に表示する。
+        await interaction.response.defer(thinking=True, ephemeral=True)
         try:
-            await interaction.edit_original_response(view=CatalogMaintenanceV2View(page=self.target_page))
+            panel = await asyncio.to_thread(CatalogMaintenanceV2View, self.target_page)
+            await interaction.edit_original_response(content=None, view=panel)
         except Exception:
             app.logger.exception("Could not change catalog maintenance page")
             try:

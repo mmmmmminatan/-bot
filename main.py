@@ -3900,7 +3900,12 @@ async def cash_command(ctx, *args):
                     return ImageFont.truetype(font_path, size)
                 except OSError:
                     pass
-            return ImageFont.load_default()
+            # Pillow's scalable built-in font is important on minimal Railway
+            # images where system DejaVu/Liberation fonts may not be installed.
+            try:
+                return ImageFont.load_default(size=size)
+            except TypeError:
+                return ImageFont.load_default()
 
         font_name = load_font(bold_fonts, 58)
         font_badge = load_font(bold_fonts, 27)

@@ -2206,3 +2206,47 @@ body{padding-top:var(--mbot-header-height,64px)!important}
     max-height: 48px !important;
   }
 }
+
+
+/* 2027-01-01: animated selection pill — preserve both capsule geometries. */
+@media (max-width: 680px) {
+  .mbot-global-nav > .mbot-global-nav-group {
+    isolation: isolate !important;
+  }
+  .mbot-global-nav .mbot-nav-selection {
+    position: absolute !important;
+    z-index: 0 !important;
+    left: 5px !important;
+    top: 50% !important;
+    width: calc((100% - 10px) / 3) !important;
+    height: 48px !important;
+    border-radius: 999px !important;
+    background: #34434b !important;
+    pointer-events: none !important;
+    transition: transform 360ms cubic-bezier(.22,.8,.25,1) !important;
+    will-change: transform;
+  }
+  .mbot-global-nav > .mbot-global-nav-group > a,
+  .mbot-global-nav > .mbot-global-nav-group > button {
+    z-index: 1 !important;
+    background: transparent !important;
+    transition: color 180ms ease, transform 260ms cubic-bezier(.22,.8,.25,1) !important;
+  }
+  .mbot-global-nav > .mbot-global-nav-group > a.active,
+  .mbot-global-nav > .mbot-global-nav-group > button.active {
+    background: transparent !important;
+    color: #fff !important;
+    transform: scale(1.06);
+  }
+  .mbot-global-nav > .mbot-global-nav-group > a.active .mbot-nav-icon-img {
+    opacity: 1 !important;
+    filter: none !important;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mbot-global-nav .mbot-nav-selection,
+  .mbot-global-nav > .mbot-global-nav-group > a,
+  .mbot-global-nav > .mbot-global-nav-group > button {
+    transition: none !important;
+  }
+}

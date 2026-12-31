@@ -7442,7 +7442,7 @@ def web_discord_request(url, data=None, access_token=None):
         return json.loads(response.read().decode("utf-8"))
 
 BLACKJACK_VIP_GUILD_ID = "1553043298023637122"
-MBOT_VIP_ROLE_ID = "1555989832596070471"
+MBOT_VIP_ROLE_ID = "1587994928187842714"
 
 def web_member_has_blackjack_vip(user_id):
     """Check the logged-in Discord account for the configured VIP role ID."""

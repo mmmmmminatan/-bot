@@ -2150,3 +2150,59 @@ body{padding-top:var(--mbot-header-height,64px)!important}
   body:has(#plinkoCanvas){padding-top:var(--mbot-header-height,64px)!important}
   body:has(#plinkoCanvas) #mbot-global-header{top:0!important}
 }
+
+
+/* 2027-01-01 lobby layout correction:
+   move the promo fully below the fixed header and compact the six-icon dock. */
+@media (max-width: 680px) {
+  body:has(#guestPromo) > .shell > main {
+    padding-top: 48px !important;
+  }
+  body:has(#guestPromo) #guestPromo {
+    margin-top: 0 !important;
+    scroll-margin-top: calc(var(--mbot-header-height, 64px) + 12px) !important;
+  }
+  .mbot-global-nav {
+    height: calc(78px + env(safe-area-inset-bottom, 0px)) !important;
+    min-height: calc(78px + env(safe-area-inset-bottom, 0px)) !important;
+    max-height: calc(78px + env(safe-area-inset-bottom, 0px)) !important;
+    padding: 0 18px env(safe-area-inset-bottom, 0px) !important;
+  }
+  .mbot-global-nav > .mbot-global-nav-group {
+    height: 58px !important;
+    min-height: 58px !important;
+    max-height: 58px !important;
+  }
+  .mbot-global-nav > .mbot-global-nav-group > a,
+  .mbot-global-nav > .mbot-global-nav-group > button {
+    height: 48px !important;
+    min-height: 48px !important;
+    max-height: 48px !important;
+  }
+  .mbot-global-nav .mbot-nav-icon-img {
+    width: 29px !important;
+    height: 29px !important;
+    flex-basis: 29px !important;
+  }
+  .mbot-global-nav .mbot-nav-emoji {
+    width: 30px !important;
+    height: 30px !important;
+    font-size: 27px !important;
+  }
+  body.mbot-more-open .mbot-global-nav {
+    height: calc(78px + env(safe-area-inset-bottom, 0px)) !important;
+    min-height: calc(78px + env(safe-area-inset-bottom, 0px)) !important;
+    max-height: calc(78px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+  body.mbot-more-open .mbot-global-nav > .mbot-global-nav-group {
+    height: 58px !important;
+    min-height: 58px !important;
+    max-height: 58px !important;
+  }
+  body.mbot-more-open .mbot-global-nav > .mbot-global-nav-group > a,
+  body.mbot-more-open .mbot-global-nav > .mbot-global-nav-group > button {
+    height: 48px !important;
+    min-height: 48px !important;
+    max-height: 48px !important;
+  }
+}

@@ -318,11 +318,30 @@ def send_web_game_win_log(user, game, bet, payout, currency="OWO"):
     return sent
 
 def record_web_game_activity(cursor, user, game, currency, bet, win_amount, net_result):
-    # WebのWIN FEEDにはOWOゲームの結果のみ登録する。
+    # WebのWIN FEEDとサーバータグ還元はOWOゲームのみ対象。
     if str(currency or "").upper() != "OWO":
         return
+    user_id = str(user.get("id") or "")
+    loss_amount = max(0, -int(net_result or 0))
+    refund_amount = 0
+    refund_rate = 0
+    if (user_id and bool(user.get("server_tag_enabled"))
+            and str(user.get("server_tag_guild_id") or "").strip()
+            and loss_amount > 0):
+        # Each settled game independently draws an integer rate from 1% to 10%.
+        refund_rate = secrets.randbelow(10) + 1
+        refund_amount = (loss_amount * refund_rate) // 100
+        if refund_amount > 0:
+            cursor.execute(
+                "UPDATE web_owo_balances SET balance=balance+%s, updated_at=NOW() WHERE user_id=%s",
+                (refund_amount, user_id),
+            )
+            app.logger.info(
+                "SERVER_TAG_REFUND user_id=%s game=%s loss=%s rate=%s refund=%s",
+                user_id, str(game)[:80], loss_amount, refund_rate, refund_amount,
+            )
     cursor.execute("CREATE TABLE IF NOT EXISTS web_game_activity (activity_id BIGSERIAL PRIMARY KEY,user_id TEXT NOT NULL,display_name TEXT NOT NULL,game_name TEXT NOT NULL,currency TEXT NOT NULL,bet BIGINT NOT NULL DEFAULT 0,win_amount BIGINT NOT NULL DEFAULT 0,net_result BIGINT NOT NULL DEFAULT 0,created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())")
-    cursor.execute("INSERT INTO web_game_activity (user_id,display_name,game_name,currency,bet,win_amount,net_result) VALUES (%s,%s,%s,%s,%s,%s,%s)", (str(user.get('id') or ''),str(user.get('display_name') or user.get('username') or 'Player')[:80],game,currency,max(0,int(bet)),max(0,int(win_amount)),int(net_result)))
+    cursor.execute("INSERT INTO web_game_activity (user_id,display_name,game_name,currency,bet,win_amount,net_result) VALUES (%s,%s,%s,%s,%s,%s,%s)", (user_id,str(user.get('display_name') or user.get('username') or 'Player')[:80],game,currency,max(0,int(bet)),max(0,int(win_amount)),int(net_result)))
     cursor.execute("NOTIFY mbot_win_feed, 'new'")
 
 def ensure_presence_table():
@@ -2359,6 +2378,10 @@ def callback():
             "username": user.get("username", "Discord User"),
             "display_name": user.get("global_name") or user.get("username", "Discord User"),
             "avatar": avatar,
+            # Discord's verified primary_guild metadata indicates whether a server tag is enabled.
+            "server_tag_enabled": bool((user.get("primary_guild") or {}).get("identity_enabled")),
+            "server_tag_guild_id": str((user.get("primary_guild") or {}).get("identity_guild_id") or ""),
+            "server_tag": str((user.get("primary_guild") or {}).get("tag") or ""),
         }
         # Grant the one-time welcome score only after login started from the welcome campaign page.
         if welcome_campaign:
@@ -3577,6 +3600,10 @@ def callback():
             "username": user.get("username", "Discord User"),
             "display_name": user.get("global_name") or user.get("username", "Discord User"),
             "avatar": avatar,
+            # Discord's verified primary_guild metadata indicates whether a server tag is enabled.
+            "server_tag_enabled": bool((user.get("primary_guild") or {}).get("identity_enabled")),
+            "server_tag_guild_id": str((user.get("primary_guild") or {}).get("identity_guild_id") or ""),
+            "server_tag": str((user.get("primary_guild") or {}).get("tag") or ""),
         }
         return redirect("/")
     except (HTTPError, URLError, KeyError, ValueError, TimeoutError):
@@ -3900,6 +3927,10 @@ def callback():
             "username": user.get("username", "Discord User"),
             "display_name": user.get("global_name") or user.get("username", "Discord User"),
             "avatar": avatar,
+            # Discord's verified primary_guild metadata indicates whether a server tag is enabled.
+            "server_tag_enabled": bool((user.get("primary_guild") or {}).get("identity_enabled")),
+            "server_tag_guild_id": str((user.get("primary_guild") or {}).get("identity_guild_id") or ""),
+            "server_tag": str((user.get("primary_guild") or {}).get("tag") or ""),
         }
         return redirect("/")
     except (HTTPError, URLError, KeyError, ValueError, TimeoutError):

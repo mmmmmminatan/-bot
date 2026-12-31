@@ -54,37 +54,72 @@ body{margin:0;background:var(--bg);color:#f4f7fb;font-family:Inter,-apple-system
 <button type="button" disabled>チャンピオンズリーグ</button>
 </div>
 <div class="section-title">注目の試合 <span style="font-size:10px;color:#91a2b7;font-weight:700">JST</span></div>
-<section class="match-list">
-<article class="match-card">
-<div class="match-meta"><span>ENGLAND · PREMIER LEAGUE</span><span class="status">● 試合予定</span></div>
-<div class="match-meta"><span>2026/12/31（木）</span><span>05:15 キックオフ</span></div>
-<div class="teams"><div class="team"><div class="team-mark">🦁</div><div class="team-name">Aston Villa</div></div><div class="vs">VS</div><div class="team"><div class="team-mark">🔴</div><div class="team-name">Liverpool</div></div></div>
-<div class="market-label">試合結果（1X2）</div>
-<div class="outcomes"><button class="outcome" disabled>ホーム勝利<small>準備中</small></button><button class="outcome" disabled>引き分け<small>準備中</small></button><button class="outcome" disabled>アウェイ勝利<small>準備中</small></button></div>
-</article>
-<article class="match-card">
-<div class="match-meta"><span>ENGLAND · PREMIER LEAGUE</span><span class="status">● 試合予定</span></div>
-<div class="match-meta"><span>2026/12/31（木）</span><span>04:30 キックオフ</span></div>
-<div class="teams"><div class="team"><div class="team-mark">⚪</div><div class="team-name">Fulham</div></div><div class="vs">VS</div><div class="team"><div class="team-mark">🔴</div><div class="team-name">Arsenal</div></div></div>
-<div class="market-label">試合結果（1X2）</div>
-<div class="outcomes"><button class="outcome" disabled>ホーム勝利<small>準備中</small></button><button class="outcome" disabled>引き分け<small>準備中</small></button><button class="outcome" disabled>アウェイ勝利<small>準備中</small></button></div>
-</article>
-<article class="match-card">
-<div class="match-meta"><span>ENGLAND · PREMIER LEAGUE</span><span class="status">● 試合予定</span></div>
-<div class="match-meta"><span>2026/12/31（木）</span><span>04:30 キックオフ</span></div>
-<div class="teams"><div class="team"><div class="team-mark">⚫</div><div class="team-name">Newcastle United</div></div><div class="vs">VS</div><div class="team"><div class="team-mark">🌳</div><div class="team-name">Nottingham Forest</div></div></div>
-<div class="market-label">試合結果（1X2）</div>
-<div class="outcomes"><button class="outcome" disabled>ホーム勝利<small>準備中</small></button><button class="outcome" disabled>引き分け<small>準備中</small></button><button class="outcome" disabled>アウェイ勝利<small>準備中</small></button></div>
-</article>
-<article class="match-card">
-<div class="match-meta"><span>ENGLAND · PREMIER LEAGUE</span><span class="status">● 試合予定</span></div>
-<div class="match-meta"><span>2026/12/31（木）</span><span>04:30 キックオフ</span></div>
-<div class="teams"><div class="team"><div class="team-mark">🔵</div><div class="team-name">Coventry City</div></div><div class="vs">VS</div><div class="team"><div class="team-mark">🐝</div><div class="team-name">Brentford</div></div></div>
-<div class="market-label">試合結果（1X2）</div>
-<div class="outcomes"><button class="outcome" disabled>ホーム勝利<small>準備中</small></button><button class="outcome" disabled>引き分け<small>準備中</small></button><button class="outcome" disabled>アウェイ勝利<small>準備中</small></button></div>
-</article>
+<section class="match-list" id="matchList" aria-live="polite">
+<div class="note">プレミアリーグの最新試合日程を読み込んでいます…</div>
 </section>
+<div class="note" id="fixtureUpdated">試合日程は自動で更新されます。</div>
 <div class="note"><strong>ポイント制テストページ</strong><br>このページはOWOゲーム内ポイント専用。現金・เงินจริงの賭けや払い出しは扱わないよ。現在は対戦カードの表示段階で、予想受付・オッズ・精算機能はまだ接続していない。</div>
 </main>
+
+<script>
+(() => {
+  const list = document.getElementById("matchList");
+  const updated = document.getElementById("fixtureUpdated");
+  const esc = value => String(value ?? "").replace(/[&<>"']/g, ch => ({
+    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+  }[ch]));
+  const teamMarkup = team => {
+    const logo = team && team.logo && /^https:\/\//i.test(team.logo)
+      ? '<img src="' + esc(team.logo) + '" alt="" style="width:100%;height:100%;object-fit:contain;padding:5px">'
+      : "⚽";
+    return '<div class="team"><div class="team-mark">' + logo +
+      '</div><div class="team-name">' + esc(team && team.name || "TBD") + '</div></div>';
+  };
+  const render = matches => {
+    if (!matches.length) {
+      list.innerHTML = '<div class="note">現在、掲載できるプレミアリーグの試合予定はありません。新しい日程が公開されると自動で追加されます。</div>';
+      return;
+    }
+    list.innerHTML = matches.map(match => '<article class="match-card">' +
+      '<div class="match-meta"><span>ENGLAND · PREMIER LEAGUE</span><span class="status">● ' +
+      esc(match.status || "試合予定") + '</span></div>' +
+      '<div class="match-meta"><span>' + esc(match.date) + '</span><span>' +
+      esc(match.time) + ' キックオフ</span></div>' +
+      '<div class="teams">' + teamMarkup(match.home) + '<div class="vs">VS</div>' +
+      teamMarkup(match.away) + '</div>' +
+      '<div class="market-label">試合結果（1X2）</div>' +
+      '<div class="outcomes"><button class="outcome" disabled>ホーム勝利<small>準備中</small></button>' +
+      '<button class="outcome" disabled>引き分け<small>準備中</small></button>' +
+      '<button class="outcome" disabled>アウェイ勝利<small>準備中</small></button></div></article>'
+    ).join("");
+  };
+  let loading = false;
+  async function refreshFixtures() {
+    if (loading) return;
+    loading = true;
+    try {
+      const response = await fetch("/api/sports/fixtures", {cache:"no-store"});
+      if (!response.ok) throw new Error("fixture request failed");
+      const data = await response.json();
+      if (!data.ok || !Array.isArray(data.matches)) throw new Error("invalid fixture data");
+      render(data.matches);
+      if (updated) {
+        const time = data.updated_at ? new Date(data.updated_at).toLocaleTimeString("ja-JP", {hour:"2-digit",minute:"2-digit"}) : "";
+        updated.textContent = "試合日程の最終取得：" + (time || "更新済み") + "（約10分ごとに自動更新）";
+      }
+    } catch (error) {
+      if (list && !list.querySelector(".match-card")) {
+        list.innerHTML = '<div class="note">試合日程を取得できませんでした。しばらくしてから再読み込みしてください。</div>';
+      }
+      if (updated) updated.textContent = "試合日程の取得に失敗しました。次回の自動更新を待っています。";
+    } finally {
+      loading = false;
+    }
+  }
+  refreshFixtures();
+  window.setInterval(refreshFixtures, 10 * 60 * 1000);
+})();
+</script>
+
 </body>
 </html>

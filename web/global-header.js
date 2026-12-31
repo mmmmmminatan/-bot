@@ -21,12 +21,15 @@ if(!document.querySelector('.mbot-global-nav')){
     group.prepend(indicator);
     const items=[...group.querySelectorAll(':scope > a, :scope > button')];
     const place=target=>{
-      const index=Math.max(0,items.indexOf(target));
-      indicator.style.transform='translate3d('+((index*100)/items.length)+'%, -50%, 0)';
-      indicator.dataset.index=String(index);
+      if(!target)return;
+      const x=target.offsetLeft;
+      indicator.style.width=target.offsetWidth+'px';
+      indicator.style.transform='translate3d('+x+'px, -50%, 0)';
+      indicator.dataset.index=String(items.indexOf(target));
     };
     const active=items.find(item=>item.classList.contains('active')) || (group.classList.contains('mbot-global-nav-tools') ? group.querySelector('.mbot-global-more') : items[0]);
-    if(active) place(active);
+    if(active) requestAnimationFrame(()=>place(active));
+    window.addEventListener('resize',()=>{const current=items.find(item=>item.classList.contains('active'))||active;if(current)place(current)});
     items.forEach(item=>item.addEventListener('click',()=>{
       if(item.tagName==='A'){
         items.forEach(other=>other.classList.toggle('active',other===item));

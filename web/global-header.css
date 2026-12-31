@@ -2133,3 +2133,20 @@ body.mbot-has-global-nav{padding-bottom:calc(132px + env(safe-area-inset-bottom)
     margin: 0 !important;
   }
 }
+
+
+/* 2026-12-31: normalize the fixed shared header offset on every game page.
+   Keep one header-height reservation only; do not add the iOS safe-area twice. */
+html,body{margin:0!important}
+#mbot-global-header{
+  position:fixed!important;
+  top:0!important;left:0!important;right:0!important;
+  height:var(--mbot-header-height,64px)!important;
+  min-height:var(--mbot-header-height,64px)!important;
+  box-sizing:border-box!important;
+}
+body{padding-top:var(--mbot-header-height,64px)!important}
+@supports selector(body:has(#plinkoCanvas)){
+  body:has(#plinkoCanvas){padding-top:var(--mbot-header-height,64px)!important}
+  body:has(#plinkoCanvas) #mbot-global-header{top:0!important}
+}

@@ -1269,17 +1269,20 @@ web_maintenance_group = app_commands.Group(
 async def web_catalog_maintenance_command(interaction: discord.Interaction):
     if not await require_owner(interaction):
         return
+    # DB読み込みやComponents V2の構築に時間がかかってもInteractionを失効させない。
+    await interaction.response.defer(ephemeral=True, thinking=True)
     try:
-        await interaction.response.send_message(
-            view=CatalogMaintenanceV2View(),
-            ephemeral=True,
-        )
+        panel = CatalogMaintenanceV2View()
+        await interaction.edit_original_response(view=panel, content=None)
     except Exception:
         app.logger.exception("Could not send catalog maintenance Components V2 panel")
-        if interaction.response.is_done():
-            await interaction.followup.send("メンテナンスパネルの表示に失敗しました。", ephemeral=True)
-        else:
-            await interaction.response.send_message("メンテナンスパネルの表示に失敗しました。", ephemeral=True)
+        try:
+            await interaction.edit_original_response(
+                content="メンテナンスパネルの表示に失敗しました。ログを確認します。",
+                view=None,
+            )
+        except discord.HTTPException:
+            pass
 
 
 @bot.tree.command(name="vote-results", description="投票者と投票先を確認（Botオーナー専用）")

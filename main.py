@@ -1233,7 +1233,7 @@ class CatalogMaintenanceV2View(discord.ui.LayoutView):
         page = max(0, min(page, page_count - 1))
         container = discord.ui.Container(
             discord.ui.TextDisplay(
-                f"## 🛠️ Webゲーム メンテナンス設定\\nページ {page + 1}/{page_count} — 各ゲームの右側のボタンで個別に切り替えできます。"
+                f"## 🛠️ Webゲーム メンテナンス設定\nページ {page + 1}/{page_count} — 各ゲームの右側のボタンで個別に切り替えできます。"
             ),
         )
         for target, label in items[page * page_size:(page + 1) * page_size]:
@@ -1241,7 +1241,7 @@ class CatalogMaintenanceV2View(discord.ui.LayoutView):
             status = "🔧 メンテナンス中" if enabled else "🟢 稼働中"
             container.add_item(
                 discord.ui.Section(
-                    discord.ui.TextDisplay(f"**{label}**\\n{status}"),
+                    discord.ui.TextDisplay(f"**{label}**\n{status}"),
                     accessory=CatalogMaintenanceToggleButton(target, enabled, page),
                 )
             )

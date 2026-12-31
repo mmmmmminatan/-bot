@@ -1538,6 +1538,21 @@ def web_only_api_plinko_local_settle():
                 if "paid_at" not in columns:
                     cursor.execute("ALTER TABLE web_plinko_wallet_updates ADD COLUMN paid_at TEXT")
 
+                # D1 commits each SQL statement independently. Credit the wallet
+                # from this trigger so setting paid_at and adding the payout are
+                # one atomic SQLite statement, preventing paid-but-not-credited rounds.
+                cursor.execute("""
+                    CREATE TRIGGER IF NOT EXISTS web_plinko_wallet_credit_after_paid
+                    AFTER UPDATE OF paid_at ON web_plinko_wallet_updates
+                    FOR EACH ROW
+                    WHEN OLD.paid_at IS NULL AND NEW.paid_at IS NOT NULL
+                    BEGIN
+                        UPDATE web_owo_balances
+                        SET balance=balance+NEW.payout,updated_at=CURRENT_TIMESTAMP
+                        WHERE user_id=NEW.user_id;
+                    END
+                """)
+
                 cursor.execute(
                     "INSERT INTO web_owo_balances(user_id,balance) VALUES(%s,0) ON CONFLICT(user_id) DO NOTHING",
                     (user_id,))
@@ -1627,9 +1642,7 @@ def web_only_api_plinko_local_settle():
                         (calculated_payout,round_id,user_id))
                     if cursor.rowcount != 1:
                         return jsonify({"ok": True, "duplicate": True})
-                    cursor.execute(
-                        "UPDATE web_owo_balances SET balance=balance+%s,updated_at=CURRENT_TIMESTAMP WHERE user_id=%s",
-                        (calculated_payout,user_id))
+                    # The paid_at update above fires the atomic wallet-credit trigger.
                     record_web_game_activity(cursor,user,"PLINKO","OWO",original_bet,calculated_payout,calculated_payout-original_bet)
                     new_balance = None
                 else:

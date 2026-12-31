@@ -2274,7 +2274,7 @@ def api_win_feed():
     if not DATABASE_URL:
         return jsonify({'entries': []})
     try:
-        limit = max(1, min(50, int(request.args.get('limit', '20'))))
+        limit = max(1, min(100, int(request.args.get('limit', '20'))))
         with db_connection(DATABASE_URL, connect_timeout=8) as connection:
             with connection.cursor() as cursor:
                 cursor.execute("""
@@ -2302,7 +2302,7 @@ def api_win_feed():
                 cursor.execute("""
                     SELECT display_name, game_name, currency, bet, win_amount, created_at, net_result
                     FROM web_game_activity
-                    WHERE currency = 'OWO' AND net_result > 0
+                    WHERE currency = 'OWO'
                     ORDER BY created_at DESC, activity_id DESC
                     LIMIT %s
                 """, (limit,))

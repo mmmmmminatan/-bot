@@ -1164,7 +1164,7 @@ async def require_owner(interaction):
 
 
 
-# Web catalog maintenance controls (owner-only Discord command).
+# Web catalog maintenance controls (owner-only Discord Components V2 panel).
 CATALOG_MAINTENANCE_TARGETS = {
     "category:mbet_original": "MBET ORIGINAL カテゴリ",
     "category:slots": "SLOTS カテゴリ",
@@ -1187,64 +1187,64 @@ CATALOG_MAINTENANCE_TARGETS = {
 def catalog_maintenance_key(target):
     return "catalog_maintenance_" + target.replace(":", "_").replace("/", "_").replace("-", "_")
 
-class CatalogMaintenanceSelect(discord.ui.Select):
-    def __init__(self):
-        options = [
-            discord.SelectOption(label=label, value=key, description="カテゴリ全体" if key.startswith("category:") else "ゲーム単体")
-            for key, label in CATALOG_MAINTENANCE_TARGETS.items()
-        ]
-        # 複数のカテゴリ・ゲームを同時に選択できるようにする
-        super().__init__(placeholder="メンテナンス対象を複数選択", min_values=1, max_values=len(options), options=options)
+class CatalogMaintenanceToggleButton(discord.ui.Button):
+    def __init__(self, target, enabled):
+        self.target = target
+        super().__init__(
+            label="解除" if enabled else "メンテナンス",
+            style=discord.ButtonStyle.success if enabled else discord.ButtonStyle.danger,
+            emoji="🟢" if enabled else "🔧",
+            custom_id="catalog-maintenance:" + target,
+        )
 
     async def callback(self, interaction: discord.Interaction):
         if not await require_owner(interaction):
             return
-        self.view.selected_targets = list(self.values)
-        labels = [CATALOG_MAINTENANCE_TARGETS[target] for target in self.view.selected_targets]
-        self.view.status_text = "選択中：\\n" + "\\n".join(f"・{label}" for label in labels) + "\\n下のボタンでメンテナンス開始／解除を実行してください。"
-        await interaction.response.edit_message(content=self.view.status_text, view=self.view)
+        try:
+            current = web_get_setting(catalog_maintenance_key(self.target), "もうすぐ登場")["enabled"]
+            new_state = not current
+            web_set_setting(catalog_maintenance_key(self.target), new_state, "もうすぐ登場")
+            await interaction.response.edit_message(view=CatalogMaintenanceV2View())
+        except Exception:
+            app.logger.exception("Could not toggle catalog maintenance from Discord")
+            if interaction.response.is_done():
+                await interaction.followup.send("保存に失敗しました。DB接続を確認してください。", ephemeral=True)
+            else:
+                await interaction.response.send_message("保存に失敗しました。DB接続を確認してください。", ephemeral=True)
 
-class CatalogMaintenanceView(discord.ui.View):
+class CatalogMaintenanceV2View(discord.ui.LayoutView):
     def __init__(self):
         super().__init__(timeout=300)
-        self.selected_targets = []
-        self.status_text = "対象を複数選択すると、選択した全対象がメンテナンス中になります。"
-        self.add_item(CatalogMaintenanceSelect())
+        container = discord.ui.Container(
+            discord.ui.TextDisplay("## 🛠️ Webゲーム メンテナンス設定\n各ゲームの右側にあるボタンで、個別にメンテナンスを開始・解除できます。"),
+        )
+        for target, label in CATALOG_MAINTENANCE_TARGETS.items():
+            enabled = web_get_setting(catalog_maintenance_key(target), "もうすぐ登場")["enabled"]
+            status = "🔧 メンテナンス中" if enabled else "🟢 稼働中"
+            button = CatalogMaintenanceToggleButton(target, enabled)
+            container.add_item(
+                discord.ui.Section(
+                    discord.ui.TextDisplay(f"**{label}**\n{status}"),
+                    accessory=button,
+                )
+            )
+        self.add_item(container)
 
-    async def set_state(self, interaction, enabled):
-        if not await require_owner(interaction):
-            return
-        if not self.selected_targets:
-            await interaction.response.send_message("先に対象を選択してください。", ephemeral=True)
-            return
-        try:
-            for target in self.selected_targets:
-                web_set_setting(catalog_maintenance_key(target), enabled, "もうすぐ登場")
-            labels = [CATALOG_MAINTENANCE_TARGETS[target] for target in self.selected_targets]
-            state = "🔧 メンテナンス中" if enabled else "🟢 メンテナンス解除"
-            self.status_text = f"**{state}：**\n" + "\n".join(f"・{label}" for label in labels)
-            await interaction.response.edit_message(content=self.status_text, view=self)
-        except Exception:
-            app.logger.exception("Could not update catalog maintenance from Discord")
-            await interaction.response.send_message("保存に失敗しました。DB接続を確認してください。", ephemeral=True)
-
-    @discord.ui.button(label="メンテナンス開始", style=discord.ButtonStyle.danger)
-    async def enable_button(self, interaction: discord.Interaction, button: discord.ui.Button):
-        await self.set_state(interaction, True)
-
-    @discord.ui.button(label="メンテナンス解除", style=discord.ButtonStyle.success)
-    async def disable_button(self, interaction: discord.Interaction, button: discord.ui.Button):
-        await self.set_state(interaction, False)
-
-@bot.tree.command(name="web-maintenance", description="Webのゲーム・カテゴリをメンテナンス（オーナー専用）", guild=discord.Object(id=1553043298023637122))
+@bot.tree.command(name="web-maintenance", description="Webゲームごとのメンテナンスを個別に切り替え（オーナー専用）", guild=discord.Object(id=1553043298023637122))
 async def web_catalog_maintenance_command(interaction: discord.Interaction):
     if not await require_owner(interaction):
         return
-    await interaction.response.send_message(
-        "対象を選んで操作してください。選択したカードにはグレーのフィルターと「メンテナンス／もうすぐ登場」が表示されます。",
-        view=CatalogMaintenanceView(),
-        ephemeral=True,
-    )
+    try:
+        await interaction.response.send_message(
+            view=CatalogMaintenanceV2View(),
+            ephemeral=True,
+        )
+    except Exception:
+        app.logger.exception("Could not send catalog maintenance Components V2 panel")
+        if interaction.response.is_done():
+            await interaction.followup.send("メンテナンスパネルの表示に失敗しました。", ephemeral=True)
+        else:
+            await interaction.response.send_message("メンテナンスパネルの表示に失敗しました。", ephemeral=True)
 
 @bot.tree.command(name="vote-results", description="投票者と投票先を確認（Botオーナー専用）")
 @app_commands.describe(message_id="投票メッセージのID（このコマンドを実行するチャンネル内）")

@@ -1200,15 +1200,9 @@ class CatalogMaintenanceSelect(discord.ui.Select):
         if not await require_owner(interaction):
             return
         self.view.selected_targets = list(self.values)
-        try:
-            for target in self.view.selected_targets:
-                web_set_setting(catalog_maintenance_key(target), True, "もうすぐ登場")
-            labels = [CATALOG_MAINTENANCE_TARGETS[target] for target in self.view.selected_targets]
-            self.view.status_text = "🔧 **メンテナンス中に設定しました：**\n" + "\n".join(f"・{label}" for label in labels)
-            await interaction.response.edit_message(content=self.view.status_text, view=self.view)
-        except Exception:
-            app.logger.exception("Could not enable catalog maintenance from Discord")
-            await interaction.response.send_message("メンテナンス設定の保存に失敗しました。DB接続を確認してください。", ephemeral=True)
+        labels = [CATALOG_MAINTENANCE_TARGETS[target] for target in self.view.selected_targets]
+        self.view.status_text = "選択中：\\n" + "\\n".join(f"・{label}" for label in labels) + "\\n下のボタンでメンテナンス開始／解除を実行してください。"
+        await interaction.response.edit_message(content=self.view.status_text, view=self.view)
 
 class CatalogMaintenanceView(discord.ui.View):
     def __init__(self):
@@ -1233,6 +1227,10 @@ class CatalogMaintenanceView(discord.ui.View):
         except Exception:
             app.logger.exception("Could not update catalog maintenance from Discord")
             await interaction.response.send_message("保存に失敗しました。DB接続を確認してください。", ephemeral=True)
+
+    @discord.ui.button(label="メンテナンス開始", style=discord.ButtonStyle.danger)
+    async def enable_button(self, interaction: discord.Interaction, button: discord.ui.Button):
+        await self.set_state(interaction, True)
 
     @discord.ui.button(label="メンテナンス解除", style=discord.ButtonStyle.success)
     async def disable_button(self, interaction: discord.Interaction, button: discord.ui.Button):

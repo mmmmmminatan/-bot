@@ -1955,4 +1955,5 @@ body.mbot-more-open #mbotMoreDialog.mbot-more-dialog[open]{
  display:flex!important;visibility:visible!important;opacity:1!important;
  flex:1 1 0!important;min-width:0!important;
 }
-body.mbot-has-global-nav{padding-bottom:calc(76px + env(safe-area-inset-bottom))!important}
+/* Reserve enough scrollable space so the final lobby cards can clear the fixed two-capsule dock. */
+body.mbot-has-global-nav{padding-bottom:calc(132px + env(safe-area-inset-bottom))!important}

@@ -1221,19 +1221,21 @@ class CatalogMaintenanceToggleButton(discord.ui.Button):
     async def callback(self, interaction: discord.Interaction):
         if not await require_owner(interaction):
             return
+        # ACK immediately; D1 access and panel rebuild run outside the Discord event loop.
         await interaction.response.defer()
         try:
             def toggle_and_build():
-                current = web_get_setting(catalog_maintenance_key(self.target), "もうすぐ登場")["enabled"]
-                web_set_setting(catalog_maintenance_key(self.target), not current, "もうすぐ登場")
-                targets = getattr(self.view, "targets", [self.target])
+                key = catalog_maintenance_key(self.target)
+                current = web_get_setting(key, "もうすぐ登場")["enabled"]
+                web_set_setting(key, not current, "もうすぐ登場")
+                targets = list(getattr(self.view, "targets", None) or [self.target])
                 return CatalogMaintenanceV2View(targets=targets)
             panel = await asyncio.to_thread(toggle_and_build)
             await interaction.message.edit(view=panel)
-        except Exception:
-            app.logger.exception("Could not toggle catalog maintenance from Discord")
+        except Exception as exc:
+            app.logger.exception("Could not toggle catalog maintenance from Discord: %s", exc)
             try:
-                await interaction.message.edit(content="保存に失敗しました。ログを確認してください。", view=None)
+                await interaction.message.edit(content="保存に失敗しました。もう一度 /web maintenance setup を実行してください。", view=None)
             except discord.HTTPException:
                 pass
 
@@ -7255,6 +7257,14 @@ def web_has_owner_access(user=None):
 
 
 def web_get_setting(setting_key, default_message):
+    # Catalog maintenance state is stored in the same D1-backed JSON store as Mbot.
+    if str(setting_key).startswith("catalog_maintenance_"):
+        states = load_json("catalog_maintenance_states.json", {})
+        value = states.get(str(setting_key), {}) if isinstance(states, dict) else {}
+        return {
+            "enabled": bool(value.get("enabled", False)) if isinstance(value, dict) else False,
+            "message": str(value.get("message") or default_message) if isinstance(value, dict) else default_message,
+        }
     if not DATABASE_URL:
         raise RuntimeError("DATABASE_URL is not configured")
     with connect(DATABASE_URL, connect_timeout=8) as connection:
@@ -7280,6 +7290,13 @@ def web_get_setting(setting_key, default_message):
 
 
 def web_set_setting(setting_key, enabled, message):
+    if str(setting_key).startswith("catalog_maintenance_"):
+        states = load_json("catalog_maintenance_states.json", {})
+        if not isinstance(states, dict):
+            states = {}
+        states[str(setting_key)] = {"enabled": bool(enabled), "message": str(message)}
+        save_json("catalog_maintenance_states.json", states)
+        return
     if not DATABASE_URL:
         raise RuntimeError("DATABASE_URL is not configured")
     payload = json.dumps({"enabled": bool(enabled), "message": str(message)})

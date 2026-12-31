@@ -1661,7 +1661,7 @@ async def on_ready():
                 print(f"[SLASH CLEANUP ERROR] guild {guild_id}")
                 traceback.print_exc()
         # /web maintenance setup をオーナーサーバー専用として登録する。
-        owner_guild_id = 1553043298023637122
+        owner_guild_id = 1587937255257800836
         owner_guild = discord.Object(id=owner_guild_id)
         bot.tree.remove_command("web", guild=owner_guild)
         bot.tree.add_command(web_group, guild=owner_guild, override=True)

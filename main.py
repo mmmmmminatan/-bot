@@ -3824,9 +3824,23 @@ async def mine_command(ctx, bet_text: str, size: int, bomb_count: int):
 # ==================================================
 
 @bot.command(name="cash", aliases=["balance", "bal", "残高"])
-async def cash_command(ctx, member: discord.Member = None):
+async def cash_command(ctx, *args):
+    # .cash owo / !cash owo / .cash @member owo
+    member = ctx.author
+    for arg in args:
+        if str(arg).lower() == "owo":
+            continue
+        if str(arg).startswith("<@"):
+            try:
+                member = await commands.MemberConverter().convert(ctx, arg)
+            except commands.BadArgument:
+                await ctx.reply("ユーザーを見つけられなかったよ。", mention_author=False)
+                return
+        else:
+            await ctx.reply("使い方：`.cash owo` または `.cash @ユーザー owo`", mention_author=False)
+            return
+
     # 同じDiscordメッセージが複数のBotプロセスに届いても、返信は1回だけにする。
-    # Neonの一意制約で原子的に処理し、プロセス間でも重複を防止する。
     try:
         with pooled_connection() as connection:
             with connection.cursor() as cursor:
@@ -3843,7 +3857,6 @@ async def cash_command(ctx, member: discord.Member = None):
                 cursor.execute("SELECT changes()")
                 if int(cursor.fetchone()[0] or 0) == 0:
                     return
-                member = member or ctx.author
                 cursor.execute(
                     "SELECT balance FROM web_owo_balances WHERE user_id = %s",
                     (str(member.id),),
@@ -3851,19 +3864,95 @@ async def cash_command(ctx, member: discord.Member = None):
                 row = cursor.fetchone()
                 amount = int(row[0] or 0) if row else 0
     except Exception:
-        # DB重複防止が使えない場合は既存の残高表示を止めず、エラーを記録する。
-        print("[CASH DEDUPE ERROR] Neon dedupe claim failed")
+        print("[CASH DEDUPE/DB ERROR] Could not read OWO balance")
         traceback.print_exc()
+        await ctx.reply("残高を読み込めなかったよ。少し待ってからもう一度試してね。", mention_author=False)
+        return
 
-    # 残高は上の同一DB接続で取得済み。
     scores[str(member.id)] = amount
 
-    embed = discord.Embed(
-        title="💰 残高",
-        description=f"{member.mention} の残高：**{money(amount)}**",
-        color=discord.Color.gold(),
-    )
-    await ctx.reply(embed=embed, mention_author=False)
+    # Render a clean monochrome balance card; VIP only changes the frame to gold.
+    try:
+        from PIL import Image, ImageDraw, ImageFont, ImageOps
+        from io import BytesIO
+
+        width, height = 1200, 600
+        vip = mbot_is_vip_member(member)
+        background = (12, 12, 13)
+        panel = (25, 25, 27)
+        text_color = (247, 247, 248)
+        muted = (160, 160, 164)
+        frame = (205, 205, 210) if not vip else (210, 170, 82)
+        image = Image.new("RGB", (width, height), background)
+        draw = ImageDraw.Draw(image)
+
+        regular_fonts = [
+            "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+            "/usr/share/fonts/truetype/liberation2/LiberationSans-Regular.ttf",
+        ]
+        bold_fonts = [
+            "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+            "/usr/share/fonts/truetype/liberation2/LiberationSans-Bold.ttf",
+        ]
+        def load_font(paths, size):
+            for font_path in paths:
+                try:
+                    return ImageFont.truetype(font_path, size)
+                except OSError:
+                    pass
+            return ImageFont.load_default()
+
+        font_name = load_font(bold_fonts, 58)
+        font_badge = load_font(bold_fonts, 27)
+        font_label = load_font(bold_fonts, 34)
+        font_amount = load_font(bold_fonts, 112)
+        font_brand = load_font(bold_fonts, 38)
+
+        draw.rounded_rectangle((8, 8, width-8, height-8), radius=38, fill=background, outline=frame, width=7 if vip else 3)
+        avatar_size = 170
+        avatar_box = (65, 65, 65+avatar_size, 65+avatar_size)
+        draw.rounded_rectangle(avatar_box, radius=34, fill=(48, 48, 51))
+        try:
+            avatar_bytes = await member.display_avatar.with_size(256).read()
+            avatar = Image.open(BytesIO(avatar_bytes)).convert("RGBA")
+            avatar = ImageOps.fit(avatar, (avatar_size, avatar_size))
+            mask = Image.new("L", (avatar_size, avatar_size), 0)
+            ImageDraw.Draw(mask).rounded_rectangle((0, 0, avatar_size-1, avatar_size-1), radius=34, fill=255)
+            image.paste(avatar, (65, 65), mask)
+        except Exception:
+            draw.ellipse((112, 112, 188, 188), fill=(220, 220, 224))
+
+        name = member.display_name
+        while draw.textbbox((0, 0), name, font=font_name)[2] > 690 and len(name) > 4:
+            name = name[:-2] + "…"
+        draw.text((270, 82), name, font=font_name, fill=text_color)
+        if vip:
+            badge_box = (272, 165, 430, 218)
+            draw.rounded_rectangle(badge_box, radius=17, fill=(28, 25, 19), outline=frame, width=3)
+            draw.text((294, 172), "VIP", font=font_badge, fill=(239, 202, 119))
+        draw.text((1030, 100), "MBET", font=font_brand, fill=text_color, anchor="mm")
+
+        draw.rounded_rectangle((65, 285, width-65, 535), radius=34, fill=panel, outline=(72, 72, 76), width=3)
+        draw.text((width//2, 345), "BALANCE", font=font_label, fill=muted, anchor="mm")
+        balance_text = f"{amount:,}"
+        max_width = 820
+        size = 112
+        while size > 48:
+            font_amount = load_font(bold_fonts, size)
+            if draw.textbbox((0, 0), balance_text, font=font_amount)[2] <= max_width:
+                break
+            size -= 2
+        draw.text((width//2, 450), balance_text, font=font_amount, fill=text_color, anchor="mm")
+
+        output = BytesIO()
+        image.save(output, format="PNG", optimize=True)
+        output.seek(0)
+        file = discord.File(output, filename="mbet-balance.png")
+        await ctx.reply(file=file, mention_author=False)
+    except Exception:
+        print("[CASH IMAGE ERROR] Failed to render balance card")
+        traceback.print_exc()
+        await ctx.reply(f"**{member.display_name}** のOWO残高：**{money(amount)}**", mention_author=False)
 
 # ==================================================
 # /all_cash 全メンバーの残高一覧

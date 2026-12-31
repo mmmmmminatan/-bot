@@ -590,7 +590,10 @@
     }
   </style>
 <style id="mbet-social-footer-style">.mbet-social-links{display:flex;justify-content:center;align-items:center;gap:18px;margin:0 0 18px;padding:0}.mbet-social-links a{width:44px;height:44px;display:flex;align-items:center;justify-content:center;border:1px solid #304956;border-radius:50%;background:#1d303a;color:#f4f7fb;text-decoration:none}.mbet-social-links svg{width:23px;height:23px;fill:currentColor}@media(max-width:600px){.mbet-social-links{gap:16px}.mbet-social-links a{width:42px;height:42px}}</style>
-  </head>
+  <style id="mbet-promo-gap-fix">/* Remove the extra reserved space below the fixed shared header on the lobby. */
+@media(max-width:600px){main>.guest-promo:first-child{margin-top:-64px!important}}
+</style>
+</head>
 <body>
   <div class="shell">
     <header>

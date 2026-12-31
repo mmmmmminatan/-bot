@@ -13,7 +13,35 @@ if(!document.querySelector('.mbot-global-nav')){
   const gamePaths=['/dice','/roulette','/plinko','/mine','/highlow','/th','/coinflip','/clash','/chicken-road','/chicken-classic-road','/excavation','/royal-jewel-blast','/blackjack','/blackjack_tables.html','/crazy-time','/poker','/videoslot'];
   const onGame=gamePaths.some(gamePath=>path===gamePath||path.startsWith(gamePath+'/'));
   nav.innerHTML='<div class="mbot-global-nav-group mbot-global-nav-primary"><a href="/" aria-label="LOBBY" class="'+(onLobby&&!onSearch?'active':'')+'"><img class="mbot-nav-icon-img" src="/game-icon-webp/lobby.webp" alt=""><span>LOBBY</span></a><a href="/#gameSearch" aria-label="CASINO" class="'+(onGame?'active':'')+'"><img class="mbot-nav-icon-img" src="/game-icon-webp/casino.webp" alt=""><span>CASINO</span></a><a href="/sports.html" aria-label="SPORTS" class="'+(onSports?'active':'')+'"><span class="mbot-nav-emoji">⚽</span><span>スポーツ</span></a></div><div class="mbot-global-nav-group mbot-global-nav-tools"><a href="/chat" aria-label="CHAT" class="'+(onChat?'active':'')+'"><img class="mbot-nav-icon-img" src="/game-icon-webp/chat.webp" alt=""><span>CHAT</span></a><a href="/?focus=search" aria-label="SEARCH" class="'+(onSearch?'active':'')+'"><span class="mbot-nav-emoji">⌕</span><span>SEARCH</span></a><button type="button" class="mbot-global-more" aria-label="MORE"><span class="mbot-nav-emoji">☰</span><span>MORE</span></button></div>';
-  nav.querySelector('.mbot-global-more').addEventListener('click',()=>document.getElementById('mbotMore')?.click());
+  // Smoothly slide the selected pill inside each of the two existing nav capsules.
+  nav.querySelectorAll('.mbot-global-nav-group').forEach(group=>{
+    const indicator=document.createElement('span');
+    indicator.className='mbot-nav-selection';
+    indicator.setAttribute('aria-hidden','true');
+    group.prepend(indicator);
+    const items=[...group.querySelectorAll(':scope > a, :scope > button')];
+    const place=target=>{
+      const index=Math.max(0,items.indexOf(target));
+      indicator.style.transform='translate3d('+((index*100)/items.length)+'%, -50%, 0)';
+      indicator.dataset.index=String(index);
+    };
+    const active=items.find(item=>item.classList.contains('active')) || (group.classList.contains('mbot-global-nav-tools') ? group.querySelector('.mbot-global-more') : items[0]);
+    if(active) place(active);
+    items.forEach(item=>item.addEventListener('click',()=>{
+      if(item.tagName==='A'){
+        items.forEach(other=>other.classList.toggle('active',other===item));
+      }
+      place(item);
+    }));
+    group._mbotPlaceSelection=place;
+  });
+  nav.querySelector('.mbot-global-more').addEventListener('click',()=>{
+    const moreButton=nav.querySelector('.mbot-global-more');
+    moreButton.classList.add('active');
+    const group=moreButton.closest('.mbot-global-nav-group');
+    group?._mbotPlaceSelection?.(moreButton);
+    document.getElementById('mbotMore')?.click();
+  });
   document.body.append(nav);
   document.body.classList.add('mbot-has-global-nav');
 }

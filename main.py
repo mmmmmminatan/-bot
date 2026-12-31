@@ -1201,14 +1201,17 @@ class CatalogMaintenanceToggleButton(discord.ui.Button):
     async def callback(self, interaction: discord.Interaction):
         if not await require_owner(interaction):
             return
+        await interaction.response.defer()
         try:
             current = web_get_setting(catalog_maintenance_key(self.target), "もうすぐ登場")["enabled"]
             web_set_setting(catalog_maintenance_key(self.target), not current, "もうすぐ登場")
-            await interaction.response.edit_message(view=CatalogMaintenanceV2View(page=self.page))
+            await interaction.edit_original_response(view=CatalogMaintenanceV2View(page=self.page))
         except Exception:
             app.logger.exception("Could not toggle catalog maintenance from Discord")
-            if not interaction.response.is_done():
-                await interaction.response.send_message("保存に失敗しました。DB接続を確認してください。", ephemeral=True)
+            try:
+                await interaction.edit_original_response(content="保存に失敗しました。ログを確認してください。", view=None)
+            except discord.HTTPException:
+                pass
 
 class CatalogMaintenancePageButton(discord.ui.Button):
     def __init__(self, page, target_page, disabled=False):
@@ -1222,7 +1225,15 @@ class CatalogMaintenancePageButton(discord.ui.Button):
     async def callback(self, interaction: discord.Interaction):
         if not await require_owner(interaction):
             return
-        await interaction.response.edit_message(view=CatalogMaintenanceV2View(page=self.target_page))
+        await interaction.response.defer()
+        try:
+            await interaction.edit_original_response(view=CatalogMaintenanceV2View(page=self.target_page))
+        except Exception:
+            app.logger.exception("Could not change catalog maintenance page")
+            try:
+                await interaction.edit_original_response(content="ページ切り替えに失敗しました。もう一度 setup を実行してください。", view=None)
+            except discord.HTTPException:
+                pass
 
 class CatalogMaintenanceV2View(discord.ui.LayoutView):
     def __init__(self, page=0):

@@ -20,6 +20,116 @@ from urllib.request import Request, urlopen
 from urllib.error import HTTPError, URLError
 from main import DATABASE_URL
 
+
+# SPORTS FIXTURES — this is the active Railway entrypoint (fast_web.py -> web_only.py).
+_sports_fixtures_cache = {"expires": 0, "data": None}
+_sports_fixtures_lock = threading.Lock()
+
+@app.get("/api/sports/fixtures")
+def api_sports_fixtures():
+    now = time.time()
+    cached = _sports_fixtures_cache
+    if cached["data"] is not None and cached["expires"] > now:
+        response = jsonify(cached["data"])
+        response.headers["Cache-Control"] = "no-store"
+        return response
+
+    with _sports_fixtures_lock:
+        now = time.time()
+        if (_sports_fixtures_cache["data"] is not None
+                and _sports_fixtures_cache["expires"] > now):
+            response = jsonify(_sports_fixtures_cache["data"])
+            response.headers["Cache-Control"] = "no-store"
+            return response
+        try:
+            jst = timezone(timedelta(hours=9))
+            today = datetime.now(jst).date()
+            last_day = today + timedelta(days=90)
+            date_from = today.strftime("%Y%m%d")
+            date_to = last_day.strftime("%Y%m%d")
+            url = (
+                "https://site.api.espn.com/apis/site/v2/sports/soccer/eng.1/scoreboard"
+                f"?limit=100&dates={date_from}-{date_to}"
+            )
+            req = Request(url, headers={
+                "User-Agent": "Mozilla/5.0 (compatible; MBET-Sports/1.0)",
+                "Accept": "application/json",
+            })
+            with urlopen(req, timeout=12) as upstream:
+                payload = json.loads(upstream.read().decode("utf-8"))
+
+            matches = []
+            for event in payload.get("events", []):
+                competitions = event.get("competitions") or []
+                if not competitions:
+                    continue
+                competitors = competitions[0].get("competitors") or []
+                home = next((team for team in competitors if team.get("homeAway") == "home"), None)
+                away = next((team for team in competitors if team.get("homeAway") == "away"), None)
+                if not home or not away:
+                    continue
+                status = (event.get("status") or {}).get("type") or {}
+                state = str(status.get("state") or "pre").lower()
+                if status.get("completed") or state in ("post", "final", "completed"):
+                    continue
+                if state not in ("pre", "in", "live"):
+                    continue
+                try:
+                    kickoff = datetime.fromisoformat(
+                        str(event.get("date") or "").replace("Z", "+00:00")
+                    ).astimezone(jst)
+                    if kickoff.date() < today or kickoff.date() > last_day:
+                        continue
+                    date_label = kickoff.strftime("%Y/%m/%d（%a）")
+                    time_label = kickoff.strftime("%H:%M")
+                except (TypeError, ValueError):
+                    continue
+
+                def team_data(item):
+                    team = item.get("team") or {}
+                    logos = team.get("logos") or []
+                    return {
+                        "name": team.get("displayName") or team.get("name") or "TBD",
+                        "logo": team.get("logo") or (logos[0].get("href") if logos else None),
+                    }
+
+                matches.append({
+                    "id": str(event.get("id") or ""),
+                    "date": date_label,
+                    "time": time_label,
+                    "status": "ライブ" if state in ("in", "live") else "試合予定",
+                    "home": team_data(home),
+                    "away": team_data(away),
+                })
+
+            matches.sort(key=lambda item: (item["date"], item["time"], item["id"]))
+            data = {
+                "ok": True,
+                "league": "ENGLAND · PREMIER LEAGUE",
+                "matches": matches[:100],
+                "updated_at": datetime.now(jst).isoformat(),
+            }
+            _sports_fixtures_cache.update({"data": data, "expires": time.time() + 600})
+        except Exception as exc:
+            app.logger.exception("Sports fixtures fetch failed")
+            if _sports_fixtures_cache["data"] is not None:
+                data = dict(_sports_fixtures_cache["data"])
+                data["stale"] = True
+            else:
+                return jsonify({
+                    "ok": False,
+                    "error": "fixture_source_unavailable",
+                    "message": str(exc)[:240],
+                    "matches": [],
+                }), 503
+
+    response = jsonify(data)
+    response.headers["Cache-Control"] = "no-store"
+    return response
+from datetime import datetime, timedelta, timezone
+import threading
+import time
+
  
 @app.after_request
 def disable_plinko_page_cache(response):

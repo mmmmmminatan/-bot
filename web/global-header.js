@@ -22,8 +22,10 @@ if(!document.querySelector('.mbot-global-nav')){
     const items=[...group.querySelectorAll(':scope > a, :scope > button')];
     const place=target=>{
       if(!target)return;
-      const x=target.offsetLeft;
-      indicator.style.width=target.offsetWidth+'px';
+      const groupRect=group.getBoundingClientRect();
+      const targetRect=target.getBoundingClientRect();
+      const x=targetRect.left-groupRect.left-group.clientLeft;
+      indicator.style.width=targetRect.width+'px';
       indicator.style.transform='translate3d('+x+'px, -50%, 0)';
       indicator.dataset.index=String(items.indexOf(target));
     };

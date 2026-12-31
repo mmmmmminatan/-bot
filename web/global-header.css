@@ -2450,3 +2450,83 @@ body{padding-top:var(--mbot-header-height,64px)!important}
     max-height: 44px !important;
   }
 }
+
+
+/* Final mobile lobby overrides: use the real .guest-promo and nav markup. */
+@media (max-width: 680px) {
+  body.mbot-has-global-nav #guestPromo {
+    margin: 18px 0 18px !important;
+    padding: 0 !important;
+    position: relative !important;
+    z-index: 1 !important;
+    overflow: visible !important;
+    box-sizing: border-box !important;
+  }
+  body.mbot-has-global-nav #guestPromo .promo-track {
+    padding: 0 !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+  }
+  body.mbot-has-global-nav #guestPromo .promo-slide {
+    overflow: visible !important;
+  }
+
+  body.mbot-has-global-nav .mbot-global-nav {
+    position: fixed !important;
+    left: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    width: 100% !important;
+    height: calc(72px + env(safe-area-inset-bottom, 0px)) !important;
+    min-height: calc(72px + env(safe-area-inset-bottom, 0px)) !important;
+    max-height: calc(72px + env(safe-area-inset-bottom, 0px)) !important;
+    padding: 0 18px env(safe-area-inset-bottom, 0px) !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    box-sizing: border-box !important;
+    gap: 0 !important;
+    z-index: 100000 !important;
+  }
+  body.mbot-has-global-nav .mbot-global-nav > .mbot-global-nav-group {
+    flex: 0 0 42% !important;
+    width: 42% !important;
+    min-width: 0 !important;
+    max-width: 42% !important;
+    height: 54px !important;
+    min-height: 54px !important;
+    max-height: 54px !important;
+    padding: 0 5px !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-evenly !important;
+    box-sizing: border-box !important;
+  }
+  body.mbot-has-global-nav .mbot-global-nav > .mbot-global-nav-group > a,
+  body.mbot-has-global-nav .mbot-global-nav > .mbot-global-nav-group > button {
+    flex: 1 1 0 !important;
+    width: 0 !important;
+    min-width: 0 !important;
+    height: 46px !important;
+    min-height: 46px !important;
+    max-height: 46px !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    transform: none !important;
+  }
+  body.mbot-has-global-nav .mbot-global-nav .mbot-nav-icon-img {
+    width: 28px !important;
+    height: 28px !important;
+  }
+  body.mbot-has-global-nav .mbot-global-nav .mbot-nav-emoji {
+    width: 29px !important;
+    height: 29px !important;
+    font-size: 26px !important;
+  }
+}
+@media (max-width: 380px) {
+  body.mbot-has-global-nav .mbot-global-nav { padding-left: 10px !important; padding-right: 10px !important; }
+  body.mbot-has-global-nav .mbot-global-nav > .mbot-global-nav-group {
+    flex-basis: 44% !important; max-width: 44% !important;
+  }
+}

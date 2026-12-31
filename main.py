@@ -1188,8 +1188,9 @@ def catalog_maintenance_key(target):
     return "catalog_maintenance_" + target.replace(":", "_").replace("/", "_").replace("-", "_")
 
 class CatalogMaintenanceToggleButton(discord.ui.Button):
-    def __init__(self, target, enabled):
+    def __init__(self, target, enabled, page=0):
         self.target = target
+        self.page = page
         super().__init__(
             label="解除" if enabled else "メンテナンス",
             style=discord.ButtonStyle.success if enabled else discord.ButtonStyle.danger,
@@ -1202,30 +1203,53 @@ class CatalogMaintenanceToggleButton(discord.ui.Button):
             return
         try:
             current = web_get_setting(catalog_maintenance_key(self.target), "もうすぐ登場")["enabled"]
-            new_state = not current
-            web_set_setting(catalog_maintenance_key(self.target), new_state, "もうすぐ登場")
-            await interaction.response.edit_message(view=CatalogMaintenanceV2View())
+            web_set_setting(catalog_maintenance_key(self.target), not current, "もうすぐ登場")
+            await interaction.response.edit_message(view=CatalogMaintenanceV2View(page=self.page))
         except Exception:
             app.logger.exception("Could not toggle catalog maintenance from Discord")
-            if interaction.response.is_done():
-                await interaction.followup.send("保存に失敗しました。DB接続を確認してください。", ephemeral=True)
-            else:
+            if not interaction.response.is_done():
                 await interaction.response.send_message("保存に失敗しました。DB接続を確認してください。", ephemeral=True)
 
-class CatalogMaintenanceV2View(discord.ui.LayoutView):
-    def __init__(self):
-        super().__init__(timeout=300)
-        container = discord.ui.Container(
-            discord.ui.TextDisplay("## 🛠️ Webゲーム メンテナンス設定\n各ゲームの右側にあるボタンで、個別にメンテナンスを開始・解除できます。"),
+class CatalogMaintenancePageButton(discord.ui.Button):
+    def __init__(self, page, target_page, disabled=False):
+        self.target_page = target_page
+        super().__init__(
+            label="前のページ" if target_page < page else "次のページ",
+            style=discord.ButtonStyle.secondary,
+            disabled=disabled,
         )
-        for target, label in CATALOG_MAINTENANCE_TARGETS.items():
+
+    async def callback(self, interaction: discord.Interaction):
+        if not await require_owner(interaction):
+            return
+        await interaction.response.edit_message(view=CatalogMaintenanceV2View(page=self.target_page))
+
+class CatalogMaintenanceV2View(discord.ui.LayoutView):
+    def __init__(self, page=0):
+        super().__init__(timeout=300)
+        items = list(CATALOG_MAINTENANCE_TARGETS.items())
+        page_size = 6
+        page_count = max(1, (len(items) + page_size - 1) // page_size)
+        page = max(0, min(page, page_count - 1))
+        container = discord.ui.Container(
+            discord.ui.TextDisplay(
+                f"## 🛠️ Webゲーム メンテナンス設定\\nページ {page + 1}/{page_count} — 各ゲームの右側のボタンで個別に切り替えできます。"
+            ),
+        )
+        for target, label in items[page * page_size:(page + 1) * page_size]:
             enabled = web_get_setting(catalog_maintenance_key(target), "もうすぐ登場")["enabled"]
             status = "🔧 メンテナンス中" if enabled else "🟢 稼働中"
-            button = CatalogMaintenanceToggleButton(target, enabled)
             container.add_item(
                 discord.ui.Section(
-                    discord.ui.TextDisplay(f"**{label}**\n{status}"),
-                    accessory=button,
+                    discord.ui.TextDisplay(f"**{label}**\\n{status}"),
+                    accessory=CatalogMaintenanceToggleButton(target, enabled, page),
+                )
+            )
+        if page_count > 1:
+            container.add_item(
+                discord.ui.ActionRow(
+                    CatalogMaintenancePageButton(page, page - 1, disabled=(page == 0)),
+                    CatalogMaintenancePageButton(page, page + 1, disabled=(page >= page_count - 1)),
                 )
             )
         self.add_item(container)

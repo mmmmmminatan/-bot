@@ -221,3 +221,84 @@
 #guestPromo .vip-promo-register{width:min(40%,300px)!important;bottom:2%!important;}
 #guestPromo .guest-promo-info,#guestPromo .vip-promo-info{width:7%!important;}
 @media(max-width:680px){#guestPromo .promo-track{gap:6px!important}#guestPromo .promo-slide,.vip-promo-frame{border-radius:8px!important}#guestPromo .guest-promo-login{width:68%!important}#guestPromo .vip-promo-register{width:50%!important}}
+
+
+/* Lobby-only promo separation fix (2026-12-31).
+   Keep the campaign carousel in normal document flow and clip artwork/CTA
+   inside each slide so it cannot cover the sticky header or following content. */
+#guestPromo{
+  position:relative!important;
+  z-index:0!important;
+  display:block!important;
+  box-sizing:border-box!important;
+  width:100%!important;
+  margin:18px 0 22px!important;
+  padding:0!important;
+  overflow:hidden!important;
+  isolation:isolate!important;
+}
+#guestPromo .promo-track{
+  position:relative!important;
+  z-index:0!important;
+  box-sizing:border-box!important;
+  padding:0!important;
+  align-items:flex-start!important;
+}
+#guestPromo .promo-slide{
+  position:relative!important;
+  box-sizing:border-box!important;
+  height:auto!important;
+  align-self:flex-start!important;
+  overflow:hidden!important;
+  border-radius:12px!important;
+}
+#guestPromo .promo-slide>.guest-promo-art,
+#guestPromo .newyear-promo-art,
+#guestPromo .vip-promo-frame>.guest-promo-art{
+  display:block!important;
+  width:100%!important;
+  height:auto!important;
+  max-width:100%!important;
+  object-fit:contain!important;
+}
+#guestPromo .newyear-promo-frame,
+#guestPromo .vip-promo-frame{
+  position:relative!important;
+  display:block!important;
+  width:100%!important;
+  height:auto!important;
+  overflow:hidden!important;
+  border-radius:inherit!important;
+}
+#guestPromo .guest-promo-login,
+#guestPromo .newyear-deposit-cta,
+#guestPromo .vip-promo-register{
+  max-height:100%!important;
+}
+@media(max-width:680px){
+  #guestPromo{margin:16px 0 22px!important;padding:0!important}
+  #guestPromo .promo-track{
+    display:flex!important;
+    gap:0!important;
+    width:100%!important;
+    overflow-x:auto!important;
+    overflow-y:hidden!important;
+    scroll-snap-type:x mandatory!important;
+    scroll-padding:0!important;
+  }
+  #guestPromo .promo-slide{
+    flex:0 0 100%!important;
+    width:100%!important;
+    min-width:100%!important;
+    max-width:100%!important;
+    overflow:hidden!important;
+    border-radius:12px!important;
+  }
+  #guestPromo .promo-pagination{
+    position:relative!important;
+    z-index:0!important;
+    display:flex!important;
+    padding:12px 0 0!important;
+    margin:0!important;
+  }
+}

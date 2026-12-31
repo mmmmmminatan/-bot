@@ -2530,3 +2530,197 @@ body{padding-top:var(--mbot-header-height,64px)!important}
     flex-basis: 44% !important; max-width: 44% !important;
   }
 }
+
+
+/* 2027-01-01 FIX: iOS safe-area header reservation + compact aligned six-action dock.
+   This final block intentionally overrides the older conflicting mobile patches above. */
+@media (max-width: 680px) {
+  :root {
+    --mbot-header-height: calc(64px + env(safe-area-inset-top, 0px));
+  }
+  html, body {
+    margin: 0 !important;
+    min-height: 100% !important;
+  }
+  body {
+    padding-top: var(--mbot-header-height) !important;
+    padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+  #mbot-global-header {
+    position: fixed !important;
+    inset: 0 0 auto 0 !important;
+    width: 100% !important;
+    height: var(--mbot-header-height) !important;
+    min-height: var(--mbot-header-height) !important;
+    max-height: var(--mbot-header-height) !important;
+    box-sizing: border-box !important;
+    padding: env(safe-area-inset-top, 0px) 10px 0 !important;
+    display: flex !important;
+    align-items: center !important;
+    overflow: visible !important;
+    z-index: 2147482000 !important;
+  }
+  #mbot-global-header .mbot-brand {
+    flex: 0 1 27vw !important;
+    width: 27vw !important;
+    min-width: 0 !important;
+    max-width: 27vw !important;
+  }
+  #mbot-global-header .mbot-brand .mbot-brand-logo {
+    height: 42px !important;
+    max-height: 42px !important;
+  }
+  #mbot-global-header .mbot-actions {
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    justify-content: flex-end !important;
+    gap: 5px !important;
+  }
+  #mbot-global-header .mbot-balance-pill {
+    height: 42px !important;
+    min-height: 42px !important;
+    max-height: 42px !important;
+    min-width: 0 !important;
+    padding: 4px 8px !important;
+    gap: 6px !important;
+  }
+
+  /* The promo begins after the complete safe-area-aware header, never underneath it. */
+  .shell:has(#guestPromo) > main {
+    padding-top: 12px !important;
+    margin-top: 0 !important;
+    box-sizing: border-box !important;
+  }
+  body.mbot-has-global-nav #guestPromo {
+    position: relative !important;
+    z-index: 1 !important;
+    margin: 8px 0 16px !important;
+    padding: 0 !important;
+    overflow: visible !important;
+  }
+  body.mbot-has-global-nav #guestPromo .promo-track {
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    scroll-snap-type: x mandatory !important;
+  }
+  body.mbot-has-global-nav #guestPromo .promo-slide {
+    scroll-snap-align: start !important;
+  }
+
+  /* Keep both capsules short and on one horizontal baseline. */
+  body.mbot-has-global-nav .mbot-global-nav {
+    position: fixed !important;
+    inset: auto 0 0 0 !important;
+    width: 100% !important;
+    height: calc(68px + env(safe-area-inset-bottom, 0px)) !important;
+    min-height: calc(68px + env(safe-area-inset-bottom, 0px)) !important;
+    max-height: calc(68px + env(safe-area-inset-bottom, 0px)) !important;
+    box-sizing: border-box !important;
+    padding: 0 18px env(safe-area-inset-bottom, 0px) !important;
+    margin: 0 !important;
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 0 !important;
+    transform: none !important;
+    z-index: 2147482000 !important;
+    overflow: visible !important;
+  }
+  body.mbot-has-global-nav .mbot-global-nav > .mbot-global-nav-group {
+    position: relative !important;
+    display: flex !important;
+    flex: 0 0 43% !important;
+    width: 43% !important;
+    min-width: 0 !important;
+    max-width: 43% !important;
+    height: 54px !important;
+    min-height: 54px !important;
+    max-height: 54px !important;
+    padding: 0 5px !important;
+    margin: 0 !important;
+    box-sizing: border-box !important;
+    align-items: center !important;
+    justify-content: space-evenly !important;
+    flex-direction: row !important;
+    border-radius: 999px !important;
+    overflow: hidden !important;
+  }
+  body.mbot-has-global-nav .mbot-global-nav > .mbot-global-nav-group > a,
+  body.mbot-has-global-nav .mbot-global-nav > .mbot-global-nav-group > button {
+    position: relative !important;
+    display: flex !important;
+    flex: 1 1 0 !important;
+    width: 0 !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    height: 46px !important;
+    min-height: 46px !important;
+    max-height: 46px !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 999px !important;
+    align-items: center !important;
+    justify-content: center !important;
+    background: transparent !important;
+    transform: none !important;
+    z-index: 1 !important;
+  }
+  body.mbot-has-global-nav .mbot-global-nav > .mbot-global-nav-group > a::before,
+  body.mbot-has-global-nav .mbot-global-nav > .mbot-global-nav-group > button::before {
+    content: "" !important;
+    position: absolute !important;
+    inset: 50% auto auto 50% !important;
+    width: 42px !important;
+    height: 42px !important;
+    border-radius: 50% !important;
+    background: #34434b !important;
+    opacity: 0 !important;
+    transform: translate(-50%, -50%) scale(.82) !important;
+    transition: opacity 160ms ease, transform 220ms cubic-bezier(.2,.8,.2,1) !important;
+    pointer-events: none !important;
+    z-index: -1 !important;
+  }
+  body.mbot-has-global-nav .mbot-global-nav > .mbot-global-nav-group > a.active::before,
+  body.mbot-has-global-nav .mbot-global-nav > .mbot-global-nav-group > button.active::before {
+    opacity: 1 !important;
+    transform: translate(-50%, -50%) scale(1) !important;
+  }
+  body.mbot-has-global-nav .mbot-global-nav .mbot-nav-icon-img {
+    display: block !important;
+    width: 28px !important;
+    height: 28px !important;
+    max-width: 28px !important;
+    max-height: 28px !important;
+    object-fit: contain !important;
+    margin: 0 !important;
+  }
+  body.mbot-has-global-nav .mbot-global-nav .mbot-nav-emoji {
+    display: flex !important;
+    width: 29px !important;
+    height: 29px !important;
+    align-items: center !important;
+    justify-content: center !important;
+    font-size: 25px !important;
+    line-height: 1 !important;
+    margin: 0 !important;
+  }
+  body.mbot-has-global-nav .mbot-global-nav > .mbot-global-nav-group > a > span:not(.mbot-nav-emoji),
+  body.mbot-has-global-nav .mbot-global-nav > .mbot-global-nav-group > button > span:not(.mbot-nav-emoji) {
+    display: none !important;
+  }
+}
+@media (max-width: 380px) {
+  body.mbot-has-global-nav .mbot-global-nav { padding-left: 10px !important; padding-right: 10px !important; }
+  body.mbot-has-global-nav .mbot-global-nav > .mbot-global-nav-group {
+    flex-basis: 44% !important;
+    max-width: 44% !important;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  body.mbot-has-global-nav .mbot-global-nav > .mbot-global-nav-group > a::before,
+  body.mbot-has-global-nav .mbot-global-nav > .mbot-global-nav-group > button::before {
+    transition: none !important;
+  }
+}

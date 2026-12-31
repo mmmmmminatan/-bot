@@ -2260,3 +2260,127 @@ body{padding-top:var(--mbot-header-height,64px)!important}
     left: 0 !important;
   }
 }
+
+
+/* Lobby: keep the promo clear of the fixed header and normalize all six dock buttons. */
+@media (max-width: 680px) {
+  body:has(#guestPromo) > .shell > main {
+    padding-top: 66px !important;
+  }
+  body:has(#guestPromo) #guestPromo {
+    margin-top: 0 !important;
+    overflow: visible !important;
+  }
+  body:has(#guestPromo) #promoTrack {
+    overflow-x: auto !important;
+    overflow-y: visible !important;
+    scroll-padding-top: 0 !important;
+  }
+  body:has(#guestPromo) .promo-slide,
+  body:has(#guestPromo) .newyear-promo-frame,
+  body:has(#guestPromo) .vip-promo-frame {
+    overflow: visible !important;
+  }
+
+  .mbot-global-nav {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 0 !important;
+    box-sizing: border-box !important;
+    padding-left: 18px !important;
+    padding-right: 18px !important;
+  }
+  .mbot-global-nav > .mbot-global-nav-group {
+    position: relative !important;
+    display: flex !important;
+    flex: 0 0 42% !important;
+    width: 42% !important;
+    max-width: 42% !important;
+    min-width: 0 !important;
+    height: 58px !important;
+    min-height: 58px !important;
+    max-height: 58px !important;
+    align-items: center !important;
+    justify-content: space-evenly !important;
+    gap: 0 !important;
+    padding: 0 5px !important;
+    box-sizing: border-box !important;
+    overflow: hidden !important;
+  }
+  .mbot-global-nav .mbot-nav-selection {
+    display: none !important;
+  }
+  .mbot-global-nav > .mbot-global-nav-group > a,
+  .mbot-global-nav > .mbot-global-nav-group > button {
+    position: relative !important;
+    display: flex !important;
+    flex: 1 1 0 !important;
+    width: 0 !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    height: 48px !important;
+    min-height: 48px !important;
+    max-height: 48px !important;
+    align-items: center !important;
+    justify-content: center !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    transform: none !important;
+    z-index: 1 !important;
+  }
+  .mbot-global-nav > .mbot-global-nav-group > a::before,
+  .mbot-global-nav > .mbot-global-nav-group > button::before {
+    content: "" !important;
+    position: absolute !important;
+    z-index: -1 !important;
+    left: 50% !important;
+    top: 50% !important;
+    width: 46px !important;
+    height: 46px !important;
+    border-radius: 50% !important;
+    background: #34434b !important;
+    opacity: 0 !important;
+    transform: translate(-50%, -50%) scale(.82) !important;
+    transition: opacity 160ms ease, transform 220ms cubic-bezier(.2,.8,.2,1) !important;
+    pointer-events: none !important;
+  }
+  .mbot-global-nav > .mbot-global-nav-group > a.active::before,
+  .mbot-global-nav > .mbot-global-nav-group > button.active::before {
+    opacity: 1 !important;
+    transform: translate(-50%, -50%) scale(1) !important;
+  }
+  .mbot-global-nav .mbot-nav-icon-img,
+  .mbot-global-nav .mbot-nav-emoji {
+    position: relative !important;
+    z-index: 2 !important;
+    flex: 0 0 auto !important;
+    margin: 0 !important;
+  }
+  .mbot-global-nav .mbot-nav-icon-img {
+    width: 29px !important;
+    height: 29px !important;
+  }
+  .mbot-global-nav .mbot-nav-emoji {
+    width: 30px !important;
+    height: 30px !important;
+    font-size: 27px !important;
+  }
+}
+@media (max-width: 380px) {
+  .mbot-global-nav { padding-left: 10px !important; padding-right: 10px !important; }
+  .mbot-global-nav > .mbot-global-nav-group {
+    flex-basis: 44% !important;
+    width: 44% !important;
+    max-width: 44% !important;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mbot-global-nav > .mbot-global-nav-group > a::before,
+  .mbot-global-nav > .mbot-global-nav-group > button::before {
+    transition: none !important;
+  }
+}

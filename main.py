@@ -1230,7 +1230,18 @@ class CatalogMaintenanceV2View(discord.ui.LayoutView):
             )
         self.add_item(container)
 
-@bot.tree.command(name="web-maintenance", description="Webゲームごとのメンテナンスを個別に切り替え（オーナー専用）", guild=discord.Object(id=1553043298023637122))
+# /web maintenance setup — Webゲームごとの個別メンテナンス設定
+web_group = app_commands.Group(name="web", description="Web版の管理設定")
+web_maintenance_group = app_commands.Group(
+    name="maintenance",
+    description="Webゲームのメンテナンス設定",
+    parent=web_group,
+)
+
+@web_maintenance_group.command(
+    name="setup",
+    description="全Webゲームのメンテナンスを個別に設定する",
+)
 async def web_catalog_maintenance_command(interaction: discord.Interaction):
     if not await require_owner(interaction):
         return
@@ -1245,6 +1256,7 @@ async def web_catalog_maintenance_command(interaction: discord.Interaction):
             await interaction.followup.send("メンテナンスパネルの表示に失敗しました。", ephemeral=True)
         else:
             await interaction.response.send_message("メンテナンスパネルの表示に失敗しました。", ephemeral=True)
+
 
 @bot.tree.command(name="vote-results", description="投票者と投票先を確認（Botオーナー専用）")
 @app_commands.describe(message_id="投票メッセージのID（このコマンドを実行するチャンネル内）")
@@ -1648,12 +1660,11 @@ async def on_ready():
             except discord.HTTPException:
                 print(f"[SLASH CLEANUP ERROR] guild {guild_id}")
                 traceback.print_exc()
-        # Webメンテナンスだけをオーナーサーバー専用として明示的に登録する。
-        # グローバル側に残さず、他の53コマンドは複製しない。
+        # /web maintenance setup をオーナーサーバー専用として登録する。
         owner_guild_id = 1553043298023637122
         owner_guild = discord.Object(id=owner_guild_id)
-        bot.tree.remove_command("web-maintenance")
-        bot.tree.add_command(web_catalog_maintenance_command, guild=owner_guild, override=True)
+        bot.tree.remove_command("web", guild=owner_guild)
+        bot.tree.add_command(web_group, guild=owner_guild, override=True)
 
         synced = await bot.tree.sync()
         print(f"グローバルスラッシュコマンド同期: {len(synced)}個")

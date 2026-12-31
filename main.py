@@ -7465,10 +7465,19 @@ def web_member_has_blackjack_vip(user_id):
 
 
 def mbot_is_vip_member(member):
-    """Discord-side VIP check; role ID matching only, never display-name matching."""
+    """Detect the Mbot VIP role by configured ID, with a role-name fallback."""
     if member is None:
         return False
-    return any(str(getattr(role, "id", "")) == MBOT_VIP_ROLE_ID for role in getattr(member, "roles", []))
+    for role in getattr(member, "roles", []):
+        role_id = str(getattr(role, "id", ""))
+        role_name = str(getattr(role, "name", "")).strip().casefold()
+        if role_id == MBOT_VIP_ROLE_ID:
+            return True
+        # Keep VIP styling working if the server's VIP role was recreated
+        # and therefore received a new Discord role ID.
+        if role_name in {"vip", "vip member", "vip会員", "vipメンバー"}:
+            return True
+    return False
 
 
 VIP_PLUS_SETTINGS_KEY = "vip_plus_settings"

@@ -4256,9 +4256,10 @@ async def all_cash_command(interaction: discord.Interaction):
         if member_ids:
             with connect(DATABASE_URL, connect_timeout=8) as connection:
                 with connection.cursor() as cursor:
+                    placeholders = ", ".join(["%s"] * len(member_ids))
                     cursor.execute(
-                        "SELECT user_id, balance FROM web_owo_balances WHERE user_id = ANY(%s)",
-                        (member_ids,),
+                        f"SELECT user_id, balance FROM web_owo_balances WHERE user_id IN ({placeholders})",
+                        tuple(member_ids),
                     )
                     owo_scores = {str(row[0]): int(row[1] or 0) for row in cursor.fetchall()}
     except Exception:

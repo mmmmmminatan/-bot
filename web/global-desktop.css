@@ -302,3 +302,26 @@
     margin:0!important;
   }
 }
+
+
+/* Correct the lobby promo's actual top collision with the sticky global header.
+   The header is injected above the page and can cover the first part of the
+   promo on iOS; reserve real layout space before the banner, lobby only. */
+body:has(#guestPromo) > .shell > main{
+  position:relative!important;
+  isolation:isolate!important;
+  padding-top:28px!important;
+}
+body:has(#guestPromo) #guestPromo{
+  margin-top:0!important;
+  scroll-margin-top:calc(var(--mbot-header-height,72px) + 16px)!important;
+  z-index:1!important;
+}
+body:has(#guestPromo) #guestPromo .promo-slide,
+body:has(#guestPromo) #guestPromo .promo-slide>*{
+  position:relative!important;
+  z-index:1!important;
+}
+@media(max-width:680px){
+  body:has(#guestPromo) > .shell > main{padding-top:28px!important}
+}

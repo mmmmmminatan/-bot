@@ -1201,18 +1201,18 @@ class CatalogMaintenanceToggleButton(discord.ui.Button):
     async def callback(self, interaction: discord.Interaction):
         if not await require_owner(interaction):
             return
-        await interaction.response.defer(thinking=True, ephemeral=True)
+        await interaction.response.defer()
         try:
             def toggle_and_build():
                 current = web_get_setting(catalog_maintenance_key(self.target), "もうすぐ登場")["enabled"]
                 web_set_setting(catalog_maintenance_key(self.target), not current, "もうすぐ登場")
                 return CatalogMaintenanceV2View(page=self.page)
             panel = await asyncio.to_thread(toggle_and_build)
-            await interaction.edit_original_response(content=None, view=panel)
+            await interaction.message.edit(view=panel)
         except Exception:
             app.logger.exception("Could not toggle catalog maintenance from Discord")
             try:
-                await interaction.edit_original_response(content="保存に失敗しました。ログを確認してください。", view=None)
+                await interaction.message.edit(content="保存に失敗しました。ログを確認してください。", view=None)
             except discord.HTTPException:
                 pass
 
@@ -1228,15 +1228,15 @@ class CatalogMaintenancePageButton(discord.ui.Button):
     async def callback(self, interaction: discord.Interaction):
         if not await require_owner(interaction):
             return
-        # Component更新ではなく新しいephemeral応答としてACKし、DB読み込み後に表示する。
-        await interaction.response.defer(thinking=True, ephemeral=True)
+        # 既存のephemeralパネルを直接更新する。deferはmessage updateとしてACKする。
+        await interaction.response.defer()
         try:
             panel = await asyncio.to_thread(CatalogMaintenanceV2View, self.target_page)
-            await interaction.edit_original_response(content=None, view=panel)
+            await interaction.message.edit(view=panel)
         except Exception:
             app.logger.exception("Could not change catalog maintenance page")
             try:
-                await interaction.edit_original_response(content="ページ切り替えに失敗しました。もう一度 setup を実行してください。", view=None)
+                await interaction.message.edit(content="ページ切り替えに失敗しました。もう一度 /web maintenance setup を実行してください。", view=None)
             except discord.HTTPException:
                 pass
 

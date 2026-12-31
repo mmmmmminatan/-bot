@@ -1957,3 +1957,19 @@ body.mbot-more-open #mbotMoreDialog.mbot-more-dialog[open]{
 }
 /* Reserve enough scrollable space so the final lobby cards can clear the fixed two-capsule dock. */
 body.mbot-has-global-nav{padding-bottom:calc(132px + env(safe-area-inset-bottom))!important}
+
+
+/* 2026-12-31: Plinko mobile top gap fix — anchor shared header below the iOS safe area. */
+@supports selector(body:has(#plinkoCanvas)) {
+  body:has(#plinkoCanvas) #mbot-global-header {
+    position: fixed !important;
+    top: env(safe-area-inset-top, 0px) !important;
+    left: 0 !important;
+    right: 0 !important;
+    z-index: 2147482000 !important;
+  }
+  body:has(#plinkoCanvas) {
+    padding-top: calc(var(--mbot-header-height, 64px) + env(safe-area-inset-top, 0px)) !important;
+    padding-bottom: calc(132px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+}

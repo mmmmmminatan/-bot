@@ -4157,40 +4157,35 @@ async def vip_plus_setting_command(
 bot.tree.add_command(vip_group)
 
 
-@bot.tree.command(name="code_setup", description="Web版Moreで使える報酬コードを作成（オーナー専用）")
+@bot.tree.command(name="code_setup", description="Web版Moreで使えるOWO報酬コードを作成（オーナー専用）")
 @app_commands.describe(
-    code="引き換えコード（英数字・最大32文字）",
-    currency="報酬通貨",
-    reward="付与するゲーム内スコア",
-    conditions="条件をカンマ区切りで指定：deposit,limit（複数可／空欄なら無条件）",
-    min_owo_deposit="必要な累計OWO入金スコア（deposit条件用）",
-    max_uses="コード全体の利用上限人数（limit条件用）",
+    code="コード名（英数字・最大32文字）",
+    reward="付与するOWOスコア",
+    required_bet_multiplier="出金前に必要な賭け倍率（例：5なら報酬の5倍を賭ける）",
+    min_owo_deposit="利用に必要な累計OWO入金スコア",
+    max_uses="コードを利用できる人数",
 )
-@app_commands.choices(currency=[
-    app_commands.Choice(name="OWO", value="OWO"),
-    app_commands.Choice(name="MTC", value="MTC"),
-])
 async def code_setup_command(
     interaction: discord.Interaction,
     code: str,
-    currency: app_commands.Choice[str],
     reward: app_commands.Range[int, 1, 2000000000],
-    conditions: str = "",
-    min_owo_deposit: app_commands.Range[int, 1, 2000000000] = 1,
-    max_uses: app_commands.Range[int, 1, 1000000] = 1,
+    required_bet_multiplier: app_commands.Range[int, 1, 10000] = None,
+    min_owo_deposit: app_commands.Range[int, 1, 2000000000] = None,
+    max_uses: app_commands.Range[int, 1, 1000000] = None,
 ):
     if not await require_owner(interaction):
         return
     code_value = str(code).upper()
     if not re.fullmatch(r"[A-Z0-9_-]{3,32}", code_value):
-        await interaction.response.send_message("コードは英大文字・数字・_・-の3〜32文字で入力してね。", ephemeral=True)
+        await interaction.response.send_message("コード名は英大文字・数字・_・-の3〜32文字で入力してね。", ephemeral=True)
         return
-    selected = {part.strip().lower() for part in str(conditions or "").split(",") if part.strip()}
-    if not selected.issubset({"deposit", "limit"}):
-        await interaction.response.send_message("conditionsは deposit と limit だけ指定できるよ。例：deposit,limit", ephemeral=True)
-        return
-    min_deposit = int(min_owo_deposit) if "deposit" in selected else None
-    max_count = int(max_uses) if "limit" in selected else None
+    wager_multiplier = int(required_bet_multiplier) if required_bet_multiplier is not None else 0
+    min_deposit = int(min_owo_deposit) if min_owo_deposit is not None else None
+    max_count = int(max_uses) if max_uses is not None else None
+    conditions_data = {
+        "min_owo_deposit": min_deposit,
+        "required_bet_multiplier": wager_multiplier,
+    }
     try:
         with connect(DATABASE_URL, connect_timeout=8) as connection:
             with connection.cursor() as cursor:
@@ -4204,21 +4199,22 @@ async def code_setup_command(
                 """)
                 cursor.execute("""
                     INSERT INTO web_reward_codes(code,currency,reward,conditions,max_uses,created_by)
-                    VALUES (%s,%s,%s,%s::jsonb,%s,%s)
-                """, (code_value,currency.value,int(reward),json.dumps({"min_owo_deposit":min_deposit}),max_count,str(interaction.user.id)))
+                    VALUES (%s,'OWO',%s,%s::jsonb,%s,%s)
+                """, (code_value,int(reward),json.dumps(conditions_data),max_count,str(interaction.user.id)))
         await interaction.response.send_message(
-            f"✅ コード **{code_value}** を作成したよ。\n報酬：**{int(reward):,} {currency.value}**\n"
-            f"条件：**{', '.join(sorted(selected)) if selected else 'なし'}**"
-            + (f"\n累計OWO入金：{min_deposit:,}以上" if min_deposit else "")
-            + (f"\n利用上限：{max_count:,}人" if max_count else "")
+            f"✅ OWOコード **{code_value}** を作成したよ。\n付与：**{int(reward):,} OWO**"
+            + (f"\n必要賭け倍率：**{wager_multiplier}倍**（{int(reward) * wager_multiplier:,} OWO分）" if wager_multiplier else "")
+            + (f"\n累計OWO入金：**{min_deposit:,}以上**" if min_deposit else "")
+            + (f"\n利用上限：**{max_count:,}人**" if max_count else "")
             + "\nWeb版Moreから引き換えできるよ。",
             ephemeral=True,
         )
-    except sqlite3.IntegrityError:
-        await interaction.response.send_message("そのコードは既に使われているよ。", ephemeral=True)
-    except Exception:
-        traceback.print_exc()
-        msg = "コード作成に失敗したよ。"
+    except Exception as exc:
+        if "unique" in str(exc).lower() or "duplicate" in str(exc).lower():
+            msg = "そのコード名は既に使われているよ。"
+        else:
+            traceback.print_exc()
+            msg = "コード作成に失敗したよ。"
         if interaction.response.is_done():
             await interaction.followup.send(msg, ephemeral=True)
         else:
@@ -4868,6 +4864,29 @@ async def decidecash_command(interaction: discord.Interaction, target: discord.U
 # .give ユーザー間送金（送信者の確認ボタン付き）
 # ==================================================
 
+def get_pending_reward_code_wager(user_id):
+    """Return remaining web-game wagering required before this user's OWO can be transferred."""
+    with connect(DATABASE_URL, connect_timeout=8) as connection:
+        with connection.cursor() as cursor:
+            cursor.execute("""
+                SELECT u.required_wager_amount, u.used_at,
+                       COALESCE((
+                           SELECT SUM(a.bet)
+                           FROM web_game_activity a
+                           WHERE a.user_id=u.user_id
+                             AND a.currency='OWO'
+                             AND a.created_at >= u.used_at
+                       ), 0)
+                FROM web_reward_code_uses u
+                WHERE u.user_id=%s AND u.currency='OWO' AND u.required_wager_amount > 0
+            """, (str(user_id),))
+            rows = cursor.fetchall()
+    remaining = 0
+    for required_amount, used_at, wagered in rows:
+        remaining += max(0, int(required_amount or 0) - int(wagered or 0))
+    return remaining
+
+
 class GiveConfirmView(discord.ui.View):
     def __init__(self, sender, recipient, amount):
         super().__init__(timeout=120)
@@ -4891,6 +4910,22 @@ class GiveConfirmView(discord.ui.View):
     async def confirm_button(self, interaction: discord.Interaction, button: discord.ui.Button):
         if self.completed:
             await interaction.response.send_message("この送金はすでに処理済みだよ。", ephemeral=True)
+            return
+
+        try:
+            remaining_wager = get_pending_reward_code_wager(self.sender_id)
+        except Exception:
+            traceback.print_exc()
+            await interaction.response.send_message(
+                "賭け条件の確認に失敗したため、送金を停止したよ。少し待ってから再試行してね。",
+                ephemeral=True,
+            )
+            return
+        if remaining_wager > 0:
+            await interaction.response.send_message(
+                f"報酬コードの賭け条件が未達成だよ。\nあと **{money(remaining_wager)}** 分のOWOベットが必要だよ。",
+                ephemeral=True,
+            )
             return
 
         sender_before = get_score(self.sender_id)
@@ -8579,9 +8614,11 @@ def web_redeem_code_api():
                     CREATE TABLE IF NOT EXISTS web_reward_code_uses (
                         code TEXT NOT NULL REFERENCES web_reward_codes(code), user_id TEXT NOT NULL,
                         currency TEXT NOT NULL, reward BIGINT NOT NULL, used_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                        required_wager_amount BIGINT NOT NULL DEFAULT 0,
                         PRIMARY KEY (code,user_id)
                     )
                 """)
+                cursor.execute("ALTER TABLE web_reward_code_uses ADD COLUMN IF NOT EXISTS required_wager_amount BIGINT NOT NULL DEFAULT 0")
                 cursor.execute("SELECT currency,reward,conditions,max_uses,used_count,active FROM web_reward_codes WHERE code=%s FOR UPDATE", (code_value,))
                 row = cursor.fetchone()
                 if not row or not row[5]:
@@ -8618,7 +8655,12 @@ def web_redeem_code_api():
                     )
                     cursor.execute("SELECT json_extract(payload, '$.' || %s) FROM bot_json_data WHERE data_key=%s", (uid, SCORE_DATA_KEY))
                     new_score = int(cursor.fetchone()[0] or 0)
-                cursor.execute("INSERT INTO web_reward_code_uses(code,user_id,currency,reward) VALUES (%s,%s,%s,%s)", (code_value,uid,currency,int(reward)))
+                required_multiplier = max(0, int(condition_data.get("required_bet_multiplier") or 0))
+                required_wager_amount = int(reward) * required_multiplier if currency == "OWO" else 0
+                cursor.execute(
+                    "INSERT INTO web_reward_code_uses(code,user_id,currency,reward,required_wager_amount) VALUES (%s,%s,%s,%s,%s)",
+                    (code_value,uid,currency,int(reward),required_wager_amount)
+                )
                 cursor.execute("UPDATE web_reward_codes SET used_count=used_count+1 WHERE code=%s", (code_value,))
         return jsonify({"ok": True,"message": f"{int(reward):,} {currency} を受け取ったよ！","currency":currency,"reward":int(reward),"balance":new_score})
     except Exception:

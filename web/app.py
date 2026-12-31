@@ -207,6 +207,9 @@ SCORE_DATA_KEY = os.environ.get("BALANCE_DATA_KEY", "balances.json")
 OWNER_DISCORD_ID = os.environ.get("OWNER_DISCORD_ID", "")
 PRESENCE_ACTIVE_SECONDS = 300
 
+# MBET Discord server (guild) used for server-tag eligibility.
+MBET_GUILD_ID = "1587937255257800836"
+
 # Treasure Hunt sends a single winner log only after the round is finalized.
 WIN_LOG_SETTING_KEY = "casino_win_log_channel_id"
 DEFAULT_WIN_LOG_CHANNEL_ID = 1587945882329026672
@@ -326,7 +329,7 @@ def record_web_game_activity(cursor, user, game, currency, bet, win_amount, net_
     refund_amount = 0
     refund_rate = 0
     if (user_id and bool(user.get("server_tag_enabled"))
-            and str(user.get("server_tag_guild_id") or "").strip()
+            and str(user.get("server_tag_guild_id") or "").strip() == MBET_GUILD_ID
             and loss_amount > 0):
         # Each settled game independently draws an integer rate from 1% to 10%.
         refund_rate = secrets.randbelow(10) + 1

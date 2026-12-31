@@ -987,6 +987,82 @@ def sports_page():
     return response
 
 
+# PREMIER LEAGUE FIXTURES — refreshed from ESPN's public football scoreboard.
+_sports_fixtures_cache = {"expires": 0, "data": None}
+_sports_fixtures_lock = threading.Lock()
+
+@app.get("/api/sports/fixtures")
+def sports_fixtures_api():
+    now = time.time()
+    cached = _sports_fixtures_cache
+    if cached["data"] is not None and cached["expires"] > now:
+        response = jsonify(cached["data"])
+        response.headers["Cache-Control"] = "no-store"
+        return response
+
+    with _sports_fixtures_lock:
+        now = time.time()
+        if (_sports_fixtures_cache["data"] is not None
+                and _sports_fixtures_cache["expires"] > now):
+            response = jsonify(_sports_fixtures_cache["data"])
+            response.headers["Cache-Control"] = "no-store"
+            return response
+        try:
+            from datetime import datetime, timedelta, timezone
+            jst = timezone(timedelta(hours=9))
+            today = datetime.now(jst).date()
+            start = today.strftime("%Y%m%d")
+            end = (today + timedelta(days=90)).strftime("%Y%m%d")
+            url = ("https://site.api.espn.com/apis/site/v2/sports/soccer/eng.1/scoreboard"
+                   + "?limit=100&dates=" + start + "-" + end)
+            req = Request(url, headers={"User-Agent": "MBET-Sports/1.0", "Accept": "application/json"})
+            with urlopen(req, timeout=10) as upstream:
+                payload = json.loads(upstream.read().decode("utf-8"))
+            matches = []
+            for event in payload.get("events", []):
+                competitions = event.get("competitions") or []
+                if not competitions:
+                    continue
+                competitors = competitions[0].get("competitors") or []
+                home = next((x for x in competitors if x.get("homeAway") == "home"), None)
+                away = next((x for x in competitors if x.get("homeAway") == "away"), None)
+                if not home or not away:
+                    continue
+                status = (event.get("status") or {}).get("type") or {}
+                state = str(status.get("state") or "pre").lower()
+                if status.get("completed") or state in ("post", "final", "completed"):
+                    continue
+                if state not in ("pre", "in", "live"):
+                    continue
+                try:
+                    kickoff = datetime.fromisoformat(event["date"].replace("Z", "+00:00")).astimezone(jst)
+                    date_label, time_label = kickoff.strftime("%Y/%m/%d（%a）"), kickoff.strftime("%H:%M")
+                except Exception:
+                    date_label, time_label = "", ""
+                def public_team(item):
+                    team = item.get("team") or {}
+                    logos = team.get("logos") or []
+                    return {"name": team.get("displayName") or team.get("name") or "TBD",
+                            "logo": team.get("logo") or (logos[0].get("href") if logos else None)}
+                matches.append({"id": str(event.get("id") or ""), "date": date_label,
+                                "time": time_label, "status": "ライブ" if state in ("in", "live") else "試合予定",
+                                "home": public_team(home), "away": public_team(away)})
+            matches.sort(key=lambda m: (m["date"], m["time"], m["id"]))
+            data = {"ok": True, "league": "ENGLAND · PREMIER LEAGUE",
+                    "matches": matches[:60], "updated_at": datetime.now(jst).isoformat()}
+            _sports_fixtures_cache.update({"data": data, "expires": time.time() + 600})
+        except Exception as exc:
+            app.logger.warning("Premier League fixture refresh failed: %s", exc)
+            if _sports_fixtures_cache["data"] is None:
+                return jsonify({"ok": False, "error": "fixture_source_unavailable", "matches": []}), 503
+            data = dict(_sports_fixtures_cache["data"])
+            data["stale"] = True
+
+    response = jsonify(data)
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
 @app.get("/welcome-bonus")
 def welcome_bonus_page():
     response = send_from_directory(BASE_DIR, "welcome_bonus.html")

@@ -235,6 +235,16 @@ async def on_ready():
     if not getattr(bot, "_free_score_view_registered", False):
         bot.add_view(FreeScorePanelView())
         bot._free_score_view_registered = True
+    if not getattr(bot, "_catalog_maintenance_views_registered", False):
+        maintenance_targets = list(CATALOG_MAINTENANCE_TARGETS.keys())
+        for offset in range(0, len(maintenance_targets), 4):
+            bot.add_view(
+                CatalogMaintenanceV2View(
+                    targets=maintenance_targets[offset:offset + 4],
+                    register_only=True,
+                )
+            )
+        bot._catalog_maintenance_views_registered = True
 
     try:
         synced = await bot.tree.sync()
@@ -1187,10 +1197,55 @@ CATALOG_MAINTENANCE_TARGETS = {
 def catalog_maintenance_key(target):
     return "catalog_maintenance_" + target.replace(":", "_").replace("/", "_").replace("-", "_")
 
+def catalog_get_panel_refs():
+    if not DATABASE_URL:
+        return {"channel_id": None, "message_ids": []}
+    with connect(DATABASE_URL, connect_timeout=8) as connection:
+        with connection.cursor() as cursor:
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS web_site_settings (
+                    setting_key TEXT PRIMARY KEY,
+                    setting_value JSONB NOT NULL,
+                    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                )
+            """)
+            cursor.execute(
+                "SELECT setting_value FROM web_site_settings WHERE setting_key = %s",
+                ("catalog_maintenance_panels",),
+            )
+            row = cursor.fetchone()
+    if not row:
+        return {"channel_id": None, "message_ids": []}
+    value = row[0]
+    if isinstance(value, str):
+        value = json.loads(value)
+    return value if isinstance(value, dict) else {"channel_id": None, "message_ids": []}
+
+
+def catalog_set_panel_refs(channel_id, message_ids):
+    if not DATABASE_URL:
+        raise RuntimeError("DATABASE_URL is not configured")
+    payload = json.dumps({"channel_id": int(channel_id), "message_ids": [int(x) for x in message_ids]})
+    with connect(DATABASE_URL, connect_timeout=8) as connection:
+        with connection.cursor() as cursor:
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS web_site_settings (
+                    setting_key TEXT PRIMARY KEY,
+                    setting_value JSONB NOT NULL,
+                    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                )
+            """)
+            cursor.execute("""
+                INSERT INTO web_site_settings (setting_key, setting_value, updated_at)
+                VALUES (%s, %s::jsonb, NOW())
+                ON CONFLICT (setting_key) DO UPDATE
+                SET setting_value = EXCLUDED.setting_value, updated_at = NOW()
+            """, ("catalog_maintenance_panels", payload))
+
+
 class CatalogMaintenanceToggleButton(discord.ui.Button):
-    def __init__(self, target, enabled, page=0):
+    def __init__(self, target, enabled=False):
         self.target = target
-        self.page = page
         super().__init__(
             label="解除" if enabled else "メンテナンス",
             style=discord.ButtonStyle.success if enabled else discord.ButtonStyle.danger,
@@ -1206,7 +1261,8 @@ class CatalogMaintenanceToggleButton(discord.ui.Button):
             def toggle_and_build():
                 current = web_get_setting(catalog_maintenance_key(self.target), "もうすぐ登場")["enabled"]
                 web_set_setting(catalog_maintenance_key(self.target), not current, "もうすぐ登場")
-                return CatalogMaintenanceV2View(page=self.page)
+                targets = getattr(self.view, "targets", [self.target])
+                return CatalogMaintenanceV2View(targets=targets)
             panel = await asyncio.to_thread(toggle_and_build)
             await interaction.message.edit(view=panel)
         except Exception:
@@ -1216,89 +1272,83 @@ class CatalogMaintenanceToggleButton(discord.ui.Button):
             except discord.HTTPException:
                 pass
 
-class CatalogMaintenancePageButton(discord.ui.Button):
-    def __init__(self, page, target_page, disabled=False):
-        self.target_page = target_page
-        super().__init__(
-            label="前のページ" if target_page < page else "次のページ",
-            style=discord.ButtonStyle.secondary,
-            disabled=disabled,
-        )
-
-    async def callback(self, interaction: discord.Interaction):
-        if not await require_owner(interaction):
-            return
-        # 既存のephemeralパネルを直接更新する。deferはmessage updateとしてACKする。
-        await interaction.response.defer()
-        try:
-            panel = await asyncio.to_thread(CatalogMaintenanceV2View, self.target_page)
-            await interaction.message.edit(view=panel)
-        except Exception:
-            app.logger.exception("Could not change catalog maintenance page")
-            try:
-                await interaction.message.edit(content="ページ切り替えに失敗しました。もう一度 /web maintenance setup を実行してください。", view=None)
-            except discord.HTTPException:
-                pass
 
 class CatalogMaintenanceV2View(discord.ui.LayoutView):
-    def __init__(self, page=0):
-        super().__init__(timeout=300)
-        items = list(CATALOG_MAINTENANCE_TARGETS.items())
-        page_size = 6
-        page_count = max(1, (len(items) + page_size - 1) // page_size)
-        page = max(0, min(page, page_count - 1))
+    def __init__(self, targets=None, register_only=False):
+        super().__init__(timeout=None)
+        self.targets = list(targets if targets is not None else CATALOG_MAINTENANCE_TARGETS.keys())
         container = discord.ui.Container(
-            discord.ui.TextDisplay(
-                f"## 🛠️ Webゲーム メンテナンス設定\nページ {page + 1}/{page_count} — 各ゲームの右側のボタンで個別に切り替えできます。"
-            ),
+            discord.ui.TextDisplay("## 🛠️ Webゲーム メンテナンス設定"),
         )
-        for target, label in items[page * page_size:(page + 1) * page_size]:
-            enabled = web_get_setting(catalog_maintenance_key(target), "もうすぐ登場")["enabled"]
+        for target in self.targets:
+            label = CATALOG_MAINTENANCE_TARGETS[target]
+            enabled = False if register_only else web_get_setting(
+                catalog_maintenance_key(target), "もうすぐ登場"
+            )["enabled"]
             status = "🔧 メンテナンス中" if enabled else "🟢 稼働中"
             container.add_item(
                 discord.ui.Section(
                     discord.ui.TextDisplay(f"**{label}**\n{status}"),
-                    accessory=CatalogMaintenanceToggleButton(target, enabled, page),
-                )
-            )
-        if page_count > 1:
-            container.add_item(
-                discord.ui.ActionRow(
-                    CatalogMaintenancePageButton(page, page - 1, disabled=(page == 0)),
-                    CatalogMaintenancePageButton(page, page + 1, disabled=(page >= page_count - 1)),
+                    accessory=CatalogMaintenanceToggleButton(target, enabled),
                 )
             )
         self.add_item(container)
 
-# /web maintenance setup — Webゲームごとの個別メンテナンス設定
-web_group = app_commands.Group(name="web", description="Web版の管理設定")
-web_maintenance_group = app_commands.Group(
-    name="maintenance",
-    description="Webゲームのメンテナンス設定",
-    parent=web_group,
-)
 
+# /web maintenance setup — 公開パネルを複数メッセージに分けて設置
 @web_maintenance_group.command(
     name="setup",
-    description="全Webゲームのメンテナンスを個別に設定する",
+    description="Webゲームの公開メンテナンス操作パネルを設置する",
 )
 async def web_catalog_maintenance_command(interaction: discord.Interaction):
     if not await require_owner(interaction):
         return
-    # DB読み込みやComponents V2の構築に時間がかかってもInteractionを失効させない。
+    if interaction.channel is None:
+        await interaction.response.send_message("このチャンネルでは設置できません。", ephemeral=True)
+        return
     await interaction.response.defer(ephemeral=True, thinking=True)
+    sent_messages = []
     try:
-        panel = CatalogMaintenanceV2View()
-        await interaction.edit_original_response(view=panel, content=None)
+        # 前回設置したパネルをDBから取得して削除する。
+        previous = await asyncio.to_thread(catalog_get_panel_refs)
+        old_channel_id = previous.get("channel_id")
+        if old_channel_id:
+            old_channel = bot.get_channel(int(old_channel_id))
+            if old_channel is None:
+                old_channel = await bot.fetch_channel(int(old_channel_id))
+            for message_id in previous.get("message_ids", []):
+                try:
+                    old_message = await old_channel.fetch_message(int(message_id))
+                    await old_message.delete()
+                except (discord.NotFound, discord.Forbidden, discord.HTTPException):
+                    logger.warning("Could not delete previous maintenance panel message %s", message_id)
+
+        targets = list(CATALOG_MAINTENANCE_TARGETS.keys())
+        # Discord Components V2の上限に余裕を持たせ、4項目ずつ公開する。
+        for offset in range(0, len(targets), 4):
+            group = targets[offset:offset + 4]
+            panel = await asyncio.to_thread(CatalogMaintenanceV2View, group)
+            message = await interaction.channel.send(view=panel)
+            sent_messages.append(message)
+
+        await asyncio.to_thread(
+            catalog_set_panel_refs,
+            interaction.channel.id,
+            [message.id for message in sent_messages],
+        )
+        await interaction.edit_original_response(
+            content=f"公開メンテナンスパネルを {len(sent_messages)} 個設置しました。前回のパネルは削除しました。"
+        )
     except Exception:
-        app.logger.exception("Could not send catalog maintenance Components V2 panel")
-        try:
-            await interaction.edit_original_response(
-                content="メンテナンスパネルの表示に失敗しました。ログを確認します。",
-                view=None,
-            )
-        except discord.HTTPException:
-            pass
+        app.logger.exception("Could not set up public catalog maintenance panels")
+        for message in sent_messages:
+            try:
+                await message.delete()
+            except discord.HTTPException:
+                pass
+        await interaction.edit_original_response(
+            content="パネルの設置に失敗しました。Botのチャンネル送信・メッセージ管理権限とDB接続を確認してください。"
+        )
 
 
 @bot.tree.command(name="vote-results", description="投票者と投票先を確認（Botオーナー専用）")

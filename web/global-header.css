@@ -1956,3 +1956,9 @@ body.mbot-more-open #mbotMoreDialog.mbot-more-dialog[open]{
  flex:1 1 0!important;min-width:0!important;
 }
 body.mbot-has-global-nav{padding-bottom:calc(76px + env(safe-area-inset-bottom))!important}
+
+/* Social links directly below the shared header, before page/game content. */
+.mbot-social-links{height:58px;display:flex;align-items:center;justify-content:center;gap:18px;box-sizing:border-box;background:#041225;position:relative;z-index:2}
+.mbot-social-links a{width:42px;height:42px;display:flex;align-items:center;justify-content:center;box-sizing:border-box;border:1px solid #304956;border-radius:50%;background:#1d303a;color:#f4f7fb;text-decoration:none}
+.mbot-social-links svg{width:22px;height:22px;display:block;fill:currentColor}
+@media(max-width:600px){.mbot-social-links{height:54px;gap:16px}.mbot-social-links a{width:40px;height:40px}}

@@ -19,6 +19,9 @@ import secrets
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError, URLError
 from main import DATABASE_URL
+from datetime import datetime, timedelta, timezone
+import threading
+import time
 
 
 # SPORTS FIXTURES — this is the active Railway entrypoint (fast_web.py -> web_only.py).
@@ -126,9 +129,6 @@ def api_sports_fixtures():
     response = jsonify(data)
     response.headers["Cache-Control"] = "no-store"
     return response
-from datetime import datetime, timedelta, timezone
-import threading
-import time
 
  
 @app.after_request

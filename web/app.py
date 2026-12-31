@@ -1011,15 +1011,28 @@ def sports_fixtures_api():
             from datetime import datetime, timedelta, timezone
             jst = timezone(timedelta(hours=9))
             today = datetime.now(jst).date()
-            start = today.strftime("%Y%m%d")
-            end = (today + timedelta(days=90)).strftime("%Y%m%d")
-            url = ("https://site.api.espn.com/apis/site/v2/sports/soccer/eng.1/scoreboard"
-                   + "?limit=100&dates=" + start + "-" + end)
-            req = Request(url, headers={"User-Agent": "MBET-Sports/1.0", "Accept": "application/json"})
-            with urlopen(req, timeout=10) as upstream:
-                payload = json.loads(upstream.read().decode("utf-8"))
+            last_day = today + timedelta(days=90)
+
+            # ESPN's soccer scoreboard rejects date ranges on some league feeds.
+            # Request each calendar year separately, then filter to the next 90 days.
+            years = range(today.year, last_day.year + 1)
+            events_by_id = {}
+            for year in years:
+                url = ("https://site.api.espn.com/apis/site/v2/sports/soccer/eng.1/scoreboard"
+                       + "?limit=500&dates=" + str(year))
+                req = Request(url, headers={
+                    "User-Agent": "Mozilla/5.0 (compatible; MBET-Sports/1.0)",
+                    "Accept": "application/json",
+                })
+                with urlopen(req, timeout=15) as upstream:
+                    payload = json.loads(upstream.read().decode("utf-8"))
+                for event in payload.get("events", []):
+                    event_id = str(event.get("id") or "")
+                    if event_id:
+                        events_by_id[event_id] = event
+
             matches = []
-            for event in payload.get("events", []):
+            for event in events_by_id.values():
                 competitions = event.get("competitions") or []
                 if not competitions:
                     continue
@@ -1036,25 +1049,46 @@ def sports_fixtures_api():
                     continue
                 try:
                     kickoff = datetime.fromisoformat(event["date"].replace("Z", "+00:00")).astimezone(jst)
-                    date_label, time_label = kickoff.strftime("%Y/%m/%d（%a）"), kickoff.strftime("%H:%M")
+                    if kickoff.date() < today or kickoff.date() > last_day:
+                        continue
+                    date_label = kickoff.strftime("%Y/%m/%d（%a）")
+                    time_label = kickoff.strftime("%H:%M")
                 except Exception:
-                    date_label, time_label = "", ""
+                    continue
+
                 def public_team(item):
                     team = item.get("team") or {}
                     logos = team.get("logos") or []
-                    return {"name": team.get("displayName") or team.get("name") or "TBD",
-                            "logo": team.get("logo") or (logos[0].get("href") if logos else None)}
-                matches.append({"id": str(event.get("id") or ""), "date": date_label,
-                                "time": time_label, "status": "ライブ" if state in ("in", "live") else "試合予定",
-                                "home": public_team(home), "away": public_team(away)})
-            matches.sort(key=lambda m: (m["date"], m["time"], m["id"]))
-            data = {"ok": True, "league": "ENGLAND · PREMIER LEAGUE",
-                    "matches": matches[:60], "updated_at": datetime.now(jst).isoformat()}
+                    return {
+                        "name": team.get("displayName") or team.get("name") or "TBD",
+                        "logo": team.get("logo") or (logos[0].get("href") if logos else None),
+                    }
+
+                matches.append({
+                    "id": str(event.get("id") or ""),
+                    "date": date_label,
+                    "time": time_label,
+                    "status": "ライブ" if state in ("in", "live") else "試合予定",
+                    "home": public_team(home),
+                    "away": public_team(away),
+                })
+
+            matches.sort(key=lambda item: (item["date"], item["time"], item["id"]))
+            data = {
+                "ok": True,
+                "league": "ENGLAND · PREMIER LEAGUE",
+                "matches": matches[:100],
+                "updated_at": datetime.now(jst).isoformat(),
+            }
             _sports_fixtures_cache.update({"data": data, "expires": time.time() + 600})
         except Exception as exc:
-            app.logger.warning("Premier League fixture refresh failed: %s", exc)
+            app.logger.exception("Premier League fixture refresh failed")
             if _sports_fixtures_cache["data"] is None:
-                return jsonify({"ok": False, "error": "fixture_source_unavailable", "matches": []}), 503
+                return jsonify({
+                    "ok": False,
+                    "error": "fixture_source_unavailable",
+                    "matches": [],
+                }), 503
             data = dict(_sports_fixtures_cache["data"])
             data["stale"] = True
 

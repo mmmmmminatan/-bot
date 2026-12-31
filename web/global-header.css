@@ -2249,3 +2249,14 @@ body{padding-top:var(--mbot-header-height,64px)!important}
     transition: none !important;
   }
 }
+
+
+/* Align the animated pill to each nav control's measured viewport position. */
+@media (max-width: 680px) {
+  .mbot-global-nav > .mbot-global-nav-group {
+    position: relative !important;
+  }
+  .mbot-global-nav .mbot-nav-selection {
+    left: 0 !important;
+  }
+}

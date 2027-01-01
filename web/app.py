@@ -215,7 +215,7 @@ WIN_LOG_SETTING_KEY = "casino_win_log_channel_id"
 # User-confirmed MBET win-log channels.
 DEFAULT_WIN_LOG_CHANNEL_ID = 1579516084393082970
 BIG_WIN_LOG_CHANNEL_ID = 1587945940319346860
-BIG_WIN_PAYOUT_THRESHOLD = 100000
+BIG_WIN_PAYOUT_THRESHOLD = 5_000_000
 DISCORD_BOT_TOKEN = os.environ.get("DISCORD_TOKEN", "")
 
 def queue_plinko_integrity_alert(user, round_id, reason, bet=0, landed_pocket=None, server_pocket=None):

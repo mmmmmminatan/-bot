@@ -1219,23 +1219,39 @@ class CatalogMaintenanceToggleButton(discord.ui.Button):
         )
 
     async def callback(self, interaction: discord.Interaction):
-        if not await require_owner(interaction):
+        # ACK before permission checks or any database operation.
+        try:
+            await interaction.response.defer()
+        except discord.HTTPException:
+            app.logger.exception("Could not acknowledge catalog maintenance button")
             return
-        # ACK immediately; D1 access and panel rebuild run outside the Discord event loop.
-        await interaction.response.defer()
+
+        if not is_owner_user(interaction.user):
+            try:
+                await interaction.followup.send("このボタンを操作できるのはオーナーのみです。", ephemeral=True)
+            except discord.HTTPException:
+                pass
+            return
+
         try:
             def toggle_and_build():
                 key = catalog_maintenance_key(self.target)
                 current = web_get_setting(key, "もうすぐ登場")["enabled"]
                 web_set_setting(key, not current, "もうすぐ登場")
-                targets = list(getattr(self.view, "targets", None) or [self.target])
-                return CatalogMaintenanceV2View(targets=targets)
+                # Resolve the fixed group from the global catalog, not the transient View instance.
+                all_targets = list(CATALOG_MAINTENANCE_TARGETS.keys())
+                target_index = all_targets.index(self.target)
+                group = all_targets[(target_index // 4) * 4:((target_index // 4) + 1) * 4]
+                return CatalogMaintenanceV2View(targets=group)
             panel = await asyncio.to_thread(toggle_and_build)
             await interaction.message.edit(view=panel)
-        except Exception as exc:
-            app.logger.exception("Could not toggle catalog maintenance from Discord: %s", exc)
+        except Exception:
+            app.logger.exception("Could not toggle catalog maintenance target=%s", self.target)
             try:
-                await interaction.message.edit(content="保存に失敗しました。もう一度 /web maintenance setup を実行してください。", view=None)
+                await interaction.followup.send(
+                    "メンテナンス状態の保存に失敗しました。Botログを確認してください。",
+                    ephemeral=True,
+                )
             except discord.HTTPException:
                 pass
 

@@ -51,8 +51,15 @@ def fast_lobby_dispatch(asset_path):
 
     # CSS, JS, fonts and local images are served directly from the web folder.
     if _is_web_file(asset_path):
-        response = send_from_directory(str(WEB_DIR), asset_path, conditional=True, max_age=3600)
-        response.headers["Cache-Control"] = "public, max-age=3600"
+        response = send_from_directory(str(WEB_DIR), asset_path, conditional=True, max_age=0)
+        # HTML, CSS and JavaScript must be revalidated after every deployment.
+        # This prevents Safari and intermediary caches from keeping an older UI.
+        if response.mimetype in ("text/html", "text/css", "application/javascript", "text/javascript"):
+            response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+            response.headers["Pragma"] = "no-cache"
+            response.headers["Expires"] = "0"
+        else:
+            response.headers["Cache-Control"] = "public, max-age=3600"
         return response
 
     # Load the database-backed routes only for APIs and actual game pages.

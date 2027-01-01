@@ -1768,8 +1768,20 @@ def web_only_api_plinko_local_settle():
 
         invalidate_owo_balance_cache()
         if action == "payout":
-            schedule_web_coin_log(user,"PLINKO","WIN" if calculated_payout > bet else "LOSE",
-                calculated_payout-bet,None,None,f"BET: {bet:,} OWO",payout=max(0,calculated_payout))
+            # schedule_web_coin_log converts before/after to integers. Passing
+            # None here raised before its background thread could be started,
+            # so Plinko never reached the Discord WIN LOG sender.
+            balance_before_payout = authoritative_balance - calculated_payout
+            schedule_web_coin_log(
+                user,
+                "PLINKO",
+                "WIN" if calculated_payout > bet else "LOSE",
+                calculated_payout - bet,
+                balance_before_payout,
+                authoritative_balance,
+                f"BET: {bet:,} OWO",
+                payout=max(0, calculated_payout),
+            )
         return jsonify({"ok": True, "balance": authoritative_balance, "currency": "OWO"})
     except Exception:
         app.logger.exception("Plinko wallet persistence failed")

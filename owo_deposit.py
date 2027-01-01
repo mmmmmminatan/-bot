@@ -350,12 +350,23 @@ class OwoDeposit(commands.Cog):
         if interaction.user.id != OWNER_ID:
             await interaction.response.send_message("オーナー専用コマンドだよ。", ephemeral=True)
             return
-        ensure_tables()
+        # Defer immediately because database initialization can exceed Discord's
+        # 3-second initial interaction response window.
+        await interaction.response.defer(thinking=True)
+        try:
+            ensure_tables()
+        except Exception as exc:
+            print(f"[OWO PANEL ERROR] ensure_tables failed: {exc!r}")
+            await interaction.followup.send(
+                "パネルの準備中にデータベースエラーが発生しました。時間をおいて再試行してください。",
+                ephemeral=True,
+            )
+            return
         embed = discord.Embed(
             title="OWO SCORE",
             description=(
-                "Mbot Web専用スコアの入金・出金申請パネルです。\n"
-                "DiscordのOWO BotのcowoncyとWeb側のOWOスコアは別管理です。\n"
+                "Mbot Web専用スコアの入金・出金申請パネルです。\\n"
+                "DiscordのOWO BotのcowoncyとWeb側のOWOスコアは別管理です。\\n"
                 "OWO BotのConfirm後に届く送金完了メッセージだけを照合して数量を反映します。"
             ),
             color=discord.Color.dark_grey(),

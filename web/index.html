@@ -725,6 +725,43 @@
   }
 </style>
 
+
+<style id="welcome-10m-cta-overflow-fix-20270101">
+  /* Keep the 10M welcome-package login button centered inside its own slide. */
+  #guestPromo .promo-slide:nth-child(2) { position: relative !important; }
+  #guestPromo .promo-slide:nth-child(2) .guest-promo-login {
+    position: absolute !important;
+    left: 50% !important;
+    right: auto !important;
+    top: auto !important;
+    bottom: 2% !important;
+    width: min(68%, 320px) !important;
+    max-width: calc(100% - 24px) !important;
+    min-width: 0 !important;
+    margin: 0 !important;
+    transform: translateX(-50%) !important;
+    box-sizing: border-box !important;
+    z-index: 20 !important;
+  }
+  #guestPromo .promo-slide:nth-child(2) .guest-promo-login img {
+    display: block !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    height: auto !important;
+    object-fit: contain !important;
+  }
+  @media (max-width: 680px) {
+    #guestPromo .promo-slide:nth-child(2) .guest-promo-login {
+      width: min(68%, 320px) !important;
+      max-width: calc(100% - 24px) !important;
+      left: 50% !important;
+      right: auto !important;
+      bottom: 2% !important;
+      transform: translateX(-50%) !important;
+    }
+  }
+</style>
+
 </head>
 <body>
   <div class="shell">

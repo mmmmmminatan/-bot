@@ -20,6 +20,7 @@ DEFAULTS = {
     "minute": 0,
     "message": "🎁 **NEW DAILY CASINO CODE!!**",
     "last_sent_date": None,
+    "required_primary_guild_id": str(GUILD_ID),
 }
 
 def _ensure(connection):
@@ -73,10 +74,10 @@ def _issue(connect, db_url, data, owner_id):
                 cur.execute("""
                     INSERT INTO web_reward_codes
                     (code,currency,reward,conditions,max_uses,created_by)
-                    VALUES (%s,'OWO',%s,'{"required_bet_multiplier":0,"min_owo_deposit":null}'::jsonb,%s,%s)
+                    VALUES (%s,'OWO',%s,%s::jsonb,%s,%s)
                     ON CONFLICT (code) DO NOTHING
                     RETURNING code
-                """, (code, int(data["reward"]), int(data["max_uses"]), str(owner_id)))
+                """, (code, int(data["reward"]), json.dumps({"required_bet_multiplier": 0, "min_owo_deposit": None, "required_primary_guild_id": str(data.get("required_primary_guild_id") or GUILD_ID)}), int(data["max_uses"]), str(owner_id)))
                 row = cur.fetchone()
                 if row:
                     return row[0]

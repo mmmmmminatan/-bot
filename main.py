@@ -9094,7 +9094,19 @@ def web_oripa_page():
 @app.route("/api/oripa/stb")
 def web_stb_oripa_api():
     try:
-        payload = load_json("oripa_admin_data.json", {"items": []})
+        # The web server and Discord bot run in separate processes. Never use
+        # load_json() here because its process-local cache can stay empty after
+        # the bot saves a new ORIPA. Read the shared DB row on every request.
+        with connect(DATABASE_URL, connect_timeout=8, read_only=True) as connection:
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    "SELECT payload FROM bot_json_data WHERE data_key = %s LIMIT 1",
+                    ("oripa_admin_data.json",),
+                )
+                row = cursor.fetchone()
+        payload = row[0] if row else {"items": []}
+        if isinstance(payload, str):
+            payload = json.loads(payload)
         items = payload.get("items", []) if isinstance(payload, dict) else []
         items = [
             item for item in items
@@ -9104,7 +9116,7 @@ def web_stb_oripa_api():
         response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
         return response
     except Exception:
-        app.logger.exception("Could not load STB ORIPA data")
+        app.logger.exception("Could not load STB ORIPA data from shared DB")
         return jsonify({"error": "oripa_unavailable", "items": []}), 503
 
 

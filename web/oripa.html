@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#10152b">
+  <title>STB ORIPA | MBET</title>
+  <style>
+    :root{color-scheme:dark;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#0b1020;color:#f5f7ff}
+    *{box-sizing:border-box}
+    body{margin:0;background:radial-gradient(ellipse at top,#192345 0,#0b1020 55%);min-height:100vh}
+    header{height:62px;display:flex;align-items:center;padding:0 18px;border-bottom:1px solid #ffffff14;background:#10172c}
+    header a{color:#fff;text-decoration:none;font-weight:800;letter-spacing:.04em}
+    main{width:min(100% - 28px,980px);margin:28px auto 60px}
+    .heading{display:flex;align-items:center;gap:12px;margin-bottom:20px}
+    .heading img{width:48px;height:48px;object-fit:contain;border-radius:12px}
+    h1{font-size:clamp(22px,5vw,30px);margin:0}
+    .sub{color:#9daac8;font-size:13px;margin-top:5px}
+    #status{color:#aab6d0;text-align:center;padding:48px 12px}
+    .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:16px}
+    .card{overflow:hidden;border:1px solid #ffffff18;border-radius:18px;background:linear-gradient(145deg,#1b2542,#111a31);box-shadow:0 12px 32px #0003}
+    .cover{width:100%;aspect-ratio:16/10;object-fit:cover;display:block;background:#202a45}
+    .body{padding:16px}
+    .name{font-size:18px;font-weight:800;margin:0 0 12px;overflow-wrap:anywhere}
+    .price{font-size:22px;font-weight:900;color:#f6d77a;margin-bottom:12px}
+    .price small{font-size:12px;color:#b9c4dc}
+    .stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+    .stat{padding:10px;border-radius:10px;background:#ffffff0b;color:#aab6d0;font-size:11px}
+    .stat strong{display:block;color:#fff;font-size:15px;margin-top:3px}
+    .prizes{white-space:pre-wrap;overflow-wrap:anywhere;color:#d7def0;font-size:13px;line-height:1.6}
+    .empty{border:1px dashed #ffffff2a;border-radius:16px;padding:34px 18px;text-align:center;color:#aab6d0}
+    @media(max-width:520px){main{margin-top:20px}.grid{grid-template-columns:1fr}.cover{aspect-ratio:16/9}}
+  </style>
+</head>
+<body>
+  <header><a href="/">← MBET LOBBY</a></header>
+  <main>
+    <div class="heading">
+      <img src="/game-icon-webp/STB_ORIPA_MBET_ORIGINAL.webp" alt="">
+      <div><h1>STB ORIPA</h1><div class="sub">現在販売中・登録済みのオリパ</div></div>
+    </div>
+    <div id="status">オリパを読み込み中...</div>
+    <section id="items" class="grid" aria-live="polite"></section>
+  </main>
+  <script>
+    const statusEl=document.getElementById('status');
+    const listEl=document.getElementById('items');
+    function makeStat(label,value){const el=document.createElement('div');el.className='stat';const strong=document.createElement('strong');strong.textContent=value;el.append(document.createTextNode(label),strong);return el}
+    function render(items){
+      listEl.replaceChildren();
+      if(!items.length){statusEl.textContent='現在、STB ORIPAは登録されていません。';return}
+      statusEl.hidden=true;
+      for(const item of items){
+        const card=document.createElement('article');card.className='card';
+        if(item.image_url){const img=document.createElement('img');img.className='cover';img.src=item.image_url;img.alt=item.title||'STB ORIPA';img.loading='lazy';card.append(img)}
+        const body=document.createElement('div');body.className='body';
+        const name=document.createElement('h2');name.className='name';name.textContent=item.title||'名称未設定';
+        const price=document.createElement('div');price.className='price';price.textContent=Number(item.price||0).toLocaleString('ja-JP')+' OWO ';const unit=document.createElement('small');unit.textContent='/ 1口';price.append(unit);
+        const stats=document.createElement('div');stats.className='stats';stats.append(makeStat('総口数',Number(item.total||0).toLocaleString('ja-JP')+'口'),makeStat('購入上限',Number(item.per_user_limit||0).toLocaleString('ja-JP')+'口'));
+        const prizes=document.createElement('div');prizes.className='prizes';prizes.textContent=item.prizes||'景品情報なし';
+        body.append(name,price,stats,prizes);card.append(body);listEl.append(card);
+      }
+    }
+    fetch('/api/oripa/stb',{cache:'no-store'}).then(r=>{if(!r.ok)throw new Error('load failed');return r.json()}).then(data=>render(Array.isArray(data.items)?data.items:[])).catch(()=>{statusEl.textContent='オリパ情報を読み込めませんでした。時間をおいて再読み込みしてください。'});
+  </script>
+</body>
+</html>

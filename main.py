@@ -2004,16 +2004,17 @@ async def on_ready():
         bot.tree.remove_command("web", guild=owner_guild)
         bot.tree.add_command(web_group, guild=owner_guild, override=True)
 
-        # Re-register ORIPA explicitly in the global tree before syncing.
-        # This guards against command-tree state being cleared by earlier setup.
-        bot.tree.add_command(oripa_admin_command, override=True)
-        global_before_sync = [command.name for command in bot.tree.get_commands()]
-        print(f"[ORIPA REGISTER] global tree contains oripa: {'oripa' in global_before_sync}; commands={global_before_sync}")
+        # Keep ORIPA guild-scoped only. Publishing both global and guild
+        # copies can make Discord briefly show then hide the command while
+        # the two command scopes refresh independently.
+        bot.tree.remove_command("oripa")
         synced = await bot.tree.sync()
         print(f"グローバルスラッシュコマンド同期: {len(synced)}個")
         bot.tree.copy_global_to(guild=owner_guild)
         bot.tree.add_command(oripa_admin_command, guild=owner_guild, override=True)
         owner_guild_synced = await bot.tree.sync(guild=owner_guild)
+        owner_names = [command.name for command in owner_guild_synced]
+        print(f"[SLASH SYNC] owner guild {owner_guild_id}: {len(owner_guild_synced)} commands; oripa_registered={'oripa' in owner_names}")
         owner_names = [command.name for command in owner_guild_synced]
         print(f"[SLASH SYNC] owner guild {owner_guild_id}: {len(owner_guild_synced)} guild-only commands synced: {owner_names}")
 

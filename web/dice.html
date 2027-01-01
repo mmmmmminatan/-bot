@@ -862,7 +862,8 @@
 
         isRolling = true;
         state.betAmount = bet;
-        if (el.betActionBtn) el.betActionBtn.disabled = true;
+        // Keep the stop control clickable while an automatic roll is animating.
+        if (el.betActionBtn) el.betActionBtn.disabled = !state.isAutoRunning;
 
         try {
           // Reuse the CSRF token loaded when the DICE page initialized.

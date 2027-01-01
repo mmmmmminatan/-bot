@@ -2009,6 +2009,9 @@ async def on_ready():
         # /oripa などの追加コマンドをオーナーサーバーには即時反映する。
         # グローバル同期の反映待ちでコマンドが見えない状態を防ぐ。
         bot.tree.copy_global_to(guild=owner_guild)
+        # Explicitly register ORIPA on the owner guild as well. This avoids
+        # relying on global command propagation or a stale copied command set.
+        bot.tree.add_command(oripa_admin_command, guild=owner_guild, override=True)
         owner_guild_synced = await bot.tree.sync(guild=owner_guild)
         owner_names = [command.name for command in owner_guild_synced]
         print(f"[SLASH SYNC] owner guild {owner_guild_id}: {len(owner_guild_synced)} guild-only commands synced: {owner_names}")

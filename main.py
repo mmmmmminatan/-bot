@@ -16945,11 +16945,16 @@ setup_race(bot, get_score, set_score, money)
 # スラッシュコマンド共通制限
 # ==================================================
 
+# inspect.getsource はコマンド実行のたびに同期I/Oを発生させるため、
+# コールバックごとに一度だけ判定してキャッシュする。
+_slash_owner_required_cache = {}
+
 async def server_owner_slash_check(interaction: discord.Interaction):
     # MINATANNから移行した便利機能は、サーバーオーナーまたは管理者が利用可能
     command = interaction.command
     if command is not None:
-        callback_module = getattr(command.callback, "__module__", "")
+        callback = command.callback
+        callback_module = getattr(callback, "__module__", "")
         if callback_module in {"minatann_features", "video_feature", "mntn_ai.discord_cog"}:
             return (
                 interaction.guild is not None
@@ -16960,12 +16965,16 @@ async def server_owner_slash_check(interaction: discord.Interaction):
             )
 
         # 既存のBot所有者専用コマンドは、従来の require_owner 判定に任せる
-        try:
-            callback_source = inspect.getsource(command.callback)
-        except (OSError, TypeError):
-            callback_source = ""
+        callback_key = (callback_module, getattr(callback, "__qualname__", repr(callback)))
+        requires_owner = _slash_owner_required_cache.get(callback_key)
+        if requires_owner is None:
+            try:
+                requires_owner = "require_owner(" in inspect.getsource(callback)
+            except (OSError, TypeError):
+                requires_owner = False
+            _slash_owner_required_cache[callback_key] = requires_owner
 
-        if "require_owner(" in callback_source:
+        if requires_owner:
             return True
 
     # サーバー内の通常スラッシュコマンドは、そのサーバーのオーナーのみ

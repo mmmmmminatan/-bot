@@ -727,14 +727,25 @@
 
 
 <style id="welcome-10m-cta-overflow-fix-20270101">
-  /* Keep the 10M welcome-package login button centered inside its own slide. */
-  #guestPromo .promo-slide:nth-child(2) { position: relative !important; }
-  #guestPromo .promo-slide:nth-child(2) .guest-promo-login {
+  /* Place the 10M login CTA directly below the プレゼント text, inside the banner artwork. */
+  #guestPromo .welcome-promo-frame {
+    position: relative !important;
+    display: block !important;
+    width: 100% !important;
+    line-height: 0 !important;
+    overflow: hidden !important;
+  }
+  #guestPromo .welcome-promo-frame > .guest-promo-art {
+    display: block !important;
+    width: 100% !important;
+    height: auto !important;
+  }
+  #guestPromo .welcome-promo-frame .guest-promo-login {
     position: absolute !important;
     left: 50% !important;
     right: auto !important;
     top: auto !important;
-    bottom: 7% !important;
+    bottom: 2% !important;
     width: min(68%, 320px) !important;
     max-width: calc(100% - 24px) !important;
     min-width: 0 !important;
@@ -743,22 +754,12 @@
     box-sizing: border-box !important;
     z-index: 20 !important;
   }
-  #guestPromo .promo-slide:nth-child(2) .guest-promo-login img {
+  #guestPromo .welcome-promo-frame .guest-promo-login img {
     display: block !important;
     width: 100% !important;
     max-width: 100% !important;
     height: auto !important;
     object-fit: contain !important;
-  }
-  @media (max-width: 680px) {
-    #guestPromo .promo-slide:nth-child(2) .guest-promo-login {
-      width: min(68%, 320px) !important;
-      max-width: calc(100% - 24px) !important;
-      left: 50% !important;
-      right: auto !important;
-      bottom: 7% !important;
-      transform: translateX(-50%) !important;
-    }
   }
 </style>
 
@@ -864,10 +865,12 @@
             </div>
           </div>
           <div class="promo-slide">
-            <img class="guest-promo-art" src="/game-icon-webp/welcome_package_10000000_owo.webp?v=20261229-3" alt="初回ログイン限定 10,000,000 OWO ウェルカムパッケージ">
-            <a class="guest-promo-login" href="/login" aria-label="Discordでログイン">
-              <img src="/game-icon-webp/discord_login_button.webp?v=20261229-3" alt="Discordでログイン">
-            </a>
+            <div class="welcome-promo-frame">
+              <img class="guest-promo-art" src="/game-icon-webp/welcome_package_10000000_owo.webp?v=20261229-3" alt="初回ログイン限定 10,000,000 OWO ウェルカムパッケージ">
+              <a class="guest-promo-login" href="/login" aria-label="Discordでログイン">
+                <img src="/game-icon-webp/discord_login_button.webp?v=20261229-3" alt="Discordでログイン">
+              </a>
+            </div>
           </div>
           <div class="promo-slide">
             <div class="vip-promo-frame">

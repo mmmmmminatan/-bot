@@ -1465,7 +1465,11 @@
         state.currentMultiplier = state.betAmount > 0
           ? Number(serverGame.prize || state.betAmount) / state.betAmount : 1;
         const card = cardFromServer(serverGame.current);
-        if (card) state.currentCard = card;
+        if (card) {
+          state.currentCard = card;
+          // Keep the visible face, history, and odds tied to the same server card.
+          updateCardFace(card);
+        }
       }
       updateBalanceUI();
       updateOddsUI();
@@ -1649,7 +1653,7 @@
       updateStatsUI();
     }
 
-    init();    init();
+    init();
   </script>
 </body>
 </html>

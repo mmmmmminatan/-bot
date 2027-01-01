@@ -2219,25 +2219,37 @@ WIN_LOG_EMOJIS = [
 ]
 
 # WIN LOG用ゲーム別アイコン（ユーザー指定の左上から右、次の段の順）
+# 8種類のカスタム絵文字を全ゲームに固定割り当て
+# emoji_9=ルーレット / emoji_8=ブラックジャック / emoji_7=スロット
+# emoji_14=カード系 / emoji_13=宝箱 / emoji_12=コイン / emoji_11=プリンコ / emoji_10=ダイス
 WIN_GAME_EMOJIS = {
     "roulette": "<:emoji_9:1586732844716138498>",
+    "colorroulette": "<:emoji_9:1586732844716138498>",
+    "crazytime": "<:emoji_9:1586732844716138498>",
     "blackjack": "<:emoji_8:1586732818308923422>",
     "slot": "<:emoji_7:1586732772712648755>",
-    "hilo": "<:emoji_14:1586733165450363071>",
+    "jewelblast": "<:emoji_7:1586732772712648755>",
+    "excavation": "<:emoji_7:1586732772712648755>",
+    "videoslot": "<:emoji_7:1586732772712648755>",
     "highlow": "<:emoji_14:1586733165450363071>",
+    "hilo": "<:emoji_14:1586733165450363071>",
     "treasure": "<:emoji_13:1586733053118513262>",
     "coinflip": "<:emoji_12:1586732986852974665>",
     "plinko": "<:emoji_11:1586732941705347172>",
     "dice": "<:emoji_10:1586732884797161704>",
+    "crash": "<:emoji_7:1586732772712648755>",
+    "chickenroad": "<:emoji_13:1586733053118513262>",
+    "oripa": "<:emoji_13:1586733053118513262>",
+    "soccer": "<:emoji_14:1586733165450363071>",
 }
 
 def get_win_game_emoji(game):
     name = str(game or "").lower().replace("-", "").replace("_", "").replace(" ", "")
-    for key, emoji in WIN_GAME_EMOJIS.items():
+    # より長いキーを先に判定し、別ゲーム名の一部一致を防ぐ
+    for key in sorted(WIN_GAME_EMOJIS, key=len, reverse=True):
         if key in name:
-            return emoji
-    return random.choice(WIN_LOG_EMOJIS)
-
+            return WIN_GAME_EMOJIS[key]
+    return WIN_GAME_EMOJIS["slot"]
 def get_win_log_channel_id():
     """Discord版とWeb版で共有する勝利ログ送信先をNeonから取得する。"""
     try:

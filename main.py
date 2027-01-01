@@ -9076,6 +9076,33 @@ def home():
     return send_from_directory(str(WEB_DIR), "index.html", max_age=60, conditional=True)
 
 
+@app.route("/oripa")
+@app.route("/oripa/")
+def web_oripa_page():
+    response = send_from_directory(str(WEB_DIR), "oripa.html", conditional=False)
+    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+    response.headers["Pragma"] = "no-cache"
+    response.headers["Expires"] = "0"
+    return response
+
+
+@app.route("/api/oripa/stb")
+def web_stb_oripa_api():
+    try:
+        payload = load_json("oripa_admin_data.json", {"items": []})
+        items = payload.get("items", []) if isinstance(payload, dict) else []
+        items = [
+            item for item in items
+            if isinstance(item, dict) and str(item.get("type", "")).upper() == "STB ORIPA"
+        ]
+        response = jsonify({"items": items})
+        response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+        return response
+    except Exception:
+        app.logger.exception("Could not load STB ORIPA data")
+        return jsonify({"error": "oripa_unavailable", "items": []}), 503
+
+
 @app.route("/health")
 def health():
     return jsonify({"ok": True})

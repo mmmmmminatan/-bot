@@ -366,3 +366,41 @@ body:has(#guestPromo) #guestPromo .promo-slide>*{
 @media (min-width:1051px) and (orientation:landscape){
   body.mbot-nav-collapsed{padding-left:58px!important}
 }
+
+
+/* Hard override for the collapsed rail: the page-specific HiLo width rules
+   must not keep reserving the full navigation width. */
+@media (min-width:600px) and (orientation:landscape) {
+  html body.mbot-nav-collapsed { padding-left:58px!important; }
+  html body.mbot-nav-collapsed > nav.mbot-desktop-nav {
+    box-sizing:border-box!important;
+    width:58px!important; min-width:58px!important; max-width:58px!important;
+    padding:10px 7px!important;
+    overflow-x:hidden!important;
+    align-items:center!important;
+  }
+  html body.mbot-nav-collapsed > nav.mbot-desktop-nav .mbot-dnav-heading-row {
+    width:44px!important; min-width:44px!important;
+    justify-content:center!important; gap:0!important;
+  }
+  html body.mbot-nav-collapsed > nav.mbot-desktop-nav .mbot-dnav-toggle {
+    display:flex!important; flex:0 0 30px!important;
+    width:30px!important; min-width:30px!important;
+  }
+  html body.mbot-nav-collapsed > nav.mbot-desktop-nav .mbot-dnav-heading,
+  html body.mbot-nav-collapsed > nav.mbot-desktop-nav .mbot-dnav-more-heading,
+  html body.mbot-nav-collapsed > nav.mbot-desktop-nav a > span:not(.mbot-dnav-icon) {
+    display:none!important;
+  }
+  html body.mbot-nav-collapsed > nav.mbot-desktop-nav a {
+    box-sizing:border-box!important;
+    width:42px!important; min-width:42px!important; max-width:42px!important;
+    justify-content:center!important; gap:0!important;
+    padding:7px 3px!important;
+  }
+  html body.mbot-nav-collapsed > nav.mbot-desktop-nav .mbot-dnav-icon {
+    display:inline-flex!important; align-items:center!important; justify-content:center!important;
+    width:24px!important; min-width:24px!important; flex:0 0 24px!important;
+    font-size:17px!important; line-height:1.2!important;
+  }
+}

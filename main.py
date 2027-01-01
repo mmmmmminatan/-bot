@@ -1605,11 +1605,13 @@ class OripaAddModal(discord.ui.Modal, title="STB ORIPAを追加"):
         )
         channel = interaction.channel
         def image_check(message):
-            return (
-                message.author.id == interaction.user.id
-                and message.channel.id == channel.id
-                and len(message.attachments) > 0
-                and any((a.content_type or "").startswith("image/") for a in message.attachments)
+            if message.author.id != interaction.user.id or message.channel.id != channel.id:
+                return False
+            image_extensions = (".png", ".jpg", ".jpeg", ".gif", ".webp", ".avif", ".bmp")
+            return any(
+                (a.content_type or "").lower().startswith("image/")
+                or (a.filename or "").lower().endswith(image_extensions)
+                for a in message.attachments
             )
         try:
             message = await bot.wait_for("message", check=image_check, timeout=180)

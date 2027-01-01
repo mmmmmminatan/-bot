@@ -585,6 +585,54 @@
 }
 </style>
 <link rel="stylesheet" href="/global-header.css?v=9"><script defer src="/global-header.js?v=20"></script>
+
+<style id="highlow-landscape-compact-controls-20270101">
+@media (min-width:600px) and (orientation:landscape) {
+  /* Desktop / landscape uses the left rail; hide the mobile bottom dock. */
+  .mbot-global-nav,
+  body.mbot-has-global-nav > .mbot-global-nav {
+    display:none!important;
+  }
+  body.mbot-has-global-nav,
+  body.page-highlow {
+    padding-bottom:0!important;
+  }
+  /* Keep the profit controls compact instead of stretching down the full column. */
+  body.page-highlow > div.w-full > main > section:nth-child(6) {
+    align-self:start!important;
+    height:max-content!important;
+    max-height:none!important;
+    overflow:visible!important;
+    display:grid!important;
+    grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;
+    align-content:start!important;
+    align-items:start!important;
+    gap:7px!important;
+    padding:9px!important;
+  }
+  body.page-highlow > div.w-full > main > section:nth-child(6) > #mainActionBtn,
+  body.page-highlow > div.w-full > main > section:nth-child(6) > #inlineMsg,
+  body.page-highlow > div.w-full > main > section:nth-child(6) > #skipBtnFull {
+    grid-column:1 / -1!important;
+  }
+  body.page-highlow > div.w-full > main > section:nth-child(6) > #mainActionBtn {
+    padding-top:9px!important;
+    padding-bottom:9px!important;
+  }
+  body.page-highlow > div.w-full > main > section:nth-child(6) > #skipBtnFull {
+    padding-top:8px!important;
+    padding-bottom:8px!important;
+  }
+  body.page-highlow > div.w-full > main > section:nth-child(6) > div:last-child {
+    min-width:0!important;
+    align-self:stretch!important;
+  }
+  body.page-highlow > div.w-full > main > section:nth-child(6) > div:last-child > div:last-child {
+    padding-top:6px!important;
+    padding-bottom:6px!important;
+  }
+}
+</style>
 </head>
 <body class="page-highlow min-h-screen flex justify-center items-start sm:py-4">
 

@@ -2862,3 +2862,26 @@ body.mbot-more-open .mbot-global-nav{
   backdrop-filter:none!important;
   -webkit-backdrop-filter:none!important;
 }
+
+
+/* Definitive no-blur override for the MORE menu and the page behind it. */
+#mbot-global-header,
+body.mbot-more-open #mbot-global-header,
+body.mbot-more-open .mbot-global-nav,
+#mbotMoreDialog.mbot-more-dialog,
+#mbotMoreDialog.mbot-more-dialog[open],
+#mbotMoreDialog.mbot-more-dialog[open]::backdrop,
+body.mbot-more-open::before{
+  filter:none!important;
+  backdrop-filter:none!important;
+  -webkit-filter:none!important;
+  -webkit-backdrop-filter:none!important;
+}
+#mbotMoreDialog.mbot-more-dialog[open]{
+  background:rgba(28,39,48,.99)!important;
+}
+#mbotMoreDialog.mbot-more-dialog[open]::backdrop{
+  background:rgba(0,0,0,.58)!important;
+  background-image:none!important;
+  opacity:1!important;
+}

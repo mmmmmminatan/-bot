@@ -268,7 +268,9 @@ def setup_video(bot, owner_user_id):
                 return
 
             config = video_role_config.get(str(interaction.guild.id), {})
-            await interaction.response.send_message(
+            # Keep the interaction alive before building/sending the settings view.
+            await interaction.response.defer(ephemeral=True, thinking=True)
+            await interaction.followup.send(
                 view=VideoSettingsView(owner_user_id, config.get("role_id")),
                 ephemeral=True,
             )

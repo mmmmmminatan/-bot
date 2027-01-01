@@ -2844,3 +2844,21 @@ body.mbot-more-open .mbot-global-nav{
   right:0!important;
   bottom:0!important;
 }
+
+
+/* 2027-01-01 FIX: More drawer must not blur the page behind it. */
+#mbotMoreDialog.mbot-more-dialog[open]{
+  backdrop-filter:none!important;
+  -webkit-backdrop-filter:none!important;
+}
+#mbotMoreDialog.mbot-more-dialog[open]::backdrop{
+  background:rgba(0,0,0,.58)!important;
+  backdrop-filter:none!important;
+  -webkit-backdrop-filter:none!important;
+}
+body.mbot-more-open #mbot-global-header,
+body.mbot-more-open .mbot-global-nav{
+  filter:none!important;
+  backdrop-filter:none!important;
+  -webkit-backdrop-filter:none!important;
+}

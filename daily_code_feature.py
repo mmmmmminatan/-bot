@@ -209,6 +209,9 @@ def setup_daily_code(bot, connect, db_url, owner_id):
         await interaction.response.send_message(embed=embed, view=DailyCodePanel(connect, db_url, owner_id), ephemeral=True)
 
     bot.tree.add_command(group)
-    if not getattr(bot, "_daily_code_scheduler_started", False):
-        bot.loop.create_task(_scheduler(bot, connect, db_url, owner_id))
-        bot._daily_code_scheduler_started = True
+    async def start_scheduler():
+        if not getattr(bot, "_daily_code_scheduler_started", False):
+            bot._daily_code_scheduler_started = True
+            asyncio.create_task(_scheduler(bot, connect, db_url, owner_id))
+
+    bot.add_listener(start_scheduler, "on_ready")

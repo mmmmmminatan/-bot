@@ -1,4 +1,4 @@
-const CACHE_NAME = "mbet-game-pages-v8";
+const CACHE_NAME = "mbet-game-pages-v9";
 const ALLOWED = new Set([
   "/dice","/coinflip","/roulette","/roulette-colors","/plinko","/mine","/highlow","/th","/clash",
   "/chicken-road","/chicken-classic-road","/royaljewelblast","/excavation",
@@ -38,15 +38,18 @@ self.addEventListener("fetch",event=>{
   if(url.origin!==self.location.origin||!ALLOWED.has(url.pathname))return;
   event.respondWith((async()=>{
     const cache=await caches.open(CACHE_NAME);
-    const cached=await cache.match(url.pathname);
-    if(cached){
-      event.waitUntil(warmPage(url.pathname));
-      return cached;
+    // Network-first: always show the deployed page when the server is reachable.
+    // Use the cached copy only as an offline fallback.
+    try {
+      const response=await fetch(request,{cache:"no-store"});
+      if(response.ok&&response.headers.get("content-type")?.includes("text/html")) {
+        await cache.put(url.pathname,response.clone());
+      }
+      return response;
+    } catch (_) {
+      const cached=await cache.match(url.pathname);
+      if(cached)return cached;
+      throw _;
     }
-    const response=await fetch(request);
-    if(response.ok&&response.headers.get("content-type")?.includes("text/html")) {
-      await cache.put(url.pathname,response.clone());
-    }
-    return response;
   })());
 });

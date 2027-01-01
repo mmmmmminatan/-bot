@@ -1557,6 +1557,221 @@ class DirectNotificationPanel(discord.ui.View):
         await interaction.response.send_modal(DirectNotificationModal())
 
 
+
+
+# ==================================================
+# ORIPA owner management panel
+# ==================================================
+ORIPA_ADMIN_FILE = "oripa_admin_data.json"
+
+def get_oripa_admin_data():
+    data = load_json(ORIPA_ADMIN_FILE, {"items": []})
+    if not isinstance(data, dict):
+        data = {"items": []}
+    if not isinstance(data.get("items"), list):
+        data["items"] = []
+    return data
+
+
+class OripaAddModal(discord.ui.Modal, title="STB ORIPAを追加"):
+    title_input = discord.ui.TextInput(label="オリパ名", placeholder="例：STB ORIPA 第1弾", max_length=80)
+    price_input = discord.ui.TextInput(label="1口いくら（OWO）", placeholder="例：1000", max_length=15)
+    total_input = discord.ui.TextInput(label="総口数", placeholder="例：100", max_length=10)
+    prizes_input = discord.ui.TextInput(label="当たり・景品内容", style=discord.TextStyle.paragraph, placeholder="当たりの内容を入力", max_length=1000)
+    limit_input = discord.ui.TextInput(label="1人あたりの購入上限", placeholder="例：10", max_length=10)
+
+    async def on_submit(self, interaction: discord.Interaction):
+        if not is_owner_user(interaction.user):
+            await interaction.response.send_message("オーナーのみ操作できます。", ephemeral=True)
+            return
+        try:
+            price = int(str(self.price_input.value).replace(",", "").strip())
+            total = int(str(self.total_input.value).replace(",", "").strip())
+            limit = int(str(self.limit_input.value).replace(",", "").strip())
+            if price < 1 or total < 1 or limit < 1 or limit > total:
+                raise ValueError
+        except ValueError:
+            await interaction.response.send_message("価格・総口数・購入上限は正しい正の整数で入力してね。購入上限は総口数以下にしてね。", ephemeral=True)
+            return
+
+        if interaction.channel is None:
+            await interaction.response.send_message("画像を受け取るため、サーバー内のチャンネルで実行してね。", ephemeral=True)
+            return
+
+        await interaction.response.send_message(
+            "詳細を受け取ったよ。**このチャンネルにオリパ画像を1枚添付して送信してね。**\n"
+            "画像を受信するとSTB ORIPAに登録するよ。（180秒以内）",
+            ephemeral=True,
+        )
+        channel = interaction.channel
+        def image_check(message):
+            return (
+                message.author.id == interaction.user.id
+                and message.channel.id == channel.id
+                and len(message.attachments) > 0
+                and any((a.content_type or "").startswith("image/") for a in message.attachments)
+            )
+        try:
+            message = await bot.wait_for("message", check=image_check, timeout=180)
+            attachment = next(a for a in message.attachments if (a.content_type or "").startswith("image/"))
+            item = {
+                "id": secrets.token_hex(6),
+                "type": "STB ORIPA",
+                "title": str(self.title_input.value).strip(),
+                "price": price,
+                "total": total,
+                "prizes": str(self.prizes_input.value).strip(),
+                "per_user_limit": limit,
+                "image_url": attachment.url,
+                "created_at": datetime.now(timezone.utc).isoformat(),
+                "created_by": str(interaction.user.id),
+            }
+            data = await asyncio.to_thread(get_oripa_admin_data)
+            data["items"].append(item)
+            await asyncio.to_thread(save_json, ORIPA_ADMIN_FILE, data)
+            await interaction.followup.send(
+                f"✅ **STB ORIPAに登録したよ。**\n"
+                f"名前：{discord.utils.escape_markdown(item['title'])}\n"
+                f"1口：{price:,} OWO / 総口数：{total:,}口 / 1人上限：{limit:,}口\n"
+                f"画像：{attachment.url}",
+                ephemeral=True,
+            )
+        except asyncio.TimeoutError:
+            await interaction.followup.send("画像の受信が時間切れになったため、登録は行っていないよ。もう一度追加してね。", ephemeral=True)
+        except Exception:
+            logger.exception("ORIPA registration failed")
+            await interaction.followup.send("❌ 登録に失敗したよ。保存先とBotログを確認してね。", ephemeral=True)
+
+
+class OripaTypeSelect(discord.ui.Select):
+    def __init__(self):
+        super().__init__(
+            placeholder="追加先のオリパを選択",
+            min_values=1,
+            max_values=1,
+            options=[discord.SelectOption(label="STB ORIPA", value="stb", emoji="🎁")],
+        )
+
+    async def callback(self, interaction: discord.Interaction):
+        if not is_owner_user(interaction.user):
+            await interaction.response.send_message("オーナーのみ操作できます。", ephemeral=True)
+            return
+        await interaction.response.send_modal(OripaAddModal())
+
+
+class OripaTypeSelectView(discord.ui.View):
+    def __init__(self):
+        super().__init__(timeout=180)
+        self.add_item(OripaTypeSelect())
+
+
+class OripaDeleteConfirmView(discord.ui.View):
+    def __init__(self, item_id):
+        super().__init__(timeout=120)
+        self.item_id = item_id
+
+    @discord.ui.button(label="このオリパを削除", style=discord.ButtonStyle.danger, emoji="🗑️")
+    async def confirm_delete(self, interaction: discord.Interaction, button: discord.ui.Button):
+        if not is_owner_user(interaction.user):
+            await interaction.response.send_message("オーナーのみ操作できます。", ephemeral=True)
+            return
+        data = await asyncio.to_thread(get_oripa_admin_data)
+        before = len(data["items"])
+        data["items"] = [x for x in data["items"] if str(x.get("id")) != self.item_id]
+        if len(data["items"]) == before:
+            await interaction.response.edit_message(content="対象のオリパは見つからなかったよ。", view=None)
+            return
+        await asyncio.to_thread(save_json, ORIPA_ADMIN_FILE, data)
+        for child in self.children:
+            child.disabled = True
+        await interaction.response.edit_message(content="✅ オリパを削除したよ。", view=self)
+
+
+class OripaDeleteSelect(discord.ui.Select):
+    def __init__(self, items):
+        options = [
+            discord.SelectOption(
+                label=str(item.get("title", "名称未設定"))[:100],
+                description=f"{int(item.get('price', 0)):,} OWO / {int(item.get('total', 0)):,}口",
+                value=str(item.get("id")),
+            )
+            for item in items[:25]
+        ]
+        super().__init__(placeholder="削除するオリパを選択", min_values=1, max_values=1, options=options)
+
+    async def callback(self, interaction: discord.Interaction):
+        if not is_owner_user(interaction.user):
+            await interaction.response.send_message("オーナーのみ操作できます。", ephemeral=True)
+            return
+        data = await asyncio.to_thread(get_oripa_admin_data)
+        item = next((x for x in data["items"] if str(x.get("id")) == self.values[0]), None)
+        if item is None:
+            await interaction.response.send_message("対象のオリパが見つからないよ。", ephemeral=True)
+            return
+        await interaction.response.send_message(
+            f"本当に **{discord.utils.escape_markdown(str(item.get('title', '名称未設定')))}** を削除する？",
+            view=OripaDeleteConfirmView(self.values[0]),
+            ephemeral=True,
+        )
+
+
+class OripaDeleteSelectView(discord.ui.View):
+    def __init__(self, items):
+        super().__init__(timeout=180)
+        self.add_item(OripaDeleteSelect(items))
+
+
+class OripaAdminPanel(discord.ui.View):
+    def __init__(self):
+        super().__init__(timeout=300)
+
+    @discord.ui.button(label="オリパ追加", style=discord.ButtonStyle.success, emoji="➕", row=0)
+    async def add_oripa(self, interaction: discord.Interaction, button: discord.ui.Button):
+        if not is_owner_user(interaction.user):
+            await interaction.response.send_message("オーナーのみ操作できます。", ephemeral=True)
+            return
+        await interaction.response.send_message(
+            "追加先のオリパを選択してね。",
+            view=OripaTypeSelectView(),
+            ephemeral=True,
+        )
+
+    @discord.ui.button(label="既存オリパ削除", style=discord.ButtonStyle.danger, emoji="🗑️", row=0)
+    async def delete_oripa(self, interaction: discord.Interaction, button: discord.ui.Button):
+        if not is_owner_user(interaction.user):
+            await interaction.response.send_message("オーナーのみ操作できます。", ephemeral=True)
+            return
+        data = await asyncio.to_thread(get_oripa_admin_data)
+        items = data["items"]
+        if not items:
+            await interaction.response.send_message("登録済みのオリパはまだないよ。", ephemeral=True)
+            return
+        await interaction.response.send_message(
+            "削除するオリパを選択してね。",
+            view=OripaDeleteSelectView(items),
+            ephemeral=True,
+        )
+
+    @discord.ui.button(label="設定", style=discord.ButtonStyle.secondary, emoji="⚙️", row=0)
+    async def settings(self, interaction: discord.Interaction, button: discord.ui.Button):
+        if not is_owner_user(interaction.user):
+            await interaction.response.send_message("オーナーのみ操作できます。", ephemeral=True)
+            return
+        await interaction.response.send_message("設定機能はまだ準備中だよ。", ephemeral=True)
+
+
+@bot.tree.command(name="oripa", description="オリパ管理パネル（オーナー専用）")
+async def oripa_admin_command(interaction: discord.Interaction):
+    if not await require_owner(interaction):
+        return
+    embed = discord.Embed(
+        title="🎁 ORIPA 管理パネル",
+        description="オリパの追加・削除をここから管理できるよ。",
+        color=discord.Color.blurple(),
+    )
+    await interaction.response.send_message(embed=embed, view=OripaAdminPanel(), ephemeral=True)
+
+
 # ==================================================
 # 絵柄の表示処理
 # ==================================================

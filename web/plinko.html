@@ -152,6 +152,76 @@
     .history-pill:last-child {
       border-bottom: none;
     }
+
+    /* Desktop landscape: controls on the left, Plinko board on the right.
+       Keep the mobile stacked layout unchanged. */
+    @media (min-width: 600px) and (orientation: landscape) {
+      html, body {
+        width:100%!important;
+        min-width:0!important;
+        min-height:100dvh!important;
+        overflow-x:hidden!important;
+      }
+      .app-shell {
+        width:100%!important;
+        max-width:none!important;
+        min-width:0!important;
+        min-height:calc(100dvh - var(--mbot-header-height,72px))!important;
+        height:calc(100dvh - var(--mbot-header-height,72px))!important;
+        margin:0!important;
+        box-shadow:none!important;
+      }
+      body:not(.mbot-desktop-has-header) .app-shell {
+        min-height:100dvh!important;
+        height:100dvh!important;
+      }
+      .app-shell > main {
+        display:grid!important;
+        grid-template-columns:minmax(290px, .78fr) minmax(0, 1.22fr)!important;
+        grid-template-rows:auto minmax(0,1fr)!important;
+        grid-template-areas:
+          "controls board"
+          "stats board"!important;
+        align-items:stretch!important;
+        gap:12px!important;
+        width:100%!important;
+        height:100%!important;
+        min-height:0!important;
+        padding:12px clamp(12px,1.8vw,26px)!important;
+        overflow:hidden!important;
+      }
+      .app-shell > main > section:nth-child(1) {
+        grid-area:board!important;
+        width:100%!important;
+        min-width:0!important;
+        min-height:0!important;
+        height:100%!important;
+        align-self:stretch!important;
+        justify-content:center!important;
+        padding:10px!important;
+      }
+      .app-shell > main > section:nth-child(1) > #canvasWrapper {
+        width:100%!important;
+        height:min(72vh,760px)!important;
+        min-height:320px!important;
+        max-height:100%!important;
+      }
+      .app-shell > main > section:nth-child(2) {
+        grid-area:stats!important;
+        width:100%!important;
+        min-width:0!important;
+        align-self:start!important;
+      }
+      .app-shell > main > section:nth-child(3) {
+        grid-area:controls!important;
+        width:100%!important;
+        min-width:0!important;
+        max-height:100%!important;
+        overflow-y:auto!important;
+        overscroll-behavior:contain!important;
+        align-self:start!important;
+      }
+    }
   </style>
 </head>
 <body>

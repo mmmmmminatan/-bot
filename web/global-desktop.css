@@ -325,3 +325,44 @@ body:has(#guestPromo) #guestPromo .promo-slide>*{
 @media(max-width:680px){
   body:has(#guestPromo) > .shell > main{padding-top:28px!important}
 }
+
+
+/* Collapsible desktop navigation rail. The arrow remains beside MBOT ROYAL. */
+@media (min-width:600px) and (orientation:landscape) {
+  .mbot-desktop-nav .mbot-dnav-heading-row{
+    display:flex!important;align-items:center!important;gap:7px!important;
+    min-height:38px!important;padding:0 3px!important;
+  }
+  .mbot-desktop-nav .mbot-dnav-heading-row>.mbot-dnav-heading{
+    padding:7px 3px!important;flex:1!important;min-width:0!important;
+  }
+  .mbot-desktop-nav .mbot-dnav-toggle{
+    display:flex!important;align-items:center!important;justify-content:center!important;
+    flex:0 0 30px!important;width:30px!important;height:30px!important;
+    padding:0!important;border:1px solid #43536f!important;border-radius:8px!important;
+    background:#26364a!important;color:#fff!important;font-size:17px!important;
+    font-weight:900!important;line-height:1!important;cursor:pointer!important;
+  }
+  body.mbot-nav-collapsed{padding-left:58px!important}
+  body.mbot-nav-collapsed .mbot-desktop-nav{
+    width:58px!important;padding:10px 7px!important;align-items:center!important;
+  }
+  body.mbot-nav-collapsed .mbot-desktop-nav .mbot-dnav-heading-row{
+    width:100%!important;justify-content:center!important;padding:0!important;
+  }
+  body.mbot-nav-collapsed .mbot-desktop-nav .mbot-dnav-heading-row>.mbot-dnav-heading,
+  body.mbot-nav-collapsed .mbot-desktop-nav .mbot-dnav-more-heading,
+  body.mbot-nav-collapsed .mbot-desktop-nav a>span:not(.mbot-dnav-icon){
+    display:none!important;
+  }
+  body.mbot-nav-collapsed .mbot-desktop-nav a{
+    justify-content:center!important;gap:0!important;width:42px!important;
+    min-height:40px!important;padding:7px 3px!important;
+  }
+  body.mbot-nav-collapsed .mbot-desktop-nav .mbot-dnav-icon{
+    width:auto!important;flex:0 0 auto!important;font-size:18px!important;
+  }
+}
+@media (min-width:1051px) and (orientation:landscape){
+  body.mbot-nav-collapsed{padding-left:58px!important}
+}

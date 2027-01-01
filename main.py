@@ -1292,60 +1292,93 @@ web_maintenance_group = app_commands.Group(
     description="Webゲームの公開メンテナンス操作パネルを設置する",
 )
 async def web_catalog_maintenance_command(interaction: discord.Interaction):
-    # Defer first: Discord requires the initial acknowledgement within 3 seconds.
+    # Acknowledge immediately; building panels and database reads may take longer than 3 seconds.
     try:
         await interaction.response.defer(ephemeral=True, thinking=True)
     except discord.HTTPException:
-        app.logger.exception("Could not acknowledge /web maintenance setup")
+        logger.exception("Could not acknowledge /web maintenance setup")
         return
+
     if not is_owner_user(interaction.user):
         await interaction.followup.send("🚫このコマンドを使えるのはオーナーのみです。", ephemeral=True)
         return
     if interaction.channel is None:
         await interaction.followup.send("このチャンネルでは設置できません。", ephemeral=True)
         return
+
     sent_messages = []
+    previous = {"channel_id": None, "message_ids": []}
     try:
-        # 前回設置したパネルをDBから取得して削除する。
-        previous = await asyncio.to_thread(catalog_get_panel_refs)
-        old_channel_id = previous.get("channel_id")
-        if old_channel_id:
-            old_channel = bot.get_channel(int(old_channel_id))
-            if old_channel is None:
-                old_channel = await bot.fetch_channel(int(old_channel_id))
-            for message_id in previous.get("message_ids", []):
-                try:
-                    old_message = await old_channel.fetch_message(int(message_id))
-                    await old_message.delete()
-                except (discord.NotFound, discord.Forbidden, discord.HTTPException):
-                    logger.warning("Could not delete previous maintenance panel message %s", message_id)
+        # Keep the previous working panels until every replacement panel has been
+        # sent and its IDs have been saved successfully.
+        try:
+            previous = await asyncio.to_thread(catalog_get_panel_refs)
+            if not isinstance(previous, dict):
+                previous = {"channel_id": None, "message_ids": []}
+        except Exception:
+            logger.exception("Could not read previous maintenance panel references; continuing with a fresh setup")
 
         targets = list(CATALOG_MAINTENANCE_TARGETS.keys())
-        # Discord Components V2の上限に余裕を持たせ、4項目ずつ公開する。
         for offset in range(0, len(targets), 4):
             group = targets[offset:offset + 4]
             panel = await asyncio.to_thread(CatalogMaintenanceV2View, group)
             message = await interaction.channel.send(view=panel)
             sent_messages.append(message)
 
+        # Persist the new references before attempting cleanup of old messages.
         await asyncio.to_thread(
             catalog_set_panel_refs,
             interaction.channel.id,
             [message.id for message in sent_messages],
         )
-        await interaction.edit_original_response(
-            content=f"公開メンテナンスパネルを {len(sent_messages)} 個設置しました。前回のパネルは削除しました。"
-        )
-    except Exception:
-        app.logger.exception("Could not set up public catalog maintenance panels")
+    except Exception as exc:
+        logger.exception("Could not create/save public catalog maintenance panels")
         for message in sent_messages:
             try:
                 await message.delete()
             except discord.HTTPException:
-                pass
+                logger.warning("Could not roll back partially created maintenance panel %s", message.id, exc_info=True)
+        detail = f"{type(exc).__name__}: {str(exc)[:180]}"
         await interaction.edit_original_response(
-            content="パネルの設置に失敗しました。Botのチャンネル送信・メッセージ管理権限とDB接続を確認してください。"
+            content=(
+                "パネルの設置に失敗しました。前回のパネルは残しています。\\n"
+                f"原因: `{detail}`"
+            )
         )
+        return
+
+    # Replacement is now committed. Old-panel cleanup is best-effort and must
+    # never turn a successful setup into a reported failure.
+    deleted = 0
+    old_channel_id = previous.get("channel_id")
+    old_message_ids = previous.get("message_ids") or []
+    if old_channel_id and old_message_ids:
+        try:
+            old_channel = (
+                interaction.channel
+                if int(old_channel_id) == int(interaction.channel.id)
+                else bot.get_channel(int(old_channel_id))
+            )
+            if old_channel is None:
+                old_channel = await bot.fetch_channel(int(old_channel_id))
+            for message_id in old_message_ids:
+                try:
+                    old_message = await old_channel.fetch_message(int(message_id))
+                    await old_message.delete()
+                    deleted += 1
+                except discord.NotFound:
+                    continue
+                except (discord.Forbidden, discord.HTTPException):
+                    logger.warning("Could not delete previous maintenance panel message %s", message_id, exc_info=True)
+        except (discord.Forbidden, discord.HTTPException, ValueError, TypeError):
+            logger.warning("Could not access previous maintenance panel channel %s", old_channel_id, exc_info=True)
+
+    await interaction.edit_original_response(
+        content=(
+            f"公開メンテナンスパネルを {len(sent_messages)} 個設置しました。"
+            f"前回のパネル削除: {deleted} 個。"
+        )
+    )
 
 
 @bot.tree.command(name="vote-results", description="投票者と投票先を確認（Botオーナー専用）")

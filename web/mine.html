@@ -1693,7 +1693,11 @@
       });
     }
 
+    // Render the complete Mines UI immediately. The server state/balance lookup
+    // runs in the background so a slow database connection cannot delay opening.
     buildGridButtons();
+    renderUI();
+    els.statusText.textContent = 'OWOスコアを確認しています…';
     initializeGame();
   </script>
 </body>

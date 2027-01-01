@@ -28,7 +28,19 @@ if(!document.querySelector('.mbot-global-nav')){
   document.body.classList.add('mbot-has-global-nav');
 }
 const mbotSharedNav=document.querySelector('.mbot-global-nav');
-more.addEventListener('close',()=>document.body.classList.remove('mbot-more-open'));
+// More の背景パネルより前面にカプセルを描画するため、開いている間だけ
+// ナビゲーションを More ダイアログ内へ移動する（見た目・位置・不透明度は変更しない）。
+const mbotNavHomeParent=mbotSharedNav?.parentNode||null;
+const mbotNavHomeNext=mbotSharedNav?.nextSibling||null;
+more.addEventListener('show',()=>{
+  if(mbotSharedNav && mbotSharedNav.parentNode!==more) more.appendChild(mbotSharedNav);
+});
+more.addEventListener('close',()=>{
+  if(mbotSharedNav && mbotNavHomeParent && mbotSharedNav.parentNode!==mbotNavHomeParent){
+    mbotNavHomeParent.insertBefore(mbotSharedNav,mbotNavHomeNext?.parentNode===mbotNavHomeParent?mbotNavHomeNext:null);
+  }
+  document.body.classList.remove('mbot-more-open');
+});
 more.addEventListener('cancel',()=>{more.close();document.body.classList.remove('mbot-more-open')});
 // Shared toast notifications (same UI on every game page).
 const mbotToastStyle=document.createElement('style');

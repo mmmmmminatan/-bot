@@ -2336,137 +2336,141 @@ async def send_win_log(guild, user, game, profit, payout, bet=None, details=""):
             traceback.print_exc()
 
 def send_web_coin_log_sync(user, game, event, change, before, after, details="", payout=None):
-    """勝利だけをCasino Win Logへ、それ以外のWebゲーム記録はMbot logsへ送る。"""
-    token = TOKEN
+    """Send Web game results to the configured Discord log channels."""
+    token = (os.environ.get("DISCORD_TOKEN") or TOKEN or "").strip()
     if not token:
         print("[WEB COIN LOG ERROR] DISCORD_TOKEN is missing.")
         return
 
-    user_id = str(user.get("id") or "不明")
-    currency = str(user.get("currency") or "$").upper()
-    # Discord / Web のゲームログはOWOだけを対象にする。
-    if currency != "OWO":
+    user = user if isinstance(user, dict) else {}
+    user_id = str(user.get("id") or user.get("discord_id") or "").strip()
+    if not user_id or not user_id.isdigit():
+        print(f"[WEB COIN LOG ERROR] invalid Discord user id: {user_id!r}")
         return
-    change = int(change)
-    before = int(before)
-    after = int(after)
 
-    # Discordへ送るのと同じ結果データをWeb WIN FEEDにも保存する。
+    currency = str(user.get("currency") or "OWO").upper()
+    if currency != "OWO":
+        print(f"[WEB COIN LOG SKIP] unsupported currency={currency}")
+        return
+
+    try:
+        change = int(change or 0)
+        before = int(before or 0)
+        after = int(after or 0)
+    except (TypeError, ValueError):
+        print(f"[WEB COIN LOG ERROR] invalid amounts game={game} event={event}")
+        return
+
     detail_text = str(details or "")
     bet_match = re.search(r"(?:BET|投入|参加費|賭け金)\s*[:：]?\s*([0-9,]+)", detail_text, re.IGNORECASE)
     feed_bet = int(bet_match.group(1).replace(",", "")) if bet_match else max(0, -change)
-    record_shared_win_feed(
-        user, game, currency, feed_bet, max(0, change), change
-    )
+    is_win = change > 0 and str(event).strip().upper() not in {
+        "START", "BET", "LOSS", "LOSE", "敗北", "不当選", "JPC不当選"
+    }
 
-    # 払い戻し額ではなく、賭け金を差し引いた純増が正の場合だけ勝利扱い。
-    win_events = {
-        "FIN", "SAME成功", "山札終了", "プレイ精算", "精算", "WIN",
-        "JPC払い出し", "JPC配当", "JPC WIN", "払い戻し",
-        "ゲーム精算・払い戻し",
-    }
-    # 開始・参加費・投入などのイベントを除き、純増がプラスなら全ゲーム共通で勝利扱い。
-    non_win_events = {
-        "START", "開始", "ゲーム開始・参加費", "投入", "ベット", "BET",
-        "LOSS", "LOSE", "敗北", "不当選", "JPC不当選",
-    }
-    is_win = str(event).strip() not in non_win_events and change > 0
-    if is_win and DATABASE_URL:
-        try:
-            with connect(DATABASE_URL, connect_timeout=8) as connection:
-                with connection.cursor() as cursor:
-                    cursor.execute("""
-                        CREATE TABLE IF NOT EXISTS web_user_win_history (
-                            id BIGSERIAL PRIMARY KEY,
-                            user_id TEXT NOT NULL,
-                            game TEXT NOT NULL,
-                            currency TEXT NOT NULL DEFAULT '$',
-                            net_win BIGINT NOT NULL,
-                            balance_after BIGINT NOT NULL,
-                            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-                        )
-                    """)
-                    cursor.execute("""
-                        INSERT INTO web_user_win_history
-                            (user_id, game, currency, net_win, balance_after)
-                        VALUES (%s, %s, %s, %s, %s)
-                    """, (user_id, str(game)[:80], currency, change, after))
-        except Exception:
-            print("[WEB WIN HISTORY SAVE ERROR]")
-            traceback.print_exc()
+    if is_win:
+        record_shared_win_feed(user, game, currency, feed_bet, max(0, change), change)
+        if DATABASE_URL:
+            try:
+                with connect(DATABASE_URL, connect_timeout=8) as connection:
+                    with connection.cursor() as cursor:
+                        cursor.execute("""
+                            CREATE TABLE IF NOT EXISTS web_user_win_history (
+                                id BIGSERIAL PRIMARY KEY,
+                                user_id TEXT NOT NULL,
+                                game TEXT NOT NULL,
+                                currency TEXT NOT NULL DEFAULT 'OWO',
+                                net_win BIGINT NOT NULL,
+                                balance_after BIGINT NOT NULL,
+                                created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                            )
+                        """)
+                        cursor.execute("""
+                            INSERT INTO web_user_win_history
+                                (user_id, game, currency, net_win, balance_after)
+                            VALUES (%s, %s, %s, %s, %s)
+                        """, (user_id, str(game)[:80], currency, change, after))
+            except Exception:
+                print("[WEB WIN HISTORY SAVE ERROR]")
+                traceback.print_exc()
+
     is_big_win = is_win and change >= BIG_WIN_PAYOUT_THRESHOLD
-    channel_ids = ([WIN_LOG_CHANNEL_ID, BIG_WIN_LOG_CHANNEL_ID] if is_big_win else ([WIN_LOG_CHANNEL_ID] if is_win else [LOG_CHANNEL_ID]))
+    if is_win:
+        try:
+            configured_channel = int(get_win_log_channel_id())
+        except Exception:
+            configured_channel = WIN_LOG_CHANNEL_ID
+            print("[WEB COIN LOG] Could not read configured win channel; using default.")
+            traceback.print_exc()
+        channel_ids = [configured_channel]
+        if is_big_win:
+            channel_ids.append(BIG_WIN_LOG_CHANNEL_ID)
+    else:
+        channel_ids = [LOG_CHANNEL_ID]
 
-    try:
-        headers = {
-            "Authorization": f"Bot {token}",
-            "Content-Type": "application/json",
-            "User-Agent": "DiscordBot (https://github.com/mmmmmminatan/-bot, 1.0)",
-        }
-        expected_guild_id = 1553043298023637122
+    headers = {
+        "Authorization": f"Bot {token}",
+        "Content-Type": "application/json",
+        "User-Agent": "DiscordBot (https://github.com/mmmmmminatan/-bot, 1.0)",
+    }
 
-        for channel_id in dict.fromkeys(channel_ids):
-            channel_req = Request(
-                f"https://discord.com/api/v10/channels/{channel_id}",
-                headers=headers,
-                method="GET",
-            )
-            with urlopen(channel_req, timeout=10) as response:
-                channel_data = json.loads(response.read().decode("utf-8"))
-            if str(channel_data.get("guild_id")) != str(expected_guild_id):
-                print(f"[WEB COIN LOG ERROR] Channel guild mismatch: channel={channel_id} guild={channel_data.get('guild_id')}")
-                continue
-
-        if is_win:
-            win_emoji = random.choice(WIN_LOG_EMOJIS)
-            currency_suffix = "owo" if currency == "OWO" else "MTC"
-            # 勝利ログにもDiscordユーザー名（メンション）を表示する。
-            win_description = (
-                f"**{str(game).upper()}**"
+    if is_win:
+        win_emoji = random.choice(WIN_LOG_EMOJIS)
+        payload_data = {"embeds": [{
+            "description": (
+                f"**{str(game)[:80].upper()}**"
                 f"\nユーザー：<@{user_id}>"
-                f"\n{win_emoji} +{change:,}{currency_suffix}"
-            )
-            win_embed = {
-                "description": win_description,
-                "color": 0xFFD700 if is_big_win else 0x2ECC71,
-            }
-            payload_data = {"embeds": [win_embed]}
-        else:
-            payload_data = {
-                "embeds": [{
-                    "title": f"🎮 {game}｜{event}",
-                    "description": (
-                        f"ユーザー：<@{user_id}> (\u0060{user_id}\u0060)\n"
-                        f"{str(details or '詳細なし')[:2500]}"
-                    ),
-                    "color": 0x5865F2,
-                    "fields": [
-                        {"name": "収支", "value": f"{change:+,} score", "inline": True},
-                        {"name": "変更前", "value": f"{before:,}", "inline": True},
-                        {"name": "変更後", "value": f"{after:,}", "inline": True},
-                    ],
-                }]
-            }
+                f"\n{win_emoji} +{change:,}owo"
+            ),
+            "color": 0xFFD700 if is_big_win else 0x2ECC71,
+            "fields": [
+                {"name": "BET", "value": f"{feed_bet:,} OWO", "inline": True},
+                {"name": "収支", "value": f"+{change:,} OWO", "inline": True},
+            ],
+        }]}
+    else:
+        payload_data = {"embeds": [{
+            "title": f"🎮 {str(game)[:80]}｜{str(event)[:80]}",
+            "description": (
+                f"ユーザー：<@{user_id}> (`{user_id}`)\n"
+                f"{detail_text[:2500] or '詳細なし'}"
+            ),
+            "color": 0x5865F2,
+            "fields": [
+                {"name": "収支", "value": f"{change:+,} OWO", "inline": True},
+                {"name": "変更前", "value": f"{before:,}", "inline": True},
+                {"name": "変更後", "value": f"{after:,}", "inline": True},
+            ],
+        }]}
 
-        payload = json.dumps(payload_data, ensure_ascii=False).encode("utf-8")
-        for channel_id in dict.fromkeys(channel_ids):
+    payload = json.dumps(payload_data, ensure_ascii=False).encode("utf-8")
+    sent = 0
+    for channel_id in dict.fromkeys(channel_ids):
+        try:
             send_req = Request(
-                f"https://discord.com/api/v10/channels/{channel_id}/messages",
+                f"https://discord.com/api/v10/channels/{int(channel_id)}/messages",
                 data=payload,
                 headers=headers,
                 method="POST",
             )
-            with urlopen(send_req, timeout=10) as response:
+            with urlopen(send_req, timeout=12) as response:
                 response_body = response.read().decode("utf-8", errors="replace")
                 discord_message = json.loads(response_body) if response_body else {}
-            destination = "Big Win Log + Casino Win Log" if is_big_win else ("Casino Win Log" if is_win else "Mbot logs")
-            print(f"[WEB GAME LOG] sent destination={destination} channel={channel_id} message={discord_message.get('id')} user={user_id}")
-    except HTTPError as exc:
-        print(f"[WEB COIN LOG HTTP ERROR] status={exc.code} body={exc.read().decode('utf-8', errors='replace')[:1000]}")
-    except Exception:
-        print("[WEB COIN LOG SEND ERROR]")
-        traceback.print_exc()
+            sent += 1
+            print(
+                f"[WEB GAME LOG] sent game={game} event={event} "
+                f"channel={channel_id} message={discord_message.get('id')} "
+                f"user={user_id} net={change}"
+            )
+        except HTTPError as exc:
+            body = exc.read().decode("utf-8", errors="replace")[:1000]
+            print(f"[WEB COIN LOG HTTP ERROR] channel={channel_id} status={exc.code} body={body}")
+        except Exception:
+            print(f"[WEB COIN LOG SEND ERROR] channel={channel_id} game={game} event={event}")
+            traceback.print_exc()
 
+    if sent == 0:
+        print(f"[WEB COIN LOG FAILED] no destination accepted game={game} event={event} user={user_id}")
 
 def schedule_web_coin_log(user, game, event, change, before, after, details="", payout=None):
     """OWO専用のFlaskゲーム結果をDiscordとWeb WIN FEEDへ記録する。"""

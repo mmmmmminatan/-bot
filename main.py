@@ -2006,6 +2006,9 @@ async def on_ready():
 
         synced = await bot.tree.sync()
         print(f"グローバルスラッシュコマンド同期: {len(synced)}個")
+        # /oripa などの追加コマンドをオーナーサーバーには即時反映する。
+        # グローバル同期の反映待ちでコマンドが見えない状態を防ぐ。
+        bot.tree.copy_global_to(guild=owner_guild)
         owner_guild_synced = await bot.tree.sync(guild=owner_guild)
         owner_names = [command.name for command in owner_guild_synced]
         print(f"[SLASH SYNC] owner guild {owner_guild_id}: {len(owner_guild_synced)} guild-only commands synced: {owner_names}")

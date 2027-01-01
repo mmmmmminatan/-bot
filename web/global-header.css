@@ -2820,3 +2820,27 @@ body{padding-top:var(--mbot-header-height,64px)!important}
     line-height: 0 !important;
   }
 }
+
+
+/* More drawer stacking fix: leave the dock in body and keep it above the drawer. */
+body.mbot-more-open::before{
+  z-index:2147482000!important;
+  pointer-events:none!important;
+}
+body.mbot-more-open #mbotMoreDialog.mbot-more-dialog[open]{
+  display:flex!important;
+  z-index:2147482001!important;
+}
+body.mbot-more-open #mbot-global-header{
+  z-index:2147482002!important;
+}
+body.mbot-more-open .mbot-global-nav{
+  position:fixed!important;
+  display:flex!important;
+  visibility:visible!important;
+  opacity:1!important;
+  z-index:2147482003!important;
+  left:0!important;
+  right:0!important;
+  bottom:0!important;
+}

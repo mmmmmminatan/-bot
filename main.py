@@ -5497,17 +5497,30 @@ async def casino_win_log(interaction: discord.Interaction, channel: discord.Text
     if permissions is None or not permissions.send_messages or not permissions.embed_links:
         await interaction.response.send_message("そのチャンネルにメッセージ送信・埋め込みリンクの権限が必要だよ。", ephemeral=True)
         return
+
+    # Database writes may take longer than Discord's 3-second response window.
+    # Defer first so the interaction token remains valid while saving the setting.
+    try:
+        await interaction.response.defer(ephemeral=True)
+    except discord.HTTPException:
+        logger.exception("[CASINO WIN LOG] Could not acknowledge interaction")
+        return
+
     try:
         await set_win_log_channel_id(channel.id)
     except Exception:
-        await interaction.response.send_message("Neonへの保存に失敗したよ。ログを確認してね。", ephemeral=True)
         traceback.print_exc()
+        await interaction.followup.send(
+            "送信先の保存に失敗したよ。ログを確認してね。",
+            ephemeral=True,
+        )
         return
-    success_message = f"✅ 勝利ログの送信先を {channel.mention} に設定したよ。\nWeb版・Discord版の両方で、純利益がプラスになった勝利だけを送信するよ。"
-    if interaction.response.is_done():
-        await interaction.followup.send(success_message, ephemeral=True)
-    else:
-        await interaction.response.send_message(success_message, ephemeral=True)
+
+    success_message = (
+        f"✅ 勝利ログの送信先を {channel.mention} に設定したよ。\n"
+        "Web版・Discord版の両方で、純利益がプラスになった勝利だけを送信するよ。"
+    )
+    await interaction.followup.send(success_message, ephemeral=True)
 
 bot.tree.add_command(casino_group)
 

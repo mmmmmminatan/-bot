@@ -2074,6 +2074,11 @@
 #moreScreen .more-row .more-arrow{margin-left:auto!important;font-size:23px!important;color:#9aabb7!important}
 #moreScreen .more-subtitle{padding:8px 10px 0!important;margin:4px 0!important;color:#9aabb7!important}
 #moreScreen #moreHomeView{padding-bottom:6px!important}
+/* Keep the existing More panel geometry; ensure its menu items render above the lobby backdrop. */
+#moreScreen .more-screen-inner{z-index:2!important;background:rgba(27,35,43,.94)!important}
+#moreScreen #moreHomeView:not([hidden]),#moreScreen #moreCasinoView:not([hidden]),#moreScreen #moreInfoView:not([hidden]){display:block!important;position:relative!important;z-index:3!important;visibility:visible!important;opacity:1!important}
+#moreScreen .more-group:not([hidden]),#moreScreen .more-row{visibility:visible!important;opacity:1!important}
+#moreScreen .more-row{position:relative!important;z-index:4!important}
 @media(max-width:680px){#moreScreen .more-screen-inner{top:calc(118px + env(safe-area-inset-top))!important;bottom:calc(88px + env(safe-area-inset-bottom))!important;left:8px!important;right:8px!important;border-radius:34px!important;padding:16px 14px 20px!important}#moreScreen .more-row,#moreScreen .more-row.more-primary{min-height:61px!important;font-size:17px!important}}
 </style>
 <script id="catalog-maintenance-overlay-script">

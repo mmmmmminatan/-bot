@@ -85,22 +85,27 @@ def _issue(connect, db_url, data, owner_id):
 
 REDEEM_URL = "https://mbet.up.railway.app"
 
-def _embed(code, data):
-    embed = discord.Embed(
-        title="💰 **NEW DAILY CASINO CODE!!**",
-        description=(
-            f"🎁 **{data['message']}**\n\n"
-            f"**🎟️ CODE：`{code}`**\n"
-            f"**💎 REWARD：{int(data['reward']):,} OwO**\n\n"
-            f"**👥 先着 {int(data['max_uses'])} 人限定！**\n"
-            "**👇 下のボタンからすぐに引き換え！**\n"
-            f"🔗 **{REDEEM_URL}**"
-        ),
-        color=discord.Color.gold(),
-        timestamp=datetime.now(timezone.utc),
+def _server_money_face(bot):
+    """Return the server's custom money_face emoji, with a safe fallback."""
+    for guild in bot.guilds:
+        for emoji in guild.emojis:
+            if emoji.name.lower().replace(" ", "_") in {"money_face", "moneyface"}:
+                return str(emoji)
+    return "🤑"
+
+
+def _message(bot, code, data):
+    money_face = _server_money_face(bot)
+    return (
+        f"{money_face} **NEW DAILY CASINO CODE!!**\\n\\n"
+        f"🎁 **{data['message']}**\\n\\n"
+        f"🎟️ **CODE：`{code}`**\\n"
+        f"💎 **REWARD：{int(data['reward']):,} OwO**\\n\\n"
+        f"👥 **先着 {int(data['max_uses'])} 人限定！**\\n"
+        "**👇 下のボタンからすぐに引き換え！**\\n"
+        f"🔗 **{REDEEM_URL}**\\n\\n"
+        "**MBET DAILY REWARD**"
     )
-    embed.set_footer(text="MBET DAILY REWARD")
-    return embed
 
 class DailyCodeRedeemView(discord.ui.View):
     def __init__(self):
@@ -121,7 +126,7 @@ async def _publish(bot, connect, db_url, owner_id, force=False):
     channel = bot.get_channel(CHANNEL_ID)
     if channel is None:
         channel = await bot.fetch_channel(CHANNEL_ID)
-    await channel.send(embed=_embed(code, data), view=DailyCodeRedeemView(), allowed_mentions=discord.AllowedMentions.none())
+    await channel.send(content=_message(bot, code, data), view=DailyCodeRedeemView(), allowed_mentions=discord.AllowedMentions.none())
     data["last_sent_date"] = today
     await asyncio.to_thread(_save, connect, db_url, data)
     return True, code

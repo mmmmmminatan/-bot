@@ -978,6 +978,41 @@ def home():
     return response
 
 
+@app.get("/oripa")
+def oripa_page():
+    response = send_from_directory(BASE_DIR, "oripa.html")
+    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+    response.headers["Pragma"] = "no-cache"
+    response.headers["Expires"] = "0"
+    return response
+
+
+@app.get("/api/oripa/stb")
+def stb_oripa_api():
+    try:
+        with db_connection() as connection:
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    "SELECT payload FROM bot_json_data WHERE data_key = %s LIMIT 1",
+                    ("oripa_admin_data.json",),
+                )
+                row = cursor.fetchone()
+        payload = row[0] if row else {"items": []}
+        if isinstance(payload, str):
+            payload = json.loads(payload)
+        items = payload.get("items", []) if isinstance(payload, dict) else []
+        items = [
+            item for item in items
+            if isinstance(item, dict) and str(item.get("type", "")).upper() == "STB ORIPA"
+        ]
+        response = jsonify({"items": items})
+        response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+        return response
+    except Exception:
+        app.logger.exception("Could not load STB ORIPA data")
+        return jsonify({"error": "oripa_unavailable", "items": []}), 503
+
+
 @app.get("/sports")
 @app.get("/sports/")
 def sports_page():

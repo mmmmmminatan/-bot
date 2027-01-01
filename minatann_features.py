@@ -4391,7 +4391,8 @@ def register_minatann_features(bot):
         settings_restored = await restore_all_json_settings() if tiktok_restored else False
     
         if tiktok_restored and settings_restored:
-            await restore_au_timeout_tasks()
+            # Expired temporary nicknames are restored by the periodic expiry loop.
+            # The former restore_au_timeout_tasks helper no longer exists.
             if not temporary_nickname_expiry_loop.is_running():
                 temporary_nickname_expiry_loop.start()
             await exchange_views_ready()

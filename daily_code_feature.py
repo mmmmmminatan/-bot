@@ -94,17 +94,23 @@ def _server_money_face(bot):
     return "🤑"
 
 
-def _message(bot, code, data):
+def _daily_code_embed(bot, code, data):
+    """Build a readable embed; keep each item on its own line."""
     money_face = _server_money_face(bot)
-    return (
-        f"{money_face} **NEW DAILY CASINO CODE!!**\n\n"
-        f"🎟️ **CODE：`{code}`**\n"
-        f"💎 **REWARD：{int(data['reward']):,} OwO**\n\n"
-        f"👥 **先着 {int(data['max_uses'])} 人限定！**\n"
-        "**👇 下のボタンからすぐに引き換え！**\n"
-        f"🔗 **{REDEEM_URL}**\n\n"
-        "**MBET DAILY REWARD**"
+    embed = discord.Embed(
+        title=f"{money_face} NEW DAILY CASINO CODE!!",
+        description=(
+            "🎁 **新しいデイリーカジノコード！**\n\n"
+            f"🎟️ **CODE**\n`{code}`\n\n"
+            f"💎 **REWARD**\n**{int(data['reward']):,} OwO**\n\n"
+            f"👥 **先着 {int(data['max_uses'])} 人限定！**\n"
+            "👇 **下のボタンからすぐに引き換え！**"
+        ),
+        color=discord.Color.gold(),
+        url=REDEEM_URL,
     )
+    embed.set_footer(text="MBET DAILY REWARD")
+    return embed
 
 class DailyCodeRedeemView(discord.ui.View):
     def __init__(self):
@@ -125,7 +131,7 @@ async def _publish(bot, connect, db_url, owner_id, force=False):
     channel = bot.get_channel(CHANNEL_ID)
     if channel is None:
         channel = await bot.fetch_channel(CHANNEL_ID)
-    await channel.send(content=_message(bot, code, data), view=DailyCodeRedeemView(), allowed_mentions=discord.AllowedMentions.none())
+    await channel.send(embed=_daily_code_embed(bot, code, data), view=DailyCodeRedeemView(), allowed_mentions=discord.AllowedMentions.none())
     data["last_sent_date"] = today
     await asyncio.to_thread(_save, connect, db_url, data)
     return True, code

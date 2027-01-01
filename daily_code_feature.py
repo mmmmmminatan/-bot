@@ -83,20 +83,34 @@ def _issue(connect, db_url, data, owner_id):
                     return row[0]
         raise RuntimeError("コードを一意に生成できませんでした")
 
+REDEEM_URL = "https://mbet.up.railway.app"
+
 def _embed(code, data):
     embed = discord.Embed(
-        title="<:moneyface:1588457534195376308> NEW DAILY CASINO CODE!!",
+        title="💰 **NEW DAILY CASINO CODE!!**",
         description=(
-            f"{data['message']}\n\n"
-            f"Use Code **`{code}`** for **{int(data['reward']):,} OwO**\n\n"
-            f"👥 **先着 {int(data['max_uses'])} 人限定！**\n"
-            "Mbet Webのコード引き換えページから使用してね。"
+            f"🎁 **{data['message']}**\n\n"
+            f"**🎟️ CODE：`{code}`**\n"
+            f"**💎 REWARD：{int(data['reward']):,} OwO**\n\n"
+            f"**👥 先着 {int(data['max_uses'])} 人限定！**\n"
+            "**👇 下のボタンからすぐに引き換え！**\n"
+            f"🔗 **{REDEEM_URL}**"
         ),
         color=discord.Color.gold(),
         timestamp=datetime.now(timezone.utc),
     )
     embed.set_footer(text="MBET DAILY REWARD")
     return embed
+
+class DailyCodeRedeemView(discord.ui.View):
+    def __init__(self):
+        super().__init__(timeout=None)
+        self.add_item(discord.ui.Button(
+            label="今すぐ引き換える",
+            style=discord.ButtonStyle.link,
+            url=REDEEM_URL,
+            emoji="🎁",
+        ))
 
 async def _publish(bot, connect, db_url, owner_id, force=False):
     data = await asyncio.to_thread(_load, connect, db_url)
@@ -107,7 +121,7 @@ async def _publish(bot, connect, db_url, owner_id, force=False):
     channel = bot.get_channel(CHANNEL_ID)
     if channel is None:
         channel = await bot.fetch_channel(CHANNEL_ID)
-    await channel.send(embed=_embed(code, data), allowed_mentions=discord.AllowedMentions.none())
+    await channel.send(embed=_embed(code, data), view=DailyCodeRedeemView(), allowed_mentions=discord.AllowedMentions.none())
     data["last_sent_date"] = today
     await asyncio.to_thread(_save, connect, db_url, data)
     return True, code

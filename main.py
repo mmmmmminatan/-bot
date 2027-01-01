@@ -1292,12 +1292,18 @@ web_maintenance_group = app_commands.Group(
     description="Webゲームの公開メンテナンス操作パネルを設置する",
 )
 async def web_catalog_maintenance_command(interaction: discord.Interaction):
-    if not await require_owner(interaction):
+    # Defer first: Discord requires the initial acknowledgement within 3 seconds.
+    try:
+        await interaction.response.defer(ephemeral=True, thinking=True)
+    except discord.HTTPException:
+        app.logger.exception("Could not acknowledge /web maintenance setup")
+        return
+    if not is_owner_user(interaction.user):
+        await interaction.followup.send("🚫このコマンドを使えるのはオーナーのみです。", ephemeral=True)
         return
     if interaction.channel is None:
-        await interaction.response.send_message("このチャンネルでは設置できません。", ephemeral=True)
+        await interaction.followup.send("このチャンネルでは設置できません。", ephemeral=True)
         return
-    await interaction.response.defer(ephemeral=True, thinking=True)
     sent_messages = []
     try:
         # 前回設置したパネルをDBから取得して削除する。

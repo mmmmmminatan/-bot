@@ -98,7 +98,6 @@ def _message(bot, code, data):
     money_face = _server_money_face(bot)
     return (
         f"{money_face} **NEW DAILY CASINO CODE!!**\\n\\n"
-        f"🎁 **{data['message']}**\\n\\n"
         f"🎟️ **CODE：`{code}`**\\n"
         f"💎 **REWARD：{int(data['reward']):,} OwO**\\n\\n"
         f"👥 **先着 {int(data['max_uses'])} 人限定！**\\n"

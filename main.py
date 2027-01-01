@@ -5487,7 +5487,8 @@ casino_win_group = app_commands.Group(name="win", description="勝利ログ設�
 @casino_win_group.command(name="log", description="勝利ログの送信先チャンネルを設定する")
 @app_commands.describe(channel="Web版・Discord版の勝利ログを送るチャンネル")
 async def casino_win_log(interaction: discord.Interaction, channel: discord.TextChannel):
-    if not await require_owner(interaction):
+    if not is_owner_user(interaction.user):
+        await interaction.response.send_message("この設定はBot所有者だけが変更できます。", ephemeral=True)
         return
     if interaction.guild is None:
         await interaction.response.send_message("サーバー内で実行してね。", ephemeral=True)

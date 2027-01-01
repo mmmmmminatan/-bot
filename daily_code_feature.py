@@ -84,7 +84,7 @@ def _issue(connect, db_url, data, owner_id):
 
 def _embed(code, data):
     embed = discord.Embed(
-        title="🎁 NEW DAILY CASINO CODE!!",
+        title="<:moneyface:1588457534195376308> NEW DAILY CASINO CODE!!",
         description=(
             f"{data['message']}\n\n"
             f"Use Code **`{code}`** for **{int(data['reward']):,} OwO**\n\n"

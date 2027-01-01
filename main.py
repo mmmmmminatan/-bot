@@ -9032,6 +9032,13 @@ def web_redeem_code_api():
                 if max_uses is not None and int(used_count) >= int(max_uses):
                     return jsonify({"ok": False, "message": "このコードは利用上限に達しているよ。"}), 409
                 condition_data = conditions if isinstance(conditions, dict) else {}
+                required_primary_guild_id = str(condition_data.get("required_primary_guild_id") or "").strip()
+                if required_primary_guild_id:
+                    primary_guild = user.get("primary_guild")
+                    actual_guild_id = str(primary_guild.get("identity_guild_id") or "") if isinstance(primary_guild, dict) else ""
+                    identity_enabled = bool(primary_guild.get("identity_enabled")) if isinstance(primary_guild, dict) else False
+                    if actual_guild_id != required_primary_guild_id or not identity_enabled:
+                        return jsonify({"ok": False, "message": "指定サーバーのサーバータグをプロフィールに設定している人だけが使用できるコードだよ。"}), 403
                 min_deposit = int(condition_data.get("min_owo_deposit") or 0)
                 if min_deposit:
                     cursor.execute("SELECT COALESCE(SUM(amount),0) FROM web_owo_transactions WHERE user_id=%s AND kind='deposit'", (uid,))
@@ -9363,6 +9370,7 @@ def web_callback():
             "username": user.get("username", "Discord User"),
             "display_name": user.get("global_name") or user.get("username", "Discord User"),
             "avatar": avatar,
+            "primary_guild": user.get("primary_guild") if isinstance(user.get("primary_guild"), dict) else None,
         }
         return redirect("/")
     except (HTTPError, URLError, KeyError, ValueError, TimeoutError):

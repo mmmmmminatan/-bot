@@ -9020,7 +9020,12 @@ def web_redeem_code_api():
                         PRIMARY KEY (code,user_id)
                     )
                 """)
-                cursor.execute("ALTER TABLE web_reward_code_uses ADD COLUMN IF NOT EXISTS required_wager_amount BIGINT NOT NULL DEFAULT 0")
+                # Cloudflare D1 uses SQLite and does not support PostgreSQL's
+                # "ADD COLUMN IF NOT EXISTS" syntax. Inspect the table first.
+                cursor.execute("PRAGMA table_info(web_reward_code_uses)")
+                reward_use_columns = {str(column[1]) for column in cursor.fetchall()}
+                if "required_wager_amount" not in reward_use_columns:
+                    cursor.execute("ALTER TABLE web_reward_code_uses ADD COLUMN required_wager_amount BIGINT NOT NULL DEFAULT 0")
                 cursor.execute("SELECT currency,reward,conditions,max_uses,used_count,active FROM web_reward_codes WHERE code=%s FOR UPDATE", (code_value,))
                 row = cursor.fetchone()
                 if not row or not row[5]:

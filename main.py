@@ -2000,25 +2000,20 @@ async def on_ready():
             except discord.HTTPException:
                 print(f"[SLASH CLEANUP ERROR] guild {guild_id}")
                 traceback.print_exc()
-        # /web maintenance setup をオーナーサーバー専用として登録する。
+        # /web と /oripa 管理コマンドだけをオーナーサーバー限定で登録する。
+        # グローバルコマンドを guild scope にコピーすると、Discord上で全コマンドが
+        # グローバル版とサーバー限定版の2つ表示になるため、guild scope は一度空にする。
         owner_guild_id = 1587937255257800836
         owner_guild = discord.Object(id=owner_guild_id)
-        bot.tree.remove_command("web", guild=owner_guild)
+        bot.tree.clear_commands(guild=owner_guild)
         bot.tree.add_command(web_group, guild=owner_guild, override=True)
+        bot.tree.add_command(oripa_admin_command, guild=owner_guild, override=True)
 
-        # Keep ORIPA guild-scoped only. Publishing both global and guild
-        # copies can make Discord briefly show then hide the command while
-        # the two command scopes refresh independently.
-        bot.tree.remove_command("oripa")
         synced = await bot.tree.sync()
         print(f"グローバルスラッシュコマンド同期: {len(synced)}個")
-        bot.tree.copy_global_to(guild=owner_guild)
-        bot.tree.add_command(oripa_admin_command, guild=owner_guild, override=True)
         owner_guild_synced = await bot.tree.sync(guild=owner_guild)
         owner_names = [command.name for command in owner_guild_synced]
-        print(f"[SLASH SYNC] owner guild {owner_guild_id}: {len(owner_guild_synced)} commands; oripa_registered={'oripa' in owner_names}")
-        owner_names = [command.name for command in owner_guild_synced]
-        print(f"[SLASH SYNC] owner guild {owner_guild_id}: {len(owner_guild_synced)} guild-only commands synced: {owner_names}")
+        print(f"[SLASH SYNC] owner guild {owner_guild_id}: {len(owner_guild_synced)} guild-only commands: {owner_names}")
 
     except Exception:
         print("[SLASH SYNC ERROR]")

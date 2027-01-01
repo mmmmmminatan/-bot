@@ -2004,13 +2004,14 @@ async def on_ready():
         bot.tree.remove_command("web", guild=owner_guild)
         bot.tree.add_command(web_group, guild=owner_guild, override=True)
 
+        # Re-register ORIPA explicitly in the global tree before syncing.
+        # This guards against command-tree state being cleared by earlier setup.
+        bot.tree.add_command(oripa_admin_command, override=True)
+        global_before_sync = [command.name for command in bot.tree.get_commands()]
+        print(f"[ORIPA REGISTER] global tree contains oripa: {'oripa' in global_before_sync}; commands={global_before_sync}")
         synced = await bot.tree.sync()
         print(f"グローバルスラッシュコマンド同期: {len(synced)}個")
-        # /oripa などの追加コマンドをオーナーサーバーには即時反映する。
-        # グローバル同期の反映待ちでコマンドが見えない状態を防ぐ。
         bot.tree.copy_global_to(guild=owner_guild)
-        # Explicitly register ORIPA on the owner guild as well. This avoids
-        # relying on global command propagation or a stale copied command set.
         bot.tree.add_command(oripa_admin_command, guild=owner_guild, override=True)
         owner_guild_synced = await bot.tree.sync(guild=owner_guild)
         owner_names = [command.name for command in owner_guild_synced]

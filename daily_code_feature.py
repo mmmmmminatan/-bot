@@ -104,6 +104,7 @@ def _message(bot, code, data):
         f"### `{code}`\n\n"
         "## 💎 REWARD\n"
         f"### **{int(data['reward']):,} OwO**\n\n"
+        "## 🏷️ 条件：MBETサーバータグ設定者限定\n"
         f"## 👥 先着 {int(data['max_uses'])} 人限定！\n"
         "## 👇 下のボタンからすぐに引き換え！\n\n"
         f"🔗 {REDEEM_URL}\n"

@@ -25,6 +25,14 @@ DEFAULTS = {
 def _ensure(connection):
     with connection.cursor() as cur:
         cur.execute("""
+            CREATE TABLE IF NOT EXISTS web_reward_codes (
+                code TEXT PRIMARY KEY, currency TEXT NOT NULL CHECK (currency IN ('OWO','MTC')),
+                reward BIGINT NOT NULL CHECK (reward > 0), conditions JSONB NOT NULL DEFAULT '{}'::jsonb,
+                max_uses BIGINT, used_count BIGINT NOT NULL DEFAULT 0, active BOOLEAN NOT NULL DEFAULT TRUE,
+                created_by TEXT NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+            )
+        """)
+        cur.execute("""
             CREATE TABLE IF NOT EXISTS mbet_daily_code_settings (
                 id INTEGER PRIMARY KEY,
                 payload JSONB NOT NULL,
@@ -62,16 +70,16 @@ def _issue(connect, db_url, data, owner_id):
         with conn.cursor() as cur:
             for _ in range(12):
                 code = "MBET-" + "".join(secrets.choice(alphabet) for _ in range(6))
-                try:
-                    cur.execute("""
-                        INSERT INTO web_reward_codes
-                        (code,currency,reward,conditions,max_uses,created_by)
-                        VALUES (%s,'OWO',%s,'{"required_bet_multiplier":0,"min_owo_deposit":null}'::jsonb,%s,%s)
-                    """, (code, int(data["reward"]), int(data["max_uses"]), str(owner_id)))
-                    return code
-                except Exception as exc:
-                    if "unique" not in str(exc).lower() and "duplicate" not in str(exc).lower():
-                        raise
+                cur.execute("""
+                    INSERT INTO web_reward_codes
+                    (code,currency,reward,conditions,max_uses,created_by)
+                    VALUES (%s,'OWO',%s,'{"required_bet_multiplier":0,"min_owo_deposit":null}'::jsonb,%s,%s)
+                    ON CONFLICT (code) DO NOTHING
+                    RETURNING code
+                """, (code, int(data["reward"]), int(data["max_uses"]), str(owner_id)))
+                row = cur.fetchone()
+                if row:
+                    return row[0]
         raise RuntimeError("コードを一意に生成できませんでした")
 
 def _embed(code, data):

@@ -9,40 +9,12 @@
 *{box-sizing:border-box}
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#041225;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
 #game{position:fixed;inset:0;width:100%;height:100%;border:0;background:#141315}
-#dealer-overlay{position:fixed;z-index:999;top:env(safe-area-inset-top,0px);left:50%;transform:translateX(-50%);width:min(220px,48vw);display:flex;flex-direction:column;align-items:center;pointer-events:none;filter:drop-shadow(0 5px 12px #0009)}
-#dealer-label{margin-top:4px;padding:5px 13px;border:1px solid #f4d27c;border-radius:99px;background:linear-gradient(135deg,#183c66,#07172b);color:#ffe7a1;font-size:11px;font-weight:900;letter-spacing:.12em;white-space:nowrap}
-#doraemon{width:min(142px,32vw);height:auto;display:block}
-#dealer-talk{margin-top:-3px;padding:6px 12px;border-radius:12px;background:#fff;color:#163b65;font-size:12px;font-weight:800;box-shadow:0 3px 10px #0005;white-space:nowrap}
 #back{position:fixed;z-index:1000;top:calc(env(safe-area-inset-top,0px) + 9px);left:10px;padding:8px 12px;border:1px solid #ffffff44;border-radius:99px;background:#07172bd9;color:#fff;text-decoration:none;font-size:12px;font-weight:800}
-@media(orientation:landscape){#dealer-overlay{left:16%;top:12px;transform:none;width:150px}#doraemon{width:94px}#dealer-label{font-size:9px}#dealer-talk{font-size:10px}#back{top:10px}}
 </style>
 </head>
 <body>
 <iframe id="game" title="オンラインブラックジャック" allow="fullscreen"></iframe>
 <a id="back" href="/blackjack_tables.html">← 戻る</a>
-<div id="dealer-overlay" aria-label="ドラえもんディーラー">
-  <div id="dealer-label">DORAEMON DEALER</div>
-  <svg id="doraemon" viewBox="0 0 180 170" role="img" aria-label="ドラえもん">
-    <defs>
-      <linearGradient id="blue" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#69d8ff"/><stop offset="1" stop-color="#0872c8"/></linearGradient>
-      <linearGradient id="white" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#dcecff"/></linearGradient>
-    </defs>
-    <ellipse cx="90" cy="87" rx="77" ry="76" fill="url(#blue)" stroke="#064c91" stroke-width="4"/>
-    <path d="M20 92 Q20 40 90 40 Q160 40 160 92 Q160 145 90 151 Q20 145 20 92Z" fill="url(#white)" stroke="#c5d9ec" stroke-width="2"/>
-    <ellipse cx="69" cy="62" rx="13" ry="19" fill="#fff" stroke="#183b59" stroke-width="2"/>
-    <ellipse cx="111" cy="62" rx="13" ry="19" fill="#fff" stroke="#183b59" stroke-width="2"/>
-    <ellipse cx="72" cy="68" rx="4.5" ry="7" fill="#172b3d"/>
-    <ellipse cx="108" cy="68" rx="4.5" ry="7" fill="#172b3d"/>
-    <ellipse cx="90" cy="91" rx="9" ry="9" fill="#e83436" stroke="#a71923" stroke-width="2"/>
-    <path d="M90 101 Q90 126 70 128 Q54 129 48 113 M90 101 Q90 126 110 128 Q126 129 132 113" fill="none" stroke="#28384b" stroke-width="2.5" stroke-linecap="round"/>
-    <path d="M51 89 L15 81 M51 99 L12 99 M53 109 L18 119 M129 89 L165 81 M129 99 L168 99 M127 109 L162 119" stroke="#26384c" stroke-width="2.4" stroke-linecap="round"/>
-    <path d="M18 30 Q90 -5 162 30" fill="none" stroke="#b9eaff" stroke-width="3" opacity=".55"/>
-    <path d="M45 151 Q90 164 135 151" fill="none" stroke="#d92b37" stroke-width="7"/>
-    <rect x="70" y="149" width="40" height="10" rx="4" fill="#e7b83f" stroke="#a8791d" stroke-width="2"/>
-    <circle cx="90" cy="154" r="3" fill="#fff1a5"/>
-  </svg>
-  <div id="dealer-talk">ぼくがディーラーだよ！</div>
-</div>
 <script>
 const params=new URLSearchParams(location.search);
 const table=params.get("table")||"1";

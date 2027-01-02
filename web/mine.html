@@ -1693,12 +1693,12 @@
       });
     }
 
-    // Render the complete Mines UI immediately. The server state/balance lookup
-    // runs in the background so a slow database connection cannot delay opening.
+    // Render Mines entirely on the client when the page opens.
+    // Do not contact the server for an initial state/balance lookup.
+    // Server communication is reserved for actual gameplay actions.
     buildGridButtons();
     renderUI();
-    els.statusText.textContent = 'OWOスコアを確認しています…';
-    initializeGame();
+    els.statusText.textContent = 'OWOスコアのBETと爆弾数を設定して開始。';
   </script>
 </body>
 </html>

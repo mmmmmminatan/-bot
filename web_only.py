@@ -1181,7 +1181,7 @@ def api_blackjack_table_enter():
                 if not isinstance(shared_state, dict):
                     shared_state = {}
                 phase = str(shared_state.get("phase") or "waiting")
-                if phase in ("waiting", "finished") and not (shared_state.get("players") or shared_state.get("waiting_players")):
+                if phase == "waiting" or phase == "finished":
                     shared_state = {
                         "phase": "entry",
                         "players": [],

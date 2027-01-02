@@ -1074,6 +1074,45 @@ def api_blackjack_table_join():
                         last_activity_at=NOW(),
                         last_seen=NOW()
                 """, (uid, username))
+                # A page reload or an explicit seat exit returns this account to spectator mode.
+                # Remove any not-yet-dealt entry and refund its reserved virtual score.
+                cursor.execute("""CREATE TABLE IF NOT EXISTS web_blackjack_shared_tables (
+                    table_id SMALLINT PRIMARY KEY,
+                    state JSONB NOT NULL DEFAULT '{}'::jsonb,
+                    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                )""")
+                cursor.execute("SELECT state FROM web_blackjack_shared_tables WHERE table_id=1")
+                shared_row = cursor.fetchone()
+                shared_state = shared_row[0] if shared_row else {}
+                if isinstance(shared_state, str):
+                    shared_state = json.loads(shared_state)
+                if not isinstance(shared_state, dict):
+                    shared_state = {}
+                current_players = list(shared_state.get("players") or [])
+                waiting_players = list(shared_state.get("waiting_players") or [])
+                removed = [p for p in current_players + waiting_players
+                           if str(p.get("user_id")) == uid]
+                if removed:
+                    refund = sum(int(p.get("bet") or 0) for p in removed
+                                 if not (p.get("cards") or []))
+                    if refund > 0:
+                        cursor.execute("INSERT INTO web_owo_balances(user_id,balance) VALUES(%s,0) ON CONFLICT(user_id) DO NOTHING", (uid,))
+                        cursor.execute("UPDATE web_owo_balances SET balance=balance+%s,updated_at=NOW() WHERE user_id=%s", (refund, uid))
+                    shared_state["players"] = [p for p in current_players if str(p.get("user_id")) != uid]
+                    shared_state["waiting_players"] = [p for p in waiting_players if str(p.get("user_id")) != uid]
+                    if not shared_state["players"] and not shared_state["waiting_players"]:
+                        shared_state["phase"] = "waiting"
+                        shared_state["dealer_cards"] = []
+                        shared_state["current_index"] = -1
+                        shared_state.pop("entry_deadline_ms", None)
+                    elif shared_state.get("phase") == "playing":
+                        # If the reloading user owned the current turn, the next remaining
+                        # player inherits that index; otherwise keep the current turn aligned.
+                        removed_before = sum(1 for p in current_players[:int(shared_state.get("current_index", 0) or 0)]
+                                             if str(p.get("user_id")) == uid)
+                        shared_state["current_index"] = max(0, int(shared_state.get("current_index", 0) or 0) - removed_before)
+                    cursor.execute("UPDATE web_blackjack_shared_tables SET state=%s::jsonb,updated_at=NOW() WHERE table_id=1",
+                                   (json.dumps(shared_state),))
                 cursor.execute("SELECT seat_index FROM web_blackjack_table_presence WHERE table_id=1 AND user_id=%s", (uid,))
                 row = cursor.fetchone()
                 seat = int(row[0]) if row and row[0] is not None else None
@@ -1503,13 +1542,30 @@ def api_blackjack_shared_action():
                     if phase != "betting" or not player:
                         connection.rollback()
                         return jsonify({"ok": False, "error": "cannot_deal"}), 409
-                    # Deal in table order: each occupied player seat from right to left,
-                    # then dealer, then repeat for the second card.
+                    # Only accounts that still own a confirmed seat may receive cards.
+                    # A watcher or a reloaded/removed account must never remain in this deal.
                     visual_order = (3, 2, 4, 1, 5, 0, 6)
-                    seat_rows = {}
-                    cursor.execute("SELECT user_id,seat_index FROM web_blackjack_table_presence WHERE table_id=1")
-                    seat_rows = {str(row[0]): int(row[1]) for row in cursor.fetchall() if row[1] is not None}
-                    players.sort(key=lambda p: visual_order[seat_rows.get(str(p.get("user_id")), 3)], reverse=True)
+                    cursor.execute("""SELECT user_id,seat_index FROM web_blackjack_table_presence
+                        WHERE table_id=1 AND seat_index IS NOT NULL AND entered=TRUE""")
+                    seat_rows = {str(row[0]): int(row[1]) for row in cursor.fetchall()}
+                    valid_players = [p for p in players if str(p.get("user_id")) in seat_rows]
+                    stale_players = [p for p in players if str(p.get("user_id")) not in seat_rows]
+                    for stale in stale_players:
+                        refund = int(stale.get("bet") or 0) if not (stale.get("cards") or []) else 0
+                        if refund > 0:
+                            cursor.execute("UPDATE web_owo_balances SET balance=balance+%s,updated_at=NOW() WHERE user_id=%s",
+                                           (refund, str(stale.get("user_id"))))
+                    players = valid_players
+                    state["players"] = players
+                    if not players:
+                        state["phase"] = "waiting"
+                        state["dealer_cards"] = []
+                        state["current_index"] = -1
+                        cursor.execute("UPDATE web_blackjack_shared_tables SET state=%s::jsonb,updated_at=NOW() WHERE table_id=%s",
+                                       (json.dumps(state), table_id))
+                        connection.commit()
+                        return jsonify({"ok": True, "state": state, "no_players": True})
+                    players.sort(key=lambda p: visual_order[seat_rows[str(p.get("user_id"))]], reverse=True)
                     for p in players:
                         if p.get("status") == "waiting":
                             p["cards"] = []

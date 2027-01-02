@@ -2269,12 +2269,30 @@
       // --- 5a. 3D Dealer Character ---
       // The GLB is stored in web/assets and its Idle animation runs locally.
       let dealerAnimationMixer = null;
+      let dealerRootModel = null;
+      let dealerRightArm = null;
+      let dealerRightForeArm = null;
+      let dealerArmBase = null;
+      let dealerGestureStart = -1;
+      const dealerGestureDuration = 0.72;
       const dealerAnimationClock = new THREE.Clock();
       const dealerLoader = new THREE.GLTFLoader();
       dealerLoader.load(
         '/assets/dubai-man-in-a-white-kandura-base.glb',
         (gltf) => {
           const dealerRoot = gltf.scene;
+          dealerRootModel = dealerRoot;
+          // Remove the left-hand attachment/accessory so the dealer holds no phone or prop.
+          const handAttachment = dealerRoot.getObjectByName('attach-lefthand');
+          if (handAttachment && handAttachment.parent) handAttachment.parent.remove(handAttachment);
+          dealerRightArm = dealerRoot.getObjectByName('RightArm');
+          dealerRightForeArm = dealerRoot.getObjectByName('RightForeArm');
+          if (dealerRightArm && dealerRightForeArm) {
+            dealerArmBase = {
+              shoulder: dealerRightArm.rotation.clone(),
+              forearm: dealerRightForeArm.rotation.clone()
+            };
+          }
           const dealerBounds = new THREE.Box3().setFromObject(dealerRoot);
           const dealerSize = new THREE.Vector3();
           dealerBounds.getSize(dealerSize);
@@ -3646,6 +3664,7 @@
       }
 
       function dealOneCard(targetRole = 'player', faceUp = true, forcedRank = null) {
+        startDealerDealGesture();
         if (remainingCards <= 0) {
           showShoeToast();
           return false;
@@ -3758,6 +3777,7 @@
       }
 
       function dealOneCardToSeat(seatIdx, faceUp = true, forcedRank = null) {
+        startDealerDealGesture();
         if (seatIdx === activeSeatIndex) {
           return dealOneCard('player', faceUp, forcedRank);
         }
@@ -5802,6 +5822,30 @@
 
       applyOrientationAndLock(true);
 
+      function startDealerDealGesture() {
+        if (!dealerRightArm || !dealerRightForeArm || !dealerArmBase) return;
+        dealerGestureStart = performance.now() / 1000;
+      }
+
+      function updateDealerDealGesture(nowSeconds) {
+        if (!dealerRightArm || !dealerRightForeArm || !dealerArmBase || dealerGestureStart < 0) return;
+        const t = Math.min(1, Math.max(0, (nowSeconds - dealerGestureStart) / dealerGestureDuration));
+        // Smooth reach toward the felt, then return to the idle pose.
+        const reach = t < 0.48
+          ? Math.sin((t / 0.48) * Math.PI / 2)
+          : Math.cos(((t - 0.48) / 0.52) * Math.PI / 2);
+        dealerRightArm.rotation.copy(dealerArmBase.shoulder);
+        dealerRightForeArm.rotation.copy(dealerArmBase.forearm);
+        dealerRightArm.rotation.x += -0.72 * reach;
+        dealerRightArm.rotation.z += -0.16 * reach;
+        dealerRightForeArm.rotation.x += -0.92 * reach;
+        if (t >= 1) {
+          dealerRightArm.rotation.copy(dealerArmBase.shoulder);
+          dealerRightForeArm.rotation.copy(dealerArmBase.forearm);
+          dealerGestureStart = -1;
+        }
+      }
+
       // --- 11. Animation Loop ---
       let animationStarted = false;
       function animate() {
@@ -5859,6 +5903,7 @@
         }
 
         if (dealerAnimationMixer) dealerAnimationMixer.update(Math.min(dealerAnimationClock.getDelta(), 0.05));
+        updateDealerDealGesture(performance.now() / 1000);
         controls.update();
         renderer.render(scene, camera);
         updatePortraitTopStrip();

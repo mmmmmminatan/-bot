@@ -4468,6 +4468,7 @@
               : String(player.username || 'Player').slice(0, 18);
           });
           playableSeatCount = 7;
+          syncPlayableSeatRings();
           updateActionPanelUI();
           updateScreenHandBadge();
         }
@@ -5325,8 +5326,8 @@
               }
             }
             if (nearestSeat !== null && nearestDistance < bkOuterGroupR * 1.55) {
-              const rosterSeat = seatExpandOrder[nearestSeat];
-              enterOnlineBlackjackSeat(rosterSeat);
+              const rosterSeat = seatExpandOrder.indexOf(nearestSeat);
+              if (rosterSeat >= 0) enterOnlineBlackjackSeat(rosterSeat);
             }
           } else {
             const tf = getSeatArcTransform(activeSeatIndex);
@@ -5354,13 +5355,17 @@
       }
 
       function syncPlayableSeatRings() {
-        const activeSet = new Set(seatExpandOrder.slice(0, playableSeatCount));
+        const visibleSeatSet = new Set(seatExpandOrder.slice(0, playableSeatCount));
+        const occupiedSeatSet = new Set();
+        seatUsernames.forEach((username, visualSeat) => {
+          if (username) occupiedSeatSet.add(visualSeat);
+        });
         playableSeatRings.forEach((entry) => {
-          entry.group.visible = activeSet.has(entry.seatIndex);
+          entry.group.visible = visibleSeatSet.has(entry.seatIndex);
         });
 
         const prevTex = feltMat.map;
-        feltMat.map = createFeltTexture(activeSet);
+        feltMat.map = createFeltTexture(occupiedSeatSet);
         feltMat.needsUpdate = true;
         if (prevTex && prevTex.dispose) {
           prevTex.dispose();

@@ -4883,9 +4883,11 @@ def api_crash_cashout():
     except (TypeError, ValueError):
         client_elapsed = None
     try:
-        with db_connection(DATABASE_URL, connect_timeout=8) as connection:
+        # The table is created when a round starts. Do not run DDL on this
+        # latency-sensitive path: CREATE TABLE/INDEX checks can add avoidable
+        # catalog-lock and round-trip overhead to every cashout.
+        with db_connection(DATABASE_URL, connect_timeout=2) as connection:
             with connection.cursor() as cursor:
-                crash_ensure_table(cursor)
                 cursor.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (str(user["id"]),))
                 cursor.execute("""
                     SELECT round_id, bet, currency, crash_after_seconds,
@@ -4905,7 +4907,7 @@ def api_crash_cashout():
                 click_is_recent = (
                     client_elapsed is not None
                     and client_elapsed <= server_elapsed + 0.5
-                    and server_elapsed - client_elapsed <= 3.0
+                    and client_elapsed < float(crash_after)
                 )
                 settle_elapsed = client_elapsed if click_is_recent else server_elapsed
                 if settle_elapsed >= float(crash_after):

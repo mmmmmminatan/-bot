@@ -1899,7 +1899,7 @@ def web_only_api_plinko_local_settle():
                             break
                     if not path:
                         return jsonify({"ok":False,"error":"physics_failed"}),503
-                    pocket_centers=[center_x-(rows+1)*spacing_x/2.0+(i+0.5)*spacing_x for i in range(rows+1)]
+                    pocket_centers=[center_x-(rows+1)*spacing_x/2.0+(i+0.5)*spacing_x for i in range(len(multiplier_table[difficulty][rows]))]
                     slot_index=min(range(len(pocket_centers)),key=lambda i:abs(x-pocket_centers[i]))
                     target_x=pocket_centers[slot_index]
                     path.append({"x":round(target_x,3),"y":round(pocket_y+ball_radius,3)})

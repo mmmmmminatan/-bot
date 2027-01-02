@@ -2278,7 +2278,7 @@
       let dealerArmBase = null;
       let dealerGestureStart = -1;
       let dealerGestureSide = 1;
-      const dealerGestureDuration = 1.05;
+      const dealerGestureDuration = 1.35;
       const dealerAnimationClock = new THREE.Clock();
       const dealerLoader = new THREE.GLTFLoader();
       dealerLoader.load(
@@ -2307,7 +2307,7 @@
           const dealerSize = new THREE.Vector3();
           dealerBounds.getSize(dealerSize);
           if (dealerSize.y > 0) {
-            dealerRoot.scale.setScalar(1.62 / dealerSize.y);
+            dealerRoot.scale.setScalar(1.92 / dealerSize.y);
           }
           dealerRoot.position.set(0, 0, -2.18);
           dealerRoot.traverse((object) => {
@@ -5834,41 +5834,42 @@
 
       function startDealerDealGesture() {
         if (!dealerArmBase) return;
+        // One complete cycle: left hand collects from the shoe, right hand deals forward.
         dealerGestureStart = performance.now() / 1000;
-        dealerGestureSide *= -1;
       }
 
       function updateDealerDealGesture(nowSeconds) {
         if (!dealerArmBase || dealerGestureStart < 0) return;
         const t = Math.min(1, Math.max(0, (nowSeconds - dealerGestureStart) / dealerGestureDuration));
-        const reach = t < 0.58
-          ? Math.sin((t / 0.58) * Math.PI / 2)
-          : Math.cos(((t - 0.58) / 0.42) * Math.PI / 2);
-        const activeArm = dealerGestureSide > 0 ? dealerRightArm : dealerLeftArm;
-        const activeForearm = dealerGestureSide > 0 ? dealerRightForeArm : dealerLeftForeArm;
-        const activeBase = dealerGestureSide > 0
-          ? { shoulder: dealerArmBase.rightShoulder, forearm: dealerArmBase.rightForearm }
-          : { shoulder: dealerArmBase.leftShoulder, forearm: dealerArmBase.leftForearm };
-        const restingArm = dealerGestureSide > 0 ? dealerLeftArm : dealerRightArm;
-        const restingForearm = dealerGestureSide > 0 ? dealerLeftForeArm : dealerRightForeArm;
-        const restingBase = dealerGestureSide > 0
-          ? { shoulder: dealerArmBase.leftShoulder, forearm: dealerArmBase.leftForearm }
-          : { shoulder: dealerArmBase.rightShoulder, forearm: dealerArmBase.rightForearm };
+        const smooth = (v) => {
+          const x = Math.max(0, Math.min(1, v));
+          return x * x * (3 - 2 * x);
+        };
+        // Left hand reaches to the shoe on the dealer's left, then returns with the card.
+        const take = smooth(t / 0.42) * (1 - smooth((t - 0.27) / 0.25));
+        // Right hand takes over and extends toward the player seats to place the card.
+        const deal = smooth((t - 0.34) / 0.30) * (1 - smooth((t - 0.76) / 0.24));
 
-        activeArm.rotation.copy(activeBase.shoulder);
-        activeForearm.rotation.copy(activeBase.forearm);
-        restingArm.rotation.copy(restingBase.shoulder);
-        restingForearm.rotation.copy(restingBase.forearm);
+        dealerRightArm.rotation.copy(dealerArmBase.rightShoulder);
+        dealerRightForeArm.rotation.copy(dealerArmBase.rightForearm);
+        dealerLeftArm.rotation.copy(dealerArmBase.leftShoulder);
+        dealerLeftForeArm.rotation.copy(dealerArmBase.leftForearm);
 
-        // Reach over the felt with the shoulder and elbow; keep the other hand near the table.
-        activeArm.rotation.x += -0.78 * reach;
-        activeArm.rotation.z += dealerGestureSide > 0 ? -0.22 * reach : 0.22 * reach;
-        activeForearm.rotation.x += -1.05 * reach;
-        restingArm.rotation.x += -0.22 * reach;
-        restingForearm.rotation.x += -0.30 * reach;
+        // Character's left arm: reach toward shoe, bend elbow, then bring card inward.
+        dealerLeftArm.rotation.x += -0.52 * take;
+        dealerLeftArm.rotation.z += 0.42 * take;
+        dealerLeftForeArm.rotation.x += -0.88 * take;
+        dealerLeftForeArm.rotation.z += 0.10 * take;
+
+        // Character's right arm: extend across the felt toward the active player's seat.
+        dealerRightArm.rotation.x += -0.92 * deal;
+        dealerRightArm.rotation.z += -0.34 * deal;
+        dealerRightForeArm.rotation.x += -0.72 * deal;
+        dealerRightForeArm.rotation.z += -0.08 * deal;
+
         if (dealerSpine && dealerArmBase.spine) {
           dealerSpine.rotation.copy(dealerArmBase.spine);
-          dealerSpine.rotation.x += -0.12 * reach;
+          dealerSpine.rotation.x += -0.10 * Math.max(take, deal);
         }
 
         if (t >= 1) {

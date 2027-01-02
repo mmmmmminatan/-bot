@@ -2401,10 +2401,10 @@
       const extraSeatChipGroups = [];
       const seatExpandOrder = [3, 2, 4, 1, 5, 0, 6];
       const seatUsernames = ['', '', '', '', '', '', ''];
-      let playableSeatCount = 1;
-      let onlineOccupiedSeatIndices = null;
-      let onlineRoundSeatIndices = null;
-      let onlineOwnSeatIndex = 3;
+      let playableSeatCount = 0;
+      let onlineOccupiedSeatIndices = new Set();
+      let onlineRoundSeatIndices = new Set();
+      let onlineOwnSeatIndex = -1;
       const extraSeatCardMeshes = new Map();
       const extraSeatSplitCardMeshes = new Map();
       const chipColorHexMap = {
@@ -2498,6 +2498,7 @@
         const sideWallHeight = seatLiftY + 0.003;
 
         const seatPadGroup = new THREE.Group();
+        seatPadGroup.visible = false;
         seatPadGroup.position.set(wx, TABLE_TOP_Y + 0.0155 + seatLiftY, wz);
         seatPadGroup.rotation.y = normalAngle;
         activeSeatPadGroup = seatPadGroup;
@@ -5731,7 +5732,7 @@
       }
 
       function syncPlayableSeatRings() {
-        const activeSet = onlineOccupiedSeatIndices || new Set(seatExpandOrder.slice(0, playableSeatCount));
+        const activeSet = onlineOccupiedSeatIndices instanceof Set ? onlineOccupiedSeatIndices : new Set();
         playableSeatRings.forEach((entry) => {
           entry.group.visible = activeSet.has(entry.seatIndex);
         });

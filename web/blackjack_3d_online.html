@@ -3567,17 +3567,22 @@
           if (bjTabSideEl) bjTabSideEl.classList.remove('is-active');
         }
 
-        const canDouble = isPlayerTurn && currentSeatRanks.length === 2;
+        // Each authenticated browser may control only its own occupied seat.
+        const ownsCurrentSeat = onlineMySeat !== null &&
+          seatExpandOrder[onlineMySeat] === currentSeatIdx;
+        const canActForThisAccount = isPlayerTurn && ownsCurrentSeat &&
+          !document.body.classList.contains('is-bj-watcher');
+        const canDouble = canActForThisAccount && currentSeatRanks.length === 2;
         const canSplit =
-          isPlayerTurn &&
+          canActForThisAccount &&
           currentSeatIdx === activeSeatIndex &&
           !hasSplitHand &&
           playerHandRanks.length === 2 &&
           playerHandRanks[0] === playerHandRanks[1];
 
         if (bjBtnDoubleEl) bjBtnDoubleEl.disabled = !canDouble;
-        if (bjBtnHitEl) bjBtnHitEl.disabled = !isPlayerTurn;
-        if (bjBtnStandEl) bjBtnStandEl.disabled = !isPlayerTurn;
+        if (bjBtnHitEl) bjBtnHitEl.disabled = !canActForThisAccount;
+        if (bjBtnStandEl) bjBtnStandEl.disabled = !canActForThisAccount;
         if (bjBtnSplitEl) bjBtnSplitEl.disabled = !canSplit;
       }
 
@@ -4621,8 +4626,16 @@
             table_id: onlineTableId, seat_index: seatIndex
           });
           if (result.entered) {
+            // Show the selected seat immediately; reconcile the full roster asynchronously.
+            onlineMySeat = seatIndex;
+            activeSeatIndex = seatExpandOrder[seatIndex];
             document.body.classList.remove('is-bj-watcher');
-            await refreshOnlineBlackjackRoster();
+            seatUsernames[activeSeatIndex] = 'YOU';
+            syncPlayableSeatRings();
+            updateActionPanelUI();
+            refreshOnlineBlackjackRoster().catch(error =>
+              console.warn('Blackjack roster refresh after seat entry failed:', error)
+            );
           }
         } catch (error) {
           console.warn('Blackjack seat entry failed:', error);

@@ -578,6 +578,11 @@
       box-shadow: 0 3px 12px rgba(245, 158, 11, 0.65);
     }
 
+    body.is-bj-watcher #deal-now-btn,
+    body.is-bj-watcher #bj-action-panel {
+      display: none !important;
+    }
+
     body.is-split-active #screen-bet-badge {
       transform: translateX(calc(-50% - 34px));
     }
@@ -2384,7 +2389,7 @@
       const extraSeatChipGroups = [];
       const seatExpandOrder = [3, 2, 4, 1, 5, 0, 6];
       const seatUsernames = ['', '', '', '', '', '', ''];
-      let playableSeatCount = 1;
+      let playableSeatCount = 7;
       const extraSeatCardMeshes = new Map();
       const extraSeatSplitCardMeshes = new Map();
       const chipColorHexMap = {
@@ -3241,7 +3246,7 @@
                 const usernameEl = document.createElement('div');
                 usernameEl.className = 'screen-seat-username';
                 usernameEl.textContent = seatUsernames[seatIdx] || 'Player';
-                usernameEl.classList.toggle('is-you', seatIdx === activeSeatIndex);
+                usernameEl.classList.toggle('is-you', onlineMySeat !== null && seatIdx === activeSeatIndex);
 
                 const badgeEl = document.createElement('div');
                 badgeEl.className = 'screen-seat-badge';
@@ -3280,8 +3285,8 @@
               const isBj = total === 21 && ranksForSeat.length > 0;
 
               if (usernameEl) {
-                usernameEl.textContent = seatUsernames[seatIdx] || (seatIdx === activeSeatIndex ? 'YOU' : 'Player');
-                usernameEl.classList.toggle('is-you', seatIdx === activeSeatIndex);
+                usernameEl.textContent = seatUsernames[seatIdx] || (onlineMySeat !== null && seatIdx === activeSeatIndex ? 'YOU' : '');
+                usernameEl.classList.toggle('is-you', onlineMySeat !== null && seatIdx === activeSeatIndex);
                 usernameEl.classList.toggle('is-hidden', isRevealed);
               }
               if (badgeEl) {
@@ -4462,7 +4467,7 @@
               ? 'YOU'
               : String(player.username || 'Player').slice(0, 18);
           });
-          playableSeatCount = Math.max(1, Math.min(7, orderedPlayers.length || 1));
+          playableSeatCount = 7;
           updateActionPanelUI();
           updateScreenHandBadge();
         }
@@ -4473,6 +4478,7 @@
         if (onlineTableJoined) return;
         await blackjackPost('/api/blackjack/tables/join', { table_id: onlineTableId });
         onlineTableJoined = true;
+        document.body.classList.add('is-bj-watcher');
         await refreshOnlineBlackjackRoster();
         onlineHeartbeatTimer = window.setInterval(async () => {
           try {
@@ -4484,6 +4490,26 @@
         onlineRosterTimer = window.setInterval(() => {
           refreshOnlineBlackjackRoster().catch(error => console.warn('Blackjack roster refresh failed:', error));
         }, 3000);
+      }
+      async function enterOnlineBlackjackSeat(seatIndex) {
+        if (onlineMySeat !== null || !Number.isInteger(seatIndex) || seatIndex < 0 || seatIndex >= 7) return;
+        const occupied = (window.MBOT_BJ_ONLINE_STATE?.players || [])
+          .some(player => Number(player.seat_index) === seatIndex);
+        if (occupied) return;
+        try {
+          const result = await blackjackPost('/api/blackjack/tables/enter', {
+            table_id: onlineTableId, seat_index: seatIndex
+          });
+          if (result.entered) {
+            document.body.classList.remove('is-bj-watcher');
+            await refreshOnlineBlackjackRoster();
+          }
+        } catch (error) {
+          console.warn('Blackjack seat entry failed:', error);
+          if (error.message && error.message.includes('すでに使用')) {
+            await refreshOnlineBlackjackRoster().catch(() => {});
+          }
+        }
       }
       joinOnlineBlackjackTable().catch(error => {
         console.warn('Blackjack online table join failed:', error);
@@ -4952,7 +4978,7 @@
 
       function placeBet(spot) {
         // OwO settlement currently supports the main blackjack bet only.
-        if (spot !== 'main') return;
+        if (spot !== 'main' || onlineMySeat === null) return;
         if (
           isDealingRound ||
           isPlayerTurn ||
@@ -5286,10 +5312,27 @@
         const hits = raycaster.intersectObject(feltMesh, false);
         if (hits.length > 0) {
           const pt = tableGroup.worldToLocal(hits[0].point.clone());
-          const tf = getSeatArcTransform(activeSeatIndex);
-          const dist = Math.hypot(pt.x - tf.wx, pt.z - tf.wz);
-          if (dist < bkOuterGroupR * 1.35) {
-            placeBet('main');
+          if (onlineMySeat === null) {
+            // A watcher joins only by tapping one of the seven visible player positions.
+            let nearestSeat = null;
+            let nearestDistance = Infinity;
+            for (let seat = 0; seat < 7; seat++) {
+              const tf = getSeatArcTransform(seat);
+              const distance = Math.hypot(pt.x - tf.wx, pt.z - tf.wz);
+              if (distance < nearestDistance) {
+                nearestDistance = distance;
+                nearestSeat = seat;
+              }
+            }
+            if (nearestSeat !== null && nearestDistance < bkOuterGroupR * 1.55) {
+              const visualSeat = seatExpandOrder.indexOf(nearestSeat);
+              const rosterSeat = visualSeat >= 0 ? visualSeat : nearestSeat;
+              enterOnlineBlackjackSeat(rosterSeat);
+            }
+          } else {
+            const tf = getSeatArcTransform(activeSeatIndex);
+            const dist = Math.hypot(pt.x - tf.wx, pt.z - tf.wz);
+            if (dist < bkOuterGroupR * 1.35) placeBet('main');
           }
         }
       });

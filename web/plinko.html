@@ -978,7 +978,7 @@
         const authoritativeSlot = Number(result.slot_index);
         const rawMultiplier = MULTIPLIERS[ball.difficulty][ball.rows][authoritativeSlot];
         const payout = Number(result.payout);
-        recordResult(ball.bet, rawMultiplier, authoritativeSlot, ball.difficulty, payout);
+        recordResult(ball.bet, rawMultiplier, authoritativeSlot, ball.difficulty, payout, ball.rows);
       } catch(error) {
         console.error('[PLINKO] payout persistence failed:', error);
         showToast('残高の保存に失敗しました。残高を確認してください。', 'error');
@@ -1065,7 +1065,7 @@
       el.profitChartAreaBelow.setAttribute('d', areaD);
     }
 
-    function recordResult(bet,mult,slotIndex,difficulty,payout) {
+    function recordResult(bet,mult,slotIndex,difficulty,payout,roundRows=state.rows) {
       const net=payout-bet;
       state.balance=Math.max(0, state.balance + payout);
       updateBalanceUI();
@@ -1075,7 +1075,7 @@
       state.stats.series.push(state.stats.profit);
       if(state.stats.series.length>60)state.stats.series.shift();
       updateStatsUI();
-      const totalSlots=MULTIPLIERS[difficulty][state.rows].length;
+      const totalSlots=MULTIPLIERS[difficulty][roundRows].length;
       const color=getSlotColor(slotIndex,totalSlots,difficulty);
       pulseSlot(slotIndex);pushHistory(mult,color);sound.playSlotHit(mult);
       // Balance and payout changes are silent; keep only the visual result effects.

@@ -2939,3 +2939,27 @@ body.mbot-more-open #mbotMoreDialog.mbot-more-dialog[open]::backdrop {
   background-image: none !important;
   opacity: 1 !important;
 }
+
+
+/* 2027-01-02 FIX: keep the More drawer entirely between the fixed header and bottom dock on mobile. */
+@media (max-width: 680px) {
+  body.mbot-more-open #mbotMoreDialog.mbot-more-dialog[open] {
+    position: fixed !important;
+    inset: calc(64px + env(safe-area-inset-top, 0px) + 12px) 14px
+      calc(68px + env(safe-area-inset-bottom, 0px) + 12px) 14px !important;
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 18px 14px !important;
+    box-sizing: border-box !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    overscroll-behavior: contain !important;
+    -webkit-overflow-scrolling: touch !important;
+    border-radius: 28px !important;
+  }
+}

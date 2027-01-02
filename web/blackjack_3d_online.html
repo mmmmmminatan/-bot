@@ -579,8 +579,17 @@
     }
 
     body.is-bj-watcher #deal-now-btn,
-    body.is-bj-watcher #bj-action-panel {
+    body.is-bj-watcher #bj-action-panel,
+    body.is-bj-watcher #bet-ui-wrap,
+    body.is-bj-watcher #chip-dock-wrap,
+    body.is-bj-watcher #bet-pp-chips,
+    body.is-bj-watcher #bet-21p3-chips,
+    body.is-bj-watcher #seat-add-btn,
+    body.is-bj-watcher #seat-sub-btn,
+    body.is-bj-watcher #landscape-chip-bar {
       display: none !important;
+      opacity: 0 !important;
+      pointer-events: none !important;
     }
 
     body.is-split-active #screen-bet-badge {
@@ -5356,9 +5365,13 @@
 
       function syncPlayableSeatRings() {
         const visibleSeatSet = new Set(seatExpandOrder.slice(0, playableSeatCount));
+        // seatUsernames is indexed by visual position, while the felt texture
+        // and 3D hit targets use the server's physical seat index.
         const occupiedSeatSet = new Set();
         seatUsernames.forEach((username, visualSeat) => {
-          if (username) occupiedSeatSet.add(visualSeat);
+          if (!username) return;
+          const physicalSeat = seatExpandOrder.indexOf(visualSeat);
+          if (physicalSeat >= 0) occupiedSeatSet.add(physicalSeat);
         });
         playableSeatRings.forEach((entry) => {
           entry.group.visible = visibleSeatSet.has(entry.seatIndex);

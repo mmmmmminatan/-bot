@@ -1104,7 +1104,7 @@ def api_blackjack_table_enter():
             with connection.cursor() as cursor:
                 # D1 HTTP adapter has no PostgreSQL advisory locks; seat uniqueness is enforced by the unique index.
                 cursor.execute("DELETE FROM web_blackjack_table_presence WHERE last_activity_at < datetime('now','-3 minutes')")
-                cursor.execute("SELECT seat_index FROM web_blackjack_table_presence WHERE table_id=1 AND user_id=%s FOR UPDATE", (uid,))
+                cursor.execute("SELECT seat_index FROM web_blackjack_table_presence WHERE table_id=1 AND user_id=%s", (uid,))
                 own = cursor.fetchone()
                 if not own:
                     connection.rollback()
@@ -1112,7 +1112,7 @@ def api_blackjack_table_enter():
                 if own[0] is not None and int(own[0]) != seat_index:
                     connection.rollback()
                     return jsonify({"ok": False, "error": "already_seated", "message": "すでに別の席に参加しています。"}), 409
-                cursor.execute("SELECT user_id FROM web_blackjack_table_presence WHERE table_id=1 AND seat_index=%s AND user_id<>%s FOR UPDATE", (seat_index, uid))
+                cursor.execute("SELECT user_id FROM web_blackjack_table_presence WHERE table_id=1 AND seat_index=%s AND user_id<>%s", (seat_index, uid))
                 occupied = cursor.fetchone()
                 if occupied:
                     connection.rollback()

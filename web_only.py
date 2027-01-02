@@ -1165,6 +1165,36 @@ def api_blackjack_table_enter():
                     SET username=%s,seat_index=%s,entered=TRUE,last_activity_at=NOW(),last_seen=NOW()
                     WHERE table_id=1 AND user_id=%s
                 """, (username, seat_index, uid))
+                # The first seated player starts one shared 10-second entry window.
+                # Every browser, including spectators, reads this same deadline.
+                cursor.execute("""CREATE TABLE IF NOT EXISTS web_blackjack_shared_tables (
+                    table_id SMALLINT PRIMARY KEY,
+                    state JSONB NOT NULL DEFAULT '{}'::jsonb,
+                    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                )""")
+                cursor.execute("INSERT INTO web_blackjack_shared_tables(table_id,state) VALUES(1,'{}'::jsonb) ON CONFLICT(table_id) DO NOTHING")
+                cursor.execute("SELECT state FROM web_blackjack_shared_tables WHERE table_id=1 FOR UPDATE")
+                shared_row = cursor.fetchone()
+                shared_state = shared_row[0] if shared_row else {}
+                if isinstance(shared_state, str):
+                    shared_state = json.loads(shared_state)
+                if not isinstance(shared_state, dict):
+                    shared_state = {}
+                phase = str(shared_state.get("phase") or "waiting")
+                if phase in ("waiting", "finished") and not (shared_state.get("players") or shared_state.get("waiting_players")):
+                    shared_state = {
+                        "phase": "entry",
+                        "players": [],
+                        "waiting_players": [],
+                        "dealer_cards": [],
+                        "shoe": _bj_new_shoe(),
+                        "current_index": -1,
+                        "round_id": secrets.token_urlsafe(12),
+                        "entry_deadline_ms": int(__import__("time").time() * 1000) + 10000
+                    }
+                    secrets.SystemRandom().shuffle(shared_state["shoe"])
+                    cursor.execute("UPDATE web_blackjack_shared_tables SET state=%s::jsonb,updated_at=NOW() WHERE table_id=1",
+                                   (json.dumps(shared_state),))
             connection.commit()
         return jsonify({"ok": True, "table_id": 1, "seat_index": seat_index, "entered": True})
     except Exception:

@@ -1441,7 +1441,7 @@ def api_blackjack_shared_action():
         bet = int(data.get("bet", 0))
     except (TypeError, ValueError):
         return jsonify({"ok": False, "error": "invalid_request"}), 400
-    if table_id != 1 or action not in ("start", "open_entry", "deal", "hit", "stand", "double"):
+    if table_id != 1 or action not in ("start", "open_entry", "add_bet", "deal", "hit", "stand", "double"):
         return jsonify({"ok": False, "error": "invalid_request"}), 400
 
     uid = str(user["id"])
@@ -1468,6 +1468,40 @@ def api_blackjack_shared_action():
                 phase = state.get("phase", "waiting")
                 player = next((p for p in players if p.get("user_id") == uid), None)
                 queued = next((p for p in waiting if p.get("user_id") == uid), None)
+
+                if action == "add_bet":
+                    if phase not in ("entry", "betting"):
+                        connection.rollback()
+                        return jsonify({"ok": False, "error": "betting_closed"}), 409
+                    now_ms = int(__import__("time").time() * 1000)
+                    deadline_ms = int(state.get("entry_deadline_ms", 0) or 0)
+                    if deadline_ms and now_ms > deadline_ms:
+                        connection.rollback()
+                        return jsonify({"ok": False, "error": "entry_expired"}), 409
+                    if bet < 1 or bet > 100000000:
+                        connection.rollback()
+                        return jsonify({"ok": False, "error": "invalid_bet"}), 400
+                    cursor.execute("""SELECT seat_index,entered FROM web_blackjack_table_presence
+                        WHERE table_id=1 AND user_id=%s FOR UPDATE""", (uid,))
+                    presence = cursor.fetchone()
+                    if not presence or presence[0] is None or not bool(presence[1]):
+                        connection.rollback()
+                        return jsonify({"ok": False, "error": "seat_not_registered"}), 409
+                    pending = list(state.get("pending_bets") or [])
+                    existing = next((item for item in pending if str(item.get("user_id")) == uid), None)
+                    if existing is None:
+                        existing = {"user_id": uid, "username": display,
+                                    "seat_index": int(presence[0]), "bet": 0}
+                        pending.append(existing)
+                    existing["bet"] = int(existing.get("bet") or 0) + bet
+                    existing["seat_index"] = int(presence[0])
+                    state["pending_bets"] = pending
+                    cursor.execute("UPDATE web_blackjack_shared_tables SET state=%s::jsonb,updated_at=NOW() WHERE table_id=%s",
+                                   (json.dumps(state), table_id))
+                    connection.commit()
+                    public_state = dict(state)
+                    public_state.pop("shoe", None)
+                    return jsonify({"ok": True, "state": public_state})
 
                 if action == "open_entry":
                     if phase == "finished":

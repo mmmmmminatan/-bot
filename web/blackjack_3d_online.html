@@ -1974,7 +1974,7 @@
         0.1,
         80
       );
-      camera.position.set(0, 2.75, 3.65);
+      camera.position.set(0, 3.05, 4.05);
 
       const renderer = new THREE.WebGLRenderer({
         antialias: true,
@@ -1993,7 +1993,7 @@
       const controls = new THREE.OrbitControls(camera, renderer.domElement);
       controls.enableDamping = true;
       controls.dampingFactor = 0.06;
-      controls.target.set(0, 0.72, 0.12);
+      controls.target.set(0, 0.88, -0.05);
       controls.minDistance = 1.4;
       controls.maxDistance = 16.0;
       controls.maxPolarAngle = Math.PI / 2 - 0.04;
@@ -2279,9 +2279,9 @@
           const dealerSize = new THREE.Vector3();
           dealerBounds.getSize(dealerSize);
           if (dealerSize.y > 0) {
-            dealerRoot.scale.setScalar(1.62 / dealerSize.y);
+            dealerRoot.scale.setScalar(2.15 / dealerSize.y);
           }
-          dealerRoot.position.set(0, 0, -2.08);
+          dealerRoot.position.set(0, 0, -2.32);
           dealerRoot.traverse((object) => {
             if (object.isMesh) {
               object.castShadow = true;

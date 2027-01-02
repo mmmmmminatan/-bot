@@ -2951,17 +2951,19 @@ def api_mine_state():
                 # a first-time visitor could hit "no such table" and never load
                 # the authoritative balance or recover an existing round.
                 mine_ensure_table(cursor)
-                if currency == "OWO":
-                    score = excavation_read_score(cursor, str(user["id"]), currency)
+                cursor.execute("""
+                    SELECT round_id,board_size,bomb_count,bet,bomb_positions,revealed_positions,status,payout,currency
+                    FROM web_mine_rounds WHERE user_id=%s AND status='active'
+                    ORDER BY round_id DESC LIMIT 1
+                """, (str(user["id"]),))
+                active_round = cursor.fetchone()
+                active_currency = active_round[8] if active_round else currency
+                if active_currency == "OWO":
+                    score = excavation_read_score(cursor, str(user["id"]), active_currency)
                 else:
                     score = read_score(user["id"])
-                cursor.execute("""
-                    SELECT round_id,board_size,bomb_count,bet,bomb_positions,revealed_positions,status,payout
-                    FROM web_mine_rounds WHERE user_id=%s AND currency=%s AND status='active'
-                    ORDER BY round_id DESC LIMIT 1
-                """, (str(user["id"]), currency))
-                game = mine_round_payload(cursor.fetchone())
-        return jsonify({"balance": score, "currency": currency, "game": game})
+                game = mine_round_payload(active_round[:8]) if active_round else None
+        return jsonify({"balance": score, "currency": active_currency, "game": game})
     except Exception:
         app.logger.exception("Mine state failed")
         return jsonify({"error": "state_unavailable"}), 503

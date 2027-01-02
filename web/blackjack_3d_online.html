@@ -586,7 +586,12 @@
     body.is-bj-watcher #bet-21p3-chips,
     body.is-bj-watcher #seat-add-btn,
     body.is-bj-watcher #seat-sub-btn,
-    body.is-bj-watcher #landscape-chip-bar {
+    body.is-bj-watcher #portrait-clear-btn,
+    body.is-bj-watcher #portrait-double-btn,
+    body.is-bj-watcher #landscape-chip-bar,
+    body.is-bj-watcher #screen-bet-badge,
+    body.is-bj-watcher #screen-bet-badge-split,
+    body.is-bj-watcher #screen-seat-badges {
       display: none !important;
       opacity: 0 !important;
       pointer-events: none !important;
@@ -4449,6 +4454,8 @@
       let onlineHeartbeatTimer = null;
       let onlineRosterTimer = null;
       let onlineMySeat = null;
+      // Start in spectator mode immediately; only a confirmed server seat enables betting.
+      document.body.classList.add('is-bj-watcher');
       async function refreshOnlineBlackjackRoster() {
         const response = await fetch('/api/blackjack/tables/state?table_id=' + onlineTableId, {
           credentials: 'same-origin', cache: 'no-store'
@@ -4464,6 +4471,8 @@
             ? Number(rawMySeat) : -1;
           onlineMySeat = Number.isInteger(resolvedSeat) && resolvedSeat >= 0 && resolvedSeat < 7
             ? resolvedSeat : null;
+          // Watcher/participant UI must always follow the authoritative server seat state.
+          document.body.classList.toggle('is-bj-watcher', onlineMySeat === null);
           if (onlineMySeat !== null) activeSeatIndex = seatExpandOrder[onlineMySeat];
 
           seatUsernames.fill('');
@@ -5373,8 +5382,10 @@
           const physicalSeat = seatExpandOrder.indexOf(visualSeat);
           if (physicalSeat >= 0) occupiedSeatSet.add(physicalSeat);
         });
+        // Only seats actually reserved by a player get the gold betting ring.
+        // Empty seats remain tappable silhouettes.
         playableSeatRings.forEach((entry) => {
-          entry.group.visible = visibleSeatSet.has(entry.seatIndex);
+          entry.group.visible = occupiedSeatSet.has(entry.seatIndex);
         });
 
         const prevTex = feltMat.map;

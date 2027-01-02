@@ -2324,7 +2324,7 @@
             dealerRoot.scale.setScalar(2.55 / dealerSize.y);
           }
           // Seat the dealer behind the table: lower the body and bend both legs at hips/knees.
-          dealerRoot.position.set(0, -0.28, -1.72);
+          dealerRoot.position.set(0, -0.38, -1.72);
           dealerSeatPose = {
             hips: dealerHips ? dealerHips.rotation.clone() : null,
             leftUpLeg: dealerLeftUpLeg ? dealerLeftUpLeg.rotation.clone() : null,
@@ -5924,8 +5924,12 @@
         aimBoneAt(dealerLeftArm, dealerLeftForeArm, dealerLeftHand, leftTarget, dealerArmBase.leftShoulder, dealerArmBase.leftForearm);
         aimBoneAt(dealerRightArm, dealerRightForeArm, dealerRightHand, rightTarget, dealerArmBase.rightShoulder, dealerArmBase.rightForearm);
         if (dealerSpine && dealerArmBase.spine) {
+          const reachBlend = Math.max(pickup * (1 - returnFromShoe), rightDeal);
+          const forwardLean = 0.30 * reachBlend;
+          const sideLean = (t < 0.52 ? 0.055 : -0.035) * Math.sin(Math.PI * t);
           dealerSpine.rotation.copy(dealerArmBase.spine);
-          dealerSpine.rotation.x -= 0.12 * Math.max(pickup, rightDeal);
+          dealerSpine.rotation.x -= forwardLean;
+          dealerSpine.rotation.z += sideLean;
         }
 
         dealerRootModel.updateMatrixWorld(true);

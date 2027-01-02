@@ -561,8 +561,8 @@
       let enabled = true;
       const sources = {
         click: '/common-assets/audio/sfxmint-ui-click-87.mp3',
-        gem: '/common-assets/audio/extracted-full-audio.mp3',
-        mine: '/common-assets/audio/gem-chirin.mp3'
+        gem: '/common-assets/audio/gem-chirin.mp3',
+        mine: '/common-assets/audio/extracted-full-audio.mp3'
       };
       const pools = Object.fromEntries(
         Object.entries(sources).map(([name, src]) => {
@@ -621,11 +621,8 @@
         enabled = Boolean(value);
         if (!enabled) {
           Object.values(pools).forEach(pool => {
-            pool.active.forEach(audio => {
-              audio.pause();
-              audio.currentTime = 0;
-            });
-            pool.active = [];
+            pool.audio.pause();
+            pool.audio.currentTime = 0;
           });
         }
       }

@@ -397,7 +397,42 @@
       margin-left:5px!important;
     }
 
-  </style>
+  
+/* Stake-style search experience: keep the shared header and bottom capsules visible. */
+.mbot-search-screen{
+ position:fixed!important;top:calc(env(safe-area-inset-top,0px) + 78px)!important;
+ right:8px!important;bottom:calc(104px + env(safe-area-inset-bottom,0px))!important;left:8px!important;
+ z-index:99990!important;overflow-y:auto!important;overscroll-behavior:contain!important;
+ padding:22px 18px 30px!important;border:1px solid rgba(160,180,190,.24)!important;
+ border-radius:34px!important;background:#19272e!important;color:#f4f6f7!important;
+ box-shadow:0 14px 45px rgba(0,0,0,.34)!important;
+}
+.mbot-search-head{gap:12px!important;margin:0 0 20px!important}
+.mbot-search-input{height:58px!important;border:1px solid #56616a!important;border-radius:17px!important;background:#11191d!important;padding:0 18px!important;font-size:16px!important}
+.mbot-search-close{width:42px!important;height:48px!important;font-size:32px!important}
+.mbot-search-tabs{display:flex!important;gap:0!important;padding:5px!important;margin:0 0 26px!important;border-radius:30px!important;background:#10171b!important}
+.mbot-search-tab{flex:1 1 50%!important;padding:15px 10px!important;border-radius:26px!important;background:transparent!important;color:#f4f6f7!important;font-size:16px!important}
+.mbot-search-tab.active{background:#35434b!important}
+.mbot-search-results{display:block!important}
+.mbot-search-group{margin:0 0 25px!important}
+.mbot-search-title{display:flex!important;align-items:center!important;gap:10px!important;margin:0 0 16px!important;font-size:20px!important;font-weight:900!important}
+.mbot-search-title span{margin-left:2px;font-size:25px}
+.mbot-search-row{display:flex!important;gap:12px!important;overflow-x:auto!important;overflow-y:hidden!important;padding:0 0 8px!important;scrollbar-width:none!important}
+.mbot-search-row::-webkit-scrollbar{display:none!important}
+.mbot-search-card{display:flex!important;flex:0 0 145px!important;width:145px!important;min-width:145px!important;max-width:145px!important;flex-direction:column!important;gap:7px!important;color:#f5f7f8!important;text-decoration:none!important}
+.mbot-search-card .game-icon{display:block!important;width:145px!important;height:205px!important;aspect-ratio:auto!important;object-fit:cover!important;border-radius:17px!important;overflow:hidden!important}
+.mbot-search-card .game-icon img,.mbot-search-card img.game-icon{width:100%!important;height:100%!important;object-fit:cover!important;border-radius:17px!important}
+.mbot-search-card .game-name{font-size:13px!important;font-weight:750!important;line-height:1.25!important}
+.mbot-search-results:has(>.mbot-search-card){display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:14px!important}
+.mbot-search-results:has(>.mbot-search-card) .mbot-search-card{width:100%!important;min-width:0!important;max-width:none!important}
+.mbot-search-results:has(>.mbot-search-card) .mbot-search-card .game-icon{width:100%!important;height:auto!important;aspect-ratio:3/4!important}
+.mbot-search-sports-card{display:flex;flex-direction:column;gap:10px;padding:24px;border:1px solid #39464e;border-radius:20px;background:#202e35;color:#fff;text-decoration:none}
+.mbot-search-sports-icon{font-size:42px}
+.mbot-search-sports-card strong{font-size:20px}
+.mbot-search-sports-card span:last-child{color:#b7c3ca;font-size:13px}
+@media(min-width:681px){.mbot-search-screen{left:50%!important;right:auto!important;width:min(900px,calc(100vw - 32px))!important;transform:translateX(-50%)!important}}
+
+</style>
 <link rel="stylesheet" href="/global-header.css?v=20270102-4"><script defer src="/global-header.js?v=20270102-4"></script>
 
     <style id="temporary-minimal-game-list">
@@ -1658,16 +1693,35 @@
     const searchInput=document.getElementById('mbotSearchInput');
     const searchTabs=document.getElementById('mbotSearchTabs');
     const searchResults=document.getElementById('mbotSearchResults');
-    let searchCategory='all';
+    let searchCategory='casino';
     const searchGroups=[...document.querySelectorAll('main .game-category')].map(section=>({title:section.querySelector('.section-head h2')?.innerText.trim()||'ゲーム',games:[...section.querySelectorAll('a.game')]})).filter(group=>group.games.length);
+    const allSearchGames=searchGroups.flatMap(g=>g.games);
+    const makeSearchCard=a=>{const card=a.cloneNode(true);card.classList.add('mbot-search-card');return card;};
     const renderSearch=()=>{
       if(!searchResults)return;
       const q=(searchInput?.value||'').trim().toLocaleLowerCase();
       searchResults.replaceChildren();
-      const group=searchGroups.find((g,i)=>String(i)===searchCategory);
-      const pool=group?group.games:searchGroups.flatMap(g=>g.games);
-      pool.filter(a=>!q||((a.innerText+' '+a.getAttribute('aria-label')).toLocaleLowerCase().includes(q))).forEach(a=>searchResults.append(a.cloneNode(true)));
-      document.getElementById('mbotSearchTitle').textContent=q?'検索結果':(group?group.title:'あなたへのおすすめゲーム');
+      const casinoGames=allSearchGames.filter(a=>!q||((a.innerText+' '+a.getAttribute('aria-label')+' '+a.href).toLocaleLowerCase().includes(q)));
+      if(searchCategory==='sports'){
+        const sport=document.createElement('a');sport.className='mbot-search-sports-card';sport.href='/sports.html';
+        sport.innerHTML='<span class="mbot-search-sports-icon">⚽</span><strong>スポーツブック</strong><span>サッカー・各リーグの試合を見る ›</span>';
+        if(!q||'スポーツブック サッカー jリーグ プレミアリーグ ラリーガ チャンピオンズリーグ'.includes(q))searchResults.append(sport);
+        document.getElementById('mbotSearchTitle').textContent=q?'スポーツの検索結果':'スポーツブック';
+      }else if(q){
+        casinoGames.forEach(a=>searchResults.append(makeSearchCard(a)));
+        document.getElementById('mbotSearchTitle').textContent='検索結果';
+      }else{
+        const addRow=(title,games,icon)=>{
+          if(!games.length)return;
+          const section=document.createElement('section');section.className='mbot-search-group';
+          const heading=document.createElement('h2');heading.className='mbot-search-title';heading.innerHTML=icon+' '+title+' <span>›</span>';section.append(heading);
+          const row=document.createElement('div');row.className='mbot-search-row';
+          games.forEach(a=>row.append(makeSearchCard(a)));section.append(row);searchResults.append(section);
+        };
+        addRow('あなたへのおすすめゲーム',casinoGames.slice(0,8),'♨');
+        addRow('トレンドのゲーム',casinoGames.slice(8,16),'♧');
+        addRow('すべてのゲーム',casinoGames.slice(16),'✦');
+      }
       if(!searchResults.children.length){const empty=document.createElement('p');empty.textContent='ゲームが見つかりません。';empty.style.gridColumn='1/-1';empty.style.opacity='.65';searchResults.append(empty);}
     };
     const openSearch=()=>{
@@ -1675,7 +1729,7 @@
       if(!screen.hidden)close();
       searchScreen.hidden=false;document.body.style.overflow='hidden';
       searchTabs.replaceChildren();
-      [['all','すべて'],...searchGroups.map((g,i)=>[String(i),g.title])].forEach(([key,label])=>{
+      [['casino','カジノ'],['sports','スポーツブック']].forEach(([key,label])=>{
         const button=document.createElement('button');button.type='button';button.className='mbot-search-tab'+(searchCategory===key?' active':'');button.textContent=label;
         button.addEventListener('click',()=>{searchCategory=key;searchTabs.querySelectorAll('button').forEach(b=>b.classList.toggle('active',b===button));renderSearch();});
         searchTabs.append(button);
@@ -1685,6 +1739,7 @@
     const closeSearch=()=>{searchScreen.hidden=true;document.body.style.overflow='';};
     document.getElementById('navSearch').addEventListener('click',e=>{e.preventDefault();if(!searchScreen.hidden){closeSearch();return}openSearch();});
     document.getElementById('mbotSearchClose').addEventListener('click',closeSearch);
+    if(new URLSearchParams(location.search).get('focus')==='search')openSearch();
     searchInput?.addEventListener('input',renderSearch);
     searchScreen?.addEventListener('click',e=>{if(e.target===searchScreen)closeSearch();});
     document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!screen.hidden)close();});

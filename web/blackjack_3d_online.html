@@ -2321,10 +2321,10 @@
           const dealerSize = new THREE.Vector3();
           dealerBounds.getSize(dealerSize);
           if (dealerSize.y > 0) {
-            dealerRoot.scale.setScalar(1.92 / dealerSize.y);
+            dealerRoot.scale.setScalar(2.55 / dealerSize.y);
           }
           // Seat the dealer behind the table: lower the body and bend both legs at hips/knees.
-          dealerRoot.position.set(0, -0.30, -2.18);
+          dealerRoot.position.set(0, -0.12, -1.72);
           dealerSeatPose = {
             hips: dealerHips ? dealerHips.rotation.clone() : null,
             leftUpLeg: dealerLeftUpLeg ? dealerLeftUpLeg.rotation.clone() : null,

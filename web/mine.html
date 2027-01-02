@@ -565,27 +565,53 @@
         mine: '/common-assets/audio/gem-chirin.mp3'
       };
       const pools = Object.fromEntries(
-        Object.entries(sources).map(([name, src]) => [name, {
-          src,
-          active: []
-        }])
+        Object.entries(sources).map(([name, src]) => {
+          const audio = new Audio(src);
+          audio.preload = 'auto';
+          return [name, { src, audio, unlocked: false }];
+        })
       );
+
+      // Reuse the same audio elements that were activated by the user's tap.
+      // Creating a fresh Audio after the server response can be blocked by iOS Safari.
+      function unlockAudio() {
+        Object.values(pools).forEach(pool => {
+          if (pool.unlocked) return;
+          const audio = pool.audio;
+          try {
+            audio.muted = true;
+            const promise = audio.play();
+            if (promise && typeof promise.then === 'function') {
+              promise.then(() => {
+                audio.pause();
+                audio.currentTime = 0;
+                audio.muted = false;
+                pool.unlocked = true;
+              }).catch(() => {
+                audio.muted = false;
+              });
+            } else {
+              audio.pause();
+              audio.currentTime = 0;
+              audio.muted = false;
+              pool.unlocked = true;
+            }
+          } catch (error) {
+            audio.muted = false;
+          }
+        });
+      }
 
       function playAsset(name, volume = 0.72) {
         if (!enabled) return;
         const pool = pools[name];
         if (!pool) return;
         try {
-          const audio = new Audio(pool.src);
-          audio.preload = 'auto';
+          const audio = pool.audio;
+          audio.muted = false;
           audio.volume = Math.max(0, Math.min(1, volume));
-          pool.active.push(audio);
-          const cleanup = () => {
-            pool.active = pool.active.filter(item => item !== audio);
-          };
-          audio.addEventListener('ended', cleanup, { once: true });
-          audio.addEventListener('error', cleanup, { once: true });
-          audio.play().catch(cleanup);
+          audio.currentTime = 0;
+          audio.play().catch(error => console.warn('[MINE SOUND]', name, error));
         } catch (error) {
           console.warn('[MINE SOUND]', name, error);
         }
@@ -609,7 +635,7 @@
       }
 
       // Click sound is reserved for the BET action only.
-      function playClick() {}
+      function playClick() { unlockAudio(); }
 
       function playBet() {
         playAsset('click', 0.55);

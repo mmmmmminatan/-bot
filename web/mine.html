@@ -1545,8 +1545,9 @@
       } else if (state.active) {
         cashoutRound();
       } else {
-        SoundEngine.playBet();
+        // Start the round first so optional audio playback can never block BET.
         startRound();
+        try { SoundEngine.playBet(); } catch (error) { console.warn('[MINE BET SOUND]', error); }
       }
     });
 

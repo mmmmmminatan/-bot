@@ -2272,9 +2272,13 @@
       let dealerRootModel = null;
       let dealerRightArm = null;
       let dealerRightForeArm = null;
+      let dealerLeftArm = null;
+      let dealerLeftForeArm = null;
+      let dealerSpine = null;
       let dealerArmBase = null;
       let dealerGestureStart = -1;
-      const dealerGestureDuration = 0.72;
+      let dealerGestureSide = 1;
+      const dealerGestureDuration = 1.05;
       const dealerAnimationClock = new THREE.Clock();
       const dealerLoader = new THREE.GLTFLoader();
       dealerLoader.load(
@@ -2287,10 +2291,16 @@
           if (handAttachment && handAttachment.parent) handAttachment.parent.remove(handAttachment);
           dealerRightArm = dealerRoot.getObjectByName('RightArm');
           dealerRightForeArm = dealerRoot.getObjectByName('RightForeArm');
-          if (dealerRightArm && dealerRightForeArm) {
+          dealerLeftArm = dealerRoot.getObjectByName('LeftArm');
+          dealerLeftForeArm = dealerRoot.getObjectByName('LeftForeArm');
+          dealerSpine = dealerRoot.getObjectByName('Spine1');
+          if (dealerRightArm && dealerRightForeArm && dealerLeftArm && dealerLeftForeArm) {
             dealerArmBase = {
-              shoulder: dealerRightArm.rotation.clone(),
-              forearm: dealerRightForeArm.rotation.clone()
+              rightShoulder: dealerRightArm.rotation.clone(),
+              rightForearm: dealerRightForeArm.rotation.clone(),
+              leftShoulder: dealerLeftArm.rotation.clone(),
+              leftForearm: dealerLeftForeArm.rotation.clone(),
+              spine: dealerSpine ? dealerSpine.rotation.clone() : null
             };
           }
           const dealerBounds = new THREE.Box3().setFromObject(dealerRoot);
@@ -5823,25 +5833,50 @@
       applyOrientationAndLock(true);
 
       function startDealerDealGesture() {
-        if (!dealerRightArm || !dealerRightForeArm || !dealerArmBase) return;
+        if (!dealerArmBase) return;
         dealerGestureStart = performance.now() / 1000;
+        dealerGestureSide *= -1;
       }
 
       function updateDealerDealGesture(nowSeconds) {
-        if (!dealerRightArm || !dealerRightForeArm || !dealerArmBase || dealerGestureStart < 0) return;
+        if (!dealerArmBase || dealerGestureStart < 0) return;
         const t = Math.min(1, Math.max(0, (nowSeconds - dealerGestureStart) / dealerGestureDuration));
-        // Smooth reach toward the felt, then return to the idle pose.
-        const reach = t < 0.48
-          ? Math.sin((t / 0.48) * Math.PI / 2)
-          : Math.cos(((t - 0.48) / 0.52) * Math.PI / 2);
-        dealerRightArm.rotation.copy(dealerArmBase.shoulder);
-        dealerRightForeArm.rotation.copy(dealerArmBase.forearm);
-        dealerRightArm.rotation.x += -0.72 * reach;
-        dealerRightArm.rotation.z += -0.16 * reach;
-        dealerRightForeArm.rotation.x += -0.92 * reach;
+        const reach = t < 0.58
+          ? Math.sin((t / 0.58) * Math.PI / 2)
+          : Math.cos(((t - 0.58) / 0.42) * Math.PI / 2);
+        const activeArm = dealerGestureSide > 0 ? dealerRightArm : dealerLeftArm;
+        const activeForearm = dealerGestureSide > 0 ? dealerRightForeArm : dealerLeftForeArm;
+        const activeBase = dealerGestureSide > 0
+          ? { shoulder: dealerArmBase.rightShoulder, forearm: dealerArmBase.rightForearm }
+          : { shoulder: dealerArmBase.leftShoulder, forearm: dealerArmBase.leftForearm };
+        const restingArm = dealerGestureSide > 0 ? dealerLeftArm : dealerRightArm;
+        const restingForearm = dealerGestureSide > 0 ? dealerLeftForeArm : dealerRightForeArm;
+        const restingBase = dealerGestureSide > 0
+          ? { shoulder: dealerArmBase.leftShoulder, forearm: dealerArmBase.leftForearm }
+          : { shoulder: dealerArmBase.rightShoulder, forearm: dealerArmBase.rightForearm };
+
+        activeArm.rotation.copy(activeBase.shoulder);
+        activeForearm.rotation.copy(activeBase.forearm);
+        restingArm.rotation.copy(restingBase.shoulder);
+        restingForearm.rotation.copy(restingBase.forearm);
+
+        // Reach over the felt with the shoulder and elbow; keep the other hand near the table.
+        activeArm.rotation.x += -0.78 * reach;
+        activeArm.rotation.z += dealerGestureSide > 0 ? -0.22 * reach : 0.22 * reach;
+        activeForearm.rotation.x += -1.05 * reach;
+        restingArm.rotation.x += -0.22 * reach;
+        restingForearm.rotation.x += -0.30 * reach;
+        if (dealerSpine && dealerArmBase.spine) {
+          dealerSpine.rotation.copy(dealerArmBase.spine);
+          dealerSpine.rotation.x += -0.12 * reach;
+        }
+
         if (t >= 1) {
-          dealerRightArm.rotation.copy(dealerArmBase.shoulder);
-          dealerRightForeArm.rotation.copy(dealerArmBase.forearm);
+          dealerRightArm.rotation.copy(dealerArmBase.rightShoulder);
+          dealerRightForeArm.rotation.copy(dealerArmBase.rightForearm);
+          dealerLeftArm.rotation.copy(dealerArmBase.leftShoulder);
+          dealerLeftForeArm.rotation.copy(dealerArmBase.leftForearm);
+          if (dealerSpine && dealerArmBase.spine) dealerSpine.rotation.copy(dealerArmBase.spine);
           dealerGestureStart = -1;
         }
       }

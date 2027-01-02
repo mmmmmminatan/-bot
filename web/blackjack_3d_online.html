@@ -5325,8 +5325,7 @@
               }
             }
             if (nearestSeat !== null && nearestDistance < bkOuterGroupR * 1.55) {
-              const visualSeat = seatExpandOrder.indexOf(nearestSeat);
-              const rosterSeat = visualSeat >= 0 ? visualSeat : nearestSeat;
+              const rosterSeat = seatExpandOrder[nearestSeat];
               enterOnlineBlackjackSeat(rosterSeat);
             }
           } else {

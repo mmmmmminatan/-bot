@@ -1752,11 +1752,10 @@ if __name__ == "__main__":
     run_web()
 
 
-# Plinko outcome is calculated only by the browser. The API only debits the
-# wager at launch and credits the browser-computed payout at physical landing.
+# Plinko physics and pocket selection are server-authoritative.
 @app.post("/api/plinko/local-settle")
 def web_only_api_plinko_local_settle():
-    """Persist Plinko wallet deltas; browser owns the physical landing pocket."""
+    """Debit a Plinko wager, simulate its physical path on the server, then pay the stored pocket."""
     user = session.get("user")
     if not isinstance(user, dict) or not user.get("id"):
         return jsonify({"ok": False, "error": "login_required"}), 401
@@ -1775,160 +1774,182 @@ def web_only_api_plinko_local_settle():
     if not round_id or len(round_id) > 128 or bet < 1 or bet > 1_000_000:
         return jsonify({"ok": False, "error": "invalid_wallet_update"}), 400
 
+    multiplier_table = {
+        "low": {
+            8:[5.6,2.1,1.1,1,0.5,1,1.1,2.1,5.6],9:[5.6,2,1.6,1,0.7,0.7,1,1.6,2,5.6],
+            10:[8.9,3,1.4,1.1,1,0.5,1,1.1,1.4,3,8.9],11:[8.4,3,1.9,1.3,1,0.7,0.7,1,1.3,1.9,3,8.4],
+            12:[10,3,1.6,1.4,1.1,1,0.5,1,1.1,1.4,1.6,3,10],13:[8.1,4,3,1.9,1.2,0.9,0.7,0.7,0.9,1.2,1.9,3,4,8.1],
+            14:[7.1,4,1.9,1.4,1.3,1.1,1,0.5,1,1.1,1.3,1.4,1.9,4,7.1],15:[15,8,3,2,1.5,1.1,1,0.7,0.7,1,1.1,1.5,2,3,8,15],
+            16:[16,9,2,1.4,1.4,1.2,1.1,1,0.5,1,1.1,1.2,1.4,1.4,2,9,16]},
+        "medium": {
+            8:[13,3,1.3,0.7,0.4,0.7,1.3,3,13],9:[18,4,1.7,0.9,0.5,0.5,0.9,1.7,4,18],
+            10:[22,5,2,1.4,0.6,0.4,0.6,1.4,2,5,22],11:[24,6,3,1.8,0.7,0.5,0.5,0.7,1.8,3,6,24],
+            12:[33,11,4,2,1.1,0.6,0.3,0.6,1.1,2,4,11,33],13:[43,13,6,3,1.3,0.7,0.4,0.4,0.7,1.3,3,6,13,43],
+            14:[58,15,7,4,1.9,1,0.5,0.2,0.5,1,1.9,4,7,15,58],15:[88,18,11,5,3,1.3,0.5,0.3,0.3,0.5,1.3,3,5,11,18,88],
+            16:[110,41,10,5,3,1.5,1,0.5,0.3,0.5,1,1.5,3,5,10,41,110]},
+        "high": {
+            8:[29,4,1.5,0.3,0.2,0.3,1.5,4,29],9:[43,7,2,0.6,0.2,0.2,0.6,2,7],
+            10:[76,10,3,0.9,0.3,0.2,0.3,0.9,3,10,76],11:[120,14,5.2,1.4,0.4,0.2,0.2,0.4,1.4,5.2,14,120],
+            12:[170,24,8.1,2,0.7,0.2,0.2,0.2,0.7,2,8.1,24,170],13:[260,37,11,4,1,0.2,0.2,0.2,0.2,1,4,11,37,260],
+            14:[420,56,18,5,1.9,0.3,0.2,0.2,0.2,0.3,1.9,5,18,56,420],15:[620,83,27,8,3,0.5,0.2,0.2,0.2,0.2,0.5,3,8,27,83,620],
+            16:[1000,130,26,9,4,2,0.2,0.2,0.2,0.2,0.2,2,4,9,26,130,1000]},
+        "expert": {
+            8:[50,4.6,1.1,0.1,0.1,0.1,1.1,4.6,50],9:[75,8,2.2,0.4,0.1,0.1,0.4,2.2,8,75],
+            10:[120,14,3.5,0.8,0.2,0.1,0.2,0.8,3.5,14,120],11:[180,22,5.5,1.3,0.3,0.1,0.1,0.3,1.3,5.5,22,180],
+            12:[260,35,9,2,0.5,0.2,0.1,0.2,0.5,2,9,35,260],13:[400,52,14,3.5,0.9,0.2,0.1,0.1,0.2,0.9,3.5,14,52,400],
+            14:[600,75,18,5,1.5,0.3,0.2,0.1,0.2,0.3,1.5,5,18,75,600],15:[800,100,22,7,2.5,0.4,0.2,0.1,0.1,0.2,0.4,2.5,7,100,800],
+            16:[10000,216,26,7,2.5,1.1,0.1,0.1,0.1,0.1,0.1,1.1,2.5,7,26,216,10000]}
+    }
     user_id = str(user["id"])
     try:
         with connect(connect_timeout=8) as connection:
             with connection.cursor() as cursor:
-                cursor.execute("""
-                    CREATE TABLE IF NOT EXISTS web_plinko_wallet_updates (
-                        round_id TEXT PRIMARY KEY, user_id TEXT NOT NULL,
-                        bet BIGINT NOT NULL, payout BIGINT NOT NULL DEFAULT 0,
-                        debited_at TEXT, paid_at TEXT,
-                        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-                    )
-                """)
+                cursor.execute("""CREATE TABLE IF NOT EXISTS web_plinko_wallet_updates (
+                    round_id TEXT PRIMARY KEY,user_id TEXT NOT NULL,bet BIGINT NOT NULL,
+                    payout BIGINT NOT NULL DEFAULT 0,debited_at TEXT,paid_at TEXT,
+                    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)""")
                 cursor.execute("PRAGMA table_info(web_plinko_wallet_updates)")
                 columns = {str(row[1]) for row in cursor.fetchall()}
-                if "debited_at" not in columns:
-                    cursor.execute("ALTER TABLE web_plinko_wallet_updates ADD COLUMN debited_at TEXT")
-                if "paid_at" not in columns:
-                    cursor.execute("ALTER TABLE web_plinko_wallet_updates ADD COLUMN paid_at TEXT")
-
-                # D1 commits each SQL statement independently. Credit the wallet
-                # from this trigger so setting paid_at and adding the payout are
-                # one atomic SQLite statement, preventing paid-but-not-credited rounds.
-                cursor.execute("""
-                    CREATE TRIGGER IF NOT EXISTS web_plinko_wallet_credit_after_paid
-                    AFTER UPDATE OF paid_at ON web_plinko_wallet_updates
-                    FOR EACH ROW
+                for name, definition in (("debited_at","TEXT"),("paid_at","TEXT"),("difficulty","TEXT"),
+                                         ("rows","INTEGER"),("server_slot","INTEGER"),("trajectory","TEXT")):
+                    if name not in columns:
+                        cursor.execute(f"ALTER TABLE web_plinko_wallet_updates ADD COLUMN {name} {definition}")
+                cursor.execute("""CREATE TRIGGER IF NOT EXISTS web_plinko_wallet_credit_after_paid
+                    AFTER UPDATE OF paid_at ON web_plinko_wallet_updates FOR EACH ROW
                     WHEN OLD.paid_at IS NULL AND NEW.paid_at IS NOT NULL
-                    BEGIN
-                        UPDATE web_owo_balances
-                        SET balance=balance+NEW.payout,updated_at=CURRENT_TIMESTAMP
-                        WHERE user_id=NEW.user_id;
-                    END
-                """)
-
-                cursor.execute(
-                    "INSERT INTO web_owo_balances(user_id,balance) VALUES(%s,0) ON CONFLICT(user_id) DO NOTHING",
-                    (user_id,))
-                cursor.execute(
-                    "SELECT bet,payout,debited_at,paid_at FROM web_plinko_wallet_updates WHERE round_id=%s AND user_id=%s",
-                    (round_id,user_id))
+                    BEGIN UPDATE web_owo_balances SET balance=balance+NEW.payout,updated_at=CURRENT_TIMESTAMP
+                    WHERE user_id=NEW.user_id; END""")
+                cursor.execute("INSERT INTO web_owo_balances(user_id,balance) VALUES(%s,0) ON CONFLICT(user_id) DO NOTHING",(user_id,))
+                cursor.execute("SELECT bet,payout,debited_at,paid_at,difficulty,rows,server_slot,trajectory FROM web_plinko_wallet_updates WHERE round_id=%s AND user_id=%s",(round_id,user_id))
                 existing = cursor.fetchone()
 
                 if action == "debit":
                     if existing:
-                        return jsonify({"ok": False, "error": "round_already_exists"}), 409
-                    cursor.execute(
-                        "INSERT INTO web_plinko_wallet_updates(round_id,user_id,bet,payout,debited_at) VALUES(%s,%s,%s,0,CURRENT_TIMESTAMP)",
-                        (round_id,user_id,bet))
-                    cursor.execute(
-                        "UPDATE web_owo_balances SET balance=balance-%s,updated_at=CURRENT_TIMESTAMP WHERE user_id=%s AND balance >= %s",
-                        (bet,user_id,bet))
-                    if cursor.rowcount != 1:
+                        return jsonify({"ok":False,"error":"round_already_exists"}),409
+                    difficulty = str(data.get("difficulty") or "low")
+                    try:
+                        rows = int(data.get("rows"))
+                        width = max(240.0,min(900.0,float(data.get("width"))))
+                        height = max(260.0,min(900.0,float(data.get("height"))))
+                    except (TypeError,ValueError,OverflowError):
+                        return jsonify({"ok":False,"error":"invalid_board"}),400
+                    if difficulty not in multiplier_table or rows not in multiplier_table[difficulty]:
+                        return jsonify({"ok":False,"error":"invalid_board"}),400
+
+                    # Server-side physical simulation using the same peg pyramid geometry.
+                    rng = secrets.SystemRandom()
+                    bottom_pins = rows + 2
+                    spacing_x = (width - 48.0) / (bottom_pins - 1)
+                    pocket_h = max(18.0,min(24.0,spacing_x*1.05))
+                    top_offset = 18.0
+                    bottom_reserve = pocket_h + 56.0
+                    avail_h = height - top_offset - bottom_reserve
+                    spacing_y = min(spacing_x*0.85,avail_h/(rows-1+0.52))
+                    pyramid_h = (rows-1)*spacing_y
+                    top_offset = max(14.0,height-pyramid_h-max(10.0,spacing_x*0.55)-pocket_h-4.0)
+                    peg_radius = max(1.9,min(4.2,spacing_x*0.115))
+                    ball_radius = max(4.0,min(7.8,spacing_x*0.235))
+                    center_x = width/2.0
+                    pegs = []
+                    for rr in range(rows):
+                        cols=rr+3
+                        start=center_x-((cols-1)*spacing_x)/2.0
+                        for cc in range(cols):
+                            pegs.append((start+cc*spacing_x,top_offset+rr*spacing_y,rr,cc))
+                    bottom_y=top_offset+(rows-1)*spacing_y
+                    pocket_y=bottom_y+max(10.0,spacing_x*0.55)
+                    left_bound=center_x-(rows+1)*spacing_x/2.0-spacing_x*0.44
+                    right_bound=center_x+(rows+1)*spacing_x/2.0+spacing_x*0.44
+                    x=center_x+(rng.random()*2.0-1.0)*spacing_x*0.72
+                    y=max(4.0,top_offset-ball_radius*2.2)
+                    vx=(rng.random()-0.5)*0.14
+                    vy=0.25
+                    path=[]
+                    last_key=None
+                    for frame in range(900):
+                        for _ in range(3):
+                            vy += 0.34/9.0
+                            offset=x-center_x
+                            norm=offset/max(1.0,spacing_x*(rows*0.5))
+                            vx -= norm*(0.012/3.0)
+                            vx *= pow(0.98,1.0/3.0)
+                            speed=(vx*vx+vy*vy)**0.5
+                            max_speed=max(4.0,(peg_radius+ball_radius)*0.9)
+                            if speed>max_speed:
+                                scale=max_speed/speed; vx*=scale; vy*=scale
+                            x += vx/3.0; y += vy/3.0
+                            for px,py,pr,pc in pegs:
+                                dx=x-px; dy=y-py; ds=dx*dx+dy*dy
+                                min_dist=peg_radius+ball_radius
+                                if 0.0001<ds<min_dist*min_dist:
+                                    dist=ds**0.5; nx=dx/dist; ny=dy/dist
+                                    overlap=min_dist-dist; x+=nx*overlap; y+=ny*overlap
+                                    dot=vx*nx+vy*ny
+                                    vx=(vx-2*dot*nx)*0.45; vy=(vy-2*dot*ny)*0.62
+                                    if abs(nx)<0.14:
+                                        toward=-1 if offset>2 else (1 if offset<-2 else (1 if rng.random()<0.5 else -1))
+                                        direction=toward if rng.random()<0.54 else -toward
+                                        vx+=direction*0.36
+                                    vx+=(rng.random()-0.5)*0.18
+                                    last_key=(pr,pc)
+                        x=max(left_bound,min(right_bound,x))
+                        if frame%2==0 or y>=pocket_y-ball_radius*0.15:
+                            path.append({"x":round(x,3),"y":round(y,3)})
+                        if y>=pocket_y-ball_radius*0.15:
+                            break
+                    if not path:
+                        return jsonify({"ok":False,"error":"physics_failed"}),503
+                    pocket_centers=[center_x-(rows+1)*spacing_x/2.0+(i+0.5)*spacing_x for i in range(rows+1)]
+                    slot_index=min(range(len(pocket_centers)),key=lambda i:abs(x-pocket_centers[i]))
+                    target_x=pocket_centers[slot_index]
+                    path.append({"x":round(target_x,3),"y":round(pocket_y+ball_radius,3)})
+                    trajectory=json.dumps(path,separators=(",",":"))
+                    cursor.execute("INSERT INTO web_plinko_wallet_updates(round_id,user_id,bet,payout,debited_at,difficulty,rows,server_slot,trajectory) VALUES(%s,%s,%s,0,CURRENT_TIMESTAMP,%s,%s,%s,%s)",
+                                   (round_id,user_id,bet,difficulty,rows,slot_index,trajectory))
+                    cursor.execute("UPDATE web_owo_balances SET balance=balance-%s,updated_at=CURRENT_TIMESTAMP WHERE user_id=%s AND balance >= %s",(bet,user_id,bet))
+                    if cursor.rowcount!=1:
                         cursor.execute("DELETE FROM web_plinko_wallet_updates WHERE round_id=%s AND user_id=%s",(round_id,user_id))
-                        return jsonify({"ok": False, "error": "insufficient_balance"}), 400
-                    new_balance = None
+                        return jsonify({"ok":False,"error":"insufficient_balance"}),400
+                    response_trajectory=path
 
                 elif action == "payout":
                     if not existing or not existing[2]:
-                        return jsonify({"ok": False, "error": "bet_not_debited"}), 409
+                        return jsonify({"ok":False,"error":"bet_not_debited"}),409
                     if existing[3]:
-                        return jsonify({"ok": True, "duplicate": True})
-                    original_bet = int(existing[0])
-                    if bet != original_bet:
-                        return jsonify({"ok": False, "error": "bet_mismatch"}), 400
-
-                    difficulty = str(data.get("difficulty") or "")
-                    try:
-                        rows = int(data.get("rows"))
-                        slot_index = int(data.get("slot_index"))
-                    except (TypeError, ValueError, OverflowError):
-                        return jsonify({"ok": False, "error": "invalid_pocket"}), 400
-                    multiplier_table = {
-                        "low": {
-                            8:[5.6,2.1,1.1,1,0.5,1,1.1,2.1,5.6],
-                            9:[5.6,2,1.6,1,0.7,0.7,1,1.6,2,5.6],
-                            10:[8.9,3,1.4,1.1,1,0.5,1,1.1,1.4,3,8.9],
-                            11:[8.4,3,1.9,1.3,1,0.7,0.7,1,1.3,1.9,3,8.4],
-                            12:[10,3,1.6,1.4,1.1,1,0.5,1,1.1,1.4,1.6,3,10],
-                            13:[8.1,4,3,1.9,1.2,0.9,0.7,0.7,0.9,1.2,1.9,3,4,8.1],
-                            14:[7.1,4,1.9,1.4,1.3,1.1,1,0.5,1,1.1,1.3,1.4,1.9,4,7.1],
-                            15:[15,8,3,2,1.5,1.1,1,0.7,0.7,1,1.1,1.5,2,3,8,15],
-                            16:[16,9,2,1.4,1.4,1.2,1.1,1,0.5,1,1.1,1.2,1.4,1.4,2,9,16]},
-                        "medium": {
-                            8:[13,3,1.3,0.7,0.4,0.7,1.3,3,13],
-                            9:[18,4,1.7,0.9,0.5,0.5,0.9,1.7,4,18],
-                            10:[22,5,2,1.4,0.6,0.4,0.6,1.4,2,5,22],
-                            11:[24,6,3,1.8,0.7,0.5,0.5,0.7,1.8,3,6,24],
-                            12:[33,11,4,2,1.1,0.6,0.3,0.6,1.1,2,4,11,33],
-                            13:[43,13,6,3,1.3,0.7,0.4,0.4,0.7,1.3,3,6,13,43],
-                            14:[58,15,7,4,1.9,1,0.5,0.2,0.5,1,1.9,4,7,15,58],
-                            15:[88,18,11,5,3,1.3,0.5,0.3,0.3,0.5,1.3,3,5,11,18,88],
-                            16:[110,41,10,5,3,1.5,1,0.5,0.3,0.5,1,1.5,3,5,10,41,110]},
-                        "high": {
-                            8:[29,4,1.5,0.3,0.2,0.3,1.5,4,29],
-                            9:[43,7,2,0.6,0.2,0.2,0.6,2,7],
-                            10:[76,10,3,0.9,0.3,0.2,0.3,0.9,3,10,76],
-                            11:[120,14,5.2,1.4,0.4,0.2,0.2,0.4,1.4,5.2,14,120],
-                            12:[170,24,8.1,2,0.7,0.2,0.2,0.2,0.7,2,8.1,24,170],
-                            13:[260,37,11,4,1,0.2,0.2,0.2,0.2,1,4,11,37,260],
-                            14:[420,56,18,5,1.9,0.3,0.2,0.2,0.2,0.3,1.9,5,18,56,420],
-                            15:[620,83,27,8,3,0.5,0.2,0.2,0.2,0.2,0.5,3,8,27,83,620],
-                            16:[1000,130,26,9,4,2,0.2,0.2,0.2,0.2,0.2,2,4,9,26,130,1000]},
-                        "expert": {
-                            8:[50,4.6,1.1,0.1,0.1,0.1,1.1,4.6,50],
-                            9:[75,8,2.2,0.4,0.1,0.1,0.4,2.2,8,75],
-                            10:[120,14,3.5,0.8,0.2,0.1,0.2,0.8,3.5,14,120],
-                            11:[180,22,5.5,1.3,0.3,0.1,0.1,0.3,1.3,5.5,22,180],
-                            12:[260,35,9,2,0.5,0.2,0.1,0.2,0.5,2,9,35,260],
-                            13:[400,52,14,3.5,0.9,0.2,0.1,0.1,0.2,0.9,3.5,14,52,400],
-                            14:[600,75,18,5,1.5,0.3,0.2,0.1,0.2,0.3,1.5,5,18,75,600],
-                            15:[800,100,22,7,2.5,0.4,0.2,0.1,0.1,0.2,0.4,2.5,7,100,800],
-                            16:[10000,216,26,7,2.5,1.1,0.1,0.1,0.1,0.1,0.1,1.1,2.5,7,26,216,10000]}
-                    }
-                    choices = multiplier_table.get(difficulty, {}).get(rows)
-                    if choices is None or slot_index < 0 or slot_index >= len(choices):
-                        return jsonify({"ok": False, "error": "invalid_pocket"}), 400
-                    multiplier = float(choices[slot_index])
-                    calculated_payout = int(original_bet * multiplier + 0.5)
-                    cursor.execute(
-                        "UPDATE web_plinko_wallet_updates SET payout=%s,paid_at=CURRENT_TIMESTAMP WHERE round_id=%s AND user_id=%s AND paid_at IS NULL",
-                        (calculated_payout,round_id,user_id))
-                    if cursor.rowcount != 1:
-                        return jsonify({"ok": True, "duplicate": True})
-                    # The paid_at update above fires the atomic wallet-credit trigger.
+                        return jsonify({"ok":True,"duplicate":True})
+                    original_bet=int(existing[0])
+                    if bet!=original_bet:
+                        return jsonify({"ok":False,"error":"bet_mismatch"}),400
+                    difficulty=str(existing[4] or "")
+                    rows=int(existing[5] or 0)
+                    slot_index=int(existing[6])
+                    choices=multiplier_table.get(difficulty,{}).get(rows)
+                    if choices is None or slot_index<0 or slot_index>=len(choices):
+                        return jsonify({"ok":False,"error":"invalid_server_result"}),500
+                    multiplier=float(choices[slot_index])
+                    calculated_payout=int(original_bet*multiplier+0.5)
+                    cursor.execute("UPDATE web_plinko_wallet_updates SET payout=%s,paid_at=CURRENT_TIMESTAMP WHERE round_id=%s AND user_id=%s AND paid_at IS NULL",(calculated_payout,round_id,user_id))
+                    if cursor.rowcount!=1:
+                        return jsonify({"ok":True,"duplicate":True})
                     record_web_game_activity(cursor,user,"PLINKO","OWO",original_bet,calculated_payout,calculated_payout-original_bet)
-                    new_balance = None
                 else:
-                    return jsonify({"ok": False, "error": "invalid_action"}), 400
+                    return jsonify({"ok":False,"error":"invalid_action"}),400
 
-        # Return the committed wallet value so the browser can reconcile its
-        # optimistic display with the same OWO ledger used by /api/me.
         with connect(connect_timeout=8) as connection:
             with connection.cursor() as cursor:
-                cursor.execute("SELECT balance FROM web_owo_balances WHERE user_id=%s", (user_id,))
-                balance_row = cursor.fetchone()
-                authoritative_balance = int(balance_row[0] or 0) if balance_row else 0
-
+                cursor.execute("SELECT balance FROM web_owo_balances WHERE user_id=%s",(user_id,))
+                row=cursor.fetchone()
+                authoritative_balance=int(row[0] or 0) if row else 0
         invalidate_owo_balance_cache()
-        if action == "payout":
-            # schedule_web_coin_log converts before/after to integers. Passing
-            # None here raised before its background thread could be started,
-            # so Plinko never reached the Discord WIN LOG sender.
-            balance_before_payout = authoritative_balance - calculated_payout
-            schedule_web_coin_log(
-                user,
-                "PLINKO",
-                "WIN" if calculated_payout > bet else "LOSE",
-                calculated_payout - bet,
-                balance_before_payout,
-                authoritative_balance,
-                f"BET: {bet:,} OWO",
-                payout=max(0, calculated_payout),
-            )
-        return jsonify({"ok": True, "balance": authoritative_balance, "currency": "OWO"})
+        if action=="debit":
+            return jsonify({"ok":True,"balance":authoritative_balance,"currency":"OWO",
+                            "slot_index":slot_index,"trajectory":response_trajectory})
+        balance_before=authoritative_balance-calculated_payout
+        schedule_web_coin_log(user,"PLINKO","WIN" if calculated_payout>bet else "LOSE",
+                              calculated_payout-bet,balance_before,authoritative_balance,
+                              f"BET: {bet:,} OWO",payout=max(0,calculated_payout))
+        return jsonify({"ok":True,"balance":authoritative_balance,"currency":"OWO",
+                        "slot_index":slot_index,"multiplier":multiplier,"payout":calculated_payout})
     except Exception:
-        app.logger.exception("Plinko wallet persistence failed")
-        return jsonify({"ok": False, "error": "wallet_update_failed"}), 503
+        app.logger.exception("Plinko server physics/wallet persistence failed")
+        return jsonify({"ok":False,"error":"wallet_update_failed"}),503

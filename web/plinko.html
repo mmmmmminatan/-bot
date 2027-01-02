@@ -1066,19 +1066,32 @@
     }
 
     function recordResult(bet,mult,slotIndex,difficulty,payout,roundRows=state.rows) {
+      bet=Number(bet); payout=Number(payout);
+      if(!Number.isFinite(bet)||!Number.isFinite(payout)||bet<0||payout<0) {
+        console.error('[PLINKO] Invalid settled result; stats were not updated.',{bet,payout,slotIndex,difficulty,roundRows});
+        return;
+      }
       const net=payout-bet;
-      state.balance=Math.max(0, state.balance + payout);
+      state.balance=Math.max(0, Number(state.balance||0) + payout);
       updateBalanceUI();
-      state.stats.wagered+=bet;
-      state.stats.profit+=net;
+      state.stats.wagered=Number(state.stats.wagered||0)+bet;
+      state.stats.profit=Number(state.stats.profit||0)+net;
+      state.stats.wins=Number(state.stats.wins||0);
+      state.stats.losses=Number(state.stats.losses||0);
       if(net>=0)state.stats.wins+=1;else state.stats.losses+=1;
+      state.stats.series=Array.isArray(state.stats.series)?state.stats.series:[0];
       state.stats.series.push(state.stats.profit);
       if(state.stats.series.length>60)state.stats.series.shift();
       updateStatsUI();
-      const totalSlots=MULTIPLIERS[difficulty][roundRows].length;
-      const color=getSlotColor(slotIndex,totalSlots,difficulty);
-      pulseSlot(slotIndex);pushHistory(mult,color);sound.playSlotHit(mult);
-      // Balance and payout changes are silent; keep only the visual result effects.
+      const slots=MULTIPLIERS?.[difficulty]?.[roundRows];
+      const totalSlots=Array.isArray(slots)?slots.length:0;
+      if(totalSlots>0 && Number.isInteger(slotIndex) && slotIndex>=0 && slotIndex<totalSlots) {
+        const color=getSlotColor(slotIndex,totalSlots,difficulty);
+        pulseSlot(slotIndex);pushHistory(mult,color);
+      } else {
+        console.error('[PLINKO] Invalid server pocket index.',{slotIndex,difficulty,roundRows,totalSlots});
+      }
+      sound.playSlotHit(Number(String(mult).replace(/K$/i,''))*(String(mult).endsWith('K')?1000:1));
     }
 
     function animate() {

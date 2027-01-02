@@ -4857,22 +4857,32 @@
       function syncTableBetChips() {
         try {
           updateTableBetLabel();
-          const activeSet = new Set(seatExpandOrder.slice(0, playableSeatCount));
+          // The local bet amounts belong only to this browser's confirmed seat.
+          // Never render this browser's chips into another player's seat.
+          const ownSeatGroup = onlineMySeat !== null
+            ? seatOverlayAnchorGroups.get(activeSeatIndex)
+            : null;
 
-          function rebuildSeatChips(targetGroup) {
+          function clearSeatChips(targetGroup) {
             if (!targetGroup) return;
             while (targetGroup.children.length > 0) {
               const child = targetGroup.children[0];
-              if (child.traverse) {
-                child.traverse((node) => {
-                  if (node.isMesh && node.material && node.material.map) {
-                    node.material.map.dispose();
-                    node.material.dispose();
-                  }
-                });
-              }
+              child.traverse?.((node) => {
+                if (node.isMesh && node.material) {
+                  const mats = Array.isArray(node.material) ? node.material : [node.material];
+                  mats.forEach((mat) => {
+                    if (mat?.map) mat.map.dispose();
+                    mat?.dispose?.();
+                  });
+                }
+              });
               targetGroup.remove(child);
             }
+          }
+
+          function rebuildSeatChips(targetGroup) {
+            if (!targetGroup) return;
+            clearSeatChips(targetGroup);
             // プレイヤー視点に合わせて左右を入れ替え：左に PP、中央に Main BET、右に 21+3
             targetGroup.add(
               build3DChipStack(bets.pp, betStacks.pp, 0.05, -bkSideOffset, 0, formatBetAmount(bets.pp))
@@ -4885,17 +4895,11 @@
             );
           }
 
-          rebuildSeatChips(activeSeatChipGroup);
-
-          extraSeatChipGroups.forEach((entry) => {
-            if (activeSet.has(entry.seatIndex)) {
-              rebuildSeatChips(entry.group);
-            } else if (entry.group) {
-              while (entry.group.children.length > 0) {
-                entry.group.remove(entry.group.children[0]);
-              }
-            }
-          });
+          // Clear every seat first, then draw the local bets only on the user's seat.
+          seatOverlayAnchorGroups.forEach((group) => clearSeatChips(group));
+          extraSeatChipGroups.forEach((entry) => clearSeatChips(entry.group));
+          if (ownSeatGroup) rebuildSeatChips(ownSeatGroup);
+          activeSeatChipGroup = ownSeatGroup;
         } catch (err) {
           // 3D同期エラー時は描画ループを止めない
         }

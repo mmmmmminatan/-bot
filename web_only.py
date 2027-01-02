@@ -1195,17 +1195,7 @@ def api_blackjack_table_state():
         uid = str(user["id"])
         with turso_compat_connect() as connection:
             with connection.cursor() as cursor:
-                cursor.execute("""CREATE TABLE IF NOT EXISTS web_blackjack_table_presence (
-                    table_id SMALLINT NOT NULL, user_id TEXT NOT NULL,
-                    username TEXT NOT NULL DEFAULT 'Player',
-                    seat_index SMALLINT,
-                    entered BOOLEAN NOT NULL DEFAULT FALSE,
-                    last_activity_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-                    last_seen TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-                    PRIMARY KEY(table_id,user_id))""")
-                cursor.execute("ALTER TABLE web_blackjack_table_presence ADD COLUMN IF NOT EXISTS seat_index SMALLINT")
-                cursor.execute("ALTER TABLE web_blackjack_table_presence ADD COLUMN IF NOT EXISTS entered BOOLEAN NOT NULL DEFAULT FALSE")
-                cursor.execute("ALTER TABLE web_blackjack_table_presence ADD COLUMN IF NOT EXISTS last_activity_at TIMESTAMPTZ NOT NULL DEFAULT NOW()")
+                _ensure_blackjack_presence_schema(cursor)
                 # Serialize roster reads with joins, but preserve each player's assigned seat.
                 # Heartbeat timing must never move a player to a different chair.
                 cursor.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", ("blackjack-single-table",))

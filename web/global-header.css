@@ -2885,3 +2885,33 @@ body.mbot-more-open::before{
   background-image:none!important;
   opacity:1!important;
 }
+
+/* 2027-01-02 FIX: mobile campaign carousel must show exactly one banner at a time. */
+@media (max-width: 680px) {
+  body.mbot-has-global-nav #guestPromo #promoTrack,
+  .shell:has(#guestPromo) #promoTrack {
+    display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    scroll-snap-type: x mandatory !important;
+    scroll-behavior: smooth !important;
+    gap: 0 !important;
+    scrollbar-width: none !important;
+  }
+  body.mbot-has-global-nav #guestPromo #promoTrack > .promo-slide,
+  .shell:has(#guestPromo) #promoTrack > .promo-slide {
+    display: block !important;
+    box-sizing: border-box !important;
+    flex: 0 0 100% !important;
+    width: 100% !important;
+    min-width: 100% !important;
+    max-width: 100% !important;
+    scroll-snap-align: start !important;
+    scroll-snap-stop: always !important;
+  }
+}

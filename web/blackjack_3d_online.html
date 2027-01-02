@@ -4515,6 +4515,7 @@
           if (sharedResponse.ok && sharedData.ok) {
             window.MBOT_BJ_SHARED_STATE = sharedData.state || {};
             renderSharedBlackjackEntryTimer(window.MBOT_BJ_SHARED_STATE);
+            syncTableBetChips();
           }
         } catch (timerError) {
           console.warn('Blackjack shared timer refresh failed:', timerError);
@@ -4979,10 +4980,30 @@
             );
           }
 
-          // Clear every seat first, then draw the local bets only on the user's seat.
+          // Render the server-authoritative pending bet on the correct seat for
+          // every viewer, not just the account that placed the chips.
           seatOverlayAnchorGroups.forEach((group) => clearSeatChips(group));
           extraSeatChipGroups.forEach((entry) => clearSeatChips(entry.group));
-          if (ownSeatGroup) rebuildSeatChips(ownSeatGroup);
+          const shared = window.MBOT_BJ_SHARED_STATE || {};
+          const roster = window.MBOT_BJ_ONLINE_STATE?.players || [];
+          const sharedBets = new Map();
+          (Array.isArray(shared.pending_bets) ? shared.pending_bets : []).forEach((item) => {
+            if (item && item.user_id != null) sharedBets.set(String(item.user_id), Number(item.bet || 0));
+          });
+          (Array.isArray(shared.players) ? shared.players : []).forEach((item) => {
+            if (item && item.user_id != null) sharedBets.set(String(item.user_id), Number(item.bet || 0));
+          });
+          roster.forEach((player) => {
+            const seat = Number(player.seat_index);
+            if (!Number.isInteger(seat) || seat < 0 || seat >= 7) return;
+            const amount = sharedBets.get(String(player.user_id)) || 0;
+            if (amount <= 0) return;
+            const visualSeat = seatExpandOrder[seat];
+            const group = seatOverlayAnchorGroups.get(visualSeat);
+            if (!group) return;
+            group.add(build3DChipStack(amount, [], 0.084, 0, 0, formatBetAmount(amount)));
+          });
+          // Keep local bet controls tied to the confirmed local seat.
           activeSeatChipGroup = ownSeatGroup;
         } catch (err) {
           // 3D同期エラー時は描画ループを止めない
@@ -5112,6 +5133,26 @@
         bets[spot] += selectedChipValue;
         betStacks[spot].push(selectedChipValue);
         updateBetUI();
+
+        // Persist each chip increment to the shared server state immediately.
+        // Other accounts poll that state and render the same bet at this seat.
+        blackjackPost('/api/blackjack/shared/action', {
+          action: 'add_bet',
+          table_id: onlineTableId,
+          bet: selectedChipValue
+        }).then((result) => {
+          if (result.state) {
+            window.MBOT_BJ_SHARED_STATE = result.state;
+            syncTableBetChips();
+          }
+        }).catch((error) => {
+          bets[spot] = Math.max(0, bets[spot] - selectedChipValue);
+          const stackIndex = betStacks[spot].lastIndexOf(selectedChipValue);
+          if (stackIndex >= 0) betStacks[spot].splice(stackIndex, 1);
+          updateBetUI();
+          console.warn('Shared blackjack bet sync failed:', error);
+          window.alert(error.message || 'ベットを共有できませんでした。');
+        });
 
         if (isFirstPlacement) {
           const stackEl =

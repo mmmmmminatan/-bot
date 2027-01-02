@@ -5872,63 +5872,74 @@
         if (!dealerArmBase || dealerGestureStart < 0) return;
         let anim = activeCardAnimations.find((item) => item.dealerSequence && item.dealerStarted);
         if (!anim) {
-          const queued = activeCardAnimations.find((item) => item.dealerSequence && !item.dealerStarted);
-          if (!queued) { dealerGestureStart = -1; return; }
-          queued.dealerStarted = true;
-          queued.dealerStartTime = nowSeconds;
-          queued.dealerDuration = dealerGestureDuration;
-          anim = queued;
+          anim = activeCardAnimations.find((item) => item.dealerSequence && !item.dealerStarted);
+          if (!anim) { dealerGestureStart = -1; return; }
+          anim.dealerStarted = true;
+          anim.dealerStartTime = nowSeconds;
+          anim.dealerDuration = dealerGestureDuration;
         }
         const t = Math.min(1, Math.max(0, (nowSeconds - anim.dealerStartTime) / anim.dealerDuration));
-        const smooth = (v) => {
-          const x = Math.max(0, Math.min(1, v));
-          return x * x * (3 - 2 * x);
-        };
-        // Left hand reaches to the shoe first; right hand then takes the card and deals it.
-        const pickup = smooth(t / 0.28);
-        const transfer = smooth((t - 0.28) / 0.20);
-        const place = smooth((t - 0.48) / 0.42);
-        dealerRightArm.rotation.copy(dealerArmBase.rightShoulder);
-        dealerRightForeArm.rotation.copy(dealerArmBase.rightForearm);
-        dealerLeftArm.rotation.copy(dealerArmBase.leftShoulder);
-        dealerLeftForeArm.rotation.copy(dealerArmBase.leftForearm);
+        const smooth = (v) => { const x = Math.max(0, Math.min(1, v)); return x * x * (3 - 2 * x); };
+        const mix = (a, b, u) => a.clone().lerp(b, u);
 
-        dealerLeftArm.rotation.x += -0.72 * pickup * (1 - transfer);
-        dealerLeftArm.rotation.z += 0.34 * pickup * (1 - transfer);
-        dealerLeftForeArm.rotation.x += -1.05 * pickup * (1 - transfer);
-        dealerRightArm.rotation.x += -0.88 * place;
-        dealerRightArm.rotation.z += -0.30 * place;
-        dealerRightForeArm.rotation.x += -0.82 * place;
-        dealerRightForeArm.rotation.z += -0.08 * place;
+        const shoeWorld = shoeGroup.localToWorld(new THREE.Vector3(0, 0.13, 0.12));
+        const seatWorld = tableGroup.localToWorld(anim.targetPos.clone());
+        const chestWorld = dealerRootModel.localToWorld(new THREE.Vector3(0, 0.85, 0.12));
+        const pickup = smooth(t / 0.36);
+        const returnFromShoe = smooth((t - 0.36) / 0.16);
+        const rightDeal = smooth((t - 0.52) / 0.42);
+        const leftTarget = t < 0.36 ? mix(chestWorld, shoeWorld, pickup) : mix(shoeWorld, chestWorld, returnFromShoe);
+        const rightTarget = mix(chestWorld, seatWorld, rightDeal);
+
+        const aimBoneAt = (upper, fore, hand, targetWorld, upperBase, foreBase) => {
+          if (!upper || !fore || !hand) return;
+          upper.rotation.copy(upperBase);
+          fore.rotation.copy(foreBase);
+          dealerRootModel.updateMatrixWorld(true);
+          const shoulder = new THREE.Vector3();
+          const elbow = new THREE.Vector3();
+          upper.getWorldPosition(shoulder);
+          fore.getWorldPosition(elbow);
+          const rotateToward = (bone, from, to) => {
+            const current = new THREE.Vector3().subVectors(to, from);
+            const desired = new THREE.Vector3().subVectors(targetWorld, from);
+            if (current.lengthSq() < 1e-8 || desired.lengthSq() < 1e-8) return;
+            const delta = new THREE.Quaternion().setFromUnitVectors(current.normalize(), desired.normalize());
+            const worldQ = new THREE.Quaternion();
+            bone.getWorldQuaternion(worldQ);
+            delta.multiply(worldQ);
+            const parentQ = new THREE.Quaternion();
+            bone.parent.getWorldQuaternion(parentQ);
+            parentQ.invert().multiply(delta);
+            bone.quaternion.copy(parentQ);
+          };
+          rotateToward(upper, shoulder, elbow);
+          dealerRootModel.updateMatrixWorld(true);
+          fore.getWorldPosition(elbow);
+          const wrist = new THREE.Vector3();
+          hand.getWorldPosition(wrist);
+          rotateToward(fore, elbow, wrist);
+        };
+        aimBoneAt(dealerLeftArm, dealerLeftForeArm, dealerLeftHand, leftTarget, dealerArmBase.leftShoulder, dealerArmBase.leftForearm);
+        aimBoneAt(dealerRightArm, dealerRightForeArm, dealerRightHand, rightTarget, dealerArmBase.rightShoulder, dealerArmBase.rightForearm);
         if (dealerSpine && dealerArmBase.spine) {
           dealerSpine.rotation.copy(dealerArmBase.spine);
-          dealerSpine.rotation.x += -0.13 * Math.max(pickup, place);
+          dealerSpine.rotation.x -= 0.12 * Math.max(pickup, rightDeal);
         }
 
-        // Aim the right arm toward this card's actual seat, rather than repeating one fixed pose.
-        const targetWorld = tableGroup.localToWorld(anim.targetPos.clone());
-        const targetDealerLocal = dealerRoot.worldToLocal(targetWorld.clone());
-        const side = Math.max(-1, Math.min(1, targetDealerLocal.x / 1.15));
-        const reach = Math.max(0.35, Math.min(1.0, (Math.abs(targetDealerLocal.x) + Math.abs(targetDealerLocal.z + 1.0)) / 2.0));
-        dealerRightArm.rotation.z += -0.52 * side * place;
-        dealerRightArm.rotation.x += -0.30 * reach * place;
-        dealerRightForeArm.rotation.z += -0.18 * side * place;
+        dealerRootModel.updateMatrixWorld(true);
+        const leftHandWorld = new THREE.Vector3();
+        const rightHandWorld = new THREE.Vector3();
+        dealerLeftHand.getWorldPosition(leftHandWorld);
+        dealerRightHand.getWorldPosition(rightHandWorld);
+        let cardWorld;
+        if (t < 0.36) cardWorld = mix(shoeWorld, leftHandWorld, pickup);
+        else if (t < 0.52) cardWorld = mix(leftHandWorld, rightHandWorld, returnFromShoe);
+        else cardWorld = mix(rightHandWorld, seatWorld, rightDeal);
+        cardWorld.y += 0.045;
+        anim.mesh.position.copy(tableGroup.worldToLocal(cardWorld));
+        anim.mesh.rotation.set(0, anim.endRot.y, 0);
 
-        const hand = t < 0.48 ? dealerLeftHand : dealerRightHand;
-        if (hand && anim.mesh) {
-          const handWorld = new THREE.Vector3();
-          hand.getWorldPosition(handWorld);
-          const handLocal = tableGroup.worldToLocal(handWorld);
-          const carryOffset = new THREE.Vector3(0.02, 0.045, 0.08);
-          const carried = handLocal.add(carryOffset);
-          if (t < 0.48) {
-            anim.mesh.position.copy(carried);
-          } else {
-            const delivery = smooth((t - 0.48) / 0.42);
-            anim.mesh.position.copy(carried.lerp(anim.targetPos.clone(), delivery));
-          }
-          anim.mesh.rotation.set(0, anim.endRot.y, 0);
-        }
         if (t >= 1) {
           dealerRightArm.rotation.copy(dealerArmBase.rightShoulder);
           dealerRightForeArm.rotation.copy(dealerArmBase.rightForearm);
@@ -5938,16 +5949,14 @@
           anim.mesh.position.copy(anim.targetPos);
           anim.mesh.rotation.copy(anim.endRot);
           anim.progress = 1;
-          const finishedIndex = activeCardAnimations.indexOf(anim);
-          if (finishedIndex >= 0) activeCardAnimations.splice(finishedIndex, 1);
+          const idx = activeCardAnimations.indexOf(anim);
+          if (idx >= 0) activeCardAnimations.splice(idx, 1);
           const queued = activeCardAnimations.find((item) => item.dealerSequence && !item.dealerStarted);
           if (queued) {
             queued.dealerStarted = true;
             queued.dealerStartTime = nowSeconds;
             queued.dealerDuration = dealerGestureDuration;
-          } else {
-            dealerGestureStart = -1;
-          }
+          } else dealerGestureStart = -1;
         }
       }
 

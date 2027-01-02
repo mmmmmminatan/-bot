@@ -1737,12 +1737,11 @@
       renderSearch();setTimeout(()=>searchInput?.focus(),80);
     };
     const closeSearch=()=>{searchScreen.hidden=true;document.body.style.overflow='';};
-    document.getElementById('navSearch').addEventListener('click',e=>{e.preventDefault();if(!searchScreen.hidden){closeSearch();return}openSearch();});
     document.getElementById('mbotSearchClose').addEventListener('click',closeSearch);
     if(new URLSearchParams(location.search).get('focus')==='search')openSearch();
     searchInput?.addEventListener('input',renderSearch);
     searchScreen?.addEventListener('click',e=>{if(e.target===searchScreen)closeSearch();});
-    document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!screen.hidden)close();});
+    document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!searchScreen.hidden)closeSearch();});
     if(location.pathname==='/chat')open();
   })();
   </script>

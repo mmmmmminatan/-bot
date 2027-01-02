@@ -3561,10 +3561,12 @@
       }
 
       function getRightToLeftActiveSeats() {
-        return seatExpandOrder
-          .slice(0, playableSeatCount)
-          .slice()
-          .sort((a, b) => b - a);
+        // Online blackjack deals only to accounts with a confirmed seat in the roster.
+        const activeSeats = [];
+        seatUsernames.forEach((username, seatIndex) => {
+          if (username) activeSeats.push(seatIndex);
+        });
+        return activeSeats.sort((a, b) => b - a);
       }
 
       function dealOneCard(targetRole = 'player', faceUp = true, forcedRank = null) {

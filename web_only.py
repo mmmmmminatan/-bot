@@ -993,7 +993,32 @@ def web_crazy_time_page():
 import json
 import secrets
 
-# BLACKJACK shared seven-table presence
+# BLACKJACK shared online table presence
+def _ensure_blackjack_presence_schema(cursor):
+    cursor.execute("""CREATE TABLE IF NOT EXISTS web_blackjack_table_presence (
+        table_id INTEGER NOT NULL,
+        user_id TEXT NOT NULL,
+        username TEXT NOT NULL DEFAULT 'Player',
+        seat_index INTEGER,
+        entered INTEGER NOT NULL DEFAULT 0,
+        last_activity_at TEXT,
+        last_seen TEXT,
+        PRIMARY KEY(table_id, user_id)
+    )""")
+    cursor.execute("PRAGMA table_info(web_blackjack_table_presence)")
+    columns = {str(row[1]) for row in cursor.fetchall()}
+    if "seat_index" not in columns:
+        cursor.execute("ALTER TABLE web_blackjack_table_presence ADD COLUMN seat_index INTEGER")
+    if "entered" not in columns:
+        cursor.execute("ALTER TABLE web_blackjack_table_presence ADD COLUMN entered INTEGER NOT NULL DEFAULT 0")
+    if "last_activity_at" not in columns:
+        cursor.execute("ALTER TABLE web_blackjack_table_presence ADD COLUMN last_activity_at TEXT")
+    if "last_seen" not in columns:
+        cursor.execute("ALTER TABLE web_blackjack_table_presence ADD COLUMN last_seen TEXT")
+    cursor.execute("""UPDATE web_blackjack_table_presence
+        SET last_activity_at=COALESCE(last_activity_at,last_seen,CURRENT_TIMESTAMP),
+            last_seen=COALESCE(last_seen,last_activity_at,CURRENT_TIMESTAMP)""")
+
 @app.get("/api/blackjack/tables")
 def api_blackjack_tables():
     user = session.get("user")
@@ -1001,17 +1026,7 @@ def api_blackjack_tables():
     try:
         with turso_compat_connect() as connection:
             with connection.cursor() as cursor:
-                cursor.execute("""CREATE TABLE IF NOT EXISTS web_blackjack_table_presence (
-                    table_id SMALLINT NOT NULL, user_id TEXT NOT NULL,
-                    username TEXT NOT NULL DEFAULT 'Player',
-                    seat_index SMALLINT,
-                    entered BOOLEAN NOT NULL DEFAULT FALSE,
-                    last_activity_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-                    last_seen TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-                    PRIMARY KEY(table_id,user_id))""")
-                cursor.execute("ALTER TABLE web_blackjack_table_presence ADD COLUMN IF NOT EXISTS seat_index SMALLINT")
-                cursor.execute("ALTER TABLE web_blackjack_table_presence ADD COLUMN IF NOT EXISTS entered BOOLEAN NOT NULL DEFAULT FALSE")
-                cursor.execute("ALTER TABLE web_blackjack_table_presence ADD COLUMN IF NOT EXISTS last_activity_at TIMESTAMPTZ NOT NULL DEFAULT NOW()")
+                _ensure_blackjack_presence_schema(cursor)
                 cursor.execute("DELETE FROM web_blackjack_table_presence WHERE last_activity_at < NOW() - INTERVAL '3 minutes'")
                 cursor.execute("""SELECT table_id,COUNT(*) FROM web_blackjack_table_presence GROUP BY table_id""")
                 counts={int(r[0]):int(r[1]) for r in cursor.fetchall()}
@@ -1044,16 +1059,7 @@ def api_blackjack_table_join():
     try:
         with turso_compat_connect() as connection:
             with connection.cursor() as cursor:
-                cursor.execute("""CREATE TABLE IF NOT EXISTS web_blackjack_table_presence (
-                    table_id SMALLINT NOT NULL, user_id TEXT NOT NULL,
-                    username TEXT NOT NULL DEFAULT 'Player', seat_index SMALLINT,
-                    entered BOOLEAN NOT NULL DEFAULT FALSE,
-                    last_activity_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-                    last_seen TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-                    PRIMARY KEY(table_id, user_id))""")
-                cursor.execute("ALTER TABLE web_blackjack_table_presence ADD COLUMN IF NOT EXISTS seat_index SMALLINT")
-                cursor.execute("ALTER TABLE web_blackjack_table_presence ADD COLUMN IF NOT EXISTS entered BOOLEAN NOT NULL DEFAULT FALSE")
-                cursor.execute("ALTER TABLE web_blackjack_table_presence ADD COLUMN IF NOT EXISTS last_activity_at TIMESTAMPTZ NOT NULL DEFAULT NOW()")
+                _ensure_blackjack_presence_schema(cursor)
                 cursor.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", ("blackjack-single-table",))
                 cursor.execute("DELETE FROM web_blackjack_table_presence WHERE user_id=%s AND table_id<>1", (uid,))
                 cursor.execute("DELETE FROM web_blackjack_table_presence WHERE last_activity_at < NOW() - INTERVAL '3 minutes'")

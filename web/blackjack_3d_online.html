@@ -5843,16 +5843,23 @@
         if (!dealerArmBase || !cardAnimation) return;
         dealerGestureStart = performance.now() / 1000;
         cardAnimation.dealerSequence = true;
-        cardAnimation.dealerStartTime = dealerGestureStart;
-        cardAnimation.dealerDuration = dealerGestureDuration;
+        cardAnimation.dealerStarted = !activeCardAnimations.some((item) => item.dealerSequence && item.dealerStarted);
+        if (cardAnimation.dealerStarted) {
+          cardAnimation.dealerStartTime = dealerGestureStart;
+          cardAnimation.dealerDuration = dealerGestureDuration;
+        }
       }
 
       function updateDealerDealGesture(nowSeconds) {
         if (!dealerArmBase || dealerGestureStart < 0) return;
-        const anim = activeCardAnimations.find((item) => item.dealerSequence);
+        let anim = activeCardAnimations.find((item) => item.dealerSequence && item.dealerStarted);
         if (!anim) {
-          dealerGestureStart = -1;
-          return;
+          const queued = activeCardAnimations.find((item) => item.dealerSequence && !item.dealerStarted);
+          if (!queued) { dealerGestureStart = -1; return; }
+          queued.dealerStarted = true;
+          queued.dealerStartTime = nowSeconds;
+          queued.dealerDuration = dealerGestureDuration;
+          anim = queued;
         }
         const t = Math.min(1, Math.max(0, (nowSeconds - anim.dealerStartTime) / anim.dealerDuration));
         const smooth = (v) => {
@@ -5899,7 +5906,16 @@
           anim.mesh.position.copy(anim.targetPos);
           anim.mesh.rotation.copy(anim.endRot);
           anim.progress = 1;
-          dealerGestureStart = -1;
+          const finishedIndex = activeCardAnimations.indexOf(anim);
+          if (finishedIndex >= 0) activeCardAnimations.splice(finishedIndex, 1);
+          const queued = activeCardAnimations.find((item) => item.dealerSequence && !item.dealerStarted);
+          if (queued) {
+            queued.dealerStarted = true;
+            queued.dealerStartTime = nowSeconds;
+            queued.dealerDuration = dealerGestureDuration;
+          } else {
+            dealerGestureStart = -1;
+          }
         }
       }
 

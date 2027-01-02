@@ -26,6 +26,87 @@ if(!document.querySelector('.mbot-global-nav')){
   });
   document.body.append(nav);
   document.body.classList.add('mbot-has-global-nav');
+
+  // Global search drawer: independent of the lobby's inline scripts, available on every page.
+  const mbotSearchStyle=document.createElement('style');
+  mbotSearchStyle.textContent=`
+  #mbot-global-search{position:fixed;z-index:2147482000;top:calc(env(safe-area-inset-top,0px) + 88px);left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 150px);overflow:auto;overscroll-behavior:contain;padding:18px 16px 28px;border:1px solid #3c4b53;border-radius:30px;background:#19272e;color:#f5f7f8;box-shadow:0 14px 44px #0008;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+  #mbot-global-search[hidden]{display:none!important}
+  #mbot-global-search .mbot-gs-head{display:flex;gap:10px;align-items:center;margin-bottom:20px}
+  #mbot-global-search input{flex:1;min-width:0;height:56px;border:1px solid #56616a;border-radius:16px;background:#10171b;color:#fff;padding:0 16px;font-size:16px}
+  #mbot-global-search button{color:#f5f7f8;cursor:pointer}
+  #mbot-global-search .mbot-gs-close{width:42px;height:50px;border:0;background:transparent;font-size:32px}
+  #mbot-global-search .mbot-gs-tabs{display:flex;gap:4px;padding:5px;margin-bottom:26px;border-radius:28px;background:#10171b}
+  #mbot-global-search .mbot-gs-tab{flex:1;padding:14px 8px;border:0;border-radius:24px;background:transparent;font-weight:800;font-size:16px}
+  #mbot-global-search .mbot-gs-tab.active{background:#35434b}
+  #mbot-global-search .mbot-gs-group{margin:0 0 26px}
+  #mbot-global-search .mbot-gs-title{margin:0 0 14px;font-size:20px;font-weight:900}
+  #mbot-global-search .mbot-gs-row{display:flex;gap:12px;overflow-x:auto;padding-bottom:8px;scrollbar-width:none}
+  #mbot-global-search .mbot-gs-row::-webkit-scrollbar{display:none}
+  #mbot-global-search .mbot-gs-card{display:flex;flex:0 0 145px;width:145px;flex-direction:column;gap:7px;color:#fff;text-decoration:none;font-size:13px;font-weight:800}
+  #mbot-global-search .mbot-gs-card img{display:block;width:145px;height:205px;object-fit:cover;border-radius:16px}
+  #mbot-global-search .mbot-gs-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+  #mbot-global-search .mbot-gs-grid .mbot-gs-card{width:100%;min-width:0}
+  #mbot-global-search .mbot-gs-grid .mbot-gs-card img{width:100%;height:auto;aspect-ratio:3/4}
+  #mbot-global-search .mbot-gs-sport{display:block;padding:22px;border-radius:20px;background:#26363e;color:#fff;text-decoration:none;font-weight:850}
+  @media(min-width:681px){#mbot-global-search{left:50%;right:auto;width:min(900px,calc(100vw - 32px));transform:translateX(-50%)}}
+  `;
+  document.head.append(mbotSearchStyle);
+  const mbotGlobalSearch=document.createElement('section');
+  mbotGlobalSearch.id='mbot-global-search';mbotGlobalSearch.hidden=true;mbotGlobalSearch.setAttribute('aria-label','ゲーム検索');
+  mbotGlobalSearch.innerHTML='<div class="mbot-gs-head"><input type="search" placeholder="ゲームを検索..." aria-label="ゲームを検索"><button class="mbot-gs-close" type="button" aria-label="閉じる">×</button></div><div class="mbot-gs-tabs"><button class="mbot-gs-tab active" data-kind="casino" type="button">カジノ</button><button class="mbot-gs-tab" data-kind="sports" type="button">スポーツブック</button></div><div class="mbot-gs-content"></div>';
+  document.body.append(mbotGlobalSearch);
+  const mbotGsInput=mbotGlobalSearch.querySelector('input');
+  const mbotGsContent=mbotGlobalSearch.querySelector('.mbot-gs-content');
+  let mbotGsKind='casino',mbotGsGames=[],mbotGsLoaded=false;
+  const mbotGsCard=a=>{const card=document.createElement('a');card.className='mbot-gs-card';card.href=a.href;const img=a.querySelector('img');if(img){const copy=img.cloneNode(true);copy.removeAttribute('loading');card.append(copy)}const name=document.createElement('span');name.textContent=(a.innerText||a.getAttribute('aria-label')||'ゲーム').trim();card.append(name);return card};
+  const mbotGsLoad=async()=>{
+    if(mbotGsLoaded)return;
+    try{
+      let source=document;
+      if(!document.querySelector('main .game-category a.game')){
+        const response=await fetch('/',{credentials:'same-origin',cache:'no-store'});
+        if(response.ok)source=new DOMParser().parseFromString(await response.text(),'text/html');
+      }
+      mbotGsGames=[...source.querySelectorAll('main .game-category a.game')];
+      mbotGsLoaded=true;
+    }catch(error){console.error('[MBET SEARCH]',error)}
+  };
+  const mbotGsRender=()=>{
+    mbotGsContent.replaceChildren();
+    const query=mbotGsInput.value.trim().toLocaleLowerCase();
+    const addGroup=(title,games)=>{
+      if(!games.length)return;
+      const section=document.createElement('section');section.className='mbot-gs-group';
+      const heading=document.createElement('h2');heading.className='mbot-gs-title';heading.textContent=title+' ›';section.append(heading);
+      const row=document.createElement('div');row.className='mbot-gs-row';
+      games.forEach(game=>row.append(mbotGsCard(game)));section.append(row);mbotGsContent.append(section);
+    };
+    if(mbotGsKind==='sports'){
+      const link=document.createElement('a');link.className='mbot-gs-sport';link.href='/sports.html';link.textContent='⚽ スポーツブック　試合・リーグを見る ›';mbotGsContent.append(link);return;
+    }
+    const games=mbotGsGames.filter(a=>(a.innerText+' '+a.getAttribute('aria-label')+' '+a.href).toLocaleLowerCase().includes(query));
+    if(query){
+      const grid=document.createElement('div');grid.className='mbot-gs-grid';games.forEach(a=>grid.append(mbotGsCard(a)));mbotGsContent.append(grid);
+    }else{
+      addGroup('♨ あなたへのおすすめゲーム',games.slice(0,8));
+      addGroup('♧ トレンドのゲーム',games.slice(8,16));
+      addGroup('✦ すべてのゲーム',games.slice(16));
+    }
+    if(!mbotGsContent.children.length){const empty=document.createElement('p');empty.textContent='ゲームが見つかりません。';mbotGsContent.append(empty)}
+  };
+  const mbotGsOpen=async()=>{
+    mbotGlobalSearch.hidden=false;document.body.style.overflow='hidden';
+    await mbotGsLoad();mbotGsRender();setTimeout(()=>mbotGsInput.focus(),60);
+  };
+  const mbotGsClose=()=>{mbotGlobalSearch.hidden=true;document.body.style.overflow=''};
+  nav.querySelector('a[aria-label="SEARCH"]')?.addEventListener('click',async event=>{event.preventDefault();await mbotGsOpen()});
+  mbotGlobalSearch.querySelector('.mbot-gs-close').addEventListener('click',mbotGsClose);
+  mbotGlobalSearch.querySelectorAll('.mbot-gs-tab').forEach(button=>button.addEventListener('click',()=>{mbotGsKind=button.dataset.kind;mbotGlobalSearch.querySelectorAll('.mbot-gs-tab').forEach(b=>b.classList.toggle('active',b===button));mbotGsRender()}));
+  mbotGsInput.addEventListener('input',mbotGsRender);
+  document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!mbotGlobalSearch.hidden)mbotGsClose()});
+  if(new URLSearchParams(location.search).get('focus')==='search')mbotGsOpen();
+
 }
 const mbotSharedNav=document.querySelector('.mbot-global-nav');
 // Keep the shared bottom navigation in its original body position.

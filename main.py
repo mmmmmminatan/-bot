@@ -11036,7 +11036,15 @@ def api_crash_state():
         with connect(DATABASE_URL, connect_timeout=8) as connection:
             with connection.cursor() as cursor:
                 crash_ensure_table(cursor)
-                score = excavation_read_score(cursor, user_id, currency)
+                # State polling is read-only. Do not call excavation_read_score here:
+                # it INSERTs a missing balance row and triggers a remote replica sync
+                # on every poll, adding roughly a second to each state request.
+                cursor.execute(
+                    "SELECT balance FROM web_owo_balances WHERE user_id=%s",
+                    (user_id,),
+                )
+                score_row = cursor.fetchone()
+                score = int(score_row[0] or 0) if score_row else 0
                 elapsed_sql = crash_elapsed_sql()
                 cursor.execute(f"""
                     SELECT round_id, bet, currency, crash_after_seconds,

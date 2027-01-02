@@ -2497,6 +2497,8 @@
         const sideWallHeight = seatLiftY + 0.003;
 
         const seatPadGroup = new THREE.Group();
+        // The center seat is not a permanent betting area; show it only after a seat is reserved.
+        seatPadGroup.visible = false;
         seatPadGroup.position.set(wx, TABLE_TOP_Y + 0.0155 + seatLiftY, wz);
         seatPadGroup.rotation.y = normalAngle;
 
@@ -2534,6 +2536,7 @@
 
         baumkuchenGroup.add(seatPadGroup);
         seatOverlayAnchorGroups.set(idx, seatPadGroup);
+        playableSeatRings.push({ seatIndex: idx, group: seatPadGroup });
       }
 
       // 7席分の追加プレイ可能席リング（中央のSeat 4を基準に左右へ順番に点灯）
@@ -4510,6 +4513,17 @@
           refreshOnlineBlackjackRoster().catch(error => console.warn('Blackjack roster refresh failed:', error));
         }, 3000);
       }
+      async function leaveOnlineBlackjackSeat() {
+        if (onlineMySeat === null) return;
+        try {
+          await blackjackPost('/api/blackjack/tables/join', { table_id: onlineTableId });
+          onlineMySeat = null;
+          document.body.classList.add('is-bj-watcher');
+          await refreshOnlineBlackjackRoster();
+        } catch (error) {
+          console.warn('Blackjack seat leave failed:', error);
+        }
+      }
       async function enterOnlineBlackjackSeat(seatIndex) {
         if (onlineMySeat !== null || !Number.isInteger(seatIndex) || seatIndex < 0 || seatIndex >= 7) return;
         const occupied = (window.MBOT_BJ_ONLINE_STATE?.players || [])
@@ -5350,7 +5364,8 @@
           } else {
             const tf = getSeatArcTransform(activeSeatIndex);
             const dist = Math.hypot(pt.x - tf.wx, pt.z - tf.wz);
-            if (dist < bkOuterGroupR * 1.35) placeBet('main');
+            // Tapping your own betting area leaves the seat and restores its person icon.
+            if (dist < bkOuterGroupR * 1.55) leaveOnlineBlackjackSeat();
           }
         }
       });
@@ -5379,8 +5394,8 @@
         const occupiedSeatSet = new Set();
         seatUsernames.forEach((username, visualSeat) => {
           if (!username) return;
-          const physicalSeat = seatExpandOrder.indexOf(visualSeat);
-          if (physicalSeat >= 0) occupiedSeatSet.add(physicalSeat);
+          // visualSeat is already the physical 3D seat index.
+          occupiedSeatSet.add(visualSeat);
         });
         // Only seats actually reserved by a player get the gold betting ring.
         // Empty seats remain tappable silhouettes.

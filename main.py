@@ -11049,17 +11049,23 @@ def api_crash_state():
                 active = None
                 crashed_multiplier = None
                 if row:
-                    rid, bet, round_currency, crash_after, elapsed, cashed, payout = row
+                    (rid, bet, round_currency, crash_after, elapsed,
+                     cashed, payout, round_crash_multiplier) = row
                     elapsed = max(0.0, float(elapsed or 0))
                     crash_after = float(crash_after)
                     if elapsed >= crash_after:
-                        crashed_multiplier = float(row[7]) if row[7] is not None else None
+                        crashed_multiplier = (
+                            float(round_crash_multiplier)
+                            if round_crash_multiplier is not None else None
+                        )
                         cursor.execute("""
                             UPDATE web_crash_rounds SET finished=TRUE
                             WHERE round_id=%s AND finished=FALSE
                         """, (rid,))
                         if cursor.rowcount == 1 and not cashed:
-                            record_web_game_activity(cursor, user, "CRASH", round_currency, bet, 0, -bet)
+                            record_web_game_activity(
+                                cursor, user, "CRASH", round_currency, bet, 0, -bet
+                            )
                     else:
                         active = {
                             "round_id": int(rid), "bet": int(bet), "currency": round_currency,
@@ -11067,8 +11073,7 @@ def api_crash_state():
                             "multiplier": round(float(crash_multiplier_at(elapsed)), 2),
                             "cashed_out": bool(cashed), "payout": int(payout or 0)
                         }
-            connection.commit()
-        if crashed_multiplier is None and active is None:
+                if crashed_multiplier is None and active is None:
                     cursor.execute("""
                         SELECT crash_multiplier FROM web_crash_rounds
                         WHERE user_id=%s AND currency=%s AND finished=TRUE
@@ -11077,6 +11082,7 @@ def api_crash_state():
                     last_row = cursor.fetchone()
                     if last_row and last_row[0] is not None:
                         crashed_multiplier = float(last_row[0])
+            connection.commit()
         return jsonify({"ok": True, "balance": score, "currency": currency,
                         "active": active, "crashed_multiplier": crashed_multiplier})
     except Exception:

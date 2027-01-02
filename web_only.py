@@ -1068,7 +1068,11 @@ def api_blackjack_table_join():
                         (table_id,user_id,username,seat_index,entered,last_activity_at,last_seen)
                     VALUES (1,%s,%s,NULL,FALSE,NOW(),NOW())
                     ON CONFLICT(table_id,user_id) DO UPDATE
-                    SET username=EXCLUDED.username,last_activity_at=NOW(),last_seen=NOW()
+                    SET username=EXCLUDED.username,
+                        seat_index=NULL,
+                        entered=FALSE,
+                        last_activity_at=NOW(),
+                        last_seen=NOW()
                 """, (uid, username))
                 cursor.execute("SELECT seat_index FROM web_blackjack_table_presence WHERE table_id=1 AND user_id=%s", (uid,))
                 row = cursor.fetchone()

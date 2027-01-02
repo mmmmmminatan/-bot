@@ -11353,74 +11353,36 @@ def api_mine_state():
     user = session.get("user")
     if not user:
         return jsonify({"error": "login_required"}), 401
-    currency = request.args.get("currency", "$")
-    if currency not in ("$", "OWO"):
+    requested_currency = request.args.get("currency", "$")
+    if requested_currency not in ("$", "OWO"):
         return jsonify({"error": "invalid_currency"}), 400
     try:
         mine_ensure_table()
-        settled = None
+        user_id = str(user["id"])
         with connect(DATABASE_URL, connect_timeout=8) as connection:
             with connection.cursor() as cursor:
-                user_id = str(user["id"])
-                score = excavation_read_score(cursor, user_id, currency, lock=True)
+                # One active MINE round per user: always recover it, even if
+                # the page was reopened with a different currency selected.
                 cursor.execute("""
-                    SELECT round_id,board_size,bomb_count,bet,bomb_positions,revealed_positions,status,payout
+                    SELECT round_id,board_size,bomb_count,bet,bomb_positions,
+                           revealed_positions,status,payout,currency
                     FROM web_mine_rounds
-                    WHERE user_id=%s AND currency=%s AND status='active'
+                    WHERE user_id=%s AND status='active'
                     ORDER BY round_id DESC LIMIT 1 FOR UPDATE
-                """, (user_id, currency))
+                """, (user_id,))
                 row = cursor.fetchone()
-                if row:
-                    game = mine_round_payload(row)
-                    bet = int(game["bet"])
-                    safe_count = len(game["revealed"])
-                    if safe_count == 0:
-                        # No tile was opened: return the full stake.
-                        payout = bet
-                        new_status = "refunded"
-                        activity_kind = "REFUND"
-                    else:
-                        # At least one safe tile was opened: settle at the exact
-                        # cash-out multiplier reached when the session ended.
-                        total = int(game["size"]) ** 2
-                        probability = 1.0
-                        for step in range(safe_count):
-                            probability *= (total - int(game["bomb_count"]) - step) / (total - step)
-                        payout = int(bet * 0.97 / probability)
-                        new_status = "cashed_out"
-                        activity_kind = "WIN"
-                    excavation_write_score(cursor, user_id, currency, score + payout)
-                    score += payout
-                    cursor.execute("""
-                        UPDATE web_mine_rounds
-                        SET status=%s,payout=%s,finished_at=NOW()
-                        WHERE round_id=%s AND status='active'
-                    """, (new_status, payout, int(game["round_id"])))
-                    record_web_game_activity(
-                        cursor, user, "MINE", currency, bet, payout, payout - bet
-                    )
-                    settled = {
-                        "payout": payout, "bet": bet, "safe_count": safe_count,
-                        "size": int(game["size"]), "bomb_count": int(game["bomb_count"]),
-                        "status": new_status, "activity": activity_kind,
-                        "balance_before": score - payout, "balance_after": score
-                    }
-                else:
-                    game = None
+                active_currency = row[8] if row else requested_currency
+                score = excavation_read_score(cursor, user_id, active_currency, lock=True)
+                game = mine_round_payload(row[:8]) if row else None
             connection.commit()
-        if settled:
-            action = "REFUND" if settled["safe_count"] == 0 else "WIN"
-            schedule_web_coin_log(
-                {"id": user.get("id"), "display_name": user.get("display_name") or user.get("username") or "Player", "currency": currency},
-                "MINE", action, int(settled["payout"]) - int(settled["bet"]),
-                int(settled["balance_before"]), int(settled["balance_after"]),
-                f"BET: {int(settled['bet']):,} / 盤面: {settled['size']}×{settled['size']} / 爆弾: {settled['bomb_count']} / 安全マス: {settled['safe_count']} / {'未開放全額返金' if settled['safe_count'] == 0 else '中断時配当'}",
-                int(settled["payout"]),
-            )
-        return jsonify({"balance": score, "currency": currency, "game": None, "settlement": settled})
+        return jsonify({
+            "balance": score, "currency": active_currency,
+            "game": game, "settlement": None
+        })
     except Exception:
-        app.logger.exception("Mine state/abandoned round settlement failed")
+        app.logger.exception("Mine state recovery failed")
         return jsonify({"error": "state_unavailable"}), 503
+
 
 @app.post("/api/mine/start")
 def api_mine_start():
@@ -11442,6 +11404,24 @@ def api_mine_start():
     try:
         with connect(DATABASE_URL, connect_timeout=8) as connection:
             with connection.cursor() as cursor:
+                # Resume an existing round instead of returning 409 or charging twice.
+                cursor.execute("""
+                    SELECT round_id,board_size,bomb_count,bet,bomb_positions,
+                           revealed_positions,status,payout,currency
+                    FROM web_mine_rounds
+                    WHERE user_id=%s AND status='active'
+                    ORDER BY round_id DESC LIMIT 1 FOR UPDATE
+                """, (user_id,))
+                existing = cursor.fetchone()
+                if existing:
+                    active_currency = existing[8]
+                    score = excavation_read_score(cursor, user_id, active_currency, lock=True)
+                    game = mine_round_payload(existing[:8])
+                    connection.commit()
+                    return jsonify({
+                        "ok": True, "resumed": True, "currency": active_currency,
+                        "balance": score, "game": game
+                    })
                 score = excavation_read_score(cursor, user_id, currency, lock=True)
                 if score < bet:
                     connection.rollback()
@@ -11455,13 +11435,31 @@ def api_mine_start():
                 game = mine_round_payload(cursor.fetchone())
                 score -= bet
             connection.commit()
-        return jsonify({"ok": True, "balance": score, "game": game})
-    except sqlite3.IntegrityError:
-        app.logger.info("Mine start blocked by active round")
-        return jsonify({"error": "active_round", "message": "進行中のMINEゲームがあります。続きからプレイしてね。"}), 409
+        return jsonify({"ok": True, "currency": currency, "balance": score, "game": game})
     except Exception:
         app.logger.exception("Mine start failed")
-        return jsonify({"error": "start_failed", "message": "開始に失敗しました。残高を確認してね。"}), 503
+        # A concurrent request may have created the round after our pre-check.
+        try:
+            with connect(DATABASE_URL, connect_timeout=8) as connection:
+                with connection.cursor() as cursor:
+                    cursor.execute("""
+                        SELECT round_id,board_size,bomb_count,bet,bomb_positions,
+                               revealed_positions,status,payout,currency
+                        FROM web_mine_rounds
+                        WHERE user_id=%s AND status='active'
+                        ORDER BY round_id DESC LIMIT 1
+                    """, (user_id,))
+                    existing = cursor.fetchone()
+                    if existing:
+                        active_currency = existing[8]
+                        score = excavation_read_score(cursor, user_id, active_currency)
+                        return jsonify({
+                            "ok": True, "resumed": True, "currency": active_currency,
+                            "balance": score, "game": mine_round_payload(existing[:8])
+                        })
+        except Exception:
+            app.logger.exception("Mine active-round recovery failed")
+        return jsonify({"error": "start_failed", "message": "開始に失敗しました。状態を再読み込みしてね。"}), 503
 
 
 @app.post("/api/mine/reveal")

@@ -4783,11 +4783,14 @@ def api_crash_state():
     if not currency:
         return jsonify({"error": "invalid_currency"}), 400
     try:
-        with db_connection(DATABASE_URL, connect_timeout=8) as connection:
+        # Balance comes from the shared short-lived OWO cache; do not add a
+        # second wallet query to every Crash state poll.
+        balance = read_owo_score(user["id"])
+        # The table is initialized by /api/crash/start. Avoid DDL and use a
+        # shorter connection timeout on this frequently-polled endpoint.
+        with db_connection(DATABASE_URL, connect_timeout=2) as connection:
             with connection.cursor() as cursor:
-                crash_ensure_table(cursor)
                 cursor.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (str(user["id"]),))
-                balance = excavation_read_balance(cursor, str(user["id"]), currency)
                 cursor.execute("""
                     SELECT round_id, bet, currency, crash_multiplier, crash_after_seconds,
                            EXTRACT(EPOCH FROM (NOW()-started_at)), cashed_out, payout

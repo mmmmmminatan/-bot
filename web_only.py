@@ -1454,7 +1454,8 @@ def api_blackjack_shared_action():
                     state JSONB NOT NULL DEFAULT '{}'::jsonb,
                     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
                 )""")
-                cursor.execute("SELECT pg_advisory_xact_lock(%s)", (910000 + table_id,))
+                # Cloudflare D1 is SQLite and does not implement PostgreSQL advisory locks.
+                # Keep the state read/write inside the D1 transaction instead.
                 cursor.execute("INSERT INTO web_blackjack_shared_tables(table_id,state) VALUES(%s,'{}'::jsonb) ON CONFLICT(table_id) DO NOTHING", (table_id,))
                 cursor.execute("SELECT state FROM web_blackjack_shared_tables WHERE table_id=%s FOR UPDATE", (table_id,))
                 state = cursor.fetchone()[0] or {}

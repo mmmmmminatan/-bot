@@ -1027,7 +1027,7 @@ def api_blackjack_tables():
         with turso_compat_connect() as connection:
             with connection.cursor() as cursor:
                 _ensure_blackjack_presence_schema(cursor)
-                cursor.execute("DELETE FROM web_blackjack_table_presence WHERE last_activity_at < NOW() - INTERVAL '3 minutes'")
+                cursor.execute("DELETE FROM web_blackjack_table_presence WHERE last_activity_at < datetime('now','-3 minutes')")
                 cursor.execute("""SELECT table_id,COUNT(*) FROM web_blackjack_table_presence GROUP BY table_id""")
                 counts={int(r[0]):int(r[1]) for r in cursor.fetchall()}
                 cursor.execute("SELECT COUNT(DISTINCT table_id) FROM web_blackjack_table_presence WHERE user_id=%s",(str(user["id"]),))
@@ -1060,9 +1060,9 @@ def api_blackjack_table_join():
         with turso_compat_connect() as connection:
             with connection.cursor() as cursor:
                 _ensure_blackjack_presence_schema(cursor)
-                cursor.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", ("blackjack-single-table",))
+                # D1 HTTP adapter has no PostgreSQL advisory locks; seat uniqueness is enforced by the unique index.
                 cursor.execute("DELETE FROM web_blackjack_table_presence WHERE user_id=%s AND table_id<>1", (uid,))
-                cursor.execute("DELETE FROM web_blackjack_table_presence WHERE last_activity_at < NOW() - INTERVAL '3 minutes'")
+                cursor.execute("DELETE FROM web_blackjack_table_presence WHERE last_activity_at < datetime('now','-3 minutes')")
                 cursor.execute("""
                     INSERT INTO web_blackjack_table_presence
                         (table_id,user_id,username,seat_index,entered,last_activity_at,last_seen)
@@ -1102,8 +1102,8 @@ def api_blackjack_table_enter():
     try:
         with turso_compat_connect() as connection:
             with connection.cursor() as cursor:
-                cursor.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", ("blackjack-single-table",))
-                cursor.execute("DELETE FROM web_blackjack_table_presence WHERE last_activity_at < NOW() - INTERVAL '3 minutes'")
+                # D1 HTTP adapter has no PostgreSQL advisory locks; seat uniqueness is enforced by the unique index.
+                cursor.execute("DELETE FROM web_blackjack_table_presence WHERE last_activity_at < datetime('now','-3 minutes')")
                 cursor.execute("SELECT seat_index FROM web_blackjack_table_presence WHERE table_id=1 AND user_id=%s FOR UPDATE", (uid,))
                 own = cursor.fetchone()
                 if not own:
@@ -1198,8 +1198,8 @@ def api_blackjack_table_state():
                 _ensure_blackjack_presence_schema(cursor)
                 # Serialize roster reads with joins, but preserve each player's assigned seat.
                 # Heartbeat timing must never move a player to a different chair.
-                cursor.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", ("blackjack-single-table",))
-                cursor.execute("DELETE FROM web_blackjack_table_presence WHERE last_activity_at < NOW() - INTERVAL '3 minutes'")
+                # D1 HTTP adapter has no PostgreSQL advisory locks; seat uniqueness is enforced by the unique index.
+                cursor.execute("DELETE FROM web_blackjack_table_presence WHERE last_activity_at < datetime('now','-3 minutes')")
                 cursor.execute("""
                     CREATE UNIQUE INDEX IF NOT EXISTS web_blackjack_presence_seat_uq
                     ON web_blackjack_table_presence(table_id,seat_index)

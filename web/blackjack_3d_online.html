@@ -2277,7 +2277,13 @@
       let dealerLeftHand = null;
       let dealerRightHand = null;
       let dealerSpine = null;
+      let dealerHips = null;
+      let dealerLeftUpLeg = null;
+      let dealerRightUpLeg = null;
+      let dealerLeftLeg = null;
+      let dealerRightLeg = null;
       let dealerArmBase = null;
+      let dealerSeatPose = null;
       let dealerGestureStart = -1;
       let dealerGestureDuration = 1.65;
       const dealerAnimationClock = new THREE.Clock();
@@ -2297,6 +2303,11 @@
           dealerLeftHand = dealerRoot.getObjectByName('LeftHand') || dealerLeftForeArm;
           dealerRightHand = dealerRoot.getObjectByName('RightHand') || dealerRightForeArm;
           dealerSpine = dealerRoot.getObjectByName('Spine1');
+          dealerHips = dealerRoot.getObjectByName('Hips');
+          dealerLeftUpLeg = dealerRoot.getObjectByName('LeftUpLeg');
+          dealerRightUpLeg = dealerRoot.getObjectByName('RightUpLeg');
+          dealerLeftLeg = dealerRoot.getObjectByName('LeftLeg');
+          dealerRightLeg = dealerRoot.getObjectByName('RightLeg');
           if (dealerRightArm && dealerRightForeArm && dealerLeftArm && dealerLeftForeArm) {
             dealerArmBase = {
               rightShoulder: dealerRightArm.rotation.clone(),
@@ -2312,7 +2323,15 @@
           if (dealerSize.y > 0) {
             dealerRoot.scale.setScalar(1.92 / dealerSize.y);
           }
-          dealerRoot.position.set(0, 0, -2.18);
+          // Seat the dealer behind the table: lower the body and bend both legs at hips/knees.
+          dealerRoot.position.set(0, -0.30, -2.18);
+          dealerSeatPose = {
+            hips: dealerHips ? dealerHips.rotation.clone() : null,
+            leftUpLeg: dealerLeftUpLeg ? dealerLeftUpLeg.rotation.clone() : null,
+            rightUpLeg: dealerRightUpLeg ? dealerRightUpLeg.rotation.clone() : null,
+            leftLeg: dealerLeftLeg ? dealerLeftLeg.rotation.clone() : null,
+            rightLeg: dealerRightLeg ? dealerRightLeg.rotation.clone() : null
+          };
           dealerRoot.traverse((object) => {
             if (object.isMesh) {
               object.castShadow = true;
@@ -5977,6 +5996,14 @@
         }
 
         if (dealerAnimationMixer) dealerAnimationMixer.update(Math.min(dealerAnimationClock.getDelta(), 0.05));
+        // Re-apply the seated pose after the idle mixer so its standing leg keys cannot undo it.
+        if (dealerSeatPose) {
+          if (dealerHips && dealerSeatPose.hips) dealerHips.rotation.copy(dealerSeatPose.hips);
+          if (dealerLeftUpLeg && dealerSeatPose.leftUpLeg) { dealerLeftUpLeg.rotation.copy(dealerSeatPose.leftUpLeg); dealerLeftUpLeg.rotation.x -= 1.05; }
+          if (dealerRightUpLeg && dealerSeatPose.rightUpLeg) { dealerRightUpLeg.rotation.copy(dealerSeatPose.rightUpLeg); dealerRightUpLeg.rotation.x -= 1.05; }
+          if (dealerLeftLeg && dealerSeatPose.leftLeg) { dealerLeftLeg.rotation.copy(dealerSeatPose.leftLeg); dealerLeftLeg.rotation.x += 1.25; }
+          if (dealerRightLeg && dealerSeatPose.rightLeg) { dealerRightLeg.rotation.copy(dealerSeatPose.rightLeg); dealerRightLeg.rotation.x += 1.25; }
+        }
         updateDealerDealGesture(performance.now() / 1000);
         controls.update();
         renderer.render(scene, camera);

@@ -2274,11 +2274,12 @@
       let dealerRightForeArm = null;
       let dealerLeftArm = null;
       let dealerLeftForeArm = null;
+      let dealerLeftHand = null;
+      let dealerRightHand = null;
       let dealerSpine = null;
       let dealerArmBase = null;
       let dealerGestureStart = -1;
-      let dealerGestureSide = 1;
-      const dealerGestureDuration = 1.35;
+      let dealerGestureDuration = 1.65;
       const dealerAnimationClock = new THREE.Clock();
       const dealerLoader = new THREE.GLTFLoader();
       dealerLoader.load(
@@ -2293,6 +2294,8 @@
           dealerRightForeArm = dealerRoot.getObjectByName('RightForeArm');
           dealerLeftArm = dealerRoot.getObjectByName('LeftArm');
           dealerLeftForeArm = dealerRoot.getObjectByName('LeftForeArm');
+          dealerLeftHand = dealerRoot.getObjectByName('LeftHand') || dealerLeftForeArm;
+          dealerRightHand = dealerRoot.getObjectByName('RightHand') || dealerRightForeArm;
           dealerSpine = dealerRoot.getObjectByName('Spine1');
           if (dealerRightArm && dealerRightForeArm && dealerLeftArm && dealerLeftForeArm) {
             dealerArmBase = {
@@ -3750,7 +3753,7 @@
           updateScreenHandBadge();
           updateActionPanelUI();
 
-          activeCardAnimations.push({
+          const cardAnimation = {
           mesh: cardGroup,
           startPos: startLocal.clone(),
           targetPos: targetLocal.clone(),
@@ -3758,7 +3761,9 @@
           endRot: endRot.clone(),
           progress: 0,
           distance: startLocal.distanceTo(targetLocal)
-        });
+        };
+        activeCardAnimations.push(cardAnimation);
+        startDealerDealGesture(cardAnimation);
       } else {
         activeCardAnimations.push({
           mesh: cardGroup,
@@ -3845,7 +3850,7 @@
         updateScreenHandBadge();
         updateActionPanelUI();
 
-        activeCardAnimations.push({
+        const extraCardAnimation = {
           mesh: extraCard,
           startPos: startLocal.clone(),
           targetPos: extraTarget,
@@ -3853,7 +3858,9 @@
           endRot: new THREE.Euler(faceUp ? 0 : Math.PI, cardYaw, 0),
           progress: 0,
           distance: startLocal.distanceTo(extraTarget)
-        });
+        };
+        activeCardAnimations.push(extraCardAnimation);
+        startDealerDealGesture(extraCardAnimation);
         return true;
       }
 
@@ -5832,52 +5839,66 @@
 
       applyOrientationAndLock(true);
 
-      function startDealerDealGesture() {
-        if (!dealerArmBase) return;
-        // One complete cycle: left hand collects from the shoe, right hand deals forward.
+      function startDealerDealGesture(cardAnimation) {
+        if (!dealerArmBase || !cardAnimation) return;
         dealerGestureStart = performance.now() / 1000;
+        cardAnimation.dealerSequence = true;
+        cardAnimation.dealerStartTime = dealerGestureStart;
+        cardAnimation.dealerDuration = dealerGestureDuration;
       }
 
       function updateDealerDealGesture(nowSeconds) {
         if (!dealerArmBase || dealerGestureStart < 0) return;
-        const t = Math.min(1, Math.max(0, (nowSeconds - dealerGestureStart) / dealerGestureDuration));
+        const anim = activeCardAnimations.find((item) => item.dealerSequence);
+        if (!anim) {
+          dealerGestureStart = -1;
+          return;
+        }
+        const t = Math.min(1, Math.max(0, (nowSeconds - anim.dealerStartTime) / anim.dealerDuration));
         const smooth = (v) => {
           const x = Math.max(0, Math.min(1, v));
           return x * x * (3 - 2 * x);
         };
-        // Left hand reaches to the shoe on the dealer's left, then returns with the card.
-        const take = smooth(t / 0.42) * (1 - smooth((t - 0.27) / 0.25));
-        // Right hand takes over and extends toward the player seats to place the card.
-        const deal = smooth((t - 0.34) / 0.30) * (1 - smooth((t - 0.76) / 0.24));
-
+        // Left hand reaches to the shoe first; right hand then takes the card and deals it.
+        const pickup = smooth(t / 0.28);
+        const transfer = smooth((t - 0.28) / 0.20);
+        const place = smooth((t - 0.48) / 0.42);
         dealerRightArm.rotation.copy(dealerArmBase.rightShoulder);
         dealerRightForeArm.rotation.copy(dealerArmBase.rightForearm);
         dealerLeftArm.rotation.copy(dealerArmBase.leftShoulder);
         dealerLeftForeArm.rotation.copy(dealerArmBase.leftForearm);
 
-        // Character's left arm: reach toward shoe, bend elbow, then bring card inward.
-        dealerLeftArm.rotation.x += -0.52 * take;
-        dealerLeftArm.rotation.z += 0.42 * take;
-        dealerLeftForeArm.rotation.x += -0.88 * take;
-        dealerLeftForeArm.rotation.z += 0.10 * take;
-
-        // Character's right arm: extend across the felt toward the active player's seat.
-        dealerRightArm.rotation.x += -0.92 * deal;
-        dealerRightArm.rotation.z += -0.34 * deal;
-        dealerRightForeArm.rotation.x += -0.72 * deal;
-        dealerRightForeArm.rotation.z += -0.08 * deal;
-
+        dealerLeftArm.rotation.x += -0.72 * pickup * (1 - transfer);
+        dealerLeftArm.rotation.z += 0.34 * pickup * (1 - transfer);
+        dealerLeftForeArm.rotation.x += -1.05 * pickup * (1 - transfer);
+        dealerRightArm.rotation.x += -0.88 * place;
+        dealerRightArm.rotation.z += -0.30 * place;
+        dealerRightForeArm.rotation.x += -0.82 * place;
+        dealerRightForeArm.rotation.z += -0.08 * place;
         if (dealerSpine && dealerArmBase.spine) {
           dealerSpine.rotation.copy(dealerArmBase.spine);
-          dealerSpine.rotation.x += -0.10 * Math.max(take, deal);
+          dealerSpine.rotation.x += -0.13 * Math.max(pickup, place);
         }
 
+        const hand = t < 0.48 ? dealerLeftHand : dealerRightHand;
+        if (hand && anim.mesh) {
+          const handWorld = new THREE.Vector3();
+          hand.getWorldPosition(handWorld);
+          const handLocal = tableGroup.worldToLocal(handWorld);
+          // Keep the card visibly in the active hand during pickup/transfer/deal.
+          const carryOffset = new THREE.Vector3(0.02, 0.045, 0.08);
+          anim.mesh.position.copy(handLocal.add(carryOffset));
+          anim.mesh.rotation.set(0, anim.endRot.y, 0);
+        }
         if (t >= 1) {
           dealerRightArm.rotation.copy(dealerArmBase.rightShoulder);
           dealerRightForeArm.rotation.copy(dealerArmBase.rightForearm);
           dealerLeftArm.rotation.copy(dealerArmBase.leftShoulder);
           dealerLeftForeArm.rotation.copy(dealerArmBase.leftForearm);
           if (dealerSpine && dealerArmBase.spine) dealerSpine.rotation.copy(dealerArmBase.spine);
+          anim.mesh.position.copy(anim.targetPos);
+          anim.mesh.rotation.copy(anim.endRot);
+          anim.progress = 1;
           dealerGestureStart = -1;
         }
       }
@@ -5898,6 +5919,7 @@
 
         for (let i = activeCardAnimations.length - 1; i >= 0; i--) {
           const anim = activeCardAnimations[i];
+          if (anim.dealerSequence) continue;
           const dist = anim.distance || anim.startPos.distanceTo(anim.targetPos) || 1;
           // 近い距離（約0.85付近）は現行の速さを維持し、遠い席ほど速く飛ぶようにスケーリング
           const baseDist = 0.85;

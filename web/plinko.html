@@ -918,33 +918,31 @@
       state.pendingBets += amount;
       state.balance -= amount;
       updateBalanceUI();
-      const roundId = 'local-'+Date.now()+'-'+Math.random().toString(36).slice(2);
-      const debitPromise = fetch('/api/plinko/local-settle', {
+      const roundId = 'plinko-'+Date.now()+'-'+Math.random().toString(36).slice(2);
+      const theme = DIFFICULTY_THEMES[state.difficulty];
+      const ball = {
+        x:boardWidth/2,y:Math.max(4,topOffset-ballRadius*2.2),vx:0,vy:0,
+        bet:amount,difficulty:state.difficulty,rows:state.rows,color:theme.ballColor,glow:theme.ballGlow,
+        lastPegKey:null,trail:[],settling:false,roundId,serverPath:null,pathIndex:0,serverSlot:null
+      };
+      balls.push(ball);
+      ball.debitPromise = fetch('/api/plinko/local-settle', {
         method:'POST', credentials:'same-origin',
         headers:{'Content-Type':'application/json','X-CSRF-Token':state.csrfToken},
-        body:JSON.stringify({action:'debit',round_id:roundId,bet:amount})
+        body:JSON.stringify({action:'debit',round_id:roundId,bet:amount,difficulty:state.difficulty,rows:state.rows,width:boardWidth,height:boardHeight})
       }).then(async response => {
         const result = await response.json().catch(()=>({}));
-        if (!response.ok || !result.ok) throw new Error(result.message || 'BETの保存に失敗しました');
-        return true;
-      });
-      debitPromise.catch(error => {
-        // Keep the browser wallet authoritative for this session. Never restore
-        // or overwrite the locally deducted wager from a stale D1/API balance.
-        console.error('[PLINKO] wager persistence failed:', error);
-      });
-      // Browser-local outcome: no server request chooses the landing pocket.
-      // Keep the drop zone inside the central part of the top peg row.
-      // This prevents balls from spawning near the outer edges and unfairly
-      // favoring the highest-multiplier side pockets.
-      const centerX = boardWidth / 2;
-      const startRange = spacingX * 0.72;
-      const startX = centerX + (Math.random() * 2 - 1) * startRange;
-      const theme = DIFFICULTY_THEMES[state.difficulty];
-      balls.push({
-        x:startX,y:Math.max(4,topOffset-ballRadius*2.2),vx:(Math.random()-0.5)*0.14,vy:0.25,
-        bet:amount,difficulty:state.difficulty,rows:state.rows,color:theme.ballColor,glow:theme.ballGlow,
-        lastPegKey:null,trail:[],settling:false,roundId,debitPromise
+        if (!response.ok || !result.ok || !Array.isArray(result.trajectory) || result.trajectory.length < 2) {
+          throw new Error(result.message || 'BETの保存に失敗しました');
+        }
+        ball.serverPath = result.trajectory;
+        ball.serverSlot = Number(result.slot_index);
+        return result;
+      }).catch(error => {
+        console.error('[PLINKO] server physics failed:', error);
+        ball.failed = true;
+        showToast('サーバー演算に失敗しました。BETを停止しました。', 'error');
+        throw error;
       });
     }
 
@@ -966,32 +964,24 @@
     }
 
     async function settleRound(ball, slotIndex) {
-      state.pendingBets = Math.max(0, state.pendingBets - ball.bet);      const rawMultiplier = MULTIPLIERS[ball.difficulty][ball.rows][slotIndex];
-      const numericMultiplier = typeof rawMultiplier === 'number' ? rawMultiplier : Number(String(rawMultiplier).replace(/K$/i, '')) * 1000;
-      const payout = Math.max(0, Math.floor(ball.bet * numericMultiplier + 0.5));
-
-      // The pocket decides the payout locally at the exact landing moment.
-      // Do not wait for D1 and never replace the browser balance with an API read.
-      recordResult(ball.bet, rawMultiplier, slotIndex, ball.difficulty, payout);
-
-      // Persist in the background only. D1 is not used to drive the visible
-      // balance; a failed write must not cause a stale balance reload/refund.
+      state.pendingBets = Math.max(0, state.pendingBets - ball.bet);
       state.pendingSettlements += 1;
       try {
-        await ball.debitPromise;
+        const debit = await ball.debitPromise;
         const response = await fetch('/api/plinko/local-settle', {
           method:'POST', credentials:'same-origin',
           headers:{'Content-Type':'application/json','X-CSRF-Token':state.csrfToken},
-          body:JSON.stringify({
-            action:'payout',round_id:ball.roundId,bet:ball.bet,
-            difficulty:ball.difficulty,rows:ball.rows,slot_index:slotIndex
-          })
+          body:JSON.stringify({action:'payout',round_id:ball.roundId,bet:ball.bet})
         });
         const result = await response.json().catch(()=>({}));
         if (!response.ok || !result.ok) throw new Error(result.message || 'OWO配当の保存に失敗しました');
+        const authoritativeSlot = Number(result.slot_index);
+        const rawMultiplier = MULTIPLIERS[ball.difficulty][ball.rows][authoritativeSlot];
+        const payout = Number(result.payout);
+        recordResult(ball.bet, rawMultiplier, authoritativeSlot, ball.difficulty, payout);
       } catch(error) {
         console.error('[PLINKO] payout persistence failed:', error);
-        showToast('残高の保存に失敗しました。再読み込みして残高を確認してください。', 'error');
+        showToast('残高の保存に失敗しました。残高を確認してください。', 'error');
       } finally {
         state.pendingSettlements = Math.max(0, state.pendingSettlements - 1);
         // Reconcile once, only after every ball has landed AND every debit/payout
@@ -1124,115 +1114,38 @@
       // Draw bottom multiplier pockets aligned between adjacent pins
       drawPockets();
 
-      // Physics step for balls (substepped to prevent tunneling between pegs)
-      const substeps = 3;
-      const gravity = 0.34 / (substeps * substeps);
-      const minDist = pegRadius + ballRadius;
-      const leftBound = pockets.length > 0 ? pockets[0].cx - pockets[0].w * 0.45 : 0;
-      const rightBound = pockets.length > 0 ? pockets[pockets.length - 1].cx + pockets[pockets.length - 1].w * 0.45 : boardWidth;
-
+      // Replay the trajectory generated and stored by the server physics simulation.
       for (let i = balls.length - 1; i >= 0; i--) {
         const b = balls[i];
-        let landed = false;
-
-        for (let step = 0; step < substeps; step++) {
-          b.vy += gravity;
-
-          // Very subtle inward pull proportional to distance from center
-          const centerOffset = b.x - boardWidth / 2;
-          const normOffset = centerOffset / Math.max(1, spacingX * (state.rows * 0.5));
-          b.vx -= normOffset * (0.012 / substeps);
-
-          b.vx *= Math.pow(0.98, 1 / substeps);
-          // Cap per-substep speed to guarantee collision checks catch every peg row
-          const maxStepSpeed = Math.max(4.0, minDist * 0.9);
-          const speed = Math.hypot(b.vx, b.vy);
-          if (speed > maxStepSpeed) {
-            const scale = maxStepSpeed / speed;
-            b.vx *= scale;
-            b.vy *= scale;
-          }
-
-          b.x += b.vx / substeps;
-          b.y += b.vy / substeps;
-
-          // Peg collisions
-          for (let j = 0; j < pegs.length; j++) {
-            const p = pegs[j];
-            const dx = b.x - p.x;
-            const dy = b.y - p.y;
-            const distSq = dx * dx + dy * dy;
-            if (distSq < minDist * minDist && distSq > 0.0001) {
-              const dist = Math.sqrt(distSq);
-              const nx = dx / dist;
-              const ny = dy / dist;
-
-              // Push ball out of peg
-              const overlap = minDist - dist;
-              b.x += nx * overlap;
-              b.y += ny * overlap;
-
-              // Reflect velocity with slightly damped horizontal spread
-              const dot = b.vx * nx + b.vy * ny;
-              b.vx = (b.vx - 2 * dot * nx) * 0.45;
-              b.vy = (b.vy - 2 * dot * ny) * 0.62;
-
-              // Very subtle deflection bias toward center only near vertical hits
-              if (Math.abs(nx) < 0.14) {
-                const towardCenter = centerOffset > 2 ? -1 : centerOffset < -2 ? 1 : (Math.random() < 0.5 ? -1 : 1);
-                const dir = Math.random() < 0.54 ? towardCenter : -towardCenter;
-                b.vx += dir * 0.36;
-              }
-              b.vx += (Math.random() - 0.5) * 0.18;
-
-              const key = `${p.r}-${p.c}`;
-              if (b.lastPegKey !== key) {
-                b.lastPegKey = key;
-                if (pegRipples.length < 18) {
-                  pegRipples.push({ x: p.x, y: p.y, radius: pegRadius + 0.5, alpha: 0.35 });
-                }
-                sound.playPegTick();
-              }
-            }
-          }
-
-          // Keep ball safely within outer pyramid rails
-          if (b.x < leftBound) {
-            b.x = leftBound;
-            b.vx = Math.abs(b.vx) * 0.5;
-          } else if (b.x > rightBound) {
-            b.x = rightBound;
-            b.vx = -Math.abs(b.vx) * 0.5;
-          }
-
-          if (b.y >= pocketY - ballRadius * 0.15) {
-            // Keep the original physical landing position; the server result
-            // remains authoritative for OWO settlement and displayed multiplier.
-            let slotIdx = 0;
-            let minD = Infinity;
-            for (let k = 0; k < pockets.length; k++) {
-              const d = Math.abs(b.x - pockets[k].cx);
-              if (d < minD) { minD = d; slotIdx = k; }
-            }
-            if (!b.settling) {
-              b.settling = true;
-              settleRound(b, slotIdx);
-            }
-            balls.splice(i, 1);
-            landed = true;
-            break;
+        if (b.failed) { balls.splice(i,1); continue; }
+        if (!b.serverPath) continue;
+        const point = b.serverPath[Math.min(b.pathIndex, b.serverPath.length - 1)];
+        b.x = Number(point.x);
+        b.y = Number(point.y);
+        if (point.peg && !point.pegHit) {
+          point.pegHit = true;
+          const peg = pegs.find(p => p.r === point.peg.r && p.c === point.peg.c);
+          if (peg) {
+            if (pegRipples.length < 18) pegRipples.push({x:peg.x,y:peg.y,radius:pegRadius+0.5,alpha:0.35});
+            sound.playPegTick();
           }
         }
-
-        if (landed) continue;
-
-        // Draw ball glow & crisp circle
+        b.pathIndex += 1;
+        const finished = b.pathIndex >= b.serverPath.length;
+        if (finished) {
+          if (!b.settling) {
+            b.settling = true;
+            settleRound(b, b.serverSlot);
+          }
+          balls.splice(i,1);
+          continue;
+        }
         ctx.save();
         ctx.beginPath();
-        ctx.arc(b.x, b.y, ballRadius, 0, Math.PI * 2);
-        ctx.shadowColor = b.glow;
-        ctx.shadowBlur = 8;
-        ctx.fillStyle = b.color;
+        ctx.arc(b.x,b.y,ballRadius,0,Math.PI*2);
+        ctx.shadowColor=b.glow;
+        ctx.shadowBlur=8;
+        ctx.fillStyle=b.color;
         ctx.fill();
         ctx.restore();
       }

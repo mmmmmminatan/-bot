@@ -1025,6 +1025,7 @@ def api_blackjack_tables():
 
 @app.post("/api/blackjack/tables/join")
 def api_blackjack_table_join():
+    """Register as a table watcher without reserving a player seat."""
     user = session.get("user")
     if not user:
         return jsonify({"ok": False, "error": "login_required"}), 401
@@ -1046,57 +1047,80 @@ def api_blackjack_table_join():
                 cursor.execute("""CREATE TABLE IF NOT EXISTS web_blackjack_table_presence (
                     table_id SMALLINT NOT NULL, user_id TEXT NOT NULL,
                     username TEXT NOT NULL DEFAULT 'Player', seat_index SMALLINT,
+                    entered BOOLEAN NOT NULL DEFAULT FALSE,
+                    last_activity_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
                     last_seen TIMESTAMPTZ NOT NULL DEFAULT NOW(),
                     PRIMARY KEY(table_id, user_id))""")
                 cursor.execute("ALTER TABLE web_blackjack_table_presence ADD COLUMN IF NOT EXISTS seat_index SMALLINT")
                 cursor.execute("ALTER TABLE web_blackjack_table_presence ADD COLUMN IF NOT EXISTS entered BOOLEAN NOT NULL DEFAULT FALSE")
                 cursor.execute("ALTER TABLE web_blackjack_table_presence ADD COLUMN IF NOT EXISTS last_activity_at TIMESTAMPTZ NOT NULL DEFAULT NOW()")
                 cursor.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", ("blackjack-single-table",))
-                cursor.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (uid,))
-                # This game has only one table: remove any legacy registrations on tables 2-7.
                 cursor.execute("DELETE FROM web_blackjack_table_presence WHERE user_id=%s AND table_id<>1", (uid,))
                 cursor.execute("DELETE FROM web_blackjack_table_presence WHERE last_activity_at < NOW() - INTERVAL '3 minutes'")
-                # Keep existing seat assignments stable. Only new users receive the
-                # lowest currently free seat; never reorder players by heartbeat time.
+                cursor.execute("""
+                    INSERT INTO web_blackjack_table_presence
+                        (table_id,user_id,username,seat_index,entered,last_activity_at,last_seen)
+                    VALUES (1,%s,%s,NULL,FALSE,NOW(),NOW())
+                    ON CONFLICT(table_id,user_id) DO UPDATE
+                    SET username=EXCLUDED.username,last_activity_at=NOW(),last_seen=NOW()
+                """, (uid, username))
                 cursor.execute("SELECT seat_index FROM web_blackjack_table_presence WHERE table_id=1 AND user_id=%s", (uid,))
-                existing = cursor.fetchone()
-                if existing is None:
-                    cursor.execute("SELECT COUNT(*) FROM web_blackjack_table_presence WHERE table_id=1")
-                    count = int(cursor.fetchone()[0] or 0)
-                    if count >= 7:
-                        connection.rollback()
-                        return jsonify({"ok": False, "error": "table_full", "message": "この卓は満席です。"}), 409
-                    cursor.execute("""
-                        SELECT seat FROM generate_series(0,6) AS seat
-                        WHERE NOT EXISTS (
-                            SELECT 1 FROM web_blackjack_table_presence
-                            WHERE table_id=1 AND seat_index=seat
-                        ) ORDER BY seat LIMIT 1
-                    """)
-                    seat_row = cursor.fetchone()
-                    if not seat_row:
-                        connection.rollback()
-                        return jsonify({"ok": False, "error": "table_full", "message": "この卓は満席です。"}), 409
-                    cursor.execute("""
-                        INSERT INTO web_blackjack_table_presence(table_id,user_id,username,seat_index,last_seen)
-                        VALUES(1,%s,%s,%s,NOW())
-                    """, (uid, username, int(seat_row[0])))
-                else:
-                    cursor.execute("""
-                        UPDATE web_blackjack_table_presence
-                        SET username=%s, last_seen=NOW(), last_activity_at=NOW()
-                        WHERE table_id=1 AND user_id=%s
-                    """, (username, uid))
-                cursor.execute("CREATE UNIQUE INDEX IF NOT EXISTS web_blackjack_presence_seat_uq ON web_blackjack_table_presence(table_id,seat_index) WHERE seat_index IS NOT NULL")
-                cursor.execute("SELECT COUNT(*) FROM web_blackjack_table_presence WHERE table_id=1")
-                count = int(cursor.fetchone()[0] or 0)
-                cursor.execute("SELECT seat_index FROM web_blackjack_table_presence WHERE table_id=1 AND user_id=%s", (uid,))
-                seat = int(cursor.fetchone()[0])
+                row = cursor.fetchone()
+                seat = int(row[0]) if row and row[0] is not None else None
             connection.commit()
-        return jsonify({"ok": True, "table_id": 1, "count": count, "seat_index": seat})
+        return jsonify({"ok": True, "table_id": 1, "seat_index": seat, "entered": seat is not None})
     except Exception:
-        app.logger.exception("Blackjack single-table join failed")
-        return jsonify({"ok": False, "error": "table_join_failed", "message": "1卓目への参加処理に失敗しました。ページを再読み込みしてください。"}), 503
+        app.logger.exception("Blackjack table watcher registration failed")
+        return jsonify({"ok": False, "error": "table_join_failed", "message": "卓への接続に失敗しました。ページを再読み込みしてください。"}), 503
+
+
+@app.post("/api/blackjack/tables/enter")
+def api_blackjack_table_enter():
+    """Reserve the exact seat selected by the player."""
+    user = session.get("user")
+    if not user:
+        return jsonify({"ok": False, "error": "login_required"}), 401
+    if not session.get("web_csrf_token") or request.headers.get("X-CSRF-Token") != session.get("web_csrf_token"):
+        return jsonify({"ok": False, "error": "csrf_failed"}), 403
+    data = request.get_json(silent=True) or {}
+    try:
+        table_id = int(data.get("table_id", 1))
+        seat_index = int(data.get("seat_index"))
+    except (TypeError, ValueError):
+        return jsonify({"ok": False, "error": "invalid_seat"}), 400
+    if table_id != 1 or seat_index < 0 or seat_index >= 7:
+        return jsonify({"ok": False, "error": "invalid_seat"}), 400
+
+    uid = str(user["id"])
+    username = str(user.get("display_name") or user.get("username") or "Player")[:64]
+    try:
+        with turso_compat_connect() as connection:
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", ("blackjack-single-table",))
+                cursor.execute("DELETE FROM web_blackjack_table_presence WHERE last_activity_at < NOW() - INTERVAL '3 minutes'")
+                cursor.execute("SELECT seat_index FROM web_blackjack_table_presence WHERE table_id=1 AND user_id=%s FOR UPDATE", (uid,))
+                own = cursor.fetchone()
+                if not own:
+                    connection.rollback()
+                    return jsonify({"ok": False, "error": "watcher_not_registered", "message": "卓に接続し直してください。"}), 409
+                if own[0] is not None and int(own[0]) != seat_index:
+                    connection.rollback()
+                    return jsonify({"ok": False, "error": "already_seated", "message": "すでに別の席に参加しています。"}), 409
+                cursor.execute("SELECT user_id FROM web_blackjack_table_presence WHERE table_id=1 AND seat_index=%s AND user_id<>%s FOR UPDATE", (seat_index, uid))
+                occupied = cursor.fetchone()
+                if occupied:
+                    connection.rollback()
+                    return jsonify({"ok": False, "error": "seat_occupied", "message": "この席はすでに使用されています。"}), 409
+                cursor.execute("""
+                    UPDATE web_blackjack_table_presence
+                    SET username=%s,seat_index=%s,entered=TRUE,last_activity_at=NOW(),last_seen=NOW()
+                    WHERE table_id=1 AND user_id=%s
+                """, (username, seat_index, uid))
+            connection.commit()
+        return jsonify({"ok": True, "table_id": 1, "seat_index": seat_index, "entered": True})
+    except Exception:
+        app.logger.exception("Blackjack seat entry failed")
+        return jsonify({"ok": False, "error": "seat_entry_failed", "message": "座席への参加に失敗しました。"}), 503
 
 @app.post("/api/blackjack/tables/heartbeat")
 def api_blackjack_table_heartbeat():
@@ -1139,7 +1163,7 @@ def api_blackjack_table_heartbeat():
                         WHERE table_id=%s AND user_id=%s""", (table_id,uid))
                 else:
                     cursor.execute("""UPDATE web_blackjack_table_presence
-                        SET last_seen=NOW()
+                        SET last_seen=NOW(),last_activity_at=NOW()
                         WHERE table_id=%s AND user_id=%s""", (table_id,uid))
                 found=cursor.rowcount>0
             connection.commit()
@@ -1187,7 +1211,8 @@ def api_blackjack_table_state():
                 """)
                 cursor.execute("""SELECT user_id, username, seat_index, entered
                     FROM web_blackjack_table_presence
-                    WHERE table_id=%s ORDER BY seat_index""", (table_id,))
+                    WHERE table_id=%s AND seat_index IS NOT NULL AND entered=TRUE
+                    ORDER BY seat_index""", (table_id,))
                 rows = cursor.fetchall()
             connection.commit()
         players = [
@@ -1420,9 +1445,9 @@ def api_blackjack_shared_action():
                         username TEXT NOT NULL DEFAULT 'Player', seat_index SMALLINT,
                         last_seen TIMESTAMPTZ NOT NULL DEFAULT NOW(),
                         PRIMARY KEY(table_id,user_id))""")
-                    cursor.execute("SELECT seat_index FROM web_blackjack_table_presence WHERE table_id=1 AND user_id=%s FOR UPDATE", (uid,))
+                    cursor.execute("SELECT seat_index,entered FROM web_blackjack_table_presence WHERE table_id=1 AND user_id=%s FOR UPDATE", (uid,))
                     presence = cursor.fetchone()
-                    if not presence or presence[0] is None:
+                    if not presence or presence[0] is None or not bool(presence[1]):
                         connection.rollback()
                         return jsonify({"ok": False, "error": "seat_not_registered",
                                         "message": "座席登録が完了していません。卓への接続後にもう一度押してください。"}), 409

@@ -2285,7 +2285,7 @@
       let dealerArmBase = null;
       let dealerSeatPose = null;
       let dealerGestureStart = -1;
-      let dealerGestureDuration = 1.65;
+      let dealerGestureDuration = 2.45;
       const dealerAnimationClock = new THREE.Clock();
       const dealerLoader = new THREE.GLTFLoader();
       dealerLoader.load(
@@ -2324,7 +2324,7 @@
             dealerRoot.scale.setScalar(2.55 / dealerSize.y);
           }
           // Seat the dealer behind the table: lower the body and bend both legs at hips/knees.
-          dealerRoot.position.set(0, -0.12, -1.72);
+          dealerRoot.position.set(0, -0.28, -1.72);
           dealerSeatPose = {
             hips: dealerHips ? dealerHips.rotation.clone() : null,
             leftUpLeg: dealerLeftUpLeg ? dealerLeftUpLeg.rotation.clone() : null,
@@ -5879,7 +5879,7 @@
           anim.dealerDuration = dealerGestureDuration;
         }
         const t = Math.min(1, Math.max(0, (nowSeconds - anim.dealerStartTime) / anim.dealerDuration));
-        const smooth = (v) => { const x = Math.max(0, Math.min(1, v)); return x * x * (3 - 2 * x); };
+        const smooth = (v) => { const x = Math.max(0, Math.min(1, v)); return x * x * x * (x * (x * 6 - 15) + 10); };
         const mix = (a, b, u) => a.clone().lerp(b, u);
 
         const shoeWorld = shoeGroup.localToWorld(new THREE.Vector3(0, 0.13, 0.12));
@@ -5911,7 +5911,8 @@
             const parentQ = new THREE.Quaternion();
             bone.parent.getWorldQuaternion(parentQ);
             parentQ.invert().multiply(delta);
-            bone.quaternion.copy(parentQ);
+            const desiredLocal = parentQ;
+            bone.quaternion.slerp(desiredLocal, 0.18);
           };
           rotateToward(upper, shoulder, elbow);
           dealerRootModel.updateMatrixWorld(true);

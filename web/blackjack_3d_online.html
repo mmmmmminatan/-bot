@@ -5889,7 +5889,7 @@
         const rightTarget = t < 0.48
           ? chestWorld
           : (t < 0.62
-              ? mix(chestWorld, leftHandWorld, transferCard)
+              ? mix(chestWorld, leftTarget, transferCard)
               : mix(chestWorld, seatWorld, dealCard));
 
         const aimBoneAt = (upper, fore, hand, targetWorld, upperBase, foreBase) => {
@@ -5925,7 +5925,7 @@
         aimBoneAt(dealerLeftArm, dealerLeftForeArm, dealerLeftHand, leftTarget, dealerArmBase.leftShoulder, dealerArmBase.leftForearm);
         aimBoneAt(dealerRightArm, dealerRightForeArm, dealerRightHand, rightTarget, dealerArmBase.rightShoulder, dealerArmBase.rightForearm);
         if (dealerSpine && dealerArmBase.spine) {
-          const reachBlend = Math.max(pickup * (1 - returnFromShoe), rightDeal);
+          const reachBlend = Math.max(reachShoe * (1 - withdrawCard), dealCard);
           const forwardLean = 0.30 * reachBlend;
           const sideLean = (t < 0.52 ? 0.055 : -0.035) * Math.sin(Math.PI * t);
           dealerSpine.rotation.copy(dealerArmBase.spine);

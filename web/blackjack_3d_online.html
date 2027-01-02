@@ -3771,8 +3771,11 @@
           }
           updateScreenHandBadge();
           updateActionPanelUI();
+        }
 
-          const cardAnimation = {
+        // Every card, including the dealer's own cards, follows the same
+        // physical shoe -> left hand -> right hand -> table sequence.
+        const cardAnimation = {
           mesh: cardGroup,
           startPos: startLocal.clone(),
           targetPos: targetLocal.clone(),
@@ -3783,17 +3786,6 @@
         };
         activeCardAnimations.push(cardAnimation);
         startDealerDealGesture(cardAnimation);
-      } else {
-        activeCardAnimations.push({
-          mesh: cardGroup,
-          startPos: startLocal,
-          targetPos: targetLocal,
-          startRot,
-          endRot,
-          progress: 0,
-          distance: startLocal.distanceTo(targetLocal)
-        });
-      }
 
       if (isBanker) {
           bankerCards.push({
@@ -5885,11 +5877,20 @@
         const shoeWorld = shoeGroup.localToWorld(new THREE.Vector3(0, 0.13, 0.12));
         const seatWorld = tableGroup.localToWorld(anim.targetPos.clone());
         const chestWorld = dealerRootModel.localToWorld(new THREE.Vector3(0, 0.85, 0.12));
-        const pickup = smooth(t / 0.36);
-        const returnFromShoe = smooth((t - 0.36) / 0.16);
-        const rightDeal = smooth((t - 0.52) / 0.42);
-        const leftTarget = t < 0.36 ? mix(chestWorld, shoeWorld, pickup) : mix(shoeWorld, chestWorld, returnFromShoe);
-        const rightTarget = mix(chestWorld, seatWorld, rightDeal);
+        // Reach with the left hand, take and lift the card, transfer it
+        // visibly to the right hand, then lower the right hand to the seat.
+        const reachShoe = smooth(t / 0.30);
+        const withdrawCard = smooth((t - 0.34) / 0.18);
+        const transferCard = smooth((t - 0.48) / 0.14);
+        const dealCard = smooth((t - 0.62) / 0.38);
+        const leftTarget = t < 0.34
+          ? mix(chestWorld, shoeWorld, reachShoe)
+          : mix(shoeWorld, chestWorld, withdrawCard);
+        const rightTarget = t < 0.48
+          ? chestWorld
+          : (t < 0.62
+              ? mix(chestWorld, leftHandWorld, transferCard)
+              : mix(chestWorld, seatWorld, dealCard));
 
         const aimBoneAt = (upper, fore, hand, targetWorld, upperBase, foreBase) => {
           if (!upper || !fore || !hand) return;
@@ -5938,10 +5939,13 @@
         dealerLeftHand.getWorldPosition(leftHandWorld);
         dealerRightHand.getWorldPosition(rightHandWorld);
         let cardWorld;
-        if (t < 0.36) cardWorld = mix(shoeWorld, leftHandWorld, pickup);
-        else if (t < 0.52) cardWorld = mix(leftHandWorld, rightHandWorld, returnFromShoe);
-        else cardWorld = mix(rightHandWorld, seatWorld, rightDeal);
-        cardWorld.y += 0.045;
+        if (t < 0.34) cardWorld = mix(shoeWorld, leftHandWorld, reachShoe);
+        else if (t < 0.48) cardWorld = mix(leftHandWorld, rightHandWorld, withdrawCard);
+        else if (t < 0.62) cardWorld = mix(leftHandWorld, rightHandWorld, transferCard);
+        else cardWorld = mix(rightHandWorld, seatWorld, dealCard);
+        // Keep the card supported by the fingers during the transfer, then
+        // let it settle flat onto the felt at the final destination.
+        cardWorld.y += t >= 0.96 ? 0.008 : 0.035;
         anim.mesh.position.copy(tableGroup.worldToLocal(cardWorld));
         anim.mesh.rotation.set(0, anim.endRot.y, 0);
 

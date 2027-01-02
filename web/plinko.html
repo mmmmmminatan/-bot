@@ -251,6 +251,17 @@
           <!-- Populated dynamically -->
         </div>
 
+        <!-- Separate optimistic web balance and authoritative database balance. -->
+        <div class="w-full grid grid-cols-2 gap-2 px-2 pt-1">
+          <div class="min-w-0 rounded-lg border border-[#1475e1]/40 bg-[#142b3b] px-3 py-2">
+            <div class="text-[10px] font-semibold text-[#8dbcf4]">WEB残高（即時表示）</div>
+            <div id="plinkoWebBalance" class="mt-0.5 truncate text-sm font-extrabold tabular-nums text-white">---</div>
+          </div>
+          <div class="min-w-0 rounded-lg border border-[#2f4553] bg-[#162530] px-3 py-2">
+            <div class="text-[10px] font-semibold text-[#b1bad3]">DB残高（保存済み）</div>
+            <div id="plinkoDbBalance" class="mt-0.5 truncate text-sm font-extrabold tabular-nums text-white">---</div>
+          </div>
+        </div>
         <!-- HTML5 Canvas Board (Pins & Pockets drawn in exact same coordinate system) -->
         <div id="canvasWrapper" class="w-full flex justify-center items-center relative" style="height: clamp(339px, calc(42dvh + 24px), 424px);">
           <canvas id="plinkoCanvas" class="block w-full h-full"></canvas>
@@ -589,6 +600,7 @@
     // =========================================================================
     const state = {
       balance: 0,
+      dbBalance: null,
       balanceReady: false,
       pendingBets: 0,
       pendingSettlements: 0,
@@ -646,6 +658,8 @@
 
     const el = {
       balanceDisplay: null,
+      webBalanceDisplay: document.getElementById('plinkoWebBalance'),
+      dbBalanceDisplay: document.getElementById('plinkoDbBalance'),
       topUpBtn: null,
       muteBtn: document.getElementById('muteBtn'),
       soundIconOn: document.getElementById('soundIconOn'),
@@ -937,6 +951,8 @@
         }
         ball.serverPath = result.trajectory;
         ball.serverSlot = Number(result.slot_index);
+        const confirmedDbBalance = Number(result.balance);
+        if (Number.isFinite(confirmedDbBalance)) { state.dbBalance = confirmedDbBalance; updateBalanceUI(); }
         return result;
       }).catch(error => {
         console.error('[PLINKO] server physics failed:', error);
@@ -953,6 +969,7 @@
         if(!response.ok || !me.authenticated){state.balanceReady=false;location.href='/login';return;}
         if(me.error) throw new Error('OWO残高を取得できません');
         state.balance=Number(me.owo_balance??me.balance??me.score??0);
+        state.dbBalance=state.balance;
         state.csrfToken=me.csrf_token;
         state.balanceReady=Boolean(state.csrfToken);
         updateBalanceUI();
@@ -966,50 +983,73 @@
     async function settleRound(ball, slotIndex) {
       state.pendingBets = Math.max(0, state.pendingBets - ball.bet);
       state.pendingSettlements += 1;
+      // Update WEB balance and statistics at the exact pocket-arrival frame.
+      // DB balance remains a separate server-confirmed snapshot.
+      const authoritativeSlot = Number(ball.serverSlot ?? slotIndex);
+      const rawMultiplier = MULTIPLIERS?.[ball.difficulty]?.[ball.rows]?.[authoritativeSlot];
+      const numericMultiplier = Number(String(rawMultiplier).replace(/K$/i, "")) *
+        (String(rawMultiplier).endsWith("K") ? 1000 : 1);
+      const instantPayout = Number.isFinite(numericMultiplier) ? Math.round(ball.bet * numericMultiplier) : NaN;
+      if (Number.isFinite(instantPayout) && instantPayout >= 0) {
+        recordResult(ball.bet, rawMultiplier, authoritativeSlot, ball.difficulty, instantPayout, ball.rows);
+      } else {
+        console.error('[PLINKO] Cannot calculate instant pocket payout.', {rawMultiplier, authoritativeSlot, difficulty:ball.difficulty, rows:ball.rows});
+      }
       try {
-        const debit = await ball.debitPromise;
+        await ball.debitPromise;
         const response = await fetch('/api/plinko/local-settle', {
           method:'POST', credentials:'same-origin',
           headers:{'Content-Type':'application/json','X-CSRF-Token':state.csrfToken},
           body:JSON.stringify({action:'payout',round_id:ball.roundId,bet:ball.bet})
         });
         const result = await response.json().catch(()=>({}));
-        if (!response.ok || !result.ok) throw new Error(result.message || 'OWO配当の保存に失敗しました');
-        const authoritativeSlot = Number(result.slot_index);
-        const rawMultiplier = MULTIPLIERS[ball.difficulty][ball.rows][authoritativeSlot];
-        const payout = Number(result.payout);
-        recordResult(ball.bet, rawMultiplier, authoritativeSlot, ball.difficulty, payout, ball.rows);
+        if (!response.ok || !result.ok) throw new Error(result.message || result.error || 'OWO配当の保存に失敗しました');
+        const confirmedDbBalance = Number(result.balance);
+        if (Number.isFinite(confirmedDbBalance)) state.dbBalance = confirmedDbBalance;
+        updateBalanceUI();
       } catch(error) {
         console.error('[PLINKO] payout persistence failed:', error);
-        showToast('残高の保存に失敗しました。残高を確認してください。', 'error');
+        showToast('WEB残高は更新済みですが、DB保存を確認できません。DB残高を確認してください。', 'error');
+        try {
+          const response = await fetch('/api/me', {credentials:'same-origin', cache:'no-store'});
+          const me = await response.json().catch(()=>({}));
+          if (response.ok && me.authenticated && !me.error) {
+            const confirmedDbBalance = Number(me.owo_balance ?? 0);
+            if (Number.isFinite(confirmedDbBalance)) state.dbBalance = confirmedDbBalance;
+            updateBalanceUI();
+          }
+        } catch (syncError) {
+          console.error('[PLINKO] DB balance refresh failed:', syncError);
+        }
       } finally {
         state.pendingSettlements = Math.max(0, state.pendingSettlements - 1);
-        // Reconcile once, only after every ball has landed AND every debit/payout
-        // request has completed. This prevents an earlier payout response from
-        // briefly replacing the final balance with a pre-payout database value.
         if (state.pendingBets === 0 && state.pendingSettlements === 0) {
           try {
             const response = await fetch('/api/me', {credentials:'same-origin', cache:'no-store'});
             const me = await response.json().catch(()=>({}));
             if (response.ok && me.authenticated && !me.error) {
-              state.balance = Number(me.owo_balance ?? 0);
+              const confirmedDbBalance = Number(me.owo_balance ?? 0);
+              if (Number.isFinite(confirmedDbBalance)) state.dbBalance = confirmedDbBalance;
               updateBalanceUI();
             }
           } catch (syncError) {
-            console.error('[PLINKO] balance reconciliation failed:', syncError);
+            console.error('[PLINKO] DB balance reconciliation failed:', syncError);
           }
         }
       }
     }
 
     function updateBalanceUI() {
-      // Update the shared header immediately from the optimistic local wallet balance.
-      if (typeof window.MBOT_SET_BALANCE === 'function') {
-        window.MBOT_SET_BALANCE(state.balance);
+      const webValue = Number(state.balance);
+      if (el.webBalanceDisplay) el.webBalanceDisplay.textContent = Number.isFinite(webValue) ? webValue.toLocaleString() + " OWO" : "---";
+      if (el.dbBalanceDisplay) {
+        const dbValue = Number(state.dbBalance);
+        el.dbBalanceDisplay.textContent = state.dbBalance !== null && Number.isFinite(dbValue) ? dbValue.toLocaleString() + " OWO" : "同期中...";
       }
-      // The global header listens on document; dispatch there so other UI stays in sync.
+      // Shared header follows the instant WEB-side balance, not the DB snapshot.
+      if (typeof window.MBOT_SET_BALANCE === 'function') window.MBOT_SET_BALANCE(webValue);
       document.dispatchEvent(new CustomEvent('mbot:balance-updated', {
-        detail: { balance: state.balance, currency: 'OWO' }
+        detail: { balance: webValue, currency: 'OWO', source: 'web-optimistic' }
       }));
     }
 

@@ -607,6 +607,42 @@
       transform: translateX(calc(-50% + 34px));
     }
 
+    #bj-shared-entry-timer {
+      position: absolute;
+      left: 50%;
+      bottom: 250px;
+      transform: translateX(-50%);
+      z-index: 98;
+      width: 76px;
+      height: 76px;
+      border-radius: 50%;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      font-size: 25px;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      background: conic-gradient(#e9c878 var(--timer-progress, 0%), rgba(255,255,255,.14) 0);
+      box-shadow: 0 0 18px rgba(236,201,119,.22);
+      pointer-events: none;
+    }
+    #bj-shared-entry-timer::before {
+      content: "";
+      position: absolute;
+      inset: 5px;
+      border-radius: 50%;
+      background: #17191d;
+      border: 1px solid rgba(236,201,119,.65);
+    }
+    #bj-shared-entry-timer span {
+      position: relative;
+      z-index: 1;
+    }
+    #bj-shared-entry-timer.is-visible { display: flex; }
+    body.is-bj-watcher #bj-shared-entry-timer { display: none; }
+    #bj-shared-entry-timer.is-visible.is-public { display: flex; }
+
     #deal-now-btn {
       position: absolute;
       left: 50%;
@@ -1818,7 +1854,8 @@
   <div id="screen-bet-badge-split" aria-live="polite"></div>
   <div id="screen-seat-badges" aria-live="polite"></div>
   <div id="chip-dock-wrap" aria-label="チップ選択">
-    <button id="deal-now-btn" type="button" aria-label="DEAL NOW">DEAL NOW</button>
+    <div id="bj-shared-entry-timer" aria-label="次のラウンド開始まで" aria-live="off"><span>10</span></div>
+  <button id="deal-now-btn" type="button" aria-label="DEAL NOW">DEAL NOW</button>
     <div id="bet-ui-wrap" aria-label="ベットUI">
       <button id="bet-pp-btn" type="button" class="bet-wing-btn" aria-label="PPベット">
         <svg class="bet-wing-svg" viewBox="0 0 212 82" aria-hidden="true">
@@ -4468,6 +4505,20 @@
         const data = await response.json();
         if (!response.ok || !data.ok) throw new Error(data.message || data.error || '卓の状態を取得できません。');
         window.MBOT_BJ_ONLINE_STATE = data;
+        // Read the server-owned shared entry deadline so seated players and
+        // spectators display exactly the same countdown.
+        try {
+          const sharedResponse = await fetch('/api/blackjack/shared/state?table_id=' + onlineTableId, {
+            credentials: 'same-origin', cache: 'no-store'
+          });
+          const sharedData = await sharedResponse.json();
+          if (sharedResponse.ok && sharedData.ok) {
+            window.MBOT_BJ_SHARED_STATE = sharedData.state || {};
+            renderSharedBlackjackEntryTimer(window.MBOT_BJ_SHARED_STATE);
+          }
+        } catch (timerError) {
+          console.warn('Blackjack shared timer refresh failed:', timerError);
+        }
         if (Array.isArray(data.players)) {
           // Each browser marks only the roster entry identified by the server as its own account.
           const orderedPlayers = data.players.slice().sort((a, b) => Number(a.seat_index) - Number(b.seat_index));
@@ -4498,6 +4549,39 @@
         document.dispatchEvent(new CustomEvent('mbot:blackjack-roster', { detail: data }));
         return data;
       }
+      const sharedEntryTimerEl = document.getElementById('bj-shared-entry-timer');
+      let sharedEntryTimerInterval = null;
+      function renderSharedBlackjackEntryTimer(sharedState) {
+        if (!sharedEntryTimerEl) return;
+        const deadline = Number(sharedState?.entry_deadline_ms || 0);
+        const active = sharedState?.phase === 'entry' && deadline > 0;
+        if (!active) {
+          sharedEntryTimerEl.classList.remove('is-visible', 'is-public');
+          if (sharedEntryTimerInterval !== null) {
+            window.clearInterval(sharedEntryTimerInterval);
+            sharedEntryTimerInterval = null;
+          }
+          return;
+        }
+        sharedEntryTimerEl.classList.add('is-visible', 'is-public');
+        const tick = () => {
+          const remainingMs = Math.max(0, deadline - Date.now());
+          const seconds = Math.ceil(remainingMs / 1000);
+          const progress = Math.max(0, Math.min(100, remainingMs / 10000 * 100));
+          sharedEntryTimerEl.style.setProperty('--timer-progress', progress + '%');
+          const label = sharedEntryTimerEl.querySelector('span');
+          if (label) label.textContent = String(seconds);
+          if (remainingMs <= 0 && sharedEntryTimerInterval !== null) {
+            window.clearInterval(sharedEntryTimerInterval);
+            sharedEntryTimerInterval = null;
+            refreshOnlineBlackjackRoster().catch(() => {});
+          }
+        };
+        tick();
+        if (sharedEntryTimerInterval !== null) window.clearInterval(sharedEntryTimerInterval);
+        sharedEntryTimerInterval = window.setInterval(tick, 100);
+      }
+
       async function joinOnlineBlackjackTable() {
         if (onlineTableJoined) return;
         await blackjackPost('/api/blackjack/tables/join', { table_id: onlineTableId });

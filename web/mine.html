@@ -608,7 +608,10 @@
         return enabled;
       }
 
-      function playClick() {
+      // Click sound is reserved for the BET action only.
+      function playClick() {}
+
+      function playBet() {
         playAsset('click', 0.55);
       }
 
@@ -624,7 +627,7 @@
         playAsset('gem', 0.9);
       }
 
-      return { setEnabled, isEnabled, playClick, playGem, playMine, playCashout };
+      return { setEnabled, isEnabled, playClick, playBet, playGem, playMine, playCashout };
     })();
 
     // =========================================================================
@@ -1441,7 +1444,7 @@
       els.autoBetCountInput.value = String(count);
       state.autoRemaining = count; // 0 means infinite
       state.autoRunning = true;
-      SoundEngine.playClick(680);
+      SoundEngine.playBet();
       runAutoRound();
     }
 
@@ -1542,6 +1545,7 @@
       } else if (state.active) {
         cashoutRound();
       } else {
+        SoundEngine.playBet();
         startRound();
       }
     });

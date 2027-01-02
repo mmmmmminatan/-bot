@@ -2990,16 +2990,17 @@ def api_mine_start():
                 # Resume an already charged active round instead of attempting
                 # a second INSERT that violates the one-active-round index.
                 cursor.execute("""
-                    SELECT round_id,board_size,bomb_count,bet,bomb_positions,revealed_positions,status,payout
+                    SELECT round_id,board_size,bomb_count,bet,bomb_positions,revealed_positions,status,payout,currency
                     FROM web_mine_rounds
-                    WHERE user_id=%s AND currency=%s AND status='active'
+                    WHERE user_id=%s AND status='active'
                     ORDER BY round_id DESC LIMIT 1
-                """, (user_id, currency))
+                """, (user_id,))
                 existing_round = cursor.fetchone()
                 if existing_round:
-                    score = excavation_read_score(cursor, user_id, currency)
-                    game = mine_round_payload(existing_round)
-                    return jsonify({"ok": True, "resumed": True, "balance": score, "game": game})
+                    active_currency = existing_round[8]
+                    score = excavation_read_score(cursor, user_id, active_currency)
+                    game = mine_round_payload(existing_round[:8])
+                    return jsonify({"ok": True, "resumed": True, "balance": score, "currency": active_currency, "game": game})
                 score = excavation_read_score(cursor, user_id, currency, lock=True)
                 if score < bet:
                     connection.rollback()
@@ -3023,17 +3024,18 @@ def api_mine_start():
                 with db_connection(DATABASE_URL, connect_timeout=8, read_only=True) as connection:
                     with connection.cursor() as cursor:
                         cursor.execute("""
-                            SELECT round_id,board_size,bomb_count,bet,bomb_positions,revealed_positions,status,payout
+                            SELECT round_id,board_size,bomb_count,bet,bomb_positions,revealed_positions,status,payout,currency
                             FROM web_mine_rounds
-                            WHERE user_id=%s AND currency=%s AND status='active'
+                            WHERE user_id=%s AND status='active'
                             ORDER BY round_id DESC LIMIT 1
-                        """, (user_id, currency))
+                        """, (user_id,))
                         existing_round = cursor.fetchone()
-                        score = excavation_read_score(cursor, user_id, currency)
+                        active_currency = existing_round[8] if existing_round else currency
+                        score = excavation_read_score(cursor, user_id, active_currency)
                 if existing_round:
                     return jsonify({
                         "ok": True, "resumed": True,
-                        "balance": score, "game": mine_round_payload(existing_round)
+                        "balance": score, "currency": active_currency, "game": mine_round_payload(existing_round[:8])
                     })
             except Exception:
                 app.logger.exception("Mine active-round recovery failed")

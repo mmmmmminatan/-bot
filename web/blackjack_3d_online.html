@@ -17,7 +17,6 @@
   <!-- Three.js v0.128.0 & OrbitControls -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 
   <style>
     * {
@@ -1974,7 +1973,7 @@
         0.1,
         80
       );
-      camera.position.set(0, 3.05, 4.05);
+      camera.position.set(0, 2.75, 3.65);
 
       const renderer = new THREE.WebGLRenderer({
         antialias: true,
@@ -1993,7 +1992,7 @@
       const controls = new THREE.OrbitControls(camera, renderer.domElement);
       controls.enableDamping = true;
       controls.dampingFactor = 0.06;
-      controls.target.set(0, 0.88, -0.05);
+      controls.target.set(0, 0.72, 0.12);
       controls.minDistance = 1.4;
       controls.maxDistance = 16.0;
       controls.maxPolarAngle = Math.PI / 2 - 0.04;
@@ -2265,89 +2264,6 @@
       const tableGroup = new THREE.Group();
       tableGroup.position.z = -0.82;
       scene.add(tableGroup);
-
-      // --- 5a. 3D Dealer Character ---
-      // The GLB is stored in web/assets and its Idle animation runs locally.
-      let dealerAnimationMixer = null;
-      let dealerRootModel = null;
-      let dealerRightArm = null;
-      let dealerRightForeArm = null;
-      let dealerLeftArm = null;
-      let dealerLeftForeArm = null;
-      let dealerLeftHand = null;
-      let dealerRightHand = null;
-      let dealerSpine = null;
-      let dealerHips = null;
-      let dealerLeftUpLeg = null;
-      let dealerRightUpLeg = null;
-      let dealerLeftLeg = null;
-      let dealerRightLeg = null;
-      let dealerArmBase = null;
-      let dealerSeatPose = null;
-      let dealerGestureStart = -1;
-      let dealerGestureDuration = 2.45;
-      const dealerAnimationClock = new THREE.Clock();
-      const dealerLoader = new THREE.GLTFLoader();
-      dealerLoader.load(
-        '/assets/dubai-man-in-a-white-kandura-base.glb',
-        (gltf) => {
-          const dealerRoot = gltf.scene;
-          dealerRootModel = dealerRoot;
-          // Remove the left-hand attachment/accessory so the dealer holds no phone or prop.
-          const handAttachment = dealerRoot.getObjectByName('attach-lefthand');
-          if (handAttachment && handAttachment.parent) handAttachment.parent.remove(handAttachment);
-          dealerRightArm = dealerRoot.getObjectByName('RightArm');
-          dealerRightForeArm = dealerRoot.getObjectByName('RightForeArm');
-          dealerLeftArm = dealerRoot.getObjectByName('LeftArm');
-          dealerLeftForeArm = dealerRoot.getObjectByName('LeftForeArm');
-          dealerLeftHand = dealerRoot.getObjectByName('LeftHand') || dealerLeftForeArm;
-          dealerRightHand = dealerRoot.getObjectByName('RightHand') || dealerRightForeArm;
-          dealerSpine = dealerRoot.getObjectByName('Spine1');
-          dealerHips = dealerRoot.getObjectByName('Hips');
-          dealerLeftUpLeg = dealerRoot.getObjectByName('LeftUpLeg');
-          dealerRightUpLeg = dealerRoot.getObjectByName('RightUpLeg');
-          dealerLeftLeg = dealerRoot.getObjectByName('LeftLeg');
-          dealerRightLeg = dealerRoot.getObjectByName('RightLeg');
-          if (dealerRightArm && dealerRightForeArm && dealerLeftArm && dealerLeftForeArm) {
-            dealerArmBase = {
-              rightShoulder: dealerRightArm.rotation.clone(),
-              rightForearm: dealerRightForeArm.rotation.clone(),
-              leftShoulder: dealerLeftArm.rotation.clone(),
-              leftForearm: dealerLeftForeArm.rotation.clone(),
-              spine: dealerSpine ? dealerSpine.rotation.clone() : null
-            };
-          }
-          const dealerBounds = new THREE.Box3().setFromObject(dealerRoot);
-          const dealerSize = new THREE.Vector3();
-          dealerBounds.getSize(dealerSize);
-          if (dealerSize.y > 0) {
-            dealerRoot.scale.setScalar(2.55 / dealerSize.y);
-          }
-          // Seat the dealer behind the table: lower the body and bend both legs at hips/knees.
-          dealerRoot.position.set(0, -0.38, -1.72);
-          dealerSeatPose = {
-            hips: dealerHips ? dealerHips.rotation.clone() : null,
-            leftUpLeg: dealerLeftUpLeg ? dealerLeftUpLeg.rotation.clone() : null,
-            rightUpLeg: dealerRightUpLeg ? dealerRightUpLeg.rotation.clone() : null,
-            leftLeg: dealerLeftLeg ? dealerLeftLeg.rotation.clone() : null,
-            rightLeg: dealerRightLeg ? dealerRightLeg.rotation.clone() : null
-          };
-          dealerRoot.traverse((object) => {
-            if (object.isMesh) {
-              object.castShadow = true;
-              object.receiveShadow = true;
-              if (object.material) object.material.needsUpdate = true;
-            }
-          });
-          tableGroup.add(dealerRoot);
-          dealerAnimationMixer = new THREE.AnimationMixer(dealerRoot);
-          const idleClip = THREE.AnimationClip.findByName(gltf.animations, 'Idle')
-            || gltf.animations[0];
-          if (idleClip) dealerAnimationMixer.clipAction(idleClip).play();
-        },
-        undefined,
-        (error) => console.error('Blackjack dealer GLB failed to load:', error)
-      );
 
       // Match the exact #1f1f21 color of #portrait-felt-path without lighting/tone-mapping shifts
       const feltMat = new THREE.MeshBasicMaterial({
@@ -3696,7 +3612,6 @@
       }
 
       function dealOneCard(targetRole = 'player', faceUp = true, forcedRank = null) {
-        startDealerDealGesture();
         if (remainingCards <= 0) {
           showShoeToast();
           return false;
@@ -3771,11 +3686,8 @@
           }
           updateScreenHandBadge();
           updateActionPanelUI();
-        }
 
-        // Every card, including the dealer's own cards, follows the same
-        // physical shoe -> left hand -> right hand -> table sequence.
-        const cardAnimation = {
+          activeCardAnimations.push({
           mesh: cardGroup,
           startPos: startLocal.clone(),
           targetPos: targetLocal.clone(),
@@ -3783,9 +3695,18 @@
           endRot: endRot.clone(),
           progress: 0,
           distance: startLocal.distanceTo(targetLocal)
-        };
-        activeCardAnimations.push(cardAnimation);
-        startDealerDealGesture(cardAnimation);
+        });
+      } else {
+        activeCardAnimations.push({
+          mesh: cardGroup,
+          startPos: startLocal,
+          targetPos: targetLocal,
+          startRot,
+          endRot,
+          progress: 0,
+          distance: startLocal.distanceTo(targetLocal)
+        });
+      }
 
       if (isBanker) {
           bankerCards.push({
@@ -3860,7 +3781,7 @@
         updateScreenHandBadge();
         updateActionPanelUI();
 
-        const extraCardAnimation = {
+        activeCardAnimations.push({
           mesh: extraCard,
           startPos: startLocal.clone(),
           targetPos: extraTarget,
@@ -3868,9 +3789,7 @@
           endRot: new THREE.Euler(faceUp ? 0 : Math.PI, cardYaw, 0),
           progress: 0,
           distance: startLocal.distanceTo(extraTarget)
-        };
-        activeCardAnimations.push(extraCardAnimation);
-        startDealerDealGesture(extraCardAnimation);
+        });
         return true;
       }
 
@@ -5849,142 +5768,6 @@
 
       applyOrientationAndLock(true);
 
-      function startDealerDealGesture(cardAnimation) {
-        if (!dealerArmBase || !cardAnimation) return;
-        dealerGestureStart = performance.now() / 1000;
-        cardAnimation.dealerSequence = true;
-        cardAnimation.dealerStarted = !activeCardAnimations.some((item) => item.dealerSequence && item.dealerStarted);
-        if (cardAnimation.dealerStarted) {
-          cardAnimation.dealerStartTime = dealerGestureStart;
-          cardAnimation.dealerDuration = dealerGestureDuration;
-        }
-      }
-
-      function updateDealerDealGesture(nowSeconds) {
-        if (!dealerArmBase || !dealerRootModel || dealerGestureStart < 0) return;
-        let anim = activeCardAnimations.find((item) => item.dealerSequence && item.dealerStarted);
-        if (!anim) {
-          anim = activeCardAnimations.find((item) => item.dealerSequence && !item.dealerStarted);
-          if (!anim) { dealerGestureStart = -1; return; }
-          anim.dealerStarted = true;
-          anim.dealerStartTime = nowSeconds;
-          anim.dealerDuration = dealerGestureDuration;
-        }
-
-        const t = Math.min(1, Math.max(0, (nowSeconds - anim.dealerStartTime) / anim.dealerDuration));
-        const clamp01 = (v) => Math.max(0, Math.min(1, v));
-        const ease = (v) => { const x = clamp01(v); return x * x * (3 - 2 * x); };
-        const mix = (a, b, u) => a.clone().lerp(b, u);
-        const shoe = shoeGroup.localToWorld(new THREE.Vector3(0, 0.13, 0.12));
-        const destination = tableGroup.localToWorld(anim.targetPos.clone());
-        const chest = dealerRootModel.localToWorld(new THREE.Vector3(0, 0.78, 0.16));
-
-        // Video-derived dealing rhythm: reach to the shoe, draw the card inward,
-        // sweep the forearm low across the felt to the selected seat, release,
-        // then return to the working position. The card follows the gripping hand.
-        const take = ease(t / 0.24);
-        const draw = ease((t - 0.24) / 0.18);
-        const slide = ease((t - 0.43) / 0.42);
-        const release = ease((t - 0.85) / 0.08);
-        const returnHome = ease((t - 0.93) / 0.07);
-        const pickupPoint = mix(chest, shoe, take);
-        const heldPoint = mix(shoe, chest, draw);
-        const handStart = t < 0.24 ? pickupPoint : (t < 0.43 ? heldPoint : chest.clone());
-        const handEnd = mix(handStart, destination, slide);
-        const rightWristTarget = t < 0.24 ? pickupPoint : (t < 0.43 ? heldPoint : handEnd);
-        const leftWristTarget = mix(
-          dealerRootModel.localToWorld(new THREE.Vector3(-0.34, 0.72, 0.20)),
-          dealerRootModel.localToWorld(new THREE.Vector3(-0.18, 0.69, 0.28)),
-          ease(t / 0.45)
-        );
-
-        const aimTwoBone = (upper, fore, hand, wristTarget, upperBase, foreBase, elbowBias) => {
-          if (!upper || !fore || !hand) return;
-          upper.rotation.copy(upperBase);
-          fore.rotation.copy(foreBase);
-          dealerRootModel.updateMatrixWorld(true);
-          const shoulder = new THREE.Vector3();
-          const elbow = new THREE.Vector3();
-          const wrist = new THREE.Vector3();
-          upper.getWorldPosition(shoulder);
-          fore.getWorldPosition(elbow);
-          hand.getWorldPosition(wrist);
-
-          // Keep a natural bent elbow instead of pointing the whole arm directly
-          // at the wrist. The elbow follows the target direction with a stable
-          // outward/forward bias, matching the low sweeping movement in the clip.
-          const reach = new THREE.Vector3().subVectors(wristTarget, shoulder);
-          const side = new THREE.Vector3(elbowBias.x, elbowBias.y, elbowBias.z)
-            .applyQuaternion(dealerRootModel.getWorldQuaternion(new THREE.Quaternion()));
-          const elbowTarget = shoulder.clone().addScaledVector(reach, 0.52).add(side);
-          const rotateSegment = (bone, child, from, to) => {
-            const current = new THREE.Vector3().subVectors(child, from);
-            const desired = new THREE.Vector3().subVectors(to, from);
-            if (current.lengthSq() < 1e-7 || desired.lengthSq() < 1e-7) return;
-            const worldQ = bone.getWorldQuaternion(new THREE.Quaternion());
-            const delta = new THREE.Quaternion().setFromUnitVectors(current.normalize(), desired.normalize());
-            const targetWorldQ = delta.multiply(worldQ);
-            const parentQ = bone.parent.getWorldQuaternion(new THREE.Quaternion()).invert();
-            bone.quaternion.slerp(parentQ.multiply(targetWorldQ), 0.42);
-          };
-
-          rotateSegment(upper, elbow, shoulder, elbowTarget);
-          dealerRootModel.updateMatrixWorld(true);
-          fore.getWorldPosition(elbow);
-          hand.getWorldPosition(wrist);
-          rotateSegment(fore, wrist, elbow, wristTarget);
-        };
-
-        // The right hand performs the card delivery; the left stays near the
-        // working area as a stabilizing/resting hand, as in the reference clip.
-        aimTwoBone(
-          dealerRightArm, dealerRightForeArm, dealerRightHand,
-          rightWristTarget, dealerArmBase.rightShoulder, dealerArmBase.rightForearm,
-          { x: 0.10, y: 0.02, z: 0.16 }
-        );
-        aimTwoBone(
-          dealerLeftArm, dealerLeftForeArm, dealerLeftHand,
-          leftWristTarget, dealerArmBase.leftShoulder, dealerArmBase.leftForearm,
-          { x: -0.08, y: 0.01, z: 0.12 }
-        );
-
-        if (dealerSpine && dealerArmBase.spine) {
-          dealerSpine.rotation.copy(dealerArmBase.spine);
-          dealerSpine.rotation.x -= 0.10 * take + 0.12 * slide;
-          dealerSpine.rotation.z += 0.035 * Math.sin(Math.PI * clamp01(t));
-        }
-
-        dealerRootModel.updateMatrixWorld(true);
-        const rightHandWorld = dealerRightHand ? dealerRightHand.getWorldPosition(new THREE.Vector3()) : rightWristTarget;
-        let cardWorld;
-        if (t < 0.24) cardWorld = mix(shoe, rightHandWorld, take);
-        else if (t < 0.43) cardWorld = mix(rightHandWorld, chest, draw);
-        else if (t < 0.93) cardWorld = mix(rightHandWorld, destination, slide);
-        else cardWorld = destination.clone();
-        cardWorld.y += t >= 0.93 ? 0.008 : 0.025;
-        anim.mesh.position.copy(tableGroup.worldToLocal(cardWorld));
-        anim.mesh.rotation.set(0, anim.endRot.y, 0);
-
-        if (t >= 1) {
-          dealerRightArm.rotation.copy(dealerArmBase.rightShoulder);
-          dealerRightForeArm.rotation.copy(dealerArmBase.rightForearm);
-          dealerLeftArm.rotation.copy(dealerArmBase.leftShoulder);
-          dealerLeftForeArm.rotation.copy(dealerArmBase.leftForearm);
-          if (dealerSpine && dealerArmBase.spine) dealerSpine.rotation.copy(dealerArmBase.spine);
-          anim.mesh.position.copy(anim.targetPos);
-          anim.mesh.rotation.copy(anim.endRot);
-          anim.progress = 1;
-          const idx = activeCardAnimations.indexOf(anim);
-          if (idx >= 0) activeCardAnimations.splice(idx, 1);
-          const queued = activeCardAnimations.find((item) => item.dealerSequence && !item.dealerStarted);
-          if (queued) {
-            queued.dealerStarted = true;
-            queued.dealerStartTime = nowSeconds;
-            queued.dealerDuration = dealerGestureDuration;
-          } else dealerGestureStart = -1;
-        }
-      }
-
       // --- 11. Animation Loop ---
       let animationStarted = false;
       function animate() {
@@ -6001,7 +5784,6 @@
 
         for (let i = activeCardAnimations.length - 1; i >= 0; i--) {
           const anim = activeCardAnimations[i];
-          if (anim.dealerSequence) continue;
           const dist = anim.distance || anim.startPos.distanceTo(anim.targetPos) || 1;
           // 近い距離（約0.85付近）は現行の速さを維持し、遠い席ほど速く飛ぶようにスケーリング
           const baseDist = 0.85;
@@ -6042,16 +5824,6 @@
           }
         }
 
-        if (dealerAnimationMixer) dealerAnimationMixer.update(Math.min(dealerAnimationClock.getDelta(), 0.05));
-        // Re-apply the seated pose after the idle mixer so its standing leg keys cannot undo it.
-        if (dealerSeatPose) {
-          if (dealerHips && dealerSeatPose.hips) dealerHips.rotation.copy(dealerSeatPose.hips);
-          if (dealerLeftUpLeg && dealerSeatPose.leftUpLeg) { dealerLeftUpLeg.rotation.copy(dealerSeatPose.leftUpLeg); dealerLeftUpLeg.rotation.x -= 1.05; }
-          if (dealerRightUpLeg && dealerSeatPose.rightUpLeg) { dealerRightUpLeg.rotation.copy(dealerSeatPose.rightUpLeg); dealerRightUpLeg.rotation.x -= 1.05; }
-          if (dealerLeftLeg && dealerSeatPose.leftLeg) { dealerLeftLeg.rotation.copy(dealerSeatPose.leftLeg); dealerLeftLeg.rotation.x += 1.25; }
-          if (dealerRightLeg && dealerSeatPose.rightLeg) { dealerRightLeg.rotation.copy(dealerSeatPose.rightLeg); dealerRightLeg.rotation.x += 1.25; }
-        }
-        updateDealerDealGesture(performance.now() / 1000);
         controls.update();
         renderer.render(scene, camera);
         updatePortraitTopStrip();

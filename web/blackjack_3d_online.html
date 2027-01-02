@@ -4504,18 +4504,20 @@
       // Start in spectator mode immediately; only a confirmed server seat enables betting.
       document.body.classList.add('is-bj-watcher');
       async function refreshOnlineBlackjackRoster() {
-        const response = await fetch('/api/blackjack/tables/state?table_id=' + onlineTableId, {
-          credentials: 'same-origin', cache: 'no-store'
-        });
+        // Fetch roster and shared round state concurrently instead of waiting
+        // for two sequential network round trips on every seat entry/poll.
+        const [response, sharedResponse] = await Promise.all([
+          fetch('/api/blackjack/tables/state?table_id=' + onlineTableId, {
+            credentials: 'same-origin', cache: 'no-store'
+          }),
+          fetch('/api/blackjack/shared/state?table_id=' + onlineTableId, {
+            credentials: 'same-origin', cache: 'no-store'
+          })
+        ]);
         const data = await response.json();
         if (!response.ok || !data.ok) throw new Error(data.message || data.error || '卓の状態を取得できません。');
         window.MBOT_BJ_ONLINE_STATE = data;
-        // Read the server-owned shared entry deadline so seated players and
-        // spectators display exactly the same countdown.
         try {
-          const sharedResponse = await fetch('/api/blackjack/shared/state?table_id=' + onlineTableId, {
-            credentials: 'same-origin', cache: 'no-store'
-          });
           const sharedData = await sharedResponse.json();
           if (sharedResponse.ok && sharedData.ok) {
             window.MBOT_BJ_SHARED_STATE = sharedData.state || {};

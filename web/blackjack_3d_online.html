@@ -3811,7 +3811,6 @@
       }
 
       function dealOneCardToSeat(seatIdx, faceUp = true, forcedRank = null) {
-        startDealerDealGesture();
         if (seatIdx === activeSeatIndex) {
           return dealOneCard('player', faceUp, forcedRank);
         }
@@ -5906,14 +5905,28 @@
           dealerSpine.rotation.x += -0.13 * Math.max(pickup, place);
         }
 
+        // Aim the right arm toward this card's actual seat, rather than repeating one fixed pose.
+        const targetWorld = tableGroup.localToWorld(anim.targetPos.clone());
+        const targetDealerLocal = dealerRoot.worldToLocal(targetWorld.clone());
+        const side = Math.max(-1, Math.min(1, targetDealerLocal.x / 1.15));
+        const reach = Math.max(0.35, Math.min(1.0, (Math.abs(targetDealerLocal.x) + Math.abs(targetDealerLocal.z + 1.0)) / 2.0));
+        dealerRightArm.rotation.z += -0.52 * side * place;
+        dealerRightArm.rotation.x += -0.30 * reach * place;
+        dealerRightForeArm.rotation.z += -0.18 * side * place;
+
         const hand = t < 0.48 ? dealerLeftHand : dealerRightHand;
         if (hand && anim.mesh) {
           const handWorld = new THREE.Vector3();
           hand.getWorldPosition(handWorld);
           const handLocal = tableGroup.worldToLocal(handWorld);
-          // Keep the card visibly in the active hand during pickup/transfer/deal.
           const carryOffset = new THREE.Vector3(0.02, 0.045, 0.08);
-          anim.mesh.position.copy(handLocal.add(carryOffset));
+          const carried = handLocal.add(carryOffset);
+          if (t < 0.48) {
+            anim.mesh.position.copy(carried);
+          } else {
+            const delivery = smooth((t - 0.48) / 0.42);
+            anim.mesh.position.copy(carried.lerp(anim.targetPos.clone(), delivery));
+          }
           anim.mesh.rotation.set(0, anim.endRot.y, 0);
         }
         if (t >= 1) {

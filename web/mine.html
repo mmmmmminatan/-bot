@@ -555,165 +555,73 @@
 
   <script>
     // =========================================================================
-    // Synthesized Web Audio API Sound Engine (No external assets)
+    // Shared MINE sound assets
     // =========================================================================
     const SoundEngine = (() => {
-      let ctx = null;
       let enabled = true;
+      const sources = {
+        click: '/common-assets/audio/sfxmint-ui-click-87.mp3',
+        gem: '/common-assets/audio/gem-chirin.mp3',
+        mine: '/common-assets/audio/extracted-full-audio.mp3'
+      };
+      const pools = Object.fromEntries(
+        Object.entries(sources).map(([name, src]) => [name, {
+          src,
+          active: []
+        }])
+      );
 
-      function ensureContext() {
-        if (!enabled) return null;
+      function playAsset(name, volume = 0.72) {
+        if (!enabled) return;
+        const pool = pools[name];
+        if (!pool) return;
         try {
-          if (!ctx) {
-            const AudioCtx = window.AudioContext || window.webkitAudioContext;
-            if (!AudioCtx) return null;
-            ctx = new AudioCtx();
-          }
-          if (ctx.state === 'suspended') {
-            ctx.resume().catch(() => {});
-          }
-          return ctx;
-        } catch {
-          return null;
+          const audio = new Audio(pool.src);
+          audio.preload = 'auto';
+          audio.volume = Math.max(0, Math.min(1, volume));
+          pool.active.push(audio);
+          const cleanup = () => {
+            pool.active = pool.active.filter(item => item !== audio);
+          };
+          audio.addEventListener('ended', cleanup, { once: true });
+          audio.addEventListener('error', cleanup, { once: true });
+          audio.play().catch(cleanup);
+        } catch (error) {
+          console.warn('[MINE SOUND]', name, error);
         }
       }
 
-      function setEnabled(val) {
-        enabled = Boolean(val);
-        if (enabled) ensureContext();
+      function setEnabled(value) {
+        enabled = Boolean(value);
+        if (!enabled) {
+          Object.values(pools).forEach(pool => {
+            pool.active.forEach(audio => {
+              audio.pause();
+              audio.currentTime = 0;
+            });
+            pool.active = [];
+          });
+        }
       }
 
       function isEnabled() {
         return enabled;
       }
 
-      // Subtle tactile click for UI controls
-      function playClick(pitch = 520) {
-        const c = ensureContext();
-        if (!c) return;
-        const now = c.currentTime;
-        const osc = c.createOscillator();
-        const gain = c.createGain();
-        osc.type = 'triangle';
-        osc.frequency.setValueAtTime(pitch, now);
-        osc.frequency.exponentialRampToValueAtTime(pitch * 0.65, now + 0.045);
-
-        gain.gain.setValueAtTime(0.08, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
-
-        osc.connect(gain);
-        gain.connect(c.destination);
-        osc.start(now);
-        osc.stop(now + 0.055);
+      function playClick() {
+        playAsset('click', 0.55);
       }
 
-      // Crisp ascending chime/bell on each gem reveal
-      // Crisp, warm ascending chime on each gem reveal (video-like tone)
-      function playGem(stepIndex) {
-        const c = ensureContext();
-        if (!c) return;
-        const now = c.currentTime;
-        // Smooth pentatonic-style climb
-        const notes = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.51, 1567.98];
-        const baseFreq = notes[Math.min(stepIndex, notes.length - 1)] * (stepIndex >= notes.length ? Math.pow(2, (stepIndex - notes.length + 1) / 12) : 1);
-
-        const osc1 = c.createOscillator();
-        const osc2 = c.createOscillator();
-        const gain = c.createGain();
-        const osc2Gain = c.createGain();
-
-        osc1.type = 'sine';
-        osc1.frequency.setValueAtTime(baseFreq, now);
-
-        osc2.type = 'sine';
-        osc2.frequency.setValueAtTime(baseFreq * 2, now);
-
-        osc2Gain.gain.setValueAtTime(0.08, now);
-        osc2Gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
-
-        gain.gain.setValueAtTime(0.001, now);
-        gain.gain.linearRampToValueAtTime(0.22, now + 0.008);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
-
-        osc1.connect(gain);
-        osc2.connect(osc2Gain);
-        osc2Gain.connect(gain);
-        gain.connect(c.destination);
-
-        osc1.start(now);
-        osc2.start(now);
-        osc1.stop(now + 0.3);
-        osc2.stop(now + 0.3);
+      function playGem() {
+        playAsset('gem', 0.78);
       }
 
-      // Punchy low thud + short crack on mine detonation (video-like tone)
       function playMine() {
-        const c = ensureContext();
-        if (!c) return;
-        const now = c.currentTime;
-
-        // Tight low thud
-        const sub = c.createOscillator();
-        const subGain = c.createGain();
-        sub.type = 'sine';
-        sub.frequency.setValueAtTime(160, now);
-        sub.frequency.exponentialRampToValueAtTime(42, now + 0.22);
-        subGain.gain.setValueAtTime(0.38, now);
-        subGain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
-        sub.connect(subGain);
-        subGain.connect(c.destination);
-        sub.start(now);
-        sub.stop(now + 0.27);
-
-        // Short muffled burst
-        const bufferSize = Math.floor(c.sampleRate * 0.22);
-        const buffer = c.createBuffer(1, bufferSize, c.sampleRate);
-        const data = buffer.getChannelData(0);
-        for (let i = 0; i < bufferSize; i++) {
-          data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / bufferSize, 2.2);
-        }
-
-        const noise = c.createBufferSource();
-        noise.buffer = buffer;
-
-        const filter = c.createBiquadFilter();
-        filter.type = 'lowpass';
-        filter.frequency.setValueAtTime(900, now);
-        filter.frequency.exponentialRampToValueAtTime(140, now + 0.2);
-
-        const noiseGain = c.createGain();
-        noiseGain.gain.setValueAtTime(0.24, now);
-        noiseGain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
-
-        noise.connect(filter);
-        filter.connect(noiseGain);
-        noiseGain.connect(c.destination);
-        noise.start(now);
+        playAsset('mine', 0.82);
       }
 
-      // Bright arpeggio chime on Cashout
       function playCashout() {
-        const c = ensureContext();
-        if (!c) return;
-        const now = c.currentTime;
-        const notes = [523.25, 659.25, 783.99, 1046.5]; // C5, E5, G5, C6
-
-        notes.forEach((freq, idx) => {
-          const t = now + idx * 0.065;
-          const osc = c.createOscillator();
-          const gain = c.createGain();
-          osc.type = 'triangle';
-          osc.frequency.setValueAtTime(freq, t);
-
-          gain.gain.setValueAtTime(0.001, t);
-          gain.gain.linearRampToValueAtTime(0.14, t + 0.015);
-          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.32);
-
-          osc.connect(gain);
-          gain.connect(c.destination);
-          osc.start(t);
-          osc.stop(t + 0.35);
-        });
+        playAsset('gem', 0.9);
       }
 
       return { setEnabled, isEnabled, playClick, playGem, playMine, playCashout };

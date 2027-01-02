@@ -942,7 +942,7 @@
       const startX = centerX + (Math.random() * 2 - 1) * startRange;
       const theme = DIFFICULTY_THEMES[state.difficulty];
       balls.push({
-        x:startX,y:Math.max(4,topOffset-ballRadius*2.2),vx:(Math.random()-0.5)*18,vy:18,
+        x:startX,y:Math.max(4,topOffset-ballRadius*2.2),vx:(Math.random()-0.5)*0.14,vy:0.25,
         bet:amount,difficulty:state.difficulty,rows:state.rows,color:theme.ballColor,glow:theme.ballGlow,
         lastPegKey:null,trail:[],settling:false,roundId,debitPromise
       });
@@ -1091,80 +1091,10 @@
       // Balance and payout changes are silent; keep only the visual result effects.
     }
 
-    // Fixed-step rigid-body style simulation. Physics is independent of display FPS.
-    const PHYSICS_STEP = 1 / 120;
-    const PHYSICS_GRAVITY = 1180;
-    let physicsLastTime = 0;
-    let physicsAccumulator = 0;
-
-    function stepBallPhysics(b) {
-      b.vy += PHYSICS_GRAVITY * PHYSICS_STEP;
-      // Small air drag; no artificial center pull or random steering.
-      const airDrag = Math.pow(0.999, PHYSICS_STEP * 60);
-      b.vx *= airDrag;
-      b.vy *= airDrag;
-      b.x += b.vx * PHYSICS_STEP;
-      b.y += b.vy * PHYSICS_STEP;
-
-      const minDist = pegRadius + ballRadius;
-      const minDistSq = minDist * minDist;
-
-      // Resolve circle-vs-circle contacts against every fixed peg.
-      for (let j = 0; j < pegs.length; j++) {
-        const p = pegs[j];
-        const dx = b.x - p.x;
-        const dy = b.y - p.y;
-        const distSq = dx * dx + dy * dy;
-        if (distSq >= minDistSq || distSq < 0.000001) continue;
-
-        const dist = Math.sqrt(distSq);
-        const nx = dx / dist;
-        const ny = dy / dist;
-        const overlap = minDist - dist;
-        // Positional correction prevents the ball sinking into a peg.
-        b.x += nx * (overlap + 0.015);
-        b.y += ny * (overlap + 0.015);
-
-        const normalVelocity = b.vx * nx + b.vy * ny;
-        if (normalVelocity < 0) {
-          // Restitution controls bounce; tangential friction removes a little spin/slide.
-          const restitution = 0.62;
-          const impulse = -(1 + restitution) * normalVelocity;
-          b.vx += impulse * nx;
-          b.vy += impulse * ny;
-          const tx = -ny;
-          const ty = nx;
-          const tangentVelocity = b.vx * tx + b.vy * ty;
-          const frictionImpulse = tangentVelocity * 0.035;
-          b.vx -= frictionImpulse * tx;
-          b.vy -= frictionImpulse * ty;
-        }
-
-        const key = `${p.r}-${p.c}`;
-        if (b.lastPegKey !== key) {
-          b.lastPegKey = key;
-          if (pegRipples.length < 18) {
-            pegRipples.push({ x:p.x, y:p.y, radius:pegRadius + 0.5, alpha:0.35 });
-          }
-          sound.playPegTick();
-        }
-      }
-
-      // The outer rails are solid, slightly bouncy boundaries.
-      const leftBound = pockets.length ? pockets[0].cx - pockets[0].w * 0.5 + ballRadius : ballRadius;
-      const rightBound = pockets.length ? pockets[pockets.length - 1].cx + pockets[pockets.length - 1].w * 0.5 - ballRadius : boardWidth - ballRadius;
-      if (b.x < leftBound) {
-        b.x = leftBound;
-        if (b.vx < 0) b.vx = -b.vx * 0.58;
-      } else if (b.x > rightBound) {
-        b.x = rightBound;
-        if (b.vx > 0) b.vx = -b.vx * 0.58;
-      }
-    }
-
-    function animate(now = performance.now()) {
+    function animate() {
       ctx.clearRect(0, 0, boardWidth, boardHeight);
 
+      // Draw subtle expanding peg ripples
       for (let i = pegRipples.length - 1; i >= 0; i--) {
         const rp = pegRipples[i];
         rp.radius += 0.45;
@@ -1182,6 +1112,7 @@
         ctx.restore();
       }
 
+      // Draw pins
       for (let i = 0; i < pegs.length; i++) {
         const p = pegs[i];
         ctx.beginPath();
@@ -1189,19 +1120,94 @@
         ctx.fillStyle = '#d8e4ee';
         ctx.fill();
       }
+
+      // Draw bottom multiplier pockets aligned between adjacent pins
       drawPockets();
 
-      if (!physicsLastTime) physicsLastTime = now;
-      const frameDelta = Math.min(0.05, Math.max(0, (now - physicsLastTime) / 1000));
-      physicsLastTime = now;
-      physicsAccumulator = Math.min(physicsAccumulator + frameDelta, 0.1);
+      // Physics step for balls (substepped to prevent tunneling between pegs)
+      const substeps = 3;
+      const gravity = 0.34 / (substeps * substeps);
+      const minDist = pegRadius + ballRadius;
+      const leftBound = pockets.length > 0 ? pockets[0].cx - pockets[0].w * 0.45 : 0;
+      const rightBound = pockets.length > 0 ? pockets[pockets.length - 1].cx + pockets[pockets.length - 1].w * 0.45 : boardWidth;
 
-      while (physicsAccumulator >= PHYSICS_STEP) {
-        for (let i = balls.length - 1; i >= 0; i--) {
-          const b = balls[i];
-          stepBallPhysics(b);
+      for (let i = balls.length - 1; i >= 0; i--) {
+        const b = balls[i];
+        let landed = false;
+
+        for (let step = 0; step < substeps; step++) {
+          b.vy += gravity;
+
+          // Very subtle inward pull proportional to distance from center
+          const centerOffset = b.x - boardWidth / 2;
+          const normOffset = centerOffset / Math.max(1, spacingX * (state.rows * 0.5));
+          b.vx -= normOffset * (0.012 / substeps);
+
+          b.vx *= Math.pow(0.98, 1 / substeps);
+          // Cap per-substep speed to guarantee collision checks catch every peg row
+          const maxStepSpeed = Math.max(4.0, minDist * 0.9);
+          const speed = Math.hypot(b.vx, b.vy);
+          if (speed > maxStepSpeed) {
+            const scale = maxStepSpeed / speed;
+            b.vx *= scale;
+            b.vy *= scale;
+          }
+
+          b.x += b.vx / substeps;
+          b.y += b.vy / substeps;
+
+          // Peg collisions
+          for (let j = 0; j < pegs.length; j++) {
+            const p = pegs[j];
+            const dx = b.x - p.x;
+            const dy = b.y - p.y;
+            const distSq = dx * dx + dy * dy;
+            if (distSq < minDist * minDist && distSq > 0.0001) {
+              const dist = Math.sqrt(distSq);
+              const nx = dx / dist;
+              const ny = dy / dist;
+
+              // Push ball out of peg
+              const overlap = minDist - dist;
+              b.x += nx * overlap;
+              b.y += ny * overlap;
+
+              // Reflect velocity with slightly damped horizontal spread
+              const dot = b.vx * nx + b.vy * ny;
+              b.vx = (b.vx - 2 * dot * nx) * 0.45;
+              b.vy = (b.vy - 2 * dot * ny) * 0.62;
+
+              // Very subtle deflection bias toward center only near vertical hits
+              if (Math.abs(nx) < 0.14) {
+                const towardCenter = centerOffset > 2 ? -1 : centerOffset < -2 ? 1 : (Math.random() < 0.5 ? -1 : 1);
+                const dir = Math.random() < 0.54 ? towardCenter : -towardCenter;
+                b.vx += dir * 0.36;
+              }
+              b.vx += (Math.random() - 0.5) * 0.18;
+
+              const key = `${p.r}-${p.c}`;
+              if (b.lastPegKey !== key) {
+                b.lastPegKey = key;
+                if (pegRipples.length < 18) {
+                  pegRipples.push({ x: p.x, y: p.y, radius: pegRadius + 0.5, alpha: 0.35 });
+                }
+                sound.playPegTick();
+              }
+            }
+          }
+
+          // Keep ball safely within outer pyramid rails
+          if (b.x < leftBound) {
+            b.x = leftBound;
+            b.vx = Math.abs(b.vx) * 0.5;
+          } else if (b.x > rightBound) {
+            b.x = rightBound;
+            b.vx = -Math.abs(b.vx) * 0.5;
+          }
 
           if (b.y >= pocketY - ballRadius * 0.15) {
+            // Keep the original physical landing position; the server result
+            // remains authoritative for OWO settlement and displayed multiplier.
             let slotIdx = 0;
             let minD = Infinity;
             for (let k = 0; k < pockets.length; k++) {
@@ -1213,12 +1219,14 @@
               settleRound(b, slotIdx);
             }
             balls.splice(i, 1);
+            landed = true;
+            break;
           }
         }
-        physicsAccumulator -= PHYSICS_STEP;
-      }
 
-      for (const b of balls) {
+        if (landed) continue;
+
+        // Draw ball glow & crisp circle
         ctx.save();
         ctx.beginPath();
         ctx.arc(b.x, b.y, ballRadius, 0, Math.PI * 2);
@@ -1228,6 +1236,7 @@
         ctx.fill();
         ctx.restore();
       }
+
       requestAnimationFrame(animate);
     }
 

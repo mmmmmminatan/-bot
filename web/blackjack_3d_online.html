@@ -17,6 +17,7 @@
   <!-- Three.js v0.128.0 & OrbitControls -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 
   <style>
     * {
@@ -2264,6 +2265,39 @@
       const tableGroup = new THREE.Group();
       tableGroup.position.z = -0.82;
       scene.add(tableGroup);
+
+      // --- 5a. 3D Dealer Character ---
+      // The GLB is stored in web/assets and its Idle animation runs locally.
+      let dealerAnimationMixer = null;
+      const dealerAnimationClock = new THREE.Clock();
+      const dealerLoader = new THREE.GLTFLoader();
+      dealerLoader.load(
+        '/assets/dubai-man-in-a-white-kandura-base.glb',
+        (gltf) => {
+          const dealerRoot = gltf.scene;
+          const dealerBounds = new THREE.Box3().setFromObject(dealerRoot);
+          const dealerSize = new THREE.Vector3();
+          dealerBounds.getSize(dealerSize);
+          if (dealerSize.y > 0) {
+            dealerRoot.scale.setScalar(1.62 / dealerSize.y);
+          }
+          dealerRoot.position.set(0, 0, -2.08);
+          dealerRoot.traverse((object) => {
+            if (object.isMesh) {
+              object.castShadow = true;
+              object.receiveShadow = true;
+              if (object.material) object.material.needsUpdate = true;
+            }
+          });
+          tableGroup.add(dealerRoot);
+          dealerAnimationMixer = new THREE.AnimationMixer(dealerRoot);
+          const idleClip = THREE.AnimationClip.findByName(gltf.animations, 'Idle')
+            || gltf.animations[0];
+          if (idleClip) dealerAnimationMixer.clipAction(idleClip).play();
+        },
+        undefined,
+        (error) => console.error('Blackjack dealer GLB failed to load:', error)
+      );
 
       // Match the exact #1f1f21 color of #portrait-felt-path without lighting/tone-mapping shifts
       const feltMat = new THREE.MeshBasicMaterial({
@@ -5824,6 +5858,7 @@
           }
         }
 
+        if (dealerAnimationMixer) dealerAnimationMixer.update(Math.min(dealerAnimationClock.getDelta(), 0.05));
         controls.update();
         renderer.render(scene, camera);
         updatePortraitTopStrip();

@@ -610,7 +610,8 @@
           const audio = pool.audio;
           audio.muted = false;
           audio.volume = Math.max(0, Math.min(1, volume));
-          audio.currentTime = 0;
+          // Skip the silent lead-in in the uploaded gem recording.
+          audio.currentTime = name === 'gem' ? 0.18 : 0;
           audio.play().catch(error => console.warn('[MINE SOUND]', name, error));
         } catch (error) {
           console.warn('[MINE SOUND]', name, error);
